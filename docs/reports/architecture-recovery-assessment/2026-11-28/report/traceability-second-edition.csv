@@ -1,0 +1,94 @@
+section,statement,kind,source_files
+Executive summary,"32 documented capabilities, 12 rated core",current,needs/capabilities.csv; 01-capability-and-responsibility-map.md conclusion
+Executive summary,"Core is 524,936 Python lines",current,01-capability-and-responsibility-map.md section 5
+Executive summary,Excess is a third to a half of core (estimate),current,02-essential-vs-accidental-complexity.md conclusion
+Executive summary,Three to six generations live per mechanism,current,02-essential-vs-accidental-complexity.md section 3
+Executive summary,"4,369 test files; 51,300 to 51,700 test functions",current,10-test-suite-obstruction-map.md section 2; challenge/extension-challenge.md 2.4
+Executive summary,27% of test functions reference a private name; 5% enter through the CLI alone,current,10-test-suite-obstruction-map.md section 1
+Executive summary,"41 guarantees; 22 at a boundary today, six nightly only; 8 in part, 9 function level, 2 nowhere",current,11-test-suite-recovery-strategy.md section 1
+Executive summary,"5 of 15 sampled retain tests survive unchanged, 6 with an edit, 4 not at all",method,challenge/extension-challenge.md 2.2; 10-test-suite-obstruction-map.md section 1
+Executive summary,Three operations have a second implementation; one transition has three doors with different guards,current,12-control-surface-consolidation.md section 1
+Executive summary,Lanes rebuilt from the log alone for 816 of 817 Missions,current,13-event-sourced-mission-state.md section 2
+Executive summary,"Of 27 decisions 13 stand, 8 change, 3 unnecessary, 3 need validation; 9 new",decision,14-revisions.md section 1; 14-revisions.csv
+Executive summary,Fifteen steps and every probe do not depend on D1,transitional,14-revisions.md sections 1 and 5.1
+Executive summary,"Four first-edition positions withdrawn: no service on the command path, six states, a Python writer, about 8 verbs",target,14-revisions.md sections 1 and 3; 00-mandate-and-rulings.md R22 R23 R24
+Executive summary,Open: whether the ledger is a ref no checkout holds or a tracked file on the Mission branch; forge merge and fork,decision,13-event-sourced-mission-state.md section 5; 14-revisions.md section 1 point 3; challenge/extension-challenge.md 4.1
+Executive summary,"Asks: D33, D17 with P11, D28, D1 with D2 and D30",decision,14-revisions.md sections 6.2 and 6.3
+Executive summary,"D1 to D3 decide whether about 96,000 lines in five packages are replaced as a set",decision,09-open-decisions.md conclusion
+Part A,The eleven questions,method,00-mandate-and-rulings.md; dispatch/REPORT.txt; dispatch/REPORT-2.txt
+Part A,"58 obstructions in the first edition, 19 added, 7 changed, none withdrawn",current,05-obstruction-map.md; 14-revisions.md section 4
+Part A,21 step rows and 16 probes,transitional,14-revisions.md sections 5.1 and 5.4; 14-revisions.csv
+Part A,What changed since the first edition,method,14-revisions.md sections 1 to 6; challenge/extension-challenge.md section 5
+Part A,"D4, D5, D21 withdrawn as questions",decision,14-revisions.md section 6.1
+Part B,"Five statements of severity; 110,000 and 78,000 lines; 41 amendment headings",current,02-essential-vs-accidental-complexity.md conclusion
+Part B,Package line counts,current,01-capability-and-responsibility-map.md sections 4 and 5
+Part B,"Command layer: 194 files, 245 leaf commands, 57 top-level names",current,12-control-surface-consolidation.md section 2
+Part B,The services are intended; not being bound is incomplete extraction,target,00-mandate-and-rulings.md R22; 14-revisions.md section 4 (O16)
+Part B,Root causes RC1 to RC7,current,02-essential-vs-accidental-complexity.md section 4
+Part B,Core has no application layer; five sites capture printed output,current,12-control-surface-consolidation.md section 1
+Part B,"Defects today: research gate, second landing executor, approval without independence, renamed verb, clone-local step position, 148 of 817 snapshots drift",current,02-essential-vs-accidental-complexity.md conclusion; 11 section 2 GP-30; 12 sections 3.2 and 3.4; 13 section 2
+Part B,"Eight mechanisms: need, size, essential share, generations",current,02-essential-vs-accidental-complexity.md sections 2 and 3
+Part B,One shape repeats; four code examples,current,03-duplication-and-competing-mechanisms.md conclusion and section 4; 10 section 8 (plan entry experiment)
+Part B,74 cases in ten patterns,current,03-duplication-and-competing-mechanisms.md; .csv
+Part B,Generations table with labels,current,02-essential-vs-accidental-complexity.md section 3; 13 section 7; 14-revisions.md section 2
+Part C,"12 journeys, 32 needs; ratings; no need names lanes",current,needs/needs-and-journeys.md; needs/capabilities.csv
+Part C,Mechanisms per core capability,current,01-capability-and-responsibility-map.md; .csv
+Part C,"Steelman: 7, 15, 9, 5 of 36; S1 to S7",current,challenge/steelman.md; challenge/steelman.csv
+Part C,"Two hidden guarantees, 2 in 30",current,challenge/extension-challenge.md 2.1; 10 section 3
+Part C,Nine capabilities with no entry in the catalogue,current,11-test-suite-recovery-strategy.md section 2.3
+Part C,R24: lifecycles kept as concepts,target,00-mandate-and-rulings.md R24
+Part D,Target on one page; layers; design rules R-a to R-g,target,14-revisions.md section 2; 14-revisions.csv
+Part D,Four kinds of state and the placement of each store,target,13-event-sourced-mission-state.md section 4; 00-mandate-and-rulings.md R25
+Part D,"Feasible in two unequal parts; snapshot disposable, never a fallback",target,13-event-sourced-mission-state.md sections 1 and 2
+Part D,Nine event kinds added; dispositions of existing kinds; seven unread and seven unwritten,target,13-event-sourced-mission-state.md section 3; challenge/extension-challenge.md 4.2
+Part D,Three classes of guard,target,13-event-sourced-mission-state.md section 7
+Part D,"268 discontinuous logs; 798 of 3,705 approvals stamped; adoption event",current,13-event-sourced-mission-state.md sections 2 and 10
+Part D,Options (B) and (D); Rule L checked in three forge modes; Rule A; fork answers; P11 decides,decision,13-event-sourced-mission-state.md section 5
+Part D,D29: may an unshared approval integrate,decision,13 section 10; 14-revisions.md section 6.2
+Part D,Four shared choices and their standing,target,04-candidate-architecture.md section 1; 14-revisions.md section 3
+Part D,First challenge: seven major; second: eight major; combined status,method,challenge/candidate-challenge.md; challenge/extension-challenge.md section 7; 13; 14
+Part D,Forks and alternatives,target,04-candidate-architecture.md section 6; challenge/forks.csv; 14-revisions.md sections 3 and 6
+Part D,"Disposition totals of the first edition; 12 changed, 5 need validation",disposition,06-capability-dispositions.md section 1; 14-revisions.csv
+Part D,Disposition rows and three-view disagreements,disposition,06-capability-dispositions.md; .csv; 14-revisions.md section 3; 10 section 11; 12 sections 4 and 6
+Part D,What the target is worse at; D18; asserted identities,target,04-candidate-architecture.md; 12 section 5; 14 section 6.1
+Part D,"End size of core about 147,000: not recomputed",target,04-candidate-architecture.md section 8; 14-revisions.md section 3
+Part E,46 rows over 20 operations; six operations with three or more doors; claiming has six,current,12-control-surface-consolidation.md section 2; .csv
+Part E,Classes of finding with examples,current,12-control-surface-consolidation.md section 3
+Part E,Guards by door for moving a work package,current,12-control-surface-consolidation.md section 3.2
+Part E,"The operations, their guards and legacy doors",target,12-control-surface-consolidation.md section 4
+Part E,Identity before independence; principal and agent; trust level as alternative,target,12-control-surface-consolidation.md section 5; challenge/extension-challenge.md 3.2
+Part E,Steps S1 to S8,transitional,12-control-surface-consolidation.md section 6
+Part F,The hypothesis for and against,current,10-test-suite-obstruction-map.md section 1
+Part F,Retain is not survives; stays figures are upper bounds,method,challenge/extension-challenge.md 2.2 and 2.4; 10 sections 1 and 2
+Part F,Coupling channels; gates; ratchets; duplication; incentives,current,"10-test-suite-obstruction-map.md sections 5, 6, 7 and 10"
+Part F,"Experiments X1 to X3, E1 to E3",current,10-test-suite-obstruction-map.md section 8; challenge/extension-challenge.md 2.3
+Part F,64 guarantees plus 2 reduce to 41; failure scenarios; three limits,target,11-test-suite-recovery-strategy.md sections 1 and 2
+Part F,Five tiers; one driver; nine rules for agents,target,11-test-suite-recovery-strategy.md sections 3 and 5
+Part G,Obstruction kinds and six readings,current,05-obstruction-map.md; 14-revisions.md section 4; 10 section 9
+Part G,Breaking changes,transitional,07-remediation-roadmap.md; 12-control-surface-consolidation.md section 7; 14-revisions.md sections 2 and 3
+Part G,Missions in flight: history and workspace shape; 859 landed Missions,decision,09-open-decisions.md D8; 13 section 10; 14-revisions.md section 6.1
+Part H,"Order of tests, surfaces and structure, and the risks of other orders",transitional,14-revisions.md section 5.2; challenge/extension-challenge.md section 6; 11 section 4
+Part H,"The sequence table: steps, deletions, waits",transitional,14-revisions.md section 5.1; 14-revisions.csv; 07-remediation-roadmap.md; 12 section 6; 13 section 3
+Part H,What proceeds regardless and what waits for D1,transitional,14-revisions.md section 5.3
+Part H,Probes P1 to P16,transitional,14-revisions.md section 5.4; 07-remediation-roadmap.md
+Part H,Transitional arrangements and their ends; two withdrawn,transitional,14-revisions.md section 2; 07-remediation-roadmap.md
+Part H,Legacy to retire,legacy,04-candidate-architecture.md section 11; 10 section 12; 12 section 3.4; 13 section 2
+Part I,Status of D1 to D27,decision,14-revisions.md section 6.1
+Part I,"32 decisions open (27 plus 9, less D4, D5, D21 and D23)",decision,14-revisions.md sections 6.1 to 6.3 (counted)
+Part I,D28 to D36 with defaults; revised order,decision,14-revisions.md sections 6.2 and 6.3; 09-open-decisions.md
+Part I,Wayfinder requirements W-1 to W-8,target,08-constraints-and-acceptance-scenarios.md
+Part I,"No gate checks one of the 27 constraints in full; 15 in part, 12 not at all",current,10-test-suite-obstruction-map.md section 5
+Part I,Nine constraints and seven scenarios added,target,14-revisions.md section 7; 14-revisions.csv
+Part J,"First-edition checks: 19 of 20; 13, 5, 2 of 20",method,challenge/candidate-challenge.md; challenge/reference-checks.csv
+Part J,"Extension checks: 27, 2, 1, 0 of 30; 5, 6, 4 of 15; three re-runs; ten surface checks",method,challenge/extension-challenge.md sections 2 and 3; challenge/extension-checks.csv
+Part J,Experiments X1 to X5 on the ledger,method,"13-event-sourced-mission-state.md sections 5, 6 and 10"
+Part J,"Not run, not built, not read",method,10 section 2; 12 sections 2 and 8; 13 section 1; 14-revisions.md section 8; challenge/extension-challenge.md section 8
+Part J,Estimates and non-additive counts,method,10-test-suite-obstruction-map.md section 2; 11 section 4
+Part J,"Not assessed: 79,000 lines; 74 small test families; nine capabilities",method,01 section 5; 10 section 4; 11 section 2.3
+Open risks,Twelve risks with owners,decision,13 section 5; 12 sections 3 and 5; 11 section 8; 10 section 1; 09-open-decisions.md; 14-revisions.md
+Appendix,Method and three departures,method,dispatch/REPORT.txt; dispatch/REPORT-2.txt; 00-mandate-and-rulings.md
+Appendix,Guarantee catalogue GP-01 to GP-41,target,11-test-suite-recovery-strategy.md section 2
+Appendix,"All mechanism dispositions, revised",disposition,06-capability-dispositions.md section 4; 06-capability-dispositions.csv; 14-revisions.md section 3; 14-revisions.csv
+Appendix,Capability dispositions,disposition,06-capability-dispositions.md; 14-revisions.csv (C25); 11 section 2.3
+Appendix,Obstructions O59 to O77,current,14-revisions.md section 4
+Appendix,Differing counts: 18 and 21 known-failure markers; 112 and 122 scenarios,method,02-essential-vs-accidental-complexity.md; 10 sections 2 and 3
