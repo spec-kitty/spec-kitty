@@ -94,3 +94,16 @@ After reading the report the architect asked for an extension of the assessment,
 | 14 | Revisions to the target, dispositions, obstruction map, roadmap and decisions | `14-revisions.md`, `.csv` |
 
 Working material of the extension: `tests/`, `surfaces/`, `state/`, and further files under `challenge/` and `dispatch/`. Vehicle: a second Mission of the `plan` type, `kitty-specs/architecture-recovery-extension-*`.
+
+## Review squad and revised plan: rulings R28 to R30
+
+Given by the architect on 2026-11-28 after the second edition.
+
+| # | Ruling |
+|---|---|
+| R28 | A review squad examines the findings through three lenses: architecture, planning and research. Its findings are used to revise the plan. |
+| R29 | The revised plan distinguishes changes and remediations that can happen now from those that wait until the Charter and Events services are extracted and ready for use. |
+| R30 | The plan is updated, committed and pushed, and a pull request is opened. After that, subagents assess the issue tracker's tickets, triage them, and propose changes, edits and additions. Proposals only: nothing is written to the tracker by the assessment. |
+
+Deliverable 15, `15-revised-plan.md` (+ .csv), is the current plan. It supersedes the sequence of `07` and of section 5 of `14`. Working material of the squad is in `squad/`; of the tracker triage in `tracker/`.
+
