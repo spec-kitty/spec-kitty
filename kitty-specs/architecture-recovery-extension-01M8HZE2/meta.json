@@ -1,0 +1,16 @@
+{
+  "created_at": "2026-11-28T21:02:02.994653+00:00",
+  "flattened": false,
+  "friendly_name": "Architecture recovery assessment, extension",
+  "mid8": "01M8HZE2",
+  "mission_id": "01M8HZE22JZC8F571GXHWWQ6TW",
+  "mission_number": null,
+  "mission_slug": "architecture-recovery-extension-01M8HZE2",
+  "mission_type": "plan",
+  "purpose_context": "Extension of the architecture recovery assessment by rulings R21 to R27: test suite obstruction map and recovery strategy, consolidation of core control surfaces, event-sourced Mission state and the coordination model, and revisions to the target, dispositions and roadmap. No implementation.",
+  "purpose_tldr": "Extend the recovery assessment: test suite as obstruction, control surfaces, event-sourced Mission state",
+  "slug": "architecture-recovery-extension-01M8HZE2",
+  "target_branch": "claude/spec-kitty-arch-reconnaissance-fdeicj",
+  "topology": "single_branch",
+  "topology_source": "explicit"
+}
