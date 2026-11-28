@@ -1,0 +1,22 @@
+# Brief: challenge of the extension
+
+Read A/dispatch/COMMON.txt, A/00-mandate-and-rulings.md, ADDENDUM-1 and ADDENDUM-2 first. Profile: paula-patterns. Id: CH2. Output A/challenge/extension-challenge.md (at most 4,000 words) and A/challenge/extension-checks.csv.
+
+Inputs to challenge: A/tests/TA-anatomy.md, TB-impact-workspaces-landing.md, TC-impact-lifecycle-types-charter-upgrade.md, TD-architectural-gates.md (with their .csv); A/surfaces/control-surfaces.md (with its .csv); A/state/E1-state-inventory.md (with its .csv) and E2-event-sourced-design.md. Assume each contains errors and find them, in the code and the tests, not in the documents.
+
+1. **Tests: the hypothesis in both directions.** The architect suspects the suite cements implementation choices, and warns equally against calling inconvenient tests bad.
+   - Draw a seeded sample (seed 20261128; say how) of 30 tests the assessors classified as removable, obsolete or implementation-coupled. Read each. Does it protect a failure scenario that the replacement architecture must still handle? Count: classification holds; holds but a guarantee must be carried over (name it); wrong.
+   - Draw 15 tests they classified as retain. Would each survive the proposed changes unchanged, and does it really assert at a behavioural boundary?
+   - Check the experiments: re-run two of TB's or TC's experiments from their recorded commands in a disposable clone of your own. Same counts?
+   - Is any headline figure (shares of the suite, tests that go or are rewritten) an extrapolation from a sample presented as a count?
+2. **Control surfaces.** Verify in code the ten differences in validation, authorisation or integrity that the surfaces paper rests on most. For each proposed single authoritative operation: is there really no caller that needs the divergent behaviour; which consumer in another repository breaks? Is any "legacy" interface in fact the intended one, or the reverse?
+3. **Event-sourced state.**
+   - One authority: does E2's recommended relation between the ledger and the Mission ref really leave one authoritative store, in every case it lists (offline, fresh clone, several clones, service absent)? Construct the scenario most likely to produce two authorities and walk it through.
+   - Sufficiency: take E1's list of state that is outside the ledger or cannot be reconstructed, and check that E2 gives each a home (an event, a planning artefact, telemetry, or retirement). List the gaps.
+   - R24: does E2 preserve explicit Mission and work-package lifecycles, governed transitions, mission-specific rules as data and a generic engine, or does it quietly reduce them? Where the first edition proposed fewer states (D5), is the reduction argued from the concept or from convenience?
+   - R22: does anything in the inputs still treat the Charter or Events service as optional or as proliferation?
+   - Hard cases: pick the three you think weakest in E2 section 7 and try to break the rule given.
+4. **Consistency with the first edition.** Which statements of A/04, A/06, A/07 and A/09 are contradicted by the extension inputs or by rulings R22 to R25? (For example: decisions whose default took a service off its intended path; steps that assumed tests would simply follow.) List them for the consolidator.
+5. **Order.** The inputs will each imply an order for test remediation and control-surface consolidation relative to the structural steps. Do they agree? What is the risk of each order (tests first: effort spent on tests of code that is then deleted; structure first: nothing to catch regressions; surfaces first: a consolidated operation over stores that are about to change)?
+
+Grade findings major (changes a disposition, a decision or the roadmap), minor, note. extension-checks.csv: id, input, claim, check_done, result (true, partly, false), reference.
