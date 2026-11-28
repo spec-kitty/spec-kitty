@@ -16,6 +16,10 @@ The extension adds a test suite obstruction map and recovery strategy, a consoli
 | 13 | Event-sourced Mission state and the coordination model | `13-event-sourced-mission-state.md` |
 | 14 | Revisions to the target, dispositions, obstruction map, roadmap and decisions | `14-revisions.md`, `.csv` |
 
+## Current plan
+
+`15-revised-plan.md` (+ .csv) is the current plan. It was written after a review squad with architecture, planning and research lenses (`squad/`), and it supersedes the sequence in `14`. Every step is placed in a track: now; now with a transitional arrangement; waits for the Events service; waits for the Charter service; waits for a decision. It carries a readiness gate for each service.
+
 ## Decisions
 
 `14-revisions.md` marks each first-edition decision D1 to D27 as standing, changed, unnecessary or needing validation, and adds new ones. One point of the event-sourced design is stated as open: how the ledger stays the single authority when work is merged on a forge or comes from a fork.
