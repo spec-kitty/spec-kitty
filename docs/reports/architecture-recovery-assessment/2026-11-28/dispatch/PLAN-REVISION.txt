@@ -1,0 +1,34 @@
+# Brief: the revised plan (deliverable 15)
+
+Read A/dispatch/COMMON.txt, A/00-mandate-and-rulings.md (rulings R1 to R30), ADDENDUM-1 and ADDENDUM-2 first. Profile: planner-priti for the sequence, with an architect's care for the target (propose; schedule nothing; create no work items; the architect decides). Id: K8. Output A/15-revised-plan.md (at most 5,000 words) and A/15-revised-plan.csv. Do not edit 01 to 14.
+
+Inputs: the review squad's three papers and findings tables in A/squad/ (ARCH, PLAN, RES); A/14-revisions.md (the sequence and decisions before the squad); A/10 to A/13; A/07, A/09 and A/08 where 14 leaves them standing. Take every major finding of the squad into account: adopt it, or say why not. Where the three lenses disagree, keep the disagreement visible and choose with a reason. Do not carry forward a claim a lens found false.
+
+This document is **the plan**: a reader must be able to act on it without assembling 07, 14 and the squad papers. It supersedes the sequence of 07 and of 14 section 5; it keeps their step, probe, decision, obstruction and guarantee ids (T, P, D, O, GP), adds new ones with ids continuing, and marks retired ones.
+
+The architect's ruling R29 is the organising principle. Every change and remediation is placed in exactly one track:
+
+- **Track N, now.** Can start and finish without either service beyond what core already pins and uses today, and holds under every outcome of the open decisions (or is reversible by a revert).
+- **Track NT, now with a transitional arrangement.** Can start now but leaves a transitional piece in core; name the piece, what it stands in for, and the condition that ends it.
+- **Track E, waits for the Events service.** Name exactly which capability of the service the step needs.
+- **Track C, waits for the Charter service.** Likewise.
+- **Track D, waits for a decision of the architect.** Name the decision and the default, and say whether work may proceed on the default.
+
+A step may wait on a service and a decision; say both. A step that can be split so that part of it moves to track N is split, and the parts get ids (for example T8a, T8b).
+
+Write, in this order:
+
+1. **The plan in one page.** What is done now, what waits for which service, what waits for which decision, and the three or four things that matter most. Then one table of all steps and probes: id, what it does, track, prerequisites, what it deletes, guarantee ids that verify it, how it is reversed, whether it touches persistent data or a public contract, decision ids.
+2. **Service readiness gates.** For Events and for Charter separately: what "extracted and ready for use" means as a checklist the architect can tick (for example: a released version on its release line; the contract at a stated stability; a pin in core; a launcher or client in core that fails closed; conformance green in core's CI; the specific capability the waiting steps need; an operational property such as start-up time or offline behaviour). For each item: the state today as the research lens established it (dated, with references), and what is missing. Then which steps each gate releases. These gates are the hinge of the plan; make them exact and checkable.
+3. **Track N in detail.** The work that can start tomorrow, in order, with the earliest deletions first. Include the test-suite work that precedes structural steps (the guarantee register and the rules for agents, one test driver, boundary tests), the control-surface consolidation that only reroutes existing entry points, the probes, and the remediations of today's defects that need no service (for example the research Mission that cannot pass a step; the programmatic landing path without the command's checks; approvals with no independence check through two of three entry points). For each defect remediation say whether it is a fix in the present design or already a step towards the target, and whether the work would be wasted when a later step replaces the code.
+4. **Track NT.** Each transitional arrangement: what, why now, what ends it, and the risk that it becomes permanent.
+5. **Tracks E and C.** The steps that wait, what each needs from its service, what can be prepared in core beforehand without wasted work (seams, boundary tests, contracts), and what must not be started early because it would be redone.
+6. **Track D.** Decisions in the order of how much each releases, each with its default and the steps it holds. Say which decisions the architect has in effect already made (rulings), which the squad says need more evidence first and which probe supplies it.
+7. **The open point** (where the ledger lives; forge merges and forks): what the squad found, which steps proceed regardless, which wait, and the probe that decides.
+8. **Order and risk.** The critical path; what runs in parallel; where two shapes or two writers coexist and for how long; what is irreversible; what must land before 4.0.0 general availability and what may follow; where work would be wasted if started in the wrong track.
+9. **Changes from 14.** A short table: step, decision or statement; what changed; which squad finding caused it.
+10. **Limits.** What this plan still rests on that nobody checked.
+
+15-revised-plan.csv: id, kind (step, probe, gate item, decision, transitional arrangement), title, track (N, NT, E, C, D, or a combination), needs_from_service, prerequisites, deletes, verified_by, reversible, touches_data_or_contract, decisions, status (new, changed, as in 14, retired), source.
+
+No production implementation or remediation is authorised; this is a proposal for the architect.
