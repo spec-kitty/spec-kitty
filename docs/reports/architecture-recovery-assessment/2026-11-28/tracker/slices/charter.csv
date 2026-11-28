@@ -1,0 +1,107 @@
+number,title,labels,milestone,created,updated,comments
+6,Epic: Java charter service built against an OpenAPI contract,area:contract;area:service;priority:P1,4.x cutover,2026-10-14,2026-11-11,1
+13,Java charter (7/8): Core ingests the contract and returns generated DTOs from the seam,area:contract;priority:P1;slice:E,4.x cutover,2026-10-14,2026-11-11,2
+14,Java charter (8/8): Read shadow (Java answers compared with Python out of band),area:service;priority:P3,Post-cutover,2026-10-14,2026-11-12,2
+15,"Nightly gating and WIP passes of the contract scenarios, with Allure results",area:testing;priority:P2,4.x cutover,2026-10-14,2026-11-12,1
+16,Epic: Creeds and Values (FoundationalValues and the charter creed),area:values;priority:P2,Post-cutover,2026-10-14,2026-11-12,2
+17,Creeds and Values (1/7): Plan page mapping the value-layer increments to this repository,area:values;priority:P2,Post-cutover,2026-10-14,2026-11-12,1
+18,Creeds and Values (2/7): Prose layer: operator deprioritization statement and polarity lint,area:values;priority:P2,Post-cutover,2026-10-14,2026-11-12,1
+19,Creeds and Values (3/7): Unify the AMMERSE definitions and add accreditation,area:values;priority:P3,Post-cutover,2026-10-14,2026-11-12,1
+20,"Creeds and Values (4/7): FoundationalValues value-set kind, corpus import, non-AMMERSE fixture",area:contract;area:values;priority:P3,Post-cutover,2026-10-14,2026-11-12,1
+21,Creeds and Values (5/7): Perturbation-stability probe,area:values;priority:P3,Post-cutover,2026-10-14,2026-11-12,1
+22,"Creeds and Values (6/7): The creed section on the charter (validated, three-state)",area:contract;area:values;priority:P3,Post-cutover,2026-10-14,2026-11-12,1
+23,Creeds and Values (7/7): N-generic first-order matrix and ranking function,area:values;priority:P3,Post-cutover,2026-10-14,2026-11-12,1
+36,Follow-ups from the charter-offering bootstrap review (#35),documentation;priority:P3,Post-cutover,2026-10-17,2026-11-03,0
+40,Offering resolves a recommended-tools list with install + verify commands per activated pack/charter,area:service;priority:P2,Post-cutover,2026-10-17,2026-11-12,0
+45,"Contract release publishing (first: 0.1.0): tag-triggered workflow attaches the bundle, its .sha256 and the contract scenarios to a GitHub Release",area:contract;priority:P1;slice:D,4.0 GA (contract adopted),2026-10-19,2026-11-16,5
+49,"Derive the hand-kept lists (wire-token pairs, serviceModules, @NullMarked guard, docs operation list)",area:service;area:testing;priority:P3,Post-cutover,2026-10-19,2026-11-11,0
+50,"Build structure follow-ups: published contract variants, full dependency guard, cache relocation, coverage and doclint paths",area:contract;area:service;priority:P3,4.x cutover,2026-10-19,2026-11-11,1
+51,"Supply-chain and CI hygiene: wrapper checksum, signature verification decision, workflow nits",area:service;priority:P2,4.x cutover,2026-10-19,2026-11-11,0
+52,"Closure checker and YAML adapter follow-ups: array declared types, smaller fixtures, ambiguous bare ids, blank fragment ids",area:service;area:testing;priority:P3,Post-cutover,2026-10-19,2026-11-24,2
+55,"Epic: Charter Pack governance: override, extend and enforce policy declared by the pack author",priority:P2,Post-cutover,2026-10-19,2026-11-03,1
+61,"Pack-author how-to: open, extendable and locked in policy.yaml",priority:P3,Post-cutover,2026-10-19,2026-11-12,1
+68,Validate scenario responses against the contract bundle with a JSON Schema 2020-12 library,area:testing;priority:P2,4.x cutover,2026-10-19,2026-11-11,0
+69,"Epic: the 4.x cutover, a per-operation switch to the service",priority:P1,4.x cutover,2026-10-19,2026-11-12,3
+70,Launcher and service lifecycle: core starts and stops the charter service per worktree,priority:P1;slice:E,4.x cutover,2026-10-19,2026-11-10,1
+73,"Stale, slow and unavailable service: the seam fails closed, and freshness is fingerprinted",priority:P3,Post-cutover,2026-10-19,2026-11-11,3
+74,"Java authoritative reads (strangler stages 3 and 4, shipped with #76)",priority:P3,Post-cutover,2026-10-19,2026-11-11,0
+76,Remove the Python charter read paths from core (strangler stage 4),priority:P3,Post-cutover,2026-10-19,2026-11-11,0
+82,"Frozen, stamped projection as the only read path for value data",priority:P3,Post-cutover,2026-10-19,2026-11-12,1
+127,"Contract 0.x minor: hosted-first reshape — scoped bearer, Charter-Instance, pack-only fingerprints (ADR-0020 D12)",priority:P1,4.x cutover,2026-10-20,2026-11-03,0
+128,Mint contract 1.0.0 once the 0.x contract is stable (ADR-0022 D6),priority:P1,4.x cutover,2026-10-20,2026-11-07,1
+130,Narrow the refusal-code enum per HTTP response in the next contract version,area:contract;priority:P2,4.x cutover,2026-10-20,2026-11-11,0
+133,Decide x-extensible-enum for DiagnosticCode (and other open code enums) before contract 1.0,area:contract;priority:P2,4.x cutover,2026-10-20,2026-11-11,0
+142,"Epic: Charter Pack ecosystem: pack structure, dependencies and artifact kinds",priority:P1,Post-cutover,2026-10-22,2026-11-11,0
+143,Epic: Pack verifiability and verified distribution,priority:P2,Post-cutover,2026-10-22,2026-11-19,2
+151,Scheduled model-discipline currency pipeline (benchmark diff -> human-review PR),priority:P3,Post-cutover,2026-10-22,2026-11-11,0
+152,Experiment: does missing tension-modeling cause bad deferment at depth?,area:values;priority:P3,Backlog,2026-10-22,2026-11-12,1
+157,"Trust policy for executable pack assets, and SBOMs",priority:P2,Post-cutover,2026-10-22,2026-11-12,1
+158,Pack authoring: content-hash integrity protection + tamper evidence,priority:P2,Post-cutover,2026-10-22,2026-11-24,3
+159,"""SK verified"" pack accreditation (requires a credential / attestation server)",priority:P3,Backlog,2026-10-22,2026-11-12,1
+163,Framework/stack scope in artifact metadata (beside `applies_to_languages`),priority:P2,Post-cutover,2026-10-22,2026-11-12,1
+164,Mission-type requirement kinds: the declaration in the mission-type schema,priority:P2,Post-cutover,2026-10-22,2026-11-12,1
+178,"Align artifact schema field names across kinds (`name`/`title`, `purpose`/`intent`/`summary`/`description`)",area:contract;priority:P2,Post-cutover,2026-10-25,2026-11-11,0
+196,"Protect the release tags (contract-charter-v*, contract-packs-v*, service-v*) with a ruleset before the first final release",area:contract;priority:P1;slice:D,4.0 GA (contract adopted),2026-10-26,2026-11-18,1
+197,"Lint the workflows in CI (actionlint), and make every workflow change reach a CI group",area:service;priority:P2,Infra & Enablers,2026-10-26,2026-11-11,1
+205,"Refresh class-diagram and c4-components PlantUML: kernel move, graph-only edges and the new slices",priority:P3,Infra & Enablers,2026-10-27,2026-11-12,1
+207,"Read, fetch and try the charter contract (no Swagger UI)",documentation;area:contract;area:service;priority:P2,Infra & Enablers,2026-10-27,2026-11-11,1
+211,Add IntelliJ HTTP Client examples (`contracts/charter/examples/*.http`) and env files,documentation;area:contract;priority:P2,Infra & Enablers,2026-10-27,2026-11-11,0
+212,CI: run the `.http` examples against the service with `ijhttp`,area:testing;priority:P2,Infra & Enablers,2026-10-27,2026-11-11,0
+214,Docsite how-to: test the charter service with the IntelliJ HTTP Client,documentation;priority:P3,Infra & Enablers,2026-10-27,2026-11-11,0
+217,Generated Java client and consumer client guidance,documentation;area:contract;priority:P2,Infra & Enablers,2026-10-27,2026-11-11,5
+219,Java client: JDK 21/25 test matrix and smoke test against a started service,area:contract;area:service;priority:P2,Infra & Enablers,2026-10-27,2026-11-11,0
+220,Release: attach Java client zip + .sha256 to the contract release and verify it,area:contract;priority:P2,Infra & Enablers,2026-10-27,2026-11-11,0
+221,Forward-compatibility tests: Java client tolerates unknown enum values and unknown fields,area:contract;priority:P2,Infra & Enablers,2026-10-27,2026-11-11,0
+222,Java client versioning rule and client CHANGELOG,documentation;area:contract;priority:P2,Infra & Enablers,2026-10-27,2026-11-11,0
+223,Java client quickstart: minimal Gradle sample project + how-to,documentation;area:contract;priority:P2,Infra & Enablers,2026-10-27,2026-11-11,0
+225,(Later) Publish the Java client to Maven Central / GitHub Packages once stable,area:contract;priority:P3,Backlog,2026-10-27,2026-11-12,0
+226,"Hosted service configuration (profiles, validated properties, secrets; no Spring Cloud Config)",documentation;area:service;priority:P2,Infra & Enablers,2026-10-27,2026-11-11,2
+230,Configuration metadata and docsite reference table checked against it,documentation;area:service;priority:P2,Infra & Enablers,2026-10-27,2026-11-11,0
+234,Release builds and publishes a container image of the charter service,area:service;priority:P2,Infra & Enablers,2026-10-27,2026-11-11,1
+306,Amend the charter governance wording for contract changelog fragments (deferred until spec-kitty#6987),priority:P3,4.x cutover,2026-11-01,2026-11-11,1
+332,Core: retire the dead glossary learning and clarification pipeline,priority:P3,Post-cutover,2026-11-02,2026-11-11,0
+333,Core: point the glossary chokepoint and renderer at the active glossary contexts; drop the four scopes,priority:P3,Post-cutover,2026-11-02,2026-11-11,0
+334,Core: derive the terminology banned lists from glossary `avoid`,priority:P3,Post-cutover,2026-11-02,2026-11-11,0
+335,"Core: rename glossary_pack to glossary in activation keys and tokens, with a migration",priority:P3,Post-cutover,2026-11-02,2026-11-11,0
+336,Core: mission type as an ordinary artifact kind (drop MissionTypeNotAnArtifactKind and the CHARTER_KIND_TOKENS special case),priority:P3,Post-cutover,2026-11-02,2026-11-11,0
+337,Core: read mission types from the mission_types/{type}/ bundles,priority:P3,Post-cutover,2026-11-02,2026-11-11,0
+338,Core: load the work-package lane machine from the declared lifecycle,priority:P3,Post-cutover,2026-11-02,2026-11-11,0
+339,Core: replace step-contract GateBinding with guard entries on transitions; step enhancements and add_guards,priority:P3,Post-cutover,2026-11-02,2026-11-11,0
+340,Core: guard runner for the guard/1 interface and the builtin: guard table (fail-closed),priority:P3,Post-cutover,2026-11-02,2026-11-11,0
+341,Core: send declared emit actions; add generic step events,priority:P3,Post-cutover,2026-11-02,2026-11-11,0
+342,Core: remove the software-dev special-casing from the mission runtime,priority:P3,Post-cutover,2026-11-02,2026-11-11,0
+343,Core: render the activated anti-patterns in review prompts instead of the hardcoded checklist,priority:P3,Post-cutover,2026-11-02,2026-11-11,0
+349,Pack writes: fail fast when a second process writes the same configuration root,area:service;priority:P3,Post-cutover,2026-11-02,2026-11-12,0
+361,Epic: Core adopts the pack-ecosystem design (core follow-ups C2 to C11),priority:P3,Post-cutover,2026-11-03,2026-11-11,2
+396,"Multi-replica and tenancy model, when a hosting option is chosen",priority:P3,Post-cutover,2026-11-05,2026-11-11,0
+397,"Retire the artifact-field DRG walk (GraphWalk, ComposeResolver, GraphWalker, Descent)",area:service;priority:P2,4.0 GA (contract adopted),2026-11-05,2026-11-11,0
+404,Repair writes: let a write that fixes a broken closure through the mutability gate,priority:P2,Post-cutover,2026-11-06,2026-11-11,0
+416,Lookup performance: cache the pack location listing and parsed descriptors behind the write generation,area:service;priority:P2,Infra & Enablers,2026-11-07,2026-11-11,1
+417,Registration notices: carry artifact kinds that are not activatable,area:service;priority:P2,Infra & Enablers,2026-11-07,2026-11-11,0
+426,Effective reads: follow-ups from the PR B pre-PR review,area:service;priority:P2,Infra & Enablers,2026-11-08,2026-11-11,0
+433,Wire-token parity: pin the registration enums against their Java types,area:service;priority:P3,Post-cutover,2026-11-09,2026-11-12,0
+434,"Step transitions and action points in the mission-type schema, then step-enhancement guards and emits",area:service;priority:P2,Post-cutover,2026-11-09,2026-11-12,0
+452,"Core's synthesized project pack (.kittify/charter-packs) can't be registered: layout, graph format, keys, references",area:service;priority:P1;slice:E,Post-cutover,2026-11-09,2026-11-25,2
+463,"SonarCloud: fix the security and runtime-bug findings (Security D, Reliability E)",area:service;priority:P2,Infra & Enablers,2026-11-10,2026-11-17,2
+468,Slice D: a contract release core can vendor,priority:P1;slice:D,4.0 GA (contract adopted),2026-11-10,2026-11-25,1
+477,Whole-pack round trip refuses an `impacts` edge strength,priority:P2,Infra & Enablers,2026-11-11,2026-11-21,1
+494,Quick win: green nightlies (mutation and SonarCloud),priority:P2,Infra & Enablers,2026-11-11,2026-11-11,0
+513,"Nested substeps: recursion, the DECOMPOSES_INTO relation (with its endpoint-table row) and acyclicity",priority:P3,Post-cutover,2026-11-12,2026-11-15,2
+516,Statement authority vocabulary for doctrine and prompt statements (INVARIANT / REQUIRED / DEFAULT / EXAMPLE / BACKGROUND),area:contract;priority:P2,Post-cutover,2026-11-12,2026-11-12,0
+518,"Glossary packs: order-independent evaluator over the merged active set, with a cross-pack collision check",area:service;priority:P2,Post-cutover,2026-11-12,2026-11-12,0
+519,"Derive source-authored reference edges for non-profile project artifacts (directive, tactic, styleguide)",area:service;priority:P2,Post-cutover,2026-11-12,2026-11-12,0
+528,[ADR-4] Custom mission distribution model,priority:P3,Backlog,2026-11-12,2026-11-12,0
+530,Mutation testing: A/B the PIT minion JVM flags on a narrowed run,priority:P3;follow-up,,2026-11-12,2026-11-12,0
+531,"Mutation testing: shrink the remaining costly :packs tests under PIT, same assertions",priority:P3;follow-up,,2026-11-12,2026-11-12,0
+543,exportPack: download a registered pack as a tar.gz or zip archive,area:contract;area:service;priority:P2,Post-cutover,2026-11-12,2026-11-12,0
+549,"Epic: one pack-validation module on the kernel rule vocabulary, packaged as pack-check (ADR-0075)",priority:P2,Infra & Enablers,2026-11-13,2026-11-25,5
+596,CI: evaluate a prebuilt Linux build image to cut repeated dependency downloads,priority:P3;follow-up,,2026-11-18,2026-11-18,0
+601,The per-file closure judge sees a pack read before the lock (latent until item 13's routes),area:service;priority:P3,Post-cutover,2026-11-18,2026-11-25,0
+614,"ADR-0082 slice 1: Origin on Reason, one ClosureFault factory, ClosureVerdict as a Rationale view",priority:P1;critical-path:infra,Infra & Enablers,2026-11-20,2026-11-24,3
+632,"pack-check covers the cross-pack rules open-packs still runs in Python: undeclared preset ids, manifest derivation, and five closure rules",priority:P1;critical-path:infra,4.0 GA (contract adopted),2026-11-21,2026-11-21,1
+636,"ADR-0082 migration: one graph walk in the domain, rules from the factory, one rationale",priority:P2,Infra & Enablers,2026-11-21,2026-11-28,8
+645,Add classifier conformance cases for the folded-exclusion class (case variants of excluded files),area:contract;priority:P2,Infra & Enablers,2026-11-23,2026-11-25,2
+657,Mutation testing: split infra.storage into class-pattern parts if packs-storage nears its 110 minutes,priority:P3;follow-up,,2026-11-25,2026-11-25,0
+675,override_not_permitted names a hash-ordered pack when two packs declare the same level,area:service;priority:P3;follow-up,,2026-11-26,2026-11-26,0
+676,WriteFacts.referencesAfter drops an artifact-written reference that a removed edge's end also spells,area:service;priority:P3;follow-up,,2026-11-26,2026-11-26,0
+679,"RegistrationJobs.takeSlot can refuse a reservation 503 while a slot is free: increment, check, then decrement on overflow",area:service;priority:P3;follow-up,,2026-11-27,2026-11-27,0

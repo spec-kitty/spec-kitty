@@ -1,0 +1,104 @@
+number,title,labels,milestone,created,updated,comments
+135,Put specs into orphan branch,priority:P1,CLI 4.x stable,2026-02-12,2026-09-26,12
+425,Define canonical JSON schemas for structured planning artifacts,priority:P1,CLI 4.x stable,2026-04-06,2026-09-28,2
+426,Add CLI command surface for canonical planning-entity mutations,priority:P3,Product backlog,2026-04-06,2026-09-26,2
+427,Render structured Markdown sections from canonical JSON,priority:P3,Product backlog,2026-04-06,2026-09-26,2
+428,Migrate planning artifacts to JSON-owned state with validation and explainability,priority:P1,CLI 4.x stable,2026-04-06,2026-09-28,2
+534,[Phase 4] WP4.8 — spec-kitty explain: query surface with citations,priority:P3,Product backlog,2026-04-07,2026-09-26,9
+591,feat(cli): allow explicit mission number in `agent mission create`,good first issue;priority:P3;usability,Product backlog,2026-04-11,2026-09-26,2
+644,Encoding mixups: stop assuming UTF-8 by default and record encoding decisions at lifecycle boundaries,priority:P1,CLI 4.x stable,2026-04-15,2026-09-26,5
+668,Feature request: first-class mission correction workflow for incorrectly completed/merged missions,workflow;priority:P2,Product backlog,2026-04-16,2026-10-19,2
+706,feat(intake): add spec-kitty intake --clear command and route template cleanup through CLI,priority:P3,Product backlog,2026-04-20,2026-11-08,3
+782,Auto-inject a Spec Kitty session prompt on first command/skill invocation,priority:P3,Product backlog,2026-04-25,2026-09-26,4
+849,Make /spec-kitty.analyze a true pre-implementation readiness review,workflow;epic;priority:P2,Product backlog,2026-04-28,2026-11-12,6
+892,Add Bob slash-command renderer for .bob/commands,workflow;priority:P2,Product backlog,2026-04-30,2026-10-19,1
+893,Add Bob IDE skill renderer for .bob/skills,workflow;priority:P2,Product backlog,2026-04-30,2026-10-19,1
+896,Design optional Bob MCP and custom-mode bridge,design-spike;deferred;priority:P3,Product backlog,2026-04-30,2026-11-08,3
+1001,Feature request: Multi-repo workspace support for missions spanning multiple repos,priority:P2,Product backlog,2026-05-07,2026-10-19,2
+1149,"UX: mission accept cascade — checks have implicit ordering, operator needs 4-6 round-trips to satisfy them sequentially",priority:P1;usability,CLI 4.x stable,2026-05-19,2026-09-27,9
+1152,UX: `spec-kitty~ merge` has no dev-workspace bypass for the local-main-out-of-sync-with-origin preflight,priority:P1;usability,CLI 4.x stable,2026-05-19,2026-09-26,2
+1162,/spec-kitty.tasks should auto-detect cross-namespace owned_files for FR-007-shape deliverables,priority:P3,Product backlog,2026-05-19,2026-10-19,2
+1185,Feature: Claude Code statusline for active Mission / WP / step,good first issue;workflow;priority:P2;usability,Product backlog,2026-05-20,2026-10-19,7
+1228,Project CLI review and approval evidence,priority:P2;triage:needs-revision,Product backlog,2026-05-21,2026-09-27,2
+1238,Plan Gemini CLI deprecation and Antigravity CLI migration,priority:P2,Product backlog,2026-05-21,2026-10-19,1
+1271,"Enhancement: enforce workflow-shipping discipline in mission cere~mony — ""new .github/workflows/* requires real-runner proof before mission-review approves""",workflow;deferred;priority:P2,Product backlog,2026-05-21,2026-11-12,3
+1638,3.3.x: Add non-destructive Spec Kit import tool,design-spike;priority:P2,Product backlog,2026-06-03,2026-10-19,4
+1646,"Spike: verify Antigravity CLI plugin, skills, MCP, and hook install targets",workflow;design-spike;priority:P2,Product backlog,2026-06-03,2026-10-19,5
+1733,Add README.md files to root and mission level directories of kitty-specs,workflow;priority:P3,Product backlog,2026-06-06,2026-10-19,4
+1739,MC SI-02: Add closes_issues and related_issues as first-class fields in meta.json,workflow;priority:P2,Product backlog,2026-06-06,2026-11-12,3
+1740,MC SI-03: Introduce mission-card.json as the deterministic machine-readable mission summary artifact,workflow;priority:P2,Product backlog,2026-06-06,2026-10-19,3
+1741,MC SI-04: Wire generate_mission_card into all lifecycle gates,workflow;priority:P2,Product backlog,2026-06-06,2026-11-08,4
+1742,MC SI-05: Issue-matrix merge gate reads closes_issues from mission-card.json,workflow;priority:P2,Product backlog,2026-06-06,2026-11-08,4
+1744,MC SI-09: Retrospective generator reads wp_summary and closes_issues from mission-card.json,workflow;priority:P3,Product backlog,2026-06-06,2026-11-08,3
+1745,MC SI-10: Auto-commit mission-card.json and README.md at each lifecycle gate,workflow;priority:P3,Product backlog,2026-06-06,2026-10-19,2
+1746,"Mission Clarity Layer — deterministic mission overview, issue traceability, and agent context injection",epic;priority:P1,CLI 4.x stable,2026-06-06,2026-10-19,5
+1838,Git pre-commit hook: drop timestamp-only file changes (doctor/upgrade/regeneration commit churn),workflow;reliability;priority:P2,Product backlog,2026-06-11,2026-10-19,4
+1868,"Canonical seams exist in name only — bind authority to type/owner for package layering, mission identity, guard capability, the CI suite map, and versioned contracts",epic;reliability;priority:P1;tech-debt,CLI 4.x stable,2026-06-12,2026-10-04,13
+1927,Harden canonical-producer lint (CP001) blind spots (event-spelled / flat / baseline-key),good first issue;reliability;priority:P2;tech-debt,Product backlog,2026-06-14,2026-09-26,3
+1928,Code smells — reduce ruff / mypy --strict / SonarCloud debt (4.x),epic;reliability;priority:P1;tech-debt,Infra & Enablers 4.x,2026-06-14,2026-09-27,7
+1932,Codebase cleanup & DevEx improvements,epic;priority:P2;tech-debt,Product backlog,2026-06-14,2026-10-04,3
+2093,WP-metadata authority split: static design-intent stays frontmatter-canonical; dynamic runtime state (incl. agent/shell_pid/history/reviews) retires to event-log/invocation authority (generalize the lane retirement),workflow;reliability;priority:P1,CLI 4.x stable,2026-06-23,2026-10-19,9
+2112,Spec-kitty (cli) doesn't see its own config file?,priority:P1;usability,CLI 4.x stable,2026-06-24,2026-09-26,5
+2229,"Diff-compliance gate over-blocks bulk doc-path edits: classify by edited occurrence, not the file's dominant category",workflow;reliability;priority:P2,Product backlog,2026-06-28,2026-09-26,2
+2268,RFC: Emit a build identifier in --version output for precise issue-report traceability,good first issue;priority:P1;usability,CLI 4.x stable,2026-06-30,2026-10-19,5
+2315,Investigate: global skill installation leaks into non-kittified projects + skill-pack volume taxes context on ad-hoc dispatches (customer feedback),priority:P2;usability;research,Product backlog,2026-07-03,2026-09-26,8
+2321,Wire policy.audit governance-evidence log into the live override seams,priority:P3,Product backlog,2026-07-03,2026-10-19,2
+2322,Retire the pre-3.0 auto-discovered migration modules (compat-gated; 87 modules),priority:P3;tech-debt,Product backlog,2026-07-03,2026-09-26,2
+2323,Backfill the test_example_round_trip legacy-contract allowlist (151 entries),priority:P3;tech-debt,Product backlog,2026-07-03,2026-09-26,2
+2330,software-dev mission workflow assumes Python/pytest layout — friction for Go (and other non-Python) consumer repos,workflow;priority:P1;usability,CLI 4.x stable,2026-07-04,2026-09-28,9
+2356,tech-debt: state-contract gitignore entries duplicated in rc35 git-hygiene migration tuples,priority:P3;tech-debt,Product backlog,2026-07-04,2026-09-26,2
+2463,Cleanup: drop pre-3.2.x legacy mission support (empty-mid8 / dual-era bare-slug bridge),priority:P1;tech-debt;tidy-up,CLI 4.x stable,2026-07-08,2026-09-26,2
+2482,Stray primary matrix residue can clobber a fresher coord-side acceptance-matrix on re-stage,reliability;priority:P2,Product backlog,2026-07-08,2026-09-26,1
+2617,build-aware `upgrade --project`: apply newer builds within the same version,priority:P1;usability,CLI 4.x stable,2026-07-13,2026-10-19,2
+2626,Lane-transition auto-commit fails/crashes when lane worktree is missing after coordination-branch recreation,workflow;reliability;priority:P1,CLI 4.x stable,2026-07-13,2026-09-26,3
+2634,Extend canonical CLI-console seam to non-CLI packages (deferred from #2632 sweep; retrospective/cli.py --json is an active corruption vector),reliability;priority:P2;tech-debt,Product backlog,2026-07-14,2026-11-08,3
+2644,Refinalizing a task graph leaves stale WPCreated/TasksCompleted authority,reliability;priority:P1,CLI 4.x stable,2026-07-14,2026-09-28,2
+2675,"Type debt: 17 pre-existing mypy errors across 8 files (redundant-cast, Optional-narrowing, str↔Lane)",priority:P2;tech-debt,Product backlog,2026-07-15,2026-09-26,2
+2685,Required-on-close structured Op debrief — optional field + executor-seam enforcement + graduated depth,priority:P2;domain:invocation,Product backlog,2026-07-16,2026-11-08,2
+2690,Generated command and skill version drift has no compatibility diagnostic,priority:P2;usability;tech-debt;catfooding,Product backlog,2026-07-16,2026-09-26,4
+2704,Monorepo preparation does not include repositories required by downstream mission-review gates,workflow;reliability;priority:P2;catfooding,Product backlog,2026-07-16,2026-09-27,5
+2742,"tasks-phase authoring/validation over-rigid: whole-doc FR regex, ^WP\d{2}$ ids, whole-file overlap, fnmatch owned_files, and pre-checked tasks.md",workflow;reliability;priority:P2;catfooding,Product backlog,2026-07-16,2026-11-08,2
+2743,"acceptance-matrix negative-invariant semantics: unknown verification_method loops ""pending"" forever; grep_absence uses the whole command as a literal pattern + whole-repo scope",workflow;reliability;priority:P1;catfooding,CLI 4.x stable,2026-07-16,2026-09-27,5
+2771,[enhancement] Adopt the Build Identity contract as v1.0 QA/Supportability charter,priority:P1,CLI 4.x stable,2026-07-17,2026-11-12,3
+2839,"[Feature] On-demand mission health check — run merge's validators anytime, not just at merge time",workflow;reliability;priority:P2,Product backlog,2026-07-21,2026-09-26,3
+2844,mypy: follow_imports=skip boundary casts flagged redundant by package-level run (18 sites),priority:P2;tech-debt,Product backlog,2026-07-21,2026-10-04,3
+2849,runtime-state cutover — post-landing follow-ups (from PR #2848),reliability;priority:P2;tech-debt,Product backlog,2026-07-21,2026-09-26,2
+2872,Fork packaging: complete package-identity SSOT (detection layer + internal spec-kitty-cli hardcodes),priority:P2,Product backlog,2026-07-22,2026-09-26,2
+2883,Dossier parity reconciler (#2180) — squad-review follow-ups (MINOR/NOTE),priority:P2,Product backlog,2026-07-23,2026-09-26,5
+2904,Honor XDG Base Directory spec for user-global state on Linux/macOS (~/.kittify -> XDG_DATA_HOME/XDG_STATE_HOME),priority:P2;usability,Product backlog,2026-07-24,2026-09-26,2
+2913,Evaluate cost/benefit of the no-dead-modules architectural gate + size-ratchet,good first issue;priority:P2;tech-debt;triage:needs-decision,Infra & Enablers 4.x,2026-07-25,2026-09-27,6
+2929,Baseline capture reports missing JUnit artifact as a failed test,workflow;reliability;priority:P1;catfooding,CLI 4.x stable,2026-07-26,2026-11-05,6
+2964,Leftover terminology mismatch: migrate feature* identifiers to mission* (canonical),priority:P2;tech-debt;tidy-up,Product backlog,2026-07-27,2026-09-26,2
+2973,[enhancement] Persist workflow/command faults as a structured diagnostic event stream,reliability;priority:P2;feedback-welcome,Product backlog,2026-07-27,2026-10-19,3
+3046,"Pre-review gate: advisory gate blocks the transition on its own timeout, and the 300s budget is structurally insufficient for its own scope",priority:P1,CLI 4.x stable,2026-07-28,2026-10-08,4
+3047,"Automatic weekly release-candidate cuts: rc cadence, prerelease-aware update-checker, and rc-tolerant migration chains",release;reliability;priority:P1,Infra & Enablers 4.x,2026-07-28,2026-10-19,2
+3074,_make_merge_env derives venv bin from sys.executable — wrong spec-kitty under `uv run`,reliability;priority:P2,Product backlog,2026-07-29,2026-11-08,4
+3100,Relocate/archive completed mission planning artifacts out of the active source tree (kitty-specs/ bloat),priority:P2;tech-debt;tidy-up,Product backlog,2026-07-31,2026-11-08,2
+3123,CLI environment-skew warning is not self-repairing: reports ambient PATH version and offers no non-mutating verification,reliability;priority:P3;usability;catfooding,Product backlog,2026-07-31,2026-09-27,3
+3132,Add a project-level PR-required delivery policy to prevent direct target-branch merges,priority:P1,CLI 4.x stable,2026-08-01,2026-10-23,3
+3133,record-analysis silently writes verdict: unknown for an explicitly ready report,reliability;priority:P1,CLI 4.x stable,2026-08-01,2026-09-26,3
+3154,[TEAM-KITTY-NOMENCLATURE-01] Migrate CLI compatibility identifiers to Team Kitty and workspace vocabulary,priority:P1,4.x Work,2026-08-02,2026-10-19,3
+3343,ci: give linked-worktree immutable-wheel acceptance proof a governed CI home,priority:P1;triage:stale,CLI 4.x stable,2026-08-11,2026-09-26,1
+3356,Anti-drift anchors (DIRECTIVE_032 / glossary / ADR) dropped under prod-scale governance compaction,priority:P1,CLI 4.x stable,2026-08-12,2026-09-26,1
+3438,Windows: contract and architecture hard-gates fail before product evaluation (POSIX-only test hazards),windows;priority:P1,CLI 4.x stable,2026-08-14,2026-09-27,3
+3468,"Scope-guard false positives: symlink targets, create_intent files, and in-task-authored pages flagged ACTIVE_WP_SCOPE_VIOLATION",priority:P2,Product backlog,2026-08-15,2026-09-26,2
+3555,Consolidate the triplicated NFR-002 fail-loud wrapper around find_bare_prose_requirement_ids into one shared seam,priority:P3,Product backlog,2026-08-18,2026-11-08,2
+3652,"`$HOME` self-qualifies as a project, because `.kittify` is both the user-global state root and the project marker",priority:P1,CLI 4.x stable,2026-08-22,2026-09-26,3
+3864,"Epic: Windows / cross-platform portability — portable separators, line-ending-agnostic assertions, platform-neutral fixtures",windows;epic;reliability;priority:P1,Product backlog,2026-09-03,2026-09-27,1
+3895,Epic: Complete the artifact lifecycle registry — cleanup policy + authority classes,epic;reliability;priority:P1,4.x Work,2026-09-06,2026-09-27,2
+3959,Share the pytest test-venv across lane worktrees instead of rebuilding per lane,priority:P2;tech-debt;catfooding,Infra & Enablers 4.x,2026-09-06,2026-11-08,3
+3966,"`accept` evaluates the shared integration view, not a pre-consolidation primary checkout",workflow;priority:P2,4.x Work,2026-09-07,2026-09-26,2
+3968,"Init/transition preflight: echo topology, worktrees, merge-driver, env vars, state location and next mutation before mutating (P1.5)",workflow;reliability;priority:P2;usability,4.x Work,2026-09-07,2026-09-26,2
+3969,Explicit `abandon` / `resume` / `clean-partial` semantics; preserve burned mission IDs as auditable abandoned attempts (P1.10),workflow;reliability;priority:P2,4.x Work,2026-09-07,2026-09-26,2
+3975,Decision-log wrap fails open silently: a failed DecisionGitLog construction drops every decision event with no operator signal,priority:P1,CLI 4.x stable,2026-09-07,2026-11-08,3
+3996,Mission finalization can overwrite review baseline with post-implementation merge,priority:P1,CLI 4.x stable,2026-09-07,2026-11-08,4
+4017,e2e harness trips ensure_runtime 'Global asset input changed' (concurrency + golden-path),priority:P2,4.x Work,2026-09-08,2026-10-01,7
+4027,upgrade m_zz runtime-state backfill: _record_partial_writes/_summarize_changes key on CutoverResult.flipped (already-migrated missions recorded/counted as written this run),priority:P3;tech-debt;taken-by-human,Product backlog,2026-09-08,2026-11-08,1
+4034,"The documentation mission's generate guard only passes for greenfield, so a gap_filling mission cannot pass its own gate",priority:P2,,2026-09-08,2026-11-08,4
+4042,"Bug: `charter status` reports STALE from a retired comparison, and every recovery it names either refuses or no-ops",priority:P2,CLI 4.x stable,2026-09-08,2026-11-08,4
+4069,"Follow-ups from the 3.2.6.1 squad: same-slug concurrent rollback, meta-less debris retention, __context__ walk in the disposable predicate",reliability;priority:P2;from:squad,4.x Work,2026-09-08,2026-09-30,3
+4085,upgrade --agent-check returns a downgrade command when action is none,priority:P2,,2026-09-08,2026-11-08,3
+4089,"[bug] accept --no-commit writes acceptance-matrix.json and status views despite documenting ""without writing metadata or status changes""",priority:P2,CLI 4.x stable,2026-09-08,2026-09-28,3
+4110,"Bug: annotation rows (`InnerStateChanged`) have no audit shape family, so every one emits two spurious `UNKNOWN_SHAPE` findings",priority:P2,,2026-09-09,2026-11-08,4
+4122,Spec Kitty does not work properly in Claude Desktop — adapt to the sandbox model,priority:P1;research,CLI 4.x stable,2026-09-09,2026-11-08,6
+4169,`mission close --discard` cannot commit its own flatten when the mission's `target_branch` has been deleted,priority:P1,CLI 4.x stable,2026-09-09,2026-11-25,4

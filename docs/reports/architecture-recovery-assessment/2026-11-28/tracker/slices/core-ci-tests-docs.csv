@@ -1,0 +1,96 @@
+number,title,labels,milestone,created,updated,comments
+648,"Host the project docsite on doc-kitty (History, Vision, Roadmap, Glossary)",priority:P1;domain:docs,Infra & Enablers 4.x,2026-04-15,2026-10-19,4
+894,Document Bob support in supported agents and host-surface parity,priority:P2;domain:docs,Product backlog,2026-04-30,2026-10-19,1
+895,Add Bob Shell and IDE smoke-test checklist,workflow;priority:P2;domain:docs,CLI 4.x stable,2026-04-30,2026-10-19,2
+1059,Legacy cleanup: create a compatibility inventory and sunset policy,design-spike;priority:P3;tech-debt;domain:ci,Product backlog,2026-05-15,2026-11-08,3
+2227,Common Docs Mission B residuals: ~25 historical architecture/<era> prose mentions + 2 HELP-DRIFT warnings,good first issue;priority:P2;domain:docs,Product backlog,2026-06-28,2026-10-19,2
+2362,docs reliability: nightly docsite clickthrough / internal link-health crawl of the deployed site (dynamic sibling of #2360; internal live-site links uncovered today),reliability;priority:P3;tech-debt;domain:ci;domain:docs,Product backlog,2026-07-04,2026-11-08,3
+2956,Drop the pytest<9.1 cap by raising the pytest-xdist floor (reorder_items INTERNALERROR),deferred;priority:P3;tech-debt;domain:ci,Product backlog,2026-07-26,2026-11-08,3
+3189,"ci: no pytest job runs above Python 3.12, so interpreter-divergence defects are invisible to the gate",reliability;priority:P2;tech-debt;domain:ci,Product backlog,2026-08-04,2026-09-28,8
+3448,Self-documenting repo: migrate agent-memory gap-fillers into gates/CLAUDE.md/runbooks so SPK runs bare-system,epic;priority:P2;domain:docs,Infra & Enablers 4.x,2026-08-15,2026-10-19,2
+3463,CI: coord-topology CLI-shard coverage gap lets move-task/safe-commit regressions hide until an unrelated PR un-skips the shard,workflow;reliability;priority:P2;triage:needs-revision;tech-debt;domain:ci,Product backlog,2026-08-15,2026-09-26,3
+3535,Release-pipeline reliability — tag-to-publish automation that fails legibly and keeps its runbooks honest,release;epic;reliability;priority:P1;domain:ci,Product backlog,2026-08-17,2026-09-27,1
+3891,Epic: Docs content refresh and editorial pass,epic;priority:P2;domain:docs,4.x Work,2026-09-06,2026-11-11,4
+3978,Architectural upgrade remediation test hits 60-second timeout under concurrent load,reliability;priority:P3;domain:ci;triage:needs-investigation,,2026-09-07,2026-09-27,3
+4015,Budget-guard sweep residual: mixed timing+functional and guard-vocab-blocked tests,priority:P3;tech-debt;tidy-up;domain:ci,4.x Work,2026-09-08,2026-11-08,4
+4368,ci(routing): six src/specify_cli packages have no declared routing group and ride the catch-all,priority:P3;triage:needs-revision;tech-debt;feedback-welcome;domain:ci,Product backlog,2026-09-14,2026-09-26,3
+4437,"Epic: CI pipeline honesty — cancellation, timeout and fan-out must never masquerade as failure or as unproven",epic;reliability;priority:P1;domain:ci,4.x Work,2026-09-15,2026-09-27,3
+4732,CI: execute the deferred out-of-matrix promotions from #4374 (existing-row secondary trees + rootless families),reliability;priority:P2;domain:ci,Infra & Enablers 4.x,2026-09-18,2026-11-24,8
+4735,fix(ci): fleet_verdict report job crashes red onto merge commits when the PR closed first — false-red artifacts + suppressed terminal [ci] comment,priority:P2;domain:ci,CLI 4.x stable,2026-09-18,2026-10-19,1
+4824,Escalate 5 repo-invariant CI/release facts from local memory into repo docs (memory-curation follow-up),priority:P3;domain:ci,,2026-09-21,2026-10-01,1
+4851,Guard: any test that inspects raw source text must live in an always-on CI lane (prose-only down-route invariant),priority:P3;domain:ci,Infra & Enablers 4.x,2026-09-21,2026-10-19,1
+4914,Nightly CI: test_run_consistency_check_completes_within_budget flaky on shared runner (run 35756657364),reliability;priority:P3;tech-debt;domain:ci,Infra & Enablers 4.x,2026-09-22,2026-09-27,4
+5010,fix(ci): CI Fleet Verdict report-main crashes red (HTTP 410) when Issues are disabled on the repo (fork/mirror),reliability;priority:P2;domain:ci,CLI 4.x stable,2026-09-24,2026-09-26,2
+5043,Provision RELEASE_NIGHTLY_DISPATCH_TOKEN repo secret — the release gate (#5042) fails closed without it,priority:P1;domain:ci,CLI 4.x stable,2026-09-26,2026-09-27,1
+5052,Perf-budget regression: doctor-ops sweep exceeds 2.0s budget (measured 5.68s) — nightly performance red #5049,priority:P2;domain:ci;domain:invocation,,2026-09-26,2026-09-26,0
+5075,Mutation plugins must prove they took effect; restore a (nightly) mutation lane (Epic #5059 follow-up),priority:P3;triage:needs-revision;tech-debt;from:squad;domain:ci,,2026-09-26,2026-09-26,1
+5076,Wire the charter's zero-mypy / commitlint / security-audit gates into live CI (currently absent or '|| true') (Epic #5059 follow-up),reliability;priority:P1;triage:needs-revision;tech-debt;from:squad;domain:ci,Infra & Enablers 4.x,2026-09-26,2026-11-25,1
+5097,Publish a machine-readable known-red ledger from the nightly run and a canonical baseline selector for missions (Epic #5059 follow-up),priority:P2;tech-debt;catfooding;from:squad;domain:ci,Infra & Enablers 4.x,2026-09-26,2026-09-27,1
+5098,make ci-parity --run: execute the CI-selected shard set for the current diff locally (Epic #5059 follow-up),priority:P2;catfooding;from:squad;domain:ci,,2026-09-26,2026-11-08,1
+5250,ci: advisory Python 3.14 canary and a declared-vs-tested interpreter guard,reliability;priority:P2;tech-debt;domain:ci;from:dev,,2026-09-27,2026-09-28,2
+5260,Conflict-marker guard misses 8-char markers and NUL-byte markdown; three archived READMEs still carry unresolved conflicts,priority:P2;tech-debt;domain:ci;from:dev,,2026-09-28,2026-09-28,1
+5275,Enrol tests/reporting/ for per-PR CI (mint a 'reporting' module row like the ci row),priority:P3;tech-debt;catfooding;domain:ci;from:dev,,2026-09-28,2026-09-28,2
+5349,Red-first proof is not visible from history for most fix commits (65 of the 2026-09-27..29 fixes bundle test and fix),priority:P3;tech-debt;domain:ci;from:dev,Infra & Enablers 4.x,2026-09-29,2026-09-29,0
+5351,Shift test-smell detection left: enable ruff flake8-pytest-style (PT) rules and a pre-test static check for vacuous or over-mocked tests,priority:P2;tech-debt;domain:ci;from:dev,Infra & Enablers 4.x,2026-09-29,2026-09-30,1
+5496,Quarantined tests can run in no CI lane: retire quarantine-visibility residue and gate on lane collection,priority:P2;tech-debt;domain:ci,Infra & Enablers 4.x,2026-10-01,2026-10-01,0
+5497,"Dead-symbol gate follow-ups: star-import blind spot, auto-exempt condition (1), unused SymbolKey.as_tuple, 153 un-issued category-B entries",priority:P3;tech-debt;domain:ci,Infra & Enablers 4.x,2026-10-01,2026-10-01,0
+5508,Landing-loop git/CI tooling friction — evaluate a GitHub MCP for CI status & merge,priority:P2;research;domain:ci;from:dev,Infra & Enablers 4.x,2026-10-01,2026-10-01,0
+5511,CI Modules/Packs/Aggregate cancel main pushes per ref: a cancelled tip's modules are never re-tested (#4347 residue),reliability;priority:P2;domain:ci,,2026-10-01,2026-10-06,0
+5526,"Enabler: evaluate the charter shard runners in per-PR CI (longest pole, ~34 min critical path)",priority:P1;domain:ci;from:dev,Infra & Enablers 4.x,2026-10-01,2026-10-06,0
+5553,CI Aggregate: verify the skip-if-green re-point to the matched run on a live ready_for_review (post-merge #5510),priority:P2;domain:ci,Infra & Enablers 4.x,2026-10-01,2026-10-03,0
+5556,ci-quality.yml: apply skip-if-green on ready_for_review,priority:P3;domain:ci,Infra & Enablers 4.x,2026-10-01,2026-10-03,0
+5658,Shard-timing capture of the next module fails 2 discovery-contract tests that pass under plain pytest,priority:P3;tech-debt;domain:ci,Infra & Enablers 4.x,2026-10-04,2026-10-04,0
+5752,Commit-recipe gate: close the shape-classifier limits and widen the scan to all of src/,priority:P3;tech-debt;domain:ci;from:dev,Infra & Enablers 4.x,2026-10-05,2026-10-08,1
+5753,"Performance suite: benchmark without a threshold, timing tests without a CI job, standing cold-start import cost",priority:P2;tech-debt;domain:ci;from:dev,Infra & Enablers 4.x,2026-10-05,2026-10-08,4
+6050,Dev checkout: retired-path gate rejects stale dashboard bytecode after fast-forward,priority:P3;domain:docs,Infra & Enablers 4.x,2026-10-11,2026-10-19,1
+6100,Epic: Migrate the spec-kitty docsite to the doc-kitty toolkit,epic;priority:P2;domain:ci;domain:docs,4.x Work,2026-10-12,2026-10-31,2
+6101,Epic: QA shared ownership of acceptance/BDD; slim and absorb e2e/integration,epic;priority:P2;triage:needs-revision;tech-debt;domain:ci;domain:docs,Infra & Enablers 4.x,2026-10-12,2026-10-19,0
+6133,"BDD support: acceptance scenario contract, per-PR check and nightly evidence",epic;priority:P2;triage:repro-needed;domain:ci;domain:docs,Infra & Enablers 4.x,2026-10-13,2026-11-08,3
+6166,CI routing: changes to mission pack content and lifecycle.py skip the test modules that exercise them,epic;reliability;priority:P1;triage:needs-revision;domain:ci;from:dev,Infra & Enablers 4.x,2026-10-13,2026-10-19,5
+6175,"[#6166] Decision: should docs-only pushes/PRs run the architectural docs gates (docs freshness, dead src-path)?",priority:P2;triage:needs-revision;from:qa;domain:ci;triage:needs-decision,Infra & Enablers 4.x,2026-10-13,2026-10-19,1
+6189,[#6173 follow-up] Drive GROUP_MODULE_FANOUT from the census + within-module file selection for charter,reliability;priority:P2;domain:ci;from:dev,Infra & Enablers 4.x,2026-10-13,2026-10-19,3
+6214,CI routing: consumer census misses pack readers outside its fixed resolver-surface list,priority:P2;tech-debt;domain:ci,Infra & Enablers 4.x,2026-10-14,2026-10-14,2
+6479,"`spec-kitty plugin build` bundles fail current directory requirements (Claude bin/ + hooks path + gitignored source, Codex/OpenAI manifest fields, Copilot schema)",priority:P1;triage:needs-revision;taken-by-human;domain:ci,CLI 4.x stable,2026-10-19,2026-11-08,6
+6816,"router gate fails closed with '=incomplete' on a duplicate-named sibling job that is still running, producing a false red",reliability;priority:P2;domain:ci;triage:needs-investigation,Infra & Enablers 4.x,2026-10-30,2026-11-04,1
+6940,Glossary on doc-kitty (after #3024),priority:P3;domain:docs,,2026-10-31,2026-11-12,1
+6941,Mission and glossary pages as card-grid hubs (after doc-kitty (g)),priority:P3;domain:docs,,2026-10-31,2026-11-13,1
+6942,ADR index from doc-kitty (after doc-kitty (a)),priority:P2;domain:docs,,2026-10-31,2026-11-08,0
+6986,Create a dedicated PAT secret for the docs-index regeneration bot PR (replace the shared CHARTER_SHARD_RECAPTURE_TOKEN),priority:P1;domain:ci,Infra & Enablers 4.x,2026-11-01,2026-11-25,1
+6989,"Replace the bespoke changelog-fragment scripts with towncrier, and enable the merge queue on main",priority:P1;domain:ci,Infra & Enablers 4.x,2026-11-01,2026-11-25,1
+7015,Docs writers still emit the pre-doc-kitty audience/related shapes,priority:P2;domain:docs,,2026-11-01,2026-11-12,1
+7113,Sonar: new-code reliability rating is E on main (no tracking issue),reliability;priority:P2;tech-debt;taken-by-human;domain:ci,,2026-11-03,2026-11-08,4
+7151,Decide per-PR coverage reach for the move-task Git-validation module,priority:P2;domain:ci;triage:needs-decision,Infra & Enablers 4.x,2026-11-03,2026-11-03,0
+7152,Attribute corpus fallback parity loss for next-latency Mission across live remote observations,priority:P2;domain:ci;triage:needs-decision,Infra & Enablers 4.x,2026-11-03,2026-11-05,5
+7157,Decide per-PR reach for Git-preflight and tracked-meta refusal guards,priority:P2;domain:ci;triage:needs-decision,Infra & Enablers 4.x,2026-11-03,2026-11-03,0
+7158,Attribute offline-origin / fallback inconsistency in corpus CI before retrying #7136,priority:P2;domain:ci;triage:needs-decision,Infra & Enablers 4.x,2026-11-03,2026-11-03,0
+7185,"docs(pages): deploy-pages' own 600s timeout self-cancels a mid-update deployment, then the next deploy is refused HTTP 400 'in progress deployment'",reliability;priority:P2;domain:ci;triage:needs-investigation,Infra & Enablers 4.x,2026-11-04,2026-11-04,1
+7195,Decide contract-tools routing scope beyond mission-status imports,priority:P2;domain:ci;triage:needs-decision,Product backlog,2026-11-05,2026-11-05,0
+7256,bug(ci): Aggregate source fetch aborts after HTTP/2 stream cancellation,priority:P2;domain:ci;triage:needs-investigation,,2026-11-05,2026-11-05,0
+7259,bug(ci): SonarCloud informational report fails looking up PR metadata,priority:P2;domain:ci;triage:needs-investigation,,2026-11-05,2026-11-07,2
+7411,[S7] Generate ci-router path filters from the module registry,priority:P2;tech-debt;domain:ci,,2026-11-08,2026-11-10,0
+7452,CI: run the consolidation dry-run tests in tests/specify_cli/cli/commands per PR (two main reds on 2026-11-08),priority:P2;domain:ci,,2026-11-08,2026-11-10,1
+7468,Cross-repository checks pipeline: verify core against its pinned cross-repo inputs,priority:P2;domain:ci,,2026-11-09,2026-11-10,0
+7489,Docsite: burn down the broken-link allowlist for immutable history bodies,priority:P3;domain:docs,,2026-11-09,2026-11-09,0
+7523,Docs refresh: guides/,priority:P2;domain:docs,4.x Work,2026-11-11,2026-11-16,2
+7524,Docs refresh: architecture/,priority:P2;domain:docs,4.x Work,2026-11-11,2026-11-16,2
+7525,Docs refresh: development/,priority:P2;domain:docs,4.x Work,2026-11-11,2026-11-16,2
+7526,Docs refresh: api/ (reference),priority:P2;domain:docs,4.x Work,2026-11-11,2026-11-16,2
+7527,Docs refresh: migrations/,priority:P2;domain:docs,4.x Work,2026-11-11,2026-11-16,2
+7528,"Docs refresh: operations/, configuration/ and the small sections",priority:P2;domain:docs,4.x Work,2026-11-11,2026-11-16,2
+7532,"Close the remaining Sonar coverage gaps: cross-package --cov, nightly-only suites, subprocess CLI, policy tests",priority:P2;tech-debt;domain:ci,Infra & Enablers 4.x,2026-11-11,2026-11-25,1
+7647,"[idea] Catch drift across files with blockwatch: fixes 6 errors on main today, replaces error-prone verbose tests",priority:P3;feedback-welcome;domain:ci;triage:needs-decision,Product backlog,2026-11-14,2026-11-25,0
+7675,Docsite version stance: the docs track the live 4.x cycle and give a working 4.x install,priority:P1;domain:docs,4.x Work,2026-11-16,2026-11-25,0
+7676,"Docsite IA: separate user and maintainer material in the sidebar, search and llms.txt; show ADR decision status",priority:P2;domain:docs,,2026-11-16,2026-11-16,1
+7679,"Docsite 4.x stance S2: one version token for titles and descriptions, plus an off-cycle version gate",priority:P1;domain:docs,4.x Work,2026-11-16,2026-11-25,0
+7680,Docsite 4.x stance S3: site-wide banner for the 4.x pre-release cycle with a 3.2.x pointer,priority:P2;domain:docs,,2026-11-16,2026-11-16,0
+7682,"Docsite IA S2: an ordered tutorial learning path, placed above How-to",priority:P2;domain:docs,,2026-11-16,2026-11-16,0
+7684,"Docsite IA S4: ""Use Spec Kitty"" vs ""Build Spec Kitty"" top-level areas and search section weighting",priority:P2;domain:docs,,2026-11-16,2026-11-16,0
+7785,CI gate selection: derive module fan-out from the import graph instead of hand-maintained edges,priority:P2;status:ready;domain:ci,Infra & Enablers 4.x,2026-11-20,2026-11-25,0
+7805,Test-economy and minor follow-ups from the #7779/#7780/#7781 landing reviews,priority:P3;tech-debt;domain:ci,Infra & Enablers 4.x,2026-11-21,2026-11-24,1
+7811,[bug] SonarCloud per-PR report shows 0.0% new-code coverage although the reconciled coverage it is given covers the changed lines,reliability;priority:P2;domain:ci,Infra & Enablers 4.x,2026-11-22,2026-11-24,0
+7812,[flake] test_ast_scan_no_direct_status_imports_repo_wide exceeds its 15 s wall-clock budget under parallel load,reliability;priority:P3;domain:ci,Infra & Enablers 4.x,2026-11-22,2026-11-24,0
+7819,[bug] per_pr_home_violations misses some pytest narrowing forms and if: shapes,reliability;priority:P3;domain:ci,Infra & Enablers 4.x,2026-11-23,2026-11-24,0
+7820,"[bug] Editing a ci-module-registry.yml row selects no shard, so the row's own tests don't run on that PR",reliability;priority:P2;domain:ci,Infra & Enablers 4.x,2026-11-23,2026-11-24,0
+7869,Give tests/orchestrator_api a per-PR home (consolidate-mission envelopes run nightly only),priority:P2;domain:ci;follow-up,Infra & Enablers 4.x,2026-11-25,2026-11-25,0
+7871,"tests/ci/test_skill_source_routing.py does not run on a registry-only PR, so it cannot catch the revert it guards",priority:P2;domain:ci;follow-up,Infra & Enablers 4.x,2026-11-25,2026-11-25,0
+7874,21 non-corpus tests/contract modules have no per-PR home (the one-home rule covers corpus-marked modules only),priority:P2;domain:ci;follow-up,Infra & Enablers 4.x,2026-11-25,2026-11-25,0

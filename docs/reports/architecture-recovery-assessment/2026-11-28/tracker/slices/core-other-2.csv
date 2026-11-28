@@ -1,0 +1,104 @@
+number,title,labels,milestone,created,updated,comments
+4188,Narrow charter typecheck reports baseline Any/import-boundary errors on main,priority:P2,,2026-09-10,2026-11-08,6
+4192,Follow-up after #4189/#4190/#4194 land: finish shifting the doctrine-artifact resolver/loader abstraction boundary,priority:P2,,2026-09-10,2026-11-08,5
+4196,Compact charter review context reports success with unresolved selected directive stems on main,priority:P2,,2026-09-10,2026-11-08,3
+4221,Align research templates and event authoring with next guard contracts,priority:P2,,2026-09-11,2026-11-12,5
+4227,Cross-mission validation gaps: owned_files overlap and stale cross-mission blockers are invisible to every gate,priority:P1,CLI 4.x stable,2026-09-11,2026-11-08,3
+4230,"[process] acceptance records anchor commit SHAs that rebases orphan, twice on one PR",priority:P2,,2026-09-11,2026-11-08,4
+4232,"[tooling] acceptance-matrix.json is a finalize-time snapshot of functional ids only, so NFR/C criteria and later-added FRs cannot be recorded",priority:P2,CLI 4.x stable,2026-09-11,2026-10-09,5
+4316,"decision: mission reopen after --discard must clear discarded_at, or be refused (dashboard-invisible reopened mission)",priority:P2;triage:needs-decision,CLI 4.x stable,2026-09-14,2026-10-01,2
+4419,"PR #4415 squad MINORs: op-closures spine excluded from v2 migration, invocations-list not spine-aware, stale test count",priority:P2;tech-debt;tidy-up;from:squad,CLI 4.x stable,2026-09-15,2026-09-27,2
+4494,"Command to purge an abandoned mission's spec artifacts (kitty-specs/<slug>/), preserving the abandonment record",priority:P2,Product backlog,2026-09-15,2026-10-19,2
+4504,[squad] MINOR findings on PR #4478 — share spine idempotency guard,reliability;priority:P2;triage:needs-revision;from:squad;domain:invocation,CLI 4.x stable,2026-09-15,2026-09-27,2
+4506,Drain the #473 ruff-format-exclude ratchet (reformat the codebase to line-length 164),priority:P3;tech-debt,Infra & Enablers 4.x,2026-09-15,2026-11-08,14
+4516,"[Perf 1] Doctrine/config assets (glossary store, org-pack config, agent-profile repository) are re-parsed in full on every lookup with no per-invocation caching",priority:P1;tech-debt,CLI 4.x stable,2026-09-15,2026-10-19,88
+4517,"[Perf 2] Every CLI invocation, including --help/--version/next, eagerly imports the full events library and the heavy init command registration graph",priority:P1;tech-debt,CLI 4.x stable,2026-09-15,2026-10-19,86
+4518,[Perf 3] spec-kitty next re-reads and re-reduces the entire status event log multiple times per invocation,priority:P1;tech-debt,CLI 4.x stable,2026-09-15,2026-10-19,1
+4519,"[Perf 4] Retrospective summary is quadratic, not linear: resolve_mission rebuilds the full mission index once per mission inside the summary loop",priority:P1;tech-debt,CLI 4.x stable,2026-09-15,2026-10-19,1
+4522,[Perf 7] Git subprocess fan-out: several code paths spawn one git process per file instead of a single batched call,priority:P2;tech-debt,,2026-09-15,2026-10-01,2
+4525,[Perf 10] runtime.next.decision's top-level status import pulls in the full charter/doctrine tree even on the next fast path,priority:P3;tech-debt,,2026-09-15,2026-11-08,1
+4527,Deferred squad MINORs from PR #4497 (retrospective generator summary wording; blast-radius count),priority:P3;usability;tech-debt;tidy-up;from:squad,CLI 4.x stable,2026-09-15,2026-11-08,1
+4563,[finding] third copy of the vibe skill_paths check in the native_config provider,priority:P2,4.x Work,2026-09-16,2026-09-27,1
+4653,catalog-miss warning double-prints per genuine miss (warn channel + logger channel both render under the CLI bootstrap),good first issue;priority:P3,,2026-09-16,2026-10-19,1
+4666,Pytest prompt reaper deletes concurrently generated live CLI handoff prompts in the same checkout,reliability;priority:P2,Infra & Enablers 4.x,2026-09-16,2026-10-01,1
+4727,Route paths/windows_paths.py::_current_platform() through a canonical platform seam (census gap from #4714),windows;priority:P3;tech-debt,,2026-09-18,2026-09-27,2
+4748,"Epic: Dependency & security-hygiene — clear Dependabot/CVE advisories with legible, low-risk remediations",epic;reliability;priority:P3,,2026-09-19,2026-09-27,2
+4802,Evidence gate made unconditionally non-blocking by #4789 on a false universal-enforcement claim — orchestrator-API merge path lost its only terminal-readiness gate,priority:P2,,2026-09-20,2026-10-19,3
+4815,Lift live legacy missions onto snapshot schema_version v2 (backfill + doctor legacy read-root gap),priority:P3;tech-debt,CLI 4.x stable,2026-09-20,2026-11-08,2
+4883,Epic: Reclaim deferred squad-review MINOR/tidy-up findings (incorrectly-deferred PR nits),epic;priority:P2;tech-debt;tidy-up,CLI 4.x stable,2026-09-22,2026-09-27,3
+4902,Windows 11: RC4 still cannot install on a real desktop,windows;priority:P1;triage:repro-needed;from:qa,CLI 4.x stable,2026-09-22,2026-10-01,2
+4903,Research how external users actually use Spec Kitty before setting the next product priorities,design-spike;priority:P1;research;feedback-welcome,CLI 4.x stable,2026-09-22,2026-11-08,2
+5064,"Dev environment: make one documented sync command yield every tool the test suite and WP gates invoke (test+lint extras, radon) and skip-with-reason when absent (Epic #5059 follow-up)",good first issue;priority:P3;tech-debt;catfooding;from:squad,,2026-09-26,2026-11-08,2
+5077,"Converge mission tracer file layout on traces/<category>.md (procedure, tooling, legacy readers) (Epic #5059 follow-up)",workflow;priority:P3;tidy-up;from:squad,,2026-09-26,2026-11-08,1
+5084,Class-level fail-open audit: lint for permissive-default policy lookups and tri-state `is False` checks (Epic #5059 follow-up),reliability;priority:P3;tech-debt;from:squad,,2026-09-26,2026-11-08,1
+5103,EPIC: Test suite friction — CI topology & lanes,epic;priority:P3;tech-debt,Infra & Enablers 4.x,2026-09-26,2026-11-08,1
+5104,"EPIC: Test suite friction — ratchet, baseline & census gates",epic;priority:P3;tech-debt,Infra & Enablers 4.x,2026-09-26,2026-11-08,1
+5105,EPIC: Test suite friction — test isolation & concurrency,epic;priority:P3;tech-debt,Infra & Enablers 4.x,2026-09-26,2026-11-08,0
+5106,EPIC: Test suite friction — red-on-main & stale tests,epic;priority:P2;tech-debt,Infra & Enablers 4.x,2026-09-26,2026-11-08,0
+5107,EPIC: Test suite friction — test doctrine & review practice,epic;priority:P2;tech-debt,Infra & Enablers 4.x,2026-09-26,2026-11-08,0
+5109,EPIC: Test suite friction — test & tooling performance,epic;priority:P2;tech-debt,Infra & Enablers 4.x,2026-09-26,2026-11-08,0
+5142,"Scanner non-vacuity, part 2: ban read/decode swallows and missing scan roots (follow-up to #5139)",priority:P3;tech-debt,,2026-09-26,2026-11-08,2
+5143,"Gitignore ""must be ignored"" predicate exists four times (state/doctor.py ×2, contract test, its lift)",priority:P3;tech-debt,Product backlog,2026-09-26,2026-09-27,0
+5145,Adopt _content_identity in the six remaining hand-rolled descriptor matchers (widening holes),reliability;priority:P2;tech-debt,Infra & Enablers 4.x,2026-09-26,2026-09-27,0
+5147,Consolidate two duplicated parity/equivalence test files flagged by the #2631 catalog,priority:P3;tech-debt;tidy-up,Infra & Enablers 4.x,2026-09-26,2026-09-27,0
+5149,Extend CLI reference parity to option level so the --check-residual tombstone test can retire,priority:P3;tech-debt,Infra & Enablers 4.x,2026-09-26,2026-09-27,0
+5162,"Audit: strip mission WP/T-id labels and ""red on HEAD"" temporal docstrings from pre-existing tests",priority:P3;triage:needs-revision;tech-debt;tidy-up,Infra & Enablers 4.x,2026-09-26,2026-09-28,2
+5178,Reconcile inherited formatter and strict-mypy debt in merge closeout surfaces,priority:P2;tech-debt,CLI 4.x stable,2026-09-27,2026-10-01,0
+5198,"Tighten ratchet/census gate strength: missing row floor, size-ratchet attr guard, drop-one-entry, census stale-key message, alias scan gap",priority:P3;tech-debt,Infra & Enablers 4.x,2026-09-27,2026-09-27,0
+5199,Dedupe the exemption-file loaders into _content_identity and migrate no_follow_symlinks_apply.txt off line-based loading,priority:P3;tech-debt,Infra & Enablers 4.x,2026-09-27,2026-09-27,0
+5200,"Ratchet-remediation carry-overs: stale frozenset prose, promote cross-tier test helpers, confirm timing and fast-tier coverage",priority:P3;tech-debt,Infra & Enablers 4.x,2026-09-27,2026-09-27,0
+5273,Align core's debrief render tests and styleguide with the internal-pack renderer,priority:P3;tech-debt;catfooding;from:dev,,2026-09-28,2026-11-08,2
+5415,"Symlink test guards: skipif(not hasattr(os, 'symlink')) never fires on Windows; requires_symlinks marker is inert",windows;priority:P3;tech-debt,Infra & Enablers 4.x,2026-09-29,2026-10-19,0
+5649,Follow-ups to #3457: doctrine tactic and a lint rule for wide direct-call signatures,priority:P3,,2026-10-04,2026-11-12,2
+6676,Mission Write API: fail-closed write-service launcher (GraalVM native image),priority:P2,4.0.0 release scope,2026-10-25,2026-11-08,3
+6693,Repoint red-main-release-discipline procedure references to the RED_MAIN_RELEASE_DISCIPLINE directive on the next open-packs pin bump,priority:P3;taken-by-human,,2026-10-26,2026-11-25,5
+6709,Decide approval-feedback edge semantics left open by #6696 (damaged verdict slot; file on an already-approved WP),priority:P3,,2026-10-27,2026-11-12,2
+6721,Status actor phase 2: write profile_source and the WP-frontmatter profile fill (after the events decoder accepts the fifth key),priority:P2,,2026-10-27,2026-11-12,4
+6806,Arbiter override drops --review-feedback-file path: decide how (or whether) to record it in the ReviewOverride artifact,reliability;priority:P3,,2026-10-30,2026-11-08,0
+6828,override_policy.pack_roots_from_fragments re-derives the pack root from source_ref instead of the fragment's carried root,priority:P3,,2026-10-30,2026-11-08,0
+6835,"docs/api/cli-commands.md is stale for 22 commands; a full `build_cli_reference` regeneration rewrites 1,000+ lines",priority:P2,,2026-10-30,2026-11-08,0
+6836,[#6763 follow-up] A busy tracked runtime lock refuses at the preflight with a misleading precondition code,priority:P3;usability;domain:decisions,CLI 4.x stable,2026-10-30,2026-11-08,0
+6851,Pre-review gate never inspects a WP whose work landed on the target branch (planning-lane and single_branch shapes),priority:P2,,2026-10-31,2026-11-24,3
+6866,[bug] charter activate mission-type refuses a project-layer type the layered roster resolves,priority:P2;taken-by-human,,2026-10-31,2026-11-08,0
+6900,process: a 'workaround lens' guard so tolerated bad data and test-shaped production code get reviewed,priority:P3;tech-debt;from:dev,,2026-10-31,2026-11-08,0
+6915,Ship the full stack from core: remaining gaps for the events write service and the charter service,priority:P1,4.0.0 release scope,2026-10-31,2026-11-08,2
+6951,Converge the four remaining provenance-sidecar policy readers onto sidecar_artifact_urn,priority:P3,,2026-10-31,2026-11-08,1
+6959,"PR runs are cancelled while queued, or never start, when many agent PRs share the runner queue",priority:P2,,2026-11-01,2026-11-08,0
+7056,One ceiling-aware ancestor walker: the remaining root walks ignore GIT_CEILING_DIRECTORIES (follow-up to #7022),priority:P2;taken-by-human,,2026-11-02,2026-11-08,2
+7078,Reduce repeated CI work and harden test/coverage reporting,priority:P2,,2026-11-02,2026-11-08,4
+7122,session_start._find_project_root: give the `.kittify` walk the git ceiling and retire its test-only stop=,priority:P3;taken-by-human,,2026-11-03,2026-11-08,1
+7153,Mirror the charter's pack-name qualifier and descriptor identity grammar in core's pack schemas,priority:P2,,2026-11-03,2026-11-08,0
+7155,"Smells and Tidy-up: code-shape and architecture survey (main@dcdacbd2e5, 2026-11-03)",priority:P2;tech-debt,4.0.0 release scope,2026-11-03,2026-11-08,0
+7197,move-task unchecked-subtasks refusal drops --owned-checkout from its mark-status advice,priority:P3,,2026-11-05,2026-11-08,0
+7292,"charter synthesize: the additive-only check compares ids, not the path it writes",priority:P2;from:squad,,2026-11-06,2026-11-08,0
+7299,"Pack-path containment: a symlinked skills/ directory is unchecked, and pack-skill escapes appear on no report surface",priority:P2;from:squad,,2026-11-06,2026-11-08,0
+7482,status: repair-log CLI verb and evidence-flag mapping for the events write service (cut-over follow-up to #6195),priority:P2,,2026-11-09,2026-11-10,1
+7488,ci(nightly): escalate a security-scans outage separately from a real finding,priority:P2,,2026-11-09,2026-11-10,0
+7584,"pack_fetch replaces an open-packs cache entry non-atomically, so a concurrent reader can see a half-written tree",reliability;priority:P3;catfooding,,2026-11-12,2026-11-25,0
+7628,Op records: a structured mission_id and wp_id on every Op that belongs to a mission,priority:P2;status:ready;domain:invocation,,2026-11-13,2026-11-25,1
+7734,"`archive create` records the mission slug as `mission_id` when the mission resolves through the primary checkout, so `archive reclaim` reports RECLAIM_NOT_ARCHIVED",priority:P2,,2026-11-18,2026-11-20,0
+7735,"`mission close --discard --force` on an all-cancelled, never-consolidated coordination mission stops at the first lane with unique commits (BRANCH_HAS_UNIQUE_COMMITS), leaving the coordination branch and last lane behind and writing no `refs/spec-kitty/discarded` ref",priority:P2,,2026-11-18,2026-11-20,2
+7736,`mission close --discard` leaves untracked `retrospective.yaml` and `status.events.jsonl` in the primary checkout when that checkout is not on the mission's target branch,priority:P2,,2026-11-18,2026-11-20,1
+7744,"finalize-tasks --validate-only previews lanes with the provisional topology, not the topology the same payload says it will settle",priority:P3;from:qa,,2026-11-19,2026-11-20,0
+7745,"Issue-matrix approval refusal omits ""Missing rows"" while every recorded row is an unknown placeholder, so the blockers surface in two rounds",priority:P3;from:qa,,2026-11-19,2026-11-20,0
+7749,consolidate: lane guard + closed-world reconciliation block taking a mid-Mission main update with derived-file conflicts,priority:P2,,2026-11-19,2026-11-20,1
+7750,"`safe-commit` cannot conclude an in-progress `git merge` in a lane worktree: it runs `git commit --only -- <paths>`, which git refuses during a merge",priority:P2,,2026-11-19,2026-11-20,0
+7751,`agent action implement` prints `target: <branch>` with the primary checkout's current branch instead of the mission's target branch,priority:P3,,2026-11-19,2026-11-20,0
+7760,Tool-surface contract tests pass falsely in a lane worktree: the CLI subprocess imports the root checkout's editable install,priority:P2,,2026-11-20,2026-11-20,0
+7761,"doctor tool-surfaces: global kept-skill check adds ~0.65 s per run, and --fix skip reasons appear only in JSON",priority:P3,,2026-11-20,2026-11-20,0
+7766,[bug] consolidate --dependency-ref can launder non-Mission content merged into a lane after approval,priority:P1,CLI 4.x stable,2026-11-20,2026-11-25,3
+7845,Install Spec Kitty with Nix flakes,priority:P3,Product backlog,2026-11-24,2026-11-25,0
+7876,"move-task's 'commit lane deliverables' auto-commit stages another mission's kitty-specs files, then its own guard rejects the lane",,,2026-11-26,2026-11-26,0
+7877,move-task --to done asks for --done-override-reason for a code_change WP in the planning lane of a default Mission before it lands,,,2026-11-26,2026-11-26,0
+7881,"accept deletes a canceled WP's (never-pushed) lane branch, then consolidate fails reading it from lanes.json (closed-world window ""unknown revision"")",,,2026-11-26,2026-11-26,0
+7883,"Pre-review gate: scope-source identity depends on how the test run ended, so a crashed head run downgrades to a SOURCE_MISMATCH warning",,,2026-11-26,2026-11-26,0
+7890,Evidence window: no direct operator act to restart a work package's window; recovery costs a second rework and review,,,2026-11-27,2026-11-27,0
+7891,Planning-lane reconciliation: a merge of the target into the Mission branch blocks owned paths with a bare un-attributable refusal,,,2026-11-27,2026-11-27,0
+7892,No CLI records a Mission's base (mission_base_sha) after create; older Missions need a hand edit of meta.json,,,2026-11-27,2026-11-27,0
+7893,"#7560 pre-Mission exemption trusts any recorded mission_base_sha, including one that is not on the target",,,2026-11-27,2026-11-27,0
+7897,Nightly suite red: integration-next-shard-3,priority:P0;from:ci,4.0.0 release scope,2026-11-28,2026-11-28,1
+7898,Nightly suite red: integration-next-shard-1,priority:P0;from:ci,4.0.0 release scope,2026-11-28,2026-11-28,1
+7899,Nightly suite red: integration-next-shard-4,priority:P0;from:ci,4.0.0 release scope,2026-11-28,2026-11-28,1
+7902,"[status] A claim recorded by a generic `user` actor leaves no implementer of record, so REVIEW_NOT_INDEPENDENT cannot be lifted",,,2026-11-28,2026-11-28,0
+7903,[consolidate] No closeout path for a mission whose slices already landed on main through per-slice pull requests,,,2026-11-28,2026-11-28,0
+7905,"[retrospect] `retrospect create` reads and writes the repository root checkout for an unlanded coordination Mission, so it records an empty retrospective",,,2026-11-28,2026-11-28,0
