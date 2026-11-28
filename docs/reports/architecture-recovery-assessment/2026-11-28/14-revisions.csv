@@ -1,0 +1,170 @@
+item_id,kind,first_edition,revision,status,reason,source
+TS-01,target statement,Choice 1: the Mission record is on a git ref that no checkout holds (04 s1),"Open: (B) one ledger ref per repository written by the Events write service, or (D) a tracked file on the Mission branch",needs validation,A pull request merged on a forge or a fork leaves the ref behind; a forge rule or sandbox may refuse the push,13 s5; CH2 4.1; D1
+TS-02,target statement,Choice 2: one branch per work package (04 s1),Unchanged; GP-02 restated at the boundary first,stands,No finding of the extension contradicts it,11 GP-02; CH2 N27
+TS-03,target statement,Choice 3: approved work is integrated into the Mission branch on approval (04 s1),"Unchanged, conditional on D3 and on D29 (an unshared approval)",stands,"A provisional approval that is rejected at a join has already moved a branch; detection is workable, the permission is the architect's",13 s10; CH2 4.4a
+TS-04,target statement,Choice 4: landing is a tree-equality check and one compare-and-swap of the target (04 s1),Kept; landing is observed from git and never recorded; under squash or rebase the test is absorption at a witness commit,changed,Landed had two sources; re-observable facts are observed,13 s5 Rule L [executed X1 there]
+TS-05,target statement,"F3: guards move from core into the Python events package, in process (04 s5)",Withdrawn; the Events write service is the writer; the Python appenders are transitional,withdrawn,R22; core ADR 2026-10-22-1 D-1 names the Java write service the canonical writer,docs/adr/4.x/2026-10-22-1-the-java-write-service-is-the-canonical-event-writer.md:98 [read]; CH2 s5
+TS-06,target statement,Events system holds all guards (04 s4),Three guard classes: ledger-computable at the writer; git-observable and reported checks in the one core operation,changed,The writer cannot verify a check result; a second client would keep the weaker door,13 s7; CH2 3.4
+TS-07,target statement,"Six states, blocked as a flag, override as its own event (04 s6, s7)",Nine state names stay; sentinels removed; force becomes an override event; done derived (D35),withdrawn,"R24; the argument was the cost of porting each state twice, which one definition removes",13 s7; CH2 4.3
+TS-08,target statement,"Charter delivery: compiled committed bundle, built-ins precompiled, no daemon (04 s6, s7)",The Charter service serves reads through the seam; a committed bundle may remain as a reviewable view,needs validation,R22; the charter repository's accepted record is a daemon per worktree that fails closed; no extension assessor opened that repository,spec-kitty-charter:docs/adr/0011-seam-runtime-fail-closed-daemon-and-freshness.md:3 [read]
+TS-09,target statement,Programmatic contract: API 2.0 of about 8 verbs (04 s6),The verbs stay as thin adapters; the second implementations go; 2.0 is a version marker for the breaking set,changed,R23: the aim is not fewer interfaces,"12 s4, s6"
+TS-10,target statement,Eight stores (04 s9),Four categories with every store placed; lifecycle documents are attachments of events under (B); no committed projection,changed,R25; 148 of 817 committed status.json files are not what the log reduces to,"13 s2, s4, s6"
+TS-11,target statement,"decide is a function of type.lock.yaml, the artefacts and the record (04 s7)","Position is a fold of step events (run.step.* reused), plus git observations",changed,A completed Mission answers not_started in a clone of the same commit today,"13 s2, s8"
+TS-12,target statement,S17: the produce seam is given up; consumers read the ref (04 s10),Consumers read through the Events read API; the seam's removal is sequenced after the read service reads the ledger,changed,R22; core ADR 2026-10-13-2 D-2,docs/adr/4.x/2026-10-13-2-the-event-ledger-is-the-publication-seam-default-on-with-local-retention.md:104 [read]; E2 s4
+TS-13,target statement,F7: no import of Missions in flight (04 s5),Record: upcaster and an adoption event; workspace shape: unchanged,changed,A strict writer does not continue a discontinuous stream,13 s10; D8
+TS-14,target statement,Transitional: name map for old state names; local-file adapter behind the event port (04 s11),Withdrawn; the Python appenders and core's Python interpreter are the transitional arrangement (end T8b),withdrawn,No state is renamed; R22 flips the labels,CH2 s5; E2 s10
+TS-15,target statement,"Core falls from 524,936 to about 147,000 lines (04 s8)",Not recomputed,needs validation,"The service bindings, the unchanged state set and the application layer alter the estimate",inferred
+TS-16,target statement,"A cli module parses arguments, calls one operation and renders (04 s8)",Unchanged; plus: an adapter supplies no fact the operation can observe,stands,R23,12 s4
+R-a,target statement,No mutable Mission state in any working tree,"Split: no operational state outside the ledger (ruled, R25); not in a working tree holds under (B) only",changed,D1 is open,13 s5
+R-b,target statement,One owner per domain rule; every door reaches it through the same operation,Unchanged; three guard classes each with one place,stands,R23,12 s4; 13 s7
+R-c,target statement,No native process on the per-command path,Withdrawn; a service is the single writer of its store and the CLI fails closed with a named code,withdrawn,R22,CLAUDE.md Shared Package Boundary; ADR 2026-10-22-1:137 [read]
+R-d,target statement,An event that names a commit is shared only together with that commit,Unchanged under (B); no subject under (D),stands,D1 is open,13 s5
+R-e,target statement,Core compares no identifier that originates in a pack with a literal,Unchanged,stands,R24 asks the same of the engine,13 s8
+R-f,target statement,(none),"Git facts (landed, integrated) are observed, never recorded as state",new,Closes the two sources of landed,"13 s1, s5"
+R-g,target statement,(none),A decision is judged once at its operation; a git fact is observed again by the same function,new,Reconciles the surfaces paper with E2 on later gates,12 s4
+M3.1,disposition,"simplify: six states, blocked as a flag",retain the nine states; remove the two sentinels; force becomes an override event,changed,R24,13 s7
+M3.2,disposition,consolidate into the Python events package,"consolidate into one definition as data, interpreted at the Events write service; one corpus",changed,"R22, R24","13 s7, s11 (E-4)"
+M3.5,disposition,consolidate the manifest sources,finalize is the one bridge from planning intent to events; a later change is wp.plan.revised,changed,"WPCreated.depends_on differs from frontmatter for 105 of 2,338 work packages","13 s2, s3"
+M4.1,disposition,replace by a record on a ref,replace; the location is open,needs validation,D1,13 s5
+M4.2,disposition,"remove ordering rules, lift, arbitration, merge driver",stands under (B); under (D) a join of the file by git returns,needs validation,D1,13 s5
+M4.3,disposition,"remove the produce seam, by decision D21","remove by sequence, after the read service reads the ledger",changed,D21 is unnecessary,E2 s4
+M4.4,disposition,investigate further: Java write service on the CLI path,retain: intended; binding it is step T8,changed,R22,13 s5; pins/README.md:33 [read]
+M4.5,disposition,retain the Java read service,unchanged,stands,R22,13 s9
+M5.1,disposition,replace the Python charter by a bundle reader,transitional; replaced by the Charter service through charter.offering.api,changed,R22,CLAUDE.md Modularity SSOT; 12 s4
+M5.4,disposition,remove context state (first-load mode),withdrawn as stated,needs validation,The charter repository keeps first-load state in core's seam by an accepted record,spec-kitty-charter:docs/adr/0011-*.md:92 [read]
+M5.5,disposition,remove the per-worktree charter daemon and run-time graph,withdrawn as stated,needs validation,R22; the daemon is the accepted delivery form of the Charter service,spec-kitty-charter:docs/adr/0011-*.md:3 [read]
+M2.3,disposition,replace the step engine with run cursor by a stateless decide,unchanged; position from step events,stands,13 s8,13 s8
+M6.2,disposition,replace orchestrator_api by about 8 verbs,consolidate: thin adapters over the same operations; the second executor and claim path go,changed,R23,"12 s3.1, s4"
+M7.3,disposition,"remove rollback authority, run record, resume recovery","remove, conditional on landing being one ref update",needs validation,An interrupted operation whose ref another actor moved; settled by building T9 (P12),13 s10; CH2 4.4b
+M7.7,disposition,consolidate: independence is one guard in the events system,owned-file evidence observed from git in the core operation; independence at the writer after the identity model,changed,The one external client records every approval under one actor,12 s5; spec-kitty-orchestrator:src/spec_kitty_orchestrator/host/client.py:98-99 [read]
+M7.8,disposition,retain the pre-review gate,retain as a reported check (check.reported) with an identity,changed,A check result cannot be verified afterwards,13 s7
+M8.4,disposition,"remove the empty shim registry, its doctor and gates",keep the schema as the register of transitional arrangements,changed,TD proposes it as the register,10 s9; CH2 s5
+M8.6,disposition,investigate further: import of Missions in flight,record by upcaster and stream.adopted; workspace shape as D8,changed,13 s10,13 s10
+C25,disposition,retain; carrier: readers of the ref,retain; carrier: the Events read API,changed,R22,13 s9
+"M1.*, M7.1",disposition,remove or replace,"unchanged, on the condition that GP-01 to GP-16 are green at the boundary first",stands,"R21: the guarantees are preserved, not the tests","11 s2.1, s4"
+O59,obstruction,(none),27% of test functions reference a private symbol of the source; 5% enter through the CLI alone. Removed by: T17; T18; per step,new,"Found by the extension (R21, R23, R25)",10 s1 [relayed TA]
+O60,obstruction,(none),"The on-disk layout is hand-written in about 850 test files; one shared factory imported at collection fails 1,150 files on one vocabulary change. Removed by: T17",new,"Found by the extension (R21, R23, R25)",10 s6; tests/_factories/coord_mission.py:120-122 [relayed 10]
+O61,obstruction,(none),85 of 345 gate files die or fail with no invariant violated; 48 would pass silently; meta-gates guard the gate set. Removed by: T16; per step,new,"Found by the extension (R21, R23, R25)",10 s5 [relayed TD]
+O62,obstruction,(none),"30 ratchets hold 1,015 exceptions with no owner or end; four drain towards mechanisms marked for removal; deleting a test file is itself gated. Removed by: T16",new,"Found by the extension (R21, R23, R25)","10 s5; CH2 P11, P14"
+O63,obstruction,(none),"Rules for agents price removal above addition: changed-line coverage, per-test deletion proof, red on your branch is yours. Removed by: T16 (D33)",new,"Found by the extension (R21, R23, R25)",10 s10
+O64,obstruction,(none),"9 guarantees held only at function or gate level, 2 nowhere; 9 capabilities with no catalogue entry. Removed by: T18",new,"Found by the extension (R21, R23, R25)","11 s1, s2.3"
+O65,obstruction,(none),"The scenario, integration and e2e tiers run nightly; two scenarios use the weaker door; one plants a log row. Removed by: T17; T18",new,"Found by the extension (R21, R23, R25)",10 s4; CH2 2.5
+O66,obstruction,(none),About 490 test files reach Python charter objects; the conformance corpus holds about 50 activation cases. Removed by: before T12,new,"Found by the extension (R21, R23, R25)",10 s9; 11 GP-34
+O67,obstruction,(none),The migration registry is process-global in tests; a partial deletion gives 101 setup errors. Removed by: before T14,new,"Found by the extension (R21, R23, R25)",10 s8 (E3r)
+O68,obstruction,(none),Core has no application layer: the command function is the operation; five sites capture printed output. Removed by: T5,new,"Found by the extension (R21, R23, R25)",12 s1
+O69,obstruction,(none),The one external client records every transition under one actor; two identity models coexist. Removed by: T19 (D28),new,"Found by the extension (R21, R23, R25)",12 s5; spec-kitty-orchestrator:src/spec_kitty_orchestrator/host/client.py:98-99 [read]
+O70,obstruction,(none),The API verb for landing was renamed with no alias; both known clients call the old name. Removed by: T5,new,"Found by the extension (R21, R23, R25)",12 s3.4
+O71,obstruction,(none),"Undeclared contracts: --json of 143 options, 56 printed git remedies, 62 environment variables of which three lower a guard. Removed by: T5; T15",new,"Found by the extension (R21, R23, R25)",12 s3.5
+O72,obstruction,(none),"Mission-level state is outside the ledger: acceptance, discard, retarget, settlement, step position. Removed by: T6",new,"Found by the extension (R21, R23, R25)",13 s2
+O73,obstruction,(none),"The vocabulary is disordered: four row shapes, two aggregate keys in 551 of 856 logs, 14 kinds unread or unwritten. Removed by: T6",new,"Found by the extension (R21, R23, R25)",13 s3; CH2 4.2
+O74,obstruction,(none),"Legacy history is not a chain a strict writer accepts: 268 discontinuous logs; 2,907 of 3,705 approvals without a stamp. Removed by: T8b (P13)",new,"Found by the extension (R21, R23, R25)","13 s2, s10"
+O75,obstruction,(none),The ledger ref does not travel with a pull request or a fork; its push can be refused by a forge rule or a sandbox. Removed by: D1 (P11),new,"Found by the extension (R21, R23, R25)",13 s5; CH2 4.1
+O76,obstruction,(none),Lifecycle operations write four documents on a code-carrying branch. Removed by: T8b; T9,new,"Found by the extension (R21, R23, R25)",13 s6; CH2 4.4c
+O77,obstruction,(none),"No owner yet: identity model, schema of the lifecycle definition, join at sync, compaction; the write-service pin is not vendored. Removed by: D28; D36; T8a",new,"Found by the extension (R21, R23, R25)",13 s9; pins/README.md:33 [read]
+O01,obstruction,The status log is a tracked file on code branches; remedy: the record on a ref (T8),Still the root for workspaces and landing; the remedy is open,needs validation,D1,13 s5
+O12,obstruction,Lane vocabulary and legal edges in three to five places in two languages; too many states,Three copies remain the obstruction; the number of states is not,changed,R24,13 s7
+O16,obstruction,A Java write service is built and released while every transition goes through Python,"The service is not yet bound: incomplete extraction, not excess",changed,R22,CH2 s5
+O41,obstruction,Architectural gates and AST pins freeze present module shapes,"Widened by O61, O62",changed,Measured by TD,10 s5
+O42,obstruction,Tests patch private names across modules,"Widened by O59, O60",changed,Measured by TA,"10 s1, s6"
+O43,obstruction,"Recorded decisions encode the present shape, among them no Python fallback writer",Loses its challenge of no Python fallback writer,changed,R22,CH2 s5
+O47,obstruction,The produce seam has registrants outside core; removal waits for a ruling,Removed by sequence after the read service reads the ledger; the registrants' owner is still asked,changed,D21 unnecessary,E2 s4
+T1,step,Retire copies and unread stores; deletes the shim registry with its gates,Plus: stop writing the frontmatter mirror and stop committing status.json (part of E-1; mission-events.jsonl stays until T4); keeps the shim-registry schema. Does not wait for D1,changed,"Mirror off failed 4 of 468 tests, all tests of the mirror",10 s8 (E2); 13 s11; CH2 s5
+T2,step,One Mission value; one predicate per rule,Unchanged; tests that patch private resolvers are restated first. Does not wait for D1,stands,,11 s4
+T3,step,The charter seam carries the traffic,Unchanged; supports T12. Does not wait for D1,stands,R22 makes the seam the intended routing point,10 s9
+T4,step,Built-in types on the declared path; can start now; undone by a revert,"The message-form difference of the two guard paths is fixed first; the parity test's direction is reversed; GP-25, GP-26, GP-29 precede. Does not wait for D1",changed,"Removing one entry failed 15 tests, 3 on a real defect",10 s8 (E1a); CH2 s5
+T5,step,One operation behind every door: all guards into one core operation,"Split. Now S1 to S5 and S6a: one landing executor, verb alias, one claim sequence, stubs removed, no output capture; git and check guards into the operations. Independence moves to T19, ledger-computable guards to T7. Does not wait for D1",changed,Guards move in three groups; independence on every door refuses every approval of the one client,"12 s5, s6; CH2 s6"
+T6,step,"Six states, one envelope, one log per Mission","Loses six states. One envelope, one stream per Mission, vocabulary disposed of and completed, acceptance, cancellation and retarget as events, landing observed, readers read the projection (E-2, E-3, S8). Does not wait for D1",changed,"R24, R25","13 s3, s11; E2 s10"
+T7,step,Guards and fold behind append in the Python events package,"Replaced: the work-package lifecycle as a definition document, one generic interpreter at the service, a corpus owned by Events (E-4, S6c). Waits for D36 and T19. Does not wait for D1 [inferred]",changed,"R22, R24",13 s11; E2 s10
+T8a,step,(part of T8),"The write-service release, its pin, the launcher and refusal codes. Does not wait for D1",new,The pin is not vendored,pins/README.md:33 [read]
+T8b,step,"T8: the record on a ref, with sync",The service writes the ledger for new Missions at the decided location; Python appenders go in the same release; sync (E-5). Merges old T7 and T8. WAITS FOR D1 and P11,changed,The location is open,"13 s5, s11"
+T9,step,"Work-package branches, accept, land, API 2.0","Adds: landing as one compare-and-swap with no run record, the acceptance pin, the listing of an integration rejected at a join, three verdict changes in the boundary suite. WAITS FOR D1 (design of accept, home of lifecycle documents)",changed,"13 s6, s10",13 s10; 11 s2.3
+T10,step,Stateless decide; one type format; waits for T4 and T8,"Position is a fold of step events; guards as data from the closed set; waits for T4 and T6, not T8. Does not wait for D1 [inferred]",changed,The fold works on the ledger wherever it is stored,13 s8
+T11,step,Remove the old Mission shape as a set,"Also retires about 5,000 tests and 29 gates as sets against the guarantee list. Its extent WAITS FOR D1",changed,The first edition named no test work,10 s9; CH2 s5
+T12,step,Charter switch to the compiled bundle,Target form per R22: reads through the Charter service; corpus rows in the charter system first. Does not wait for D1,needs validation,The charter repository was not opened,10 s9; 11 s4
+T13,step,Tools as data rows,"Unchanged; GP-38, GP-39 at the boundary first. Does not wait for D1",stands,,11 s4
+T14,step,Baseline cut,Unchanged; converter scenarios per starting shape first; per-migration tests retire with it. Follows T11,stands,,11 s4
+T15,step,4.1.0: remove aliases and any import,Unchanged. Follows T11,stands,,07
+T16,step,(none),"Register of gates and ratchets with class, owner, end; four ratchets frozen; catalogue GP-01 to GP-41 ratified and its nine gaps filled; rules for agents replaced. Waits for D33. Does not wait for D1",new,Phase A,"11 s4, s5"
+T17,step,(none),One test driver in the per-pull-request tier whose verbs are the application-level operations. Does not wait for D1,new,Phase B; where tests first and surfaces first are the same work,11 s3; CH2 s6
+T18,step,(none),"Boundary tests on today's implementation through the strong door: first GP-02, GP-09, GP-13, GP-18, GP-28, then the partly covered ones. Does not wait for D1",new,Phase C,11 s4
+T19,step,(none),"Identity: principal and agent on every transition (S7); then independence in the one verdict operation, reporting first, enforcing after a client release (S6b). Waits for D28. Does not wait for D1",new,Identity precedes independence,"12 s5, s6"
+T20,step,(none),Fold the 34 parallel test homes; tombstones become one list of retired names with an end. Follows T11,new,Phase E,11 s4
+P1,probe,Push contention on one record ref,Adds the per-stream token and whole-blob appends,changed,E2 s4,E2 s4
+P2,probe,Java guards against core's guards,Java guards against the lifecycle definition,changed,E2 s10,E2 s10
+P3,probe,Desk check of tool rows,Unchanged,stands,,07
+P4,probe,Pilot Mission on work-package branches,Unchanged,stands,,07
+P5,probe,Reading pass over cli and unassessed packages,"Adds the unread command bodies: planning, doctor, migrate, charter",changed,A second implementation may hide there,12 s2
+P6,probe,Replay tree equality over landed Missions,Unchanged; informs the three changing verdicts,stands,,11 s2.3
+P7,probe,Research and documentation guards as declared checks,Against the closed set of nine guard kinds; includes the message-form difference,changed,13 s8,13 s8
+P8,probe,Fold existing logs by append order,Unchanged; still gates T6,stands,,E2 s10
+P9,probe,Replay of local-only rows through the state machine at sync,Adds a provisional event that already moved a branch,changed,CH2 4.4a,13 s10
+P10,probe,Ask who holds Missions in flight and who reads the log,Adds: who works through forks; forge rules on every branch; unknown API callers,changed,13 s5; 12 s7,13 s5
+P11,probe,(none),"sync against a remote with a rule on every branch, from a sandbox with restricted credentials, and against a fork",new,Settles D1,13 s5
+P12,probe,(none),An interrupted one-compare-and-swap landing whose ref another actor then moved,new,Settles M7.3,13 s10
+P13,probe,(none),Strict replay of the 268 discontinuous logs through the upcaster and an adoption event,new,Informs D8 and T8b,13 s10
+P14,probe,(none),Cost of finding the witness commit on the target's first-parent history,new,Limit of Rule L,13 s5
+P15,probe,(none),A larger sample of retain tests; the 21 strict xfail markers read one by one,new,5 of 15 survive unchanged; the sample carries about 25 points either way,10 s3; CH2 s8
+P16,probe,(none),The landing reroute against the API conformance fixtures; self-approval through agent status emit; per-agent ids from the client,new,Safe to settle in a disposable clone,12 s8
+D1,decision,"May the live Mission record leave the target tree, onto a ref; default yes",Ruled: no competing copies of operational state (R25). Open: (B) ledger ref or (D) file on the Mission branch; one decision with D2,changed,Forge and fork flows; P11,"13 s5, s12"
+D2,decision,May the tool push the record; default sync auto,Merged into D1; auto is not sufficient where a forge merges or a fork contributes,changed,CH2 4.1,13 s5
+D3,decision,Integration on approval or at acceptance; default on approval,Still open; sub-question D29; P4 and P9 as widened,needs validation,CH2 4.4a,13 s10
+D4,decision,Record writer: Python library or Java service; default library,Ruled: the Events write service. Remaining: a dependency (T8a),unnecessary,R22; ADR 2026-10-22-1 D-1,docs/adr/4.x/2026-10-22-1-*.md:98 [read]
+D5,decision,Six states before the record contract reaches 1.0; default yes,Ruled: the states stay. Whether done is derived is D35,unnecessary,R24,13 s7
+D6,decision,Does 4.0.0 wait for the charter system's compile; default wait,"Direction ruled: the Charter service is the destination. Left: the date of the switch against 4.0.0, with a stated end",changed,R22 with R7 and R17,00 R22; CLAUDE.md Modularity SSOT
+D7,decision,Narrowing: also only: per pack and opt-in kinds,Unchanged; implemented in the Charter service,stands,,09
+D8,decision,Missions in flight: no import,"Split: record by upcaster and adoption event, an unstamped approval authorises no landing; workspace shape unchanged",changed,13 s10,13 s10; GP-09
+D9,decision,Upgrade floor 3.2.x,Unchanged,stands,,09
+D10,decision,Tool rows; features by desk check,Unchanged,stands,,09
+D11,decision,API 2.0 of about 8 verbs,The aim is ruled out as an aim. Left: is the breaking set API 2.0 or 1.x minors with notices,changed,R23,"12 s6, s7"
+D12,decision,Acceptance interactive unless a standing delegation,Unchanged; presumes the principal of D28,stands,,12 s5
+D13,decision,Default landing strategy: merge commit,"Unchanged, reinforced: three defaults across doors today; squash is observed by absorption",stands,,12 s3.2; 13 s5
+D14,decision,"Optional capabilities C20, C26, C28, C31",A guarantee is written before a step touches them,needs validation,No catalogue entry,11 s2.3
+D15,decision,Supersede recorded decisions as sets,"Unchanged; one challenge fewer, one set more (the test rules)",stands,,10 s10
+D16,decision,One record ref per repository,Unchanged; has a subject under (B) only,stands,,13 s5
+D17,decision,Experiments and the reading pass authorised,Unchanged; extended to P11 to P16,stands,,14 s5.4
+D18,decision,Is a human accepted the named tip an acceptable landing guarantee,"Still open; it now decides the expected verdicts of GP-08, GP-10, GP-11; P6 first",needs validation,11 s2.3,11 s2.3
+D19,decision,"Must a clone work without the charter system; default yes, bundle committed","Premise contradicted. Left: what a clone does without the service, and whether a committed bundle stays as a view",changed,R22; charter ADR-0011,spec-kitty-charter:docs/adr/0011-*.md:77 [read]
+D20,decision,Are the constraints of 08 adopted,Adopted through the register of T16; nine constraints and seven scenarios added,changed,No existing gate checks one of the 27 in full,10 s5
+D21,decision,Is event consumption by other systems a 4.0 need; remove the seam,Ruled: consumers read through Events; removal is sequenced,unnecessary,R22; ADR 2026-10-13-2 D-2,docs/adr/4.x/2026-10-13-2-*.md:104 [read]
+D22,decision,The breaking set lands before 4.0.0,Unchanged,stands,,09
+D23,decision,Guards behind every door on API 1.x at once,"Principle ruled. The guards move in three groups (T5, T19, T7); notice periods fall under D11 and D28",changed,R23; CH2 s6,12 s6
+D24,decision,Baseline cut is a retirement under DIRECTIVE_044,Unchanged,stands,,09
+D25,decision,End of support for the last release with consolidate,Unchanged,stands,,09
+D26,decision,RACI and significance scoring,Unchanged,stands,,09
+D27,decision,Custom mission types in the old formats stop loading,Unchanged; guard kinds are the closed set,stands,,13 s8
+D28,decision,(none),"Identity: principal and agent on every event, or a declared trust level. Default: two fields. Gates T19, T7",new,The one client uses one actor per run,12 s5
+D29,decision,(none),May an unshared approval integrate work into the Mission branch. Default: yes; one rejected at a join is listed at accept. Gates T9,new,CH2 4.4a,"13 s10, s12"
+D30,decision,(none),"Forks: import by replay, sealed copy, or not supported in 4.0. Default: not supported as the floor, import by replay as the mechanism. Under (B) only. Gates T8b",new,13 s5,13 s5
+D31,decision,(none),mission_number: retire as stored state or derive from landing order. Default: retire. Gates T6,new,It cannot be allocated when a forge lands the Mission,13 s3
+D32,decision,(none),May mission.accepted pin the accepted commit. Default: yes. Gates T9,new,A pinned commit survives branch deletion,13 s10
+D33,decision,(none),"Adopt the guarantee catalogue and the rules for agents, replacing the test rules of CLAUDE.md, the charter and DIRECTIVE_041. Default: yes. Gates T16",new,The present rules price removal above addition,10 s10; 11 s5
+D34,decision,(none),"May a Mission be accepted with self-approved work packages. Default: yes, recorded and shown at accept; a project may forbid it. Gates T19",new,Single-tool users,"12 s5, s8"
+D35,decision,(none),Is landing observed and done derived. Default: yes. Gates T6,new,It removes one recorded transition from a valued lifecycle (R24),13 s5; CH2 4.3
+D36,decision,(none),"Owners: format of the lifecycle definition, the join at sync, a second direct client of the write service. Default: Events owns the format; core drives the join and Events judges; not in contract until identity exists [inferred]. Gates T7, T8b",new,13 lists them under nobody yet,13 s9
+AC-05,constraint,Core knows the transitions the record contract names,The transitions are named by the lifecycle definition,changed,R24,13 s7
+AC-09,constraint,A rule in two languages has one definition; the other side is generated or held by a corpus,One definition as data and a corpus owned by Events; not parity against a pinned core commit,changed,13 s7,13 s7
+AC-11,constraint,No mutable Mission state in any working tree,Holds under (B); restated if D1 is (D),needs validation,D1,13 s5
+AC-12,constraint,A view is never read as authority and is reproducible,A projection is never committed and never a fallback,changed,With the log deleted and the snapshot kept every answer was wrong and the validator passed,13 s2
+AC-13,constraint,An event that names a commit is shared only with that commit,Holds under (B),needs validation,D1,13 s5
+AC-14,constraint,Correctness needs no clone-local configuration,Holds under (B); under (D) a merge driver question returns,needs validation,D1,13 s5
+AC-28,constraint,(none),An adapter supplies no fact the operation can observe,new,Extension,12 s4
+AC-29,constraint,(none),No operational field is read from a planning document or a projection,new,Extension,13 s11 (E-3)
+AC-30,constraint,(none),No event asserts a git fact; a cached witness counts only when re-verified,new,Extension,13 s5
+AC-31,constraint,(none),Lifecycle rules are data; no legal-edge table outside the interpreter; an unknown guard kind fails at compile,new,Extension,"13 s7, s8"
+AC-32,constraint,(none),Every event carries principal and agent; independence compares agents,new,Extension,12 s5
+AC-33,constraint,(none),A service is the only writer of its store; the CLI refuses with a named code when it is absent,new,Extension,ADR 2026-10-22-1:137 [read]
+AC-34,constraint,(none),No test outside the driver writes the layout; a new test names no private symbol,new,Extension,11 s3
+AC-35,constraint,(none),"Every gate and ratchet has a register entry with class, owner and end; a gate whose subject is gone fails",new,Extension,11 s4; 10 s5
+AC-36,constraint,(none),A structural step names the guarantees it keeps green and the sets it retires,new,Extension,11 s5
+S-09,constraint,X records an approving verdict on its own work: refused by the one independence guard (D4),Recorded as a self-approval; not counted as independent; equal principals allowed (D28),changed,12 s5,12 s5
+S-10,constraint,The record answers who landed,The record answers who accepted; who landed is read from git,changed,Rule L,13 s5
+S-17,constraint,A row no longer legal is refused and reported at sync,It is recorded as rejected at the join; its integration is listed at accept,changed,13 s10,13 s10
+S-20,constraint,An interrupted operation completes or refuses when run again,Holds while landing is one ref update; a foreign move refuses,changed,13 s10,13 s10
+S-22,constraint,A fresh clone with no reconcile reads correct state,Holds under (B),needs validation,D1,13 s5
+S-24,constraint,(none),"A pull request merged on a forge by merge, squash or rebase with no tool run: a fresh clone reads the Mission as landed; an unaccepted tip reads in the target, not accepted",new,Extension,13 s5
+S-25,constraint,(none),A contribution from a fork: the answer of D30,new,Extension,13 s5
+S-26,constraint,(none),Every projection deleted: no answer changes. The ledger deleted: the tool refuses,new,Extension,13 s2
+S-27,constraint,(none),"An approval that names no commit authorises no landing, for adopted old streams too",new,Extension,11 GP-09
+S-28,constraint,(none),The write service is absent: a state-changing command refuses with a named code; nothing is written,new,Extension,ADR 2026-10-22-1:137 [read]
+S-29,constraint,(none),One orchestrator delegates two agents: the approval is independent; in single-agent mode it is a self-approval shown at accept,new,Extension,12 s5
+S-30,constraint,(none),An API caller asserts evidence that git contradicts: the operation follows git,new,Extension,12 s6 (S6a)
