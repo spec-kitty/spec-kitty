@@ -1,0 +1,144 @@
+number,title,labels,milestone,created,updated,comments
+104,[DKM15] Adopt @spec-kitty design packages across Doc Kitty layouts,priority:P2,,2026-09-19,2026-11-21,1
+148,Later: port DocKitty Markdown plugins to Sätteri,priority:P3,,2026-10-14,2026-11-21,3
+150,"Page feedback: an ""Edit this page"" link for GitHub (feedback.editLink)",priority:P2,0.8.0,2026-10-14,2026-11-21,1
+246,Add a Playwright check for the JSON-diagram lightbox,priority:P3,,2026-10-31,2026-11-16,1
+262,Nested persona slugs in `audience.profile`,priority:P2,0.8.0,2026-10-31,2026-11-21,0
+263,Multi-file Contextive glossary (`imports:`) and a configurable glossary path,priority:P2,0.8.0,2026-10-31,2026-11-21,0
+264,Glossary hub as a chromed card grid,priority:P2,,2026-10-31,2026-11-21,1
+265,A preamble option for the generated `llms.txt`,priority:P1,0.8.0,2026-10-31,2026-11-21,0
+266,Test a `docsDir` outside the Astro project (`docsDir: '../docs'`),priority:P2,0.8.0,2026-10-31,2026-11-21,0
+276,"deploy.yml: a docs-only push can cancel a waiting code deploy, leaving code undeployed",priority:P2,,2026-11-01,2026-11-21,1
+278,"Let a charter add page types and kinds (`vocabulary.types.add`, `kinds.add`)",priority:P2,0.8.0,2026-11-01,2026-11-21,0
+279,"Render `sources` and `verified` on the page, not only in the agent API and OKF",priority:P2,,2026-11-01,2026-11-21,0
+280,"Carry extension metadata, related notes and third-party generator stamps into the agent API and OKF",priority:P2,0.8.0,2026-11-01,2026-11-21,0
+281,Agent surfaces at scale: `llms.txt` and `api/index.json` outgrow one read past a few thousand pages,priority:P2,,2026-11-01,2026-11-21,1
+286,Epic: corpus scale and fidelity for large generated sites,epic;priority:P2,,2026-11-02,2026-11-22,0
+287,PlantUML opt-in: let the include check take an operator-asserted service allowlist for non-container services,priority:P3,,2026-11-02,2026-11-21,0
+289,"Bibliography and reference pages: a page per catalog entry, a references hub, and typed reference links, from one data file",priority:P2,,2026-11-03,2026-11-21,1
+295,Setting `starlight.head` drops the toolkit's own head entries,priority:P3,,2026-11-07,2026-11-21,0
+296,Flaky test: gherkin-generate.test.ts fails when a second boundary passes,priority:P3,,2026-11-07,2026-11-21,0
+297,Axe flags Expressive Code blocks before their script adds tabindex,priority:P3,,2026-11-07,2026-11-21,0
+299,AGENTS.md describes docs sections that don't exist,priority:P3,,2026-11-08,2026-11-21,0
+300,No check that two builds produce byte-identical output,priority:P3,,2026-11-08,2026-11-21,0
+303,"OpenAPI: render every spec origin from its verified, digest-named cache copy",priority:P3,,2026-11-08,2026-11-21,0
+304,"OpenAPI agent records: one projection for every surface (titles, URL form, section listing)",priority:P3,,2026-11-08,2026-11-21,0
+305,OpenAPI archive: derive route-safe labels from semver file names,priority:P3,,2026-11-08,2026-11-21,0
+308,MCP search_pages: opt-in body-text match,priority:P3,,2026-11-09,2026-11-21,0
+309,"OKF export: include drafts when the site publishes them, or record what was omitted",priority:P2,,2026-11-09,2026-11-21,0
+310,Agent API: a static full-text search artifact,priority:P3,,2026-11-09,2026-11-21,0
+311,"Agent API: corpus links relative to the serving site, canonical URL kept separately",priority:P2,,2026-11-09,2026-11-21,0
+312,"Per-file exclusion and an exported ""unpublished routes are absent"" built-artifact check",priority:P2,,2026-11-09,2026-11-21,0
+313,Gate for fallback and duplicate page descriptions,priority:P2,,2026-11-10,2026-11-21,0
+318,Epic: page feedback — edit this page and comments,epic;priority:P3,,2026-11-11,2026-11-22,0
+319,"Page feedback: page-level giscus comments (feedback.comments, scope: page)",priority:P2,,2026-11-11,2026-11-21,0
+320,"Page feedback: issue-link ""Discuss"" fallback for hosts other than GitHub",priority:P3,,2026-11-11,2026-11-21,0
+321,"Page feedback: section comments, one giscus thread per <slug>#<heading-id>",priority:P3,,2026-11-11,2026-11-21,0
+322,Page feedback: build-time ingest of discussion and PR feedback into pages and /api/pages,priority:P3,,2026-11-11,2026-11-21,0
+323,Page feedback: agent-prompt edit mode (editLink.mode: agent | both),priority:P3,,2026-11-11,2026-11-21,0
+324,Page feedback: GitLab/Bitbucket edit URLs and Hypothesis or self-hosted annotation comments,priority:P3,,2026-11-11,2026-11-21,0
+325,Decision: the feedback config contract and per-page/per-section opt-out,priority:P2,,2026-11-11,2026-11-21,0
+328,Epic: first-class kitty packs — generated pack pages and a repository's active charter,epic;priority:P1,,2026-11-12,2026-11-22,0
+331,Packs slice 5: DRG cross-links and backlinks,priority:P2,,2026-11-12,2026-11-21,0
+332,Packs slice 6: active charter hub for a kittified repository,priority:P2,,2026-11-12,2026-11-21,0
+333,"Packs slice 7: git and bundle sources, publication policy",priority:P3,,2026-11-12,2026-11-21,0
+334,"Packs slice 8: remaining kinds, search weighting and rename aliases",priority:P3,,2026-11-12,2026-11-21,0
+335,Packs slice 9: several versions of a pack,priority:P3,,2026-11-12,2026-11-21,0
+338,Packs slice 3: pack pages at parity with open-packs' gen_pack_reference.py,priority:P2,,2026-11-13,2026-11-21,0
+339,Packs slice 4: kind hubs and artefact pages,priority:P3,,2026-11-13,2026-11-21,0
+340,Epic: Large hubs — sidebar child cap and paged hub listings,epic;priority:P1,,2026-11-13,2026-11-21,0
+342,Large hubs slice 2: paged hub listing,priority:P3,,2026-11-13,2026-11-25,2
+343,"Large hubs slice 3: progressive listing (load more, sort, filters, card layout)",priority:P3,,2026-11-13,2026-11-21,0
+344,Large hubs slice 4: llms.txt summary mode for large sections,priority:P3,,2026-11-13,2026-11-21,1
+345,Epic: Missions and Ops pages for kittified repositories,epic;priority:P1,,2026-11-13,2026-11-21,1
+347,Missions slice 2: mission reader and contract snapshot,priority:P3,,2026-11-13,2026-11-21,0
+348,Missions slice 3: mission pages and status hub,priority:P3,,2026-11-13,2026-11-21,0
+349,Missions slice 4: Op ledger,priority:P3,,2026-11-13,2026-11-21,0
+350,Roadmap and planning pages: read epics and sub-issues from the tracker at build time,priority:P3,,2026-11-16,2026-11-21,2
+351,Epic: core docsite parity — close spec-kitty's DocFX→doc-kitty gaps,epic;priority:P1,,2026-11-16,2026-11-25,0
+352,Epic: agent retrieval fidelity — findings from the four-route retrieval experiment,epic;priority:P2,,2026-11-16,2026-11-16,0
+353,"Epic: generated reference pages — one ""generated section"" contract for schemas, CLIs and config",epic;priority:P2,,2026-11-16,2026-11-16,0
+354,Epic: kitty consumer upgrade and conformance,epic;priority:P2,,2026-11-16,2026-11-16,0
+355,"Epic: doc-kitty repo health — own docs, tests, CI and OpenAPI hardening",epic;priority:P3,,2026-11-16,2026-11-25,0
+356,"Core parity: date-seq ADR ids, with a cross-era duplicate-id check and an ADR index",priority:P2,,2026-11-16,2026-11-21,0
+357,"Core parity: a helper to migrate legacy frontmatter shapes (audience, empty related)",priority:P3,,2026-11-16,2026-11-21,0
+358,"Retrieval eval: a repeatable four-route check (MCP, JSON API, OKF, llms.txt/Markdown)",priority:P3,,2026-11-16,2026-11-21,0
+360,"Generated reference: a JSON-Schema directory becomes Schematic pages, family hubs and a drift check",priority:P2,,2026-11-16,2026-11-21,0
+361,"Generated reference: a CLI reference rendered from a committed command dump, with a freshness gate",priority:P2,,2026-11-16,2026-11-21,0
+362,Generated reference: a configuration-properties table from configuration metadata,priority:P3,,2026-11-16,2026-11-21,0
+363,Generated reference: an event-type catalog block from a mapping file,priority:P3,,2026-11-16,2026-11-21,0
+364,Conformance: a `dockitty-conformance` report bin for consumer repositories,priority:P2,,2026-11-16,2026-11-21,0
+365,"Upgrade: spec-kitty-open-packs from toolkit 0.3.0 to 0.7.x, with README hubs and `kind`",priority:P2,,2026-11-16,2026-11-21,0
+366,"Upgrade: spec-kitty-events from toolkit 0.6.0 to 0.7.x, and fix its docs version drift",priority:P3,,2026-11-16,2026-11-21,0
+367,"Upgrade: spec-kitty-charter from toolkit 0.7.0 to 0.7.1, and fix its contract-version drift",priority:P3,,2026-11-16,2026-11-21,1
+368,"Upgrade: spec-kitty core pin bump and docs drift sweep (versions, removed commands, dead links, doc mission metadata)",priority:P2,,2026-11-16,2026-11-21,0
+369,Build-time diagrams: Mermaid edges and ArchiMate labels unreadable in dark mode,priority:P1,,2026-11-16,2026-11-22,4
+370,Build-time Mermaid: node and edge labels are clipped (font-metric mismatch),priority:P2,,2026-11-16,2026-11-21,2
+371,Diagrams on narrow viewports: click-to-zoom by default,priority:P3,,2026-11-16,2026-11-21,0
+372,Site-wide version banner: announce a pre-release cycle and link the previous stable docs,priority:P2,,2026-11-16,2026-11-21,0
+373,Audience areas: top-level sidebar groupings (e.g. Use / Build) and Pagefind section weighting,priority:P2,,2026-11-16,2026-11-21,0
+377,Epic: print and PDF output — clean browser printing and per-section PDFs built in CI,epic;priority:P2,,2026-11-20,2026-11-25,4
+378,"Print: a page print layer — print CSS and a force-light hook, so every page prints cleanly",priority:P1,,2026-11-20,2026-11-21,0
+379,"Print: a ""Print / Save as PDF"" control, through the slot system",priority:P2,,2026-11-20,2026-11-21,0
+380,Print: a section print route /print/&lt;section&gt;/ that renders a whole section as one document,priority:P2,,2026-11-20,2026-11-21,0
+381,"PDF: a CI lane that prints each section route to a deterministic, tagged PDF",priority:P2,,2026-11-20,2026-11-21,2
+382,"ADR: print and PDF output from built HTML via Chromium, and a per-section `pdf` key in sections.yaml",priority:P2,,2026-11-20,2026-11-21,0
+383,"PDF: paged-media polish — running heads, page numbers, optional Paged.js, and deck PDFs",priority:P3,,2026-11-20,2026-11-21,0
+384,Spike (deferred): archival PDF/UA output via pandoc + Typst,priority:P3,,2026-11-20,2026-11-21,0
+385,"Print layer: add src/styles/print.css, loaded with the theme layer, to hide the screen chrome",priority:P1,,2026-11-20,2026-11-21,0
+386,"Print layer: a force-light beforeprint/afterprint hook, with a CSS fallback, so dark-mode readers do not print a black page",priority:P1,,2026-11-20,2026-11-21,0
+387,"Print layer: page-break rules, and code that wraps instead of clipping",priority:P1,,2026-11-20,2026-11-21,0
+388,Print layer: print external link URLs after the link text,priority:P1,,2026-11-20,2026-11-21,0
+389,"Print layer: tabs print every panel, and disclosures print open, with the existing print rules consolidated",priority:P1,,2026-11-20,2026-11-21,0
+390,Print layer: a Playwright print-media test in both themes,priority:P1,,2026-11-20,2026-11-21,0
+391,"Print layer: a ""Printing and PDF"" guide and a changelog fragment",documentation;priority:P1,,2026-11-20,2026-11-21,0
+392,PDF lane: a dockitty-pdf CLI that prints each section route with Chromium,priority:P2,,2026-11-20,2026-11-21,0
+393,"PDF lane: pin the PDF CreationDate and ModDate to SOURCE_DATE_EPOCH, and set Title, Lang and Producer",priority:P2,,2026-11-20,2026-11-21,0
+394,PDF lane: a determinism test that two runs give byte-identical PDFs,priority:P2,,2026-11-20,2026-11-21,0
+395,"PDF lane: a PDF gate that checks the structure tree, language and outline",priority:P2,,2026-11-20,2026-11-21,0
+396,"PDF lane: a path-scoped CI lane, advisory first and then joined to ci-ok",priority:P2,,2026-11-20,2026-11-21,0
+397,"PDF lane: deploy the section PDFs on main, and list them as served surfaces",priority:P2,,2026-11-20,2026-11-21,0
+399,Redirects: derive and gate directory (trailing-slash) URLs,priority:P3,,2026-11-20,2026-11-21,1
+400,"Epic: EU DPA / TOM documentation support — classify, export and reuse technical and organisational measures",epic;priority:P2,,2026-11-20,2026-11-25,2
+401,TOM annex export: generated api/tom-annex.json evidence index (not the contractual annex),priority:P2,,2026-11-20,2026-11-21,0
+403,"Sub-processor catalog: optional _meta/subprocessors.yaml, generated list page and change feed",priority:P3,,2026-11-20,2026-11-26,4
+404,Shared organisation bundle: product sites merge an organisation site's TOM annex by URL,priority:P3,,2026-11-20,2026-11-21,0
+407,"Refresh docs/plans against the tracker: roadmap rows, feature pages for the November epics, and the Won't notes",documentation;priority:P2,,2026-11-21,2026-11-21,0
+408,Publish @spec-kitty/doc-kitty-mcp with the toolkit and turn the llms.txt launch line back on,priority:P2,,2026-11-21,2026-11-21,1
+409,"Resolve Javadoc-style code references ({@link fqcn#member}) in pages to source links, with a staleness check",enhancement;priority:P3,,2026-11-21,2026-11-22,1
+412,Support author-chosen fonts for Mermaid diagram labels without clipping,priority:P3,,2026-11-22,2026-11-25,2
+416,Gate the toolkit's own TypeScript check in CI (55 pre-existing errors),priority:P3,,2026-11-23,2026-11-23,0
+419,Packs reader: cross-check manifest constituent ids against the walk,priority:P3,,2026-11-23,2026-11-23,0
+420,"Producer registry: enforce that a producerScopes override narrows, never moves, a scope",priority:P3,,2026-11-23,2026-11-23,0
+421,Docs: describe dockitty-read-pack's repository-root rule in consumer setup,priority:P3,,2026-11-23,2026-11-23,0
+422,Packs README parser: trim only ASCII blank lines in trimBlock,priority:P3,,2026-11-23,2026-11-23,0
+424,Packs corpus test: read HEAD when .git is a file (worktree or submodule),priority:P3,,2026-11-23,2026-11-23,0
+427,"Sidebar child cap: match Starlight for `prev: true`, link-less and string prev/next and site-wide pagination off",priority:P3,,2026-11-23,2026-11-23,0
+428,Sidebar child cap: locale-aware caps for untranslated hub indexes and fallback pages,priority:P3,,2026-11-23,2026-11-23,0
+429,"Widen `HubCap` route-shaping data to every hub, also on sites with their own sidebar (for #342)",priority:P3,,2026-11-23,2026-11-23,0
+430,Prev/next ownership on OpenAPI sites: the follow-up middleware overrides a consumer's routeMiddleware on capped hubs,priority:P3,,2026-11-23,2026-11-23,0
+431,"Sidebar child cap: built-output test with OpenAPI plus `titleIsIndex`, icons and annotate on the large-hub fixture",priority:P3,,2026-11-23,2026-11-23,0
+432,Refactor: move the `dkRelabelled`/`dkHubOrder` locals types out of `openapi-module.d.ts` into a core declaration,priority:P3,,2026-11-23,2026-11-23,0
+433,"Refactor: share the i18n ""echoed key"" guard between `resolveIndexLabel` and `resolveCappedLabel`",priority:P3,,2026-11-23,2026-11-23,0
+434,"`Hub.astro` reads the section registry and ADR id rule from `cwd/docs`, not `options.docsDir`",priority:P3,,2026-11-23,2026-11-23,0
+435,`validate-catalog.mjs` `loadCatalogFile`: a `---`-wrapped bibliography or tools catalog is misread,priority:P3,,2026-11-23,2026-11-23,0
+436,Bare-Node catalog gate ignores ADR-0070 excluded folders (citations and measures),priority:P3,,2026-11-23,2026-11-23,0
+437,Agent page measures: label fallback names a section index as `<slug>.md` in its message,priority:P3,,2026-11-23,2026-11-23,0
+438,Measures catalog: explain a frontmatter-style (multi-document) `measures.yaml` in a `[dk-measures]` message,priority:P3,,2026-11-23,2026-11-23,0
+439,Measures catalog: warn when a consumer `measures.yaml` is empty or comment-only,priority:P3,,2026-11-23,2026-11-23,0
+440,Measures loader cache: key on content (or size) as well as mtime under `astro dev`,priority:P3,,2026-11-23,2026-11-23,0
+441,"Measures parity test: add draft pages, a `---`-prefixed consumer catalog and entry-shape errors",priority:P3,,2026-11-23,2026-11-23,0
+442,⚖ Counsel OQ-1: is shipping the SCC Annex II headings and Art. 32(1) items as default measure labels acceptable?,priority:P3,,2026-11-23,2026-11-23,0
+443,⚖ Counsel OQ-2: should Annex II headings 13–17 be marked controller-leaning in the default catalog?,priority:P3,,2026-11-23,2026-11-23,0
+444,"⚖ Counsel OQ-3: confirm the ""marks evidence, not sufficiency"" wording for `tom_classification`",priority:P3,,2026-11-23,2026-11-23,0
+447,Role layout: render role and responsibilities on Role pages (ADR-0085 follow-up),enhancement;priority:P3,,2026-11-24,2026-11-25,0
+448,"pnpm test modifies tracked files (script file modes, glossary generated.by stamps)",bug;priority:P2;from:review,,2026-11-24,2026-11-25,0
+449,"Flaky tests: docs-loader-includes race, and glossary-generate determinism at a generated.at second boundary",bug;priority:P2;from:review,,2026-11-24,2026-11-25,0
+450,"Harden new-doc / scaffold argument handling (`..` slug escapes --base, flags taken as base, empty --title)",bug;priority:P2;from:review,,2026-11-24,2026-11-25,0
+451,Operating-model preset: write section indexes and drop the duplicate incident runbook,enhancement;priority:P2;from:review,,2026-11-24,2026-11-25,0
+452,"Re-mint the MCP corpus fixture example/api/index.json (stale, hand-patched)",priority:P3;chore;from:implementer,,2026-11-24,2026-11-25,0
+456,"Evidence index follow-ups: CI check, doc_status default, hub uncovered order",priority:P3;chore,,2026-11-24,2026-11-25,1
+457,Confine every doc-kitty command's path arguments to the working directory,bug;priority:P2,,2026-11-25,2026-11-25,0
+458,Diagrams: also strip sequence-diagram font keys from author %%{init}%% directives,enhancement;priority:P3,,2026-11-25,2026-11-25,3
+460,gherkin-generate.test.ts flakes when two generations straddle a second boundary,bug;priority:P2,,2026-11-25,2026-11-25,1
+461,"Sub-processor catalog: a generated list page (current and past), on the ADR-0087 contract",enhancement;priority:P3,,2026-11-25,2026-11-25,0

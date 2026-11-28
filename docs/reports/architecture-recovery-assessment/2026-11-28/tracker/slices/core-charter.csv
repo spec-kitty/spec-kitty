@@ -1,0 +1,200 @@
+number,title,labels,milestone,created,updated,comments
+371,[063-Phase4] Automatic Profile Routing via DDR-011 Scoring,domain:charter;domain:agent-profiles;priority:P2,Product backlog,2026-04-03,2026-10-19,1
+666,Design spike: Brownfield investigation skill architecture and hierarchical reference bundle,workflow;design-spike;domain:charter;priority:P3;research;triage:needs-investigation,Product backlog,2026-04-16,2026-10-19,3
+752,Design spike: first-class Spec Kitty strategy for Codex app and Claude Desktop,workflow;design-spike;priority:P3;research;domain:skills;triage:needs-investigation,Product backlog,2026-04-22,2026-10-19,4
+890,Add partial IBM Bob host support,workflow;epic;priority:P2;domain:skills,Product backlog,2026-04-30,2026-09-27,4
+891,Research: classify IBM Bob IDE and Shell host surfaces,design-spike;priority:P3;research;domain:skills,Product backlog,2026-04-30,2026-11-08,3
+899,Epic: Promote IBM Bob from partial to full Spec Kitty support,workflow;deferred;priority:P3;domain:skills,Product backlog,2026-04-30,2026-09-27,2
+901,Spec Kitty 4.0 central /spec-kitty governed front door,workflow;epic;design-spike;domain:charter;deferred;priority:P3;domain:invocation,4.x Work,2026-04-30,2026-10-19,2
+1040,Feature request: make ADRs a first-class Spec Kitty primitive,design-spike;domain:charter;priority:P3;research;triage:needs-investigation,Product backlog,2026-05-14,2026-10-19,4
+1041,Discussion: explore compiling Spec Kitty charter governance into Microsoft AGT policies,design-spike;domain:charter;deferred;priority:P3;research;triage:needs-investigation,Product backlog,2026-05-14,2026-10-19,3
+1049,Feature request: per-step model routing for Spec Kitty workflows,workflow;design-spike;domain:charter;domain:agent-profiles;priority:P3;triage:needs-investigation,Product backlog,2026-05-14,2026-10-19,4
+1676,Deterministic structured authoring for planning artifacts,workflow;epic;domain:charter;reliability;priority:P1;domain:cli,CLI 4.x stable,2026-06-03,2026-10-19,6
+1694,Add Factory Droid as a supported Spec Kitty harness,design-spike;priority:P3;domain:skills,Product backlog,2026-06-05,2026-11-08,2
+1707,workflow: Claude Code implement-review should fall back from Task subagents when tool permissions are unavailable,workflow;domain:agent-profiles;reliability;priority:P1,CLI 4.x stable,2026-06-05,2026-09-26,3
+1799,Charter & Doctrine — governance configuration & docs,epic;domain:charter;priority:P1,CLI 4.x stable,2026-06-09,2026-09-27,3
+1808,Agent harness support,workflow;epic;priority:P2;domain:skills,Product backlog,2026-06-09,2026-10-19,2
+1843,Tiered coding standards by domain importance (DDD): per-tier coverage/duplication/smell/lint/typing rigour in doctrine + CI + agent effort,workflow;domain:charter;priority:P2,Product backlog,2026-06-11,2026-10-19,3
+2053,Docsite lacks a consolidated explanation of the doctrine/charter system and its operator usage,domain:charter;priority:P2;domain:docs,Product backlog,2026-06-21,2026-10-19,4
+2080,"Audit + remediate the DRG and doctrine artefacts (daphne-led, post-paradigm-references enablement)",domain:charter;priority:P2;tech-debt,4.0.0 release scope,2026-06-22,2026-11-12,3
+2230,Add adaptation for codebuddy,priority:P3;domain:skills,Product backlog,2026-06-28,2026-11-08,2
+2304,adversarial-squad skill: profile-LOADED invariant unsatisfiable for read-only subagents in Cursor harness (Ask mode blocks the spec-kitty CLI),domain:charter;domain:agent-profiles;reliability;priority:P1,CLI 4.x stable,2026-07-02,2026-11-12,4
+2344,"session presence: resolve Pattern-E harnesses (qwen, kilocode, auggie, q) beyond NullWriter stubs",priority:P3;research;domain:skills;triage:needs-investigation,Product backlog,2026-07-04,2026-10-19,2
+2352,"docs: how-to coverage for authoring doctrine packs/artifacts and operating charter governance (activation, cascade, lineage, layering)",domain:charter;priority:P3;domain:docs,Product backlog,2026-07-04,2026-11-08,2
+2372,Surface activations in charter context --json (structured) + compact mode,domain:charter;priority:P3,Product backlog,2026-07-04,2026-11-08,2
+2399,"Structurally enforce agent-profile loading across all invocation contexts (ops, ad-hoc, dispatch, mission-WP) — not a prompt instruction",workflow;domain:charter;domain:agent-profiles;priority:P1,CLI 4.x stable,2026-07-05,2026-10-19,4
+2466,Doctrine/Charter extensibility & pack ecosystem,epic;domain:charter;priority:P1;feedback-welcome,4.0.0 release scope,2026-07-08,2026-10-22,3
+2480,charter-layer meta.json reads: route the two charter/activation sites through kernel.meta_decode,domain:charter;deferred;priority:P3;tech-debt,Product backlog,2026-07-08,2026-11-08,4
+2519,Charter authoring & lifecycle robustness,epic;domain:charter;reliability;priority:P1,CLI 4.x stable,2026-07-10,2026-10-19,7
+2521,Charter-init harness-freshness preflight + deterministic intake inputs,workflow;domain:charter;priority:P1;usability,CLI 4.x stable,2026-07-10,2026-10-19,2
+2522,Doctrine-authoring surface: 'charter author' scaffold + maintainer how-to + discoverability,domain:charter;priority:P1,CLI 4.x stable,2026-07-10,2026-11-12,3
+2535,Epic: doctrine-controlled transition gates — declarative step-contract bindings + executable ASSET-kind gate helpers,workflow;epic;domain:charter;priority:P1;feedback-welcome,CLI 4.x stable,2026-07-11,2026-10-22,6
+2536,Pack activation must warn when a pack ships executable code assets (trust surface),domain:charter;priority:P2;feedback-welcome,Product backlog,2026-07-11,2026-10-19,2
+2539,"Epic: Pack trust, verifiability & verified distribution",epic;domain:charter;priority:P2;feedback-welcome,4.x Work,2026-07-11,2026-10-22,15
+2540,Enabler: executable gate-asset trust baseline (refuse-unconfinable v1),domain:charter;priority:P1;feedback-welcome,CLI 4.x stable,2026-07-11,2026-10-19,4
+2541,Encapsulation / deeper sandbox for executable gate assets (OS-level isolation beyond refuse-unconfinable v1),domain:charter;priority:P3;feedback-welcome,Product backlog,2026-07-11,2026-10-19,4
+2551,[enhancement] Add explicit Devin harness support alongside Windsurf,good first issue;domain:agent-profiles;priority:P2,Product backlog,2026-07-11,2026-10-19,3
+2569,Documented-profile conformance gate (every documented agent profile resolves),domain:agent-profiles;priority:P2,Product backlog,2026-07-12,2026-11-08,3
+2594,Doctrine governance tiers: unify and migrate replaceable-builtins (#2082) onto component-type model,domain:charter;priority:P2,CLI 4.x stable,2026-07-12,2026-11-08,3
+2599,Executable ASSET-kind gate handlers behind opt-in trust model (half B),domain:charter;priority:P2;triage:needs-revision,Product backlog,2026-07-12,2026-10-19,4
+2640,[enhancement] Want to route to different AI models,domain:charter;priority:P3,Product backlog,2026-07-14,2026-11-08,2
+2652,"specify_cli/missions retirement — slice 2+ (activation-driven availability, single canonical mission-type source)",epic;domain:charter;priority:P1;tech-debt,CLI 4.x stable,2026-07-15,2026-09-27,3
+2660,specify_cli/missions retirement — Remove software-dev template-selection fallback in mission.py (#2652-F),domain:charter;priority:P2;tech-debt,CLI 4.x stable,2026-07-15,2026-11-08,2
+2661,specify_cli/missions retirement — Delete doctrine→.kittify copy step + specify_cli/missions type-dirs (#2652-D),domain:charter;priority:P2;tech-debt,Product backlog,2026-07-15,2026-11-08,4
+2700,Generated /spec-kitty.tasks instruction bundle is internally contradictory,domain:charter;priority:P2;tech-debt;catfooding,Product backlog,2026-07-16,2026-11-12,5
+2703,Implement-review changed-file lint recipe is not portable to zsh,workflow;domain:charter;priority:P2;catfooding,Product backlog,2026-07-16,2026-09-26,3
+2721,"Mission-type step-model unification (steps as the building block; ""template"" = artefact kind)",epic;domain:charter;priority:P1,CLI 4.x stable,2026-07-16,2026-11-12,4
+2727,Retire runtime glossary package (src/glossary/) in favor of doctrine glossary packs (#1418),priority:P2;tech-debt;domain:glossary,Product backlog,2026-07-16,2026-11-08,3
+2744,research mission type reuses software-dev spec template and accept expectations — spec phase and terminus both mis-fit,workflow;domain:charter;priority:P2;catfooding;triage:repro-needed,Product backlog,2026-07-16,2026-11-12,6
+2746,"harness/skill/hook surfaces hardcode assumptions that break on other harnesses, repo layouts, and mission phases (opencode capability_matrix, review-skill -- src/ scope, PostToolUse point-cut nudges)",workflow;domain:agent-profiles;priority:P2;catfooding,Product backlog,2026-07-16,2026-11-08,4
+2747,Finish the step-authority cutover: fail-closed load invariant + delete dead YAML fallback + docstrings + sequence_index guard (post-#2738),domain:charter;reliability;priority:P3;tidy-up,Product backlog,2026-07-16,2026-11-08,2
+2751,"Retire persisted `action_sequence` projection (twin of S-C's `template_set`) — one authoring surface, no split-brain",domain:charter;priority:P2;tech-debt,Product backlog,2026-07-17,2026-11-12,4
+2760,Freshness cascade doesn't model additive-only overlay validity vs newly-shipped built-in DRG nodes,domain:charter;priority:P3;tech-debt,Product backlog,2026-07-17,2026-11-08,3
+2769,Harden the shared mission-step cache: read-only return + pack_context invalidation,domain:charter;priority:P3;tech-debt,Product backlog,2026-07-17,2026-11-08,2
+2775,[architecture] Establish cross-repository ADR supersession authority for the Go successor,epic;design-spike;domain:charter;priority:P1;triage:needs-decision,CLI 4.x stable,2026-07-17,2026-09-26,4
+2779,Extract a repo_root-parameterized core for `charter generate`/`synthesize` (retire the Typer-command-as-library call in --resynthesize),domain:charter;priority:P3;tech-debt,Product backlog,2026-07-18,2026-11-08,2
+2808,Default charter mechanism: guide new-project operators to author their own charter.yaml via the interview (no example content scaffolded),domain:charter;priority:P2;usability,Product backlog,2026-07-19,2026-11-08,2
+2822,Glossary: add alias/banned-synonym governance (full canonical-term enforcement),priority:P3;domain:glossary,Product backlog,2026-07-20,2026-11-08,3
+2827,doctrine: make `delegates_to` runtime-effective — loose-governance self-organizing agent swarm,domain:charter;priority:P3;research,Product backlog,2026-07-21,2026-11-08,4
+2897,Doctrine: durable artifacts cite bare commit SHAs that the mission lifecycle itself rewrites — add a stable-identifier guideline + optional lint gate,domain:charter;reliability;priority:P3;domain:docs,Product backlog,2026-07-23,2026-11-12,3
+2961,"Post-merge mission-review workflow: skills prescribe the retired retrospective path (remedy duplicates the record), and `baseline_merge_commit` anchors the review diff to a mission commit",workflow;domain:charter;priority:P2;catfooding,Product backlog,2026-07-26,2026-09-26,4
+3022,Extract built-in doctrine packs into spec-kitty-open-packs (dogfood our own pack distribution),domain:charter;priority:P2;catfooding,Product backlog,2026-07-28,2026-10-22,8
+3024,Migrate docs/context glossary entries into built-in/spec-kitty-internal pack artefacts,domain:charter;priority:P2,Product backlog,2026-07-28,2026-11-12,5
+3025,Allow individual mission runs to activate doctrine scoped to that run only,design-spike;domain:charter;priority:P2,Product backlog,2026-07-28,2026-11-08,2
+3042,"Operator-facing runtime context vocabulary carries `feature_slug` and `feature_binding` — Terminology Canon violation, independent of #3020",domain:charter;priority:P1;tech-debt,CLI 4.x stable,2026-07-28,2026-09-26,2
+3048,Home-dir fan-out installs all configured agent command dirs (12) on most CLI invocations; `init --ai` only scopes the project side,priority:P2;usability;domain:cli;domain:skills,CLI 4.x stable,2026-07-28,2026-11-18,5
+3056,"Progressive disclosure, deferred half: instruct agents to fetch linked artefacts, and backfill the 118 uncovered `when` edges",design-spike;domain:charter;deferred;priority:P2;domain:skills,Product backlog,2026-07-28,2026-11-12,4
+3206,Decouple kernel/schema_utils from doctrine-owned schemas (retire the disclosed AST-gate exemption),domain:charter;priority:P2;tech-debt;domain:kernel,Product backlog,2026-08-05,2026-11-08,3
+3251,"Follow-ups from #3246: rc35-migration seed authority, importlib.metadata except-audit, PACKS_ROOT fail-closed decision",domain:charter;priority:P3;tech-debt;domain:skills,Product backlog,2026-08-07,2026-11-08,3
+3340,charter path-literal gate: clause-(b) scanner is blind to presence gates on parameter-typed charter_path,domain:charter;priority:P3;tech-debt,Product backlog,2026-08-11,2026-11-08,1
+3347,"Epic: Upgrade/migration atomicity & recoverability — a failed upgrade must be atomic, self-recoverable, and honestly reported",epic;reliability;priority:P1;domain:cli;domain:skills,CLI 4.x stable,2026-08-12,2026-09-27,3
+3417,[ADR-6] Operator error-handling strategy (block_above) mapping gate-outcome severity to CLI effect,domain:charter;priority:P2,Product backlog,2026-08-14,2026-11-08,3
+3422,[ADR-1] Retire the legacy MissionStepContract / built_in_step_contracts surface,domain:charter;priority:P2;tech-debt,Product backlog,2026-08-14,2026-11-12,3
+3445,Configurable-strictness reviewer independence (advisory ↔ hard-block self-review) via the gate-outcome severity seam,domain:charter;priority:P3,Product backlog,2026-08-15,2026-09-26,4
+3487,Sole-door architectural gates make an arbitrary-pack diagnostic (pack validate <path>) unimplementable without a hand-authored exclusion,domain:charter;priority:P1;tech-debt,CLI 4.x stable,2026-08-15,2026-10-22,2
+3505,Implement explicit opt-in for the spec-kitty-internal org-pack on `init` (never auto-seed) (ADR-2),domain:charter;priority:P2;usability;domain:onboarding,Product backlog,2026-08-16,2026-11-08,2
+3511,Pack metadata WP-integration: on-disk writers + pack_id resolver cutover + lineage/absorption production wiring,domain:charter;priority:P2;tech-debt,Product backlog,2026-08-16,2026-11-08,3
+3518,"Pack-metadata integration WP: collapse artifact-dir enumerations, consolidate authored-pack reader, ULID-validate PackDescriptor, unify manifest schemas (#3507 follow-ups)",domain:charter;priority:P2;tech-debt,Product backlog,2026-08-16,2026-11-08,2
+3539,pack validate: profile-skip diagnostics — cross-layer mis-attribution + always-on repository construction cost,domain:charter;priority:P3;tech-debt,Product backlog,2026-08-17,2026-11-08,2
+3663,Harden the FR-010 mission-type reader gate against indirection-evasion and add reader-module auto-discovery,domain:charter;priority:P3,4.x Work,2026-08-22,2026-11-08,1
+3671,doctrine HTTPS fetch: SSRF hostname allowlist + virtual-repo AQL fail-closed gap (landing follow-up to #3667),domain:charter;reliability;priority:P3,Product backlog,2026-08-22,2026-11-08,1
+3805,DRG resolver promotes a procedure's soft `references` provenance link to an unconditional unbounded `requires` edge,domain:charter;priority:P3;tech-debt,4.x Work,2026-08-29,2026-11-08,3
+3809,Profile-load reliability: squads must never dispatch unprofiled,epic;domain:charter;domain:agent-profiles;reliability;priority:P1,4.x Work,2026-08-30,2026-09-27,3
+3811,Orchestrator-resolves-then-injects: fail-loud dispatch contract (durable seam fix),domain:charter;domain:agent-profiles;reliability;priority:P1,4.x Work,2026-08-30,2026-09-26,1
+3812,/spk-load-profile <id> <instructions> consolidation primitive,domain:charter;domain:agent-profiles;priority:P2,4.x Work,2026-08-30,2026-11-08,1
+3889,Epic: Glossary coherence — post-3.2 lane,epic;domain:charter;priority:P2;domain:glossary,CLI 4.x stable,2026-09-06,2026-09-27,3
+3925,"Repeat reviews should narrow to the delta, not re-run the full contract (implement-review skill + review prompt)",workflow;domain:charter;priority:P3;usability;catfooding,,2026-09-06,2026-11-08,1
+3963,[idea],domain:charter;priority:P3;triage:needs-revision;feedback-welcome,,2026-09-07,2026-11-08,1
+3987,Fresh-project onboarding: interview→charter governance silently doesn't land; `init --here` hint is a nonexistent flag; charter errors cite display-only charter.md,domain:charter;priority:P1,4.x Work,2026-09-07,2026-10-01,1
+4000,"charter context: org-pack directives resolve to ids with no body — DirectiveRepository stores raw ids, looks them up normalized (regression from #3816)",domain:charter;reliability;priority:P1,CLI 4.x stable,2026-09-07,2026-10-22,2
+4100,[bug] charter activate --cascade all does not activate project-layer artifacts referenced by a project-layer agent profile,domain:charter;domain:agent-profiles;priority:P2;usability;catfooding;triage:needs-investigation,,2026-09-08,2026-09-26,2
+4133,"PR #4128 squad MINORs: doctrine-project collision test gap, stale list_all docstring",good first issue;domain:agent-profiles;priority:P3;tech-debt;from:squad;taken-by-human,CLI 4.x stable,2026-09-09,2026-11-08,1
+4182,Windows: remaining os.open write sites lack O_BINARY (same CRT text-mode class as #4181),windows;domain:charter;reliability;priority:P3;triage:needs-revision;domain:skills,Product backlog,2026-09-10,2026-09-26,2
+4205,docs: model-task routing is advisory-only — user docs never say so (and squads vs model-splitting are easily conflated),domain:charter;priority:P3;usability;domain:docs,,2026-09-10,2026-11-08,2
+4363,10 of 27 landed occurrence_map.yaml files fail their own schema; nothing validates them,domain:charter;priority:P3;tech-debt,,2026-09-14,2026-09-26,1
+4440,Docstring-vs-code drift recurs because nothing enforces DIRECTIVE_037 — build the mechanism and update implementer/reviewer guidance,design-spike;domain:charter;reliability;priority:P2;triage:needs-revision;tech-debt,Product backlog,2026-09-15,2026-11-12,3
+4441,Epic: template authoring-contract completeness — a rule added to one template must reach every shipped copy,workflow;epic;domain:charter;priority:P2;tech-debt;domain:skills,4.x Work,2026-09-15,2026-11-12,5
+4466,Squad MINOR findings on PR #4458 (init clone repair),reliability;priority:P3;from:squad;domain:onboarding;domain:skills,CLI 4.x stable,2026-09-15,2026-11-08,2
+4615,charter generate --json reports selected_directives it did not write,domain:charter;priority:P2,,2026-09-16,2026-11-08,1
+4617,A completed comprehensive interview leaves governance entirely at defaults,domain:charter;priority:P1,CLI 4.x stable,2026-09-16,2026-11-08,3
+4618,"charter.yaml inlines 255 doctrine references (1786 lines), so every governance change is an unreviewable diff",domain:charter;priority:P3,,2026-09-16,2026-11-08,1
+4634,Squad MINOR findings for PR #4629 (ambient charter-preflight warning dedup),domain:charter;priority:P3;tidy-up;from:squad,CLI 4.x stable,2026-09-16,2026-11-08,2
+4676,"dispatch: a canonical-verb token inside a file path or compound word (""docs/design/…"", ""design-lead"") outranks the request's leading verb",domain:agent-profiles;priority:P2;from:qa,,2026-09-17,2026-09-27,1
+4807,Epic: tool-surface projection honesty (repair reports success without converging),epic;reliability;priority:P2;domain:skills,CLI 4.x stable,2026-09-20,2026-11-25,2
+4822,Unify the mission load-path onto one package root (retire duplicate src/specify_cli/missions/),domain:charter;priority:P2;tech-debt,CLI 4.x stable,2026-09-21,2026-10-09,3
+4831,charter activate: no post-cascade summary + built-in<->built-in tension warning repeats as noise,domain:charter;priority:P3,,2026-09-21,2026-10-19,1
+4835,"glossary_pack bookkeeping is thinner than other charter kinds: no scaffold, absent from validate walk, no provenance sidecar",domain:charter;priority:P3;catfooding;domain:glossary,,2026-09-21,2026-09-26,1
+4839,[enhancement] dispatch action classification ignores profile mode-defaults; capsule omits them for explicit --profile,workflow;domain:charter;domain:agent-profiles;priority:P3,,2026-09-21,2026-10-19,1
+4893,"[bug] upgrade from a 3.2.0-era project reports 'Upgrade failed.' (exit 1) after all migrations applied — its own provisioning step trips the tool-surface recheck, leaving agent surfaces undeployed until a second run",reliability;priority:P1;catfooding;from:qa;domain:cli;domain:skills,CLI 4.x stable,2026-09-22,2026-10-08,5
+4909,"[bug] re-running charter interview replaces answers.yaml wholesale — a narrower (default) profile deletes prior answers, hand edits and every selected_* entry, exit 0, no backup",domain:charter;reliability;priority:P1;catfooding;from:qa;domain:cli,CLI 4.x stable,2026-09-22,2026-09-26,1
+4915,Epic: User-data & customization preservation — mutating flows must never silently destroy user-authored files,epic;reliability;priority:P1;catfooding;domain:cli;domain:onboarding;domain:skills,CLI 4.x stable,2026-09-22,2026-09-29,3
+4939,[bug] profile specializes_from lineage not composed in charter-interview governance selection and dispatch routing (the compose-or-read-raw boundary is unenforced),domain:charter;domain:agent-profiles;priority:P2,,2026-09-22,2026-11-08,1
+4984,[bug] configured missing organization pack fails open across governed consumers,domain:charter;reliability;priority:P1;catfooding;domain:cli;from:dev,CLI 4.x stable,2026-09-23,2026-10-10,4
+5004,overwrite_internal classifies internal files by path geography; single-source the '.lock' internal-file rule,priority:P3;tech-debt;domain:skills;from:dev,,2026-09-23,2026-09-27,2
+5063,"Plan phase: generate a gate-impact census (arch gates, allowlists, layer ledgers, CI shard roots) for the files a mission will touch (Epic #5059 follow-up)",workflow;domain:charter;priority:P2;triage:needs-revision;from:squad;domain:cli,,2026-09-26,2026-09-26,2
+5071,"implement-review dispatch template: required fields (sub-delegation policy, lane-consolidation state, env/venv constraints) (Epic #5059 follow-up)",workflow;domain:charter;priority:P2;from:squad,,2026-09-26,2026-11-08,1
+5090,Orchestrator verifies a dispatched WP drove the canonical implement transitions before accepting the hand-back (Epic #5059 follow-up),workflow;domain:charter;priority:P3;from:squad,,2026-09-26,2026-11-08,1
+5093,"Mission tracers: auto-seed at mission create, prompt per-WP append at implement/review handoff, non-blocking non-empty check at accept (+ fix stale template path in procedure) (Epic #5059 follow-up)",workflow;domain:charter;priority:P3;catfooding;from:squad;domain:cli,,2026-09-26,2026-11-12,2
+5094,finalize-tasks --validate-only: warn on cited repo paths and test ids that do not exist (Epic #5059 follow-up),workflow;domain:charter;priority:P2;from:squad;domain:cli,,2026-09-26,2026-11-12,2
+5095,"analyze: report-only citation-resolver helper (paths, symbols, line ranges, CLI commands) (Epic #5059 follow-up)",workflow;domain:charter;priority:P2;from:squad;domain:cli,,2026-09-26,2026-11-12,2
+5140,test_synthetic_mission_type_is_picked_up_by_both_rosters fails in linked worktrees: `uv run` picks an interpreter without project deps,domain:charter;priority:P3;tech-debt,Infra & Enablers 4.x,2026-09-26,2026-09-27,0
+5193,Pack skills: share and co-maintain agent commands through charter packs (implement ADR 2026-09-27-1),domain:charter;priority:P1;domain:skills,,2026-09-27,2026-10-22,3
+5207,Move enforcement / criticality levels out of directive text into the charter module,domain:charter;priority:P1;from:squad,CLI 4.x stable,2026-09-27,2026-11-12,1
+5208,Tag instruction statement authority: INVARIANT / REQUIRED / DEFAULT / EXAMPLE / BACKGROUND,domain:charter;priority:P2,,2026-09-27,2026-11-12,1
+5209,Reject contradictory REQUIRED instructions before presenting them to an agent,domain:charter;reliability;priority:P2,,2026-09-27,2026-09-27,0
+5214,Authoring-contract completeness check across every shipped template copy,domain:charter;priority:P2;tech-debt;domain:skills,,2026-09-27,2026-09-27,0
+5225,spec-kitty upgrade / agent config sync fails in a worktree: tool_surface/repair.py 'Owner effect conflict',reliability;priority:P2;catfooding;domain:skills,,2026-09-27,2026-09-27,0
+5235,Glossary S1: pure charter-owned pack evaluator (glossary_packs/enforcement.py) + cross-pack collision check,domain:charter;priority:P2;domain:glossary,CLI 4.x stable,2026-09-27,2026-11-12,1
+5234,"Glossary S0: amend ADR 2026-07-21-2 — declarative charter-owned evaluation, A→B→C order, cross-pack collision rule",domain:charter;priority:P2;domain:glossary,CLI 4.x stable,2026-09-27,2026-11-12,1
+5236,Glossary S2: repoint the invocation chokepoint from seed YAML to the pack evaluator + p95 addendum to ADR 2026-04-22-5,priority:P2;domain:glossary;domain:invocation,CLI 4.x stable,2026-09-27,2026-09-28,0
+5237,Glossary S3: pack-driven terminology gate replaces the 2-term list (incl. #2830 casing sweep),domain:charter;priority:P2;domain:glossary,CLI 4.x stable,2026-09-27,2026-09-28,0
+5268,[bug] `charter context --include section:profile-citations` (suggested by dispatch) returns 'No charter section found',domain:charter;priority:P2;catfooding;from:dev,,2026-09-28,2026-09-28,0
+5269,Glossary has no term for 'Op' (the dispatch unit of work; subject of DIRECTIVE_053),domain:charter;priority:P3;catfooding;domain:glossary;from:dev,,2026-09-28,2026-11-12,2
+5289,"Generated Contextive glossaries drifted from docs/context sources (1 missing, 2 stale)",good first issue;priority:P3;tidy-up;domain:glossary,,2026-09-28,2026-11-08,1
+5320,"charter cascade follows suggests edges transitively, so one edge into a hub pulls unrelated doctrine into a mission type",domain:charter;priority:P2;from:dev,CLI 4.x stable,2026-09-28,2026-09-29,1
+5335,Charter-activation finalize migration turns an absent languages field into [] (admit none),domain:charter;reliability;priority:P2;domain:upgrade,4.0.0 release scope,2026-09-29,2026-10-20,1
+5364,Stack/framework-aware doctrine: declare framework specificity in metadata and suggest matching packs on activation,domain:charter;priority:P2,,2026-09-29,2026-10-22,0
+5375,Guard test: served prompts cite directives by DIRECTIVE id (single owner),domain:charter;priority:P3;tech-debt;from:dev,CLI 4.x stable,2026-09-29,2026-11-08,1
+5382,Doctrine repositories can list an id as scope-filtered while a live overlay item still resolves it,domain:charter;reliability;priority:P2,CLI 4.x stable,2026-09-29,2026-09-30,0
+5384,"Reject `applies_to_languages: [unknown]` at the shared authoring validator (pack/org validate), not only `doctrine validate`",domain:charter;priority:P3;usability,CLI 4.x stable,2026-09-29,2026-10-22,1
+5412,tests/charter: harnesses that stub the DRG gate or fake modules (over-mocking),domain:charter;priority:P2;tech-debt,Infra & Enablers 4.x,2026-09-29,2026-09-30,0
+5413,"tests/charter: misplaced, environment-coupled and planning-artefact-oracle tests",domain:charter;priority:P3;tech-debt,Infra & Enablers 4.x,2026-09-29,2026-09-30,0
+5414,"tests/charter: development-assist residue, stale 'eight' names and orphaned synthesizer fixtures",domain:charter;priority:P3;tech-debt;tidy-up,Infra & Enablers 4.x,2026-09-29,2026-09-30,0
+5431,Resume the charter-resolution programme in 4.x,domain:charter;priority:P2,CLI 4.x stable,2026-09-30,2026-10-22,2
+5449,"[bug] charter context/sync from a subdirectory create a stray <subdir>/.kittify that hides the project — next: MISSION_NOT_FOUND, exit 0",domain:charter;reliability;priority:P1;catfooding;from:qa;domain:cli,CLI 4.x stable,2026-09-30,2026-11-25,5
+5452,"[bug] charter synthesize overwrites a committed 'charter new' artifact whose name matches a synthesis target — reports conflicts: [], exit 0",domain:charter;reliability;priority:P2;catfooding;from:qa,,2026-09-30,2026-10-02,2
+5470,"[bug] upgrade of a charter-less 3.0.x/3.1.x project creates a charter.yaml it never had — implement then fails for every WP, upgrade exit 0",domain:charter;reliability;priority:P1;catfooding;from:qa;domain:upgrade,CLI 4.x stable,2026-09-30,2026-11-25,3
+5544,.kittify/charter/charter.yaml silently rewritten to a 4-line stub during a mission run; downstream errors hide the cause,domain:charter;reliability;priority:P2;catfooding;triage:needs-investigation,CLI 4.x stable,2026-10-01,2026-10-03,0
+5546,Retire the charter's dashboard performance budget (`dashboard_max_wps`) after the dashboard removal,domain:charter;priority:P3;domain:upgrade,CLI 4.x stable,2026-10-01,2026-10-04,1
+5548,Unify the shipped-file fingerprint primitive and move the glossary term-surface memo into the glossary module,domain:charter;priority:P2;tech-debt;tidy-up;from:squad;domain:glossary,CLI 4.x stable,2026-10-01,2026-10-03,0
+5677,"[bug] doctor tool-surfaces --fix overwrites user-edited managed command skills and agent profiles without naming them or backing up — gitignored edits lost, exit 0",domain:agent-profiles;reliability;priority:P1;catfooding;from:qa;domain:cli,CLI 4.x stable,2026-10-04,2026-11-25,2
+5698,"Validate on Codex: additive pack_skills key in doctor skills --json (#5694, migration-compatibility contract)",priority:P2;domain:skills,,2026-10-04,2026-10-05,0
+5741,Proposal: source-rights evidence hook before content-related agent/tool actions,domain:charter;priority:P3,Product backlog,2026-10-05,2026-10-05,0
+5760,"[bug] a project doctrine override with one invalid field is silently dropped — charter context --json, profiles show --json and dispatch serve the built-in artifact and preflight --strict passes, exit 0",domain:charter;domain:agent-profiles;reliability;priority:P1;catfooding;from:qa,CLI 4.x stable,2026-10-05,2026-11-25,1
+5770,"doctrine pack assemble drops most org-charter.yaml fields (required_* except directives, skill_namespace, activations, extends, org_name)",domain:charter;priority:P2,CLI 4.x stable,2026-10-05,2026-10-05,0
+5807,[follow-up] skill verifier never reports a pack skill that is in force but was never installed,reliability;priority:P2;domain:skills;from:dev,CLI 4.x stable,2026-10-06,2026-10-08,0
+5830,Fold the remaining `spec-kitty-*` skill layer into `spk-*` skills,priority:P2;usability;tidy-up;domain:skills,CLI 4.x stable,2026-10-06,2026-10-07,1
+5934,"[bug] upgrade re-run after a failed 3.2.0 upgrade composes an empty charter.yaml — five language agent profiles are never deployed and doctor reports nothing, 'Upgrade complete!' exit 0",domain:charter;domain:agent-profiles;reliability;priority:P2;catfooding;triage:repro-needed;from:qa;domain:upgrade,CLI 4.x stable,2026-10-08,2026-10-13,1
+5981,Profile slow charter cascade/graph-walk test files and concurrent timeout risk,domain:charter;reliability;priority:P2;tech-debt;from:dev,Infra & Enablers 4.x,2026-10-09,2026-11-12,2
+5982,Charter YAML span renderer refuses removal of the last root key,domain:charter;priority:P2;tech-debt;from:dev,CLI 4.x stable,2026-10-09,2026-10-15,1
+5993,Reconcile init and upgrade to a single canonical project-skill install decision (follow-up to #3788/#5954),reliability;priority:P2;tech-debt;domain:cli;domain:skills;domain:upgrade,CLI 4.x stable,2026-10-10,2026-11-08,1
+6018,Project-pack doctrine follow-ups surfaced by #6017: non-profile reference-edge emitter gap + seed-artifact drift,domain:charter;priority:P2;catfooding,4.0.0 release scope,2026-10-10,2026-11-12,1
+6099,Epic: Freeze the charter offering seam and turn the conformance corpus green (4.0.0 charter leg),epic;domain:charter;priority:P1,4.0.0 release scope,2026-10-12,2026-11-25,4
+6218,charter: align api.py C-003 with ADR-0004 (the public API returns generated OpenAPI DTOs),domain:charter;priority:P1;domain:docs,4.0.0 release scope,2026-10-14,2026-11-08,3
+6286,charter.offering extraction — Phase 2/4: red-first offering contract-conformance acceptance suite,domain:charter;priority:P1;triage:needs-revision,4.0.0 release scope,2026-10-16,2026-10-20,3
+6331,Expose the mission-type capability contract on charter.offering.api (converge with #645),domain:charter;priority:P2;triage:needs-revision;taken-by-human,4.0.0 release scope,2026-10-17,2026-11-08,4
+6469,skills.sh still credits all official skills to priivacy-ai/spec-kitty; spec-kitty/spec-kitty listing is 404 and stale third-party spec-kitty-* skills outrank ours,priority:P1;triage:needs-revision;domain:skills;domain:docs,CLI 4.x stable,2026-10-19,2026-10-19,1
+6471,Proposal: retire slash-command files — make skills the only command surface (MCP prompts + spec-kitty next as fallbacks),design-spike;priority:P1;triage:needs-revision;domain:cli;domain:skills;domain:upgrade,CLI 4.x stable,2026-10-19,2026-10-27,3
+6472,Plugin mode: per-harness surface ownership so the CLI stops writing/duplicating surfaces a plugin provides,priority:P1;triage:needs-revision;domain:cli;domain:skills;domain:upgrade,CLI 4.x stable,2026-10-19,2026-10-19,1
+6492,Pin open-packs by release tag and fetch the release archive instead of a git subtree,domain:charter;priority:P2;domain:ci;domain:kernel;from:dev,4.0.0 release scope,2026-10-19,2026-11-08,4
+6519,Correct the two shared activation direction notes to the accepted GA / 1.0.0 authority amendment,domain:charter;priority:P2;domain:docs,4.0.0 release scope,2026-10-20,2026-10-23,0
+6525,"Add --json to `charter activate` and `charter deactivate` (coded envelope, success payload, cascade report)",domain:charter;priority:P2;domain:cli,4.0.0 release scope,2026-10-20,2026-11-08,2
+6526,Add an activation block to `charter status --json`,domain:charter;priority:P2;domain:cli,4.0.0 release scope,2026-10-20,2026-11-08,2
+6533,"Locked mutability refusal: DeactivationRefused(reason=""locked"") in the deactivation-permission seam",domain:charter;priority:P2,4.0.0 release scope,2026-10-20,2026-10-23,0
+6534,Export the activation corpus and divergence register as inputs to the charter conformance harness,domain:charter;priority:P2;triage:needs-revision,4.0.0 release scope,2026-10-20,2026-10-23,0
+6535,Retire the legacy activation reader: fixture sweep + full fail-closed read on unmigrated projects,domain:charter;priority:P2;domain:upgrade,4.0.0 release scope,2026-10-20,2026-10-23,0
+6667,open-packs DRG normalisation + discovery/activation reverse behaviour (charter Relationship collapse pushes this upstream),design-spike;domain:charter;priority:P2,4.0.0 release scope,2026-10-25,2026-11-12,1
+6817,"Chain single-authority gate: index-driven loops, annotated subscript targets and mapping collectors still evade Rule 2",domain:charter;priority:P3,,2026-10-30,2026-11-08,0
+6825,Run the file-name-collision identity leg in `charter pack assemble` too,domain:charter;priority:P3;from:dev,,2026-10-30,2026-11-08,0
+6847,charter synthesize: concurrent refusals can prune a .failed/ dir another process just reported,domain:charter;reliability;priority:P3,,2026-10-30,2026-11-08,0
+6854,charter activate --cascade all rescans a kind's whole doctrine catalog once per target (remaining ~36 s of the walk),domain:charter;priority:P3,,2026-10-31,2026-11-08,0
+6958,[3.2.7][Windows] Charter resynthesis fails after activating a project directive,windows;domain:charter;priority:P1;triage:repro-needed,CLI 4.x stable,2026-11-01,2026-11-25,1
+6987,Bump core's built-in pack pin past open-packs 865f39c: the internal pack refines a built-in directive the pinned built-in lacks,domain:charter;priority:P2;status:blocked,,2026-11-01,2026-11-25,7
+7171,Decide dynamic glossary-hook boundary before extending lower-layer import enforcement,domain:charter;priority:P2;domain:glossary;triage:needs-decision,CLI 4.x stable,2026-11-04,2026-11-04,0
+7202,SemanticCheckEvaluated recommended_action ignores strictness: off + high conflict records blocked=false with recommended_action=block,priority:P3;domain:glossary,,2026-11-05,2026-11-12,1
+7207,Classify hand-rolled charter test fixtures against the shared factory before extending its use,domain:charter;priority:P2;tech-debt;tidy-up;triage:needs-decision,Infra & Enablers 4.x,2026-11-05,2026-11-08,0
+7291,"charter resynthesize: --topic by id can resolve to a registration sidecar, and an owned companion tactic can't be regenerated",domain:charter;priority:P2;from:squad,,2026-11-06,2026-11-24,2
+7352,charter reach-only synthesizer prints inline git checkout advice outside the git-remedies gate's scan,domain:charter;priority:P3;tidy-up;from:dev,CLI 4.x stable,2026-11-08,2026-11-08,0
+7391,Epic: a capability model for the host/agent surface,epic;priority:P2;domain:skills,CLI 4.x stable,2026-11-08,2026-11-25,0
+7406,[S3] Capability descriptor ADR + init reads agent dirs/formats from it,priority:P2;tech-debt;domain:skills,,2026-11-08,2026-11-10,0
+7423,"Pointer-only org packs are skipped by load_org_drg(strict=False) callers, so each surface sees a different org graph",domain:charter;reliability;priority:P2,,2026-11-08,2026-11-10,0
+7580,charter resynthesize: the legacy-rename check refuses duplicate manifest entries that existed before the rename,domain:charter;priority:P3,,2026-11-12,2026-11-22,1
+7581,"charter generate writes a reduced charter.yaml when its graph load fails (org-layer edges dangle), instead of refusing",domain:charter;priority:P2,,2026-11-12,2026-11-12,0
+7610,"Align core with the charter model: org-charter.yaml retired, must-have presets, no skill_namespace",domain:charter;priority:P2;status:blocked;triage:needs-decision,CLI 4.x stable,2026-11-12,2026-11-25,4
+7611,"Update the core-seeded ""Charter Pack"" glossary entry to the governing-preset model",domain:charter;priority:P2;status:blocked;domain:glossary,CLI 4.x stable,2026-11-12,2026-11-25,3
+7714,dispatch: CI and workflow requests route to the implementer only once core consumes open-packs' implementer-ivan CI keywords (charter-service cutover),domain:agent-profiles;priority:P3;status:blocked;domain:invocation,,2026-11-18,2026-11-25,1
+7731,[doctor] Flag Spec Kitty-managed commands and skills left at an agent's old user-global config root,priority:P3;domain:cli;domain:skills,CLI 4.x stable,2026-11-18,2026-11-25,0
+7758,doctor --fix: opt-in removal of byte-proven Spec Kitty copies under ~/.claude when CLAUDE_CONFIG_DIR redirects the root,priority:P3;domain:skills,,2026-11-20,2026-11-20,0
+7768,charter resynthesize --topic aborts on every topic when an activated directive is missing from the built-in pack; provenance hashes go stale,domain:charter;priority:P2,CLI 4.x stable,2026-11-20,2026-11-24,2
+7787,`doctor tool-surfaces --fix` creates an untracked `dist/spec-kitty-plugins/` tree in consumer projects,priority:P3;domain:skills,,2026-11-20,2026-11-20,0
+7828,charter synthesize resets curated graph.yaml node labels to slug-derived names and re-stamps every artifact's provenance,domain:charter;priority:P1,CLI 4.x stable,2026-11-23,2026-11-28,2

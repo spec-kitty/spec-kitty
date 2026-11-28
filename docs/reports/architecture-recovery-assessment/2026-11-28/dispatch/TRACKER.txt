@@ -1,0 +1,30 @@
+# Brief: triage of the issue tracker against the revised plan
+
+Read A/dispatch/COMMON.txt, A/00-mandate-and-rulings.md (rulings R1 to R30), ADDENDUM-1 and ADDENDUM-2 first; then the plan, A/15-revised-plan.md with its .csv (tracks N, NT, E, C, D; steps T, probes P, decisions D, guarantees GP, service readiness gates), and the summary of the second-edition report, A/report/wtf-should-spec-kitty-4-keep-second-edition.md (executive summary and Part A). Profile: analyst-annie. Your slice and id are in your instructions.
+
+You assess open tickets, triage them against the plan, and **propose** changes, edits and additions. Proposals only: you read GitHub and write nothing to it: no comment, label, edit, close or new issue. The human architect decides what is applied, and by whom.
+
+Your slice is a CSV under A/tracker/slices/ (number, title, labels, milestone, created, updated, comments), taken on 2026-11-28. Read issue bodies with the GitHub tools, read-only (load with ToolSearch `select:mcp__github__issue_read`; it reads one issue, with its comments if asked). Read the body of every issue that touches a mechanism, step, decision or guarantee of the plan, of every `priority:P1` and every `epic`, and of any issue whose title does not tell you enough; for the rest the title, labels and milestone may suffice, and you say so in the row. Pace your calls; if a call is rate-limited, wait and continue, and report how many bodies you read.
+
+The repository's own tracker rules are in /home/user/spec-kitty/docs/development/how-to/manage-issue-tracker.md (labels, priorities, milestones, epics, the triage states). Proposals must be expressible in those terms. Do not invent labels; where the plan needs one that does not exist, propose it once, in your summary.
+
+For each issue, one row in A/tracker/<id>-triage.csv:
+- number, title;
+- relation to the plan, one of: **carries a plan step** (the issue is, or is part of, a step: name T/P ids); **defect the plan remediates** (name the step and the guarantee GP id); **would be superseded** if a named step is approved and lands (the mechanism it concerns is replaced or removed; not obsolete today); **conflicts with the plan's direction** (it asks to extend, harden or add modes to something the plan retires, or contradicts a ruling: say which); **informs a decision** (name the D id; say what evidence it holds); **independent and still valid**; **duplicate or overlap** (of which issue); **stale or unclear** (why);
+- track of the related work: N, NT, E, C, D, or none;
+- proposed action, one of: keep as is; edit (retitle, rescope, relabel, change priority, change milestone: give the exact proposed value and, for a retitle or rescope, the proposed text in one or two sentences); link to a plan step or epic; merge into another issue; split; hold (do not invest: the code is to be replaced; say until when and what would lift the hold); close as superseded **when** the named step lands; close now (only for a duplicate or something already fixed, with the evidence);
+- "invest now?": yes, minimal fix only, or no, for defects in mechanisms the plan replaces: a user-facing defect that hurts today may deserve a minimal fix even in code that will go; say which, with the reason;
+- confidence (high, medium, low) and whether you read the body.
+
+Be careful in both directions. An issue about a mechanism the plan would retire is not obsolete until the architect approves that step; never propose closing it now on that ground. And an issue that asks to harden or extend such a mechanism should be flagged, because work on it may be wasted or may cement what is to be removed.
+
+Then write A/tracker/<id>-summary.md (at most 1,200 words):
+1. Counts per relation and per proposed action, with the denominator, and how many bodies you read.
+2. The ten issues that matter most for the plan, each in two lines: why, and the proposed action.
+3. Issues that conflict with the plan's direction, and in-flight work that would be wasted (check linked pull requests where an issue has one).
+4. Evidence the tracker holds that the assessment did not have: failures, user reports or decisions recorded in issues that confirm, weaken or contradict a finding or a step. Quote the issue number and one line. This is as valuable as the triage itself.
+5. **Proposed additions**: plan steps, probes, guarantees or defect remediations in your slice's area that have no ticket. For each: a proposed title in the tracker's style, a three-line body (what, why, done-when), labels, priority, milestone, the plan ids it carries, and the track. Do not propose a ticket for work the architect has not authorised as if it were approved: mark each as "proposed, pending the architect's decision" and name the decision where one gates it.
+6. Epics: which existing epics in your slice the plan would re-scope, split or retire, and how.
+7. Limits: what you could not read or judge.
+
+Final message as the common brief says.

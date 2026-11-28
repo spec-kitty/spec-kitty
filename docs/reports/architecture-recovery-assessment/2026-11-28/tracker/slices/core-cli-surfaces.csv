@@ -1,0 +1,85 @@
+number,title,labels,milestone,created,updated,comments
+436,feat(intake): imported-plan lifecycle on top of shipped intake primitives,priority:P3;domain:cli,Product backlog,2026-04-06,2026-11-08,5
+637,"Make specify checklist state CLI-owned structured data, not LLM-authored markdown",priority:P1;domain:cli,CLI 4.x stable,2026-04-15,2026-11-08,2
+1131,3.3.0: Add Kiro-inspired deep spec analysis sections,priority:P2;domain:cli,Product backlog,2026-05-19,2026-11-12,2
+1363,Integrate PlanBridge for human markup of Spec Kitty planning artifacts,workflow;priority:P2;domain:cli;triage:needs-investigation,Product backlog,2026-05-28,2026-10-19,6
+1801,CLI user experience,epic;priority:P1;usability;domain:cli,Product backlog,2026-06-09,2026-10-19,3
+2340,"orchestrator-api: consolidation follow-ups from the #2338 landing squad (prologue extraction, planning-lane arm, WP_NOT_FOUND hoist, workspace_exists)",workflow;priority:P3;tech-debt;domain:orchestrator,Product backlog,2026-07-04,2026-11-08,4
+2493,"Implement-review loop frictions: analysis-report re-stale on mark-status, review-cycle artifact schema, move-task pre-review timeout under contention",workflow;reliability;priority:P2;triage:needs-revision;domain:cli,Product backlog,2026-07-09,2026-09-27,11
+3443,"Ergonomic flag-free-ish mission-create from a linked worktree (actionable refusal / --owned-checkout auto), via resolve_ownership_claim",workflow;priority:P2;usability;domain:cli,Product backlog,2026-08-15,2026-11-08,2
+3446,Contract registry: add a payload-contract kind + register handoff-packet-v1 (follow-up to #3379),priority:P3;domain:cli,Product backlog,2026-08-15,2026-11-08,2
+3481,"Two definitions of ""spec.md declares FR-NNN"" disagree: coverage gating vs the auto-commit substantive check",reliability;priority:P2;from:squad;domain:cli,Product backlog,2026-08-15,2026-11-08,1
+3508,"Wire or prune operator-config public-API symbols (UnresolvedEnvTokenError, OperatorEnvFileUnreadableError, RedactedVar)",good first issue;priority:P2;tech-debt;domain:cli,Product backlog,2026-08-16,2026-11-08,1
+3551,retrospect category diagnosis: robustness + docs follow-ups (from #3537 landing review),priority:P3;tech-debt;from:squad;domain:cli;domain:docs,Product backlog,2026-08-18,2026-11-08,1
+3674,Windows: finalize revert test reports dirty meta.json despite byte-identical restore,windows;priority:P3;catfooding;domain:cli,Product backlog,2026-08-22,2026-11-08,1
+3859,Unify the acting-identity flag across orchestrator-api verbs (--agent vs --actor),priority:P3;usability;domain:cli,4.x Work,2026-09-03,2026-11-08,1
+3887,"doctor god-module residue: doctor.py (1,427 LOC) and _coordination_doctor.py (2,065 LOC)",priority:P3;tech-debt;domain:cli,4.x Work,2026-09-06,2026-11-08,2
+3944,Provide a documented way to add a subtask to a WP after finalize-tasks,workflow;priority:P2;catfooding;domain:cli,4.x Work,2026-09-06,2026-11-08,1
+3956,decision open --flow rejects tasks/implement; post-plan decisions have no flow,workflow;priority:P2;catfooding;domain:cli,4.x Work,2026-09-06,2026-11-08,1
+3985,Managed-skill migration regressions: relinking fails and retired entry violates effect invariants,priority:P3;tech-debt;catfooding;triage:needs-investigation;domain:upgrade,,2026-09-07,2026-09-26,3
+4044,[PR#4029] squad MINORs: dry-run skipped bucket mislabels verify-failing no-seed missions; one new CLI test does not discriminate alone,reliability;priority:P3;tech-debt;tidy-up;from:squad;domain:cli,CLI 4.x stable,2026-09-08,2026-11-08,4
+4279,[squad] MINOR findings from PR #4278 (PR merge evidence baseline recording),priority:P3;usability;from:squad;domain:cli,CLI 4.x stable,2026-09-14,2026-11-08,2
+4304,"tech-debt(sonar): adjudicate + remediate src/ security findings (S6350 x17, S2612/S5443/S5145/S6418)",reliability;priority:P1;tech-debt;domain:cli,4.x Work,2026-09-14,2026-10-21,5
+4414,"Epic: make project setup one guided, resumable path (local + optional Team Kitty/Zeitgeist)",workflow;epic;priority:P1;usability;taken-by-human;domain:onboarding,CLI 4.x stable,2026-09-14,2026-11-08,3
+4620,Local commands take 6-13s; doctrine catalogue is loaded on every invocation,reliability;priority:P2;domain:onboarding,4.x Work,2026-09-16,2026-09-27,2
+4656,[squad] MINOR findings on PR #4651 (Priivacy-ai reference retirement),good first issue;priority:P3;from:squad;domain:onboarding,CLI 4.x stable,2026-09-16,2026-11-08,1
+4664,CLI JSON contract: converge deferred error envelopes and non-parseable command paths,priority:P2;domain:cli,,2026-09-16,2026-10-04,2
+4680,specify buries its deferred-questions notice in the last output line,priority:P2;domain:cli;domain:onboarding,,2026-09-17,2026-10-01,1
+4740,"plugin build always warns 'Config file not found: /.kittify/config.yaml' (root-absolute path) on successful builds, from any directory",priority:P3;domain:cli,,2026-09-18,2026-09-26,1
+4745,Fold the agent-layer mission-resolution path onto the WP01 selection seam (follow-up from #4736),priority:P3;tech-debt;domain:cli,,2026-09-19,2026-11-08,2
+4781,Windows: repo is unclonable on default Git config; core.longpaths is an undocumented prerequisite,windows;priority:P3;from:qa;domain:onboarding,,2026-09-19,2026-09-27,1
+4783,"Bug: CLI emits both ""TeamSpace"" (deprecated) and ""Team Kitty"" to users — incomplete rename",priority:P3;from:qa;domain:cli,,2026-09-19,2026-09-26,1
+4793,Epic: Terminology canon — complete the TeamSpace→Team Kitty rename across CLI output and public interfaces,epic;priority:P1;triage:needs-revision;usability;domain:cli,CLI 4.x stable,2026-09-20,2026-11-25,3
+4818,move-task planned-boundary guard is over-broad on terminal targets (canceled/blocked),priority:P2;usability;domain:cli,,2026-09-20,2026-11-08,1
+4937,Bug: `move-task` gate refusals exit 0 — a refused transition reads as success to any caller checking `$?`,priority:P2;from:qa;domain:cli,,2026-09-22,2026-10-01,1
+4946,"[tech-debt] user-content-preservation follow-ups: converge text_sanitization onto backup_before_overwrite, config-desync on preserved remove, timestamped-sidecar collision (epic #4915)",reliability;priority:P2;tech-debt;domain:cli;from:dev,,2026-09-22,2026-09-26,1
+5011,Residual: finalize-tasks scaffolds issue matrix from spec.md only,priority:P2;domain:cli,,2026-09-24,2026-11-19,4
+5025,"accept: a hand-written kitty-specs/<slug>/acceptance-matrix.json on the planning branch is silently ignored under coord — verdicts are only readable via 'agent mission acceptance-verdict', which the accept command surface does not mention",priority:P2;domain:cli,CLI 4.x stable,2026-09-24,2026-09-28,1
+5041,decision: canonical home for the shared Rich console seam across CLI and non-CLI layers,priority:P2;domain:cli;triage:needs-decision,,2026-09-26,2026-11-08,0
+5070,Infer --mission from the lane/coord worktree or mission branch when unambiguous (Epic #5059 follow-up),priority:P3;triage:needs-revision;usability;from:squad;domain:cli,,2026-09-26,2026-09-26,1
+5122,Epic: External-content intake & import lifecycle,epic;priority:P2;domain:cli;domain:onboarding,Product backlog,2026-09-26,2026-09-27,0
+5231,Epic: Orchestrator API external contract,epic;priority:P2;domain:orchestrator,,2026-09-27,2026-09-27,0
+5264,Recovery hints still point at the wrong command after #4905 / #3097 fixes (residuals),reliability;priority:P2;from:squad;domain:cli,Product backlog,2026-09-28,2026-09-28,0
+5321,"Doctrine-id retirement migrations: answers.yaml never receives successors, and an unparseable surface warning is unreachable when detect() is false",reliability;priority:P2;from:dev;domain:upgrade,,2026-09-28,2026-09-29,1
+5475,Route the remaining hand-built git runners and `worktree list` parsing through `kernel.git`,reliability;priority:P1;tech-debt;domain:kernel,CLI 4.x stable,2026-09-30,2026-10-01,1
+5490,Factor the shared AST recipe-scanner scaffolding out of the two gate files (test_commit_recipes.py + test_git_remedies.py),priority:P3;tech-debt;tidy-up;from:squad;domain:cli,Infra & Enablers 4.x,2026-09-30,2026-10-05,1
+5502,"Stale guidance: CLAUDE.md AGENT_DIRS source and known-P0 list, stale migration comment",priority:P3;tidy-up;domain:upgrade;domain:docs,,2026-10-01,2026-10-01,0
+5515,agent tracer-append: internal safe_commit fails in the coordination worktree with 'failed to stage requested files',reliability;priority:P2;catfooding;domain:cli,CLI 4.x stable,2026-10-01,2026-10-01,1
+5642,"[bug] orchestrator-api: a BookkeepingError on a status transition escapes as a traceback, not a JSON envelope",reliability;priority:P2;from:dev;domain:orchestrator,,2026-10-04,2026-11-08,3
+5706,Flaky: test_mission_creation_fire_once fan-out sees 0 calls when co-scheduled on one xdist worker,reliability;priority:P2;domain:cli,,2026-10-04,2026-10-05,0
+5712,Mission-state upgrade migrations no longer reach coordination or lane branches after #5457,reliability;priority:P2;domain:upgrade,CLI 4.x stable,2026-10-04,2026-10-05,1
+5719,"Tooling friction from mission frozen-started-lanes (#5573): create-commit wording, spec-commit dirs, stale analysis gate",priority:P3;usability;catfooding;domain:cli,,2026-10-05,2026-10-05,0
+5737,"Finish the implement test remediation: injectable ports, a text-returning presenter, the last patch and private-import couplings",priority:P2;tech-debt;tidy-up;domain:cli,CLI 4.x stable,2026-10-05,2026-10-05,0
+5745,Decision: should `upgrade` exit non-zero when its only finding is managed files it kept because of local edits?,priority:P1;usability;domain:cli;from:dev;domain:upgrade;triage:needs-decision,CLI 4.x stable,2026-10-05,2026-10-08,2
+5747,[bug] `upgrade` run from inside a lane worktree still writes and commits project-global state on the lane branch,reliability;priority:P2;domain:cli;from:dev;domain:upgrade,CLI 4.x stable,2026-10-05,2026-10-08,1
+6032,remove_tool_owned_tree: tighten ownership proof when tool_root == path (only-copy re-emergence seam),reliability;priority:P2;tech-debt;domain:kernel,CLI 4.x stable,2026-10-11,2026-10-15,1
+6143,Owned-aware plan widen interview: record plan Decision Moments in the owned checkout,reliability;priority:P2;domain:cli;domain:decisions,CLI 4.x stable,2026-10-13,2026-10-19,1
+6152,Increment 1 follow-up: route the remaining command-entry repo_root/branch consumers through the declaration-first entry,reliability;priority:P2;triage:needs-revision;domain:cli,,2026-10-13,2026-10-19,1
+6176,"[bug] every runtime-bootstrapping command crashes with ValueError when $HOME contains '..' or is relative — CLI unusable, exit 1",reliability;priority:P3;catfooding;from:qa;domain:cli,CLI 4.x stable,2026-10-13,2026-11-08,2
+6293,"[bug] orchestrator-api start-implementation --mission <mid8|mission_id> on a single_branch Mission keys the claim guard and claim-base ref by the raw handle — refuses next's own bookkeeping (#5930) and strands the for_review gate, exit 1",reliability;priority:P2;catfooding;from:qa;domain:orchestrator,CLI 4.x stable,2026-10-16,2026-10-20,2
+6298,"[bug] agent decision open|resolve|defer|cancel and orchestrator-api *-decision crash with a raw traceback on a decisions-lock timeout or an unwritable mission dir — orchestrator-api prints no JSON envelope, exit 1",reliability;priority:P2;catfooding;from:qa;domain:cli;domain:decisions;domain:orchestrator,CLI 4.x stable,2026-10-16,2026-10-19,1
+6299,"[bug] orchestrator-api mission-state / list-ready / *-decision / design-status report mission_type """" on a coord Mission (identity read from the status-only coord dir) — contradicts next, exit 0",reliability;priority:P2;catfooding;from:qa;domain:cli;domain:orchestrator,CLI 4.x stable,2026-10-16,2026-10-19,1
+6300,"[bug] agent decision verify reports ""clean"" on a decision ledger whose index and event log diverge (the #5681 split), and read-only doctor decisions exits 0 on ""diverged"" — no ledger check fails, residual of #5519, exit 0",reliability;priority:P2;triage:needs-revision;catfooding;from:qa;domain:cli;domain:decisions,CLI 4.x stable,2026-10-16,2026-10-23,1
+6899,ownership: dependency-reachability 'ignore cycles (validated elsewhere)' names a validator that does not exist,priority:P2;tech-debt;domain:cli;from:dev,,2026-10-31,2026-11-08,0
+7162,Align WP-scoped subtask advice across pinned templates and frozen help contracts,priority:P2;domain:cli;triage:needs-decision,Infra & Enablers 4.x,2026-11-03,2026-11-12,1
+7163,Keep accepted issue evidence resolvable after Mission history compaction,priority:P3;domain:cli;triage:needs-decision,Infra & Enablers 4.x,2026-11-03,2026-11-05,4
+7166,Clarify tracked-identity reads under a successful explicit Git context,priority:P2;domain:cli;triage:needs-decision,Infra & Enablers 4.x,2026-11-04,2026-11-04,0
+7215,upgrade --json does not report what happened to each worktree,priority:P3;usability;domain:upgrade,,2026-11-05,2026-11-08,0
+7251,orchestrator-api: an unreadable status log in the #6715 evidence gate refuses with no typed evidence code,priority:P2;domain:orchestrator,,2026-11-05,2026-11-06,0
+7257,upgrade --project auto-commits .kittify/.migration-backup/agent-skills/ — the backup directory is not in the managed gitignore entries,reliability;priority:P2;from:qa;domain:upgrade,CLI 4.x stable,2026-11-05,2026-11-08,1
+7331,Claiming a code-lane WP leaves meta.json and prompt history staged in the root checkout,reliability;priority:P2;domain:cli;triage:needs-investigation,CLI 4.x stable,2026-11-07,2026-11-08,0
+7332,"Stale-lane remedy prints ""git rebase None"" when the base cannot be resolved",priority:P3;usability;domain:cli,CLI 4.x stable,2026-11-07,2026-11-08,1
+7333,context cleanup clears every orphaned context instead of one lane's; related recovery messages are incomplete,workflow;priority:P3;usability;domain:cli,CLI 4.x stable,2026-11-07,2026-11-08,0
+7407,[S4] Route orchestrator-API transitions through the CLI's service functions,priority:P2;tech-debt;domain:orchestrator,,2026-11-08,2026-11-10,0
+7449,merged_at backfill: give an unreadable-log Mission a re-run path once the migration has settled,priority:P2;domain:upgrade,,2026-11-08,2026-11-10,2
+7496,"Widen the upgrade-convergence fixtures to the legacy states behind #6549, #5470, #5472 and #5934",priority:P2;tech-debt;domain:upgrade,,2026-11-10,2026-11-10,0
+7728,"Bug: `4.0.0rc8_stamp_globalize_commands` records a clone-local cleanup in the tracked migration ledger, so pulled clones auto-commit a new ledger row and diverge from origin",priority:P2;from:qa;domain:upgrade,,2026-11-18,2026-11-20,0
+7782,Pulled clones are not told to run pending clone-local migrations (follow-up to #7729),priority:P2;domain:upgrade,CLI 4.x stable,2026-11-20,2026-11-24,2
+7830,"agent mission create --start-branch: a rejected scaffold commit deletes the start branch but keeps the scaffold that targets it, and the resume probe reports it as found",priority:P1;domain:cli,CLI 4.x stable,2026-11-23,2026-11-24,0
+7831,"Analysis-report freshness hashes the charter's raw working-copy bytes, so a report recorded on a CRLF checkout is stale on an LF checkout",priority:P2;domain:cli,,2026-11-23,2026-11-24,0
+7833,Mission commands leave the files they write uncommitted (residual of #3933),priority:P1;domain:cli,4.x Work,2026-11-24,2026-11-24,0
+7843,"migrate ledger labels a settled notice-only clone-local migration ""recorded elsewhere""",priority:P3;domain:upgrade;follow-up,CLI 4.x stable,2026-11-24,2026-11-25,0
+7851,"Codex home exclusion: honour a narrow `!.codex/config.toml` negation, and de-duplicate the rc8/rc9 notices (#7778 follow-up)",priority:P3;domain:upgrade;follow-up,CLI 4.x stable,2026-11-25,2026-11-25,0
+7858,Codex home exclusion: a newline in the project path splits the rule into unanchored info/exclude lines (#7778 follow-up),priority:P3;domain:upgrade;follow-up,CLI 4.x stable,2026-11-25,2026-11-25,0
+7859,"Codex home exclusion: the ""does not hide"" failure does not name an info/exclude negation as the cause (#7778 follow-up)",priority:P2;usability;domain:upgrade;follow-up,CLI 4.x stable,2026-11-25,2026-11-25,0
+7884,spec-commit refuses adversarial-squad records under kitty-specs/<mission>/squads/,priority:P2;domain:cli;follow-up,CLI 4.x stable,2026-11-26,2026-11-27,0

@@ -1,0 +1,79 @@
+number,title,labels,milestone,created,updated,comments
+140,Feature request: Brownfield investigation skill with hierarchical architecture and best-practice references,doctrine;priority:P2,,2026-04-16,2026-11-12,2
+155,Doctrine: add a generic agent session handoff procedure,doctrine;priority:P3,,2026-05-22,2026-11-12,4
+156,Doctrine: strengthen skill-authoring and repo-local setup guidance from mattpocock/skills,doctrine;priority:P3,,2026-05-22,2026-11-12,4
+157,Doctrine: refresh existing Matt Pocock-derived artifacts against current upstream,doctrine;priority:P3,,2026-05-22,2026-11-12,4
+158,enhancement: review prompts should require contract round-trip checks for discriminator and enum values,doctrine;priority:P2,,2026-06-05,2026-11-12,3
+142,Codify the documentation standard as doctrine (directive + templates + styleguides + toolguides) so missions stop reverse-engineering the docs structure,documentation;doctrine;priority:P2,,2026-07-02,2026-11-12,4
+6,pack: frontend bundle (carve web design out of javascript),pack;doctrine;priority:P3,,2026-07-12,2026-11-12,1
+12,"pack: brownfield bundle (brownfield-onboarding paradigm, investigation procedures)",pack;doctrine;priority:P3,,2026-07-12,2026-11-12,1
+17,Epic: compound packs as curated stack presets on built-in,pack;doctrine;epic;compound-pack,,2026-07-12,2026-11-18,2
+19,"Epic: content-from-code docsite (generated pack + validator reference, checksum-tagged)",documentation;epic;feedback-welcome;docsite,,2026-07-18,2026-11-18,1
+23,docsite: build-time checksum tagging + verification recipe + trust model (ADR-3),documentation;docsite;priority:P3,,2026-07-18,2026-11-12,1
+24,docsite: validator & manifest-schema reference pages under docs/api/ (ADR-2),documentation;docsite;priority:P3,,2026-07-18,2026-11-12,1
+145,"Add a lightweight structured ""generic"" mission type",doctrine;feedback-welcome;priority:P3,,2026-08-10,2026-11-12,2
+146,Mission-template guidance: a committed completeness test must not depend on a gitignored input,doctrine;priority:P3,,2026-08-15,2026-11-12,3
+147,Doctrine: vertical-skeleton-first tactic (prove-composition directive deferred until plan template records spine + matrix),doctrine;priority:P3,,2026-09-08,2026-11-12,5
+149,"specify: add a premise re-grounding step — verify each cited issue's claim against current code, open PRs touching the same seam, and cited SHAs before scoping (Epic #5059 follow-up)",doctrine;priority:P2,,2026-09-26,2026-11-12,2
+150,"Doctrine: verify claims before rulings and briefs (content-anchored citations, reproduce before resolved, test reachability; overturned rulings in internal)",doctrine;priority:P3,,2026-09-26,2026-11-12,3
+37,Support required / recommended tooling lists in packs,pack;doctrine;feedback-welcome;priority:P3,,2026-10-17,2026-11-12,0
+164,built-in implement/review mission-step prompts name charter sections a consumer charter may not have (open-packs follow-up to #6968),doctrine;priority:P2,,2026-11-01,2026-11-14,2
+153,Add canonical dogfooder-dana agent profile,doctrine;priority:P3,,2026-11-08,2026-11-12,0
+160,Converge the executive-debrief renderer with the canonical renderer (internal pack),pack;priority:P3,,2026-11-08,2026-11-12,0
+161,Research-type served prompts: cite DIRECTIVE ids instead of directive slugs,doctrine;priority:P3,,2026-11-08,2026-11-12,0
+168,specify prompt: clear intake artifacts with `spec-kitty intake --clear` instead of rm -f,doctrine;priority:P3,,2026-11-08,2026-11-12,0
+176,Planning prompts: forbid prototyping the implementation to validate instructions,doctrine;priority:P2,,2026-11-08,2026-11-12,0
+180,Separate step skeletons from generic templates in mission types,doctrine;priority:P2,,2026-11-09,2026-11-12,0
+190,Epic: pack redistribution,pack;doctrine;epic,,2026-11-11,2026-11-18,0
+196,"Give the 29 file-less template and anti-pattern nodes files, and restore their cross-pack edges",pack;doctrine;priority:P2,,2026-11-11,2026-11-16,3
+197,"Curation pass after the split: cut candidates, overlap clusters, and the missions/ → mission_types/ rename",pack;doctrine;priority:P3,,2026-11-11,2026-11-12,0
+201,"Author policy.yaml for the built-in members (foundation, writing) after the split",pack;priority:P2,,2026-11-11,2026-11-12,0
+207,Epic: mission-type prompt and template hygiene,doctrine;epic,,2026-11-12,2026-11-18,0
+210,"plan prompt: ""measure, don't estimate"": re-derive cited counts and list the tests exercising changed symbols",doctrine;priority:P2,,2026-11-12,2026-11-12,0
+211,"Add activation presets to the java, python, javascript and drupal packs",pack;doctrine;priority:P2,,2026-11-12,2026-11-12,0
+212,built-in: add a `java-ddd` activation preset (pilot for compound stacks),pack;doctrine;compound-pack;priority:P2,,2026-11-12,2026-11-12,0
+215,Doctrine: import product-to-execution patterns from mattpocock/skills,doctrine;priority:P3,,2026-11-12,2026-11-12,0
+220,software-dev spec template: optional Clarifications/Out-of-scope/Provenance/Sizing sections (core Epic #5059 follow-up),doctrine;priority:P3,,2026-11-12,2026-11-12,0
+222,"Doctrine: new or changed .github/workflows/* need real-runner proof (draft-PR-first implement step, reviewer checklist)",doctrine;priority:P2,,2026-11-12,2026-11-12,1
+223,specify prompts: ask which GitHub issues the Mission closes and which are related (feeds meta.json closes_issues / related_issues),doctrine;priority:P2,,2026-11-12,2026-11-12,0
+224,DRG: backfill `when` fetch guidance on `suggests` edges that carry none,doctrine;priority:P2,,2026-11-12,2026-11-12,0
+226,"DIRECTIVE_037 and implement/review guidance: make ""did this change invalidate prose next to it?"" an actual step",doctrine;priority:P2,,2026-11-12,2026-11-12,0
+228,"Template authoring-contract completeness: a rule added to one shipped template must reach every sibling template, or a gate names the copies that lack it",pack;doctrine;priority:P2,,2026-11-12,2026-11-12,0
+229,"Maintainer how-to: author a first-party built-in doctrine artefact (layout, graph regeneration, DAG and scope rules, activation)",documentation;doctrine;priority:P2,,2026-11-12,2026-11-12,0
+230,software-dev tasks prompts contradict the WP prompt template (missing sections and frontmatter keys) and the finalize ordering,doctrine;priority:P2,,2026-11-12,2026-11-14,1
+231,tasks-outline / tasks-packages prompts: put cross-WP guidance in wps.yaml `notes` instead of copying it into every WP prompt,doctrine;priority:P3,,2026-11-12,2026-11-12,0
+232,"Mission tracers: implement/review prompts nudge a per-WP `tracer-append`, and the mission-tracer-files procedure matches the canonical layout",doctrine;priority:P3,,2026-11-12,2026-11-12,0
+235,"Tactics: ""introduce parameter object"" (refactoring pack) and the Typer command options-object pattern (internal)",pack;doctrine;priority:P3,,2026-11-12,2026-11-12,0
+236,tasks-template.md: name the WP in subtask `mark-status` advice where the WP is known,doctrine;priority:P2,,2026-11-12,2026-11-12,0
+239,Research mission content: one source-register path and a requirements template the plan guard accepts,pack;doctrine;priority:P2,,2026-11-12,2026-11-23,1
+245,"Epic: DRG and graph hygiene (edges, orphans, enforcement vocabulary)",pack;doctrine;epic,,2026-11-12,2026-11-18,0
+254,Switch pack reference pages to doc-kitty's packs support and retire gen_pack_reference.py,documentation;docsite;priority:P3,,2026-11-13,2026-11-25,0
+261,Regenerate the .agents command skills at the CLI 4.0.0rc9 layout (stale packs/built-in path in tasks-packages),priority:P3,,2026-11-13,2026-11-25,0
+263,Epic: pack content audit 2026-11-14 (stale core-move content and agent fitness),doctrine;epic,,2026-11-14,2026-11-18,0
+272,"internal: stale core references, unresolvable profiles and ids, pre-split README",pack;doctrine;priority:P3,,2026-11-14,2026-11-25,0
+273,"Strip version stamps, core issue numbers and provenance narrative from consumer pack bodies",documentation;doctrine;priority:P3,,2026-11-14,2026-11-25,1
+274,Replace Spec Kitty core examples in consumer artifacts with neutral ones,doctrine;priority:P3,,2026-11-14,2026-11-25,1
+276,"Agent-fitness polish: harness-specific APIs, vendor model ids, doubled `when`, restated testing rules",doctrine;priority:P3,,2026-11-14,2026-11-25,0
+278,This repo's `.kittify/memory/templates/POWERSHELL_SYNTAX.md` keeps the wrong PowerShell advice #264 removes from the pack,priority:P3,,2026-11-14,2026-11-25,0
+282,Follow-ups from the #281 landing (pack-authoring story),priority:P3;follow-up,,2026-11-14,2026-11-25,0
+287,"Epic: follow the charter contract (pin moves, migrations, release-pinned gate)",pack;epic,,2026-11-16,2026-11-25,2
+288,"Epic: new doctrine content moved from core (tactics, directives, profiles, glossary)",doctrine;epic,,2026-11-16,2026-11-18,0
+294,"Epic: releases (first semver release, per-pack archives)",pack;epic;status:triage,,2026-11-16,2026-11-18,0
+305,Consumer glossary: remaining core-only terms and test gaps after #300,doctrine;priority:P3;follow-up,,2026-11-18,2026-11-25,0
+315,Routing catalog currency pipeline: scheduled benchmark diff opens a human-reviewed PR (refile of charter #151),pack;priority:P3,,2026-11-19,2026-11-25,2
+321,qa: strip the authoring Mission's task and work-package ids from qa_result_ingest.py,pack;priority:P3;follow-up,,2026-11-19,2026-11-25,0
+326,testing: the mutation-testing directive tells agents to run PIT per work package; make the run cadence the project's call,pack;doctrine;priority:P2,,2026-11-20,2026-11-25,0
+335,Rename the human-in-charge profile id (the #139 residual),pack;doctrine;priority:P3,,2026-11-21,2026-11-21,0
+342,"Doctrine: refactoring as green mode, finish the interconnected refactoring artefacts",doctrine;priority:P3,,2026-11-21,2026-11-25,0
+343,Charter main fails the packs,priority:P2;status:claimed;taken-by-human;charter:main-red;triage:needs-revision,,2026-11-22,2026-11-28,5
+345,"Align with the charter release that carries pack-doctor: jar, lock field, command line, report and refusals",pack;priority:P1;status:claimed;taken-by-human,,2026-11-24,2026-11-25,2
+346,"Preset items are judged against their pack's own closure: `preset_item_not_held`, `preset_item_undeclared`",pack;priority:P2;status:claimed;taken-by-human;triage:needs-revision,,2026-11-24,2026-11-25,2
+347,A stale manifest hash is `manifest_stale` on every surface; restamp with `pack-doctor remediate`,pack;priority:P2;status:claimed;taken-by-human;triage:needs-revision,,2026-11-24,2026-11-25,2
+348,Retire the Python rules that pack-doctor now judges; keep the house rules,pack;priority:P2;status:claimed;taken-by-human;triage:needs-revision,,2026-11-24,2026-11-26,4
+349,Parse pack-doctor's report: the standard-output JSON and the `--report` file,pack;priority:P2;status:claimed;taken-by-human;triage:needs-revision,,2026-11-24,2026-11-25,2
+350,"Adopt the `anti_pattern` kind of the packs contract: files, `rejects` edges, no inline entries (ADR-0052)",pack;doctrine;priority:P1;status:claimed;taken-by-human,,2026-11-24,2026-11-25,2
+352,charter-track: open an issue when provenance finds a jar mismatch,priority:P3;follow-up,,2026-11-25,2026-11-25,0
+353,CI: lint the workflows with actionlint,priority:P3;follow-up,,2026-11-25,2026-11-25,0
+354,charter_service_check.stage() copies packs with symlinks=False and treats a link as a file,priority:P3;follow-up,,2026-11-25,2026-11-25,0
+355,check_vocabulary self-binding rule: residuals after #304,priority:P3;follow-up,,2026-11-25,2026-11-25,0
+356,Migrate agent-profile references to the charter's reference shape (charter #673),follow-up,,2026-11-26,2026-11-26,1

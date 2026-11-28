@@ -1,0 +1,75 @@
+number,title,labels,milestone,created,updated,comments
+7,Publish contract bundles and downstream verification for event releases,priority:P1;p1:verified;p1-decision:defer,,2026-04-06,2026-11-07,35
+8,Phase 1: gate event releases on canonical acceptance and downstream consumers,priority:P1;p1:verified;p1-decision:keep,,2026-04-06,2026-11-07,9
+43,6.2.0: publish the `WPResolvedBindingChanged` contract — the CLI gate at status/emit.py:97 is already shipped and dark,status:ready,,2026-07-28,2026-09-23,4
+49,Version dossier contracts for separate projection and raw-body hashes,enhancement;priority:P1;status:ready,,2026-08-18,2026-09-23,2
+57,[squad] MINOR findings on PR #56 (durable live-work contracts),status:ready,,2026-09-13,2026-10-27,2
+59,[squad] MINOR findings on PR #58 (PR-lane canary workflow),status:ready,,2026-09-14,2026-10-27,4
+64,narrative.finding_* has no shared-contract kind — authored 'finding' is refused typed by consumers,priority:P2;type:feature;status:blocked;domain:events;goal:live-work-now,,2026-09-16,2026-09-23,2
+225,"Upstream schema gap: spec_kitty_events.decisionpoint collapses step_id/slot_key (+ drops summary_json), making decisions-index repair lossy",priority:P2,,2026-09-20,2026-11-08,2
+72,"status-diary reducer: thread parent_id/lamport_clock into StatusEvent for causal ordering (durable #69 follow-up, candidate fix 4)",enhancement;priority:P2;status:ready;from:squad;domain:events,,2026-09-25,2026-10-15,1
+227,"Mission Status Read API: serve the read surface as an MCP server (Spring AI, resources per contract operation)",priority:P2,,2026-10-12,2026-11-08,2
+228,Mission Status Read API: an unscoped /events connect costs O(Missions) and is serialized under one lock,priority:P2,,2026-10-14,2026-11-08,4
+114,Cleanup: collapse the two independent Lane enums (diary.Lane vs status.Lane),priority:P3,,2026-10-17,2026-10-27,0
+117,4.x rework: spec-kitty-events as the event-contract authority (epic),priority:P1;status:ready;type:feature;domain:events,4.0,2026-10-18,2026-10-27,0
+121,4.x rework D: tech-agnostic BDD/Gherkin black-box suite,priority:P2;status:ready;type:feature;domain:events,4.0,2026-10-18,2026-11-17,4
+122,"4.x rework E: docs + Astro site overhaul (product-line framing, doc-kitty alignment)",documentation;priority:P3;status:ready;type:feature;domain:events,4.0,2026-10-18,2026-10-27,1
+131,Converge producer-row run.significance.evaluated.v1 actor_id with the package RaciRoleBinding,priority:P2,,2026-10-19,2026-10-27,0
+132,Conformance fixtures for payload modules with no fixture family,priority:P3,,2026-10-19,2026-10-27,0
+145,Java CloudEvent validator: align SCHEMA_VIOLATION issue-ordering with Python before the ADR-0001 cutover,priority:P3;type:finding;from:squad;domain:events,,2026-10-27,2026-10-27,0
+146,"decision_significance docstring still says core mirrors the models by shape, never by import",,,2026-10-28,2026-10-28,0
+149,Add actionlint to CI as a hard dependency (pre-tag rehearsal items 1–3 done),priority:P2;type:finding;from:squad;domain:events,,2026-10-30,2026-11-17,1
+151,"Port core's contract-tooling CI (verify-pins, lint, breaking check, tool tests) to events",,,2026-10-30,2026-11-10,2
+153,Wire core's cross-leg native digest comparison and nativePerf into service.yml,,,2026-10-30,2026-10-30,0
+157,Epic: Mission Status Read API (events half),priority:P1;domain:events,,2026-10-31,2026-11-05,0
+159,Lamport-primary ordering for the status log: Java reducer (events half),priority:P2;domain:events,,2026-10-31,2026-11-05,0
+163,Epic: Mission Write API (events half),priority:P1;domain:events,,2026-10-31,2026-11-05,0
+164,"Mission Write API: action-gate plugin extension point (out-of-process, stdio)",priority:P2;domain:events,,2026-10-31,2026-11-05,0
+165,"Mission Write API (6/9): history, lifecycle and decision writes to the write core",priority:P2;domain:events,,2026-10-31,2026-11-05,0
+166,Mission Write API (7/9): accept in the write core,priority:P2;domain:events,,2026-10-31,2026-11-05,0
+167,Mission Write API (8/9): consolidate in the write core,priority:P2;domain:events,,2026-10-31,2026-11-05,0
+168,Mission Write API (9/9): native CLI front door,priority:P3;domain:events,,2026-10-31,2026-11-05,0
+169,"Mission Status service: serve getMission, getWorkPackage and getWorkPackageDetail (rest of #957)",priority:P1;domain:events,,2026-10-31,2026-11-17,2
+171,"command-cli: hardening follow-ups from the #156 pre-PR squad (Windows ACLs, state-dir owner, lock handoff, clocks)",,,2026-10-31,2026-10-31,0
+180,Version-bump hotspot: the first src/ PR after each v* tag must bump five files,,,2026-11-01,2026-11-01,0
+196,Changelog: service-v* releases are recorded under the package's [Unreleased] (ADR-0004 separate lines),documentation;priority:P3;type:fix;status:triage;domain:events,4.0,2026-11-03,2026-11-03,0
+203,Docs-site workflow hardening and generator test gaps from the #201 squad,,,2026-11-04,2026-11-04,0
+206,Mission status stream: minor follow-ups from the #204 squad,,,2026-11-04,2026-11-04,0
+213,Convert contracts/build.gradle from Groovy to the Kotlin DSL (ends the ADR 0003 exception),priority:P3;domain:events,,2026-11-05,2026-11-05,0
+216,breaking_check: cover the 1.0.Z initial line with an automated case,,,2026-11-06,2026-11-06,0
+217,ADR-0007 D-2: verify that core.fsync=reference covers the reflog,,,2026-11-06,2026-11-06,0
+218,"Cutover records: tighten the runbook §7 note and drop the remaining ""golden regeneration"" mentions",priority:P3;domain:events,,2026-11-06,2026-11-06,0
+219,"service.yml: test every build-tool pin (uv, Temurin, GraalVM CE) and fix the copied uv comment",priority:P3;domain:events,,2026-11-06,2026-11-06,0
+220,"Mission records: SC-row evidence citations and the #208 changelog fragment's ""only""",priority:P3;domain:events,,2026-11-06,2026-11-06,0
+240,Mission M5: Core row-robustness,priority:P1;type:feature;domain:events,,2026-11-09,2026-11-09,0
+241,Mission M6: Core WP-fact resolution,priority:P2;type:feature;domain:events,,2026-11-09,2026-11-09,0
+242,Mission M7: WP frontmatter profile,priority:P3;type:feature;domain:events,,2026-11-09,2026-11-09,0
+243,Bump the core pin: retire R24 and move the session_pair fixtures to valid,priority:P2;type:feature;domain:events,,2026-11-09,2026-11-09,0
+249,Two Java copies of the approved-departure lift: read StatusReducer and write-side EventOrdering,priority:P3;domain:events,,2026-11-11,2026-11-11,1
+251,StatusReducer approved-departure lift: hardening and coverage minors from the #250 squad,priority:P3;domain:events,,2026-11-11,2026-11-11,0
+253,"Release-protection audit: check checksum files, release flags and the attested commit's ancestry",domain:events,,2026-11-11,2026-11-11,1
+254,Release-protection audit can be silenced by anyone with write access: decide sign-off or a heartbeat,domain:events,,2026-11-11,2026-11-11,0
+255,Release-protection audit: expected-file tooling and hardening minors,domain:events,,2026-11-11,2026-11-11,0
+256,Write service: two parity-corpus ack cases cannot run over HTTP (WP_NOT_FOUND without tasks file; annotation-first batch),priority:P3;type:finding;domain:events,,2026-11-11,2026-11-11,0
+258,11.5.0: record the narrowed WPStatusChanged acceptance in the central CLI↔SaaS contract and check SaaS ingress,priority:P2;type:finding;from:squad;domain:events,,2026-11-11,2026-11-11,0
+259,[squad] MINOR findings on PR #257 (M2 write-fold and encoder parity),priority:P3;type:finding;from:squad;domain:events,,2026-11-11,2026-11-11,0
+260,"Update gap G-3 in the event-ledger writers-and-readers page (frozen in core, owned here)",priority:P3;domain:events,,2026-11-12,2026-11-12,0
+261,Event contract: add explicit agent (harness) and model provenance fields to mission events,priority:P2;domain:events,,2026-11-12,2026-11-12,0
+262,Mission Status contract: specify the read-surface degrade / fail-closed policy in contracts/mission-status,priority:P2;domain:events,,2026-11-12,2026-11-12,0
+264,SemanticCheckEvaluated.recommended_action: decide and document whether it depends on strictness,priority:P3;domain:events,,2026-11-12,2026-11-12,0
+265,docs-build: confirm the required check builds on a fork PR that touches the docs (GitHub Packages install),bug,,2026-11-13,2026-11-13,0
+268,Services: accept the 5-key profile_source status actor once core raises its spec-kitty-events floor,,,2026-11-13,2026-11-13,0
+271,NthCallFaultyFileOps: inject faults on close() and size() (untested status-log branches),priority:P3;domain:events,,2026-11-17,2026-11-17,0
+272,NFR001 cold-ratio limit: record the contended-machine data and decide on an idle-machine rule or a re-measure,priority:P3;domain:events,,2026-11-17,2026-11-17,0
+273,"Charter: regenerate after the 2026-10-29 amendment (charter.md still dated 2026-04-20, charter.yaml framework: pytest)",priority:P3;domain:events,,2026-11-17,2026-11-17,0
+274,Mission records of events-domain-services-home cite unreachable commits; baseline anchor cannot be recorded (data point for core #4277),priority:P3;domain:events,,2026-11-17,2026-11-17,0
+277,Read service: artifact listing reads the content of every eligible file just to compute a `readable` flag,,,2026-11-18,2026-11-18,0
+293,ci.yml `suite` concludes success while its [ci] verdict is red; main was silently red for a week,priority:P1;domain:events,,2026-11-18,2026-11-18,0
+296,service.yml: recurring Maven Central 429s while resolving :build-logic plugins (add a dependency cache/mirror),priority:P2;domain:events,,2026-11-19,2026-11-19,0
+297,Reducer: an earlier non-release annotation still overrides a later claim's triple,,,2026-11-21,2026-11-21,0
+298,Write-fold parity: hand-written scalar edge cases where command-cli and diary.reduce disagree,,,2026-11-21,2026-11-21,0
+300,"diary: order rows by the instant of 'at', not its string spelling",,,2026-11-25,2026-11-25,0
+302,"BDD suite: the contract accepts @promise and @defect on an Examples block, which pytest-bdd turns into unknown raw marks",,,2026-11-25,2026-11-25,0
+304,"events.scenarios: compare the set of JVM scenarios run with the expected set, not only the count",,,2026-11-25,2026-11-25,0
+305,"scenario_contract: runner checks miss nested-project ownership, duplicate entries and unread projectDir forms",,,2026-11-25,2026-11-25,0
+306,scenario_contract jvm reader: regex-mode step expressions and Java regex semantics differ from Cucumber 17.1.0,,,2026-11-25,2026-11-25,0
