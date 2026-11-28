@@ -1,0 +1,2 @@
+{"mission": "plan", "payload": {"action": "specify", "agent": "claude", "decision_kind": "step", "mission_state": "specify", "result_input": "success", "wp_id": null}, "timestamp": "2026-11-28T21:02:36.345607+00:00", "type": "MissionNextInvoked"}
+{"mission": "plan", "payload": {"action": "research", "agent": "claude", "decision_kind": "step", "mission_state": "research", "result_input": "success", "wp_id": null}, "timestamp": "2026-11-28T21:03:15.819711+00:00", "type": "MissionNextInvoked"}
