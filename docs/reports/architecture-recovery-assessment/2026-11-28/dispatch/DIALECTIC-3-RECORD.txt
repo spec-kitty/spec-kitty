@@ -1,0 +1,31 @@
+# Brief: recorder and aggregation for the dialectical squads
+
+Read A/dispatch/DIALECTIC-3.txt first (and through it the response under test, the steer, the direction and the planning response). A = /home/user/spec-kitty/docs/reports/architecture-recovery-assessment/2026-11-28/. Profile: minutes-mahad (run `spec-kitty agent profile show minutes-mahad` in /home/user/spec-kitty). You record and aggregate; you do not decide between positions, add a position of your own, or soften either side.
+
+Inputs under A/dialectic/: for each of three topics a position paper and a rebuttal from each side (1A, 1B; 2A, 2B; 3A, 3B). The rebuttals were written in parallel, so a point first raised in a rebuttal had no answer; mark those.
+
+Write A/19-dialectic-record.md (at most 4,000 words) and A/19-disagreements.csv, the first starting with exactly:
+
+```
+---
+doc_status: draft
+updated: '2026-11-29'
+---
+```
+
+For each topic, in this order:
+1. The decision under test, in the product owner's words.
+2. What both sides agree on, reached without pressure (agreement between opposed advocates is evidence; say so).
+3. Each disagreement in both parties' own words, with the evidence each cites; its status after the rebuttals (conceded by A, conceded by B, narrowed, open); what would settle it; and whose decision it is (product owner, architect, the Charter or Events repository as the authority for its concern).
+4. Counter-evidence a side could not answer, and points raised only in a rebuttal.
+5. The facts the two sides established that the product owner did not have when deciding (for example what a version number is compared against in the code, what the package index would do, which guarantees live only in tests below the boundary, what the documentation system's conventions require). Check each such fact that a decision rests on against its source (the file, the record, or a read-only command; `gh api` GET for live state) and mark it [checked] or [relayed].
+6. The questions for the product owner on this topic, merged and few, each answerable, each with what it blocks and the default if it is not answered.
+
+Then, across the topics:
+7. **How the three decisions bear on each other and on the planning response** (A/18): the stopping point and the freeze under a stable 3.x cut; where "remove and rebuild the test surfaces first" sits against the sequence freeze, Charter integration, pre-release, Events; what a wayfinder repository changes about the authority table of the steer and about decision 7 of the planning response (where the steer lives). Say what in A/18 changes as a consequence, as a list of amendments by section, without rewriting it.
+8. **One table of decisions for the product owner**, at most ten rows, most gating first: decision, options as the advocates left them, what the evidence says, default, blocks.
+9. Limits: what nobody read, ran or could reach.
+
+19-disagreements.csv: id, topic, question, position_a, position_b, evidence_a, evidence_b, status, what_would_settle_it, whose_decision.
+
+Envelope: modify nothing except your two files. No git command that changes state; no builds or test suites; nothing written to GitHub. Run `python3 /tmp/claude-0/-home-user/8e7878bc-ed16-58f9-9a0e-caec07f98b23/scratchpad/tools/scrub2.py` on both files. Final message: at most 100 words; counts by status; anything you could not check.
