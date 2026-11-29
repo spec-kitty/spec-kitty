@@ -15,9 +15,11 @@ The partition is a deterministic, file-level longest-processing-time-first (LPT)
 * Weights are ``battery_file_durations["integration_next"]`` in
   ``.github/ci-shard-timings.json`` (repo-relative file to seconds). A file with no timing
   weighs the median of the known ones, reported as a ``::warning::`` and a step-summary line
-  through ``shard_select.report_mismatch`` and never silently. Recapture with
-  ``python scripts/ci/capture_shard_timings.py --suite integration_next --from-junit <dir> --write``
-  from the per-shard ``xunit-nightly-integration-next-shard-<N>.xml`` artefacts.
+  through ``shard_select.report_mismatch`` and never silently. The scheduled
+  ``ci-shard-recapture.yml`` refreshes the table from the per-shard
+  ``xunit-nightly-integration-next-shard-<N>.xml`` artefacts of recent nightly runs
+  (``scripts/ci/recapture_battery_timings.py``, #7913); by hand it is
+  ``python scripts/ci/capture_shard_timings.py --suite integration_next --from-junit <dir> --write``.
 * The result depends only on the file set and the timings, never on enumeration order.
 
 ``tests/architectural/test_integration_next_shard_coverage.py`` proves, against the live

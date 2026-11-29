@@ -1208,7 +1208,7 @@ jobs:
     if: (github.repository == 'spec-kitty/spec-kitty' || github.event_name == 'workflow_dispatch')
     name: "Integration + next suite shard 2 (nightly-only, #4729, #7456)"
     runs-on: ubuntu-24.04
-    # #7456 / #6787: projected share of the 44:34 worst recorded single-job suite time (run 42442477189): 25% of the lane's weight in .github/ci-shard-timings.json, ~11 min projected. The first sharded nightly (run 42556248147) measured shard 3 at 12:30 and stopped shards 2 and 4 at their 13-minute step cap with no test failure, run 42570568758 then measured shards 2/3/4 at 17:21/13:02/16:05; caps 30/25 by operator ruling, until the per-shard xunit recapture (capture_shard_timings.py --suite integration_next) rebalances the lane.
+    # #7456 / #6787: projected share of the 44:34 worst recorded single-job suite time (run 42442477189): 25% of the lane's weight in .github/ci-shard-timings.json, ~11 min projected. The first sharded nightly (run 42556248147) measured shard 3 at 12:30 and stopped shards 2 and 4 at their 13-minute step cap with no test failure, run 42570568758 then measured shards 2/3/4 at 17:21/13:02/16:05; caps 30/25 by operator ruling. The scheduled ci-shard-recapture.yml refreshes the lane's weights from these shards' xunit (recapture_battery_timings.py, #7913), so the partition tracks the measured load instead of a stale table.
     # headroom (#5378): max-suite=17:21 runs=42570568758,42556248147,42516534769 formula=ceil((max+0:30)*1.5)
     timeout-minutes: 30
     # `issues: write` for the FR-007 escalation step below.
@@ -1291,7 +1291,7 @@ jobs:
     if: (github.repository == 'spec-kitty/spec-kitty' || github.event_name == 'workflow_dispatch')
     name: "Integration + next suite shard 3 (nightly-only, #4729, #7456)"
     runs-on: ubuntu-24.04
-    # #7456 / #6787: projected share of the 44:34 worst recorded single-job suite time (run 42442477189): 25% of the lane's weight in .github/ci-shard-timings.json, ~11 min projected. The first sharded nightly (run 42556248147) measured shard 3 at 12:30 and stopped shards 2 and 4 at their 13-minute step cap with no test failure, run 42570568758 then measured shards 2/3/4 at 17:21/13:02/16:05; caps 30/25 by operator ruling, until the per-shard xunit recapture (capture_shard_timings.py --suite integration_next) rebalances the lane.
+    # #7456 / #6787: projected share of the 44:34 worst recorded single-job suite time (run 42442477189): 25% of the lane's weight in .github/ci-shard-timings.json, ~11 min projected. The first sharded nightly (run 42556248147) measured shard 3 at 12:30 and stopped shards 2 and 4 at their 13-minute step cap with no test failure, run 42570568758 then measured shards 2/3/4 at 17:21/13:02/16:05; caps 30/25 by operator ruling. The scheduled ci-shard-recapture.yml refreshes the lane's weights from these shards' xunit (recapture_battery_timings.py, #7913), so the partition tracks the measured load instead of a stale table.
     # headroom (#5378): max-suite=13:02 runs=42570568758,42556248147,42516534769 formula=ceil((max+0:30)*1.5)
     timeout-minutes: 30
     # `issues: write` for the FR-007 escalation step below.
@@ -1374,7 +1374,7 @@ jobs:
     if: (github.repository == 'spec-kitty/spec-kitty' || github.event_name == 'workflow_dispatch')
     name: "Integration + next suite shard 4 (nightly-only, #4729, #7456)"
     runs-on: ubuntu-24.04
-    # #7456 / #6787: projected share of the 44:34 worst recorded single-job suite time (run 42442477189): 25% of the lane's weight in .github/ci-shard-timings.json, ~11 min projected. The first sharded nightly (run 42556248147) measured shard 3 at 12:30 and stopped shards 2 and 4 at their 13-minute step cap with no test failure, run 42570568758 then measured shards 2/3/4 at 17:21/13:02/16:05; caps 30/25 by operator ruling, until the per-shard xunit recapture (capture_shard_timings.py --suite integration_next) rebalances the lane.
+    # #7456 / #6787: projected share of the 44:34 worst recorded single-job suite time (run 42442477189): 25% of the lane's weight in .github/ci-shard-timings.json, ~11 min projected. The first sharded nightly (run 42556248147) measured shard 3 at 12:30 and stopped shards 2 and 4 at their 13-minute step cap with no test failure, run 42570568758 then measured shards 2/3/4 at 17:21/13:02/16:05; caps 30/25 by operator ruling. The scheduled ci-shard-recapture.yml refreshes the lane's weights from these shards' xunit (recapture_battery_timings.py, #7913), so the partition tracks the measured load instead of a stale table.
     # headroom (#5378): max-suite=16:05 runs=42570568758,42556248147,42516534769 formula=ceil((max+0:30)*1.5)
     timeout-minutes: 30
     # `issues: write` for the FR-007 escalation step below.

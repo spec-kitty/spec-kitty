@@ -1,7 +1,10 @@
 """Tests for ``scripts/ci/recapture_battery_timings.py`` (#6365).
 
-The battery's per-file timing table is refreshed on a schedule from the junit of recent
-nightly ``architectural-backstop`` runs. The graded surface is :func:`main`, driven against a
+The batteries' per-file timing tables are refreshed on a schedule from the junit of recent
+nightly runs: ``architectural`` from the ``architectural-backstop`` job and ``integration_next``
+from the four ``integration-next-shard-<N>`` jobs (#7913). Most tests pin the architectural
+suite alone (the ``fake`` fixture narrows :data:`SOURCES` to it); the Integration + next tests
+run both. The graded surface is :func:`main`, driven against a
 temporary repository; every external call (``gh run list``, ``gh run download``, the canonical
 producer) goes through ``subprocess.run`` and is answered by :class:`Fake`, which records the
 argument lists and environments. No network, gh or real capture runs. The pure decisions
@@ -26,6 +29,9 @@ from scripts.ci import recapture_battery_timings as battery
 from scripts.ci import recapture_shard_timings as recapture
 
 pytestmark = pytest.mark.fast
+
+#: The suites the script ships with, read before the ``fake`` fixture narrows them.
+SHIPPED_SOURCES = battery.SOURCES
 
 FAKE_GH_TOKEN = "fake-read-only-workflow-token-not-a-real-secret"  # noqa: S105 (obviously-fake test value)
 FAKE_PAT = "fake-recapture-pat-not-a-real-secret"  # noqa: S105 (obviously-fake test value)
@@ -61,6 +67,7 @@ def _payload(durations: dict[str, float], provenance: dict[str, Any], *, modules
 SEED = {"producer": "census-seed", "source": "ci-job-logs", "captured_at": "2026-10-01T14:13:31+00:00", "files_measured": 2}
 TWO_FILES = {"tests/architectural/test_a.py": 1.0, "tests/architectural/test_b.py": 2.0}
 THREE_FILES = {**TWO_FILES, "tests/architectural/test_c.py": 3.0}
+NEXT_FILES = {"tests/integration/test_x.py": 780.0, "tests/next/test_y.py": 12.0}
 
 
 # --------------------------------------------------------------------------- #
@@ -149,8 +156,12 @@ class Fake:
     run_ids: list[int] = field(default_factory=lambda: [30, 20, 10, 5])
     no_artifact: set[str] = field(default_factory=set)
     empty_artifact: set[str] = field(default_factory=set)
+    #: ``(run id, artefact name)`` pairs that hold no junit (a timed-out shard).
+    empty_artifacts: set[tuple[str, str]] = field(default_factory=set)
     fresh: dict[str, float] = field(default_factory=lambda: dict(THREE_FILES))
+    fresh_integration_next: dict[str, float] = field(default_factory=lambda: dict(NEXT_FILES))
     producer_outcome: str = "valid"
+    failing_suite: str | None = None
     calls: list[list[str]] = field(default_factory=list)
     envs: list[dict[str, str] | None] = field(default_factory=list)
 
@@ -169,31 +180,35 @@ class Fake:
         run_id = cmd[3]
         if run_id in self.no_artifact:
             return subprocess.CompletedProcess(cmd, 1, stdout="", stderr="no artifact matches any of the names or patterns provided")
+        artifact = cmd[cmd.index("--name") + 1]
         directory = Path(cmd[cmd.index("--dir") + 1])
         directory.mkdir(parents=True, exist_ok=True)
-        if run_id not in self.empty_artifact:
-            (directory / "xunit-nightly-architectural.xml").write_text("<testsuites/>", encoding="utf-8")
+        if run_id not in self.empty_artifact and (run_id, artifact) not in self.empty_artifacts:
+            (directory / f"xunit-{artifact}.xml").write_text("<testsuites/>", encoding="utf-8")
         return subprocess.CompletedProcess(cmd, 0, stdout="", stderr="")
 
     def _produce(self, cmd: list[str], kwargs: dict[str, Any]) -> subprocess.CompletedProcess[str]:
-        if self.producer_outcome == "timeout":
+        suite = cmd[cmd.index("--suite") + 1]
+        outcome = "valid" if self.failing_suite not in (None, suite) else self.producer_outcome
+        if outcome == "timeout":
             raise subprocess.TimeoutExpired(cmd, kwargs["timeout"])
-        if self.producer_outcome == "crash":
+        if outcome == "crash":
             return subprocess.CompletedProcess(cmd, 1)
         run_ids = [cmd[index + 1] for index, part in enumerate(cmd) if part == "--run-id"]
-        if self.producer_outcome == "wrong-runs":
+        if outcome == "wrong-runs":
             run_ids = ["nightly-other"]
         output = Path(cmd[cmd.index("--output") + 1])
         current = json.loads(self.timings_path.read_text(encoding="utf-8"))
-        merged = capture_shard_timings.merge_battery_capture(current, "architectural", self.fresh, {**_junit_provenance(len(self.fresh)), "run_ids": run_ids})
+        fresh = self.fresh if suite == "architectural" else self.fresh_integration_next
+        merged = capture_shard_timings.merge_battery_capture(current, suite, fresh, {**_junit_provenance(len(fresh)), "run_ids": run_ids})
         output.write_text(json.dumps(merged, indent=2) + "\n", encoding="utf-8")
         return subprocess.CompletedProcess(cmd, 0)
 
-    def producer_calls(self) -> list[list[str]]:
-        return [cmd for cmd in self.calls if "scripts.ci.capture_shard_timings" in cmd]
+    def producer_calls(self, suite: str = "architectural") -> list[list[str]]:
+        return [cmd for cmd in self.calls if "scripts.ci.capture_shard_timings" in cmd and cmd[cmd.index("--suite") + 1] == suite]
 
-    def downloads(self) -> list[str]:
-        return [cmd[3] for cmd in self.calls if cmd[:3] == ["gh", "run", "download"]]
+    def downloads(self, artifact: str = battery.ARTIFACT_NAME) -> list[str]:
+        return [cmd[3] for cmd in self.calls if cmd[:3] == ["gh", "run", "download"] and cmd[cmd.index("--name") + 1] == artifact]
 
 
 @pytest.fixture
@@ -212,6 +227,7 @@ def fake(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Fake:
     monkeypatch.setattr(battery, "REPO_ROOT", root)
     monkeypatch.setattr(battery, "now_utc", lambda: NOW)
     monkeypatch.setattr(subprocess, "run", fake.run)
+    monkeypatch.setattr(battery, "SOURCES", battery.SOURCES[:1])
     monkeypatch.setenv("GITHUB_OUTPUT", str(tmp_path / "github-output.txt"))
     monkeypatch.setenv("GITHUB_STEP_SUMMARY", str(tmp_path / "summary.md"))
     monkeypatch.setenv("GITHUB_REPOSITORY", REPOSITORY)
@@ -401,6 +417,149 @@ def test_a_usage_error_exits_2() -> None:
 
 
 # --------------------------------------------------------------------------- #
+# The Integration + next lane (#7913).                                        #
+# --------------------------------------------------------------------------- #
+
+#: The committed table #7913 found: hand-derived from one run's job logs, never a junit capture.
+HAND_DERIVED = {"producer": "hand-derived from the nightly job logs (no junit artefact reachable)", "source": "nightly-log", "captured_at": RECENT}
+
+
+@pytest.fixture
+def both(fake: Fake, monkeypatch: pytest.MonkeyPatch) -> Fake:
+    """The real :data:`SOURCES`, with a hand-derived ``integration_next`` table committed beside the seed."""
+    monkeypatch.setattr(battery, "SOURCES", SHIPPED_SOURCES)
+    payload = _committed(fake)
+    payload["battery_file_durations"]["integration_next"] = {"tests/integration/test_x.py": 54.4}
+    payload["battery_capture_provenance"]["integration_next"] = HAND_DERIVED
+    fake.timings_path.write_text(json.dumps(payload, indent=2) + "\n", encoding="utf-8")
+    return fake
+
+
+def _run_ids_of(producer: list[str]) -> list[str]:
+    return [producer[index + 1] for index, part in enumerate(producer) if part == "--run-id"]
+
+
+def test_the_shipped_sources_refresh_both_nightly_batteries() -> None:
+    assert [source.suite for source in SHIPPED_SOURCES] == ["architectural", "integration_next"]
+    assert SHIPPED_SOURCES[0].artifacts == (battery.ARTIFACT_NAME,)
+    assert SHIPPED_SOURCES[1].artifacts == battery.INTEGRATION_NEXT_ARTIFACTS
+
+
+def test_the_hand_derived_integration_next_table_is_replaced_from_the_four_shard_artefacts(both: Fake, tmp_path: Path) -> None:
+    exit_code, outputs, result = _main(tmp_path)
+
+    assert exit_code == 0
+    for artifact in battery.INTEGRATION_NEXT_ARTIFACTS:
+        assert both.downloads(artifact) == ["30", "20", "10"]
+    (producer,) = both.producer_calls("integration_next")
+    assert _run_ids_of(producer) == ["nightly-30", "nightly-20", "nightly-10"]
+    committed = _committed(both)
+    assert committed["battery_file_durations"]["integration_next"] == NEXT_FILES
+    assert committed["battery_capture_provenance"]["integration_next"]["source"] == "junit"
+    assert committed["battery_file_durations"]["architectural"] == THREE_FILES  # the other suite is refreshed too
+    assert result.battery_captured == ("architectural", "integration_next")
+    assert outputs["drift"] == "true"
+    listings = [cmd for cmd in both.calls if cmd[:3] == ["gh", "run", "list"]]
+    assert len(listings) == 1  # one run listing feeds both suites
+
+
+def test_a_run_with_a_timed_out_shard_still_counts_for_the_other_shards(both: Fake, tmp_path: Path) -> None:
+    shard_2 = battery.INTEGRATION_NEXT_ARTIFACTS[1]
+    both.empty_artifacts = {("30", shard_2)}
+
+    exit_code, _, result = _main(tmp_path)
+
+    assert exit_code == 0
+    (producer,) = both.producer_calls("integration_next")
+    assert _run_ids_of(producer) == ["nightly-30", "nightly-20", "nightly-10"]
+    newest = Path(producer[producer.index("--from-junit") + 1])
+    assert sorted(path.parent.name for path in newest.rglob("*.xml")) == sorted(set(battery.INTEGRATION_NEXT_ARTIFACTS) - {shard_2})
+    assert "integration_next" in result.battery_captured
+
+
+def test_a_run_where_no_shard_left_junit_is_skipped(both: Fake, tmp_path: Path) -> None:
+    both.empty_artifacts = {("30", artifact) for artifact in battery.INTEGRATION_NEXT_ARTIFACTS}
+
+    exit_code, _, _ = _main(tmp_path)
+
+    assert exit_code == 0
+    (producer,) = both.producer_calls("integration_next")
+    assert _run_ids_of(producer) == ["nightly-20", "nightly-10", "nightly-5"]
+    (architectural,) = both.producer_calls("architectural")
+    assert _run_ids_of(architectural) == ["nightly-30", "nightly-20", "nightly-10"]  # judged per suite
+
+
+def test_one_suite_failing_does_not_stop_the_other(both: Fake, tmp_path: Path) -> None:
+    both.producer_outcome, both.failing_suite = "crash", "integration_next"
+
+    exit_code, _, result = _main(tmp_path)
+
+    assert exit_code == 1
+    assert result.battery_captured == ("architectural",)
+    assert result.battery_failed == ("integration_next",)
+    assert "producer exited 1" in result.reasons[recapture.battery_reason_key("integration_next")]
+    assert _committed(both)["battery_capture_provenance"]["integration_next"] == HAND_DERIVED
+
+
+def test_without_the_read_token_every_suite_fails(both: Fake, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.delenv("GH_TOKEN")
+
+    exit_code, _, result = _main(tmp_path)
+
+    assert exit_code == 1
+    assert both.calls == []
+    assert result.battery_failed == ("architectural", "integration_next")
+
+
+def test_carry_forward_keeps_an_unmeasured_live_file_and_drops_a_removed_one() -> None:
+    committed = _payload({"tests/a.py": 5.0, "tests/gone.py": 7.0, "tests/b.py": 9.0}, HAND_DERIVED)
+    fresh = _payload({"tests/b.py": 1.0}, _junit_provenance(1))
+
+    carried = battery.carry_forward(committed, fresh, "architectural", exists=lambda file: file != "tests/gone.py")
+
+    durations, provenance = battery.suite_tables(carried)
+    assert durations == {"tests/b.py": 1.0, "tests/a.py": 5.0}  # measured value wins; the unmeasured live file keeps its weight
+    assert provenance["files_measured"] == 2
+    assert provenance["carried_forward_files"] == 1
+    assert provenance["carried_forward"] == ["tests/a.py"]  # named, so an unmeasured weight is not read as this capture's
+    assert battery.carry_forward(committed, committed, "architectural", exists=lambda _file: True) == committed  # paired control: nothing to carry
+
+
+def test_a_shard_that_timed_out_in_every_run_keeps_its_files_committed_weights(both: Fake, tmp_path: Path) -> None:
+    shard_2 = battery.INTEGRATION_NEXT_ARTIFACTS[1]
+    both.empty_artifacts = {(run_id, shard_2) for run_id in ("30", "20", "10", "5")}
+    live = "tests/integration/test_on_shard_2.py"
+    (battery.REPO_ROOT / live).parent.mkdir(parents=True, exist_ok=True)
+    (battery.REPO_ROOT / live).write_text("", encoding="utf-8")
+    payload = _committed(both)
+    payload["battery_file_durations"]["integration_next"] = {live: 640.0, "tests/integration/test_removed.py": 30.0}
+    both.timings_path.write_text(json.dumps(payload, indent=2) + "\n", encoding="utf-8")
+
+    exit_code, _, result = _main(tmp_path)
+
+    assert exit_code == 0
+    committed = _committed(both)
+    assert committed["battery_file_durations"]["integration_next"] == {**NEXT_FILES, live: 640.0}
+    assert committed["battery_capture_provenance"]["integration_next"]["carried_forward_files"] == 1
+    assert committed["battery_capture_provenance"]["integration_next"]["carried_forward"] == [live]
+    assert "integration_next" in result.battery_captured
+
+
+def test_the_shard_artefacts_are_the_ones_the_nightly_shards_upload() -> None:
+    import yaml
+
+    from scripts.ci.integration_next_shard import SHARD_COUNT
+
+    nightly = yaml.safe_load(NIGHTLY_WORKFLOW.read_text(encoding="utf-8"))
+    names = []
+    for index in range(1, SHARD_COUNT + 1):
+        steps = nightly["jobs"][f"integration-next-shard-{index}"]["steps"]
+        names += [step["with"]["name"] for step in steps if str(step.get("uses", "")).startswith("actions/upload-artifact@")]
+    assert tuple(names) == battery.INTEGRATION_NEXT_ARTIFACTS
+    assert SHARD_COUNT == battery.INTEGRATION_NEXT_SHARDS
+
+
+# --------------------------------------------------------------------------- #
 # Workflow shape.                                                             #
 # --------------------------------------------------------------------------- #
 
@@ -462,16 +621,17 @@ def test_the_job_timeout_still_covers_the_capture_budget_plus_the_battery_step()
     assert budget_match is not None
     battery_step = job["steps"][_step_index(job["steps"], "battery")]
     setup_and_publish = 10 * 60
-    total = int(budget_match.group(1)) + recapture.DEFAULT_CAPTURE_TIMEOUT_SECONDS + int(battery_step["timeout-minutes"]) * 60 + setup_and_publish
+    capture = int(budget_match.group(1)) + recapture.DEFAULT_CAPTURE_TIMEOUT_SECONDS + recapture.MERGE_PARTS_TIMEOUT_SECONDS
+    total = capture + int(battery_step["timeout-minutes"]) * 60 + setup_and_publish
     assert total <= int(job["timeout-minutes"]) * 60
 
 
 def test_the_producer_timeout_leaves_the_step_time_to_report_it() -> None:
-    """The step limit also covers the artefact downloads, so the producer bound sits well inside it."""
+    """The step limit also covers the artefact downloads, so one producer bound per suite sits well inside it."""
     job = _recapture_job()
     battery_step = job["steps"][_step_index(job["steps"], "battery")]
     step_limit_seconds = int(battery_step["timeout-minutes"]) * 60
-    assert step_limit_seconds // 2 >= battery.PRODUCER_TIMEOUT_SECONDS
+    assert step_limit_seconds // 2 >= battery.PRODUCER_TIMEOUT_SECONDS * len(battery.SOURCES)
 
 
 def test_the_script_runs_bare_without_pythonpath() -> None:
