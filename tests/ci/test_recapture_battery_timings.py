@@ -525,6 +525,25 @@ def test_carry_forward_keeps_an_unmeasured_live_file_and_drops_a_removed_one() -
     assert battery.carry_forward(committed, committed, "architectural", exists=lambda _file: True) == committed  # paired control: nothing to carry
 
 
+def test_carry_forward_warns_above_the_stated_fraction(capsys: pytest.CaptureFixture[str]) -> None:
+    assert battery.CARRY_FORWARD_WARN_FRACTION == 0.25
+    committed = _payload({"tests/a.py": 5.0, "tests/b.py": 9.0, "tests/c.py": 1.0}, HAND_DERIVED)
+
+    over = battery.carry_forward(committed, _payload({"tests/c.py": 1.0}, _junit_provenance(1)), "architectural", exists=lambda _file: True)
+
+    _, provenance = battery.suite_tables(over)
+    assert provenance["carried_forward_warning"].startswith("2 of 3 files carried forward")
+    assert "::warning::battery `architectural` 2 of 3 files" in capsys.readouterr().err
+    # paired control: 1 of 4 is exactly 25%, not over it, so no warning
+    four = _payload({"tests/a.py": 5.0, "tests/b.py": 9.0, "tests/c.py": 1.0, "tests/d.py": 2.0}, HAND_DERIVED)
+    measured = _payload({"tests/b.py": 9.0, "tests/c.py": 1.0, "tests/d.py": 2.0}, _junit_provenance(3))
+    under = battery.carry_forward(four, measured, "architectural", exists=lambda _file: True)
+    _, provenance = battery.suite_tables(under)
+    assert provenance["carried_forward_files"] == 1
+    assert "carried_forward_warning" not in provenance
+    assert "::warning::" not in capsys.readouterr().err
+
+
 def test_a_shard_that_timed_out_in_every_run_keeps_its_files_committed_weights(both: Fake, tmp_path: Path) -> None:
     shard_2 = battery.INTEGRATION_NEXT_ARTIFACTS[1]
     both.empty_artifacts = {(run_id, shard_2) for run_id in ("30", "20", "10", "5")}
