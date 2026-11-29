@@ -1,0 +1,69 @@
+# Brief for the final report
+
+You write the final report of this engagement for the product owner and architect of Spec Kitty. You add no finding and no judgement of your own: you report what was established, what was decided, what remains disagreed and what must be decided next.
+
+A = /home/user/spec-kitty/docs/reports/architecture-recovery-assessment/2026-11-28/
+S = /tmp/claude-0/-home-user/8e7878bc-ed16-58f9-9a0e-caec07f98b23/scratchpad/
+
+## Profile and format
+
+- Profile: comms-cleo. In /home/user/spec-kitty run `spec-kitty agent profile show comms-cleo`.
+- Format: the established executive debrief, long form. Read and follow, in /home/user/spec-kitty: packs/internal/styleguides/executive-debrief.styleguide.yaml, docs/development/reporting/debrief-styleguide.md and packs/internal/procedures/executive-debrief-generation.procedure.yaml. An earlier report of this engagement in the same format, accepted by the reader, is A/report/wtf-should-spec-kitty-4-keep-second-edition.md: match its conventions (title form, executive summary with a headline table, lettered parts, open risks, appendix), not its content. The title follows the format's convention ("WTF ..."), about where Spec Kitty goes from here.
+- Readers: the product owner and architect, who decides and has read every intermediate paper's summary but wants one document to act from and to hand to others; and readers who have seen none of it. Write the summary for the second kind.
+- Register: plain and exact. The product owner's own documents use blunt colloquial examples; quote them only where a quotation carries a decision, and never imitate them.
+
+## What the report covers
+
+The arc from the architectural direction to the decisions now on the table. Sources, in the order they were written:
+1. A/direction/direction-2026-11-29.md: the architectural direction (verbatim).
+2. A/17-direction-reconciliation.md with its two .csv files: the reconciliation.
+3. A/direction/steer-2026-11-29.md: the steer that reset the planning (verbatim).
+4. A/18-planning-reset.md with its three .csv files: the planning response; its section L lists earlier statements to disregard.
+5. A/direction/steer-2026-11-29b.md: the product owner's response (agreement, with the correction about the 3.x cut, tests first, and the proposal of a `spec-kitty/wayfinder` repository).
+6. A/19-dialectic-record.md with A/19-disagreements.csv, and the twelve papers under A/dialectic/: the dialectical squads on that response.
+Earlier material (A/01 to A/16, the first reconnaissance) is background: cite it only where a statement rests on it. Where an earlier document and a later one differ, the later prevails; A/18 section L and A/19 say which earlier statements to disregard.
+
+## What the report must do
+
+- **State what is decided, by whom, and where it is recorded**: the sequence (conclude the current cycle; freeze general remediation; Charter integration; a pre-release; Events); the authority of the Charter and Events repositories for their concerns; capabilities and guarantees preserved, implementations not; the nine-state lifecycle as a reference configuration; Human in Charge as authority, not a mandatory approval step; the final 3.x cut before the freeze; the 4.x cycle opening with the friction-inducing parts, test surfaces first; the proposal to hold the planned design, the approved architecture and the ecosystem quality attributes and acceptance criteria in a `spec-kitty/wayfinder` repository on the doc-kitty conventions. Keep apart: decided by the product owner; recorded in a repository's authoritative record; found by the investigation; proposed by this engagement; disagreed in the dialectic.
+- **Give the plan as it now stands**: the stopping point and its conditions; the freeze and its exceptions; the Charter leg and the pre-release criteria; what Events waits for; the safeguards. Amend the planning response by what the product owner's response and the dialectic changed, and mark each amendment.
+- **Report the dialectic honestly**: for each of the three decisions, what both sides agreed, what stayed disagreed in both parties' terms, what would settle it, and what facts came to light that the decision should take into account. No forced consensus. Where the dialectic found that a decision can be read two ways (for example what "the latest 3.x release" refers to), say so prominently and put it as the first question.
+- **The decisions for the product owner now**, at most ten, most gating first, each with options, default and what it blocks.
+- **What to stop, what must not be stopped**, as it now stands.
+- **How far to trust it**: what was read at the source and what was relayed; what was never built or run; the corrections made to earlier statements; what nobody could establish.
+- No implementation is authorised by any of this; say so. Create no work items. Every number and statement traces to a file in A; cut what cannot be traced.
+- Length: body at most 6,000 words; tables and appendix in addition. Short sentences. Explain each technical term once. The domain object is a Mission.
+
+## Outputs
+
+1. A/report/wtf-now-for-spec-kitty.md (or the title you choose, same slug form), starting with exactly
+
+```
+---
+doc_status: draft
+updated: '2026-11-29'
+---
+```
+
+The generator draws a first-level heading as a part title and a second-level heading as a subsection; the body starts at the executive summary.
+2. A/report/traceability-final.csv: section, statement (short), kind (decided, recorded, found, proposed, disagreed, method), source files.
+3. The PDF, outside the repository, in S/report3-out/ under the same name with .pdf. The PDF must not be written anywhere under /home/user. Render with the long-form generator in the prepared environment (install nothing into /home/user/spec-kitty; do not edit the generator):
+
+```
+PATH=S/pdfvenv/bin:$PATH S/pdfvenv/bin/python /home/user/spec-kitty/packs/internal/assets/spec-kitty-branded-pdf.py \
+  --input <a copy of the Markdown in S/report3-out/ with the frontmatter block removed> \
+  --output S/report3-out/<name>.pdf --design-repo S/design-copy \
+  --eyebrow "..." --title "..." --subtitle "..." --lede "..." --footer-center "..." \
+  --meta "AS OF=2026-11-29" --meta "SCOPE=..." --meta "FOR=..."
+```
+
+(replace S by the full scratch path).
+4. Verify: `pdfinfo`; rasterise every page with `pdftoppm -png -r 60` into S/report3-out/pages/ and look at them (Read tool) for broken tables, overflow, orphaned headings and missing fonts; fix and re-render until clean. Re-check every number in the executive summary against its source.
+
+## Envelope
+
+Modify nothing under /home/user except new files under A/report/. No git command that changes state. Nothing is posted anywhere. Before you finish run `python3 S/tools/scrub2.py` on the two files you wrote under A/report/.
+
+## Final message
+
+At most 150 words: files written, page count, body word count, departures from this brief, anything cut as untraceable. No summary of the content.
