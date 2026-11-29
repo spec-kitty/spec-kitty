@@ -28,7 +28,7 @@ from specify_cli.status import CHECKOUT_CLAIM_LOCK_TIMEOUT_SECONDS, FeatureStatu
 from specify_cli.status import Lane
 from specify_cli.status import ReviewResult
 from specify_cli.status import ActorRole, actor_from_option, role_for_wp
-from specify_cli.status import claim_policy_metadata, parse_review_result_json
+from specify_cli.status import claim_policy_metadata, parse_review_result_json, resolve_lane_alias
 from specify_cli.status import planned_claim_release_delta
 from specify_cli.status import refuse_seed_shaped_identity
 
@@ -703,7 +703,7 @@ def _transition_policy_metadata(to_lane: str, actor: str, policy_dict: dict[str,
     agent beside the policy), exactly as ``start-implementation`` does (#5781). Every
     other hop records the policy as given.
     """
-    if to_lane == Lane.CLAIMED:
+    if resolve_lane_alias(to_lane) == Lane.CLAIMED:
         sidecar: dict[str, Any] = claim_policy_metadata(None, actor, extra=policy_dict)
         return sidecar
     return policy_dict
@@ -1026,8 +1026,6 @@ def transition(
 
     # #6754: before the lane alias, the policy, the mission and the emit.
     _refuse_seed_actor_or_fail(cmd, actor)
-
-    from specify_cli.status import resolve_lane_alias
 
     to_lane = resolve_lane_alias(to)
 

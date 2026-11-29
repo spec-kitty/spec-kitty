@@ -196,7 +196,7 @@ def test_a_wp_canceled_before_any_claim_needs_no_implementer(tmp_path: Path, mon
 
     payload = _accept_mission(repo_root, monkeypatch)
     assert payload["success"] is True, payload
-    # 1.33.0: the descoped WP is named in the success payload, not silently absent.
+    # 1.35.0: the descoped WP is named in the success payload, not silently absent.
     assert payload["data"]["canceled_wps"] == ["WP02"]
     assert payload["data"]["accepted_wps"] == ["WP01"]
 

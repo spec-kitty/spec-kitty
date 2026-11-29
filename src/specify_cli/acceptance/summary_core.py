@@ -83,23 +83,39 @@ class WorkPackageState:
 
 
 def missing_implementer_issue(
-    wp_id: str, lane: str, implementer: str | None, *, mission: str, has_provenance: bool = False
+    wp_id: str,
+    lane: str,
+    implementer: str | None,
+    *,
+    mission: str,
+    has_provenance: bool = False,
+    generic_claimant: str | None = None,
 ) -> str | None:
     """The strict gate's missing-implementer issue for one WP, or ``None`` (#5781).
 
     ``None`` when the WP has an implementer of record, and for a ``canceled`` WP
     without one whose cancellation carries operator provenance (*has_provenance*,
     #7936): an operator-canceled WP has no implementer to record, and none is
-    fabricated. A synthetic cancellation keeps the check, as it stays a lane blocker. Otherwise the issue names a repair only when the state
-    machine allows an implementing claim from *lane*
+    fabricated. A synthetic cancellation keeps the check, as it stays a lane blocker.
+    Otherwise the issue names a repair only when the state machine allows an implementing claim from *lane*
     (:func:`~specify_cli.status.review_roles.implementer_claim_target`); the command
     it prints is that claim, so running it records the implementer this gate reads.
+
+    ``generic_claimant`` is the placeholder actor (one of ``GENERIC_IMPLEMENTATION_ACTORS``)
+    that did claim the WP, when one did: such a claim names no implementer, so the issue
+    says so and asks for the claim to be recorded under a real agent name (an
+    ``orchestrator-api`` caller passes it as ``--actor``).
     """
     from specify_cli.status import implementer_claim_target, implementer_release_target
 
     if implementer or (lane == "canceled" and has_provenance):
         return None
     prefix = f"{wp_id}: missing agent in canonical runtime state (no implementing claim recorded"
+    if generic_claimant:
+        prefix += (
+            f"; it was claimed by the placeholder actor '{generic_claimant}', which names no implementer: "
+            "claim under a real agent name (`--agent <name>`, or `--actor <name>` for orchestrator-api)"
+        )
     target = implementer_claim_target(lane)
     release = implementer_release_target(lane)
     if target is None and release is not None:
@@ -128,6 +144,7 @@ def build_work_package_state(
     wp_path_root: Path,
     strict_metadata: bool,
     implementer: str | None,
+    generic_claimant: str | None = None,
 ) -> tuple[WorkPackageState, list[str]]:
     """Pure: build one WP's summary state + its metadata-gate issues.
 
@@ -165,7 +182,12 @@ def build_work_package_state(
     metadata_issues: list[str] = []
     if strict_metadata:
         missing_implementer = missing_implementer_issue(
-            wp_id, bucket_lane, implementer, mission=wp.feature, has_provenance=operator_provenance
+            wp_id,
+            bucket_lane,
+            implementer,
+            mission=wp.feature,
+            has_provenance=operator_provenance,
+            generic_claimant=generic_claimant,
         )
         if missing_implementer is not None:
             metadata_issues.append(missing_implementer)

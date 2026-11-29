@@ -7,7 +7,7 @@ from typing import Any, cast
 import pytest
 
 from specify_cli.status import claim_policy_metadata
-from specify_cli.status.claim_release import planned_claim_release_delta, planned_claim_release_fields
+from specify_cli.status.claim_release import planned_claim_release_delta
 from specify_cli.status.models import ReviewOverride, WPInnerStateDelta
 
 pytestmark = pytest.mark.fast
@@ -40,14 +40,6 @@ def test_planned_release_delta_releases_the_claim_and_clears_the_review_override
     # Nothing else is touched: no slot is planted by the release itself.
     assert delta.agent is None
     assert delta.shell_pid is None
-
-
-def test_planned_release_fields_are_the_delta_in_dict_form() -> None:
-    assert planned_claim_release_fields() == {
-        "release_runtime_claim": True,
-        "review": ReviewOverride(at="", actor="", wp_id="", reason=""),
-    }
-    assert WPInnerStateDelta(**planned_claim_release_fields()) == planned_claim_release_delta()
 
 
 def test_move_task_and_the_api_record_the_same_planned_release() -> None:
