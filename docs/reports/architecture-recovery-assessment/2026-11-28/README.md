@@ -7,7 +7,9 @@ updated: '2026-11-28'
 
 An assessment and design exercise: which mechanisms of Spec Kitty deserve to remain, what a simpler coherent architecture could look like, what obstructs it, and how to get there in steps. It changes no code, test, rule, CI configuration or existing document, and it starts no remediation.
 
-**Status: complete as a draft for the human architect (2026-11-28), in two editions.** Nothing is approved and no remediation is started.
+**Status: closed by the product owner's final steer of 2026-11-29. Read [20-closure.md](20-closure.md) first: the final decisions, the four open release decisions, and where everything is. The rest of this folder is reference evidence, not a design baseline.**
+
+Earlier status, kept for the record: complete as a draft for the human architect (2026-11-28), in two editions. Nothing is approved and no remediation is started.
 
 - **The final report (2026-11-29):** [report/wtf-now-for-spec-kitty.md](report/wtf-now-for-spec-kitty.md): what is decided, the plan as it now stands, the dialectic on the product owner's three additions ([19-dialectic-record.md](19-dialectic-record.md), papers under `dialectic/`), and the decisions that come next. Its PDF was handed to the product owner and is not committed.
 - **The governing direction and the current plan (2026-11-29):** the product owner's direction and steer, verbatim, are under `direction/`; [18-planning-reset.md](18-planning-reset.md) is the planning response and [17-direction-reconciliation.md](17-direction-reconciliation.md) the reconciliation behind it. They supersede the plan below.
