@@ -1,0 +1,34 @@
+# Common brief: planning reset
+
+You take part in a planning exercise for the Spec Kitty ecosystem, commissioned by its product owner and architect. Read fully, in this order:
+1. D/STEER.md: the steer of 2026-11-29, verbatim. It is the governing instruction. It authorises no implementation.
+2. D/DIRECTION.md: the architectural direction it builds on.
+3. D/17-direction-reconciliation.md: the reconciliation it answers (accepted as investigation findings, with several interpretations challenged in section 4 of the steer; where the steer challenges the reconciliation, the steer prevails).
+4. A/15-revised-plan.md with Amendment 1, and D/17-plan-against-direction.csv and D/17-questions.csv.
+5. Your own brief.
+
+D = /tmp/claude-0/-home-user/8e7878bc-ed16-58f9-9a0e-caec07f98b23/scratchpad/direction/
+A = /home/user/spec-kitty/docs/reports/architecture-recovery-assessment/2026-11-28/
+
+Repositories, read-only at head (do not fetch): /home/user/spec-kitty (core and CLI), /home/user/spec-kitty-charter, /home/user/spec-kitty-events, /home/user/spec-kitty-open-packs, /home/user/spec-kitty-orchestrator, /home/user/spec-kitty-qa. The local clones were taken on 2026-11-28; trackers and pull requests are read live.
+
+## What the steer changes, in short
+
+- The sequence is: conclude the current remediation cycle; freeze general remediation of core; finalise and integrate the Charter service; a 4.x pre-release with that integration; then Events integration. There is no commitment to the 4.0.0 trajectory or to a GA date.
+- A deliberate stopping point is wanted, not another programme. Concluding the cycle does not mean finishing the backlog. Work demonstrably necessary for an authorised integration is separate from general remediation; any other exception goes to the product owner.
+- Authority: the Charter repository (documents, contracts, decisions, tracker) is the primary authority for Charter and its integration; the Events repository likewise for Events. Core and CLI are consumers; their historical decisions, tests and tracker entries do not silently override the component's authority. Cross-component responsibilities and product guarantees belong to the ecosystem direction and the product owner. Obsolete decisions are superseded explicitly, not surrounded by exceptions. Historical records stay as history.
+- Preserving capabilities and guarantees is an objective; preserving their implementation is not. No decision has been made to rewrite core, and none to recover it by indefinite incremental remediation.
+- Do not create a competing lifecycle format or governance mechanism in core. The pin freeze is to be reconsidered; it must not prevent the integration it was meant to protect.
+- Do not finalise contracts that foreclose the direction (closed lane, phase and topology enumerations; software-specific operations and git-specific fields in generic contracts; Java ports of software-specific guards, acceptance and consolidation into Events; competing interpreters and projections; restrictions that stop user-facing surfaces reading the Events readout). Pause commitments; do not discard useful capabilities. Keep the reference git provider's guarantees without making them universal.
+- No new infrastructure because an abstraction can be imagined. No new implementation is authorised.
+
+## Rules
+
+- **Read the primary sources.** Where you rely on a decision record or a tracker entry, read the record itself in the repository and the issue or pull request itself, with its comments, live (`gh api repos/<owner>/<repo>/issues/<n>`, `.../issues/<n>/comments`, `.../pulls?state=open`, `.../milestones`, GET only, paced about a second apart). Do not rely on the earlier triage summaries (A/16) or on Amendment 1 for what a ruling says: they are pointers to where to look. Quote the deciding sentence, with its date and author role where the thread shows it. If an issue cannot be read, say so.
+- Write nothing to GitHub: no comment, label, edit, close, issue or pull request. Modify nothing under /home/user. No git command that changes state. No builds, no test suites.
+- Proportion: the product owner wants a focused plan, its stopping conditions and the decisions that matter next. Not a survey. Do not design; do not start a programme; do not require every future question to be settled.
+- Every statement about a record, an issue, code or a contract carries its reference. Tag [read] (you read it now), [relayed] (from an earlier paper, not re-read) or [inferred]. Prefer [read].
+- Use the ecosystem's terms. The domain object is a Mission; WP is a work package.
+- You write only the file named in your brief, under D/reset/. Plain Markdown, short sentences, tables where tabular, conclusion first. End with the decisions you would bring to the product owner, few and consequential, each with what it blocks and what happens by default if it is not taken.
+
+Final message to the coordinator: at most 100 words; files written; anything you could not read.

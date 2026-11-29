@@ -107,3 +107,19 @@ Given by the architect on 2026-11-28 after the second edition.
 
 Deliverable 15, `15-revised-plan.md` (+ .csv), is the current plan. It supersedes the sequence of `07` and of section 5 of `14`. Working material of the squad is in `squad/`; of the tracker triage in `tracker/`.
 
+## Direction, steer and planning reset (2026-11-29)
+
+On 2026-11-29 the product owner and architect gave an architectural direction, then a steer that resets the planning, then a response to the planning proposal. They are kept verbatim and are now the governing documents; where they differ from rulings R1 to R30 above, they prevail.
+
+| Document | File |
+|---|---|
+| Architectural direction (verbatim) | `direction/direction-2026-11-29.md` |
+| Reconciliation and planning reset: steer (verbatim) | `direction/steer-2026-11-29.md` |
+| Response to the planning proposal (verbatim) | `direction/steer-2026-11-29b.md` |
+| Reconciliation of the direction (deliverable 17) | `17-direction-reconciliation.md`, `17-questions.csv`, `17-plan-against-direction.csv` |
+| Planning response (deliverable 18) | `18-planning-reset.md`, `18-questions-triage.csv`, `18-plan-rows-triage.csv`, `18-authority-conflicts.csv` |
+
+In short: there is no commitment to the 4.0.0 trajectory; the current remediation cycle is concluded at a deliberate stopping point and general remediation of core is frozen; the Charter service is finalised and integrated; a 4.x pre-release follows; Events integration comes after. The Charter and Events repositories are the primary authorities for their concerns; core and the CLI are consumers. The nine-state work-package lifecycle is a reference configuration (this refines R24). Preserving capabilities and guarantees is an objective; preserving their implementation is not. In the response to the planning proposal the product owner agreed with the provisional plan and corrected it: the tag before the freeze is the final 3.x release (not a release candidate, if viable and functional), after which the 4.x cycle begins by remediating the friction-inducing parts, preferably by removing and rebuilding the test surfaces first; and proposed a new repository, `spec-kitty/wayfinder`, on the doc-kitty conventions, to hold the planned design, the approved current architecture, and the high-level quality attributes and acceptance criteria to be distributed to the repositories by responsibility.
+
+`15-revised-plan.md` is superseded as the plan by `18-planning-reset.md` as corrected by that response. Working papers are under `direction/`.
+
