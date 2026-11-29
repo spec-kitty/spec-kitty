@@ -432,8 +432,11 @@ def run(junit_root: Path) -> int:
     for suite, failure in failures.items():
         print(f"::error::battery `{suite}` timings not refreshed: {failure}", file=sys.stderr)
     if rerule_failure is not None:
-        print(f"::error::battery `{SUITE}` {rerule_failure}", file=sys.stderr)
-        failures[SUITE] = rerule_failure if SUITE not in failures else f"{failures[SUITE]}; {rerule_failure}"
+        # Reported under every suite whose refreshed timings fed the re-rule (the architectural
+        # roster when none was refreshed), so the failure names what triggered it.
+        for suite in refreshed or [SUITE]:
+            print(f"::error::battery `{suite}` {rerule_failure}", file=sys.stderr)
+            failures[suite] = rerule_failure if suite not in failures else f"{failures[suite]}; {rerule_failure}"
     combined = _with_battery(result, refreshed=refreshed, failures=failures, budgets=budgets)
     recapture._write_github_output(drift=str(combined.publishable).lower(), result=combined.to_json())
     if refreshed or budgets or failures:
