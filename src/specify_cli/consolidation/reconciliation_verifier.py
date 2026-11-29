@@ -33,12 +33,19 @@ from specify_cli.consolidation.git_probes import (
 from specify_cli.consolidation.reconciliation_authorship import unmet_approved_content
 from specify_cli.consolidation.reconciliation_claim_types import ApprovedWpCommitSet, CanceledDependencyContent, MissingApprovedContent, UnreviewedMerge
 from specify_cli.consolidation.reconciliation_kernel import _is_bookkeeping
+from specify_cli.consolidation.reconciliation_other_mission import (
+    _inherited_blob,
+    _inherited_deletion,
+    forecast_other_mission_status,
+    other_mission_status_divergence,
+)
 from specify_cli.consolidation.reconciliation_rendering import (
     _RECOVERY_TAIL,
     _attest_tail,
     _describe_approved_content_missing,
     _describe_canceled_content,
     _describe_canceled_reachable,
+    _describe_other_mission_status,
 )
 from specify_cli.consolidation.wp_attribution import CanceledPathState
 
@@ -136,6 +143,10 @@ class Divergence:
     #: lane carries and that is on the target. Never attest-liftable.
     canceled_reachable_via_dependency: tuple[CanceledDependencyContent, ...] = ()
 
+    #: #7930: repo-relative paths of ANOTHER Mission's status files
+    #: (``status.json`` / ``status.events.jsonl``) that this landing changed.
+    other_mission_status: tuple[str, ...] = ()
+
     def describe(self) -> str:
         """Operator-facing, one-line-per-divergence explanation."""
         parts: list[str] = []
@@ -167,6 +178,8 @@ class Divergence:
             parts.append(_describe_approved_content_missing(missing))
         for carried in self.canceled_reachable_via_dependency:
             parts.append(_describe_canceled_reachable(carried))
+        for path in self.other_mission_status:
+            parts.append(_describe_other_mission_status(path))
         return "; ".join(parts) if parts else "no divergence"
 
 
@@ -491,6 +504,12 @@ class MergeOutcomeVerifier:
         if carried_refuse is not None:
             return VerifyResult.refused(carried_refuse)
 
+        # #7930: another Mission's status file changed by this landing. Strategy-independent,
+        # and judged even when an approved lane authored the bytes (#7887's rewrite did).
+        other_status, other_status_refuse = self._other_mission_status_divergence(target_ref, approved_wp_set)
+        if other_status_refuse is not None:
+            return VerifyResult.refused(other_status_refuse)
+
         # Squash (and any strategy that does not preserve content identity):
         # claim integrity held, but SHA/patch-id reachability is unsound (a squash
         # destroys lane-tip SHAs AND per-commit patch-ids). The squash-sound
@@ -511,7 +530,8 @@ class MergeOutcomeVerifier:
             strategy_result = self._verify_merge_reachability(target_ref, approved_wp_set)
         with_canceled = _merge_canceled_content_into_result(strategy_result, canceled_fail)
         with_missing = _fold_divergence(with_canceled, "approved_content_missing", missing_content)
-        return _with_attribution_hint(_fold_divergence(with_missing, "canceled_reachable_via_dependency", carried), approved_wp_set)
+        with_carried = _fold_divergence(with_missing, "canceled_reachable_via_dependency", carried)
+        return _with_attribution_hint(_fold_divergence(with_carried, "other_mission_status", other_status), approved_wp_set)
 
     def _verify_merge_reachability(self, target_ref: str, claim: ApprovedWpCommitSet) -> VerifyResult:
         """The Tier-0 merge/rebase axis: per-SHA reachability + excluded/closed-world.
@@ -631,6 +651,14 @@ class MergeOutcomeVerifier:
         except GitProbeError as exc:
             return [], f"a git probe failed while verifying canceled dependency content: {exc}"
         return hits, None
+
+    def _other_mission_status_divergence(self, target_ref: str, claim: ApprovedWpCommitSet) -> tuple[list[str], str | None]:
+        """#7930: :func:`~specify_cli.consolidation.reconciliation_other_mission.other_mission_status_divergence`."""
+        return other_mission_status_divergence(self._repo, target_ref, claim)
+
+    def _forecast_other_mission_status(self, landing_refs: Sequence[str], claim: ApprovedWpCommitSet, squashed_tree: str | None) -> tuple[list[str], str | None]:
+        """#7930 for ``--dry-run``: :func:`~specify_cli.consolidation.reconciliation_other_mission.forecast_other_mission_status`."""
+        return forecast_other_mission_status(self._repo, landing_refs, claim, squashed_tree)
 
     @staticmethod
     def _refusal_reason(claim: ApprovedWpCommitSet) -> str | None:
@@ -815,11 +843,19 @@ class MergeOutcomeVerifier:
           PASS the lane refs still get the per-commit scan: without it, un-attributable lane
           content the real squash gate refuses would forecast clean (#6771);
         * otherwise (merge / rebase, or no squash could be previewed): the per-commit
-          closed-world scan :meth:`_unattributable_in` over *landing_refs*.
+          closed-world scan :meth:`_unattributable_in` over *landing_refs*;
+        * in both cases the #7930 other-Mission status check (:meth:`_forecast_other_mission_status`).
 
         A git probe error during the per-commit scan propagates as :class:`GitProbeError`
         (the forecast renders it); the squash check REFUSEs on one itself.
         """
+        other_status, other_status_refuse = self._forecast_other_mission_status(landing_refs, claim, squashed_tree)
+        if other_status_refuse is not None:
+            return VerifyResult.refused(other_status_refuse)
+        return _fold_divergence(self._forecast_strategy_verdict(landing_refs, claim, squashed_tree), "other_mission_status", other_status)
+
+    def _forecast_strategy_verdict(self, landing_refs: Sequence[str], claim: ApprovedWpCommitSet, squashed_tree: str | None) -> VerifyResult:
+        """The strategy part of :meth:`forecast_content_verdict` (squash blob attribution or the per-commit scan)."""
         judged: frozenset[str] = frozenset()
         if squashed_tree is not None:
             verdict = _with_attribution_hint(self._verify_squash_content(squashed_tree, claim), claim)
@@ -1033,16 +1069,6 @@ class MergeOutcomeVerifier:
         # mypy skips that module in a narrow run (#7334 pattern, no ``Any`` leak).
         bookkeeping: bool = _is_bookkeeping(path, claim.mission_slug, claim.planning_prefix)
         return bookkeeping
-
-
-def _inherited_deletion(path: str, claim: ApprovedWpCommitSet) -> bool:
-    """True when *path*'s final deletion is inherited history: a declared dependency's (#6771) or pre-Mission (#7560)."""
-    return path in claim.external_dependency_deletions or path in claim.pre_mission_deletions
-
-
-def _inherited_blob(path: str, blob: str, claim: ApprovedWpCommitSet) -> bool:
-    """True when ``(path, blob)`` is inherited history's final content: a declared dependency's (#6771) or pre-Mission (#7560)."""
-    return (path, blob) in claim.external_dependency_blobs or (path, blob) in claim.pre_mission_blobs
 
 
 def _deletion_attributed(path: str, claim: ApprovedWpCommitSet) -> bool:

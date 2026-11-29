@@ -757,10 +757,20 @@ def changed_paths_in_range(repo_root: Path, base: str, tip: str) -> list[tuple[s
     any git error (fail-closed; mirrors :func:`commits_in_range`), so the squash
     content axis REFUSEs on an unevaluable window rather than passing vacuously.
     """
+    return changed_paths_between(repo_root, f"{base}..{tip}")
+
+
+def changed_paths_between(repo_root: Path, *revs: str) -> list[tuple[str, str]]:
+    """``(status, path)`` pairs of ``git diff --name-status --no-renames <revs>`` (#7930).
+
+    :func:`changed_paths_in_range` for any diff form: ``base..tip``, a three-dot
+    ``base...ref`` (the changes on *ref* since it forked) or ``base tree`` (a tree that is no
+    commit). Raises :class:`GitProbeError` on any git error.
+    """
     try:
-        entries = changed_entries(repo_root, f"{base}..{tip}")
+        entries = changed_entries(repo_root, *revs)
     except GitCommandError as exc:
-        raise GitProbeError(f"git diff --name-status {base}..{tip} failed (exit {exc.returncode}): {exc.stderr.strip()}") from exc
+        raise GitProbeError(f"git diff --name-status {' '.join(revs)} failed (exit {exc.returncode}): {exc.stderr.strip()}") from exc
     return [(entry.status, str(entry.path)) for entry in entries]
 
 
