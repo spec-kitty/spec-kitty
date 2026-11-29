@@ -7,7 +7,7 @@ updated: '2026-11-28'
 
 A read-only investigation of the intended, observed and evolving architecture of the Spec Kitty ecosystem. Its purpose is to give the human architect the evidence needed to design Wayfinder, an architectural knowledge and assurance repository. It changes no product documentation, code, test, rule or CI configuration, and it starts no remediation.
 
-**Status: all stages complete on 2026-11-28 except the outside observer's predictions (see `05-status.md`). The consolidated report is `report/wtf-is-up-with-the-spec-kitty-architecture.md`. Everything here is a draft for the human architect; nothing is approved and no remediation is started.**
+**Status: all stages complete on 2026-11-28 ; the outside observer's prediction control was abandoned due to disclosure (see `05-status.md`). The consolidated report is `report/wtf-is-up-with-the-spec-kitty-architecture.md`. Everything here is a draft for the human architect; nothing is approved and no remediation is started.**
 
 | File | What it holds | State |
 |---|---|---|
