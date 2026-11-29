@@ -579,16 +579,16 @@ def _land_late_coordination_commits(run: _MergeRunState) -> None:
         _refuse_unbuildable_late_window(run)
         return
     if not base:
-        # A first run with no recorded post-projection tip cannot prove what the coordination branch
+        # A first run with no window base (``unproven_coord_window_base`` found none) cannot prove what the coordination branch
         # held when the merge captured it, so there is no window to build. Refusing would strand a
         # Mission whose coordination placement did not resolve, because no `--resume` could clear it
         # either (`_refuse_unbuildable_late_window` refuses for the same reason). The loss is REAL and
         # still reachable in that corner: filed as #7121.
         return
     if checkpoint is None:
-        # Unproducible in a current release (``coord_tip_after_projection`` is only ever captured from
-        # the checkpoint ref), and unsound if it ever happened: the window would be read from a ref the
-        # tip was not captured on. Leave such a run to the delete's own compare-and-swap.
+        # Unproducible in a current release (``unproven_coord_window_base`` falls back to the checkpoint
+        # only when one exists, and its landing tip is read from the checkpoint's branch), and unsound if
+        # it ever happened: the window would be read from a ref the base was not captured on. Leave such a run to the delete's own compare-and-swap.
         return
     coord_ref = checkpoint.ref
     if coord_ref not in (branch, f"refs/heads/{branch}"):

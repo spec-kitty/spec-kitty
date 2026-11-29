@@ -1268,6 +1268,10 @@ def _event_ids_in_versions(versions: Sequence[bytes]) -> set[str]:
     Lenient on purpose: an id is what proves an event existed, so a line that does not parse, or one
     whose payload a later commit rewrote, adds no id and never refuses on its own -- the tip's strict
     union judges the log as it stands. Only an id that vanished from the branch is held against the target.
+
+    Earlier versions prove id PRESENCE only, never payload: an event dropped from the branch whose id
+    the target holds with a different payload counts as landed here. The tip's strict union, which
+    refuses one id carrying two payloads, is what guards the log as it stands.
     """
     ids: set[str] = set()
     for version in versions:
