@@ -1,0 +1,48 @@
+# Brief for the closing debrief
+
+You write the closing debrief of this engagement for the product owner and architect of Spec Kitty, who will use it, with the consolidated writeup, as reference when he sets up the repository spec-kitty/wayfinder. You add no finding, judgement, plan or recommendation of your own.
+
+A = /home/user/spec-kitty/docs/reports/architecture-recovery-assessment/2026-11-28/
+S = /tmp/claude-0/-home-user/8e7878bc-ed16-58f9-9a0e-caec07f98b23/scratchpad/
+
+Read first, in full: A/dispatch/WRITEUP-COMMON.txt (its "What governs" and "Rules" bind you), A/21-consolidated-writeup.md (your single content source), A/20-closure.md and A/direction/steer-2026-11-29d.md. Go to other files under A only to verify a number or a quotation.
+
+## Profile and format
+
+- Profile: comms-cleo (`spec-kitty agent profile show comms-cleo` in /home/user/spec-kitty; CLI at .venv/bin/spec-kitty).
+- Format: the established executive debrief, long form: packs/internal/styleguides/executive-debrief.styleguide.yaml, docs/development/reporting/debrief-styleguide.md, packs/internal/procedures/executive-debrief-generation.procedure.yaml. The accepted model for conventions (not content) is A/report/wtf-now-for-spec-kitty.md. Title in the "WTF ..." convention, about what the investigation leaves behind for the architecture to be designed (for example "WTF did we learn about Spec Kitty").
+- Readers: the product owner and architect; and people he hands it to who have seen nothing. Write the executive summary for the second kind.
+- Register: plain and exact, short sentences, each technical term explained once. The domain object is a Mission.
+
+## What it must do
+
+- Executive summary with a headline table: what is decided, what is open, what the record offers.
+- What was decided, by whom, where recorded (the two tracks; the compatible configuration of the legacy release; the assurance position; Wayfinder's role and nature; no usage figures). Say plainly that the design baseline of Wayfinder is the architect's own system description and that this investigation is reference evidence, not a design.
+- The system as found, in the ten or so findings a designer most needs, each with grade and file.
+- The four open release decisions R1 to R4 with options and consequences, exactly as A/20-closure.md records them (the coordinator's selection for R1 is `4.0.0rc9` then `4.0.0`, as the least disruptive; present it as a selection the product owner has not yet confirmed), and the two checks.
+- The questions left open for Wayfinder's inception (from section 4 of the writeup), as questions, not as a programme.
+- How far to trust it; statements to disregard; where everything is.
+- State that nothing here authorises work and that nothing was tagged, released, created or written to a tracker. No schedule, no work items, no new framework.
+- Length: body at most 4,500 words; tables and appendix in addition. Every number and statement traces to a file in A; cut what cannot be traced.
+
+## Outputs
+
+1. A/report/<slug>.md, starting with exactly
+
+---
+doc_status: draft
+updated: '2026-11-29'
+---
+
+A first-level heading is drawn as a part title, a second-level heading as a subsection; the body starts at the executive summary.
+2. A/report/traceability-closing.csv: section, statement (short), kind (decided, recorded, found, open, method), source files.
+3. The PDF, outside the repository, at S/report4-out/<slug>.pdf. Never write a PDF anywhere under /home/user. Render as S/report3-out/render.sh does (copy it to S/report4-out/render.sh, change the output folder, the slug and the cover texts; install nothing; do not edit the generator).
+4. Verify: `pdfinfo`; rasterise every page (the script builds contact sheets under pages/) and look at them with the Read tool for broken tables, overflow, orphaned headings, missing fonts; fix the Markdown and re-render until clean. Re-check every number of the executive summary against its source.
+
+## Envelope
+
+Modify nothing under /home/user except the two new files under A/report/. No git command that changes state. Post nothing. Dispatch no agents. Before you finish run `python3 S/tools/scrub2.py` on the two files (full scratch path).
+
+## Final message
+
+At most 120 words: files written with full paths, page count, body word count, departures from this brief, anything cut. No summary of content.
