@@ -1355,6 +1355,144 @@ class TestAutoRebaseAdditive:
         assert sorted(committed_status["work_packages"]) == ["WP01"]
         assert _run(["git", "status", "--porcelain"], worktree_b).stdout == ""
 
+    def test_clean_merge_leaves_other_missions_status_snapshots_byte_identical(
+        self,
+        tmp_path: Path,
+    ) -> None:
+        """A merge refreshes only the lane's own Mission snapshot, never another Mission's.
+
+        Another Mission that landed on the target meanwhile arrives in the merge with its
+        committed ``status.json``. Re-materializing it would rewrite that Mission's archive
+        on the lane, and the squash landing would carry the rewrite onto the target.
+        """
+        repo = _init_repo(tmp_path)
+        mission_slug = "own-mission-01AAAAAA"
+        other_slug = "other-landed-01BBBBBB"
+        mission_branch = f"kitty/mission-{mission_slug}"
+        own_dir = Path("kitty-specs") / mission_slug
+        other_dir = Path("kitty-specs") / other_slug
+        own_event = _status_event(
+            "01AAA000000000000000000001",
+            at="2026-06-15T04:00:00Z",
+            mission_slug=mission_slug,
+            wp_id="WP01",
+            from_lane="genesis",
+            to_lane="planned",
+        )
+        other_event = _status_event(
+            "01BBB000000000000000000001",
+            at="2026-06-15T04:00:00Z",
+            mission_slug=other_slug,
+            wp_id="WP01",
+            from_lane="genesis",
+            to_lane="planned",
+        )
+
+        _write_status_events(repo / own_dir / "status.events.jsonl", [own_event])
+        (repo / own_dir / "status.json").write_text('{"event_count": 1}\n', encoding="utf-8")
+        _run(["git", "add", str(own_dir)], repo)
+        _run(["git", "commit", "-m", "seed own Mission status artifacts"], repo)
+
+        _run(["git", "branch", mission_branch, "main"], repo)
+        _run(["git", "checkout", mission_branch], repo)
+        # The own Mission's snapshot drifts on the incoming side: it is still refreshed.
+        (repo / own_dir / "status.json").write_text("not-json\n", encoding="utf-8")
+        # Another Mission lands with a snapshot the current reducer would write differently.
+        _write_status_events(repo / other_dir / "status.events.jsonl", [other_event])
+        other_snapshot = '{"event_count": 1, "mission_number": "", "mission_type": ""}\n'
+        (repo / other_dir / "status.json").write_text(other_snapshot, encoding="utf-8")
+        _run(["git", "add", str(own_dir), str(other_dir)], repo)
+        _run(["git", "commit", "-m", "target: another Mission lands"], repo)
+        _run(["git", "checkout", "main"], repo)
+
+        branch_b = f"kitty/mission-{mission_slug}-lane-a"
+        worktree_b = _make_lane_worktree(repo, mission_slug, "lane-a", branch_b)
+        _run(["git", "config", "user.email", "test@spec-kitty"], worktree_b)
+        _run(["git", "config", "user.name", "test"], worktree_b)
+        (worktree_b / "src").mkdir(exist_ok=True)
+        (worktree_b / "src" / "lane-only.txt").write_text("lane\n", encoding="utf-8")
+        _run(["git", "add", "src/lane-only.txt"], worktree_b)
+        _run(["git", "commit", "-m", "lane: unrelated work"], worktree_b)
+
+        report = attempt_auto_rebase(
+            lane=_make_lane(),
+            branch=branch_b,
+            mission_branch=mission_branch,
+            repo_root=repo,
+            worktree_path=worktree_b,
+            mission_slug=mission_slug,
+        )
+
+        assert report.succeeded is True, report.halt_reason
+        other_status_rel = (other_dir / "status.json").as_posix()
+        assert _run(["git", "show", f"HEAD:{other_status_rel}"], worktree_b).stdout == other_snapshot
+        assert _run(["git", "diff", "--quiet", mission_branch, "HEAD", "--", str(other_dir)], worktree_b, check=False).returncode == 0
+        own_status = json.loads(_run(["git", "show", f"HEAD:{(own_dir / 'status.json').as_posix()}"], worktree_b).stdout)
+        assert own_status["event_count"] == 1
+        assert sorted(own_status["work_packages"]) == ["WP01"]
+        refreshed = [c.file_path for c in report.classifications if getattr(c.resolution, "rule_id", None) == "R-STATUS-JSON-REMATERIALIZE"]
+        assert refreshed == [worktree_b / own_dir / "status.json"]
+        assert _run(["git", "status", "--porcelain"], worktree_b).stdout == ""
+
+    def test_clean_merge_refreshes_own_coordination_mission_dir_alias(
+        self,
+        tmp_path: Path,
+    ) -> None:
+        """A bare-slug coordination Mission keeps its status under ``<slug>-<mid8>``: still its own."""
+        repo = _init_repo(tmp_path)
+        mission_slug = "057-bare-coord"
+        mid8 = "01ABCDEF"
+        mission_branch = f"kitty/mission-{mission_slug}-{mid8}"
+        primary_dir = Path("kitty-specs") / mission_slug
+        coord_dir = Path("kitty-specs") / f"{mission_slug}-{mid8}"
+        event = _status_event(
+            "01AAA000000000000000000001",
+            at="2026-06-15T04:00:00Z",
+            mission_slug=mission_slug,
+            wp_id="WP01",
+            from_lane="genesis",
+            to_lane="planned",
+        )
+        (repo / primary_dir).mkdir(parents=True)
+        (repo / primary_dir / "meta.json").write_text(
+            json.dumps({"mission_id": f"{mid8}GHJKMNPQRSTVWXYZ12", "mid8": mid8, "mission_slug": mission_slug}) + "\n",
+            encoding="utf-8",
+        )
+        _write_status_events(repo / coord_dir / "status.events.jsonl", [event])
+        (repo / coord_dir / "status.json").write_text('{"event_count": 1}\n', encoding="utf-8")
+        _run(["git", "add", str(primary_dir), str(coord_dir)], repo)
+        _run(["git", "commit", "-m", "seed bare-slug coordination Mission"], repo)
+
+        _run(["git", "branch", mission_branch, "main"], repo)
+        _run(["git", "checkout", mission_branch], repo)
+        (repo / coord_dir / "status.json").write_text("not-json\n", encoding="utf-8")
+        _run(["git", "add", str(coord_dir)], repo)
+        _run(["git", "commit", "-m", "coordination: snapshot drifts"], repo)
+        _run(["git", "checkout", "main"], repo)
+
+        branch_b = f"kitty/mission-{mission_slug}-lane-a"
+        worktree_b = _make_lane_worktree(repo, mission_slug, "lane-a", branch_b)
+        _run(["git", "config", "user.email", "test@spec-kitty"], worktree_b)
+        _run(["git", "config", "user.name", "test"], worktree_b)
+        (worktree_b / "src").mkdir(exist_ok=True)
+        (worktree_b / "src" / "lane-only.txt").write_text("lane\n", encoding="utf-8")
+        _run(["git", "add", "src/lane-only.txt"], worktree_b)
+        _run(["git", "commit", "-m", "lane: unrelated work"], worktree_b)
+
+        report = attempt_auto_rebase(
+            lane=_make_lane(),
+            branch=branch_b,
+            mission_branch=mission_branch,
+            repo_root=repo,
+            worktree_path=worktree_b,
+            mission_slug=mission_slug,
+        )
+
+        assert report.succeeded is True, report.halt_reason
+        coord_status = json.loads(_run(["git", "show", f"HEAD:{(coord_dir / 'status.json').as_posix()}"], worktree_b).stdout)
+        assert coord_status["event_count"] == 1
+        assert sorted(coord_status["work_packages"]) == ["WP01"]
+
     def test_clean_status_json_only_change_without_event_log_fails_closed(
         self,
         tmp_path: Path,
