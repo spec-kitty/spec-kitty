@@ -38,7 +38,7 @@ Earlier decisions that stand (the steer of the morning, `direction/steer-2026-11
 |---|---|
 | "Freeze general remediation of core, then Charter integration" as one line of work (`18` sections 0 and A.4) | Two tracks. The freeze describes the legacy line. Remediation of core and the CLI is 4.x work. |
 | "Test restructuring" among what may not merge after the stop (`18` A.4) | Applies to the legacy line only. On 4.x it is expected work (decisions 9 and 10). |
-| Tests retire together with their mechanism, as the order both advocates agreed (`19` section 2.2) | Not a requirement (decision 9). The agreed first acts stand: doctrine first, guarantees before reconstruction. |
+| Tests retire together with their mechanism (`19` section 2.2 for the Charter tests; section 8 as the general default) | Not a requirement (decision 9). The agreed first acts stand: doctrine first, guarantees before reconstruction. |
 | The stop tag is `v4.0.0rc9` (`18` A.3), then "the latest 3.x release" in two readings (`19` topic 1) | The number is secondary; least disruptive viable (decision 2). See open decision R1. |
 | Wayfinder founded from the investigation's catalogue and constraints (`dialectic/3A-position.md`) | The baseline is the architect's system description; the investigation is evidence (decision 11). |
 | Usage by version as what would settle whom a stable release serves (`19` D1) | Withdrawn as a question (decision 14). |
