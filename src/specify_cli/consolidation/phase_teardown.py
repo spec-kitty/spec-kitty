@@ -91,6 +91,7 @@ from specify_cli.consolidation.run_state import (
     record_landed_coordination_ref,
     _is_coord_topology_mission,
     landing_verified_for_resume,
+    unproven_coord_window_base,
 )
 
 
@@ -481,12 +482,17 @@ def _late_window_base(run: _MergeRunState) -> str | None:
     branch changed since the merge began, which is what a second attempt must not drop
     (#5570/#6791).
 
-    A first run does have that record. ``run.coord_tip_after_projection`` is captured at the end of
-    the bookkeeping phase, after every merge-owned coordination write, and is the tip the
-    projection teardown gate compare-and-swaps against: everything at or before it was projected by
-    the merge itself, so a commit AFTER it is exactly "landed between the gate and teardown".
-    Anchoring the first run here keeps a clean run a provable no-op; reusing the resume base instead
-    would re-walk the whole merge and re-project primary artifacts the target authored for itself.
+    A first run does have that record: the mission branch tip read just before it was integrated into
+    the target (``run.coord_landing_tip``, :func:`~run_state.unproven_coord_window_base`).
+    Everything at or before it is part of the landing; the window then judges everything after it --
+    the merge's own done-recording and birth-cutover writes (landed by the union, so a clean run
+    still projects and commits nothing) and any commit another writer made meanwhile. Starting at
+    the landing, not the pre-mutation snapshot, keeps the lane consolidation's own PRIMARY artifacts
+    that the target later changed out of the window (#7491). It is never
+    ``run.coord_tip_after_projection``: that is a live read taken at the end of the bookkeeping
+    phase with no check, so a commit another writer made between the landing and that read fell
+    before the window, was never judged, and was deleted with the branch at exit 0 (#7300). A first
+    run that integrated nothing falls back to the resume's base.
 
     The base decides only WHERE the window starts. It does not decide whether teardown may approve
     the proven tip: that advance applies to both run kinds (#7199), because either base is at or
@@ -502,7 +508,7 @@ def _late_window_base(run: _MergeRunState) -> str | None:
         verified = _verified_resume_base(run)
         resume_base: str | None = verified if verified is not None else run.state.pre_mutation_coord_sha
         return resume_base
-    first_run_base: str | None = run.coord_tip_after_projection
+    first_run_base: str | None = unproven_coord_window_base(run)
     return first_run_base
 
 

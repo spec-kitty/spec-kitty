@@ -323,6 +323,14 @@ class _MergeRunState:
     # tip the window assertion covered. ``None`` on a non-coord mission (no coord tip
     # to anchor).
     coord_tip_after_projection: str | None = None
+    # ``coord_landing_tip`` (#7300) -- the mission branch tip read immediately BEFORE the mission
+    # branch was integrated into the target, so every commit at or before it is part of the landing.
+    # It is where a first run's late-teardown window starts (:func:`unproven_coord_window_base`):
+    # ``coord_tip_after_projection`` is a live read taken after the merge's own coordination writes,
+    # so a commit another writer landed between the landing and that read would sit BEFORE a window
+    # based there and be deleted with the branch, unjudged. ``None`` when this process did not
+    # integrate the mission branch (a planning-only run, a mission whose branch is the target).
+    coord_landing_tip: str | None = None
     # ``target_expected_old_sha`` (D2/WP02) — the target ref value read at
     # transaction start; the CAS anchor and the excluded-patch-id window base.
     # Under the serialized executor lane each ``advance_branch_ref`` call already
@@ -429,6 +437,31 @@ class _CoordCheckpoint:
 
     ref: str
     sha: str
+
+
+def unproven_coord_window_base(run: _MergeRunState) -> str | None:
+    """The coordination tip a first run's late-teardown window starts at (#7300).
+
+    Everything at or before it is covered by the landing; everything after it -- the merge's own
+    done-recording and birth-cutover writes, and any commit another writer made meanwhile -- is
+    judged by the late window before the branch is deleted. It is ``run.coord_landing_tip`` when
+    this process integrated the mission branch into the target; otherwise the persisted
+    pre-mutation coordination tip a ``--resume`` uses, so both run kinds reach the same verdict.
+    Never ``run.coord_tip_after_projection``: that is an unchecked live read, and a commit made
+    before it would fall outside the window. ``None`` when no coordination tip was recorded.
+
+    Residuals (#7300 review): commits between the claim checkpoint and the landing tip are judged by
+    the integration, not by this window, so content the integration resolves away (a target-wins
+    planning conflict, the two-way ``meta.json`` driver) can still be approved by a first run where an
+    unverified ``--resume`` -- whose window starts at the pre-mutation tip -- refuses it. And only the
+    status event log is judged per window version: the merge's own coordination-worktree commits stage
+    only the status files, so no other path is overwritten from a stale worktree by the merge itself.
+    """
+    if run.coord_landing_tip:
+        return str(run.coord_landing_tip)
+    if run.state.pre_mutation_coord_sha:
+        return str(run.state.pre_mutation_coord_sha)
+    return run.coord_checkpoint.sha if run.coord_checkpoint is not None else None
 
 
 def record_landed_coordination_ref(run: _MergeRunState, tip: str | None) -> None:

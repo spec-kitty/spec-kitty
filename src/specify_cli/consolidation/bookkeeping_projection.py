@@ -14,7 +14,7 @@ One-way import: this module never imports the command shim.
 from __future__ import annotations
 
 import json
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from enum import StrEnum
 from pathlib import Path
@@ -1194,6 +1194,7 @@ def _status_event_ids_missing_from_target(
     repo_rel: str,
     coord_content: bytes,
     target_content: bytes | None,
+    window_versions: Sequence[bytes] = (),
 ) -> list[str]:
     """Coordination event ids the target's committed ``status.events.jsonl`` does not hold (#7198).
 
@@ -1210,13 +1211,21 @@ def _status_event_ids_missing_from_target(
     one id carrying two different payloads, and asking it here keeps ONE identity rule instead of
     trusting whichever side sorts last. An unparseable or self-conflicting pair REFUSES rather than
     reading as "nothing missing" (fail-closed).
+
+    #7300: *window_versions* are the log as every commit in the window left it. The log is append-only,
+    so an event any of them committed must be on the target even when a later commit dropped it -- a
+    merge-owned write from a coordination worktree that never saw another checkout's append replaces
+    that line, and judging the tip alone would read the dropped event as "nothing to land". Earlier
+    versions contribute only their event ids (:func:`_event_ids_in_versions`); the tip alone goes
+    through the strict union, so a line repaired or rewritten on the branch as the refusal asks does
+    not refuse again on every resume because its old version stays in the window.
     """
     from specify_cli.status import EventLogMergeError, merge_event_log_texts
 
     stage = "the coordination branch"
     try:
         coord_text = coord_content.decode("utf-8")
-        coord_ids = _event_ids_of(merge_event_log_texts(coord_text))
+        coord_ids = _event_ids_of(merge_event_log_texts(coord_text)) | _event_ids_in_versions(window_versions)
         stage = "the target"
         target_text = (target_content or b"").decode("utf-8")
         landed_ids = _event_ids_of(merge_event_log_texts(target_text))
@@ -1229,6 +1238,38 @@ def _status_event_ids_missing_from_target(
             kind=LateProjectionRefusalKind.STATUS_LOG_NOT_RECONCILABLE,
         ) from exc
     return sorted(coord_ids - landed_ids)
+
+
+def _window_versions_of(main_repo: Path, base: str, tip: str, repo_rel: str) -> list[bytes]:
+    """``repo_rel`` as each commit in ``base..tip`` that changed it left it (#7300); absent versions are skipped.
+
+    A failed ``rev-list`` or blob read raises :class:`~kernel.git.GitCommandError`, never an empty
+    list: the caller turns it into the "could not be read" refusal instead of a proof.
+    """
+    # ``--full-history``: default history simplification follows only the parent a merge matches, so a
+    # side line that appended an event and was merged back with the line dropped would never be listed.
+    out = run_git(main_repo, "rev-list", "--full-history", f"{base}..{tip}", "--", repo_rel).stdout.decode("ascii", "replace")
+    versions = (_strict_blob_at(main_repo, sha.strip(), repo_rel) for sha in out.splitlines() if sha.strip())
+    return [version for version in versions if version is not None]
+
+
+def _event_ids_in_versions(versions: Sequence[bytes]) -> set[str]:
+    """The event ids earlier versions of a status log carried, read line by line (#7300).
+
+    Lenient on purpose: an id is what proves an event existed, so a line that does not parse, or one
+    whose payload a later commit rewrote, adds no id and never refuses on its own -- the tip's strict
+    union judges the log as it stands. Only an id that vanished from the branch is held against the target.
+    """
+    ids: set[str] = set()
+    for version in versions:
+        for line in version.decode("utf-8", "replace").splitlines():
+            try:
+                payload = json.loads(line)
+            except ValueError:
+                continue
+            if isinstance(payload, dict) and isinstance(payload.get("event_id"), str):
+                ids.add(payload["event_id"])
+    return ids
 
 
 def _event_ids_of(canonical_jsonl: str) -> set[str]:
@@ -1402,13 +1443,19 @@ def assert_late_window_landed(
     # DESTINATION of a rename, so the source deletion never reaches the deletion guard below and the
     # target keeps both paths -- a change nobody landed. Rename detection off reports the pair as
     # delete + add, which is what a content projection can actually express.
-    for changed in git_changed_paths(main_repo, checkpoint_sha, coord_ref, renames=False, pathspecs=(mission_prefix,)):
-        repo_rel = str(changed)
+    changed_paths = [str(changed) for changed in git_changed_paths(main_repo, checkpoint_sha, coord_ref, renames=False, pathspecs=(mission_prefix,))]
+    events_rel = f"{mission_prefix}{_STATUS_EVENTS_FILENAME}"
+    events_versions = _window_versions_of(main_repo, checkpoint_sha, coord_ref, events_rel)
+    if events_versions and events_rel not in changed_paths:
+        # #7300: a commit in the window changed the log and a later one put it back; judge it anyway.
+        changed_paths.append(events_rel)
+    for repo_rel in changed_paths:
         relpath = repo_rel[len(mission_prefix) :]
         target_rel = (target_feature_dir / relpath).relative_to(main_repo).as_posix()
         coord_content = _strict_blob_at(main_repo, coord_ref, repo_rel)
         target_content = _strict_blob_at(main_repo, target_ref, target_rel)
-        if coord_content == target_content:
+        is_event_log = repo_rel == events_rel
+        if coord_content == target_content and not is_event_log:
             continue
         if coord_content is None:
             # A deletion on the coordination branch that the target still holds: no projection
@@ -1423,7 +1470,9 @@ def assert_late_window_landed(
         kind = kind_for_mission_file(repo_rel, mission_slug=safe_slug)
         is_status_state = kind is MissionArtifactKind.STATUS_STATE
         if is_status_state and relpath == _STATUS_EVENTS_FILENAME:
-            missing = _status_event_ids_missing_from_target(repo_rel=repo_rel, coord_content=coord_content, target_content=target_content)
+            missing = _status_event_ids_missing_from_target(
+                repo_rel=repo_rel, coord_content=coord_content, target_content=target_content, window_versions=events_versions
+            )
             if missing:
                 unlanded_events.append(f"{repo_rel} (event {', '.join(missing[:20])})")
             continue

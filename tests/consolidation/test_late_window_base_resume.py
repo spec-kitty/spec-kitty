@@ -84,12 +84,13 @@ def _state(repo: _Repo, *, anchor: str | None, coord_tip: str | None) -> Consoli
     )
 
 
-def _run(repo: _Repo, *, is_resume: bool, state: ConsolidationState, in_memory_tip: str | None = None) -> Any:
+def _run(repo: _Repo, *, is_resume: bool, state: ConsolidationState, in_memory_tip: str | None = None, landing_tip: str | None = None) -> Any:
     return SimpleNamespace(
         main_repo=repo.root,
         is_resume=is_resume,
         state=state,
         coord_tip_after_projection=in_memory_tip,
+        coord_landing_tip=landing_tip,
         coord_checkpoint=_CoordCheckpoint(ref=_COORD, sha=repo.pre_mutation),
         lanes_manifest=SimpleNamespace(mission_branch=_COORD, target_branch=_TARGET),
         mission_slug=state.mission_slug,
@@ -99,10 +100,35 @@ def _run(repo: _Repo, *, is_resume: bool, state: ConsolidationState, in_memory_t
 # -- base selection (FR-003) ---------------------------------------------------------------------------------
 
 
-def test_first_run_starts_at_the_in_memory_post_projection_tip(repo: _Repo) -> None:
-    run = _run(repo, is_resume=False, state=_state(repo, anchor=None, coord_tip=None), in_memory_tip=repo.projected)
+def test_first_run_starts_at_the_landing_tip_not_the_post_projection_read(repo: _Repo) -> None:
+    """#7300: the post-projection tip is an unchecked live read; the window starts where the landing ended."""
+    run = _run(repo, is_resume=False, state=_state(repo, anchor=None, coord_tip=None), in_memory_tip=repo.late, landing_tip=repo.projected)
 
     assert phase_teardown._late_window_base(run) == repo.projected
+
+
+def test_first_run_that_integrated_nothing_starts_where_a_resume_would(repo: _Repo) -> None:
+    """#7300: without a landing tip the first run takes the resume's pre-mutation base, never the live read."""
+    run = _run(repo, is_resume=False, state=_state(repo, anchor=None, coord_tip=None), in_memory_tip=repo.late)
+
+    assert phase_teardown._late_window_base(run) == repo.pre_mutation
+
+
+def test_first_run_without_a_persisted_snapshot_starts_at_its_checkpoint(repo: _Repo) -> None:
+    state = _state(repo, anchor=None, coord_tip=None)
+    state.pre_mutation_coord_sha = None
+    run = _run(repo, is_resume=False, state=state, in_memory_tip=repo.late)
+
+    assert phase_teardown._late_window_base(run) == repo.pre_mutation  # the checkpoint the run captured
+
+
+def test_first_run_without_any_recorded_tip_has_no_base(repo: _Repo) -> None:
+    state = _state(repo, anchor=None, coord_tip=None)
+    state.pre_mutation_coord_sha = None
+    run = _run(repo, is_resume=False, state=state, in_memory_tip=repo.late)
+    run.coord_checkpoint = None
+
+    assert phase_teardown._late_window_base(run) is None
 
 
 def test_verified_resume_starts_at_the_persisted_tip(repo: _Repo) -> None:
@@ -183,8 +209,9 @@ def test_a_tip_is_never_restored_without_its_anchor() -> None:
 
 
 def test_the_pass_record_persists_the_tip_and_the_ref_in_one_go(repo: _Repo) -> None:
+    """#7300: the persisted tip is the window's base (the landing tip), never the unproven post-projection read."""
     state = _state(repo, anchor=None, coord_tip=None)
-    run = _run(repo, is_resume=False, state=state, in_memory_tip=repo.projected)
+    run = _run(repo, is_resume=False, state=state, in_memory_tip=repo.late, landing_tip=repo.projected)
 
     phase_gate._record_reconciliation_pass(run, repo.landing)
 

@@ -46,6 +46,7 @@ from specify_cli.consolidation.run_state import (
     _NOTHING_TORN_DOWN,
     record_landed_coordination_ref,
     _resume_reconciliation_already_passed,
+    unproven_coord_window_base,
 )
 
 
@@ -150,16 +151,20 @@ def _record_reconciliation_pass(run: _MergeRunState, verified_sha: str | None) -
     (#5021 r1). A no-op when the target ref could not be resolved (nothing safe
     to anchor).
 
-    #7491: the coordination tip the merge projected (``run.coord_tip_after_projection``)
-    is persisted in the SAME save, so a resume after a verified landing can start its
-    late window where this run's would; the landed-coordination ref (#4041) records it
-    too (best effort, after the save).
+    #7491: the coordination tip the landing covered is persisted in the SAME save, so a
+    resume after a verified landing can start its late window where this run's would; the
+    landed-coordination ref (#4041) records it too (best effort, after the save). #7300: that
+    tip is the late window's own base (``unproven_coord_window_base``), never the
+    unchecked post-projection read (``run.coord_tip_after_projection``): nothing after the base
+    is proven until teardown's late window proves it, and only then is the persisted tip
+    advanced (``_persist_proven_coordination_tip``).
     """
     if not verified_sha:
         return
-    run.state.record_reconciliation_pass(verified_sha, run.coord_tip_after_projection)
+    covered_tip = unproven_coord_window_base(run)
+    run.state.record_reconciliation_pass(verified_sha, covered_tip)
     save_state(run.state, run.main_repo)
-    record_landed_coordination_ref(run, run.coord_tip_after_projection)
+    record_landed_coordination_ref(run, covered_tip)
 
 
 def _refuse_target_moved_during_verification(run: _MergeRunState, verified_sha: str | None) -> None:
