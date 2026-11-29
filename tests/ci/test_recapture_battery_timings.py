@@ -501,6 +501,20 @@ def test_one_suite_failing_does_not_stop_the_other(both: Fake, tmp_path: Path) -
     assert _committed(both)["battery_capture_provenance"]["integration_next"] == HAND_DERIVED
 
 
+def test_a_rerule_failure_names_the_refreshed_suites(both: Fake, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]) -> None:
+    monkeypatch.setattr(battery, "_rerule_budgets", lambda: ((), "roster budgets not re-derived: boom"))
+    both.producer_outcome, both.failing_suite = "crash", "architectural"
+
+    exit_code, _, result = _main(tmp_path)
+
+    assert exit_code == 1
+    assert result.battery_captured == ("integration_next",)
+    assert result.reasons[recapture.battery_reason_key("integration_next")] == "roster budgets not re-derived: boom"
+    assert "::error::battery `integration_next` roster budgets not re-derived: boom" in capsys.readouterr().err
+    # the architectural key keeps its own failure only: its timings did not feed the re-rule
+    assert "boom" not in result.reasons[recapture.battery_reason_key("architectural")]
+
+
 def test_without_the_read_token_every_suite_fails(both: Fake, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.delenv("GH_TOKEN")
 
