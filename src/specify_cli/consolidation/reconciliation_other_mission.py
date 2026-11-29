@@ -127,7 +127,35 @@ def forecast_other_mission_status(
     return sorted(paths), None
 
 
+def other_mission_status_changes_on_refs(
+    repo_root: Path,
+    mission_slug: str,
+    planning_prefix: str | None,
+    target_tip: str,
+    refs: Sequence[str],
+) -> list[str]:
+    """Another Mission's status files that *refs* change since each forked from *target_tip*.
+
+    The claim-free form of the check, for a path with no reconciliation gate behind it
+    (``orchestrator-api consolidate-mission``, which refuses on it before its first mutation).
+    Each ref is judged by its own changes since it forked (``target...ref``), so another Mission
+    advancing on the target never counts. With no claim there are no inherited-history
+    exemptions: a stacked Mission refuses here and lands with ``spec-kitty consolidate``.
+    Raises :class:`~specify_cli.consolidation.git_probes.GitProbeError` on any git error.
+    """
+    from specify_cli.lanes.consolidation import is_other_mission_path, own_mission_dir_names
+
+    own_dir_names = own_mission_dir_names(repo_root, mission_slug)
+    paths: set[str] = set()
+    for ref in refs:
+        for _status, path in changed_paths_between(repo_root, f"{target_tip}...{ref}"):
+            if _is_status_file(path) and is_other_mission_path(path, own_dir_names) and not _is_bookkeeping(path, mission_slug, planning_prefix):
+                paths.add(path)
+    return sorted(paths)
+
+
 __all__ = [
     "forecast_other_mission_status",
+    "other_mission_status_changes_on_refs",
     "other_mission_status_divergence",
 ]

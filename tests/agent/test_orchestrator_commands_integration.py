@@ -1861,6 +1861,12 @@ class TestMergeMission:
             patch(
                 "specify_cli.orchestrator_api.consolidation._refuse_post_approval_lane_content",
             ),
+            # #7930: the planning-only path also runs the other-Mission status
+            # check, which reads git too; its refusals are pinned in
+            # tests/specify_cli/orchestrator_api/test_consolidate_mission_other_mission_status.py.
+            patch(
+                "specify_cli.orchestrator_api.consolidation._refuse_other_mission_status_changes",
+            ),
             patch(
                 "specify_cli.cli.commands.consolidate._run_lane_based_consolidation",
                 side_effect=noisy_hardened_merge,

@@ -31,7 +31,7 @@ It is intentionally stricter than the human-facing CLI:
 
 ## Contract Version
 
-- `CONTRACT_VERSION`: `1.32.0`
+- `CONTRACT_VERSION`: `1.33.0`
 - `MIN_PROVIDER_VERSION`: `0.1.0`
 - Startup probe: `spec-kitty orchestrator-api contract-version`
 - A `--provider-version` below `MIN_PROVIDER_VERSION`, or one that does not
@@ -305,6 +305,13 @@ constant in `src/specify_cli/orchestrator_api/envelope.py`):
   branch, and the `execution_mode` stamp of a planning-lane work package is `direct_repo` on every
   topology. Additive optional keys plus a changed `error_code` on previously-leaking refusals, so
   a minor bump; no key is removed or renamed.
+- `1.33.0` — `consolidate-mission` can newly refuse before it consolidates any lane when the
+  Mission branch or a lane changes another Mission's `status.json` or `status.events.jsonl`
+  relative to the target (#7930, after #7887). This path has no reconciliation gate, so it
+  refuses where `spec-kitty consolidate` FAILs and rolls back. The envelope `error_code` stays
+  `PREFLIGHT_FAILED`; `data.preflight_error_code` / `data.preflight_error_codes` carry
+  `OTHER_MISSION_STATUS_CHANGED`. A call that could answer `success: true` now refuses, so a minor
+  bump; no field or `error_code` is removed or renamed.
 
 ## Response Envelope
 
@@ -312,7 +319,7 @@ Every command returns exactly one JSON object with these 7 top-level keys:
 
 ```json
 {
-  "contract_version": "1.32.0",
+  "contract_version": "1.33.0",
   "command": "orchestrator-api.mission-state",
   "timestamp": "2026-04-08T12:00:00+00:00",
   "correlation_id": "corr-0123456789abcdef",
@@ -1224,6 +1231,7 @@ envelope code, puts the message in `data.errors`, and carries a stable code in
 | `APPROVAL_STAMP_MISSING` | An approved work package records no lane head, so what review approved cannot be determined. | Move it back for review and approve it again, or attest the approval with `spec-kitty consolidate --attest-approved-reviewed` (the host command only). |
 | `APPROVAL_STAMP_NOT_ON_LANE` | The approval names a commit that is not on the lane: the lane was rewritten after review. | Move the work package back for review, approve it again, re-run. |
 | `RESOLUTION_MERGE_UNREVIEWED` | (1.31.0, #5604) A merge on an approved code lane carries content of its own (a path it resolved itself beyond git's re-merge of its parents) and no review approval of the lane reaches it: a hand resolution of a conflict, an evil merge, or a merge made inside a canceled work package's window. The message names the merge by its short SHA; a one-sided resolution says the other side's change is dropped. | Run the send-back line the refusal prints, `spec-kitty agent tasks move-task <WP> --to in_progress --mission <mission>` (a work package that is already done needs `--force --note "<why>"` on it); resolve the conflict if needed (to bring the sibling lane in at its approval stamp: `spec-kitty agent action implement <WP> --mission <mission> --incorporate <lane> --agent <agent>`), move it to `for_review`, have an independent reviewer approve it again so the new approval reaches the merge, re-run. For a merge inside a canceled work package's window, rebuild the lane without it. No attestation lifts it. |
+| `OTHER_MISSION_STATUS_CHANGED` | (1.33.0, #7930) The Mission branch or a lane changes another Mission's `status.json` or `status.events.jsonl` relative to the target (its own changes since it forked; another Mission advancing on the target does not count). A landing writes only its own Mission's status. The message names each file. There are no inherited-history exemptions here: a Mission stacked on another Mission's branch refuses and lands with `spec-kitty consolidate`, which exempts `--dependency-ref` and pre-Mission history. | Restore each named file on the Mission branch or lane from the target branch (`git checkout <target> -- <path>`), commit, re-run. |
 | `IMPLEMENTATION_MISSING` | (1.21.0) An approved work package's evidence window holds no change to its `owned_files` (Mission files the CLI writes itself, such as `tasks/`, `lanes.json` or `acceptance-matrix.json`, never count). | Commit the work package's change to its owned files and have it reviewed and approved again, or record `spec-kitty accept` / `spec-kitty consolidate --attest-no-implementation <WP> --attest-reason "<why>"` (host commands only) when it owes none. |
 | `REVIEW_NOT_INDEPENDENT` | (1.21.0) The approver is not provably another identity than the implementer of record: the same tool with no model or profile recorded on both sides that differs, or an identity that is not recorded (a placeholder such as `user` included). | Have a reviewer with another identity review and approve it (`--agent <tool>:<model>:<profile>`). No attestation lifts it. |
 | `IMPLEMENTATION_UNREADABLE` | (1.21.0) The evidence window cannot be diffed, for example the lane branch or the recorded planning commit is gone. A lane branch that is truly absent is reported as absent, with its own cause. | Restore or fetch actual recorded lane history and the planning commit where they existed. Local refs, including sibling presence, do not prove the missing lane ever existed; never manufacture its window from target-branch work. No local lane refs is also consistent with target-branch execution, pruning or an incomplete fetch. The verified PR-merge route (`accept --mode pr --merge-commit <sha>`) stays available under its existing checks. Without that landing or a lane window to restore, escalate [#7120](https://github.com/spec-kitty/spec-kitty/issues/7120) instead of retrying that window. |
@@ -1338,7 +1346,9 @@ with `Error code: COORD_MOVED_AFTER_LANDING.` The host command
 `consolidate-mission` does not run the host command's reconciliation gate, so
 the gate's verdict codes (`APPROVED_CONTENT_MISSING`,
 `CANCELED_REACHABLE_VIA_DEPENDENCY` and the others in the
-[status model](../architecture/status-model.md)) are never reported here, and
+[status model](../architecture/status-model.md)) are never reported here
+(`OTHER_MISSION_STATUS_CHANGED` is the exception: since 1.33.0 this command refuses with it
+up front, as a preflight code), and
 `--resume` and `--attest-canceled-superseded` exist only on
 `spec-kitty consolidate`. The full list of that command's exit codes and codes is
 in the [CLI reference](cli-commands.md#spec-kitty-consolidate-exit-codes-and-refusal-codes).
