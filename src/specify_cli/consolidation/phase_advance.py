@@ -730,6 +730,9 @@ def _phase_mission_to_target(run: _MergeRunState) -> None:
         lanes_manifest.target_branch,
     )
     _allow_noop = run.is_resume and _mission_integrated_into_target
+    # #7300: read BEFORE the integration, so every commit at or before this tip is part of the landing
+    # and every commit after it (ours or another writer's) falls inside the late-teardown window.
+    run.coord_landing_tip = branch_tip(run.main_repo, lanes_manifest.mission_branch)
     console.print(f"  [dim]Merging mission branch into {lanes_manifest.target_branch}...[/dim]")
     try:
         mission_result = integrate_mission_into_target(

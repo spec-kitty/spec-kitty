@@ -707,6 +707,8 @@ def _first_run_with_coord_worktree(tmp_path: Path) -> tuple[_MergeRunState, Path
     run.feature_dir = worktree / "kitty-specs" / SLUG
     assert run.is_resume is False, "fixture invalid: this is the FIRST-run path"
     assert run.coord_tip_after_projection == tip
+    # #7300: a first run's window starts at the tip its landing integrated; here nothing came after it.
+    run.coord_landing_tip = tip
     return run, worktree, tip
 
 
@@ -1496,6 +1498,7 @@ def test_first_run_refuses_a_meta_json_key_the_window_removed(tmp_path: Path) ->
     seeded = {**json.loads((worktree / rel).read_text(encoding="utf-8")), "remove_me": "present at the checkpoint"}
     base = _commit_in_coord_worktree(worktree, rel, json.dumps(seeded) + "\n", "seed the key")
     run.coord_tip_after_projection = base
+    run.coord_landing_tip = base  # #7300: the first-run window starts at the landing tip
     _commit_path_on_main(run.main_repo, rel, json.dumps(seeded) + "\n", "the target holds the key too")
     without = {key: value for key, value in seeded.items() if key != "remove_me"}
     _commit_in_coord_worktree(worktree, rel, json.dumps(without) + "\n", "drop the key on the coordination branch")
@@ -1519,6 +1522,7 @@ def test_first_run_proceeds_when_the_target_copy_carries_the_late_delta(tmp_path
     checkpoint_meta = {**json.loads((worktree / rel).read_text(encoding="utf-8")), "baseline_merge_commit": None}
     base = _commit_in_coord_worktree(worktree, rel, json.dumps(checkpoint_meta) + "\n", "seed the null baseline")
     run.coord_tip_after_projection = base
+    run.coord_landing_tip = base  # #7300: the first-run window starts at the landing tip
     coord_meta = {**checkpoint_meta, "mission_number": 12}
     _commit_in_coord_worktree(worktree, rel, json.dumps(coord_meta) + "\n", "the bake records the mission number")
     target_meta = {
@@ -1544,6 +1548,7 @@ def test_first_run_refuses_a_rename_whose_source_the_target_still_holds(tmp_path
     _commit_path_on_main(run.main_repo, old_rel, body, "the target holds the record")
     base = _commit_in_coord_worktree(worktree, old_rel, body, "the coordination branch holds the record")
     run.coord_tip_after_projection = base
+    run.coord_landing_tip = base  # #7300: the first-run window starts at the landing tip
     _git(worktree, "mv", old_rel, new_rel)
     _git(worktree, "commit", "-q", "-m", "rename the record")
 
