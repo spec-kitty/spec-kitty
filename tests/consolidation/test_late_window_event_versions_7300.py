@@ -139,6 +139,39 @@ def test_a_rewritten_payload_is_judged_at_the_tip_only(repo: Path) -> None:
     _assert_landed(repo, base)  # no refusal
 
 
+def test_an_event_removed_before_this_process_checkpoint_is_not_held_against_the_target(repo: Path) -> None:
+    """A resume heals a failed attempt's strand before its own checkpoint: that removal is not the run's to answer for."""
+    base = _git(repo, "rev-parse", "HEAD")
+    _commit_log(repo, _event("01HXYZ7300000000000000000A") + _event("01HXYZ7300000000000000000S"), "attempt 1 commits a done strand")
+    checkpoint = _commit_log(repo, _event("01HXYZ7300000000000000000A"), "the resume-start heal reverts the strand")
+
+    with pytest.raises(LateProjectionRefused):
+        _assert_landed(repo, base)  # unbounded: the strand's event reads as dropped
+    assert_late_window_landed(
+        main_repo=repo,
+        mission_slug=_SLUG,
+        coord_ref=_COORD,
+        checkpoint_sha=base,
+        target_feature_dir=repo / "kitty-specs" / _SLUG,
+        target_ref="main",
+        versions_since=checkpoint,
+    )  # bounded at this process's checkpoint: no refusal
+
+    _commit_log(repo, _event("01HXYZ7300000000000000000A") + _event("01HXYZ7300000000000000000L"), "appended after the checkpoint")
+    _commit_log(repo, _event("01HXYZ7300000000000000000A"), "dropped again")
+    with pytest.raises(LateProjectionRefused) as refused:
+        assert_late_window_landed(
+            main_repo=repo,
+            mission_slug=_SLUG,
+            coord_ref=_COORD,
+            checkpoint_sha=base,
+            target_feature_dir=repo / "kitty-specs" / _SLUG,
+            target_ref="main",
+            versions_since=checkpoint,
+        )
+    assert "01HXYZ7300000000000000000L" in str(refused.value), "a removal after the checkpoint is still judged"
+
+
 def test_window_versions_skip_a_commit_that_deleted_the_file(repo: Path) -> None:
     base = _git(repo, "rev-parse", "HEAD")
     added = _commit_log(repo, _event("01HXYZ7300000000000000000A") + _event("01HXYZ7300000000000000000B"), "append B")

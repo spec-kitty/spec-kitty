@@ -1240,15 +1240,24 @@ def _status_event_ids_missing_from_target(
     return sorted(coord_ids - landed_ids)
 
 
-def _window_versions_of(main_repo: Path, base: str, tip: str, repo_rel: str) -> list[bytes]:
+def _window_versions_of(main_repo: Path, base: str, tip: str, repo_rel: str, *, since: str | None = None) -> list[bytes]:
     """``repo_rel`` as each commit in ``base..tip`` that changed it left it (#7300); absent versions are skipped.
+
+    *since*, when given, also excludes everything reachable from it: the versions a commit made before
+    this process captured its own claim checkpoint. A ``--resume`` heals a failed attempt's committed
+    status strand at its start (``repair_coord_strand``), before that checkpoint, so the strand's
+    events are removed legitimately and must not be held against the target; they stay judged at the
+    window tip like any other line. Residual (#7935 review, m1): a commit between ``pre_mutation_coord_sha``
+    and a resume's own checkpoint is judged at the window tip only, so an event appended and dropped inside
+    that span is not seen; that is the price of not refusing the #5572 healed strand.
 
     A failed ``rev-list`` or blob read raises :class:`~kernel.git.GitCommandError`, never an empty
     list: the caller turns it into the "could not be read" refusal instead of a proof.
     """
+    excluded = [f"^{since}"] if since else []
     # ``--full-history``: default history simplification follows only the parent a merge matches, so a
     # side line that appended an event and was merged back with the line dropped would never be listed.
-    out = run_git(main_repo, "rev-list", "--full-history", f"{base}..{tip}", "--", repo_rel).stdout.decode("ascii", "replace")
+    out = run_git(main_repo, "rev-list", "--full-history", f"{base}..{tip}", *excluded, "--", repo_rel).stdout.decode("ascii", "replace")
     versions = (_strict_blob_at(main_repo, sha.strip(), repo_rel) for sha in out.splitlines() if sha.strip())
     return [version for version in versions if version is not None]
 
@@ -1389,8 +1398,12 @@ def assert_late_window_landed(
     target_feature_dir: Path,
     target_ref: str,
     window_dir: str | None = None,
+    versions_since: str | None = None,
 ) -> None:
     """Assert EVERY change of the late window is landed on the target or excluded by a stated rule.
+
+    *versions_since* bounds the per-version status-event rule to commits after this process's own claim
+    checkpoint (:func:`_window_versions_of`); the window itself still starts at *checkpoint_sha*.
 
     *window_dir* names the directory of this Mission to judge on the coordination branch, default
     ``mission_slug``. A bare-slug Mission keeps coordination records under its composed
@@ -1445,7 +1458,7 @@ def assert_late_window_landed(
     # delete + add, which is what a content projection can actually express.
     changed_paths = [str(changed) for changed in git_changed_paths(main_repo, checkpoint_sha, coord_ref, renames=False, pathspecs=(mission_prefix,))]
     events_rel = f"{mission_prefix}{_STATUS_EVENTS_FILENAME}"
-    events_versions = _window_versions_of(main_repo, checkpoint_sha, coord_ref, events_rel)
+    events_versions = _window_versions_of(main_repo, checkpoint_sha, coord_ref, events_rel, since=versions_since)
     if events_versions and events_rel not in changed_paths:
         # #7300: a commit in the window changed the log and a later one put it back; judge it anyway.
         changed_paths.append(events_rel)

@@ -91,6 +91,7 @@ def _run(repo: _Repo, *, is_resume: bool, state: ConsolidationState, in_memory_t
         state=state,
         coord_tip_after_projection=in_memory_tip,
         coord_landing_tip=landing_tip,
+        own_ref_advances=[],
         coord_checkpoint=_CoordCheckpoint(ref=_COORD, sha=repo.pre_mutation),
         lanes_manifest=SimpleNamespace(mission_branch=_COORD, target_branch=_TARGET),
         mission_slug=state.mission_slug,
@@ -451,3 +452,28 @@ def test_a_landed_ref_clear_failure_never_fails_the_teardown(repo: _Repo, monkey
     phase_teardown._teardown_coordination_triple(_run(repo, is_resume=False, state=_state(repo, anchor=None, coord_tip=None)))
 
     assert "Could not delete the landed-coordination ref" in caplog.text
+
+
+def test_a_resume_that_re_ran_the_landing_persists_the_pre_mutation_tip(repo: _Repo) -> None:
+    """#7935 review: a resume knows no earlier attempt's own commits, so its PASS tip is the pre-mutation tip."""
+    state = _state(repo, anchor=None, coord_tip=None)
+    run = _run(repo, is_resume=True, state=state, in_memory_tip=repo.late, landing_tip=repo.projected)
+
+    phase_gate._record_reconciliation_pass(run, repo.landing)
+
+    saved = load_state(repo.root, state.mission_id)
+    assert saved is not None and saved.reconciliation_pass_pair() == (repo.landing, repo.pre_mutation)
+    assert saved.pre_landing_foreign_commits == [], "only a first run lists foreign pre-landing commits"
+    run.state = saved
+    assert phase_teardown._late_window_base(run) == repo.pre_mutation, "the same resume's teardown judges the whole merge"
+
+
+def test_clearing_the_pass_anchor_drops_the_foreign_pre_landing_list() -> None:
+    state = ConsolidationState(mission_id="m", mission_slug="demo", target_branch=_TARGET, wp_order=[])
+    state.record_reconciliation_pass("a" * 40, "b" * 40)
+    state.pre_landing_foreign_commits = ["c" * 40]
+
+    assert state.restore_reconciliation_pass("a" * 40, "b" * 40) is False
+    assert state.pre_landing_foreign_commits == ["c" * 40], "restoring the same pair keeps the list"
+    assert state.clear_reconciliation_pass() is True
+    assert state.pre_landing_foreign_commits == []
