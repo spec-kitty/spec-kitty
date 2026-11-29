@@ -240,7 +240,7 @@ def _clean_then_conflicting_deps(repo: Path) -> tuple[Path, LanesManifest, Execu
     return worktree, manifest, lane_c, _git(worktree, "rev-parse", "HEAD").strip()
 
 
-def _raise_runtime_error(*_args: object) -> bool:
+def _raise_runtime_error(*_args: object, **_kwargs: object) -> bool:
     raise RuntimeError("Could not inspect squash merge conflicts: simulated git failure")
 
 

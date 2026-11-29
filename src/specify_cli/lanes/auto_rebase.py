@@ -38,8 +38,10 @@ from kernel.locks import MachineFileLock
 from specify_cli.core.constants import KITTY_SPECS_DIR
 from specify_cli.git.merge_conclusion import MergeConclusionRefused, conclude_in_progress_op
 from specify_cli.lanes.consolidation import (
+    RULE_ID_OTHER_MISSION_STATUS,
     _ensure_merge_driver_git_config,
     make_merge_env,
+    own_mission_dir_names,
     unmerged_stages,
 )
 from specify_cli.lanes.models import ExecutionLane
@@ -73,7 +75,6 @@ __all__ = [
 _UV_LOCK_FILENAME = "uv.lock"
 _STATUS_JSON_FILENAME = "status.json"
 RULE_ID_STATUS_EVENTS = "R-STATUS-EVENTS-JSONL-UNION"
-RULE_ID_OTHER_MISSION_STATUS = "R-OTHER-MISSION-STATUS-TAKE-THEIRS"
 RULE_ID_STATUS_JSON = "R-STATUS-JSON-REMATERIALIZE"
 RULE_ID_COORDINATION_ARTIFACT = "R-COORDINATION-ARTIFACT-THEIRS"
 #: Whole-file take-theirs for a target-owned project-global bookkeeping path
@@ -502,7 +503,8 @@ def _resolve_managed_artifact_conflicts(
         if is_status_artifact and not _is_own_status_dir(worktree, file_path.parent, own_dir_names):
             # The auto-rebase runs ``git merge <mission_branch>`` inside the lane checkout, so
             # stage 3 ("theirs") is the incoming Mission/coordination branch side, i.e. the
-            # bytes the other Mission landed with; stage 2 ("ours") is the lane's stale copy.
+            # bytes the other Mission landed with, the side nearer the target; stage 2 ("ours") is
+            # the lane's stale copy. Same rule as the stage-2 seam (RULE_ID_OTHER_MISSION_STATUS).
             classification, halt_reason = _resolve_take_theirs(file_path, worktree, rule_id=RULE_ID_OTHER_MISSION_STATUS)
         elif _is_status_events_path(rel_path):
             classification, halt_reason = _resolve_status_events(file_path, worktree)
@@ -726,11 +728,8 @@ def _own_status_dirs(worktree: Path, feature_dirs: set[Path], own_dir_names: fro
 
 def _own_mission_dir_names(repo_root: Path, mission_slug: str | None) -> frozenset[str] | None:
     """The own Mission's ``kitty-specs/`` directory names, or ``None`` when no Mission is named."""
-    if mission_slug is None:
-        return None
-    from specify_cli.missions._read_path_resolver import mission_dir_aliases
-
-    names: frozenset[str] = frozenset(mission_dir_aliases(repo_root, mission_slug))
+    # The typed local keeps the type when mypy skips ``lanes.consolidation`` in a narrow run.
+    names: frozenset[str] | None = own_mission_dir_names(repo_root, mission_slug)
     return names
 
 

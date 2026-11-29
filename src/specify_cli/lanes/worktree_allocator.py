@@ -50,6 +50,7 @@ from specify_cli.lanes.consolidation import (
     _complete_merge_after_target_owned_resolution,
     _ephemeral_merge_driver_activation,
     make_merge_env,
+    own_mission_dir_names,
     reconcile_derived_status_snapshot_conflicts,
 )
 from specify_cli.lanes.lane_checkout import LaneCheckoutRequest, LaneCheckoutRoute, lane_mission_dir_name, open_lane_checkout
@@ -1663,7 +1664,7 @@ def _merge_recorded_planning_commit(
         # resolver and commit with this merge's own message. Genuine
         # (human-authored) conflicts, a WP task-file conflict and an unreadable
         # conflict state (``None``: fail closed) still fall through to abort + raise.
-        if wp_task_conflicts == [] and _auto_resolve_dependency_merge(worktree_path, env):
+        if wp_task_conflicts == [] and _auto_resolve_dependency_merge(worktree_path, env, own_dir_names=own_mission_dir_names(repo_root, mission_slug)):
             return
         _abort_merge_guarded(repo_root, worktree_path, mission_slug, env)
         raise PlanningCommitMergeConflictError(lane_id, planning_commit_sha, wp_task_conflicts=wp_task_conflicts)
@@ -1732,7 +1733,12 @@ def _current_head(worktree_path: Path) -> str | None:
     return head or None
 
 
-def _auto_resolve_dependency_merge(worktree_path: Path, env: dict[str, str]) -> bool:
+def _auto_resolve_dependency_merge(
+    worktree_path: Path,
+    env: dict[str, str],
+    *,
+    own_dir_names: frozenset[str] | None = None,
+) -> bool:
     """Try to complete an in-progress dependency merge whose conflicts are not lane work.
 
     * #5457: a conflict confined to target-owned bookkeeping (plus, FR-007,
@@ -1751,9 +1757,9 @@ def _auto_resolve_dependency_merge(worktree_path: Path, env: dict[str, str]) -> 
     fail closed atomically, never escape past the rollback.
     """
     try:
-        if _complete_merge_after_target_owned_resolution(worktree_path, env):
+        if _complete_merge_after_target_owned_resolution(worktree_path, env, own_dir_names=own_dir_names):
             return True
-        if not reconcile_derived_status_snapshot_conflicts(worktree_path, env):
+        if not reconcile_derived_status_snapshot_conflicts(worktree_path, env, own_dir_names=own_dir_names):
             return False
     except RuntimeError:
         return False
@@ -1858,7 +1864,7 @@ def _merge_dependency_lane_tips(
                 disable_gpgsign=False,
             )
             if merge.returncode != 0:
-                if _auto_resolve_dependency_merge(worktree_path, env):
+                if _auto_resolve_dependency_merge(worktree_path, env, own_dir_names=own_mission_dir_names(repo_root, mission_slug)):
                     continue
                 # Fail closed AND atomic (#1915): abort the half-merge, then reset
                 # hard to the pre-loop ref so no EARLIER clean dep merge survives

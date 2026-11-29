@@ -284,3 +284,46 @@ def test_index_regenerated_snapshot_keeps_mission_metadata(tmp_path: Path, monke
     assert staged == (in_place / "status.json").read_bytes()
     assert json.loads(staged)["mission_type"] == "software-dev"
     assert not (dependent_wt / snapshot_rel).exists(), "the regenerated snapshot is staged through the index only"
+
+
+def test_reconcile_keeps_receiving_side_for_another_missions_snapshot(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Another Mission's conflicted snapshot keeps the receiving side's bytes; it is never reduced.
+
+    Re-materializing it would rewrite that Mission's archive with the current reducer and its
+    ``meta.json``. The own Mission's snapshot is still regenerated from its merged log.
+    """
+    _use_venv_spec_kitty_on_path(monkeypatch)
+    repo = tmp_path / "repo"
+    _init_repo(repo)
+    _ensure_merge_driver_git_config(repo)
+    own_dir = repo / "kitty-specs" / MISSION_SLUG
+    other_dir = repo / "kitty-specs" / "other-landed-01BBBBBB"
+    _write_event(own_dir, event_id="01KYHQA0000000000000000001", wp_id="WP01", at="2026-08-22T10:00:00+00:00")
+    _write_event(other_dir, event_id="01KYHQB0000000000000000001", wp_id="WP01", at="2026-08-22T10:00:00+00:00")
+    _write_divergent_snapshot(own_dir, "base")
+    _write_divergent_snapshot(other_dir, "base")
+    _git(repo, "add", "kitty-specs")
+    _git(repo, "commit", "-q", "-m", "seed two Missions")
+
+    _git(repo, "checkout", "-q", "-b", "incoming")
+    _write_divergent_snapshot(own_dir, "incoming")
+    _write_divergent_snapshot(other_dir, "incoming")
+    _git(repo, "commit", "-q", "-am", "incoming: both snapshots drift")
+    _git(repo, "checkout", "-q", "main")
+    _write_divergent_snapshot(own_dir, "receiving")
+    _write_divergent_snapshot(other_dir, "receiving")
+    _git(repo, "commit", "-q", "-am", "receiving: both snapshots drift")
+    receiving_other = (other_dir / "status.json").read_bytes()
+
+    env = make_merge_env()
+    merge = subprocess.run(["git", "-C", str(repo), "merge", "--no-commit", "incoming"], capture_output=True, text=True, env=env)
+    assert merge.returncode != 0
+
+    assert reconcile_derived_status_snapshot_conflicts(repo, env, own_dir_names=frozenset({MISSION_SLUG})) is True
+
+    other_rel = "kitty-specs/other-landed-01BBBBBB/status.json"
+    assert subprocess.run(["git", "-C", str(repo), "show", f":{other_rel}"], capture_output=True, check=True).stdout == receiving_other
+    assert (other_dir / "status.json").read_bytes() == receiving_other
+    own_snapshot = json.loads(_git(repo, "show", f":kitty-specs/{MISSION_SLUG}/status.json"))
+    assert own_snapshot["event_count"] == 1
+    assert _git(repo, "diff", "--name-only", "--diff-filter=U") == ""
