@@ -32,6 +32,7 @@ from specify_cli.git.ref_advance import RefAdvanceDirtyWorktreeError, advance_br
 from specify_cli.lanes._git import branch_exists as _shared_branch_exists
 from specify_cli.lanes.branch_naming import lane_branch_name, worktree_path as _worktree_path
 from specify_cli.lanes.compute import is_planning_lane
+from specify_cli.core.constants import KITTY_SPECS_DIR
 from specify_cli.lanes.models import ExecutionLane, LanesManifest
 from specify_cli.lanes.persistence import read_lanes_json
 from specify_cli.lanes.stale_check import (
@@ -1059,7 +1060,86 @@ def _unmerged_paths(
     return tuple(sorted(str(path) for path in unmerged))
 
 
-def reconcile_derived_status_snapshot_conflicts(worktree: Path, env: dict[str, str]) -> bool:
+def own_mission_dir_names(repo_root: Path, mission_slug: str | None) -> frozenset[str] | None:
+    """The merging Mission's ``kitty-specs/`` directory names, or ``None`` when no Mission is named.
+
+    The single authority is :func:`mission_dir_aliases` (the slug plus a coordination
+    ``<slug>-<mid8>`` name), read from the repository root checkout *repo_root*.
+    """
+    if mission_slug is None:
+        return None
+    from specify_cli.missions._read_path_resolver import mission_dir_aliases
+
+    names: frozenset[str] = frozenset(mission_dir_aliases(repo_root, mission_slug))
+    return names
+
+
+#: The one rule id for a conflicted status file of ANOTHER Mission (#7887, #7929): it keeps the
+#: side nearer the target and is never reduced or union-merged. Two seams apply it:
+#:
+#: * :func:`_keep_receiving_side` (``status.json``, stage 2 "ours"): the squash seam
+#:   (Mission branch merged INTO the target) and the lane -> Mission merge (lane merged INTO the
+#:   Mission branch), so the receiving side is the one nearer the target.
+#: * ``lanes.auto_rebase`` (``status.json`` and ``status.events.jsonl``, stage 3 "theirs"): the
+#:   auto-rebase runs ``git merge <mission branch>`` INSIDE the lane checkout, so the incoming
+#:   side is the one nearer the target.
+#:
+#: Outside the auto-rebase, another Mission's ``status.events.jsonl`` is union-merged by its
+#: ``spec-kitty-event-log`` driver and never conflicts, so it is not resolved here: a foreign
+#: change it carries on the squash and lane paths is caught by the reconciliation gate
+#: (``spec-kitty consolidate``) or the ``orchestrator-api consolidate-mission`` preflight, both
+#: ``OTHER_MISSION_STATUS_CHANGED`` (#7930).
+RULE_ID_OTHER_MISSION_STATUS = "R-OTHER-MISSION-STATUS-KEEP-TARGET-SIDE"
+
+
+def is_other_mission_path(rel: str, own_dir_names: frozenset[str] | None) -> bool:
+    """Whether repo-relative *rel* lies in ANOTHER Mission's ``kitty-specs/<dir>/`` (#7887, #7929).
+
+    ``own_dir_names`` are the merging Mission's own directory names (``mission_dir_aliases``:
+    the slug plus a coordination ``<slug>-<mid8>`` name). ``None`` means the caller did not
+    name its Mission, and no path counts as another Mission's.
+    """
+    if own_dir_names is None:
+        return False
+    parts = Path(rel).parts
+    return len(parts) >= 3 and parts[0] == KITTY_SPECS_DIR and parts[1] not in own_dir_names
+
+
+def _keep_receiving_side(worktree: Path, rel: str, env: dict[str, str]) -> bool:
+    """Resolve one unmerged path to the receiving side (stage 2), never reducing it (#7929).
+
+    Used for another Mission's ``status.json`` (rule :data:`RULE_ID_OTHER_MISSION_STATUS`): its
+    bytes are that Mission's archive, and on these merges (Mission branch into the target, lane
+    into the Mission branch) stage 2 is the side nearer the target. A path
+    present on disk is checked out from stage 2; a sparse-excluded one (a lane checkout) is
+    staged through the index only and stays excluded. When the receiving side deleted it,
+    the deletion stands. ``False`` leaves the path unmerged.
+    """
+    stages = unmerged_stages(worktree, rel, env)
+    if not stages:
+        return False
+    on_disk = (worktree / rel).exists()
+    if 2 not in stages:
+        if not _git_in(worktree, ["update-index", "--force-remove", "--", rel], env):
+            return False
+        (worktree / rel).unlink(missing_ok=True)
+        return True
+    if on_disk:
+        return _git_in(worktree, ["checkout", "--ours", "--", rel], env) and _git_in(worktree, ["add", "--", rel], env)
+    ours = [entry for entry in index_entries(worktree, pathspecs=[rel], env=env) if entry.stage == 2 and str(entry.path) == rel]
+    if len(ours) != 1:
+        return False
+    if not _git_in(worktree, ["update-index", "--cacheinfo", f"{ours[0].mode},{ours[0].oid},{rel}"], env):
+        return False
+    return _git_in(worktree, ["update-index", "--skip-worktree", "--", rel], env)
+
+
+def reconcile_derived_status_snapshot_conflicts(
+    worktree: Path,
+    env: dict[str, str],
+    *,
+    own_dir_names: frozenset[str] | None = None,
+) -> bool:
     """Regenerate any unmerged derived ``status.json`` from its union-merged event log.
 
     #4955 / #5160: ``status.json`` is a derived, disposable reduced snapshot of the
@@ -1082,6 +1162,10 @@ def reconcile_derived_status_snapshot_conflicts(worktree: Path, env: dict[str, s
     snapshots that were regenerated + staged; ``False`` when there is nothing to
     resolve OR any unmerged path is a non-derived (genuinely divergent) artifact —
     in which case the caller MUST fail closed (no green-washing of a real conflict).
+
+    #7929: with ``own_dir_names`` (the merging Mission's own directory names), another
+    Mission's snapshot is never regenerated: it keeps the receiving side's bytes
+    (:func:`_keep_receiving_side`), since reducing it rewrites a landed Mission's archive.
     """
     from specify_cli.status import SNAPSHOT_FILENAME
 
@@ -1097,7 +1181,10 @@ def reconcile_derived_status_snapshot_conflicts(worktree: Path, env: dict[str, s
         # checkout the log is sparse-excluded from disk (Mission WP09), so it is
         # read from its merged index entry instead. Staging a non-regenerated
         # snapshot would commit conflict markers, so refuse and let the caller abort.
-        if not _regenerate_snapshot(worktree, rel, env):
+        if is_other_mission_path(rel, own_dir_names):
+            if not _keep_receiving_side(worktree, rel, env):
+                return False
+        elif not _regenerate_snapshot(worktree, rel, env):
             return False
     # Never trust the add alone: only report success when the index is clean.
     return not _unmerged_paths(worktree, env)
@@ -1237,7 +1324,12 @@ def resolve_target_owned_conflicts(worktree: Path, env: dict[str, str]) -> list[
     return resolved
 
 
-def _complete_merge_after_target_owned_resolution(worktree: Path, env: dict[str, str]) -> bool:
+def _complete_merge_after_target_owned_resolution(
+    worktree: Path,
+    env: dict[str, str],
+    *,
+    own_dir_names: frozenset[str] | None = None,
+) -> bool:
     """Resolve target-owned conflicts and commit the in-progress merge when nothing else is unmerged.
 
     FR-007: once the target-owned paths are resolved, a remainder made only of
@@ -1255,7 +1347,7 @@ def _complete_merge_after_target_owned_resolution(worktree: Path, env: dict[str,
     try:
         if not resolve_target_owned_conflicts(worktree, env):
             return False
-        if _unmerged_paths(worktree, env) and not reconcile_derived_status_snapshot_conflicts(worktree, env):
+        if _unmerged_paths(worktree, env) and not reconcile_derived_status_snapshot_conflicts(worktree, env, own_dir_names=own_dir_names):
             return False
     except RuntimeError:
         return False
@@ -1341,6 +1433,8 @@ def _run_squash_merge(
     source_branch: str,
     target_branch: str,
     env: dict[str, str],
+    *,
+    own_dir_names: frozenset[str] | None = None,
 ) -> bool:
     """Stage a squash merge of ``source_branch`` into the ``worktree`` index.
 
@@ -1388,7 +1482,7 @@ def _run_squash_merge(
         # — regenerate it from the union-merged event log and stage it, so a
         # routine snapshot divergence never blocks integration. Genuine
         # (non-derived) conflicts still fail closed below.
-        if conflicts and reconcile_derived_status_snapshot_conflicts(worktree, env):
+        if conflicts and reconcile_derived_status_snapshot_conflicts(worktree, env, own_dir_names=own_dir_names):
             conflicts = _unmerged_paths(worktree, env)
         if conflicts:
             raise _SquashMergeConflict(
@@ -1505,6 +1599,7 @@ def _merge_branch_into(
     import tempfile
 
     residue_context = mission_residue_context(repo_root, mission_slug)
+    own_dir_names = own_mission_dir_names(repo_root, mission_slug)
     tmp_dir = tempfile.mkdtemp(prefix="kitty-merge-")
     tmp_path = Path(tmp_dir)
 
@@ -1546,6 +1641,7 @@ def _merge_branch_into(
                     source_branch,
                     target_branch,
                     _env,
+                    own_dir_names=own_dir_names,
                 )
             except RuntimeError:
                 # ``git merge --squash`` leaves no MERGE_HEAD, so this abort is a
@@ -1666,7 +1762,7 @@ def _merge_branch_into(
             # #5457: a conflict confined to target-owned bookkeeping resolves to
             # the receiving side (stage 2) and the merge completes; anything else
             # aborts and raises exactly as before.
-            if result.returncode != 0 and not _complete_merge_after_target_owned_resolution(tmp_path, _env):
+            if result.returncode != 0 and not _complete_merge_after_target_owned_resolution(tmp_path, _env, own_dir_names=own_dir_names):
                 abort_scratch_merge(tmp_path, env=_env)
                 raise RuntimeError(f"Merge of {source_branch} into {target_branch} failed: {result.stderr.strip() or result.stdout.strip()}")
             post_merge_head = subprocess.run(
