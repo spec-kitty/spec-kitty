@@ -217,3 +217,74 @@ def test_non_terminal_wp_still_blocks(tmp_path: Path) -> None:
     assert summary.canceled_wps == []
     # FR-006: an in_progress WP is a genuine "not done" blocker.
     assert "WP02" in summary.outstanding().get("not_done", [])
+
+
+def test_operator_cancel_before_any_claim_needs_no_implementer(tmp_path: Path) -> None:
+    """A WP canceled straight from ``planned`` has no implementer to record.
+
+    The strict metadata gate (the one host ``accept`` runs) demanded an ``agent``
+    for it, and the repair it printed (``move-task --to canceled --agent``) is a
+    ``canceled -> canceled`` hop the state machine refuses. The claimed sibling
+    keeps its implementer requirement.
+    """
+    mission_slug = "099-acceptable-unclaimed-cancel"
+    feature_dir = _scaffold_mission(tmp_path, mission_slug, ["WP01", "WP02"])
+    seed_status_event(
+        feature_dir,
+        StatusEvent(
+            event_id="seed-WP01-claimed",
+            mission_slug=mission_slug,
+            wp_id="WP01",
+            from_lane=Lane.PLANNED,
+            to_lane=Lane.CLAIMED,
+            at="2026-08-28T00:00:00+00:00",
+            actor="claude",
+            force=False,
+            execution_mode="worktree",
+            policy_metadata={"agent": "claude"},
+        ),
+    )
+    seed_status_event(
+        feature_dir,
+        StatusEvent(
+            event_id="seed-WP01-approved",
+            mission_slug=mission_slug,
+            wp_id="WP01",
+            from_lane=Lane.CLAIMED,
+            to_lane=Lane.APPROVED,
+            at="2026-08-28T00:01:00+00:00",
+            actor="seed",
+            force=True,
+            execution_mode="worktree",
+            reason="seed to approved",
+        ),
+    )
+    # The finalize-tasks bootstrap seed: WP02 exists in ``planned`` and is never claimed.
+    seed_status_event(
+        feature_dir,
+        StatusEvent(
+            event_id="seed-WP02-planned",
+            mission_slug=mission_slug,
+            wp_id="WP02",
+            from_lane=Lane.GENESIS,
+            to_lane=Lane.PLANNED,
+            at="2026-08-28T00:00:00+00:00",
+            actor="finalize-tasks",
+            force=False,
+            execution_mode="worktree",
+            reason="canonical bootstrap",
+        ),
+    )
+    _cancel_via_move_task(tmp_path, mission_slug, "WP02", note="descoped before anyone picked it up")
+
+    with patch("specify_cli.acceptance.run_git") as mock_git, patch("specify_cli.acceptance.git_status_entries", return_value=[]):
+        mock_git.return_value.stdout = f"{_TARGET_BRANCH}\n"
+        summary = collect_feature_summary(tmp_path, mission_slug, strict_metadata=True)
+
+    # The strict metadata gate no longer asks the never-claimed canceled WP for an
+    # implementer; the lane gates already accept it as an acceptable ending.
+    assert summary.metadata_issues == []
+    assert "metadata" not in summary.outstanding()
+    assert "lane_blockers" not in summary.outstanding()
+    assert summary.all_done is True
+    assert [entry["wp_id"] for entry in summary.canceled_wps] == ["WP02"]

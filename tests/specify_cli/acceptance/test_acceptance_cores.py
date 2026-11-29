@@ -139,6 +139,36 @@ class TestBuildWorkPackageState:
             "WP01: missing agent in canonical runtime state (never claimed; run `spec-kitty agent tasks move-task WP01 --to approved --agent <name>` to repair)"
         ]
 
+    def test_operator_canceled_wp_without_implementer_needs_no_agent(self, tmp_path: Path) -> None:
+        """#7936: a WP the operator canceled before any claim has no implementer to record."""
+        wp = _wp(path=tmp_path / "tasks" / "WP02.md", agent=None, assignee=None, shell_pid=None)
+
+        state, issues = build_work_package_state(
+            wp,
+            "WP02",
+            {"lane": "canceled", "reason_source": "operator"},
+            wp_path_root=tmp_path,
+            strict_metadata=True,
+        )
+
+        assert issues == []
+        assert state.metadata["agent"] is None
+        assert state.has_operator_provenance is True
+
+    def test_synthetic_canceled_wp_without_implementer_still_requires_agent(self, tmp_path: Path) -> None:
+        """#7936: the exemption is the acceptable ending only; a synthetic cancellation is unchanged."""
+        wp = _wp(path=tmp_path / "tasks" / "WP02.md", agent=None)
+
+        _state, issues = build_work_package_state(
+            wp,
+            "WP02",
+            {"lane": "canceled", "reason_source": "synthetic"},
+            wp_path_root=tmp_path,
+            strict_metadata=True,
+        )
+
+        assert [issue for issue in issues if "missing agent" in issue] != []
+
     def test_non_strict_metadata_suppresses_all_issues(self, tmp_path: Path) -> None:
         wp = _wp(path=tmp_path / "tasks" / "WP01.md", agent=None, assignee=None, shell_pid=None)
 
