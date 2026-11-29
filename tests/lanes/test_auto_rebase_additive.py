@@ -1976,6 +1976,64 @@ def _lane_with_commit(repo: Path, mission_slug: str, branch: str) -> Path:
     return worktree
 
 
+def test_conflicted_other_mission_status_takes_the_incoming_mission_branch_bytes(tmp_path: Path) -> None:
+    """#7887 conflict path: another Mission's conflicted status files keep the merged branch's bytes.
+
+    A lane that an earlier auto-rebase polluted carries a rewritten copy of a landed Mission's
+    ``status.json``; when that Mission changes again on the Mission branch the merge conflicts.
+    The incoming side (stage 3, the Mission branch) wins verbatim: no union, no re-materialize.
+    """
+    repo = _init_repo(tmp_path)
+    mission_slug = "own-mission-01AAAAAA"
+    other_slug = "other-landed-01BBBBBB"
+    mission_branch = f"kitty/mission-{mission_slug}"
+    other_dir = Path("kitty-specs") / other_slug
+    first = _status_event("01BBB000000000000000000001", at="2026-06-15T04:00:00Z", mission_slug=other_slug, wp_id="WP01", from_lane="genesis", to_lane="planned")
+    second = _status_event("01BBB000000000000000000002", at="2026-06-15T05:00:00Z", mission_slug=other_slug, wp_id="WP01", from_lane="planned", to_lane="claimed")
+    lane_only = _status_event(
+        "01BBB000000000000000000003", at="2026-06-15T05:30:00Z", mission_slug=other_slug, wp_id="WP02", from_lane="genesis", to_lane="planned"
+    )
+    _write_status_events(repo / other_dir / "status.events.jsonl", [first])
+    (repo / other_dir / "status.json").write_text('{"event_count": 1, "seed": true}\n', encoding="utf-8")
+    _run(["git", "add", str(other_dir)], repo)
+    _run(["git", "commit", "-m", "seed the other Mission"], repo)
+
+    _run(["git", "branch", mission_branch, "main"], repo)
+    _run(["git", "checkout", mission_branch], repo)
+    _write_status_events(repo / other_dir / "status.events.jsonl", [first, second])
+    incoming_events = (repo / other_dir / "status.events.jsonl").read_text(encoding="utf-8")
+    incoming_snapshot = '{"event_count": 2, "landed": true}\n'
+    (repo / other_dir / "status.json").write_text(incoming_snapshot, encoding="utf-8")
+    _run(["git", "add", str(other_dir)], repo)
+    _run(["git", "commit", "-m", "target: the other Mission changes again"], repo)
+    _run(["git", "checkout", "main"], repo)
+
+    branch_b = f"kitty/mission-{mission_slug}-lane-a"
+    worktree_b = _lane_with_commit(repo, mission_slug, branch_b)
+    # The polluted lane copy, as a pre-fix auto-rebase left it.
+    _write_status_events(worktree_b / other_dir / "status.events.jsonl", [first, lane_only])
+    (worktree_b / other_dir / "status.json").write_text('{"event_count": 1, "rewritten": true}\n', encoding="utf-8")
+    _run(["git", "add", str(other_dir)], worktree_b)
+    _run(["git", "commit", "-m", "lane: polluted copy of the other Mission"], worktree_b)
+
+    report = attempt_auto_rebase(
+        lane=_make_lane(),
+        branch=branch_b,
+        mission_branch=mission_branch,
+        repo_root=repo,
+        worktree_path=worktree_b,
+        mission_slug=mission_slug,
+    )
+
+    assert report.succeeded is True, report.halt_reason
+    assert _run(["git", "show", f"HEAD:{(other_dir / 'status.json').as_posix()}"], worktree_b).stdout == incoming_snapshot
+    assert _run(["git", "show", f"HEAD:{(other_dir / 'status.events.jsonl').as_posix()}"], worktree_b).stdout == incoming_events
+    assert _run(["git", "diff", "--quiet", mission_branch, "HEAD", "--", str(other_dir)], worktree_b, check=False).returncode == 0
+    rules = {getattr(c.resolution, "rule_id", None) for c in report.classifications}
+    assert "R-STATUS-JSON-REMATERIALIZE" not in rules
+    assert "R-STATUS-EVENTS-JSONL-UNION" not in rules
+
+
 def test_clean_merge_refreshes_a_nested_status_dir_under_the_own_mission(tmp_path: Path) -> None:
     """A status directory nested below the own Mission's directory is still the own Mission's."""
     repo = _init_repo(tmp_path)

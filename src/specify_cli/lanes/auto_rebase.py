@@ -73,6 +73,7 @@ __all__ = [
 _UV_LOCK_FILENAME = "uv.lock"
 _STATUS_JSON_FILENAME = "status.json"
 RULE_ID_STATUS_EVENTS = "R-STATUS-EVENTS-JSONL-UNION"
+RULE_ID_OTHER_MISSION_STATUS = "R-OTHER-MISSION-STATUS-TAKE-THEIRS"
 RULE_ID_STATUS_JSON = "R-STATUS-JSON-REMATERIALIZE"
 RULE_ID_COORDINATION_ARTIFACT = "R-COORDINATION-ARTIFACT-THEIRS"
 #: Whole-file take-theirs for a target-owned project-global bookkeeping path
@@ -484,15 +485,26 @@ def _resolve_managed_artifact_conflicts(
     conflicted: list[Path],
     worktree: Path,
     classifications: list[ConflictClassification],
+    own_dir_names: frozenset[str] | None = None,
 ) -> tuple[list[Path], str | None]:
-    """Resolve Spec Kitty-owned planning artifacts before generic text rules."""
+    """Resolve Spec Kitty-owned planning artifacts before generic text rules.
+
+    A conflicted status artifact of a Mission that is not the lane's own (#7887) is resolved
+    take-theirs: no union, no re-materialize, so it keeps the bytes the merged branch committed.
+    """
     remaining: list[Path] = []
     status_json_paths_by_dir: dict[Path, Path] = {}
     status_refresh_dirs: set[Path] = set()
 
     for file_path in conflicted:
         rel_path = _relative_path(file_path, worktree)
-        if _is_status_events_path(rel_path):
+        is_status_artifact = _is_status_events_path(rel_path) or _is_status_json_path(rel_path)
+        if is_status_artifact and not _is_own_status_dir(worktree, file_path.parent, own_dir_names):
+            # The auto-rebase runs ``git merge <mission_branch>`` inside the lane checkout, so
+            # stage 3 ("theirs") is the incoming Mission/coordination branch side, i.e. the
+            # bytes the other Mission landed with; stage 2 ("ours") is the lane's stale copy.
+            classification, halt_reason = _resolve_take_theirs(file_path, worktree, rule_id=RULE_ID_OTHER_MISSION_STATUS)
+        elif _is_status_events_path(rel_path):
             classification, halt_reason = _resolve_status_events(file_path, worktree)
             status_refresh_dirs.add(file_path.parent)
         elif _is_status_json_path(rel_path):
@@ -1400,7 +1412,7 @@ def attempt_auto_rebase(
     init_py_touched: list[Path] = []
     uvlock_seen = False
     conflicted, halt_reason = _resolve_managed_artifact_conflicts(
-        conflicted, worktree_path, classifications
+        conflicted, worktree_path, classifications, own_dir_names
     )
     if halt_reason is not None:
         return _abort_with_failure(
