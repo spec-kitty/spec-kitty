@@ -46,6 +46,8 @@ Earlier decisions that stand (the steer of the morning, `direction/steer-2026-11
 
 ## 2. Outstanding decisions that prevent release qualification
 
+> **Decided on 2026-11-29, after this page was written.** All four are ruled, with a fifth on the successor's number: R1 `4.0.0rc9` then `4.0.0`; R2 fix both defects before the stable release; R3 label the two Mission types experimental; R4 fix #7881 and repair the nightly, no waiver; R5 the successor is 5.0, so "4.x" for the successor in this record reads 5.x. The record of the interview is [direction/rulings-2026-11-29e.md](direction/rulings-2026-11-29e.md). The text below is kept as it was put to the product owner.
+
 Four. Each is the product owner's. None needs further investigation.
 
 **R1. The number.** The steer delegates the choice of the least disruptive viable numbering; it is returned here because it differs from the earlier "3.x" wording.
@@ -69,6 +71,7 @@ All on branch `claude/spec-kitty-arch-reconnaissance-fdeicj` of `spec-kitty/spec
 
 | What | Where |
 |---|---|
+| Release rulings R1 to R5 | `architecture-recovery-assessment/2026-11-28/direction/rulings-2026-11-29e.md` |
 | The four governing documents, verbatim | `architecture-recovery-assessment/2026-11-28/direction/direction-2026-11-29.md`, `steer-2026-11-29.md`, `steer-2026-11-29b.md`, `steer-2026-11-29c.md`, `steer-2026-11-29d.md` |
 | This closure | `architecture-recovery-assessment/2026-11-28/20-closure.md` |
 | Consolidated writeup and closing debrief (Markdown; the PDF was handed over and is not committed) | `.../21-consolidated-writeup.md` with its three parts under `.../writeup/`; `.../report/wtf-did-we-learn-about-spec-kitty.md`, `traceability-closing.csv` |
