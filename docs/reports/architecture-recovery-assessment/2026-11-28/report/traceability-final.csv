@@ -1,0 +1,107 @@
+section,statement,kind,source_files
+Executive summary,"The sequence has five legs: conclude the cycle, freeze, Charter integration, pre-release, Events",decided,direction/steer-2026-11-29.md section 1
+Executive summary,The plan is agreed provisionally with three additions,decided,direction/steer-2026-11-29b.md
+Executive summary,"22 disagreements: 10 open, 5 narrowed, 7 conceded",disagreed,"19-disagreements.csv; 19-dialectic-record.md sections 1.3, 2.3, 3.3"
+Executive summary,The two advocates read 'the latest 3.X release' in opposite ways,disagreed,19-dialectic-record.md section 1.1; dialectic/1A-position.md; dialectic/1B-position.md
+Executive summary,No implementation is authorised,decided,direction/direction-2026-11-29.md section 10; direction/steer-2026-11-29.md closing
+Executive summary,139 plan rows; none is a completion requirement of the current cycle,found,18-planning-reset.md section E.2; 18-plan-rows-triage.csv
+Executive summary,41 questions; none is required to conclude the current cycle,found,18-planning-reset.md section E.1; 18-questions-triage.csv
+Executive summary,Six conditions define the stop; the first is unmet,proposed,18-planning-reset.md section A.3; 19-dialectic-record.md section 7
+Executive summary,"The nightly on main failed on runs 111 to 116, six in a row",found,19-dialectic-record.md section 1.5
+Executive summary,78 of 81 Charter service operations are ready,found,18-planning-reset.md section 0; direction/reset/CHA.md section 0
+Executive summary,16 candidate conflicts between rulings of different repositories,found,18-planning-reset.md section F; 18-authority-conflicts.csv
+Executive summary,28 upgrade steps declare a 4.0.0 candidate target,found,19-dialectic-record.md section 1.5; 19-disagreements.csv row D1-8
+Executive summary,"12,355 commits on main since v3.2.7",found,19-dialectic-record.md opening
+Executive summary,41 guarantees; 22 at a boundary; six of those nightly only,found,19-dialectic-record.md section 2.5; 11-test-suite-recovery-strategy.md section 1
+Executive summary,"Charter declares lifecycles, checks and assets as data; core does not read them; no component runs an asset",found,17-direction-reconciliation.md section 0 items 1 and 2
+Executive summary,Charter and Events repositories are primary authorities; core is a consumer,decided,direction/steer-2026-11-29.md section 3
+Executive summary,Four items stand before the stop,proposed,18-planning-reset.md section 0 and A.1
+Executive summary,Releasing main under a 3.x number is not a renumbering,found,19-dialectic-record.md section 1.2
+Executive summary,Neither side defends deleting before replacing,disagreed,19-dialectic-record.md section 2.2
+Executive summary,Both sides arrive at a small public repository that restates nothing a component owns,disagreed,19-dialectic-record.md section 3.2
+Executive summary,A new release from main needs two code changes,found,19-dialectic-record.md section 8 row 1; dialectic/1A-position.md section 4
+Executive summary,The one earlier architecture site went stale in two months; no ratifier exists,found,"19-dialectic-record.md sections 3.4, 3.5 and 8"
+Part A,The three documents prevail over rulings R1 to R30,method,00-mandate-and-rulings.md
+Part A,"A deliberate stopping point, not the whole backlog",decided,direction/steer-2026-11-29.md section 1
+Part A,Integration changes are apart from the freeze; other exceptions go to the product owner,decided,direction/steer-2026-11-29.md section 1
+Part A,No commitment to the 4.0.0 trajectory or a GA date,decided,direction/steer-2026-11-29.md section 1
+Part A,Preserving capabilities and guarantees is an objective; preserving their implementation is not,decided,direction/steer-2026-11-29.md section 2
+Part A,The nine-state lifecycle is a reference configuration,decided,direction/direction-2026-11-29.md section 3; direction/steer-2026-11-29.md section 5
+Part A,"Human in Charge: authority, participation and approval are distinguished; approval where governance demands it",decided,direction/steer-2026-11-29.md section 6
+Part A,The tag before the freeze is the latest 3.X release,decided,direction/steer-2026-11-29b.md
+Part A,"The 4.x cycle opens with the friction-inducing parts, test surfaces first",decided,direction/steer-2026-11-29b.md
+Part A,Tests are evidence of implementation behaviour; three assurance categories,decided,direction/steer-2026-11-29.md section 8
+Part A,No decision to rewrite core; a comparative implementation needs separate authorisation,decided,direction/steer-2026-11-29.md section 11
+Part A,"Wayfinder, proposed by the product owner: a new repository on the doc-kitty conventions for planned design, approved architecture, quality attributes and acceptance criteria",proposed,direction/steer-2026-11-29b.md
+Part A,"Core's charter: 3.x closed, last release 3.2.7",recorded,19-dialectic-record.md section 1.5; dialectic/1B-rebuttal.md
+Part A,An upgrade step runs only when its target is at or below the run's target (#6431),recorded,19-dialectic-record.md section 1.5
+Part A,"The release check refuses a version not above the latest tag, also on the 3.2.x branch",recorded,19-dialectic-record.md section 1.5
+Part A,core #7881 ruling of 2026-11-25: consolidate is a must,recorded,18-planning-reset.md section A.1; direction/reset/CYC.md
+Part A,Charter ADR-0022: the first switched route needs 1.0.0,recorded,18-planning-reset.md section 0
+Part A,"CH #128 and #549: holds open, conditions closed, no lift recorded",recorded,18-planning-reset.md section 0
+Part A,Charter ADR-0033: activation.yaml is the source of truth; a breaking change,recorded,18-planning-reset.md sections B.1 and C.3; direction/reset/CHA.md
+Part A,Events lane vocabulary is a durable contract,recorded,18-planning-reset.md section D.2
+Part A,"Agent guide, DIRECTIVE_041 and the 90% diff-coverage gate",recorded,19-dialectic-record.md section 2.5
+Part A,doc-kitty: draft is not authoritative and unpublished; accepted ADRs are immutable,recorded,19-dialectic-record.md section 3.5
+Part A,"Product Promise store: no ratifier, five identifiers, wording stays in the repository",recorded,19-dialectic-record.md section 3.5
+Part A,Names are configuration; meanings are essential,found,17-direction-reconciliation.md section 0 item 4
+Part A,Three contracts were about to freeze the software configuration,found,17-direction-reconciliation.md section 0 item 6
+Part A,"Of 139 rows, 19 should stop or wait, the critical path among them",found,17-direction-reconciliation.md section 0 item 7; 17-plan-against-direction.csv
+Part A,"Core has no pin, client or proxy for the Charter service",found,18-planning-reset.md section 0
+Part A,Nine earlier statements are corrected,found,18-planning-reset.md section L
+Part A,73 issues opened and 42 closed in seven days,found,18-planning-reset.md section A.3; direction/reset/CYC.md section 0
+Part A,Home-record rule; four coordination semantics; seven experiments,proposed,"18-planning-reset.md sections F, H and I"
+Part B,The six stop conditions and their state as read,proposed,18-planning-reset.md sections A.1 and A.3; 19-dialectic-record.md section 7; direction/reset/CYC.md section 1.2
+Part B,Limitations the stop ships with,proposed,18-planning-reset.md section A.2
+Part B,Amended: the tag is not v4.0.0rc9; its name is open,decided,direction/steer-2026-11-29b.md; 19-dialectic-record.md section 7
+Part B,The release workflow runs on any pushed tag matching v*.*.*,found,19-dialectic-record.md section 1.4
+Part B,The freeze begins at the tag whether or not anything is published,disagreed,19-dialectic-record.md section 1.2
+Part B,What may and may not merge under the freeze; the exception form,proposed,18-planning-reset.md section A.4
+Part B,Amended: named test work needs a recorded exception,disagreed,19-dialectic-record.md sections 2.2 and 7
+Part B,Amended: a stable release adds a maintenance line and the migration-bound exception,disagreed,19-dialectic-record.md sections 1.2 and 7
+Part B,"The Charter leg: holds, incorporation plan, core's steps, the first switched read",proposed,"18-planning-reset.md sections 0, B.1 and B.2"
+Part B,Core's records instruct the opposite of later Charter records on two subjects,found,18-planning-reset.md sections 0 and F
+Part B,The pin freeze must not indefinitely prevent the integration,decided,direction/steer-2026-11-29.md section 4.1
+Part B,"The pin freeze is narrowed, not lifted",proposed,18-planning-reset.md section B.5
+Part B,Amended: gates to amend enter the register; the directive's pin bump meets the pin freeze,disagreed,19-dialectic-record.md sections 2.2 and 7
+Part B,Five user criteria and eight further criteria of the pre-release; what is not required,proposed,"18-planning-reset.md sections 0, C.1 and C.2"
+Part B,A ruling on the changed activation meaning is needed before the pre-release,proposed,18-planning-reset.md section C.3; direction/reset/CHA.md
+Part B,Amended: the pre-release name is reopened; 4.1.5 is yanked,disagreed,19-dialectic-record.md sections 1.5 and 7; 18-planning-reset.md section C.4
+Part B,Events waits for the Charter pre-release and for the judge; first increment; prerequisites,proposed,"18-planning-reset.md sections 0, D.1 and D.4"
+Part B,Safeguards: what to pause and what not to discard,proposed,18-planning-reset.md section D.3; direction/steer-2026-11-29.md section 7
+Part B,The stopping criterion for experiments is withdrawn and revised,decided,direction/steer-2026-11-29.md section 4.5; 18-planning-reset.md section H
+Part B,The twelve amendments to the planning response,disagreed,19-dialectic-record.md section 7
+Part C,"Method of the dialectic; the marks checked, relayed, rebuttal only; three crossed rebuttals",method,19-dialectic-record.md opening and section 9
+Part C,Topic 1: the two readings and their textual support,disagreed,19-dialectic-record.md section 1.1; dialectic/1A-rebuttal.md; dialectic/1B-rebuttal.md
+Part C,Topic 1: agreed points,disagreed,19-dialectic-record.md section 1.2
+Part C,Topic 1: D1-1 to D1-8,disagreed,19-dialectic-record.md section 1.3; 19-disagreements.csv
+Part C,"Topic 1: facts (28 migrations, six repositories stamped, release gate, #7300, #7887, package index)",found,19-dialectic-record.md sections 1.4 and 1.5
+Part C,Topic 2: agreed points,disagreed,19-dialectic-record.md section 2.2
+Part C,Topic 2: D2-1 to D2-6,disagreed,19-dialectic-record.md section 2.3; 19-disagreements.csv
+Part C,"Topic 2: facts (4,369 files, 1,443,771 and 524,936 lines, 855 files, rule texts, nightly-only)",found,19-dialectic-record.md sections 2.4 and 2.5
+Part C,Both advocates say agents build what the rules reward,disagreed,dialectic/2A-position.md section 4; dialectic/2B-position.md section 1
+Part C,Topic 3: agreed points,disagreed,19-dialectic-record.md section 3.2
+Part C,Topic 3: D3-1 to D3-8,disagreed,19-dialectic-record.md section 3.3; 19-disagreements.csv
+Part C,"Topic 3: facts (113 pages, 57 files, 2026-09-27, 2,118 files, 85 MB, 403)",found,19-dialectic-record.md sections 3.4 and 3.5
+Part C,How the three decisions bear on each other,disagreed,19-dialectic-record.md section 7
+Part D,"Decisions 1, 2, 4, 5, 6, 8, 9, 10 with options, defaults and what they block",disagreed,"19-dialectic-record.md sections 1.6, 2.6, 3.6 and 8"
+Part D,"Decisions 3 and 7, carried from the planning response",proposed,"18-planning-reset.md section 0 decisions 2, 3 and 4"
+Part D,Carried decisions with defaults,proposed,18-planning-reset.md sections 0 and E.3
+Part E,What to stop or not start,decided,"direction/steer-2026-11-29.md sections 1, 4.1, 4.3 and 7; 17-direction-reconciliation.md section 9; 18-planning-reset.md sections 0, A.4, D.3, E.2 and H; 19-dialectic-record.md sections 1.2, 2.2, 2.3, 3.3 and 7"
+Part E,What must not be stopped,decided,"direction/steer-2026-11-29.md sections 1, 3, 7 and 8; 18-planning-reset.md sections A.1, A.4 and D.3; 19-dialectic-record.md section 1.2"
+Part E,Defects users meet: from must not stop to stated limitations,found,17-direction-reconciliation.md section 9; direction/steer-2026-11-29.md section 1; 18-planning-reset.md section A.2
+Part F,What the planning response re-read live,method,18-planning-reset.md section M
+Part F,What the recorder checked and what is relayed,method,"19-dialectic-record.md opening, sections 2.5 and 9"
+Part F,Nothing was built or run,method,17-direction-reconciliation.md section 9; 18-planning-reset.md section M; 19-dialectic-record.md section 9
+Part F,"Corrections: 2 promise pages not 27; six nightly runs; 28 migrations; 12,355 commits; 2,118 files; 16 of 41",method,"17-direction-reconciliation.md section 0; 19-dialectic-record.md opening, sections 1.5, 3.5 and 9; 19-disagreements.csv"
+Part F,What nobody could establish,method,18-planning-reset.md section M; 19-dialectic-record.md section 9
+Open risks,A 3.2.7 project upgraded by a 3.x build lacks 28 steps while the code refuses writes,found,dialectic/1A-position.md section 2; dialectic/1B-position.md section 2.1
+Open risks,core #7300 and #7887 are open P1 data-loss defects,found,19-dialectic-record.md section 1.5; 18-planning-reset.md section A.2
+Open risks,Six ecosystem repositories are stamped rc8 or rc9,found,19-dialectic-record.md section 1.5
+Open risks,Research and documentation Missions cannot be finished,found,18-planning-reset.md section A.2
+Open risks,2 hidden guarantees in a sample of 30,found,dialectic/2A-position.md section 5; 10-test-suite-obstruction-map.md
+Open risks,Superseded texts in core's charter and agent guide; core #6519,found,18-planning-reset.md section F; dialectic/3A-position.md section 4
+Open risks,The planning site has not changed since 2026-09-27; nothing fails a stale page,found,19-dialectic-record.md sections 3.4 and 3.5
+Appendix,Departures from the debrief procedure; briefs kept under dispatch/ and direction/briefs/,method,dispatch/REPORT-3.txt; direction/briefs/
+Appendix,The 22 disagreements with status and decider,disagreed,19-disagreements.csv
+Appendix,Earlier statements to disregard,found,18-planning-reset.md section L; 19-dialectic-record.md section 7
