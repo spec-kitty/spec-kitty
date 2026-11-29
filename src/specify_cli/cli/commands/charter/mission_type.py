@@ -28,6 +28,7 @@ from typing import TYPE_CHECKING, cast
 
 import typer
 from specify_cli.cli.console import console
+from specify_cli.cli.experimental_notice import print_experimental_notice
 from rich.table import Table
 
 from charter.activation.pack_context import ActiveCharterConfigError
@@ -253,4 +254,5 @@ def charter_mission_type_list(
         )
 
     console.print(table)
+    print_experimental_notice(str(row["id"]) for row in rows)
     raise typer.Exit(0)

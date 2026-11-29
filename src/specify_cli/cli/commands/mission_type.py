@@ -42,6 +42,7 @@ from rich.panel import Panel
 from rich.text import Text
 
 from specify_cli.cli.console import console
+from specify_cli.cli.experimental_notice import print_experimental_notice
 from specify_cli.cli.helpers import get_project_root_or_exit
 from specify_cli.cli.json_contract import json_error, json_output_guard
 from specify_cli.mission import (
@@ -253,6 +254,7 @@ def info_cmd(
         border_style="cyan",
     )
     console.print(panel)
+    print_experimental_notice([mission_name, mission.path.name])
 
 
 def _resolve_mission_slug(repo_root: Path, mission_slug: str) -> str:
@@ -1916,6 +1918,8 @@ def show_mission_type(
 
     # Human-readable panel output.
     from rich.panel import Panel as _Panel  # noqa: PLC0415
+
+    print_experimental_notice([mt.id])
 
     lines: list[str] = [
         f"[cyan]ID:[/cyan] {mt.id}",
