@@ -3,7 +3,7 @@ title: How to Switch Missions
 description: Choose and change missions to match software, research, or documentation workflows.
 doc_status: active
 kind: How-To
-updated: '2026-06-03T00:00:00Z'
+updated: '2026-11-29T00:00:00Z'
 audience:
 - profile: external/project-owner
   guidance_text: Written for the Project Owner reader.
@@ -48,6 +48,10 @@ Use this to review the steps, their templates, and expected artifacts before you
 
 ## Working with Different Missions
 
+> **Experimental.** The `research` and `documentation` Mission types are experimental: a
+> Mission of either type may not reach the end of its workflow, and no fix is planned on the
+> 4.x line. See [Mission Types](../../../context/mission-types.md) for the known gaps.
+
 ### Software Dev Mission
 
 Use this for product and engineering delivery.
@@ -58,7 +62,7 @@ Workflow:
 Key artifacts:
 - `spec.md`, `plan.md`, `tasks/`, execution workspaces
 
-### Research Mission
+### Research Mission (experimental)
 
 Use this for investigations, experiments, or feasibility work.
 
@@ -68,7 +72,7 @@ Workflow:
 Key artifacts:
 - Research prompts, findings, and summary reports
 
-### Documentation Mission
+### Documentation Mission (experimental)
 
 Use this when your goal is documentation coverage or quality.
 

@@ -3,7 +3,7 @@ title: Documentation Mission Guide
 description: The Documentation Kitty mission — Divio 4-type system, gap analysis, generators, and Charter-era governance integration.
 doc_status: active
 kind: Explanation
-updated: '2026-09-30T00:00:00Z'
+updated: '2026-11-29T00:00:00Z'
 audience:
 - profile: external/project-owner
   guidance_text: Written for the Project Owner reader.
@@ -13,6 +13,10 @@ related:
 # Documentation Mission Guide
 
 This guide covers the Documentation Kitty mission, which helps you create and maintain high-quality software documentation following Write the Docs and Divio principles.
+
+> **Experimental.** The `research` and `documentation` Mission types are experimental: a
+> Mission of either type may not reach the end of its workflow, and no fix is planned on the
+> 4.x line. See [Mission Types](../context/mission-types.md) for the known gaps.
 
 ## Overview
 

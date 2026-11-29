@@ -3,7 +3,7 @@ title: Spec-Driven Development Explained
 description: "Why Spec Kitty writes a full specification before any code: the spec becomes the executable contract that drives specify, plan, and tasks and enables parallel work packages."
 doc_status: active
 kind: Explanation
-updated: '2026-09-30T00:00:00Z'
+updated: '2026-11-29T00:00:00Z'
 audience:
 - profile: external/tech-lead-evaluator
   guidance_text: Written for the External Tech Lead Evaluator reader.
@@ -105,7 +105,7 @@ Planning location and branch intent are separate. The planning phase runs in the
 
 **Exploratory work**:
 - Prototyping where requirements are unknown
-- Research tasks (use Deep Research Kitty instead)
+- Research tasks (use Deep Research Kitty instead; it is [experimental](../context/mission-types.md))
 - "Try different approaches and see what works"
 
 **Simple one-off changes**:

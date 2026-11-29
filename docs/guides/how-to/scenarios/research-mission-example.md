@@ -3,7 +3,7 @@ title: Deep Research Mission Workflow
 description: Run systematic, evidence-based research investigations with Spec Kitty's research mission template, from switching modes to collecting and citing findings.
 doc_status: active
 kind: How-To
-updated: '2026-08-10T00:00:00Z'
+updated: '2026-11-29T00:00:00Z'
 audience:
 - profile: external/architect-evaluator
   guidance_text: Written for the External Architect Evaluator reader.
@@ -12,6 +12,10 @@ audience:
 # Deep Research Mission Workflow
 
 Conduct systematic research investigations using Spec Kitty's research mission template.
+
+> **Experimental.** The `research` and `documentation` Mission types are experimental: a
+> Mission of either type may not reach the end of its workflow, and no fix is planned on the
+> 4.x line. See [Mission Types](../../../context/mission-types.md) for the known gaps.
 
 ## When to Use Research Mission
 
