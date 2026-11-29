@@ -387,7 +387,8 @@ def _refresh(source: SuiteSource, junit_root: Path, token: str, run_ids: Sequenc
     if fresh is None:
         return False, failure
     current = recapture._read_timings()
-    fresh = carry_forward(current, fresh, source.suite, exists=lambda file: (REPO_ROOT / file).is_file())
+    if len(source.artifacts) > 1:  # sharded only: a single-artefact suite drops an unmeasured file, as before #7913
+        fresh = carry_forward(current, fresh, source.suite, exists=lambda file: (REPO_ROOT / file).is_file())
     why = needs_refresh(current, fresh, now=now_utc(), suite=source.suite)
     if why is None:
         print(f"battery `{source.suite}` timings are current (file set unchanged, captured within {MAX_AGE_DAYS} days) -- left as committed")

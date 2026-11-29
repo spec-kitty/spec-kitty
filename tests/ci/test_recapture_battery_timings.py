@@ -545,6 +545,23 @@ def test_a_shard_that_timed_out_in_every_run_keeps_its_files_committed_weights(b
     assert "integration_next" in result.battery_captured
 
 
+def test_an_architectural_file_missing_from_the_backstop_junit_is_still_dropped(both: Fake, tmp_path: Path) -> None:
+    live = "tests/architectural/test_unmeasured.py"
+    (battery.REPO_ROOT / live).parent.mkdir(parents=True, exist_ok=True)
+    (battery.REPO_ROOT / live).write_text("", encoding="utf-8")
+    payload = _committed(both)
+    payload["battery_file_durations"]["architectural"] = {**TWO_FILES, live: 4.0}
+    both.timings_path.write_text(json.dumps(payload, indent=2) + "\n", encoding="utf-8")
+
+    exit_code, _, result = _main(tmp_path)
+
+    assert exit_code == 0
+    committed = _committed(both)
+    assert committed["battery_file_durations"]["architectural"] == THREE_FILES  # not carried: the single-artefact suite is unchanged
+    assert "carried_forward" not in committed["battery_capture_provenance"]["architectural"]
+    assert "architectural" in result.battery_captured
+
+
 def test_the_shard_artefacts_are_the_ones_the_nightly_shards_upload() -> None:
     import yaml
 
