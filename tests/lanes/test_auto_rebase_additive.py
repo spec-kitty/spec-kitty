@@ -1355,9 +1355,11 @@ class TestAutoRebaseAdditive:
         assert sorted(committed_status["work_packages"]) == ["WP01"]
         assert _run(["git", "status", "--porcelain"], worktree_b).stdout == ""
 
+    @pytest.mark.parametrize("checkout_kind", ["plain", "sparse"])
     def test_clean_merge_leaves_other_missions_status_snapshots_byte_identical(
         self,
         tmp_path: Path,
+        checkout_kind: str,
     ) -> None:
         """A merge refreshes only the lane's own Mission snapshot, never another Mission's.
 
@@ -1406,7 +1408,7 @@ class TestAutoRebaseAdditive:
         _run(["git", "checkout", "main"], repo)
 
         branch_b = f"kitty/mission-{mission_slug}-lane-a"
-        worktree_b = _make_lane_worktree(repo, mission_slug, "lane-a", branch_b)
+        worktree_b = _open_test_lane(repo, mission_slug, "lane-a", branch_b, checkout_kind)
         _run(["git", "config", "user.email", "test@spec-kitty"], worktree_b)
         _run(["git", "config", "user.name", "test"], worktree_b)
         (worktree_b / "src").mkdir(exist_ok=True)
@@ -1968,6 +1970,32 @@ class TestSparseFlagGating4202:
         committed_status = json.loads(_run(["git", "show", f"HEAD:{status_json_rel.as_posix()}"], worktree_b).stdout)
         assert committed_status["event_count"] == 3
         assert sorted(committed_status["work_packages"]) == ["WP01", "WP02", "WP03"]
+
+
+def _open_test_lane(repo: Path, mission_slug: str, lane_id: str, branch: str, checkout_kind: str) -> Path:
+    """A plain ``git worktree add`` lane, or the real sparse lane checkout (``open_lane_checkout``)."""
+    if checkout_kind == "plain":
+        return _make_lane_worktree(repo, mission_slug, lane_id, branch)
+    from specify_cli.lanes.lane_checkout import LaneCheckoutRequest, LaneCheckoutRoute, open_lane_checkout
+
+    worktree = repo / ".worktrees" / f"{mission_slug}-{lane_id}"
+    worktree.parent.mkdir(parents=True, exist_ok=True)
+    opened = open_lane_checkout(
+        LaneCheckoutRequest(
+            repo_root=repo,
+            mission_slug=mission_slug,
+            mission_dir_name=mission_slug,
+            lane_id=lane_id,
+            branch=branch,
+            worktree_path=worktree,
+            create_branch_from="main",
+            route=LaneCheckoutRoute.ALLOCATION_FRESH,
+        )
+    )
+    own_status = worktree / "kitty-specs" / mission_slug / "status.json"
+    assert not own_status.exists(), "the sparse lane checkout must exclude the own Mission's status files"
+    return opened
+
 
 def _lane_with_commit(repo: Path, mission_slug: str, branch: str) -> Path:
     worktree = _make_lane_worktree(repo, mission_slug, "lane-a", branch)
