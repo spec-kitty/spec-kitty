@@ -42,7 +42,7 @@ from specify_cli.lanes.persistence import (
     require_lanes_json,
 )
 from specify_cli.lanes.consolidation import preview_mission_target_integration
-from specify_cli.lanes.compute import lane_created_branch
+from specify_cli.lanes.compute import lane_created_branch, lane_fully_canceled
 from specify_cli.lanes.models import LanesManifest
 from specify_cli.consolidation._constants import (
     DEPENDENCY_REF_SET_CHANGED,
@@ -410,6 +410,19 @@ def _forecast_claim_status_dir(main_repo: Path, mission: str, *, json_output: bo
     raise typer.Exit(1)
 
 
+def _forecast_landing_refs(lanes_manifest: LanesManifest, target_branch: str, excluded_canceled_wp_ids: frozenset[str]) -> tuple[str, ...]:
+    """The refs the landing would integrate: the mission branch, every lane branch it folds in, and the target.
+
+    A fully-canceled lane is left out (#7881): the real run never integrates it (the #2945 lane
+    skip in ``phase_advance``, the same :func:`lane_fully_canceled` predicate over the same
+    excluded set), so its branch may be absent, never created or deleted by ``accept``'s cleanup,
+    and reading it would refuse a landing the real run makes. A missing branch of any other lane
+    still fails closed.
+    """
+    lane_refs = (lane_created_branch(lanes_manifest, lane.lane_id) for lane in lanes_manifest.lanes if not lane_fully_canceled(lane, excluded_canceled_wp_ids))
+    return (lanes_manifest.mission_branch, *lane_refs, target_branch)
+
+
 def _refuse_unattributable_in_forecast(
     *,
     repo_root: Path,
@@ -486,13 +499,7 @@ def _refuse_unattributable_in_forecast(
                 claim=claim,
             )
             raise typer.Exit(1)
-        # The refs the landing would integrate: the mission branch, every lane branch the
-        # landing folds into it, and the target (whose own window commits are already there).
-        landing_refs = (
-            lanes_manifest.mission_branch,
-            *(lane_created_branch(lanes_manifest, lane.lane_id) for lane in lanes_manifest.lanes),
-            resolved_target_branch,
-        )
+        landing_refs = _forecast_landing_refs(lanes_manifest, resolved_target_branch, inputs.excluded_canceled_wp_ids)
         result = MergeOutcomeVerifier(main_repo).forecast_content_verdict(landing_refs, claim, squashed_tree=squashed_tree)
     except GitProbeError as exc:
         _emit_dry_run_error(
