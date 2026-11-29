@@ -60,3 +60,13 @@ def test_another_work_package_and_no_approval_yield_unknown() -> None:
     )
 
     assert _lane_approved_reviewer(stream, "WP01") == "unknown"
+
+
+def test_a_migration_restamp_is_never_named_as_the_reviewer() -> None:
+    stream = _stream(
+        _event(1, "WP01", "in_review", "approved", "codex"),
+        _event(2, "WP01", "approved", "in_progress", "claude"),
+        _event(3, "WP01", "in_progress", "approved", "migration:4.0.0rc8"),
+    )
+
+    assert _lane_approved_reviewer(stream, "WP01") == "unknown"

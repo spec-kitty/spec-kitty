@@ -1026,6 +1026,8 @@ spec-kitty orchestrator-api start-implementation \
   --policy '{"orchestrator_id":"spec-kitty-orchestrator","orchestrator_version":"0.1.0","agent_family":"claude","approval_mode":"full_auto","sandbox_mode":"workspace_write","network_mode":"none","dangerous_flags":[]}'
 ```
 
+(contract >= 1.35.0) The claim records `policy_metadata.agent` = `--actor`. The `agent` key (and `shell_pid` / `shell_pid_created_at`) is reserved for the claimant: a `--policy` key of that name is dropped.
+
 Important response fields:
 
 | Field | Meaning |
@@ -1074,6 +1076,8 @@ spec-kitty orchestrator-api transition \
 `in_progress -> for_review` requires evidence that the implementation handoff
 is ready. Providers may supply the explicit guard hints shown above or omit them
 and let the host derive the facts. `--force` is reserved for recovery.
+
+(contract >= 1.35.0) `transition --to planned` releases the runtime claim (`agent` / `shell_pid` / `shell_pid_created_at`) and clears the review override, as `move-task --to planned` does; the implementer of record is kept. `transition --to claimed` records `policy_metadata.agent` = `--actor`, a key reserved for the claimant (a `--policy` key of that name is dropped).
 
 ### Claim review
 

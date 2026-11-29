@@ -163,13 +163,17 @@ def _lane_approved_reviewer(event_stream: EventStream, wp_id: str) -> str:
 
     Never the snapshot ``agent`` slot: that is the claim holder, i.e. the implementer, and
     every claim path fills it (#5781), so reading it would record a work package's
-    implementer as its own reviewer. ``unknown`` when no approval is on the log.
+    implementer as its own reviewer. ``unknown`` when no approval is on the log, or when the
+    latest one was recorded by a migration (``migration:*``): a migration restamps lanes and
+    never reviews, so it is not named as the reviewer and no earlier approval stands in for it.
     """
     from specify_cli.status import Lane as _Lane
-    from specify_cli.status import actor_identity_str
+    from specify_cli.status import actor_identity_str, is_migration_actor
 
     for event in reversed(event_stream.transitions):
         if event.wp_id == wp_id and _Lane(event.to_lane) == _Lane.APPROVED:
+            if is_migration_actor(event.actor):
+                return "unknown"
             return actor_identity_str(event.actor) or "unknown"
     return "unknown"
 

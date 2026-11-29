@@ -160,6 +160,8 @@ spec-kitty orchestrator-api start-implementation \
 | `dangerous_flags` | list | Any dangerous flags the agent has enabled |
 | `tool_restrictions` | string or null | optional | Tools the agent is permitted to use |
 
+(contract >= 1.35.0) The claim records `policy_metadata.agent` = `--actor`. The `agent` key (and `shell_pid` / `shell_pid_created_at`) is reserved for the claimant: a `--policy` key of that name is dropped and never names the claimant.
+
 **Data fields:**
 
 | Field | Type | Description |
@@ -280,6 +282,8 @@ spec-kitty orchestrator-api transition \
 - Use `--force` only for recovery from known-bad state, never in normal flow
 - Use `--note` to record reasoning for audit trail
 - Use `--review-ref` when transitioning from `for_review` or `approved` back to `in_progress` or `planned` (review rollback guard)
+- (contract >= 1.35.0) `--to planned` releases the runtime claim (`agent` / `shell_pid` / `shell_pid_created_at`) and clears the review override, as `move-task --to planned` does; the implementer of record is kept
+- (contract >= 1.35.0) `--to claimed` records `policy_metadata.agent` = `--actor`; that key is reserved for the claimant, and a `--policy` key of that name is dropped
 
 ---
 

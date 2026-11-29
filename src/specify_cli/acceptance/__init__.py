@@ -1161,12 +1161,31 @@ def _resolve_git_context(repo_root: Path) -> tuple[str | None, Path, Path, tuple
     return branch, worktree_root, primary_repo_root, git_dirty
 
 
+def _generic_claimants(transitions: Sequence[Any]) -> dict[str, str]:
+    """Each WP's latest claim actor that is a placeholder (``GENERIC_IMPLEMENTATION_ACTORS``).
+
+    Such a claim records no implementer of record; the strict gate names it so the
+    refusal can say why the implementer is missing (#5781).
+    """
+    from specify_cli.status import GENERIC_IMPLEMENTATION_ACTORS, _actor_key
+
+    claimants: dict[str, str] = {}
+    for event in transitions:
+        if str(event.to_lane) not in {"claimed", "in_progress"}:
+            continue
+        key = _actor_key(event.actor)
+        if key is not None and key in GENERIC_IMPLEMENTATION_ACTORS:
+            claimants[event.wp_id] = key
+    return claimants
+
+
 def _collect_snapshot_wps(
     feature: str,
     feature_dir: Path,
     activity_issues: list[str],
     *,
     implementers: dict[str, str | None] | None = None,
+    generic_claimants: dict[str, str] | None = None,
 ) -> dict[str, dict[str, Any]]:
     """Load canonical WP states from status.events.jsonl; append issues on failure.
 
@@ -1200,6 +1219,8 @@ def _collect_snapshot_wps(
         from specify_cli.status import latest_implementer_identity
 
         implementers.update({wp_id: latest_implementer_identity(event_stream.transitions, wp_id) for wp_id in work_packages})
+    if generic_claimants is not None:
+        generic_claimants.update(_generic_claimants(event_stream.transitions))
     return work_packages
 
 
@@ -1488,7 +1509,8 @@ def _gather_work_packages(
     gathered = _GatheredWorkPackages(lanes={lane: [] for lane in LANES})
     lanes = gathered.lanes
     implementers: dict[str, str | None] = {}
-    snapshot_wps = _collect_snapshot_wps(feature, status_feature_dir, activity_issues, implementers=implementers)
+    generic_claimants: dict[str, str] = {}
+    snapshot_wps = _collect_snapshot_wps(feature, status_feature_dir, activity_issues, implementers=implementers, generic_claimants=generic_claimants)
     # #3656: WP paths come from the placement seam, whose PRIMARY-partition
     # reads resolve against the seam's checkout root -- the owned checkout
     # root when owned, otherwise the MAIN repo root (it applies
@@ -1511,6 +1533,7 @@ def _gather_work_packages(
             wp_path_root=wp_path_root,
             strict_metadata=strict_metadata,
             implementer=implementers.get(wp_id),
+            generic_claimant=generic_claimants.get(wp_id),
         )
         bucket_lane = state.lane
         if bucket_lane in lanes:

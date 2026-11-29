@@ -1181,7 +1181,7 @@ def accept_mission(
         "approved_wps": approved_wps,
         "done_wps": done_wps,
         "merge_pending_wps": approved_wps,
-        # 1.33.0 (#5818): WPs canceled with operator provenance, accepted as descoped.
+        # 1.35.0 (#5818): WPs canceled with operator provenance, accepted as descoped.
         "canceled_wps": sorted(entry["wp_id"] for entry in summary.canceled_wps),
     }
     if origin.warnings:
