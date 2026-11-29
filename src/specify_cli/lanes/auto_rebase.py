@@ -683,9 +683,37 @@ def _status_json_already_classified(
     )
 
 
+def _own_status_dirs(worktree: Path, feature_dirs: set[Path], own_dir_names: frozenset[str] | None) -> set[Path]:
+    """The staged status directories this auto-rebase may re-materialize (#7887).
+
+    Only the lane's own Mission: another Mission's status artifacts reach the lane because they
+    landed on the merged branch, and they arrive as that branch committed them. Re-materializing
+    one rewrites a landed Mission's archive on the lane, and the squash landing then carries the
+    rewrite onto the target. ``own_dir_names`` are the Mission's directory names under
+    ``kitty-specs/`` (:func:`mission_dir_aliases`: the slug plus a coordination ``<slug>-<mid8>``
+    name). With ``None`` (a caller that does not name its Mission) every staged status directory
+    is refreshed, as before.
+    """
+    if own_dir_names is None:
+        return feature_dirs
+    specs_root = worktree / KITTY_SPECS_DIR
+    return {feature_dir for feature_dir in feature_dirs if feature_dir.parent == specs_root and feature_dir.name in own_dir_names}
+
+
+def _own_mission_dir_names(repo_root: Path, mission_slug: str | None) -> frozenset[str] | None:
+    """The own Mission's ``kitty-specs/`` directory names, or ``None`` when no Mission is named."""
+    if mission_slug is None:
+        return None
+    from specify_cli.missions._read_path_resolver import mission_dir_aliases
+
+    names: frozenset[str] = frozenset(mission_dir_aliases(repo_root, mission_slug))
+    return names
+
+
 def _refresh_status_json_for_staged_artifacts(
     worktree: Path,
     classifications: list[ConflictClassification],
+    own_dir_names: frozenset[str] | None = None,
 ) -> str | None:
     feature_dirs, error = _staged_status_artifact_dirs(worktree)
     if error is not None:
@@ -693,7 +721,7 @@ def _refresh_status_json_for_staged_artifacts(
             return error
         return f"{RULE_ID_STATUS_JSON}: could not inspect staged paths: {error}"
 
-    for feature_dir in sorted(feature_dirs, key=lambda path: path.as_posix()):
+    for feature_dir in sorted(_own_status_dirs(worktree, feature_dirs, own_dir_names), key=lambda path: path.as_posix()):
         file_path = feature_dir / _STATUS_JSON_FILENAME
         if _status_json_already_classified(file_path, classifications):
             continue
@@ -1152,6 +1180,8 @@ def _finalize_auto_rebase(
     branch: str,
     context: ResidueClassifier,
     tips: _PreMergeTips,
+    *,
+    own_dir_names: frozenset[str] | None = None,
 ) -> AutoRebaseReport:
     """Run post-resolution steps: uv.lock regen, ruff fix, commit, record."""
     if uvlock_seen:
@@ -1174,7 +1204,7 @@ def _finalize_auto_rebase(
             worktree_path,
         )
 
-    halt_reason = _refresh_status_json_for_staged_artifacts(worktree_path, classifications)
+    halt_reason = _refresh_status_json_for_staged_artifacts(worktree_path, classifications, own_dir_names)
     if halt_reason is not None:
         return _abort_with_failure(
             context, worktree_path, lane_id, classifications, halt_reason,
@@ -1231,10 +1261,12 @@ def _conclude_clean_merge(
     lane_id: str,
     branch: str,
     tips: _PreMergeTips,
+    *,
+    own_dir_names: frozenset[str] | None = None,
 ) -> AutoRebaseReport:
-    """Refresh staged status snapshots, commit a clean merge and record it."""
+    """Refresh the own Mission's staged status snapshot, commit a clean merge and record it."""
     clean_classifications: list[ConflictClassification] = []
-    halt_reason = _refresh_status_json_for_staged_artifacts(worktree_path, clean_classifications)
+    halt_reason = _refresh_status_json_for_staged_artifacts(worktree_path, clean_classifications, own_dir_names)
     if halt_reason is not None:
         return _abort_with_failure(context, worktree_path, lane_id, clean_classifications, halt_reason)
 
@@ -1279,7 +1311,8 @@ def attempt_auto_rebase(
     The caller has already determined the lane is stale. This function:
 
     1. Runs ``git merge --no-commit <mission_branch>`` inside ``worktree_path``.
-    2. If clean, refreshes any staged status snapshots and commits the merge.
+    2. If clean, refreshes the own Mission's staged status snapshot and commits the merge
+       (another Mission's status artifacts stay as the merged branch committed them, #7887).
     3. Classifies each conflict region. Any ``Manual`` aborts the merge and
        returns ``succeeded=False``.
     4. Applies ``Auto`` resolutions, regenerates ``uv.lock`` if needed, runs
@@ -1295,6 +1328,7 @@ def attempt_auto_rebase(
     edits (#5965 / #5966); without it nothing but the merge's own paths is treated as residue.
     """
     context = _abort_context(repo_root, mission_slug)
+    own_dir_names = _own_mission_dir_names(repo_root, mission_slug)
     _git_user_env_ready(worktree_path)
 
     halt_reason = _refuse_preexisting_lane_status_deletions(
@@ -1337,7 +1371,7 @@ def attempt_auto_rebase(
         env=pinned_merge_env(),
     )
     if merge_result.returncode == 0:
-        report = _conclude_clean_merge(context, worktree_path, repo_root, lane.lane_id, branch, tips)
+        report = _conclude_clean_merge(context, worktree_path, repo_root, lane.lane_id, branch, tips, own_dir_names=own_dir_names)
         if report.succeeded:
             _record_review_presync(repo_root, worktree_path, branch, tips.before)
         return report
@@ -1386,6 +1420,7 @@ def attempt_auto_rebase(
     report = _finalize_auto_rebase(
         lane.lane_id, worktree_path, repo_root,
         classifications, init_py_touched, uvlock_seen, branch, context, tips,
+        own_dir_names=own_dir_names,
     )
     if report.succeeded:
         _record_review_presync(repo_root, worktree_path, branch, tips.before)
