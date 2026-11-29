@@ -124,7 +124,7 @@ def _str_map_or_empty(value: object) -> dict[str, str]:
     return {}
 
 
-_REF_LIST_FIELDS = ("snapshot_lane_branches", "resume_seeded_refs", "dependency_refs")
+_REF_LIST_FIELDS = ("snapshot_lane_branches", "resume_seeded_refs", "dependency_refs", "pre_landing_foreign_commits")
 
 
 def _str_list_or_empty(value: object) -> list[str]:
@@ -336,6 +336,11 @@ class ConsolidationState:
     # run's post tip only when the base is the tip the record expected. Absent or
     # malformed -> ``{}`` (fail closed: no proof).
     advance_intents: dict[str, list[str]] = field(default_factory=dict)
+    # #7300 containment (#7935): the commits another writer landed on the coordination branch between
+    # ``pre_mutation_coord_sha`` and the landing tip, computed by a first run's gate (only it knows which
+    # pre-landing commits were its own) and persisted with the PASS anchor, so a resume's teardown judges
+    # them too. Absent in older records, or malformed -> ``[]``.
+    pre_landing_foreign_commits: list[str] = field(default_factory=list)
     # #5686 FR-008: ``consolidate --abort --release-branch`` releases. Branch ->
     # live SHA at release time (the release binds to it) and branch -> operator
     # reason. Absent or malformed -> ``{}``.
@@ -481,8 +486,14 @@ class ConsolidationState:
         returns ``True``.
         """
         tip = coord_tip if anchor is not None else None
+        if anchor is None and self.pre_landing_foreign_commits:
+            # #7935: the foreign pre-landing commits are listed with the PASS anchor, so they go with it.
+            self.pre_landing_foreign_commits = []
+            changed = True
+        else:
+            changed = False
         if (self.reconciliation_passed_target_sha, self.coord_tip_after_projection) == (anchor, tip):
-            return False
+            return changed
         self.reconciliation_passed_target_sha = anchor
         self.coord_tip_after_projection = tip
         return True

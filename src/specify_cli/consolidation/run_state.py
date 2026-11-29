@@ -331,6 +331,11 @@ class _MergeRunState:
     # based there and be deleted with the branch, unjudged. ``None`` when this process did not
     # integrate the mission branch (a planning-only run, a mission whose branch is the target).
     coord_landing_tip: str | None = None
+    # ``own_ref_advances`` (#7300 containment, #7935) -- every branch advance ``(branch, old, new)`` this
+    # process made inside the rollback door, as the advance-intent sink saw it (lane consolidations, bake and
+    # retarget commits, coordination-worktree ``safe_commit``s). The gate reads it to tell the run's own
+    # pre-landing commits from another writer's (``pre_landing_window.foreign_pre_landing_commits``).
+    own_ref_advances: list[tuple[str, str, str]] = field(default_factory=list)
     # ``target_expected_old_sha`` (D2/WP02) — the target ref value read at
     # transaction start; the CAS anchor and the excluded-patch-id window base.
     # Under the serialized executor lane each ``advance_branch_ref`` call already
@@ -445,19 +450,23 @@ def unproven_coord_window_base(run: _MergeRunState) -> str | None:
     Everything at or before it is covered by the landing; everything after it -- the merge's own
     done-recording and birth-cutover writes, and any commit another writer made meanwhile -- is
     judged by the late window before the branch is deleted. It is ``run.coord_landing_tip`` when
-    this process integrated the mission branch into the target; otherwise the persisted
+    this FIRST run integrated the mission branch into the target; otherwise the persisted
     pre-mutation coordination tip a ``--resume`` uses, so both run kinds reach the same verdict.
     Never ``run.coord_tip_after_projection``: that is an unchecked live read, and a commit made
     before it would fall outside the window. ``None`` when no coordination tip was recorded.
 
-    Residuals (#7300 review): commits between the claim checkpoint and the landing tip are judged by
-    the integration, not by this window, so content the integration resolves away (a target-wins
-    planning conflict, the two-way ``meta.json`` driver) can still be approved by a first run where an
-    unverified ``--resume`` -- whose window starts at the pre-mutation tip -- refuses it. And only the
-    status event log is judged per window version: the merge's own coordination-worktree commits stage
-    only the status files, so no other path is overwritten from a stale worktree by the merge itself.
+    Commits between the claim checkpoint and the landing tip are carried by the integration, which can
+    resolve some content away (a planning file whose committer-date tiebreak the target wins). They are
+    contained, not judged by this window: the first run's gate lists the ones another writer made
+    (``pre_landing_window.foreign_pre_landing_commits``), and teardown refuses while a Mission-directory
+    change one of them made is not on the target (``phase_teardown._refuse_unlanded_pre_landing_commits``,
+    #7935). Residual: only the status event log is judged per window version; the merge's own
+    coordination-worktree commits stage only the status files, so the merge overwrites no other path.
     """
-    if run.coord_landing_tip:
+    # A ``--resume`` that re-runs the phases also records a landing tip, but it has no record of which
+    # commits before it were an earlier attempt's own and which another writer's (the gate lists foreign
+    # pre-landing commits on a first run only), so its window starts at the pre-mutation tip (#7935 review).
+    if run.coord_landing_tip and not run.is_resume:
         return str(run.coord_landing_tip)
     if run.state.pre_mutation_coord_sha:
         return str(run.state.pre_mutation_coord_sha)

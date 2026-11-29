@@ -328,7 +328,9 @@ def _resolve_pre_mutation_coord_sha(state: ConsolidationState, run: _MergeRunSta
     persisted: str | None = state.pre_mutation_coord_sha
     if persisted:
         return persisted
-    checkpoint = _capture_coord_checkpoint(run)
+    # #7935 review: reuse the claim's own checkpoint read, so no commit can land between two reads and fall
+    # below the base the late window and the pre-landing containment start at.
+    checkpoint = run.coord_checkpoint if run.coord_checkpoint is not None else _capture_coord_checkpoint(run)
     if checkpoint is None:
         return None
     state.pre_mutation_coord_sha = checkpoint.sha

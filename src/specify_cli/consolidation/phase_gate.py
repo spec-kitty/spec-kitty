@@ -40,6 +40,7 @@ from specify_cli.consolidation.reconciliation import (
 from specify_cli.consolidation.state import (
     save_state,
 )
+from specify_cli.consolidation.pre_landing_window import foreign_pre_landing_commits
 from specify_cli.consolidation.run_state import (
     _CONSOLIDATE_ABORT_COMMAND,
     _MergeRunState,
@@ -139,6 +140,23 @@ def _lane_recheck_verdict(run: _MergeRunState, claim: ApprovedWpCommitSet) -> Ve
     return VerifyResult.refused(refusal) if refusal is not None else None
 
 
+def _foreign_pre_landing_commits(run: _MergeRunState) -> list[str]:
+    """#7300 containment (#7935): commits another writer landed on the coordination branch before the landing.
+
+    Only a first run can tell: it holds the in-memory record of its own advances. The window is
+    ``pre_mutation_coord_sha..coord_landing_tip`` on the Mission branch, and only when that branch is the
+    coordination ref (the only shape the late window covers). A git failure propagates into the rollback
+    door, so an unreadable window refuses instead of reading as "nothing foreign".
+    """
+    branch = run.lanes_manifest.mission_branch
+    checkpoint = run.coord_checkpoint
+    base = run.state.pre_mutation_coord_sha
+    if checkpoint is None or checkpoint.ref not in (branch, f"refs/heads/{branch}") or not base or not run.coord_landing_tip:
+        return []
+    advances = [(old, new) for moved, old, new in run.own_ref_advances if moved in (branch, f"refs/heads/{branch}")]
+    return foreign_pre_landing_commits(run.main_repo, base=str(base), landing_tip=run.coord_landing_tip, own_advances=advances)
+
+
 def _record_reconciliation_pass(run: _MergeRunState, verified_sha: str | None) -> None:
     """Persist the CAS anchor proving reconciliation PASSed for ``verified_sha``.
 
@@ -163,6 +181,8 @@ def _record_reconciliation_pass(run: _MergeRunState, verified_sha: str | None) -
         return
     covered_tip = unproven_coord_window_base(run)
     run.state.record_reconciliation_pass(verified_sha, covered_tip)
+    if not run.is_resume:
+        run.state.pre_landing_foreign_commits = _foreign_pre_landing_commits(run)
     save_state(run.state, run.main_repo)
     record_landed_coordination_ref(run, covered_tip)
 

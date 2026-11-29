@@ -265,8 +265,12 @@ def _tips_before_heal(run: _MergeRunState, marker: Mapping[str, Any] | None) -> 
 
 
 def _note_advance_intent(run: _MergeRunState, branch: str, old_sha: str, new_sha: str) -> None:
-    """The door span's advance-intent sink (FR-006): persist before the CAS write; a failure fails the advance closed."""
+    """The door span's advance-intent sink (FR-006): persist before the CAS write; a failure fails the advance closed.
+
+    #7300 (#7935): the advance is also kept in memory as one of this run's own (``run.own_ref_advances``).
+    """
     rollback.note_advance_intent(run.main_repo, run.state, branch, old_sha, new_sha)
+    run.own_ref_advances.append((branch, old_sha, new_sha))
 
 
 def _record_operator_attestations(

@@ -83,6 +83,7 @@ from specify_cli.consolidation.bookkeeping_projection import (
 from specify_cli.consolidation.state import (
     save_state,
 )
+from specify_cli.consolidation.pre_landing_window import unlanded_pre_landing_changes
 from specify_cli.consolidation.workspace import _worktree_removal_delay
 from specify_cli.consolidation.run_state import (
     CoordMovedAfterLanding,
@@ -411,6 +412,7 @@ def _assert_window_landed_in_every_mission_dir(run: _MergeRunState, *, base: str
                 target_feature_dir=run.target_feature_dir,
                 target_ref=target,
                 window_dir=window_dir,
+                versions_since=run.coord_checkpoint.sha if run.coord_checkpoint is not None else None,
             )
     except LateProjectionRefused as exc:
         raise CoordinationTeardownError(_late_projection_refusal(branch, target, exc)) from exc
@@ -1008,6 +1010,50 @@ def _refuse_unlanded_topic_primary(run: _MergeRunState) -> None:
     )
 
 
+def _refuse_unlanded_pre_landing_commits(run: _MergeRunState) -> None:
+    """#7300 containment (#7935): refuse the delete while another writer's pre-landing change is not on the target.
+
+    The late window starts at the landing tip, so a commit another writer made between the claim checkpoint
+    and the landing is carried only by the integration, which can resolve it away (a planning file whose
+    committer-date tiebreak the target wins). The first run's gate listed those commits
+    (``state.pre_landing_foreign_commits``); each Mission-directory path one of them changed must, at the
+    live coordination tip, be on the target's committed copy. Runs after the status fold, so an event the
+    fold lands is not refused. A refusal keeps the branch, worktree and marker (exit 1), like the late
+    window's own refusals, and clears once the change is on the target or reverted on the branch.
+    """
+    commits = list(run.state.pre_landing_foreign_commits)
+    tip = _mission_branch_tip(run)
+    if not commits or tip is None:
+        return
+    branch = run.lanes_manifest.mission_branch
+    target = run.lanes_manifest.target_branch
+    try:
+        unlanded = unlanded_pre_landing_changes(
+            run.main_repo,
+            commits=commits,
+            mission_dirs=[f"{KITTY_SPECS_DIR}/{name}/" for name in _mission_dir_names(run)],
+            target_dir=f"{run.target_feature_dir.relative_to(run.main_repo).as_posix()}/",
+            coord_tip=tip,
+            target_ref=target,
+        )
+    except GitCommandError as exc:
+        raise CoordinationTeardownError(
+            f"the coordination commits made before the landing could not be read ({escape(str(exc))}); "
+            f"branch {branch!r} was NOT deleted and the mission's coordination marker was left intact. "
+            "Re-run `spec-kitty consolidate --resume` once the git error is fixed."
+        ) from exc
+    if not unlanded:
+        return
+    listed = "; ".join(change.describe() for change in unlanded[:20])
+    more = f" (and {len(unlanded) - 20} more)" if len(unlanded) > 20 else ""
+    refused = LateProjectionRefused(
+        f"{len(unlanded)} change(s) another writer committed on the coordination branch before the landing are not on the "
+        f"target, because the landing resolved them away: {listed}{more}",
+        kind=LateProjectionRefusalKind.NON_COORDINATION_RECORD_NOT_LANDED,
+    )
+    raise CoordinationTeardownError(_late_projection_refusal(branch, target, refused))
+
+
 def _teardown_coordination_triple(run: _MergeRunState) -> None:
     """Coord branch + marker-flatten + coord-worktree -- ONE atomic unit.
 
@@ -1035,6 +1081,7 @@ def _teardown_coordination_triple(run: _MergeRunState) -> None:
     _refuse_unlanded_topic_primary(run)
     _land_late_coordination_commits(run)
     _fold_coord_status_before_flatten(run)
+    _refuse_unlanded_pre_landing_commits(run)
     pre_teardown_tip = _mission_branch_tip(run)
     approved_tip = _teardown_coord_worktree(run) or pre_teardown_tip
     refusal = _refused_mission_branch_delete(run, approved_tip)
