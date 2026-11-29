@@ -37,12 +37,15 @@
 #     only; `uv sync` and the long in-process pytest captures run without it
 #     (see the job's comments). A push the token cannot make (HTTP 403) fails
 #     the publish step with a message naming the secret to fix.
-#     The same job also refreshes the architectural battery's per-file table
-#     (`battery_file_durations.architectural`, #6365) after the module capture:
-#     `scripts/ci/recapture_battery_timings.py` downloads the junit report of
-#     the most recent `ci-nightly.yml` `architectural-backstop` runs (read-only
-#     workflow token, `actions: read`) and folds it in through the canonical
-#     producer (`capture_shard_timings.py --suite architectural --from-junit`;
+#     The same job also refreshes the nightly batteries' per-file tables after
+#     the module capture: `battery_file_durations.architectural` (#6365) and
+#     `battery_file_durations.integration_next` (#7913, the weights of the
+#     `integration-next-shard-<N>` partition, which nothing refreshed before).
+#     `scripts/ci/recapture_battery_timings.py` downloads the junit reports of
+#     the most recent `ci-nightly.yml` runs (the `architectural-backstop` artefact,
+#     and the four `integration-next-shard-<N>` artefacts; read-only workflow
+#     token, `actions: read`) and folds each suite in through the canonical
+#     producer (`capture_shard_timings.py --suite <suite> --from-junit`;
 #     charter C-009: never from a local run). The table is replaced only when
 #     the committed one is not a junit capture, its file set changed, or it is
 #     older than 14 days; the refresh rides the same proposal PR.
@@ -168,7 +171,8 @@ jobs:
     # script finishes within 70 + 35 + 5 = 110 min, and 130 min leaves 20 min for
     # checkout, `uv sync`, the pack and service-extras sync (cached on their pins; the
     # extras are ~230 KB, #7654), `detect`, the battery refresh (its own 10-minute step
-    # limit; three ~100 KB downloads and a junit parse in practice), the output upload
+    # limit; per suite up to three runs' report downloads, 15 small artefacts in all, and a
+    # junit parse bounded at 2 min, seconds in practice), the output upload
     # (one ~2 MB file) and `publish`: at most one part can start late and the job cannot
     # time out in the middle of the next one.
     timeout-minutes: 130
