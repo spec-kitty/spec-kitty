@@ -3,7 +3,7 @@ title: Plans
 description: 'Plans landing page: durable domain throughlines plus the distil-then-retire working surface of investigations, research, initiatives, and release-scoped plans.'
 doc_status: active
 kind: Hub
-updated: '2026-09-30T00:00:00Z'
+updated: '2026-11-29T00:00:00Z'
 audience:
 - profile: internal/maintainer
   guidance_text: Written for the Maintainer reader.
@@ -64,6 +64,7 @@ domain throughline it serves.
 
 ### Active cycle (4.x)
 
+- **Direction update (2026-11-29).** The product owner closed the architecture recovery investigation with a final steer: a legacy release of the present compatible configuration (number undecided) and, beside it, development of the successor starting from a new `spec-kitty/wayfinder` architecture repository. The [closure page](../reports/architecture-recovery-assessment/2026-11-28/20-closure.md) holds the decisions and the four open release decisions; the [consolidated writeup](../reports/architecture-recovery-assessment/2026-11-28/21-consolidated-writeup.md) is the digest. Both documents below predate it; the roadmap carries a note to that effect.
 - [4.0.0 Milestone Roadmap](4-0-0-milestone-roadmap.md) — the operator-facing execution
   roadmap for 4.0.0 (rc-stage): the four goal themes (stability, maturity, extensibility,
   Team Kitty enablers), the epic dependency spine, per-theme progress, exit criteria, and

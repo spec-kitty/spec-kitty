@@ -1,0 +1,35 @@
+# Common brief for the closing writeup squad (2026-11-29)
+
+The investigation is closed. The product owner and architect asked for one consolidated Markdown writeup of it, and a debrief, to use "as a baseline for setting up wayfinder" (the repository spec-kitty/wayfinder, the ecosystem-level architectural knowledge repository he will establish). You write one part of that writeup. You add no finding, no recommendation and no plan of your own: you consolidate what the record already holds.
+
+A = /home/user/spec-kitty/docs/reports/architecture-recovery-assessment/2026-11-28/
+W = /home/user/spec-kitty/docs/reports/wayfinder-reconnaissance/2026-11-28/
+
+## What governs
+
+Read first, in full: A/20-closure.md and A/direction/steer-2026-11-29d.md (the final steer, verbatim). Then A/direction/direction-2026-11-29.md and the three earlier steers in A/direction/. Where documents differ, the later prevails: final steer > closure > 19 > 18 > 17 > 15 and earlier. A/18-planning-reset.md section L and A/19-dialectic-record.md section 7 list earlier statements to disregard; do not repeat them.
+
+Binding points of the final steer for your writing:
+- Wayfinder's design baseline is the architect's own system description (from his discussions with Kira), which is NOT in this repository. This writeup is reference evidence for it, never a normative design. Do not write "the architecture is/should be"; write what was decided (and by whom, where recorded), what was found (with source), what stays open.
+- Do not assemble an intended architecture from historical objections, constraints, existing decision records and tracker issues.
+- No usage figures exist; use no proxy metric.
+- No remediation framework, no speculative implementation plan, no new work items.
+
+## Rules
+
+- Mark every statement by kind: decided (product owner; cite the direction or steer and its section), recorded (an authoritative record in a repository; cite it as the source paper cites it), found (by the investigation; cite the file under A or W), open (a question nobody answered). A statement you cannot trace to a file is cut.
+- Carry the evidence grade the source gives (read at the source / checked / relayed / estimate). Neither service was built or run.
+- Plain, exact English; short sentences; each technical term explained once. The domain object is a Mission. Tables where they carry the content.
+- Repository gates: never write the retired words for a Mission (the f-word "feature" is fine in ordinary English only where it does not name a Mission; avoid it), never the phrases the terminology gate forbids; if you must quote one, the coordinator's scrub handles it. No file with a code extension. Relative links only to files that exist.
+- Your part starts with exactly:
+
+---
+doc_status: draft
+updated: '2026-11-29'
+---
+
+- Modify nothing under /home/user except the one file you are told to write. No git command that changes state. Post nothing anywhere. Dispatch no agents.
+
+## Final message
+
+At most 100 words: file written, word count, anything you could not trace or had to leave out. No summary of content.
