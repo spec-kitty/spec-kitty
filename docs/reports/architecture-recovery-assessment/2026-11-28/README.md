@@ -7,7 +7,7 @@ updated: '2026-11-28'
 
 An assessment and design exercise: which mechanisms of Spec Kitty deserve to remain, what a simpler coherent architecture could look like, what obstructs it, and how to get there in steps. It changes no code, test, rule, CI configuration or existing document, and it starts no remediation.
 
-**Status: closed by the product owner's final steer of 2026-11-29. Read [20-closure.md](20-closure.md) first: the final decisions, the four open release decisions, and where everything is. The rest of this folder is reference evidence, not a design baseline.**
+**Status: closed by the product owner's final steer of 2026-11-29. Read [20-closure.md](20-closure.md) first: the final decisions, the four open release decisions, and where everything is. [21-consolidated-writeup.md](21-consolidated-writeup.md) is the one-document digest of the whole investigation (written by a three-part squad under `writeup/`, consolidated, then reviewed independently), and [report/wtf-did-we-learn-about-spec-kitty.md](report/wtf-did-we-learn-about-spec-kitty.md) is the closing debrief; its PDF was handed over and is not committed. The rest of this folder is reference evidence, not a design baseline.**
 
 Earlier status, kept for the record: complete as a draft for the human architect (2026-11-28), in two editions. Nothing is approved and no remediation is started.
 

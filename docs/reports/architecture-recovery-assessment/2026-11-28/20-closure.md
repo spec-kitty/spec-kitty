@@ -71,6 +71,7 @@ All on branch `claude/spec-kitty-arch-reconnaissance-fdeicj` of `spec-kitty/spec
 |---|---|
 | The four governing documents, verbatim | `architecture-recovery-assessment/2026-11-28/direction/direction-2026-11-29.md`, `steer-2026-11-29.md`, `steer-2026-11-29b.md`, `steer-2026-11-29c.md`, `steer-2026-11-29d.md` |
 | This closure | `architecture-recovery-assessment/2026-11-28/20-closure.md` |
+| Consolidated writeup and closing debrief (Markdown; the PDF was handed over and is not committed) | `.../21-consolidated-writeup.md` with its three parts under `.../writeup/`; `.../report/wtf-did-we-learn-about-spec-kitty.md`, `traceability-closing.csv` |
 | Final report (Markdown source; the PDF was handed over and is not committed) | `.../report/wtf-now-for-spec-kitty.md`, `traceability-final.csv` |
 | Dialectic on the three additions | `.../19-dialectic-record.md`, `19-disagreements.csv`, twelve papers under `.../dialectic/` |
 | Planning response and its triage | `.../18-planning-reset.md`, `18-questions-triage.csv`, `18-plan-rows-triage.csv`, `18-authority-conflicts.csv` |

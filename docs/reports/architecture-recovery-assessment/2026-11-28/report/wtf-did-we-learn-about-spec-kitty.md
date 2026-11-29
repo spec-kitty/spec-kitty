@@ -7,8 +7,6 @@ updated: '2026-11-29'
 
 **Bottom line.** The product owner and architect of Spec Kitty closed the architecture investigation on 2026-11-29 with a final steer. Two lines of work now proceed. The first qualifies and publishes a release of the existing system, with no new service integrated, so that the team has a stable tool while it builds the next one. The second develops 4.x and begins by establishing `spec-kitty/wayfinder`, a repository for architectural knowledge that spans the whole ecosystem. The design baseline of Wayfinder is the architect's own system description, which is not in this repository. This investigation is reference evidence beside it, not a design. Four release decisions remain with the product owner. This debrief authorises no work, and the engagement tagged, released and created nothing and wrote to no tracker.
 
-Some terms. A Mission is Spec Kitty's unit of planned work, from agreed intent to an accepted result. A work package is one bounded piece of a Mission. "Core" is the main repository, `spec-kitty`, which holds the command-line tool; `main` is its integration branch. The Charter service owns governance: rules, mission types and lifecycle definitions. The Events service owns the record of what happened. A release candidate is a pre-release that precedes a stable release. The nightly is the full test run that core executes each night. A pin fixes a dependency to one exact version.
-
 | | What | Fact | Source |
 |---|---|---|---|
 | **Decided** | Decisions in the final summary | 16 | `20-closure.md` section 1 |
@@ -28,6 +26,8 @@ Some terms. A Mission is Spec Kitty's unit of planned work, from agreed intent t
 | | Open issues triaged, as proposals only | 1,307 | `16-tracker-triage.md` |
 
 In the Source column, a number such as `17` means the file of that number in the assessment folder, `21` is the consolidated writeup, and `W/` is the first reconnaissance. The appendix lists every location.
+
+Some terms. A Mission is Spec Kitty's unit of planned work, from agreed intent to an accepted result. A work package is one bounded piece of a Mission. "Core" is the main repository, `spec-kitty`, which holds the command-line tool; `main` is its integration branch. The Charter service owns governance: rules, mission types and lifecycle definitions. The Events service owns the record of what happened. A release candidate is a pre-release that precedes a stable release. The nightly is the full test run that core executes each night. A pin fixes a dependency to one exact version.
 
 **What happened.**
 
@@ -221,7 +221,7 @@ The options: fix during the candidate period, or release with two of the four bu
 
 #7881: `accept` deletes the lane branch of a work package cancelled with no work, and `consolidate` then fails. The issue carries the ruling "consolidate is a must; if core needs a hotfix, it is to be done" and has no owner [`18` A.1]. The options: fix it, or withdraw the ruling on the issue.
 
-Separately, the nightly failed six runs in a row, and one test shard times out for a cause nobody established [`18` A.1 and A.3, relayed]. The release workflow enforces a green nightly unless the operator records a waiver. The options: repair, or waive for the candidate.
+Separately, the nightly failed six runs in a row, and one test shard times out for a cause nobody established [six runs: `19` section 1.5, checked; shard timeout: `18` A.1 and A.3, relayed]. The release workflow enforces a green nightly unless the operator records a waiver. The options: repair, or waive for the candidate.
 
 ## C.5 Two checks
 
@@ -320,8 +320,6 @@ Two further lists of corrected statements stand: `18` section L (nine rows) and 
 
 # Open risks
 
-This table restates consequences that the closure records for R2 to R4. It adds none. The owner column gives who decides, as the closure states it.
-
 | Risk | Why it matters | Issue | Owner |
 |---|---|---|---|
 | A commit can be deleted during a first `consolidate` while the command reports success | Work is lost with no error shown | `core:` #7300 | product owner decides (R2) |
@@ -329,6 +327,8 @@ This table restates consequences that the closure records for R2 to R4. It adds 
 | A research Mission and a documentation Mission cannot be accepted | Two of the four built-in Mission types are not completable | `core:` #4221, #4034, #4906 | product owner decides (R3) |
 | `accept` deletes a lane branch and `consolidate` then fails | The issue carries a ruling that it is to be fixed, and has no owner | `core:` #7881 | product owner decides (R4) |
 | The nightly failed six runs in a row; one shard times out for an unknown cause | The release workflow asks for a green nightly or a recorded waiver | none named in the closure | product owner decides (R4) |
+
+This table restates consequences that the closure records for R2 to R4. It adds none. The owner column gives who decides, as the closure states it.
 
 # Appendix: method, sources and caveats
 
@@ -339,8 +339,6 @@ This debrief was written on 2026-11-29 from four files: the consolidated writeup
 Scope: the Spec Kitty ecosystem as the investigation recorded it. As of: 2026-11-29, the date of the final steer and the closure.
 
 ## Where everything is
-
-All files are on branch `claude/spec-kitty-arch-reconnaissance-fdeicj` of `spec-kitty/spec-kitty`, pull request #7906, with the lander (`20-closure.md` section 3). Paths are under `docs/reports/`. The assessment folder is `architecture-recovery-assessment/2026-11-28/`; `W/` is `wayfinder-reconnaissance/2026-11-28/`.
 
 | What | Where, in the assessment folder |
 |---|---|
@@ -358,6 +356,8 @@ All files are on branch `claude/spec-kitty-arch-reconnaissance-fdeicj` of `spec-
 | Rulings and the record of what governs | `00-mandate-and-rulings.md` |
 | Every brief given to a subagent | `dispatch/`, `direction/briefs/` |
 | First reconnaissance | `W/`, starting at its `README.md` |
+
+All files are on branch `claude/spec-kitty-arch-reconnaissance-fdeicj` of `spec-kitty/spec-kitty`, pull request #7906, with the lander (`20-closure.md` section 3). Paths are under `docs/reports/`. The assessment folder is `architecture-recovery-assessment/2026-11-28/`; `W/` is `wayfinder-reconnaissance/2026-11-28/`.
 
 ## Which file answers which question
 
@@ -387,7 +387,7 @@ All files are on branch `claude/spec-kitty-arch-reconnaissance-fdeicj` of `spec-
 | Product Promise | a promise to a user, kept under an identifier; the central store is in `spec-kitty-qa` |
 | Lane | the state of a work package in its lifecycle |
 | Dialectic | a test of a decision by two agents briefed to argue opposite sides |
-| Lander | the party responsible for integrating pending pull requests |
+| Lander | the party the final steer holds responsible for pending pull requests |
 | Human in Charge | the product principle that humans set objectives, governance and delegated authority |
 
 ## Traceability
