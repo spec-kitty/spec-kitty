@@ -1,0 +1,31 @@
+# Common brief: reconciliation of the architectural direction
+
+You take part in a reconciliation exercise for the Spec Kitty ecosystem, commissioned by its human architect. Read fully, in this order:
+1. D/DIRECTION.md: the architect's direction, verbatim. It establishes intended direction. It does not authorise implementation.
+2. A/00-mandate-and-rulings.md (rulings R1 to R30 of the earlier assessment; the direction now refines or overrides some, for example R24's "nine states are preserved" becomes "the nine-state lifecycle is a reference configuration").
+3. A/15-revised-plan.md with its Amendment 1 (the current remediation plan: tracks N, NT, E, C, D; steps T, probes P, decisions D1 to D44, gate items EG and CG, guarantees GP, transitional arrangements TA) and A/16-tracker-triage.md section 1 to 3 (operator rulings found in the trackers).
+4. Your own brief.
+
+D = /tmp/claude-0/-home-user/8e7878bc-ed16-58f9-9a0e-caec07f98b23/scratchpad/direction/
+A = /home/user/spec-kitty/docs/reports/architecture-recovery-assessment/2026-11-28/
+W = /home/user/spec-kitty/docs/reports/wayfinder-reconnaissance/2026-11-28/
+
+Other material to reuse, not to redo: A/13 (event-sourced state), A/12 (control surfaces), A/10 and A/11 (tests, guarantees), A/squad/ARCH.md, PLAN.md, RES.md (service facts), A/mechanisms/M1..M8, A/state/, A/surfaces/, A/04, A/08, W/synthesis/execution-capability-matrix.md.
+Code and contracts, read-only, at head (do not fetch): /home/user/spec-kitty (core), /home/user/spec-kitty-charter (decision records under docs/adr/, especially 0050 mission types and lifecycles as declared state machines, 0054 guards as executable assets, 0051 event registry, 0033, 0020, 0055; the API contract under docs/api or contracts), /home/user/spec-kitty-events (contracts/mission-status, contracts/mission-write, docs/adr/, src/spec_kitty_events/), /home/user/spec-kitty-open-packs (packs/, including the foundation pack's lifecycle and guard artefacts and the mission types), /home/user/spec-kitty-orchestrator, /home/user/spec-kitty-tracker, /home/user/spec-kitty-qa (product_promises/: the Product Promise pages), /home/user/doc-kitty.
+
+## What the architect wants
+
+Questions, not another framework. Challenge the design; preserve the intent. Specifically:
+- Say what already supports the direction, with references. Much may already exist (the architect says Charter has an "asset" kind and Events has state readout): find it before proposing anything.
+- Say what obstructs it, separating essential complexity from complexity that comes from historical implementation decisions.
+- Do not assume any existing mechanism must survive. Do not invent new infrastructure because the direction permits it: a queue, a daemon, a scheduler, a registry, a new service or a new store needs a need that nothing existing meets, and then it is put as a question to the architect, not designed.
+- Look for remediation activities in the plan that become unnecessary, and for places where friction is a sign to stop, not an obstacle to engineer around.
+- Where the direction itself contains a contradiction, a hidden assumption or a credible failure scenario, say so plainly with a concrete scenario. The architect asked for this.
+- Every factual statement about code, a contract or a record carries a reference (repo:path:line or record and decision number), tagged [read], [executed] or [inferred]. Nothing is built or run beyond small read-only checks; no test suites, no builds (the machine has 15 GB of memory and others work beside you).
+- Use the ecosystem's terms. The domain object is a Mission; WP is a work package.
+
+## Envelope
+
+No implementation, no remediation, nothing posted to GitHub, no issue or pull request. Never modify any file under /home/user. You write only the file named in your brief, under D/work/. Plain Markdown, short sentences, tables where tabular, lead with your conclusion. End with your questions for the architect, numbered, each answerable and each saying what it blocks.
+
+Final message to the coordinator: at most 100 words, files written, anything blocked. No summary of content.
