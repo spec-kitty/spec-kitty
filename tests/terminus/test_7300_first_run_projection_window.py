@@ -218,3 +218,69 @@ def test_7300_a_status_event_committed_in_the_coordination_worktree_still_lands_
     assert (mission.repo / _INJECTED_SHA_FILE).exists(), f"fixture invalid: the injection seam never ran\n{output}"
     assert result.returncode == 0, f"#7300: a status event the union lands must not be refused\n{output}"
     assert _target_holds(mission, rel, json.loads(event)["event_id"]), f"the event must be on the target\n{output}"
+
+
+_INTERRUPT_DRIVER = """
+import os
+import sys
+
+import specify_cli.consolidation.phase_teardown as phase_teardown
+
+real_land = phase_teardown._land_late_coordination_commits
+
+
+def land_or_die(run):
+    if os.environ.get("INTERRUPT_AT_TEARDOWN"):
+        raise KeyboardInterrupt  # an interrupt after the reconciliation PASS was persisted, before teardown
+    return real_land(run)
+
+
+phase_teardown._land_late_coordination_commits = land_or_die
+
+from specify_cli import main
+
+argv = ["spec-kitty", "consolidate"]
+if os.environ.get("RESUME"):
+    argv.append("--resume")
+sys.argv = [*argv, "--mission", os.environ["MISSION_SLUG"], "--yes"]
+main()
+"""
+
+
+def _run_interruptible(mission: CoordMission, *, interrupt: bool, resume: bool) -> subprocess.CompletedProcess[str]:
+    env = cli_env(mission.home)
+    env["MISSION_SLUG"] = mission.slug
+    if interrupt:
+        env["INTERRUPT_AT_TEARDOWN"] = "1"
+    if resume:
+        env["RESUME"] = "1"
+    return subprocess.run([sys.executable, "-c", _INTERRUPT_DRIVER], cwd=str(mission.repo), env=env, capture_output=True, text=True, check=False, timeout=240)
+
+
+def test_7300_resume_after_a_teardown_interrupted_past_the_pass_is_a_clean_exit_0(tmp_path: Path) -> None:
+    """m3: the PASS now persists the landing tip; a resume re-walks the merge's own writes and must not refuse them."""
+    mission = build_coord_mission(tmp_path, wps=("WP01",), mid8="01M7300C")
+    coord_ref = f"refs/heads/{mission.coord_branch}"
+
+    first = _run_interruptible(mission, interrupt=True, resume=False)
+    first_out = f"exit {first.returncode}\nstdout:\n{first.stdout}\nstderr:\n{first.stderr}"
+    assert first.returncode == 130 and "Reconciliation verified" in first.stdout, f"fixture invalid: the run did not reach teardown\n{first_out}"
+    tip_before_resume = subprocess.run(["git", "-C", str(mission.repo), "rev-parse", coord_ref], capture_output=True, text=True, check=True).stdout.strip()
+
+    resumed = _run_interruptible(mission, interrupt=False, resume=True)
+
+    output = f"exit {resumed.returncode}\nstdout:\n{resumed.stdout}\nstderr:\n{resumed.stderr}"
+    assert resumed.returncode == 0, f"#7300: a clean resume after an interrupted teardown must exit 0\n{output}"
+    # Nothing the coordination branch held is lost: every commit on it is on the target.
+    on_target = (
+        subprocess.run(
+            ["git", "-C", str(mission.repo), "merge-base", "--is-ancestor", tip_before_resume, mission.target_branch], capture_output=True, check=False
+        ).returncode
+        == 0
+    )
+    landed_events = subprocess.run(
+        ["git", "-C", str(mission.repo), "show", f"{tip_before_resume}:kitty-specs/{mission.slug}/status.events.jsonl"], capture_output=True, text=True, check=True
+    ).stdout
+    for line in landed_events.splitlines():
+        if line.strip():
+            assert _target_holds(mission, f"kitty-specs/{mission.slug}/status.events.jsonl", json.loads(line)["event_id"]) or on_target, output

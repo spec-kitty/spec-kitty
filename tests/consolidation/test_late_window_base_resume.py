@@ -477,3 +477,14 @@ def test_clearing_the_pass_anchor_drops_the_foreign_pre_landing_list() -> None:
     assert state.pre_landing_foreign_commits == ["c" * 40], "restoring the same pair keeps the list"
     assert state.clear_reconciliation_pass() is True
     assert state.pre_landing_foreign_commits == []
+
+
+# -- planning-only coordination Mission (#7300 review, m2) ----------------------------------------------
+
+
+def test_planning_only_first_run_starts_at_the_pre_mutation_tip(repo: _Repo) -> None:
+    """m2: a planning-only coordination Mission never integrates (no landing tip); the window is the resume's."""
+    run = _run(repo, is_resume=False, state=_state(repo, anchor=None, coord_tip=None), in_memory_tip=repo.late)
+    run.planning_artifact_only = True
+
+    assert phase_teardown._late_window_base(run) == repo.pre_mutation
