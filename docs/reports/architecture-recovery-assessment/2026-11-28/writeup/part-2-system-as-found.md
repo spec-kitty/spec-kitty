@@ -41,7 +41,7 @@ Full material: [W README](../../../wayfinder-reconnaissance/2026-11-28/README.md
 | Of 24 domain rules traced, each is held in 2 to about 40 places; seven are held in more than one repository or language. Three rules were found with one owner that every caller asks | F, relayed and read | `A/01` section 3 |
 | The command layer `src/specify_cli/cli` is 107,407 lines, 20% of core. About a sixth is command wiring | F, checked | `A/01` section 4 |
 | Lifecycle state sits in 17 stores; core's own registry lists 62 state surfaces | F, relayed | `A/01` section 3 |
-| Three documented journeys have no carrier: read-only progress for an outsider, tracker issues into work, publishing a landed Mission | F, relayed | `A/01` section 2 |
+| Three documented journeys have no carrier, among them read-only progress for an outsider | F, relayed | `A/01` section 2 |
 | Human in Charge is carried by mechanism at three points: protected-branch refusals, the independence comparison, operator attestations. The actor is a string the caller asserts | F, relayed | `A/02` section 2, M6 |
 
 Full material: [A/01](../01-capability-and-responsibility-map.md) and its CSV; `A/needs/needs-and-journeys.md`, `A/needs/capabilities.csv`.
@@ -57,7 +57,7 @@ Essential complexity is what the need requires; accidental complexity is what th
 | Each of the eight mechanisms assessed runs three to six generations of its own solution at once | F, relayed | `A/02` section 3 |
 | Seven root causes are named. The first, named independently by four assessors: status and planning artefacts are tracked files on branches that also carry code | F, relayed | `A/02` section 4 |
 | Of 36 proposed removals, the counter-review found 7 where a recorded failure would return | F, relayed | `A/02` section 5; `A/challenge/steelman.md` |
-| Defects present today: a research Mission cannot pass `gathering`; the governance text an agent receives depends on per-checkout state; the programmatic landing door has no claim, gate or rollback | F, relayed, checked, read | `A/02` conclusion 4 |
+| Defects present today: a research Mission cannot pass `gathering`; the programmatic landing door has no claim, gate or rollback | F, relayed and read | `A/02` conclusion 4 |
 
 Correction applied: `A/02` reads the work-package lifecycle as needing about six states. That reading was withdrawn (`A/14` section 1, point 6). The nine-state lifecycle is a reference configuration (D: steer of 2026-11-29, section 5).
 
@@ -97,8 +97,8 @@ Tests are evidence of past intent and behaviour, not requirements on the success
 | 4,369 test files, 51,300 to 51,700 test functions. 27% reference a private symbol; 5% enter through the CLI alone | F, relayed (a count by syntax tree) | `A/10` sections 1, 2 |
 | About 850 test files write the on-disk layout by hand | F, relayed | `A/10` section 6 |
 | 85 of 345 gate files would die or fail with no invariant violated. 270 were classed by name; none was run | F, estimate | `A/10` sections 2, 5 |
-| In disposable clones, removing two topology names failed 49 tests, 31 on the name alone. Silencing the approval bound failed 8 of 16 boundary tests | F, relayed | `A/10` section 8 |
-| The rules given to agents price removal above addition: tests per helper, a 90% diff-coverage gate, deletion only for provably superseded tests | F, read | `A/10` section 10 |
+| In disposable clones, removing two topology names failed 49 tests, 31 on the name alone | F, relayed | `A/10` section 8 |
+| The rules given to agents price removal above addition | F, read | `A/10` section 10 |
 
 ### 5.3 Control surfaces
 
@@ -137,8 +137,7 @@ The Charter and Events repositories are the primary authorities for their concer
 
 | Finding | Kind, grade | Source |
 |---|---|---|
-| Charter has a `lifecycle` kind, a `guard` kind and an `executable` block on assets. The foundation pack ships the nine-state lifecycle and five guards as data. Core reads none of it | F, checked | `A/17` sections 0, 1 |
-| No component runs an asset. All five shipped guards are built-in | F, read and checked | `A/17` section 0 |
+| Charter has a `lifecycle` kind, a `guard` kind and an `executable` block on assets. The foundation pack ships the nine-state lifecycle and five guards as data. Core reads none of it, and no component runs an asset | F, checked | `A/17` sections 0, 1 |
 | 78 of 81 operations are `ready` in Charter's switch-gate register. Core has no charter pin, client or proxy; its launch policy is off | F, checked | `A/direction/reset/CHA.md` sections 0, 2 |
 | "The first route switched to the service needs 1.0.0" | R, read | `CH:` ADR-0022 D6, in `CHA.md` section 0 |
 | Two Charter holds (`CH:` #128, #549) are open. Their named conditions are closed; no lift is recorded | F, read | `A/18` section 0 |
@@ -147,13 +146,13 @@ The Charter and Events repositories are the primary authorities for their concer
 | The nine state names are fixed in Events in nine places and in 71 core source files. Several rules hang on a name, such as dependency readiness at `approved` | F, relayed and checked | `A/17` section 0, section 2 |
 | Which component judges a transition | O | `A/18` D.4; `EVN.md` section 0 |
 
-Full material: [A/17](../17-direction-reconciliation.md) sections 1, 2, 4; [A/18](../18-planning-reset.md) sections B, D, F with `18-authority-conflicts.csv`; `A/direction/work/` (ENG, EVT, WSP, PRM, CHL); `A/direction/reset/` (CHA, EVN, AUT, CYC).
+Full material: [A/17](../17-direction-reconciliation.md) sections 1, 2, 4; [A/18](../18-planning-reset.md) sections B, D, F; `A/direction/work/`; `A/direction/reset/`.
 
 ## 8. What the system is expected to guarantee
 
 ### 8.1 The guarantee catalogue
 
-`A/11` section 2 states 41 guarantees, GP-01 to GP-41, each as one sentence a test can assert without naming a present mechanism. 
+`A/11` section 2 states 41 guarantees, GP-01 to GP-41, each as one sentence a test can assert without naming a present mechanism.
 
 | Finding | Kind, grade | Source |
 |---|---|---|
@@ -191,8 +190,7 @@ Full material: [A/11](../11-test-suite-recovery-strategy.md) section 2; `A/direc
 |---|---|---|
 | 18 workstreams produced 414 finding records (393 observations, 21 interpretations) and 24 mutation patches | F | `W/05-status.md` |
 | The review sampled 162 findings: 141 reproduced, 15 with a difference, 5 wider than their evidence, 1 mislabelled, 0 not reproduced | F, checked | `W/05-status.md` |
-| The outside observer's prediction control was abandoned because of disclosure. No predictions were recorded | F | `W/05-status.md` |
-| The process evaluation lists 20 deviations | F | `W/evaluation/process-evaluation.md` |
+| The outside observer's prediction control was abandoned because of disclosure; the process evaluation lists 20 deviations | F | `W/05-status.md` |
 | A research Mission stalls at a guard with no documented producer; a reviewer replayed it (PX-01) | F, checked | `W/evaluation/verdict-ledger.csv` |
 
 The hypotheses and their outcome (`W/evaluation/verdict-ledger.csv`; F). Every verdict stands "with reservations" in the evaluation unless noted.
@@ -210,13 +208,13 @@ The hypotheses and their outcome (`W/evaluation/verdict-ledger.csv`; F). Every v
 
 For H08 the evaluation says the synthesis verdict does not stand as derived. Where the verdicts differ, the decision was left to the architect and is not recorded as taken (O; `W/05-status.md`). The rulings that would move a verdict are in `W/synthesis/open-human-decisions.md`, section A.
 
-Full material: `W/findings/` and `W/evidence/` per workstream; `W/synthesis/` (hypothesis assessment, dependency models, independence matrix, deviation catalogue, knowledge model); `W/review/`; `W/dialectic/` (23 points: 8 conceded, 9 narrowed, 6 open); `W/report/wtf-is-up-with-the-spec-kitty-architecture.md`.
+Full material: `W/findings/` and `W/evidence/` per workstream; `W/synthesis/`; `W/review/`; `W/evaluation/`; `W/dialectic/`; `W/report/wtf-is-up-with-the-spec-kitty-architecture.md`.
 
 ## 10. Known limits
 
 - Neither service was built or run. The Java repositories were read by listing, schema and record, not class by class.
-- Evidence is representative. Counts are pointers for where to look, not measurements of excess. Sizes of deletions are estimates.
-- Samples are small: 30 to 56 tests per assessor. No gate and no whole test directory was run.
+- Evidence is representative. Counts are pointers, not measurements of excess; sizes of deletions are estimates.
+- Test samples are 30 to 56 per assessor. No gate and no whole test directory was run.
 - Tracker rulings are relayed unless a row says read. `A/18` section L and `A/19` section 7 list the earlier statements to disregard.
 - No usage figures exist, and none is used here (D: final steer, section 5).
 - Each paper states its own limits; the index of all artefacts is [A/20](../20-closure.md), section 3.

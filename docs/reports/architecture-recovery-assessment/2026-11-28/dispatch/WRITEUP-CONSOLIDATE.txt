@@ -1,0 +1,17 @@
+# Brief: consolidate the three parts into one writeup
+
+Read A/dispatch/WRITEUP-COMMON.txt first; all of it binds you. Profile: synthesizer-sam (`spec-kitty agent profile show synthesizer-sam` in /home/user/spec-kitty).
+
+Inputs: A/writeup/part-1-direction-and-boundaries.md, part-2-system-as-found.md, part-3-tracks-and-decisions.md, and A/20-closure.md.
+
+Write A/21-consolidated-writeup.md (replace the placeholder that is there), one self-contained document the product owner hands to whoever sets up spec-kitty/wayfinder. Structure:
+0. What this document is and is not (reference evidence; the design baseline is the architect's own system description; how statements are marked; where documents differ, which prevails). One short page.
+1. What was decided (from part 1 and the closure), along Wayfinder's seven headings, with the authority table.
+2. The system as found (part 2).
+3. The two tracks and the four open release decisions (part 3), R1 to R4 exactly as in 20-closure.md.
+4. Open questions for Wayfinder's inception (one table; merge duplicates across parts).
+5. How far to trust it, and where everything is (limits; statements to disregard; index of the durable artefacts with relative links from A/).
+
+Your work is consolidation: remove repetition between parts, make terms and markings uniform, resolve contradictions between parts by checking the cited source (state in your final message each one you resolved and how), keep every citation. Add no content the parts and the closure do not hold. Where a part says something could not be traced, keep that statement. Target 6,000 to 7,500 words. Leave the three part files untouched. Relative links must resolve from A/. Run `python3 /tmp/claude-0/-home-user/8e7878bc-ed16-58f9-9a0e-caec07f98b23/scratchpad/tools/scrub2.py` on your file when done.
+
+Final message, at most 120 words: word count, contradictions resolved, anything dropped.
