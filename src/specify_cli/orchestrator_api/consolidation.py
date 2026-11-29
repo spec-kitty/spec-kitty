@@ -411,6 +411,14 @@ def _lane_tips(main_repo_root: Path, lanes_manifest: LanesManifest) -> dict[str,
     return tips
 
 
+def _consolidated_lane_tips(lanes_manifest: LanesManifest, lane_tips: dict[str, str], excluded_canceled_wp_ids: frozenset[str]) -> dict[str, str]:
+    """*lane_tips* less the fully-canceled lanes the merge loop skips (#5814): only a lane that lands is judged (#7930)."""
+    from specify_cli.lanes.compute import lane_created_branch, lane_fully_canceled
+
+    skipped = {lane_created_branch(lanes_manifest, lane.lane_id) for lane in lanes_manifest.lanes if lane_fully_canceled(lane, excluded_canceled_wp_ids)}
+    return {branch: tip for branch, tip in lane_tips.items() if branch not in skipped}
+
+
 def _lane_and_mission_tips(main_repo_root: Path, lanes_manifest: LanesManifest, lane_id: str) -> tuple[str, str | None, str | None]:
     """``(lane branch, its tip, the mission branch tip)`` read just before the lane is consolidated (#6736)."""
     from specify_cli.consolidation.lane_cleanup import branch_tip
@@ -625,6 +633,48 @@ def _refuse_post_approval_lane_content(main_repo_root: Path, mission_dir: Path, 
         )
 
 
+#: #7930: the containment code of ``consolidate-mission`` (contract 1.33.0), the code the
+#: ``spec-kitty consolidate`` gate FAILs with for the same change.
+OTHER_MISSION_STATUS_CHANGED = "OTHER_MISSION_STATUS_CHANGED"
+
+
+def _refuse_other_mission_status_changes(
+    main_repo_root: Path,
+    mission_dir: Path,
+    mission_slug: str,
+    lanes_manifest: LanesManifest,
+    *,
+    lane_tips: dict[str, str],
+) -> None:
+    """#7930: refuse, before the first lane is consolidated, a landing that changes another Mission's status files.
+
+    This path lands with no reconciliation gate behind it (and no rollback), so it cannot rely
+    on the ``OTHER_MISSION_STATUS_CHANGED`` gate verdict of ``spec-kitty consolidate``. The
+    Mission branch and every validated lane tip are judged by their own changes since they
+    forked from the target (operator ruling 2026-11-29: containment by refusal). A ref that
+    cannot be read refuses as well.
+    """
+    from specify_cli.consolidation.git_probes import GitProbeError, resolve_commit
+    from specify_cli.consolidation.reconciliation import _planning_prefix
+    from specify_cli.consolidation.reconciliation_other_mission import other_mission_status_changes_on_refs
+
+    mission_tip = _branch_tip_sha(main_repo_root, lanes_manifest.mission_branch)
+    refs = [*([mission_tip] if mission_tip else []), *lane_tips.values()]
+    try:
+        target_tip = resolve_commit(main_repo_root, lanes_manifest.target_branch)
+        paths = other_mission_status_changes_on_refs(main_repo_root, mission_slug, _planning_prefix(main_repo_root, mission_dir), target_tip, refs)
+    except GitProbeError as exc:
+        raise RuntimeError(f"The landing could not be checked for another Mission's status files ({exc}); no lane was merged.") from exc
+    if paths:
+        listed = ", ".join(f"'{path}'" for path in paths)
+        raise CodedPreflightRefused(
+            f"{OTHER_MISSION_STATUS_CHANGED}: this landing changes another Mission's status record ({listed}); "
+            "a landing writes only its own Mission's status. Restore each file on the mission branch or lane from the target branch "
+            "(git checkout <target> -- <path>), commit, and re-run; no lane was merged.",
+            error_code=OTHER_MISSION_STATUS_CHANGED,
+        )
+
+
 def _no_implementation_attestation_note(refusal: str, command: str) -> str:
     """*refusal*, plus a note that this *command* cannot record the no-implementation attestation it names (#6715)."""
     from specify_cli.consolidation.wp_evidence import ATTEST_NO_IMPLEMENTATION_FLAG
@@ -718,6 +768,8 @@ def _execute_lane_merge(
         # S8 (#7283, FR-076): a single_branch Mission that lands a minted Mission branch is bounded by its
         # approval windows; the same claim check refuses here with the reused codes, before the closeout runs.
         _refuse_post_approval_lane_content(main_repo_root, mission_dir, mission_slug, lanes_manifest)
+        # #7930: the planning-only path lands the Mission branch with no gate either; it has no code lane.
+        _refuse_other_mission_status_changes(main_repo_root, mission_dir, mission_slug, lanes_manifest, lane_tips={})
         _execute_planning_only_merge(
             main_repo_root,
             mission_slug,
@@ -762,6 +814,14 @@ def _execute_lane_merge(
     _refuse_post_approval_lane_content(main_repo_root, mission_dir, mission_slug, lanes_manifest)
     # S5: the lane tips the checks above validated; cleanup judges each lane branch against them.
     lane_tips = _lane_tips(main_repo_root, lanes_manifest)
+    # #7930: no gate stands behind this path, so another Mission's status files refuse here.
+    _refuse_other_mission_status_changes(
+        main_repo_root,
+        mission_dir,
+        mission_slug,
+        lanes_manifest,
+        lane_tips=_consolidated_lane_tips(lanes_manifest, lane_tips, excluded_canceled_wp_ids),
+    )
 
     # #4796: hoist the shared refuse-before-destroy preflight to PRE-mutation, at
     # parity with the CLI path (``executor.py`` runs

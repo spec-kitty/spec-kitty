@@ -255,7 +255,7 @@ from kernel.clock import now_utc_iso
 # stamp of a planning-lane WP is ``direct_repo`` on every topology. Additive optional keys plus a
 # changed ``error_code`` on previously-leaking refusals, so a minor bump; no key is removed or
 # renamed.
-CONTRACT_VERSION = "1.32.0"
+CONTRACT_VERSION = "1.33.0"
 MIN_PROVIDER_VERSION = "0.1.0"
 
 # Banned flags: enforced by parse_and_validate_policy() below (a policy whose

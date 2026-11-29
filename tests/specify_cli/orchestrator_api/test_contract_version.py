@@ -3,7 +3,9 @@
 
 (Superseded repeatedly since. The pin's current value is whatever ``envelope.CONTRACT_VERSION``
 is — this module is the only place allowed to spell it, so read the assertion, not this paragraph.
-It reads ``1.32.0`` after a planning-lane workspace refusal stopped leaking unregistered codes
+It reads ``1.33.0`` after ``consolidate-mission`` gained the #7930 other-Mission status refusal
+(``OTHER_MISSION_STATUS_CHANGED`` in ``data.preflight_error_code``);
+it read ``1.32.0`` after a planning-lane workspace refusal stopped leaking unregistered codes
 (``data.workspace_error_code`` / ``data.error_type``, #7860);
 it read ``1.31.0`` after ``consolidate-mission`` gained the FR-004 resolution-merge refusal
 (``RESOLUTION_MERGE_UNREVIEWED`` in ``data.preflight_error_code``, #5604);
@@ -99,8 +101,8 @@ def test_contract_version_response_reports_the_current_contract_version() -> Non
     assert result.exit_code == 0, result.output
     envelope = json.loads(result.output.strip().split("\n")[0])
     assert envelope["success"] is True
-    assert envelope["data"]["api_version"] == "1.32.0"
-    assert envelope["contract_version"] == "1.32.0"
+    assert envelope["data"]["api_version"] == "1.33.0"
+    assert envelope["contract_version"] == "1.33.0"
 
 
 def test_min_provider_version_unchanged() -> None:
