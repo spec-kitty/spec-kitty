@@ -114,9 +114,16 @@ def build_work_package_state(
         "shell_pid": _runtime_metadata_field(snapshot, "shell_pid"),
     }
 
+    operator_provenance = has_operator_provenance(wp_snapshot)
     metadata_issues: list[str] = []
     if strict_metadata:
-        if not metadata["agent"]:
+        # An operator-canceled WP is an acceptable ending; one canceled before any
+        # claim has no implementer to record, and none is fabricated (#7936). The
+        # printed repair below could not run for it either: ``canceled`` has no
+        # allowed target, so ``move-task --to canceled`` is an illegal transition.
+        # A synthetic cancellation keeps the check (it stays a lane blocker).
+        acceptable_cancel = canonical_lane == "canceled" and operator_provenance
+        if not metadata["agent"] and not acceptable_cancel:
             # Reaching here means BOTH the live ``agent`` slot AND the derived
             # ``implementer_of_record`` fallback are empty — i.e. the WP carries
             # no ``planned -> claimed`` event, so it was genuinely never claimed.
@@ -152,7 +159,7 @@ def build_work_package_state(
         metadata=metadata,
         # Read provenance through the single shared accessor (no inlined
         # ``reason_source == "operator"``); ``False`` for every non-canceled WP.
-        has_operator_provenance=has_operator_provenance(wp_snapshot),
+        has_operator_provenance=operator_provenance,
     )
     return state, metadata_issues
 
