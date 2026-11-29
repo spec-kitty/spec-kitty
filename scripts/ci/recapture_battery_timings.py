@@ -97,6 +97,9 @@ MAX_AGE_DAYS = 14
 PRODUCER_TIMEOUT_SECONDS = 2 * 60
 #: The run-id prefix recorded in the provenance, followed by the GitHub Actions run id.
 RUN_ID_PREFIX = "nightly-"
+#: Above this share of a table's files carried forward (no scanned run measured them), the
+#: capture warns: carried weights never expire, so a growing share means the table is going stale.
+CARRY_FORWARD_WARN_FRACTION = 0.25
 
 _GH_TOKEN_ENV_VAR = "GH_TOKEN"  # noqa: S105  # env-var name, not a secret value
 _DURATIONS_KEY = "battery_file_durations"
@@ -187,6 +190,10 @@ def carry_forward(committed: Mapping[str, Any], fresh: Mapping[str, Any], suite:
         return dict(fresh)
     durations = {**fresh_durations, **kept}
     provenance = {**fresh_provenance, "files_measured": len(durations), "carried_forward_files": len(kept), "carried_forward": sorted(kept)}
+    if len(kept) > CARRY_FORWARD_WARN_FRACTION * len(durations):
+        warning = f"{len(kept)} of {len(durations)} files carried forward unmeasured (over {CARRY_FORWARD_WARN_FRACTION:.0%}); their weights are going stale"
+        provenance["carried_forward_warning"] = warning
+        print(f"::warning::battery `{suite}` {warning}", file=sys.stderr)
     return capture_shard_timings.merge_battery_capture(dict(fresh), suite, durations, provenance)
 
 
