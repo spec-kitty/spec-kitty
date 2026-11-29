@@ -60,6 +60,7 @@ order: each module imports only modules listed above it. The order is documented
 * ``reconciliation_authorship``: the authored-content walk and the approved-content presence check.
 * ``reconciliation_bound``: the approval-stamp bound and the write-branch verdict.
 * ``reconciliation_closed_world``: the closed-world collectors and declared dependency refs.
+* ``reconciliation_other_mission``: the other-Mission status check (#7930).
 * ``reconciliation_verifier``: ``MergeOutcomeVerifier`` and the claim-integrity refusal.
 * ``reconciliation_claim``: ``build_approved_wp_set`` and the terminus vocabulary.
 """
@@ -110,6 +111,7 @@ from specify_cli.consolidation.reconciliation_kernel import (
 from specify_cli.consolidation.reconciliation_rendering import (
     APPROVED_CONTENT_MISSING as APPROVED_CONTENT_MISSING,
     CANCELED_REACHABLE_VIA_DEPENDENCY as CANCELED_REACHABLE_VIA_DEPENDENCY,
+    OTHER_MISSION_STATUS_CHANGED as OTHER_MISSION_STATUS_CHANGED,
     _ALSO_HAS as _ALSO_HAS,
     _BOTH_NEEDED as _BOTH_NEEDED,
     _RECOVERY_TAIL as _RECOVERY_TAIL,
@@ -117,6 +119,7 @@ from specify_cli.consolidation.reconciliation_rendering import (
     _describe_approved_content_missing as _describe_approved_content_missing,
     _describe_canceled_content as _describe_canceled_content,
     _describe_canceled_reachable as _describe_canceled_reachable,
+    _describe_other_mission_status as _describe_other_mission_status,
     _join_refusals as _join_refusals,
     _renamed_note as _renamed_note,
 )

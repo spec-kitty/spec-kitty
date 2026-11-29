@@ -46,6 +46,23 @@ APPROVED_CONTENT_MISSING = "APPROVED_CONTENT_MISSING"
 CANCELED_REACHABLE_VIA_DEPENDENCY = "CANCELED_REACHABLE_VIA_DEPENDENCY"
 
 
+#: Error code of the #7930 verdict: the landing changed another Mission's status file
+#: (``status.json`` / ``status.events.jsonl``). A landing writes only its own Mission's
+#: status; another Mission's status bytes are that Mission's archive (#7887). A content
+#: verdict: it FAILs and rolls back, and no attestation lifts it.
+OTHER_MISSION_STATUS_CHANGED = "OTHER_MISSION_STATUS_CHANGED"
+
+
+def _describe_other_mission_status(path: str) -> str:
+    """Render one #7930 clause: the other Mission's status path, then its recovery (one ``;``)."""
+    situation = (
+        f"{OTHER_MISSION_STATUS_CHANGED}: file '{path}' is another Mission's status record and this landing changed it "
+        "— a landing writes only its own Mission's status"
+    )
+    recovery = f"restore '{path}' on the mission branch from the target branch (git checkout <target> -- {path}) and commit, {_RECOVERY_TAIL}"
+    return f"{situation}; {recovery}"
+
+
 def _describe_canceled_content(entry: CanceledPathState) -> str:
     """Render one mixed-lane canceled-content divergence clause (contract C4).
 
@@ -139,6 +156,7 @@ def _attest_tail(wp_id: str) -> str:
 __all__ = [
     "APPROVED_CONTENT_MISSING",
     "CANCELED_REACHABLE_VIA_DEPENDENCY",
+    "OTHER_MISSION_STATUS_CHANGED",
     "_ALSO_HAS",
     "_BOTH_NEEDED",
     "_RECOVERY_TAIL",
@@ -146,6 +164,7 @@ __all__ = [
     "_describe_approved_content_missing",
     "_describe_canceled_content",
     "_describe_canceled_reachable",
+    "_describe_other_mission_status",
     "_join_refusals",
     "_renamed_note",
 ]

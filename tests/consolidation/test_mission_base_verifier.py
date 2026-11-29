@@ -21,7 +21,6 @@ from pathlib import Path
 
 import pytest
 
-from specify_cli.consolidation import reconciliation_verifier
 from specify_cli.consolidation.git_probes import blob_id_at, patch_id_of
 from specify_cli.consolidation.mission_base import MissionBase, MissionBaseProvenance
 from specify_cli.consolidation.reconciliation import (
@@ -301,7 +300,7 @@ def test_vacuous_squash_reads_no_blob_without_pre_mission_blobs(fork: _Fork, mon
     def _forbidden(*_args: object, **_kwargs: object) -> str:
         raise AssertionError("no blob read without pre-Mission blobs (NFR-001)")
 
-    monkeypatch.setattr(reconciliation_verifier, "blob_id_at", _forbidden)
+    setattr_reconciliation_family(monkeypatch, "blob_id_at", _forbidden)
     verifier = MergeOutcomeVerifier(fork.repo)
 
     assert verifier._window_has_non_bookkeeping_change(squashed, _claim(fork), fork.root) is True
