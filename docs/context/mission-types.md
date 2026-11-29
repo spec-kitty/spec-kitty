@@ -3,7 +3,7 @@ title: Mission Types
 description: 'The four Mission types Spec Kitty ships today, their purpose, phases, and how to choose one.'
 doc_status: active
 kind: Explanation
-updated: '2026-11-13T00:00:00Z'
+updated: '2026-11-29T00:00:00Z'
 audience:
 - profile: external/tech-lead-evaluator
   guidance_text: Read this to see which kinds of work Spec Kitty structures as a Mission and what each type produces.
@@ -24,13 +24,21 @@ carries an identical copy under `packs/built-in/missions/<type>/`, beside the
 `software-dev`, `research`, `documentation`, and `plan`. There is no fifth type
 — if you're choosing, pick from this list.
 
+> **Experimental: `research` and `documentation`.** These two Mission types ship and you can
+> create Missions of either type, but they are experimental: a Mission of either type may not
+> reach the end of its workflow. Known gaps: `spec-kitty accept` can refuse a correctly driven
+> Mission of either type ([#4906](https://github.com/spec-kitty/spec-kitty/issues/4906)); a `documentation` Mission in `gap_filling` mode
+> cannot pass its `generate` step without a workaround ([#4034](https://github.com/spec-kitty/spec-kitty/issues/4034)); and the `research` step guards do not
+> match the evidence its templates write ([#4221](https://github.com/spec-kitty/spec-kitty/issues/4221)). No fix to these workflows is
+> planned on the 4.x line. For work that must reach acceptance, use `software-dev`.
+
 ## How to choose
 
 | Your situation | Mission type |
 |---|---|
 | You're building or changing software: a feature, a fix, a refactor, with tests | **software-dev** |
-| You need to systematically investigate a question and produce evidence-backed findings | **research** |
-| You're creating or overhauling user-facing or contributor documentation | **documentation** |
+| You need to systematically investigate a question and produce evidence-backed findings | **research** (experimental) |
+| You're creating or overhauling user-facing or contributor documentation | **documentation** (experimental) |
 | You need a goal-oriented plan/strategy document, not code or docs, with room to iterate | **plan** |
 
 If your task doesn't need a spec, a review gate, or multi-session tracking at
@@ -68,6 +76,8 @@ tests, an implementation plan, and code review matter.
 
 ## research
 
+**Status**: experimental (see the note at the top of this page).
+
 **Purpose**: "Conduct systematic research with structured methodology and
 evidence synthesis." Enforces research integrity and methodological rigor: all
 sources must be documented, findings must trace back to evidence, and at least
@@ -96,6 +106,8 @@ freeform answer.
 ---
 
 ## documentation
+
+**Status**: experimental (see the note at the top of this page).
 
 **Purpose**: "Create and maintain high-quality software documentation
 following Write the Docs and Divio principles." Drives documentation as code,

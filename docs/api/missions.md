@@ -3,7 +3,7 @@ title: Mission Types Reference
 description: Reference for Spec Kitty mission types (software-dev, research, documentation, and plan). Learn how blueprints define phases, step bindings, and custom workflows.
 doc_status: active
 kind: Reference
-updated: '2026-10-13T00:00:00Z'
+updated: '2026-11-29T00:00:00Z'
 related:
 - api/configuration
 ---
@@ -21,11 +21,15 @@ Terminology note:
 
 ## Mission Type Overview
 
+> **Experimental.** The `research` and `documentation` Mission types are experimental: a
+> Mission of either type may not reach the end of its workflow, and no fix is planned on the
+> 4.x line. See [Mission Types](../context/mission-types.md) for the known gaps.
+
 | Mission | Domain | Best For |
 |---------|--------|----------|
 | `software-dev` | Software development | Building features, APIs, UIs |
-| `research` | Research and analysis | Investigations, competitive analysis, technical research |
-| `documentation` | Documentation creation | User guides, API docs, tutorials |
+| `research` (experimental) | Research and analysis | Investigations, competitive analysis, technical research |
+| `documentation` (experimental) | Documentation creation | User guides, API docs, tutorials |
 | `plan` | Goal-oriented planning | Structured planning documents with review/rollback, independent of a code mission |
 
 ---
@@ -70,6 +74,8 @@ Software development: building new features, APIs, user interfaces, and system c
 
 ## research
 
+**Status**: experimental (see [Mission Types](../context/mission-types.md)).
+
 Mission for research and analysis work.
 
 ### Domain
@@ -108,6 +114,8 @@ Research and analysis: investigating technologies, competitive analysis, feasibi
 ---
 
 ## documentation
+
+**Status**: experimental (see [Mission Types](../context/mission-types.md)).
 
 Mission for creating documentation.
 

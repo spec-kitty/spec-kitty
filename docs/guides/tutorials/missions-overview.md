@@ -3,7 +3,7 @@ title: Understanding Spec Kitty Missions
 description: 'Tutorial for Understanding Spec Kitty Missions in Spec Kitty 3.2: Spec Kitty supports four mission types that tailor the workflow and artifacts to your goal.'
 doc_status: active
 kind: Tutorial
-updated: '2026-08-09T00:00:00Z'
+updated: '2026-11-29T00:00:00Z'
 audience:
 - profile: external/project-owner
   guidance_text: Written for the Project Owner reader.
@@ -33,6 +33,10 @@ A mission selects the default templates, prompts, and outputs for your work. You
 
 For the full purpose, phases, and required artifacts of each type, see [Mission Types](../../context/mission-types.md) — this page only covers what you need to pick one and get moving.
 
+> **Experimental.** The `research` and `documentation` Mission types are experimental: a
+> Mission of either type may not reach the end of its workflow, and no fix is planned on the
+> 4.x line. See [Mission Types](../../context/mission-types.md) for the known gaps.
+
 ### Software Dev Kitty
 
 Best for building software features and products.
@@ -43,7 +47,7 @@ Example use cases:
 - UI feature development
 - Performance improvements
 
-### Deep Research Kitty
+### Deep Research Kitty (experimental)
 
 Best for structured research deliverables.
 
@@ -53,7 +57,7 @@ Example use cases:
 - Architecture decision research
 - Technology evaluation
 
-### Documentation Kitty
+### Documentation Kitty (experimental)
 
 Best for creating or updating documentation sets.
 
@@ -74,6 +78,8 @@ Example use cases:
 - Any goal-oriented plan you want gated by explicit review/approval rather than a code-review or publication gate
 
 ## Try It: Create a Research Mission
+
+The research Mission type is experimental (see the note above), so treat this as a look at its first steps: a research Mission may not pass `spec-kitty accept` ([#4906](https://github.com/spec-kitty/spec-kitty/issues/4906)).
 
 Create a project, then start the research mission:
 

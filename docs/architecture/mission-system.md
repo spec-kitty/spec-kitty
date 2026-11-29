@@ -3,7 +3,7 @@ title: The Mission System Explained
 description: "Why mission types exist and how they nest: the Mission Type, Mission, work package, and Workspace hierarchy, the four blueprints, and the two state machines next coordinates."
 doc_status: active
 kind: Explanation
-updated: '2026-10-08T00:00:00Z'
+updated: '2026-11-29T00:00:00Z'
 audience:
 - profile: internal/lead-developer
   guidance_text: Written for the Lead Developer reader.
@@ -189,6 +189,10 @@ Together they determine what `spec-kitty next` returns: "We're in the implement 
 
 ## The Four Built-In Missions
 
+> **Experimental.** The `research` and `documentation` Mission types are experimental: a
+> Mission of either type may not reach the end of its workflow, and no fix is planned on the
+> 4.x line. See [Mission Types](../context/mission-types.md) for the known gaps.
+
 ### software-dev (default)
 
 Full software development lifecycle with work packages and code review.
@@ -213,7 +217,7 @@ discovery --> specify --> plan --> tasks_outline --> tasks_packages --> tasks_fi
 
 **Use when:** Building software missions such as features, fixing bugs, or refactoring code.
 
-### research
+### research (experimental)
 
 Systematic research with evidence-gated transitions.
 
@@ -262,7 +266,7 @@ Produces planning artifacts (architecture documents, roadmaps, design proposals)
 
 **Use when:** Planning architecture, creating roadmaps, designing systems before implementation begins, writing design proposals.
 
-### documentation
+### documentation (experimental)
 
 Documentation creation following the Divio 4-type system (tutorials, how-to guides, reference, explanations).
 
@@ -286,7 +290,7 @@ discover --> audit --> design --> generate --> validate --> publish
 
 ## Mission Comparison
 
-| | software-dev | research | plan | documentation |
+| | software-dev | research (experimental) | plan | documentation (experimental) |
 |---|---|---|---|---|
 | **Domain** | Software | Research | Planning | Documentation |
 | **Steps** | 9 (DAG) | 6 (state machine) | 4 (linear) | 6 (phases) |
