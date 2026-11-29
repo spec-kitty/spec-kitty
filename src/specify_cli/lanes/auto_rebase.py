@@ -683,6 +683,21 @@ def _status_json_already_classified(
     )
 
 
+def _is_own_status_dir(worktree: Path, feature_dir: Path, own_dir_names: frozenset[str] | None) -> bool:
+    """Whether *feature_dir* lies under one of the own Mission's ``kitty-specs/`` directories.
+
+    Matched on the first segment below ``kitty-specs/``, so a nested status directory under the
+    own Mission is still its own. ``None`` (no Mission named) counts every directory as own.
+    """
+    if own_dir_names is None:
+        return True
+    try:
+        parts = feature_dir.relative_to(worktree / KITTY_SPECS_DIR).parts
+    except ValueError:
+        return False
+    return bool(parts) and parts[0] in own_dir_names
+
+
 def _own_status_dirs(worktree: Path, feature_dirs: set[Path], own_dir_names: frozenset[str] | None) -> set[Path]:
     """The staged status directories this auto-rebase may re-materialize (#7887).
 
@@ -694,10 +709,7 @@ def _own_status_dirs(worktree: Path, feature_dirs: set[Path], own_dir_names: fro
     name). With ``None`` (a caller that does not name its Mission) every staged status directory
     is refreshed, as before.
     """
-    if own_dir_names is None:
-        return feature_dirs
-    specs_root = worktree / KITTY_SPECS_DIR
-    return {feature_dir for feature_dir in feature_dirs if feature_dir.parent == specs_root and feature_dir.name in own_dir_names}
+    return {feature_dir for feature_dir in feature_dirs if _is_own_status_dir(worktree, feature_dir, own_dir_names)}
 
 
 def _own_mission_dir_names(repo_root: Path, mission_slug: str | None) -> frozenset[str] | None:
