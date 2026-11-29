@@ -167,7 +167,28 @@ class TestBuildWorkPackageState:
             strict_metadata=True,
         )
 
-        assert [issue for issue in issues if "missing agent" in issue] != []
+        assert (
+            "WP02: missing agent in canonical runtime state (never claimed; run `spec-kitty agent tasks move-task WP02 --to canceled --agent <name>` to repair)"
+            in issues
+        )
+
+    def test_inferred_synthetic_canceled_wp_without_implementer_still_requires_agent(self, tmp_path: Path) -> None:
+        """#7936: a cancellation with no ``reason_source`` and an empty reason is synthetic; the check stays."""
+        wp = _wp(path=tmp_path / "tasks" / "WP02.md", agent=None)
+
+        state, issues = build_work_package_state(
+            wp,
+            "WP02",
+            {"lane": "canceled", "cancellation_reason": ""},
+            wp_path_root=tmp_path,
+            strict_metadata=True,
+        )
+
+        assert state.has_operator_provenance is False
+        assert (
+            "WP02: missing agent in canonical runtime state (never claimed; run `spec-kitty agent tasks move-task WP02 --to canceled --agent <name>` to repair)"
+            in issues
+        )
 
     def test_non_strict_metadata_suppresses_all_issues(self, tmp_path: Path) -> None:
         wp = _wp(path=tmp_path / "tasks" / "WP01.md", agent=None, assignee=None, shell_pid=None)

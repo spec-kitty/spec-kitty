@@ -117,10 +117,10 @@ def build_work_package_state(
     operator_provenance = has_operator_provenance(wp_snapshot)
     metadata_issues: list[str] = []
     if strict_metadata:
-        # An operator-canceled WP is an acceptable ending and is not asked for an
-        # implementer (#7936): one canceled before any claim has none to record,
-        # and none is fabricated. The printed repair below could not run for it
-        # either: ``canceled`` has no allowed target, so ``move-task --to
+        # An operator-canceled WP without an implementer of record is an
+        # acceptable ending and is not asked for one (#7936): it has none to
+        # record, and none is fabricated. The printed repair below could not run
+        # for it either: ``canceled`` has no allowed target, so ``move-task --to
         # canceled`` is an illegal transition. Every other lane, and a synthetic
         # cancellation (which stays a lane blocker), keeps the check.
         acceptable_cancel = canonical_lane == "canceled" and operator_provenance
