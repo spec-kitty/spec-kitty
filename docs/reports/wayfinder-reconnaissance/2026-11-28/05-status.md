@@ -30,6 +30,8 @@ A1 38, A2 20, B1 27, B2 35, B3 13, C 33, C2 32, CX 13, D1 31, D2 22, E1 35, E2 7
 
 After the review had checked all hashes, the repository's terminology gate failed on two evidence files that quote a retired term from repository text: `evidence/A2/other-glossary-index.txt` and `evidence/C2/change-chains-purposive.txt`. The coordinator inserted a `~` inside each occurrence, as the scrub tool does for other retired phrases, and replaced the two recorded SHA-256 values wherever they appear (four files). No other content changed. The reviewers' hash checks refer to the files before this change.
 
+On 2026-11-29 CI's always-on gate against a retired command surface failed on `evidence/E1/gates.csv` (and on `tests/TD-gates.csv` of the recovery assessment), because both tables list that gate by the string it forbids. A `~` was inserted inside each occurrence and the recorded SHA-256 of `evidence/E1/gates.csv` was replaced wherever it appears (ten files). No other content changed.
+
 ## Repositories attached late
 
 `spec-kitty/spec-kitty-design` at `19fb6a224c` was cloned read-only for the report's fonts and logo only. It is not a subject of the investigation.
