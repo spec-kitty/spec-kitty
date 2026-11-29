@@ -7,11 +7,11 @@ updated: '2026-11-29'
 
 ## 0. What this document is and is not
 
-**What it is.** One self-contained account of the investigation that the product owner and architect closed on 2026-11-29. It consolidates three part papers under [writeup/](writeup/) and the closure, [20-closure.md](20-closure.md). It is for whoever sets up `spec-kitty/wayfinder`, the ecosystem-level architectural knowledge repository.
+**What it is.** One self-contained account of the investigation that the product owner and architect closed on 2026-11-29. It consolidates three part papers under `writeup/` and the closure, [20-closure.md](20-closure.md). It is for whoever sets up `spec-kitty/wayfinder`, the ecosystem-level architectural knowledge repository.
 
 **What it is not.** It is not a design, a plan or a list of work. Wayfinder's design baseline is the system description from the architect's own discussions with Kira, which is not in this repository (S4 §4). This document is reference evidence beside that baseline. The intended architecture is not to be assembled from historical objections, constraints, existing decision records and tracker issues (S4 §4). No usage figures exist and no proxy metric is used (S4 §5). Nothing here adds to the record.
 
-**The governing documents**, oldest first, all verbatim under [direction/](direction/):
+**The governing documents**, oldest first, all verbatim under `direction/`:
 
 | Short name | Document |
 |---|---|
@@ -504,13 +504,13 @@ All on branch `claude/spec-kitty-arch-reconnaissance-fdeicj` of `spec-kitty/spec
 | The closure | [20-closure.md](20-closure.md) |
 | The three part papers of this writeup | [part 1](writeup/part-1-direction-and-boundaries.md), [part 2](writeup/part-2-system-as-found.md), [part 3](writeup/part-3-tracks-and-decisions.md) |
 | Final report (Markdown source; the PDF was handed over and is not committed) | [wtf-now-for-spec-kitty.md](report/wtf-now-for-spec-kitty.md), [traceability-final.csv](report/traceability-final.csv) |
-| Dialectic on the three additions | [19-dialectic-record.md](19-dialectic-record.md), [19-disagreements.csv](19-disagreements.csv), twelve papers under [dialectic/](dialectic/) |
+| Dialectic on the three additions | [19-dialectic-record.md](19-dialectic-record.md), [19-disagreements.csv](19-disagreements.csv), twelve papers under `dialectic/` |
 | Planning response and its triage | [18-planning-reset.md](18-planning-reset.md), [18-questions-triage.csv](18-questions-triage.csv), [18-plan-rows-triage.csv](18-plan-rows-triage.csv), [18-authority-conflicts.csv](18-authority-conflicts.csv) |
-| Reconciliation of the direction | [17-direction-reconciliation.md](17-direction-reconciliation.md), [17-questions.csv](17-questions.csv), [17-plan-against-direction.csv](17-plan-against-direction.csv); working papers under [direction/work/](direction/work/) and [direction/reset/](direction/reset/) |
-| Tracker triage (1,307 issues; proposals only) | [16-tracker-triage.md](16-tracker-triage.md), [16-tracker-triage.csv](16-tracker-triage.csv), [16-proposed-additions.csv](16-proposed-additions.csv), slices and per-slice papers under [tracker/](tracker/) |
-| Earlier plan and review squad (superseded as a plan) | [15-revised-plan.md](15-revised-plan.md), [squad/](squad/) |
+| Reconciliation of the direction | [17-direction-reconciliation.md](17-direction-reconciliation.md), [17-questions.csv](17-questions.csv), [17-plan-against-direction.csv](17-plan-against-direction.csv); working papers under `direction/work/` and `direction/reset/` |
+| Tracker triage (1,307 issues; proposals only) | [16-tracker-triage.md](16-tracker-triage.md), [16-tracker-triage.csv](16-tracker-triage.csv), [16-proposed-additions.csv](16-proposed-additions.csv), slices and per-slice papers under `tracker/` |
+| Earlier plan and review squad (superseded as a plan) | [15-revised-plan.md](15-revised-plan.md), `squad/` |
 | Recovery assessment, deliverables 01 to 14 | [01](01-capability-and-responsibility-map.md) to [14-revisions.md](14-revisions.md); working material under `needs/`, `mechanisms/`, `duplication/`, `candidates/`, `challenge/`, `tests/`, `surfaces/`, `state/` |
 | Test suite: obstruction map, guarantee catalogue (41 entries) | [10-test-suite-obstruction-map.md](10-test-suite-obstruction-map.md), [11-test-suite-recovery-strategy.md](11-test-suite-recovery-strategy.md) |
 | Rulings R1 to R30 and the record of what governs | [00-mandate-and-rulings.md](00-mandate-and-rulings.md) |
-| Every brief given to a subagent | [dispatch/](dispatch/), [direction/briefs/](direction/briefs/) |
+| Every brief given to a subagent | `dispatch/`, `direction/briefs/` |
 | First reconnaissance: 414 findings with raw evidence, synthesis, review, evaluation, dialectic, report | [wayfinder-reconnaissance/2026-11-28/](../../wayfinder-reconnaissance/2026-11-28/README.md) |
