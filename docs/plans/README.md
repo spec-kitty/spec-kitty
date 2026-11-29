@@ -64,7 +64,7 @@ domain throughline it serves.
 
 ### Active cycle (4.x)
 
-- **Direction update (2026-11-29).** The product owner closed the architecture recovery investigation with a final steer: a legacy release of the present compatible configuration (number undecided) and, beside it, development of the successor starting from a new `spec-kitty/wayfinder` architecture repository. The [closure page](../reports/architecture-recovery-assessment/2026-11-28/20-closure.md) holds the decisions and the four open release decisions; the [consolidated writeup](../reports/architecture-recovery-assessment/2026-11-28/21-consolidated-writeup.md) is the digest. Both documents below predate it; the roadmap carries a note to that effect.
+- **Direction update (2026-11-29).** The product owner closed the architecture recovery investigation with a final steer: a legacy release of the present compatible configuration (number undecided) and, beside it, development of the successor starting from a new `spec-kitty/wayfinder` architecture repository. The [closure page](https://github.com/spec-kitty/spec-kitty/blob/main/docs/reports/architecture-recovery-assessment/2026-11-28/20-closure.md) holds the decisions and the four open release decisions; the [consolidated writeup](https://github.com/spec-kitty/spec-kitty/blob/main/docs/reports/architecture-recovery-assessment/2026-11-28/21-consolidated-writeup.md) is the digest. Both documents below predate it; the roadmap carries a note to that effect.
 - [4.0.0 Milestone Roadmap](4-0-0-milestone-roadmap.md) — the operator-facing execution
   roadmap for 4.0.0 (rc-stage): the four goal themes (stability, maturity, extensibility,
   Team Kitty enablers), the epic dependency spine, per-theme progress, exit criteria, and
