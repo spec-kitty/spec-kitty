@@ -134,7 +134,7 @@ Component authority stays subject to the product direction. Conflicts go through
 
 ### 1.8 Allocation of expectations to bounded contexts
 
-- Quality attributes and acceptance criteria "can then be distributed to the different repositories, according to their respective responsibilities and bounded contexts" (S2).
+- Quality attributes and acceptance criteria can then be distributed to the different repositories, according to their respective responsibilities and bounded contexts (S2, paraphrased).
 - Expectations may be translated and distributed with source and revision provenance, without direct coupling. Design-time consistency verification is desirable where useful. Components stay independently buildable and operable (S3 item 4; S4 §4).
 - Distribution does not establish authority (S4 §4).
 
@@ -338,7 +338,7 @@ Full material: `11` §2; `direction/work/PRM.md` with `PRM-promises.csv`; `W/syn
 | The review sampled 162 findings: 141 reproduced, 15 with a difference, 5 wider than their evidence, 1 mislabelled, 0 not reproduced | checked | `W/05-status.md` |
 | A research Mission stalls at a guard with no documented producer; a reviewer replayed it (PX-01) | checked | `W/evaluation/verdict-ledger.csv` |
 
-The hypotheses and their outcome (`W/evaluation/verdict-ledger.csv`). Every verdict stands "with reservations" in the evaluation unless noted.
+The hypotheses and their outcome (`W/evaluation/verdict-ledger.csv`). Every verdict stands "with reservations" in the evaluation unless noted. For H04 the evaluation says the synthesis label "partial" does not stand.
 
 | Id | Hypothesis | Synthesis | Review |
 |---|---|---|---|
@@ -397,13 +397,13 @@ Not traced: the record does not describe the manual branch-selection mechanism.
 
 **Found** ([16-tracker-triage.md](16-tracker-triage.md)); proposals only, nothing written to any tracker. 1,307 open issues in five repositories: 802 bodies read, 505 rows resting on title, labels and milestone. Proposed: keep 691, hold 226, link 192, edit 158, merge 32, split 7, close when a step lands 1, close now 0; 42 additions.
 
-The triage was made against the plan of `15`; its track letters are that plan's. The record holds no mapping of its rows onto the two tracks.
+The triage was made against the plan of `15`; its track letters are that plan's. The record holds no mapping of its rows onto the two tracks, and no row is assigned to a track here.
 
 | For | Where |
 |---|---|
-| Legacy: defects that hurt a user today (the issues of R2 to R4 among them; none re-tested, `16` §11); pull requests in flight | `16` §6, §5 (end); `18` A.1, A.2 |
-| 4.x: service gate items against tickets (nine with none); holds, edits, additions, epics | `16` §4, §5, §7 to §9; [16-proposed-additions.csv](16-proposed-additions.csv) |
-| 4.x: operator rulings found in the tracker | `16` §3; corrected readings in `18` §L |
+| Defects that hurt a user today (the issues of R2 to R4 among them; none re-tested, `16` §11); pull requests in flight | `16` §6, §5 (end); `18` A.1, A.2 |
+| Service gate items against tickets (nine with none); holds, edits, additions, epics | `16` §4, §5, §7 to §9; [16-proposed-additions.csv](16-proposed-additions.csv) |
+| Operator rulings found in the tracker | `16` §3; corrected readings in `18` §L |
 | Every issue | [16-tracker-triage.csv](16-tracker-triage.csv); `tracker/` |
 
 ### 3.4 The four open release decisions
@@ -414,14 +414,14 @@ The triage was made against the plan of `15`; its track letters are that plan's.
 
 | Option | What it takes | Consequence |
 |---|---|---|
-| **Candidate `4.0.0rc9`, release `4.0.0`** (recommended as least disruptive) | No code change. `main` already carries `4.0.0rc9`; upgrade steps, the release check and both pack pins already assume the 4.0.0 line [`19` section 1.5, checked]. | The name 4.0.0 goes to the legacy implementation. The successor's pre-releases take a later 4.x number. A `4.1.5` was once published and yanked, so the successor's numbers should start above it or be chosen with it in mind [`19` section 7, relayed]. Users of the eight candidates upgrade normally. |
+| **Candidate `4.0.0rc9`, release `4.0.0`** (recommended as least disruptive) | No code change. `main` already carries `4.0.0rc9`; upgrade steps, the release check and both pack pins already assume the 4.0.0 line [`19` section 1.5, checked]. | The name 4.0.0 goes to the legacy implementation. The successor's pre-releases take a later 4.x number. A `4.1.5` was once published and yanked, so the successor's numbers should start above it or be chosen with it in mind [`19` section 1.5, checked]. Users of the eight candidates upgrade normally. |
 | Candidate and release under 3.x (for example `3.3.0`) | Two code changes in the upgrade engine and the release check; 28 upgrade steps carry a 4.0.0 target and would otherwise not run [`19` section 1.2 and 1.5, checked]. | Keeps 4.0.0 for the successor. Projects already upgraded by a 4.0.0 candidate refuse the lower version; those users stay on the eighth candidate. This is the "remediation to fit a number" the steer advises against. |
 
 **R2. Two known data-loss defects.** `core:` #7300 (a commit on the coordination branch during a first `consolidate` can be deleted while the command reports success) and `core:` #7887 (a squash landing rewrites `status.json` of other landed Missions) [`18` A.2, relayed]. Fix before the non-candidate release, or release with both stated as known limitations. Whether either also occurs in 3.2.7 was not established; if it does, the release is no worse than what consumers have.
 
 **R3. Two supported workflows that cannot finish.** A research Mission cannot pass `gathering` and a documentation Mission cannot pass `generate`; neither can be accepted (`core:` #4221, #4034, #4906) [`18` A.2, relayed]. Fix during the candidate period, or release with two of the four built-in Mission types stated as not completable.
 
-**R4. `core:` #7881 and the red nightly.** #7881 (`accept` deletes the lane branch of a work package cancelled with no work; `consolidate` then fails) carries the ruling "consolidate is a must; if core needs a hotfix, it is to be done" and has no owner [`18` A.1]. Fix it, or withdraw the ruling on the issue. Separately, the nightly failed six runs in a row and one test shard times out for a cause nobody established [`19` section 1.5, checked]; the release workflow enforces a green nightly unless the operator records a waiver. Decide: repair, or waive for the candidate.
+**R4. `core:` #7881 and the red nightly.** #7881 (`accept` deletes the lane branch of a work package cancelled with no work; `consolidate` then fails) carries the ruling "consolidate is a must; if core needs a hotfix, it is to be done" and has no owner [`18` A.1]. Fix it, or withdraw the ruling on the issue. Separately, the nightly failed six runs in a row and one test shard times out for a cause nobody established [six runs: `19` section 1.5, checked; shard timeout: `18` A.1 and A.3, relayed]; the release workflow enforces a green nightly unless the operator records a waiver. Decide: repair, or waive for the candidate.
 
 **Two checks**, not decisions, for whoever qualifies the release (CL §2):
 

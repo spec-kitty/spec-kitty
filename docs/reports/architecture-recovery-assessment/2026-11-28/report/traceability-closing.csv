@@ -1,0 +1,80 @@
+section,statement,kind,source_files
+Executive summary,The investigation was closed on 2026-11-29 by a final steer,decided,direction/steer-2026-11-29d.md section 7; 20-closure.md
+Executive summary,Two tracks proceed: legacy release and 4.x development,decided,direction/steer-2026-11-29d.md section 6
+Executive summary,Wayfinder's design baseline is the architect's system description; the investigation is reference evidence,decided,direction/steer-2026-11-29d.md section 4
+Executive summary,Nothing authorises work; nothing was tagged released or created; nothing written to a tracker,method,20-closure.md; 16-tracker-triage.md
+Executive summary,16 decisions in the final summary,recorded,20-closure.md section 1
+Executive summary,"8 steps in the provisional 4.x sequence, the first Establish Wayfinder",decided,direction/steer-2026-11-29d.md section 6
+Executive summary,No Charter service and no Events service integration in the legacy release,decided,direction/steer-2026-11-29d.md section 2
+Executive summary,Wayfinder will describe 7 subjects,decided,direction/steer-2026-11-29d.md section 4
+Executive summary,No usage figures exist; no proxy metric,decided,direction/steer-2026-11-29d.md section 5
+Executive summary,4 open release decisions and 2 checks,recorded,20-closure.md section 2
+Executive summary,20 open questions for Wayfinder's inception,open,21-consolidated-writeup.md section 4
+Executive summary,0 of 41 inferred guarantees ratified,found,19-dialectic-record.md topic 2 Q11; 11-test-suite-recovery-strategy.md section 2
+Executive summary,414 finding records; 162 sampled; 141 reproduced,found,../../wayfinder-reconnaissance/2026-11-28/05-status.md
+Executive summary,32 capabilities of which 12 rated core,found,01-capability-and-responsibility-map.md conclusion
+Executive summary,74 duplication cases in ten patterns,found,03-duplication-and-competing-mechanisms.md section 1
+Executive summary,58 obstructing arrangements and 19 added,found,05-obstruction-map.md; 14-revisions.md section 4
+Executive summary,2 promise pages in the central store; 87 identifiers outside,found,17-direction-reconciliation.md section 5.1
+Executive summary,"1,307 open issues triaged as proposals only",found,16-tracker-triage.md
+Executive summary,No assessor found a core capability that should not exist,found,02-essential-vs-accidental-complexity.md conclusion 1
+Executive summary,main carries 4.0.0rc9; a 3.x number needs two code changes,recorded,20-closure.md section 2 R1; 19-dialectic-record.md section 1.5
+Executive summary,The nightly failed six runs in a row,found,19-dialectic-record.md section 1.5; 20-closure.md section 2 R4
+A,The later document prevails: final steer then closure then earlier papers,method,21-consolidated-writeup.md section 0; dispatch/WRITEUP-COMMON.txt
+A.1,Four kinds of statement and four grades,method,21-consolidated-writeup.md section 0
+A.2,The steps of each track in the steer's order,decided,direction/steer-2026-11-29d.md section 6
+A.2,The release gives a development instrument and a consumer update; instrument and successor baseline are distinct,decided,direction/steer-2026-11-29d.md section 1
+A.2,Release path: candidate; qualification; stable release by the manual branch-selection mechanism; GitHub and PyPI; pin,decided,direction/steer-2026-11-29d.md section 1
+A.2,The record does not describe the manual branch-selection mechanism,found,21-consolidated-writeup.md section 3.1
+A.2,The number is secondary; least disruptive viable numbering,decided,direction/steer-2026-11-29d.md section 1
+A.3,Incompatibility with the new contracts is no obligation to integrate before release,decided,direction/steer-2026-11-29d.md section 2
+A.3,Open-packs pinned; new contracts not activated; no service integration; Events package dependency is not integration; lander keeps pending PRs,decided,direction/steer-2026-11-29d.md section 2
+A.3,Qualification separates product defects from premature-integration failures; a green nightly alone does not show fitness,decided,direction/steer-2026-11-29d.md section 2
+A.4,First what must be guaranteed then how confidence is established; neither deletion nor preservation of every test,decided,direction/steer-2026-11-29d.md section 3
+A.4,Seven kinds are distinguished,decided,direction/steer-2026-11-29d.md section 3
+A.4,Tests are evidence; may change while the implementation exists; need not retire with mechanisms,decided,direction/steer-2026-11-29d.md section 3
+A.4,Testing doctrine revised early; invariants through Wayfinder before reconstruction; 4.x work,decided,direction/steer-2026-11-29d.md section 3
+A.5,Wayfinder established on Doc Kitty conventions; baseline is the architect's description; reports are not the normative baseline,decided,direction/steer-2026-11-29d.md section 4
+A.5,Component contracts and internal designs stay authoritative in their own repositories,decided,direction/steer-2026-11-29d.md section 4
+A.5,Design-time coordination service; approval gives authority and distribution does not; lifecycle set at inception,decided,direction/steer-2026-11-29d.md section 4
+A.6,Five earlier decisions stand,recorded,20-closure.md section 1; direction/steer-2026-11-29.md
+A.6,Vision and principle; seven logical responsibilities with packaging to be determined,decided,direction/direction-2026-11-29.md sections 1 and 2; 21-consolidated-writeup.md sections 1.2 and 1.3
+A.6,The existing implementation must earn its place,decided,direction/steer-2026-11-29.md section 11
+A.7,Decisions rest on qualitative evidence and the architect's judgement,decided,direction/steer-2026-11-29d.md section 5
+B.1,Finding 1: no core capability should not exist (relayed),found,02-essential-vs-accidental-complexity.md conclusion 1
+B.1,Finding 2: the older mechanism still decides on the common path (relayed),found,03-duplication-and-competing-mechanisms.md conclusion 1
+B.1,Finding 3: status and planning artefacts are tracked files on code branches; under at least nine arrangements (relayed),found,02-essential-vs-accidental-complexity.md section 4; 05-obstruction-map.md conclusion 1
+B.1,Finding 4: the ledger is the authority for work packages and holds nothing read at Mission level (relayed),found,13-event-sourced-mission-state.md conclusion 1
+B.1,Finding 5: Charter declares lifecycle guard and executable as data; core reads none (checked),found,17-direction-reconciliation.md section 0
+B.1,Finding 6: nine state names fixed in Events in nine places and in 71 core files (relayed and checked),found,17-direction-reconciliation.md section 0 item 4
+B.1,Finding 7: core has no application layer (relayed),found,12-control-surface-consolidation.md conclusion 1
+B.1,Finding 8: three doors with different guards; only move-task checks independence (read),found,12-control-surface-consolidation.md section 3.2
+B.1,"Finding 9: charter domain in Python (77,725 lines) and Java with no traffic; services without a caller or client in core (relayed)",found,03-duplication-and-competing-mechanisms.md section 3; 01-capability-and-responsibility-map.md section 5
+B.1,"Finding 10: 4,369 test files; 27% of test functions reference a private symbol; 5% through the CLI alone (relayed)",found,10-test-suite-obstruction-map.md sections 1 and 2
+B.1,Finding 11: 41 guarantees inferred and none ratified; two promise pages; no promise for a Mission (estimate; read),found,11-test-suite-recovery-strategy.md section 2; 19-dialectic-record.md Q11; 17-direction-reconciliation.md section 5.1
+B.1,Finding 12: Human in Charge carried at three points; the actor is an asserted string (relayed),found,02-essential-vs-accidental-complexity.md section 2
+B.3,Each core capability is carried by three to seven mechanisms (relayed),found,01-capability-and-responsibility-map.md conclusion
+B.3,The excess is put at a third to a half of core (estimate),found,02-essential-vs-accidental-complexity.md conclusion 2
+B.3,Lanes rebuilt from the log agree for 816 of 817 Missions (relayed),found,13-event-sourced-mission-state.md section 2
+B.3,Entry points enforce different rule sets; called the most dangerous pattern (read),found,03-duplication-and-competing-mechanisms.md conclusion 3
+B.3,The 41 guarantees and the promise sets are not sorted into the seven kinds,found,21-consolidated-writeup.md section 2.8
+B.3,22 of 41 asserted at a behavioural boundary; six nightly only (estimate),found,11-test-suite-recovery-strategy.md conclusion 2
+B.3,85 of 345 gate files would die or fail with no invariant violated (estimate),found,10-test-suite-obstruction-map.md sections 2 and 5
+B.4,A research Mission cannot pass gathering; the programmatic landing door has no claim gate or rollback,found,02-essential-vs-accidental-complexity.md conclusion 4; ../../wayfinder-reconnaissance/2026-11-28/evaluation/verdict-ledger.csv
+B.5,Hypothesis verdicts of synthesis and review; H05 and H08 overturned,found,../../wayfinder-reconnaissance/2026-11-28/evaluation/verdict-ledger.csv; 21-consolidated-writeup.md section 2.9
+C.1,R1 options and consequences; the first option selected as least disruptive and not yet confirmed,recorded,20-closure.md section 2; dispatch/REPORT-4.txt
+C.2,R2: core #7300 and #7887; fix or state as known limitations,recorded,20-closure.md section 2; 18-planning-reset.md A.2
+C.3,"R3: research and documentation Missions cannot be accepted (core #4221, #4034, #4906)",recorded,20-closure.md section 2; 18-planning-reset.md A.2
+C.4,R4: core #7881 with its ruling and no owner; the red nightly; repair or waive,recorded,20-closure.md section 2; 18-planning-reset.md A.1 and A.3
+C.5,Two checks for whoever qualifies the release,recorded,20-closure.md section 2
+C.6,Facts on version publication release workflow upgrade pack pins and nightly,found,19-dialectic-record.md sections 1.4 and 1.5; 16-tracker-triage.md section 3.1; 21-consolidated-writeup.md section 3.1
+D,Twenty open questions in three groups,open,21-consolidated-writeup.md section 4; 19-dialectic-record.md; 17-questions.csv; 18-questions-triage.csv
+D,22 of 41 questions triaged as belonging to later recovery or replacement,found,18-planning-reset.md section E.1
+E.1,Neither service built or run; nothing run; no gate run; Wayfinder's existence not checked; R2 to R4 issues not re-tested,method,21-consolidated-writeup.md section 5.1; 19-dialectic-record.md sections 3.5 and 9; 16-tracker-triage.md section 11
+E.2,Evidence is representative; counts are pointers; nine of the twelve rows of B.1 are relayed in whole or part,method,21-consolidated-writeup.md section 5.1; report/wtf-did-we-learn-about-spec-kitty.md B.1
+E.3,Lapses and corrections the record states,method,21-consolidated-writeup.md section 5.1
+E.4,Seven statements superseded by the final steer,recorded,20-closure.md section 1
+E.4,Two further lists of corrected statements; 04 never approved; 15 superseded as a plan,method,18-planning-reset.md section L; 19-dialectic-record.md section 7; 21-consolidated-writeup.md sections 2.5 and 5.2
+Open risks,Five consequences restated from R2 to R4,recorded,20-closure.md section 2
+Appendix,Where everything is; branch and pull request #7906,recorded,20-closure.md section 3; 21-consolidated-writeup.md section 5.3
+Appendix,Which file answers which question,method,21-consolidated-writeup.md sections 2.1 to 2.8
