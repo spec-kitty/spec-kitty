@@ -11,8 +11,9 @@ real run lands it.
 
 The contract pinned here, on the #2945 fixture (a mixed lane with a survivor and a
 fully-canceled lane): the forecast passes when the fully-canceled lane's branch is absent,
-both when it never existed and when it existed and was deleted; it still refuses when the
-absent branch belongs to a lane that holds an approved work package.
+both when it never existed and when it existed and was deleted, and it does not judge such a
+lane's own commits, which the real run never lands; it still refuses when the absent branch
+belongs to a lane that holds an approved work package.
 """
 
 from __future__ import annotations
@@ -91,6 +92,7 @@ def test_forecast_passes_after_accept_deleted_a_fully_canceled_lane_branch(repo:
     exit_code, payload = _forecast(repo, capsys)
 
     assert exit_code == 0, payload
+    assert "error" not in payload, payload
     assert "unknown revision" not in str(payload.get("error", "")), payload
 
 
@@ -102,6 +104,26 @@ def test_forecast_still_refuses_when_a_lane_with_an_approved_wp_lost_its_branch(
 
     assert exit_code == 1, payload
     assert payload.get("error_code") == forecast.CLAIM_REFUSED_FORECAST, payload
+    assert _MIXED_LANE_BRANCH in str(payload.get("error", "")), payload
+
+
+def test_forecast_passes_when_a_fully_canceled_lane_branch_holds_its_own_commits(repo: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    """The real run never integrates a fully-canceled lane, so the forecast does not judge its commits either.
+
+    Before #7881 the forecast scanned this branch and reported its commit as belonging to no
+    approved work package, a refusal the real run never makes.
+    """
+    _git(repo, "branch", _CANCELED_LANE_BRANCH, COORD_BRANCH)
+    _git(repo, "checkout", "-q", _CANCELED_LANE_BRANCH)
+    (repo / "src").mkdir(exist_ok=True)
+    (repo / "src" / "never_built.py").write_text("ABANDONED = True\n", encoding="utf-8")
+    _git(repo, "add", "src/never_built.py")
+    _git(repo, "commit", "-qm", "wip: canceled work")
+    _git(repo, "checkout", "-q", "main")
+
+    exit_code, payload = _forecast(repo, capsys)
+
+    assert exit_code == 0, payload
 
 
 def test_real_run_lands_after_accept_deleted_a_fully_canceled_lane_branch(repo: Path) -> None:
