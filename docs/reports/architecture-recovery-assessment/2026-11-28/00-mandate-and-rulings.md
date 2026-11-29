@@ -123,3 +123,6 @@ In short: there is no commitment to the 4.0.0 trajectory; the current remediatio
 
 `15-revised-plan.md` is superseded as the plan by `18-planning-reset.md` as corrected by that response. Working papers are under `direction/`.
 
+## Closure (2026-11-29)
+
+The product owner's answers to the final report (`direction/steer-2026-11-29c.md`) and the final steer that closes the investigation (`direction/steer-2026-11-29d.md`) are kept verbatim. `20-closure.md` is the reconciled summary: the final decisions, the open release decisions and the index of the durable artefacts. Where it differs from any earlier document in this folder, it and the final steer prevail.
