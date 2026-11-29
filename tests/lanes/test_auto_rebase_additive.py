@@ -1968,3 +1968,49 @@ class TestSparseFlagGating4202:
         committed_status = json.loads(_run(["git", "show", f"HEAD:{status_json_rel.as_posix()}"], worktree_b).stdout)
         assert committed_status["event_count"] == 3
         assert sorted(committed_status["work_packages"]) == ["WP01", "WP02", "WP03"]
+
+def _lane_with_commit(repo: Path, mission_slug: str, branch: str) -> Path:
+    worktree = _make_lane_worktree(repo, mission_slug, "lane-a", branch)
+    _run(["git", "config", "user.email", "test@spec-kitty"], worktree)
+    _run(["git", "config", "user.name", "test"], worktree)
+    return worktree
+
+
+def test_clean_merge_refreshes_a_nested_status_dir_under_the_own_mission(tmp_path: Path) -> None:
+    """A status directory nested below the own Mission's directory is still the own Mission's."""
+    repo = _init_repo(tmp_path)
+    mission_slug = "own-mission-01AAAAAA"
+    mission_branch = f"kitty/mission-{mission_slug}"
+    nested_dir = Path("kitty-specs") / mission_slug / "sub"
+    event = _status_event("01AAA000000000000000000001", at="2026-06-15T04:00:00Z", mission_slug=mission_slug, wp_id="WP01", from_lane="genesis", to_lane="planned")
+    _write_status_events(repo / nested_dir / "status.events.jsonl", [event])
+    (repo / nested_dir / "status.json").write_text('{"event_count": 1}\n', encoding="utf-8")
+    _run(["git", "add", str(nested_dir)], repo)
+    _run(["git", "commit", "-m", "seed nested status dir"], repo)
+    _run(["git", "branch", mission_branch, "main"], repo)
+    _run(["git", "checkout", mission_branch], repo)
+    (repo / nested_dir / "status.json").write_text("not-json\n", encoding="utf-8")
+    _run(["git", "add", str(nested_dir)], repo)
+    _run(["git", "commit", "-m", "nested snapshot drifts"], repo)
+    _run(["git", "checkout", "main"], repo)
+
+    branch_b = f"kitty/mission-{mission_slug}-lane-a"
+    worktree_b = _lane_with_commit(repo, mission_slug, branch_b)
+    (worktree_b / "src").mkdir(exist_ok=True)
+    (worktree_b / "src" / "lane-only.txt").write_text("lane\n", encoding="utf-8")
+    _run(["git", "add", "src/lane-only.txt"], worktree_b)
+    _run(["git", "commit", "-m", "lane: unrelated work"], worktree_b)
+
+    report = attempt_auto_rebase(
+        lane=_make_lane(),
+        branch=branch_b,
+        mission_branch=mission_branch,
+        repo_root=repo,
+        worktree_path=worktree_b,
+        mission_slug=mission_slug,
+    )
+
+    assert report.succeeded is True, report.halt_reason
+    nested = json.loads(_run(["git", "show", f"HEAD:{(nested_dir / 'status.json').as_posix()}"], worktree_b).stdout)
+    assert nested["event_count"] == 1
+    assert sorted(nested["work_packages"]) == ["WP01"]
