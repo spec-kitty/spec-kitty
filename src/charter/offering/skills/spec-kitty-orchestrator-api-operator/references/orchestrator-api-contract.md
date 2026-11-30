@@ -431,6 +431,13 @@ When a lane is stale (a sibling lane consolidated ahead of it changed the same f
 `data.errors` carries the same re-review route the host `consolidate` prints (contract >= 1.31.0
 for an approved lane). Earlier lanes stay consolidated into the Mission branch on this path.
 
+**Teardown refusal code (`PREFLIGHT_FAILED`, in `data.teardown_error_code`):** the landing
+succeeded and stands; only the cleanup after it refused, and the mission branch was kept.
+
+| Code | Contract | Meaning | What to do |
+|------|----------|---------|------------|
+| `COORD_MOVED_AFTER_LANDING` | >= 1.9.0; >= 1.34.0 also a commit another writer made during the call (#7940) | The mission branch holds a commit this call did not make. `data.errors` names the commits that rode into the landing unreviewed apart from later ones, and ends with `Error code: COORD_MOVED_AFTER_LANDING.` | Review a carried commit's content on the target and revert what does not belong; land a later commit if it belongs on the target; then delete the branch |
+
 **Usage notes:**
 
 - Mission should be accepted before merging
