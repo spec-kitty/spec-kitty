@@ -180,6 +180,9 @@ class MissionConsolidationResult:
     commit: str | None = None
     already_applied: bool = False
     errors: list[str] = field(default_factory=list)
+    #: #7940: the mission-branch commit this integration merged, proven by reading the branch before and
+    #: after the merge; ``None`` when the branch moved meanwhile (or the integration failed).
+    source_sha: str | None = None
     # #4892: when the squash left unresolved content conflicts, carry the paths
     # and diagnostic code as STRUCTURED data — never fold them into ``errors``
     # prose alone. The executor's ``--resume`` "already merged" tolerance is a
@@ -464,6 +467,7 @@ def integrate_mission_into_target(
             errors=[f"Mission branch {mission_branch} does not exist"],
         )
 
+    source_before = _rev_parse(repo_root, mission_branch)
     try:
         # T010: honor strategy for mission→target only; lane→mission is not touched
         changed = _merge_branch_into(
@@ -505,6 +509,8 @@ def integrate_mission_into_target(
 
     # Get the merge commit.
     commit = _rev_parse(repo_root, target_branch) if changed else None
+    # The merge read the branch by name: it merged ``source_before`` only if the branch never moved.
+    source_after = _rev_parse(repo_root, mission_branch)
 
     return MissionConsolidationResult(
         success=True,
@@ -512,6 +518,7 @@ def integrate_mission_into_target(
         target_branch=target_branch,
         commit=commit,
         already_applied=not changed,
+        source_sha=source_before if source_before is not None and source_before == source_after else None,
     )
 
 

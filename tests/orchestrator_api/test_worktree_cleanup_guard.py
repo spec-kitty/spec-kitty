@@ -26,7 +26,7 @@ import pytest
 from specify_cli.core.paths import RetentionDecision
 from specify_cli.lanes.branch_naming import worktree_path
 from specify_cli.lanes.models import ExecutionLane, LanesManifest
-from specify_cli.orchestrator_api.consolidation import _apply_lane_merge_cleanup
+from specify_cli.orchestrator_api.consolidation import MissionBranchWindow, _apply_lane_merge_cleanup
 
 pytestmark = [pytest.mark.git_repo, pytest.mark.non_sandbox, pytest.mark.regression]
 
@@ -114,6 +114,7 @@ def test_cleanup_refuses_dirty_lane_worktree(
         manifest,
         retention=_retention(remove_worktree=True),
         mission_branch_deletable=False,
+        mission_window=MissionBranchWindow(start_tip=None),
     )
 
     assert [(result.outcome.value, result.code) for result in report.results] == [("kept", "MERGE_UNSAFE_WORKTREE_DIRTY")]
@@ -133,6 +134,7 @@ def test_cleanup_removes_clean_lane_worktree(
         manifest,
         retention=_retention(remove_worktree=True),
         mission_branch_deletable=False,
+        mission_window=MissionBranchWindow(start_tip=None),
     )
 
     assert not wt_path.exists()
@@ -151,6 +153,7 @@ def test_cleanup_skips_worktree_removal_when_retention_resolves_no_removal(
         manifest,
         retention=_retention(remove_worktree=False),
         mission_branch_deletable=False,
+        mission_window=MissionBranchWindow(start_tip=None),
     )
 
     assert wt_path.exists(), "retention.remove_worktree=False must retain the worktree"

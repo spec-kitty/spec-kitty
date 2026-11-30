@@ -24,7 +24,7 @@ from specify_cli.core.paths import RetentionDecision
 from specify_cli.lanes.branch_naming import worktree_path
 from specify_cli.lanes.models import ExecutionLane, LanesManifest
 from specify_cli.orchestrator_api import consolidation as orchestrator_consolidation
-from specify_cli.orchestrator_api.consolidation import _apply_lane_merge_cleanup
+from specify_cli.orchestrator_api.consolidation import MissionBranchWindow, _apply_lane_merge_cleanup
 
 pytestmark = [pytest.mark.integration, pytest.mark.git_repo, pytest.mark.non_sandbox]
 
@@ -91,7 +91,7 @@ def _land_commit_on_mission_branch(repo: Path) -> str:
 
 
 def test_unmoved_mission_branch_is_deleted(repo: Path) -> None:
-    _apply_lane_merge_cleanup(repo, _manifest(), retention=_retention(), mission_branch_deletable=True)
+    _apply_lane_merge_cleanup(repo, _manifest(), retention=_retention(), mission_branch_deletable=True, mission_window=MissionBranchWindow(start_tip=None))
 
     assert _branch_tip(repo) is None
 
@@ -110,7 +110,7 @@ def test_mission_branch_that_moved_during_cleanup_is_kept_and_the_merge_fails(re
     monkeypatch.setattr(orchestrator_consolidation, "_branch_tip_sha", tip_then_late_commit)
 
     with pytest.raises(RuntimeError) as raised:  # merge_mission envelopes a RuntimeError as a failure
-        _apply_lane_merge_cleanup(repo, _manifest(), retention=_retention(), mission_branch_deletable=True)
+        _apply_lane_merge_cleanup(repo, _manifest(), retention=_retention(), mission_branch_deletable=True, mission_window=MissionBranchWindow(start_tip=None))
 
     assert landed, "the injection never ran"
     assert _branch_tip(repo) == landed[0], "the late commit must stay reachable on the kept branch"
@@ -122,7 +122,7 @@ def test_mission_branch_that_moved_during_cleanup_is_kept_and_the_merge_fails(re
 def test_retained_mission_branch_is_never_touched(repo: Path) -> None:
     before = _branch_tip(repo)
 
-    _apply_lane_merge_cleanup(repo, _manifest(), retention=_retention(), mission_branch_deletable=False)
+    _apply_lane_merge_cleanup(repo, _manifest(), retention=_retention(), mission_branch_deletable=False, mission_window=MissionBranchWindow(start_tip=None))
 
     assert _branch_tip(repo) == before
 
@@ -130,6 +130,6 @@ def test_retained_mission_branch_is_never_touched(repo: Path) -> None:
 def test_mission_branch_already_gone_is_not_an_error(repo: Path) -> None:
     _git(repo, "branch", "-D", MISSION_BRANCH)
 
-    _apply_lane_merge_cleanup(repo, _manifest(), retention=_retention(), mission_branch_deletable=True)
+    _apply_lane_merge_cleanup(repo, _manifest(), retention=_retention(), mission_branch_deletable=True, mission_window=MissionBranchWindow(start_tip=None))
 
     assert _branch_tip(repo) is None

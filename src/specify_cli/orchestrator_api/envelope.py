@@ -255,7 +255,12 @@ from kernel.clock import now_utc_iso
 # stamp of a planning-lane WP is ``direct_repo`` on every topology. Additive optional keys plus a
 # changed ``error_code`` on previously-leaking refusals, so a minor bump; no key is removed or
 # renamed.
-CONTRACT_VERSION = "1.33.0"
+# 1.34.0 (#7940): ``consolidate-mission`` keeps the mission branch when a commit another writer made
+# during the call is on it, instead of deleting it at the tip read at cleanup. ``PREFLIGHT_FAILED``
+# with ``data.teardown_error_code`` = ``COORD_MOVED_AFTER_LANDING`` (an existing code); the landing
+# stays. A call that could answer ``success: true`` now refuses, so a minor bump; no field or
+# ``error_code`` is removed or renamed.
+CONTRACT_VERSION = "1.34.0"
 MIN_PROVIDER_VERSION = "0.1.0"
 
 # Banned flags: enforced by parse_and_validate_policy() below (a policy whose
