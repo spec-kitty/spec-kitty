@@ -6215,9 +6215,9 @@ pages:
     - {slug: "two-state-machines-working-together", text: "Two State Machines Working Together", level: 3}
     - {slug: "the-four-built-in-missions", text: "The Four Built-In Missions", level: 2}
     - {slug: "software-dev-default", text: "software-dev (default)", level: 3}
-    - {slug: "research", text: "research", level: 3}
+    - {slug: "research-experimental", text: "research (experimental)", level: 3}
     - {slug: "plan", text: "plan", level: 3}
-    - {slug: "documentation", text: "documentation", level: 3}
+    - {slug: "documentation-experimental", text: "documentation (experimental)", level: 3}
     - {slug: "mission-comparison", text: "Mission Comparison", level: 2}
     - {slug: "required-artifacts-by-mission", text: "Required artifacts by mission", level: 3}
     - {slug: "which-mission-should-i-use", text: "Which Mission Should I Use?", level: 2}
@@ -13676,8 +13676,8 @@ pages:
     - {slug: "getting-mission-info", text: "Getting Mission Info", level: 2}
     - {slug: "working-with-different-missions", text: "Working with Different Missions", level: 2}
     - {slug: "software-dev-mission", text: "Software Dev Mission", level: 3}
-    - {slug: "research-mission", text: "Research Mission", level: 3}
-    - {slug: "documentation-mission", text: "Documentation Mission", level: 3}
+    - {slug: "research-mission-experimental", text: "Research Mission (experimental)", level: 3}
+    - {slug: "documentation-mission-experimental", text: "Documentation Mission (experimental)", level: 3}
     - {slug: "command-reference", text: "Command Reference", level: 2}
     - {slug: "see-also", text: "See Also", level: 2}
     - {slug: "background", text: "Background", level: 2}
@@ -14094,8 +14094,8 @@ pages:
     - {slug: "what-is-a-mission", text: "What Is a Mission?", level: 2}
     - {slug: "the-four-mission-types", text: "The Four Mission Types", level: 2}
     - {slug: "software-dev-kitty", text: "Software Dev Kitty", level: 3}
-    - {slug: "deep-research-kitty", text: "Deep Research Kitty", level: 3}
-    - {slug: "documentation-kitty", text: "Documentation Kitty", level: 3}
+    - {slug: "deep-research-kitty-experimental", text: "Deep Research Kitty (experimental)", level: 3}
+    - {slug: "documentation-kitty-experimental", text: "Documentation Kitty (experimental)", level: 3}
     - {slug: "plan-kitty", text: "Plan Kitty", level: 3}
     - {slug: "try-it-create-a-research-mission", text: "Try It: Create a Research Mission", level: 2}
     - {slug: "how-missions-affect-your-workflow", text: "How Missions Affect Your Workflow", level: 2}
@@ -16740,6 +16740,12 @@ pages:
     - {slug: "7-what-the-events-repository-can-usefully-do-during-the-charter-leg", text: "7. What the Events repository can usefully do during the Charter leg", level: 2}
     - {slug: "8-decisions-for-the-product-owner", text: "8. Decisions for the product owner", level: 2}
     - {slug: "limits", text: "Limits", level: 2}
+  - path: "docs/reports/architecture-recovery-assessment/2026-11-28/direction/rulings-2026-11-29e.md"
+    title: "Release rulings R1 to R5 (product owner and architect, 2026-11-29)"
+    divio_type: "none"
+    abstract: "After the investigation closed and its record landed on `main` (pull request #7906), the product owner was interviewed on the four open release decisions of [20-closure.md](../20-closure.md) section 2, and on one question that follows from the first. Each question was put with the options and consequences recorded in the closure; the answers below are his selections, quoted as given. Nothing was tagged, released or changed by recording them."
+    anchors:
+    - {slug: "what-follows-from-them", text: "What follows from them", level: 2}
   - path: "docs/reports/architecture-recovery-assessment/2026-11-28/direction/steer-2026-11-29.md"
     title: "Spec Kitty: architectural reconciliation and planning reset (product owner and architect, 2026-11-29; verbatim)"
     divio_type: "none"
