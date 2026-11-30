@@ -62,9 +62,28 @@ def _own_commits_of(repo: Path, advances: Iterable[tuple[str, str]], *, base: st
     return own
 
 
+def _advances_chain(advances: Iterable[tuple[str, str]], *, base: str, landing_tip: str) -> bool:
+    """Whether this run's advances, in order, move the branch from *base* to *landing_tip* with no gap (#7954).
+
+    Each link starts where the previous one ended (an unborn ``old`` counts from *base*, as in
+    :func:`_own_commits_of`). Then every commit in ``base..landing_tip`` is this run's own: walk the
+    tips ``base = t0, t1, ..., tn = landing_tip``; a commit reachable from ``tn`` and not from ``t0``
+    has a first ``ti`` that reaches it, so it is in ``t(i-1)..ti``, the range one advance made. No git
+    read is needed to prove "nothing foreign" in that case, which is every run no other writer touched.
+    """
+    tip = base
+    for old, new in advances:
+        start = base if not old or old == _ZERO_OID else old
+        if start == tip:
+            tip = new
+    return tip == landing_tip
+
+
 def foreign_pre_landing_commits(repo: Path, *, base: str, landing_tip: str, own_advances: Sequence[tuple[str, str]]) -> list[str]:
     """Commits in ``base..landing_tip`` that none of this run's advances on the branch made, oldest first."""
     if not base or not landing_tip or base == landing_tip:
+        return []
+    if _advances_chain(own_advances, base=base, landing_tip=landing_tip):
         return []
     own = _own_commits_of(repo, own_advances, base=base)
     return [sha for sha in reversed(_rev_list(repo, landing_tip, base)) if sha not in own]

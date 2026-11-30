@@ -335,3 +335,44 @@ def test_the_pre_mutation_base_reuses_the_claims_checkpoint(tmp_path: Path, monk
 
     assert phase_claim._resolve_pre_mutation_coord_sha(state, run) == "d" * 40
     assert (state.pre_mutation_coord_sha, state.pre_mutation_coord_ref) == ("d" * 40, _COORD)
+
+
+def _forbid_git(monkeypatch: pytest.MonkeyPatch) -> None:
+    from specify_cli.consolidation import pre_landing_window
+
+    def no_git(*_args: Any, **_kwargs: Any) -> Any:
+        raise AssertionError("no git process may run for a chained window (#7954)")
+
+    monkeypatch.setattr(pre_landing_window, "run_git", no_git)
+
+
+def test_a_chain_of_own_advances_from_the_base_to_the_landing_needs_no_git(repo: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    base = _git(repo, "rev-parse", "HEAD")
+    first = _commit(repo, {f"{_DIR}notes/a.md": "one\n"}, "one")
+    second = _commit(repo, {f"{_DIR}notes/b.md": "two\n"}, "two")
+    third = _commit(repo, {f"{_DIR}notes/c.md": "three\n"}, "three")
+    _forbid_git(monkeypatch)
+
+    assert foreign_pre_landing_commits(repo, base=base, landing_tip=third, own_advances=[(base, first), (first, second), (second, third)]) == []
+    # An unborn first link counts from the base; an unrelated advance in between does not break the chain.
+    assert foreign_pre_landing_commits(repo, base=base, landing_tip=third, own_advances=[("0" * 40, second), ("f" * 40, "e" * 40), (second, third)]) == []
+
+
+def test_a_gap_in_the_chain_still_reads_git_and_finds_the_foreign_commit(repo: Path) -> None:
+    base = _git(repo, "rev-parse", "HEAD")
+    own = _commit(repo, {f"{_DIR}notes/a.md": "own\n"}, "own")
+    foreign = _commit(repo, {f"{_DIR}notes/b.md": "foreign\n"}, "foreign")
+    tip = _commit(repo, {f"{_DIR}notes/c.md": "own again\n"}, "own again")
+
+    # (base, own) then (foreign, tip): the link from own to foreign is missing, so the chain does not reach the tip.
+    assert foreign_pre_landing_commits(repo, base=base, landing_tip=tip, own_advances=[(base, own), (foreign, tip)]) == [foreign]
+
+
+def test_teardown_reads_no_tip_without_a_listed_commit(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    from specify_cli.consolidation import phase_teardown
+
+    def no_tip(_run: Any) -> str:
+        raise AssertionError("the tip is read only when a commit is listed (#7954)")
+
+    monkeypatch.setattr(phase_teardown, "_mission_branch_tip", no_tip)
+    phase_teardown._refuse_unlanded_pre_landing_commits(_teardown_run(tmp_path, []))
