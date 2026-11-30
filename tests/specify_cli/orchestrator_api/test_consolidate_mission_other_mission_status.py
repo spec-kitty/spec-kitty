@@ -59,6 +59,11 @@ def _manifest() -> MagicMock:
     return manifest
 
 
+def _mission_tip(repo: Path) -> str:
+    """The call's one Mission-branch read (``start_tip``), which the check takes instead of reading again."""
+    return _git(repo, "rev-parse", f"refs/heads/{MISSION_BRANCH}")
+
+
 def _on_mission_branch(repo: Path, files: dict[str, str]) -> str:
     _git(repo, "checkout", "-q", MISSION_BRANCH)
     sha = _commit(repo, files, "mission work")
@@ -71,7 +76,7 @@ def test_mission_branch_changing_another_missions_status_is_refused(repo: Path) 
     _on_mission_branch(repo, {"feature.py": "v1\n", rel: '{"mission_number": "263"}\n'})
 
     with pytest.raises(CodedPreflightRefused) as refused:
-        _refuse_other_mission_status_changes(repo, repo / "kitty-specs" / OWN, OWN, _manifest(), lane_tips={})
+        _refuse_other_mission_status_changes(repo, repo / "kitty-specs" / OWN, OWN, _manifest(), lane_tips={}, mission_tip=_mission_tip(repo))
 
     assert refused.value.error_code == "OTHER_MISSION_STATUS_CHANGED"
     assert refused.value.error_codes == ("OTHER_MISSION_STATUS_CHANGED",)
@@ -86,7 +91,7 @@ def test_a_lane_changing_another_missions_event_log_is_refused(repo: Path) -> No
     _git(repo, "checkout", "-q", "main")
 
     with pytest.raises(CodedPreflightRefused) as refused:
-        _refuse_other_mission_status_changes(repo, repo / "kitty-specs" / OWN, OWN, _manifest(), lane_tips={"lane-a": lane_tip})
+        _refuse_other_mission_status_changes(repo, repo / "kitty-specs" / OWN, OWN, _manifest(), lane_tips={"lane-a": lane_tip}, mission_tip=_mission_tip(repo))
 
     assert rel in str(refused.value)
 
@@ -94,19 +99,19 @@ def test_a_lane_changing_another_missions_event_log_is_refused(repo: Path) -> No
 def test_own_status_and_another_missions_planning_files_are_not_refused(repo: Path) -> None:
     _on_mission_branch(repo, {f"kitty-specs/{OWN}/status.json": "{}\n", f"kitty-specs/{OTHER}/spec.md": "# renamed term\n"})
 
-    _refuse_other_mission_status_changes(repo, repo / "kitty-specs" / OWN, OWN, _manifest(), lane_tips={})
+    _refuse_other_mission_status_changes(repo, repo / "kitty-specs" / OWN, OWN, _manifest(), lane_tips={}, mission_tip=_mission_tip(repo))
 
 
 def test_another_mission_advancing_on_the_target_is_not_this_missions_change(repo: Path) -> None:
     _on_mission_branch(repo, {"feature.py": "v1\n"})
     _commit(repo, {f"kitty-specs/{OTHER}/status.json": '{"event_count": 9}\n'}, "the other Mission advances on the target")
 
-    _refuse_other_mission_status_changes(repo, repo / "kitty-specs" / OWN, OWN, _manifest(), lane_tips={})
+    _refuse_other_mission_status_changes(repo, repo / "kitty-specs" / OWN, OWN, _manifest(), lane_tips={}, mission_tip=_mission_tip(repo))
 
 
 def test_unreadable_refs_refuse(repo: Path) -> None:
     with pytest.raises(RuntimeError, match="another Mission's status files"):
-        _refuse_other_mission_status_changes(repo, repo / "kitty-specs" / OWN, OWN, _manifest(), lane_tips={"lane-a": "0" * 40})
+        _refuse_other_mission_status_changes(repo, repo / "kitty-specs" / OWN, OWN, _manifest(), lane_tips={"lane-a": "0" * 40}, mission_tip=_mission_tip(repo))
 
 
 def test_refusal_precedes_the_first_lane_merge(repo: Path) -> None:
@@ -157,7 +162,7 @@ def test_a_missing_target_refuses_with_the_check_message(repo: Path) -> None:
     manifest.target_branch = "no-such-target"
 
     with pytest.raises(RuntimeError, match="could not be checked for another Mission's status files.*no lane was merged"):
-        _refuse_other_mission_status_changes(repo, repo / "kitty-specs" / OWN, OWN, manifest, lane_tips={})
+        _refuse_other_mission_status_changes(repo, repo / "kitty-specs" / OWN, OWN, manifest, lane_tips={}, mission_tip=_mission_tip(repo))
 
 
 def _lane_merge_patches(repo: Path, manifest: MagicMock, *, planning_only: bool, lane_tips: dict[str, str], canceled: frozenset[str]) -> list:

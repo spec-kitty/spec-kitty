@@ -399,6 +399,85 @@ def _delete_mission_branch_at(main_repo_root: Path, lanes_manifest: LanesManifes
         logging.getLogger(__name__).warning("Mission branch %s was not deleted: %s", branch, exc)
 
 
+@dataclass(frozen=True)
+class MissionBranchWindow:
+    """The mission branch as this call found it before its first check, and every advance it made since (#7940).
+
+    ``start_tip`` is read once, before the first refusal check judges the Mission; ``own_advances`` are the
+    ``(branch, old, new)`` moves the advance-intent sink reported while the lane consolidations, the
+    integration and the done marking ran. Any other commit on the mission branch was made by another
+    writer during the call.
+    """
+
+    start_tip: str | None
+    own_advances: tuple[tuple[str, str, str], ...] = ()
+    #: The mission-branch commit ``integrate_mission_into_target`` integrated
+    #: (``MissionConsolidationResult.source_sha``); ``None`` when the branch moved during the integration,
+    #: so which foreign commits it carried is unknown.
+    landed_source: str | None = None
+
+
+def _foreign_mission_branch_commits(main_repo_root: Path, branch: str, window: MissionBranchWindow, live_tip: str) -> list[str]:
+    """Commits on the mission branch since ``window.start_tip`` that none of this call's own advances made, oldest first."""
+    from specify_cli.consolidation.pre_landing_window import foreign_pre_landing_commits
+
+    if window.start_tip is None:
+        return []
+    own = [(old, new) for moved, old, new in window.own_advances if moved in (branch, f"refs/heads/{branch}")]
+    foreign: list[str] = foreign_pre_landing_commits(main_repo_root, base=window.start_tip, landing_tip=live_tip, own_advances=own)
+    return foreign
+
+
+def _refuse_foreign_mission_branch_commits(main_repo_root: Path, lanes_manifest: LanesManifest, window: MissionBranchWindow, live_tip: str) -> None:
+    """#7940: keep the mission branch when another writer committed to it during this call.
+
+    The landing (``integrate_mission_into_target``) carried such a commit unjudged, or the commit came
+    after it; a compare-and-swap delete at the live tip would destroy it while the envelope reported
+    success (#7300 on the API path). This path has no rollback door, so the landing stays and the cleanup
+    refuses before any branch is deleted, with the same code as a branch that moves during the delete.
+    A git failure raises, so an unreadable window is never read as "nothing foreign".
+
+    Raises:
+        MergeTeardownRefused: a commit this call did not make is on the mission branch; it was NOT deleted.
+    """
+    from specify_cli.consolidation._constants import COORD_MOVED_AFTER_LANDING, COORD_MOVED_AFTER_LANDING_SUFFIX
+    from specify_cli.consolidation.pre_landing_window import foreign_pre_landing_commits
+
+    branch = lanes_manifest.mission_branch
+    target = lanes_manifest.target_branch
+    foreign = _foreign_mission_branch_commits(main_repo_root, branch, window, live_tip)
+    if not foreign:
+        return
+    parts: list[str] = []
+    if window.landed_source is None:
+        parts.append(
+            f"{_listed(foreign)} may have landed on {target!r} as part of this merge without review (the branch moved "
+            f"during the integration); review that content on {target!r} and revert what does not belong"
+        )
+    else:
+        landed = set(foreign_pre_landing_commits(main_repo_root, base=window.start_tip or "", landing_tip=window.landed_source, own_advances=()))
+        carried = [sha for sha in foreign if sha in landed]
+        after = [sha for sha in foreign if sha not in landed]
+        if carried:
+            parts.append(
+                f"{_listed(carried)} landed on {target!r} as part of this merge without review (made before the landing); "
+                f"review that content on {target!r} and revert what does not belong"
+            )
+        if after:
+            parts.append(f"{_listed(after)} came after the landing and is not on {target!r}; land any that belong on the target")
+    raise MergeTeardownRefused(
+        f"Merge landed, but mission branch {branch!r} holds commit(s) another writer made during the merge: "
+        f"{'; '.join(parts)}. The branch was NOT deleted. Review it with `git log {target}..{branch}`, "
+        f"then delete the branch yourself.{COORD_MOVED_AFTER_LANDING_SUFFIX}",
+        error_code=COORD_MOVED_AFTER_LANDING,
+    )
+
+
+def _listed(shas: Sequence[str]) -> str:
+    """Up to 20 abbreviated SHAs, with a count of the rest."""
+    return ", ".join(sha[:12] for sha in shas[:20]) + (f" (and {len(shas) - 20} more)" if len(shas) > 20 else "")
+
+
 def _lane_tips(main_repo_root: Path, lanes_manifest: LanesManifest) -> dict[str, str]:
     """``branch -> tip`` of every code lane, read before any lane is consolidated (the validated tips)."""
     from specify_cli.consolidation.lane_cleanup import plan_lane_cleanup
@@ -452,11 +531,13 @@ def _apply_lane_merge_cleanup(
     retention: RetentionDecision,
     mission_branch_deletable: bool,
     lane_tips: Mapping[str, str] | None = None,
+    mission_window: MissionBranchWindow,
 ) -> LaneCleanupReport:
     """Mission branch first, then the lane legs through the shared lane-cleanup module (S5, FR-031).
 
     Gated on the RESOLVED retention decision (#3131 T010). The mission branch is deleted as a
-    compare-and-swap at the tip read here (#5570); a refusal raises
+    compare-and-swap at the tip read here (#5570), and only when every commit on it since the call
+    began is one of the call's own (*mission_window*, #7940); a refusal raises
     :class:`MergeTeardownRefused` before any lane is touched, so the lanes stay as evidence.
     After that the lane legs never raise: a lane the remover cannot remove after the landing is
     reported in ``data.lane_cleanup`` (contract 1.25.0) and the envelope stays a success.
@@ -468,7 +549,10 @@ def _apply_lane_merge_cleanup(
     from specify_cli.coordination.coherence import CheckoutRole, residue_context_or_strictest
 
     if mission_branch_deletable:
-        _delete_mission_branch_at(main_repo_root, lanes_manifest, _branch_tip_sha(main_repo_root, lanes_manifest.mission_branch))
+        live_tip = _branch_tip_sha(main_repo_root, lanes_manifest.mission_branch)
+        if live_tip is not None and lanes_manifest.mission_branch != lanes_manifest.target_branch:
+            _refuse_foreign_mission_branch_commits(main_repo_root, lanes_manifest, mission_window, live_tip)
+        _delete_mission_branch_at(main_repo_root, lanes_manifest, live_tip)
 
     items = lane_cleanup.plan_lane_cleanup(lanes_manifest, repo_root=main_repo_root, expected_tips=lane_tips)
     context = residue_context_or_strictest(main_repo_root, lanes_manifest.mission_slug, CheckoutRole.LANE)
@@ -645,6 +729,7 @@ def _refuse_other_mission_status_changes(
     lanes_manifest: LanesManifest,
     *,
     lane_tips: dict[str, str],
+    mission_tip: str | None,
 ) -> None:
     """#7930: refuse, before the first lane is consolidated, a landing that changes another Mission's status files.
 
@@ -652,13 +737,13 @@ def _refuse_other_mission_status_changes(
     on the ``OTHER_MISSION_STATUS_CHANGED`` gate verdict of ``spec-kitty consolidate``. The
     Mission branch and every validated lane tip are judged by their own changes since they
     forked from the target (operator ruling 2026-11-29: containment by refusal). A ref that
-    cannot be read refuses as well.
+    cannot be read refuses as well. *mission_tip* is the call's one Mission-branch read (``start_tip``, #7940),
+    so the tip judged here is the tip the cleanup's foreign-commit window starts from.
     """
     from specify_cli.consolidation.git_probes import GitProbeError, resolve_commit
     from specify_cli.consolidation.reconciliation import _planning_prefix
     from specify_cli.consolidation.reconciliation_other_mission import other_mission_status_changes_on_refs
 
-    mission_tip = _branch_tip_sha(main_repo_root, lanes_manifest.mission_branch)
     refs = [*([mission_tip] if mission_tip else []), *lane_tips.values()]
     try:
         target_tip = resolve_commit(main_repo_root, lanes_manifest.target_branch)
@@ -742,6 +827,7 @@ def _execute_lane_merge(
     from specify_cli.core.git_ops import has_remote, run_command
     from specify_cli.lanes.compute import is_planning_artifact_only, lane_fully_canceled
     from specify_cli.lanes.consolidation import consolidate_lane_into_mission, integrate_mission_into_target
+    from specify_cli.git.ref_advance import reporting_advance_intents
     from specify_cli.lanes.persistence import require_lanes_json
     from specify_cli.consolidation.config import MergeStrategy
     from specify_cli.consolidation.done_bookkeeping import acceptably_canceled_wp_ids
@@ -755,6 +841,9 @@ def _execute_lane_merge(
     lanes_manifest = require_lanes_json(_planning_read_dir(main_repo_root, mission_slug))
     lanes_manifest.target_branch = target_branch
     merge_strategy = MergeStrategy(strategy)
+    # #7940: the mission branch as found before the first check judges it -- the one read every check and
+    # the cleanup's foreign-commit window share, so a commit made while the checks run is foreign too.
+    start_tip = _branch_tip_sha(main_repo_root, lanes_manifest.mission_branch)
     _refuse_persisted_retarget(main_repo_root, mission_slug)
     _refuse_skip_worktree_landing(main_repo_root, mission_slug, lanes_manifest)
     _refuse_protected_status_target(main_repo_root, mission_slug, lanes_manifest)
@@ -769,7 +858,7 @@ def _execute_lane_merge(
         # approval windows; the same claim check refuses here with the reused codes, before the closeout runs.
         _refuse_post_approval_lane_content(main_repo_root, mission_dir, mission_slug, lanes_manifest)
         # #7930: the planning-only path lands the Mission branch with no gate either; it has no code lane.
-        _refuse_other_mission_status_changes(main_repo_root, mission_dir, mission_slug, lanes_manifest, lane_tips={})
+        _refuse_other_mission_status_changes(main_repo_root, mission_dir, mission_slug, lanes_manifest, lane_tips={}, mission_tip=start_tip)
         _execute_planning_only_merge(
             main_repo_root,
             mission_slug,
@@ -821,6 +910,7 @@ def _execute_lane_merge(
         mission_slug,
         lanes_manifest,
         lane_tips=_consolidated_lane_tips(lanes_manifest, lane_tips, excluded_canceled_wp_ids),
+        mission_tip=start_tip,
     )
 
     # #4796: hoist the shared refuse-before-destroy preflight to PRE-mutation, at
@@ -853,29 +943,34 @@ def _execute_lane_merge(
         teardown_coordination=False,
     )
 
-    for lane in lanes_manifest.lanes:
-        if lane_fully_canceled(lane, excluded_canceled_wp_ids):
-            continue  # #5814: never integrate a fully-canceled lane's content (host parity)
-        before = _lane_and_mission_tips(main_repo_root, lanes_manifest, lane.lane_id)
-        lane_result = consolidate_lane_into_mission(main_repo_root, mission_slug, lane.lane_id, lanes_manifest)
-        if not lane_result.success:
-            raise RuntimeError("; ".join(lane_result.errors) or f"Lane {lane.lane_id} merge failed.")
-        _follow_own_auto_rebase(main_repo_root, lane_tips, before)
+    # #7940: every branch advance this call makes from here (lane consolidations, the integration, the done
+    # marking: each reports to the sink). The cleanup refuses to delete the branch over a commit since
+    # ``start_tip`` none of them made.
+    own_advances: list[tuple[str, str, str]] = []
+    with reporting_advance_intents(lambda branch, old, new: own_advances.append((branch, old, new))):
+        for lane in lanes_manifest.lanes:
+            if lane_fully_canceled(lane, excluded_canceled_wp_ids):
+                continue  # #5814: never integrate a fully-canceled lane's content (host parity)
+            before = _lane_and_mission_tips(main_repo_root, lanes_manifest, lane.lane_id)
+            lane_result = consolidate_lane_into_mission(main_repo_root, mission_slug, lane.lane_id, lanes_manifest)
+            if not lane_result.success:
+                raise RuntimeError("; ".join(lane_result.errors) or f"Lane {lane.lane_id} merge failed.")
+            _follow_own_auto_rebase(main_repo_root, lane_tips, before)
 
-    mission_result = integrate_mission_into_target(
-        main_repo_root,
-        mission_slug,
-        lanes_manifest,
-        strategy=merge_strategy,
-    )
-    if not mission_result.success:
-        raise RuntimeError("; ".join(mission_result.errors) or "Mission merge failed.")
+        mission_result = integrate_mission_into_target(
+            main_repo_root,
+            mission_slug,
+            lanes_manifest,
+            strategy=merge_strategy,
+        )
+        if not mission_result.success:
+            raise RuntimeError("; ".join(mission_result.errors) or "Mission merge failed.")
 
-    for lane in lanes_manifest.lanes:
-        if lane_fully_canceled(lane, excluded_canceled_wp_ids):
-            continue  # #5814: a skipped fully-canceled lane's WPs stay canceled, never marked done
-        for wp_id in lane.wp_ids:
-            _mark_wp_merged_done(main_repo_root, mission_slug, wp_id, lanes_manifest.target_branch)
+        for lane in lanes_manifest.lanes:
+            if lane_fully_canceled(lane, excluded_canceled_wp_ids):
+                continue  # #5814: a skipped fully-canceled lane's WPs stay canceled, never marked done
+            for wp_id in lane.wp_ids:
+                _mark_wp_merged_done(main_repo_root, mission_slug, wp_id, lanes_manifest.target_branch)
 
     if push and has_remote(main_repo_root):
         run_command(["git", "push", "origin", lanes_manifest.target_branch], cwd=main_repo_root)
@@ -888,6 +983,7 @@ def _execute_lane_merge(
         retention=retention,
         mission_branch_deletable=mission_branch_deletable,
         lane_tips=lane_tips,
+        mission_window=MissionBranchWindow(start_tip=start_tip, own_advances=tuple(own_advances), landed_source=mission_result.source_sha),
     )
 
 
