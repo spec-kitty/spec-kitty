@@ -5762,6 +5762,12 @@
   owning_workstream: none
   current_target: true
   notes: null
+- path: docs/reports/architecture-recovery-assessment/2026-11-28/direction/rulings-2026-11-29e.md
+  tag: current
+  divio_type: none
+  owning_workstream: none
+  current_target: true
+  notes: null
 - path: docs/reports/architecture-recovery-assessment/2026-11-28/direction/steer-2026-11-29.md
   tag: current
   divio_type: none
