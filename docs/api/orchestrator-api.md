@@ -31,7 +31,7 @@ It is intentionally stricter than the human-facing CLI:
 
 ## Contract Version
 
-- `CONTRACT_VERSION`: `1.33.0`
+- `CONTRACT_VERSION`: `1.34.0`
 - `MIN_PROVIDER_VERSION`: `0.1.0`
 - Startup probe: `spec-kitty orchestrator-api contract-version`
 - A `--provider-version` below `MIN_PROVIDER_VERSION`, or one that does not
@@ -312,6 +312,14 @@ constant in `src/specify_cli/orchestrator_api/envelope.py`):
   `PREFLIGHT_FAILED`; `data.preflight_error_code` / `data.preflight_error_codes` carry
   `OTHER_MISSION_STATUS_CHANGED`. A call that could answer `success: true` now refuses, so a minor
   bump; no field or `error_code` is removed or renamed.
+- `1.34.0` — `consolidate-mission` keeps the mission branch when a commit another writer made during
+  the call is on it (#7940). It used to delete the branch at the tip it read at cleanup, so such a
+  commit was deleted unjudged while the call answered `success: true`. The call records its own
+  branch moves; any other commit on the mission branch since the call began refuses with
+  `PREFLIGHT_FAILED` and `data.teardown_error_code` = `COORD_MOVED_AFTER_LANDING` (an existing
+  code). The landing stays, and `data.errors` says which commits were already carried into it
+  unreviewed. A call that could answer `success: true` now refuses, so a minor bump; no field or
+  `error_code` is removed or renamed.
 
 ## Response Envelope
 
@@ -319,7 +327,7 @@ Every command returns exactly one JSON object with these 7 top-level keys:
 
 ```json
 {
-  "contract_version": "1.33.0",
+  "contract_version": "1.34.0",
   "command": "orchestrator-api.mission-state",
   "timestamp": "2026-04-08T12:00:00+00:00",
   "correlation_id": "corr-0123456789abcdef",
@@ -1337,7 +1345,7 @@ code to key on instead of the prose. A `PREFLIGHT_FAILED` without a `teardown_er
 
 | `data.teardown_error_code` | Meaning | What to do |
 |---|---|---|
-| `COORD_MOVED_AFTER_LANDING` | The mission branch moved after the landing was verified. The branch was kept, the late commit is intact and the landed target stands. | Review the commit(s) with the `git log` command in the message, land any that belong on the target, then delete the branch. |
+| `COORD_MOVED_AFTER_LANDING` | The mission branch holds a commit this call did not make: another writer committed to it during the call (since 1.34.0, #7940), or it moved during the delete. The branch was kept, the commit is intact and the landed target stands. The message says which commits rode into the landing unreviewed (made before it) and which came after it. | For a commit that rode into the landing, review that content on the target and revert what does not belong. For a later commit, land it if it belongs on the target. Then delete the branch. |
 
 The key is absent on every other failure. The message in `data.errors` ends
 with `Error code: COORD_MOVED_AFTER_LANDING.` The host command
