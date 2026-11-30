@@ -50,6 +50,7 @@ from tests.lane_test_utils import create_lane_branches
 from specify_cli.consolidation import phase_bookkeeping
 from tests.consolidation.executor_family import patch_executor_family
 from tests.terminus.conftest import implementer_claim_events
+from specify_cli.git.bookkeeping_commit import commit_merge_bookkeeping as _REAL_COMMIT_MERGE_BOOKKEEPING
 
 
 pytestmark = [pytest.mark.git_repo, pytest.mark.non_sandbox]
@@ -444,17 +445,25 @@ def _rel_paths(paths: object, repo: Path) -> set[str]:
 
 
 @contextlib.contextmanager
-def _real_merge_external_mocks(repo_root: Path):
+def _real_merge_external_mocks(repo_root: Path, *, commit_bookkeeping: bool = False):
     """Mock only the side effects that touch state OUTSIDE git.
 
     The real consolidate_lane_into_mission, integrate_mission_into_target, and
     _merge_branch_into are NOT mocked — they execute real ``git merge``.
+
+    ``commit_bookkeeping`` keeps ``commit_merge_bookkeeping`` real (the mock only records the
+    calls), for a cell that tears the coordination triple down: teardown proves every
+    coordination commit after the landing is on the target's COMMITTED log (#7300), so a
+    stubbed bookkeeping commit leaves the merge's own birth-cutover seed uncommitted and the
+    proof refuses -- a state no real run reaches (#7955).
     """
+    real = {"wraps": _REAL_COMMIT_MERGE_BOOKKEEPING} if commit_bookkeeping else {}
+    bookkeeping = patch_executor_family("commit_merge_bookkeeping", **real)
     patches = [
         # External side effects (status emit, dossier, SaaS, stale-assertion check)
         patch("specify_cli.consolidation.done_bookkeeping._mark_wp_merged_done"),
         patch("specify_cli.consolidation.done_bookkeeping._assert_merged_wps_reached_done"),
-        patch_executor_family("commit_merge_bookkeeping"),
+        bookkeeping,
         patch("specify_cli.consolidation.phase_finalize.run_check"),
         # Preflight / gates / policy / sparse-checkout — out of scope for
         # this data-loss regression
@@ -1792,7 +1801,7 @@ class TestRetentionConstraintSurvivesCleanup:
         _git(tmp_path, "worktree", "add", str(lane_worktree), lane_a_branch)
 
         with (
-            _real_merge_external_mocks(tmp_path),
+            _real_merge_external_mocks(tmp_path, commit_bookkeeping=True),
             patch("specify_cli.consolidation.phase_bookkeeping._assert_merged_wps_done_on_target"),
             patch("specify_cli.consolidation.phase_bookkeeping._assert_baseline_merge_commit_on_target"),
         ):

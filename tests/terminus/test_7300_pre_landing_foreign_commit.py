@@ -21,7 +21,7 @@ from pathlib import Path
 
 import pytest
 
-from tests.terminus.conftest import CoordMission, build_coord_mission
+from tests.terminus.conftest import CoordMission, build_coord_mission, run_terminus
 from tests.terminus.conftest import _cli_env as cli_env
 
 pytestmark = [pytest.mark.integration, pytest.mark.git_repo]
@@ -72,7 +72,8 @@ lane_consolidation.consolidate_lane_into_mission = consolidate_after_concurrent_
 
 from specify_cli import main
 
-sys.argv = ["spec-kitty", "consolidate", *(["--resume"] if os.environ.get("RESUME") else []), "--mission", os.environ["MISSION_SLUG"], "--yes"]
+resume_args = ["--resume"] if os.environ.get("RESUME") else []
+sys.argv = ["spec-kitty", "consolidate", *resume_args, "--mission", os.environ["MISSION_SLUG"], "--yes", *os.environ.get("EXTRA_ARGS", "").split()]
 main()
 """
 
@@ -102,7 +103,7 @@ def _amend_on_target(mission: CoordMission, rel: str, content: str, *, date: str
     _git(mission.repo, "checkout", "-q", current)
 
 
-def _run(mission: CoordMission, *, rel: str, content: str, date: str | None = None, resume: bool = False) -> subprocess.CompletedProcess[str]:
+def _run(mission: CoordMission, *, rel: str, content: str, date: str | None = None, resume: bool = False, extra_args: str = "") -> subprocess.CompletedProcess[str]:
     env = cli_env(mission.home)
     env.update(
         REPO=str(mission.repo),
@@ -117,6 +118,8 @@ def _run(mission: CoordMission, *, rel: str, content: str, date: str | None = No
         env["INJECT_DATE"] = date
     if resume:
         env["RESUME"] = "1"
+    if extra_args:
+        env["EXTRA_ARGS"] = extra_args
     return subprocess.run([sys.executable, "-c", _INJECTION_DRIVER], cwd=str(mission.repo), env=env, capture_output=True, text=True, check=False, timeout=240)
 
 
@@ -177,6 +180,8 @@ def test_a_planning_edit_whose_tiebreak_the_target_wins_is_not_lost(tmp_path: Pa
     flat = " ".join((result.stdout + result.stderr).split())
     assert rel in flat and "before the landing" in flat, f"the refusal names the path and why\n{output}"
     assert "spec-kitty consolidate --resume" in flat
+    # #7956 review: the refusal keeps the triple, so it must not leave a landed ref a later reclaim would delete by.
+    assert _landed_ref_tip(mission) is None, f"a refused teardown must clear the landed-coordination ref\n{output}"
 
 
 def test_a_resume_after_the_containment_refusal_still_refuses_with_the_branch_kept(tmp_path: Path) -> None:
@@ -199,3 +204,43 @@ def test_a_resume_after_the_containment_refusal_still_refuses_with_the_branch_ke
     assert _branch_holds(mission, injected)
     flat = " ".join((again.stdout + again.stderr).split())
     assert "before the landing" in flat, f"the resume refuses for the same reason\n{again.stdout}\n{again.stderr}"
+
+
+def _landed_ref_tip(mission: CoordMission) -> str | None:
+    probe = subprocess.run(
+        ["git", "-C", str(mission.repo), "rev-parse", "--verify", "--quiet", f"refs/spec-kitty/landed-coordination/{mission.coord_branch}"],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    return probe.stdout.strip() if probe.returncode == 0 else None
+
+
+def test_a_kept_branch_with_an_unlanded_pre_landing_change_cannot_be_reclaimed(tmp_path: Path) -> None:
+    """#7956 review: a RETAINED triple runs the containment too, so ``archive reclaim`` never deletes the change.
+
+    The PASS records the landed ref at the landing tip, which already covers the foreign commit; the
+    retained path clears it while the change is not on the target, so reclaim refuses with the branch kept.
+    """
+    mission = build_coord_mission(tmp_path, wps=("WP01",), mid8="01M7956R")
+    rel = f"kitty-specs/{mission.slug}/tasks/WP01-work.md"
+    original = _show(mission, mission.coord_branch, rel) or ""
+    _amend_on_target(mission, rel, original + "\namended on the target\n", date="2026-06-01T00:00:00+00:00")
+
+    result = _run(
+        mission, rel=rel, content=original + "\nfrom another checkout 7956\n", date="2001-01-01T00:00:00+00:00", extra_args="--keep-branch --keep-worktree"
+    )
+
+    output = f"exit {result.returncode}\nstdout:\n{result.stdout}\nstderr:\n{result.stderr}"
+    assert result.returncode == 0, f"a retained consolidation is not failed by the containment\n{output}"
+    injected = (mission.repo / _INJECTED_SHA_FILE).read_text(encoding="utf-8").strip()
+    assert "from another checkout 7956" not in (_show(mission, mission.target_branch, rel) or ""), f"fixture invalid: the target must win the tiebreak\n{output}"
+    assert _landed_ref_tip(mission) is None, f"the landed ref must be cleared while the change is not on the target\n{output}"
+    assert "before the landing" in " ".join(result.stdout.split()), f"the run says why reclaim will refuse\n{output}"
+
+    archived = run_terminus(mission, ["archive", "create", mission.slug, "--by", "t", "--reason", "done"])
+    assert archived.returncode == 0, f"fixture invalid: archive create failed\n{archived.stdout}\n{archived.stderr}"
+    reclaimed = run_terminus(mission, ["archive", "reclaim", mission.slug])
+
+    assert reclaimed.returncode == 1, f"reclaim must refuse while the change is only on the branch\n{reclaimed.stdout}\n{reclaimed.stderr}"
+    assert _branch_holds(mission, injected)

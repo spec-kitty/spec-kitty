@@ -14,6 +14,7 @@ One-way import: this module never imports the command shim.
 from __future__ import annotations
 
 import json
+import re
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from enum import StrEnum
@@ -655,6 +656,10 @@ def _resolve_ref_sha(main_repo: Path, ref: str) -> str:
     return out.strip() if ret == 0 and out.strip() else ""
 
 
+#: A full SHA-1 or SHA-256 object id (#7954): only an id, never a ref name, names one fixed commit.
+_FULL_OID = re.compile(r"[0-9a-f]{40}|[0-9a-f]{64}")
+
+
 def _post_checkpoint_commit_shas(main_repo: Path, checkpoint_sha: str, coord_ref: str) -> list[str]:
     """SHAs reachable from ``coord_ref`` but not ``checkpoint_sha`` (bounded window).
 
@@ -662,7 +667,13 @@ def _post_checkpoint_commit_shas(main_repo: Path, checkpoint_sha: str, coord_ref
     skips the projection entirely, so a failed ``rev-list`` must not read as
     empty — :class:`~kernel.git.GitCommandError` propagates, the same failure
     class as :func:`_post_checkpoint_mission_paths`.
+
+    #7954: ``X..X`` is empty for any commit, so an identical full object id on both sides answers
+    without a git process -- the common clean first run, whose late window starts at the very tip
+    it reads (#7300). Both ids were read from git by the caller, so no unreadable window hides here.
     """
+    if checkpoint_sha == coord_ref and _FULL_OID.fullmatch(checkpoint_sha):
+        return []
     out = run_git(main_repo, "rev-list", f"{checkpoint_sha}..{coord_ref}").stdout.decode("ascii", "replace")
     return [line for line in out.splitlines() if line.strip()]
 

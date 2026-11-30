@@ -301,3 +301,22 @@ class TestBookkeepingProjectionPaths:
             _post_checkpoint_commit_shas(repo, "0" * 40, "coord")
         with pytest.raises(GitCommandError):
             project_post_checkpoint_commits_to_target(main_repo=repo, mission_slug="m1", coord_ref="coord", checkpoint_sha="0" * 40)
+
+    def test_an_identical_object_id_is_an_empty_window_without_a_git_process(self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+        repo, _checkpoint = self._coord(tmp_path)
+        tip = _git(repo, "rev-parse", "coord")
+        from specify_cli.consolidation import bookkeeping_projection
+
+        def no_git(*_args: object, **_kwargs: object) -> object:
+            raise AssertionError("X..X needs no git process (#7954)")
+
+        monkeypatch.setattr(bookkeeping_projection, "run_git", no_git)
+        assert _post_checkpoint_commit_shas(repo, tip, tip) == []
+
+    def test_an_identical_ref_name_still_asks_git(self, tmp_path: Path) -> None:
+        repo, _checkpoint = self._coord(tmp_path)
+
+        # Only a full object id names one fixed commit; a name is still resolved, so an unknown one still raises.
+        assert _post_checkpoint_commit_shas(repo, "coord", "coord") == []
+        with pytest.raises(GitCommandError):
+            _post_checkpoint_commit_shas(repo, "no-such-ref", "no-such-ref")

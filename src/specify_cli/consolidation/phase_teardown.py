@@ -1022,8 +1022,10 @@ def _refuse_unlanded_pre_landing_commits(run: _MergeRunState) -> None:
     window's own refusals, and clears once the change is on the target or reverted on the branch.
     """
     commits = list(run.state.pre_landing_foreign_commits)
+    if not commits:
+        return  # #7954: read the tip only when there is something to judge
     tip = _mission_branch_tip(run)
-    if not commits or tip is None:
+    if tip is None:
         return
     branch = run.lanes_manifest.mission_branch
     target = run.lanes_manifest.target_branch
@@ -1081,7 +1083,7 @@ def _teardown_coordination_triple(run: _MergeRunState) -> None:
     _refuse_unlanded_topic_primary(run)
     _land_late_coordination_commits(run)
     _fold_coord_status_before_flatten(run)
-    _refuse_unlanded_pre_landing_commits(run)
+    _refuse_unlanded_pre_landing_commits_clearing_landed_ref(run)
     pre_teardown_tip = _mission_branch_tip(run)
     approved_tip = _teardown_coord_worktree(run) or pre_teardown_tip
     refusal = _refused_mission_branch_delete(run, approved_tip)
@@ -1089,6 +1091,97 @@ def _teardown_coordination_triple(run: _MergeRunState) -> None:
         raise CoordinationTeardownError(_branch_kept_after_teardown_message(run, refusal))
     _clear_landed_coordination_ref(run)
     _flatten_coordination_metadata_after_branch_delete(run)
+
+
+def _retained_window_unproven(branch: str, target: str, reason: str) -> str:
+    """The note for a kept branch whose post-landing commits could not be proved on the target (#7956)."""
+    return (
+        f"  [yellow]Note:[/yellow] the kept coordination branch {branch!r} holds commits after the landing that "
+        f"could not be proved on {target!r} ({reason}); the recorded landing stays at the landing tip, so "
+        f"`spec-kitty archive reclaim` refuses until they are on {target!r}."
+    )
+
+
+def _retained_pre_landing_unlanded(branch: str, target: str, reason: str) -> str:
+    """The note for a kept branch holding a foreign pre-landing change the target does not have (#7956 review)."""
+    return (
+        f"  [yellow]Note:[/yellow] the kept coordination branch {branch!r} holds a change another writer made before "
+        f"the landing that is not on {target!r} ({reason}); the recorded landing was removed, so "
+        f"`spec-kitty archive reclaim` refuses until that change is on {target!r} or reverted on the branch."
+    )
+
+
+def _prove_retained_coordination_window(run: _MergeRunState) -> None:
+    """Advance the landed-coordination ref over a RETAINED branch's late window, once proven (#7956).
+
+    A retained coordination triple never reaches teardown, so the late window that would advance the
+    landed-coordination ref (#4041) past the merge's own post-landing writes (the birth-cutover seed
+    commit) never runs, and a later ``archive reclaim`` refuses every retained Mission. This runs the
+    same read-only proof teardown runs before it deletes -- the window base, the outside-the-Mission
+    check, the per-directory landed assertion, all at one read tip -- and only then advances the ref
+    through :func:`_advance_approved_tip`. It never projects or commits: the branch is kept, so an
+    unproven commit is not lost, and the ref simply stays at the landing tip (#7300's guarantee:
+    nothing after the landing is recorded as landed unless proven).
+
+    The #7935 pre-landing containment runs first, as it does before a delete: the PASS records the
+    landed ref at the landing tip, which already covers a foreign pre-landing commit, so when such a
+    commit's Mission-directory change is not on the target the ref is cleared (reclaim then refuses)
+    instead of letting a later ``archive reclaim`` delete the change with the branch.
+    """
+    if not _contain_pre_landing_commits_on_retained_branch(run):
+        return
+    checkpoint = run.coord_checkpoint
+    base = _late_window_base(run)
+    branch = run.lanes_manifest.mission_branch
+    if checkpoint is None or not base or checkpoint.ref not in (branch, f"refs/heads/{branch}"):
+        return
+    projected_tip = _resolve_ref_sha(run.main_repo, checkpoint.ref)
+    if not projected_tip:
+        return
+    target = run.lanes_manifest.target_branch
+    try:
+        if not _post_checkpoint_commit_shas(run.main_repo, base, projected_tip):
+            return
+        stranded = _unlanded_paths_outside_mission_dir(run, base, projected_tip)
+        if stranded:
+            outside = escape(f"files outside the Mission directory: {', '.join(stranded[:5])}")
+            console.print(_retained_window_unproven(branch, target, outside))
+            return
+        _assert_window_landed_in_every_mission_dir(run, base=base, projected_tip=projected_tip, branch=branch, target=target)
+    except CoordinationTeardownError as exc:
+        console.print(_retained_window_unproven(branch, target, f"the late-window proof refused: {escape(str(exc))}"))
+        return
+    except GitCommandError as exc:
+        console.print(_retained_window_unproven(branch, target, escape(str(exc))))
+        return
+    _advance_approved_tip(run, checkpoint.ref, projected_tip)
+
+
+def _contain_pre_landing_commits_on_retained_branch(run: _MergeRunState) -> bool:
+    """Whether every foreign pre-landing change is on the target; when not, clear the landed ref and say so (#7956 review)."""
+    branch = run.lanes_manifest.mission_branch
+    target = run.lanes_manifest.target_branch
+    try:
+        _refuse_unlanded_pre_landing_commits(run)
+    except CoordinationTeardownError as exc:
+        _clear_landed_coordination_ref(run)
+        console.print(_retained_pre_landing_unlanded(branch, target, escape(str(exc))))
+        return False
+    return True
+
+
+def _refuse_unlanded_pre_landing_commits_clearing_landed_ref(run: _MergeRunState) -> None:
+    """Teardown's #7935 containment; a refusal also clears the landed-coordination ref (#7956 review).
+
+    The late window just above advanced the landed ref to the proven tip, which covers every foreign
+    pre-landing commit. A refusal keeps the triple, so without this a later ``archive reclaim`` of the
+    kept branch would delete the very change the refusal protects.
+    """
+    try:
+        _refuse_unlanded_pre_landing_commits(run)
+    except CoordinationTeardownError:
+        _clear_landed_coordination_ref(run)
+        raise
 
 
 def _clear_landed_coordination_ref(run: _MergeRunState) -> None:
@@ -1191,6 +1284,8 @@ def _cleanup_mission_branch_and_coordination(run: _MergeRunState) -> None:
         if run.teardown_coordination:
             _teardown_coordination_triple(run)
             console.print("  Cleaned up mission/coordination branch + worktree")
+        else:
+            _prove_retained_coordination_window(run)
         return
 
     from specify_cli.lanes.single_branch_landing import lands_mission_branch
