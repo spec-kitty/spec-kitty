@@ -38,8 +38,8 @@
       "provider": "__resolved_provider_absent__",
       "review": null,
       "role": "reviewer",
-      "shell_pid": null,
-      "shell_pid_created_at": null,
+      "shell_pid": 1797740,
+      "shell_pid_created_at": "1790503729.56",
       "subtasks": {
         "T001": "done",
         "T002": "done",
