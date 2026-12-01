@@ -116,12 +116,15 @@ def test_system_actor_survives_the_event_round_trip() -> None:
     assert set(reread.actor) == _FOUR_KEYS
 
 
-def test_five_key_actor_stays_a_reader_only_shape() -> None:
-    """The mission adds no fifth key: the package decoder still refuses it (#6721)."""
+def test_five_key_system_actor_is_read_by_both_decoders() -> None:
+    """Both decoders read a system actor with ``profile_source: None`` (events 11.5.0, #263).
+
+    The system actor itself is still written with four keys (see the round trip
+    above); writing ``profile_source`` is #6721.
+    """
     five_key = {**build_system_actor("merge"), "profile_source": None}
     assert decode_actor(five_key) == five_key
-    with pytest.raises(ValueError, match="exactly"):
-        diary_decode_actor(five_key)
+    assert diary_decode_actor(five_key) == five_key
 
 
 # ---------------------------------------------------------------------------

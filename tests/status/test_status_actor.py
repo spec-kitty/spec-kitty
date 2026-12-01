@@ -232,18 +232,16 @@ def test_decode_actor_round_trips_the_five_key_dict() -> None:
     assert decoded is not value
 
 
-def test_package_decoder_rejects_the_five_key_dict_the_cli_decoder_accepts() -> None:
-    """Pins today's split: ``spec_kitty_events`` 11.0.0 refuses the 5-key actor, the CLI reader accepts it.
+def test_package_decoder_accepts_the_five_key_dict_the_cli_decoder_accepts() -> None:
+    """``spec_kitty_events`` 11.5.0 accepts the 5-key actor too (events #263), so both readers agree.
 
-    No writer may emit the 5-key shape while this holds. When #6721 raises the
-    ``spec-kitty-events`` floor to a release whose ``diary.decode_actor`` accepts
-    ``profile_source``, flip the package assertion (and let writers emit it).
+    The floor rose to 11.5.0 for #7794. Writers still emit the 4-key shape until
+    #6721 lets them write ``profile_source``.
     """
     value = {"tool": "claude", "role": "implementer", "profile": "python-pedro", "profile_source": "flag", "model": None}
 
     assert decode_actor(value) == value
-    with pytest.raises(ValueError, match="structured actor must contain exactly"):
-        diary_decode_actor(value)
+    assert diary_decode_actor(value) == value
 
 
 def test_decode_actor_accepts_legacy_four_key_dict_and_strings() -> None:
