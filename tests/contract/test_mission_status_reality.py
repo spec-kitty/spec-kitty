@@ -2650,9 +2650,25 @@ def timing_problems(name: str, measured: float, bound: float, counts: str) -> li
     return [f"{name}: {measured:.3f} s exceeds the {bound:g} s bound ({counts})"] if measured > bound else []
 
 
+def index_masked_fs(base: ops_reader.FileSystem = ops_reader.REAL_FS) -> ops_reader.FileSystem:
+    """``base`` with the Ops index reported absent, so a corpus read takes its candidates from the directory, as the oracle does (#7966).
+
+    ``kitty-ops/ops-index.jsonl`` is gitignored and clone-local: ``spec-kitty dispatch`` writes it holding only the Ops of that clone, and a
+    present index is the whole candidate set (FR-018). The corpus cases compare the reader with the committed directory, so they must not
+    depend on whether this clone ever dispatched an Op. FR-018 itself stays pinned by AC-OPS 5 in ``test_mission_status_ops.py``.
+    """
+
+    def open_binary(path: Path) -> bytes:
+        if path.name == ops_reader.INDEX_NAME:
+            raise FileNotFoundError(path)
+        return base.open_binary(path)
+
+    return ops_reader.FileSystem(stat=base.stat, scandir=base.scandir, open_binary=open_binary)
+
+
 def counting_ops_fs(opened: list[int]) -> ops_reader.FileSystem:
-    """The real file-system seam of the Ops reader with a counter on every file it opens (a fresh one per repeat)."""
-    real = ops_reader.REAL_FS
+    """The index-masked file-system seam of the Ops reader with a counter on every file it opens (a fresh one per repeat)."""
+    real = index_masked_fs()
 
     def open_binary(path: Path) -> bytes:
         opened[0] += 1
@@ -3044,7 +3060,7 @@ def walk_ops(repo_root: Path, contract: helper.Contract, tools: helper.ContractT
     before = helper.LEDGER.snapshot()
     outcome: ops_reader.OpsOutcome | None = None
     while True:
-        outcome = ops_reader.list_ops(repo_root, tools=tools, page_size=page_size, cursor=cursor)
+        outcome = ops_reader.list_ops(repo_root, tools=tools, page_size=page_size, cursor=cursor, fs=index_masked_fs())
         pages += 1
         if outcome.status != 200:
             problems.append(f"page {pages} answered {outcome.status}")
@@ -3975,6 +3991,27 @@ def test_a_planted_over_bound_listing_fails_and_a_cache_hit_is_never_read_as_fas
     assert any("exceeds" in line for line in slow), "a 6 s listing must fail the 5 s bound"
     assert listing_problems(repo, tools, expected_files=0)[0], "a bound over no file proves nothing"
     assert timing_problems("combined", 121.0, BOUND_SECONDS, "counts") and not timing_problems("combined", 120.0, BOUND_SECONDS, "counts")
+
+
+def test_the_corpus_reads_ignore_a_clone_local_ops_index(tmp_path: Path, contract: helper.Contract, tools: helper.ContractTools) -> None:
+    """#7966: a one-line index as ``spec-kitty dispatch`` writes it leaves the walk and the listing on the directory; the seam is what does it."""
+    ops_dir = tmp_path / ops_reader.OPS_DIRECTORY
+    ops_dir.mkdir(parents=True)
+    for name in sorted(os.listdir(REPO_ROOT / ops_reader.OPS_DIRECTORY))[:40]:
+        if name != ops_reader.INDEX_NAME:
+            (ops_dir / name).write_bytes((REPO_ROOT / ops_reader.OPS_DIRECTORY / name).read_bytes())
+    scan = oracles.scan_ops(tmp_path)
+    assert len(scan.served) >= 2, "the control needs at least two served Ops"
+    one = sorted(scan.served)[0]
+    index_line = {"invocation_id": one, "profile_id": "implementer-ivan", "started_at": "2026-12-01T00:00:00+00:00"}
+    (ops_dir / ops_reader.INDEX_NAME).write_text(json.dumps(index_line) + "\n")
+    unmasked = ops_reader.list_ops(tmp_path, tools=tools, page_size=OPS_PAGE_SIZE)
+    assert unmasked.body["totalCount"] == 1, "the control: an unmasked reader takes the present index as the candidate set (FR-018)"
+    walk = walk_ops(tmp_path, contract, tools)
+    assert ops_walk_problems(walk, scan, len(scan.served) + len(scan.skipped)) == []
+    assert walk.total == len(scan.served)
+    problems, measured = listing_problems(tmp_path, tools, expected_files=len(scan.served) + len(scan.skipped))
+    assert all("a cache was hit" not in line for line in problems) and min(measured.opens) >= len(scan.served)
 
 
 def test_the_cache_the_result_mutation_turns_the_real_listing_case_red(tools: helper.ContractTools) -> None:
