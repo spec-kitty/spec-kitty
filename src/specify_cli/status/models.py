@@ -152,7 +152,7 @@ class ProfileSource(StrEnum):
 
     The single authority for the ``profile_source`` vocabulary: :func:`decode_actor`
     validates against it. No writer emits ``profile_source`` yet: the shared events
-    decoder accepts only the 4-key actor, so writers wait for #6721. A
+    decoder accepts it since the 11.5.0 floor, and writing it is #6721. A
     ``wp_frontmatter`` profile is planned, not proven, so
     :func:`actor_full_identity` ignores it (FR-013).
     """
