@@ -4010,8 +4010,9 @@ def test_the_corpus_reads_ignore_a_clone_local_ops_index(tmp_path: Path, contrac
     walk = walk_ops(tmp_path, contract, tools)
     assert ops_walk_problems(walk, scan, len(scan.served) + len(scan.skipped)) == []
     assert walk.total == len(scan.served)
-    problems, measured = listing_problems(tmp_path, tools, expected_files=len(scan.served) + len(scan.skipped))
-    assert all("a cache was hit" not in line for line in problems) and min(measured.opens) >= len(scan.served)
+    discovered = len(scan.served) + len(scan.skipped)
+    problems, measured = listing_problems(tmp_path, tools, expected_files=discovered)
+    assert all("a cache was hit" not in line for line in problems) and min(measured.opens) >= discovered
 
 
 def test_the_cache_the_result_mutation_turns_the_real_listing_case_red(tools: helper.ContractTools) -> None:
