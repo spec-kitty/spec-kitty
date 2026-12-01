@@ -12,14 +12,20 @@ from __future__ import annotations
 import json
 import subprocess
 from collections.abc import Sequence
+from dataclasses import replace
 from pathlib import Path
 from types import SimpleNamespace
 from typing import Any, cast
 
 import pytest
 
-from specify_cli.acceptance import _build_acceptance_instructions, pr_mode_lane_cleanup
-from specify_cli.consolidation.lane_cleanup import LaneCleanupOutcome
+from specify_cli.acceptance import (
+    _build_acceptance_instructions,
+    _pr_mode_cleanup_lines,
+    pr_mode_lane_cleanup,
+)
+from specify_cli.consolidation.lane_cleanup import CANCELED_DEPENDENCY_LANE_KEPT, LaneCleanupOutcome
+from specify_cli.consolidation.reconciliation_kernel import canceled_dependency_lane_ids
 from specify_cli.core.paths import MissionMetaReadError
 from specify_cli.git.destructive_guard import NOT_LANDED_ON_NAMED_REMOTE
 from specify_cli.lanes.compute import lane_created_branch
@@ -104,7 +110,7 @@ def mission(tmp_path: Path) -> tuple[Path, Path, dict[str, Path]]:
 
 def test_pr_mode_removes_absorbed_lanes_before_pr_merge(mission: tuple[Path, Path, dict[str, Path]]) -> None:
     root, feature_dir, worktrees = mission
-    report = pr_mode_lane_cleanup(root, feature_dir, _PR_HEAD, probe=_idle)
+    report = pr_mode_lane_cleanup(root, feature_dir, _PR_HEAD, canceled_wp_ids=frozenset(), probe=_idle)
     assert report is not None
     by_lane = {result.item.lane_id: result for result in report.results}
     assert by_lane["lane-a"].outcome is LaneCleanupOutcome.REMOVED
@@ -115,7 +121,7 @@ def test_pr_mode_removes_absorbed_lanes_before_pr_merge(mission: tuple[Path, Pat
 
 def test_pr_mode_keeps_unpushed_lane_reported(mission: tuple[Path, Path, dict[str, Path]]) -> None:
     root, feature_dir, worktrees = mission
-    report = pr_mode_lane_cleanup(root, feature_dir, _PR_HEAD, probe=_idle)
+    report = pr_mode_lane_cleanup(root, feature_dir, _PR_HEAD, canceled_wp_ids=frozenset(), probe=_idle)
     assert report is not None
     kept = {result.item.lane_id: result for result in report.kept}
     assert kept["lane-b"].code == NOT_LANDED_ON_NAMED_REMOTE
@@ -152,7 +158,7 @@ def _write_meta(feature_dir: Path, **fields: object) -> None:
 def test_pr_mode_honours_meta_lane_retention(mission: tuple[Path, Path, dict[str, Path]], flag: object) -> None:
     root, feature_dir, worktrees = mission
     _write_meta(feature_dir, retain_worktrees=flag, retain_branches=flag)
-    report = pr_mode_lane_cleanup(root, feature_dir, _PR_HEAD, probe=_idle)
+    report = pr_mode_lane_cleanup(root, feature_dir, _PR_HEAD, canceled_wp_ids=frozenset(), probe=_idle)
     assert report is not None
     by_lane = {result.item.lane_id: result for result in report.results}
     assert by_lane["lane-a"].outcome is LaneCleanupOutcome.RETAINED_BY_POLICY
@@ -164,5 +170,105 @@ def test_pr_mode_corrupt_meta_removes_nothing(mission: tuple[Path, Path, dict[st
     root, feature_dir, worktrees = mission
     (feature_dir / "meta.json").write_text("{not json", encoding="utf-8")
     with pytest.raises(MissionMetaReadError):
-        pr_mode_lane_cleanup(root, feature_dir, _PR_HEAD, probe=_idle)
+        pr_mode_lane_cleanup(root, feature_dir, _PR_HEAD, canceled_wp_ids=frozenset(), probe=_idle)
+    assert worktrees["lane-a"].exists()
+
+
+# --- #7931: a fully canceled lane a live lane depends on is kept -------------------------------
+
+
+def _depends(feature_dir: Path, **depends_on: tuple[str, ...]) -> None:
+    """Rewrite ``lanes.json`` so each named lane depends on the given lanes."""
+    manifest = _manifest()
+    lanes = [replace(lane, depends_on_lanes=depends_on.get(lane.lane_id.replace("-", "_"), ())) for lane in manifest.lanes]
+    write_lanes_json(feature_dir, replace(manifest, lanes=lanes))
+
+
+def test_pr_mode_keeps_canceled_lane_a_live_lane_depends_on(mission: tuple[Path, Path, dict[str, Path]]) -> None:
+    root, feature_dir, worktrees = mission
+    _depends(feature_dir, lane_b=("lane-a",))
+    branch = lane_created_branch(_manifest(), "lane-a")
+    tip_before = _git(root, "rev-parse", branch)
+    _git(root, "update-ref", f"refs/spec-kitty/lane-tip/{branch}", tip_before)
+
+    report = pr_mode_lane_cleanup(root, feature_dir, _PR_HEAD, canceled_wp_ids=frozenset({"WP01"}), probe=_idle)
+
+    assert report is not None
+    kept = {result.item.lane_id: result for result in report.kept}
+    assert kept["lane-a"].code == CANCELED_DEPENDENCY_LANE_KEPT
+    assert worktrees["lane-a"].exists()
+    assert _git(root, "rev-parse", branch) == tip_before
+    assert _git(root, "rev-parse", f"refs/spec-kitty/lane-tip/{branch}") == tip_before
+    assert any("lane-a" in line and CANCELED_DEPENDENCY_LANE_KEPT in line for line in report.render_lines())
+    # lane-b still goes through the landing guard (the pushed head does not carry it).
+    assert kept["lane-b"].code == NOT_LANDED_ON_NAMED_REMOTE
+
+
+def test_pr_mode_removes_canceled_lane_no_live_lane_depends_on(mission: tuple[Path, Path, dict[str, Path]]) -> None:
+    root, feature_dir, worktrees = mission
+    report = pr_mode_lane_cleanup(root, feature_dir, _PR_HEAD, canceled_wp_ids=frozenset({"WP01"}), probe=_idle)
+    assert report is not None
+    by_lane = {result.item.lane_id: result for result in report.results}
+    assert by_lane["lane-a"].outcome is LaneCleanupOutcome.REMOVED
+    assert not worktrees["lane-a"].exists()
+
+
+def test_pr_mode_removes_canceled_lane_only_canceled_lanes_depend_on(mission: tuple[Path, Path, dict[str, Path]]) -> None:
+    root, feature_dir, worktrees = mission
+    _depends(feature_dir, lane_b=("lane-a",))
+    report = pr_mode_lane_cleanup(root, feature_dir, _PR_HEAD, canceled_wp_ids=frozenset({"WP01", "WP02"}), probe=_idle)
+    assert report is not None
+    by_lane = {result.item.lane_id: result for result in report.results}
+    assert by_lane["lane-a"].outcome is LaneCleanupOutcome.REMOVED
+
+
+def _lane(lane_id: str, wp: str, *depends: str) -> ExecutionLane:
+    return ExecutionLane(lane_id=lane_id, wp_ids=(wp,), write_scope=(), predicted_surfaces=(), depends_on_lanes=depends, parallel_group=0)
+
+
+def test_canceled_dependency_lanes_are_found_transitively() -> None:
+    manifest = replace(
+        _manifest(),
+        lanes=[
+            _lane("lane-a", "WP01"),
+            _lane("lane-b", "WP02", "lane-a"),
+            _lane("lane-c", "WP03", "lane-b"),
+            _lane("lane-d", "WP04"),
+            _lane("lane-e", "WP05", "lane-x"),
+        ],
+    )
+    held = canceled_dependency_lane_ids(manifest, frozenset({"WP01", "WP02", "WP04"}))
+    assert held == {"lane-a", "lane-b"}
+
+
+def test_canceled_lane_that_depends_on_a_live_lane_is_not_held() -> None:
+    # The #7881 shape: the canceled lane depends on a live one; nothing live depends on it.
+    manifest = replace(_manifest(), lanes=[_lane("lane-a", "WP01"), _lane("lane-b", "WP02", "lane-a")])
+    assert canceled_dependency_lane_ids(manifest, frozenset({"WP02"})) == frozenset()
+
+
+def test_canceled_dependency_walk_terminates_on_a_cycle() -> None:
+    # read_lanes_json does not reject cycles; a hand-edited lanes.json must not hang accept.
+    manifest = replace(_manifest(), lanes=[_lane("lane-a", "WP01", "lane-b"), _lane("lane-b", "WP02", "lane-a", "lane-b"), _lane("lane-c", "WP03", "lane-a")])
+    assert canceled_dependency_lane_ids(manifest, frozenset({"WP03"})) == frozenset()
+    assert canceled_dependency_lane_ids(manifest, frozenset({"WP02"})) == {"lane-b"}
+
+
+def test_planning_lane_is_neither_live_nor_held() -> None:
+    # Consolidate's rule: a planning lane is never a live dependent and never a held dependency.
+    planning_dependent = replace(_manifest(), lanes=[_lane("lane-a", "WP01"), _lane("lane-planning", "WP02", "lane-a")])
+    assert canceled_dependency_lane_ids(planning_dependent, frozenset({"WP01"})) == frozenset()
+    planning_dependency = replace(_manifest(), lanes=[_lane("lane-planning", "WP02"), _lane("lane-b", "WP03", "lane-planning")])
+    assert canceled_dependency_lane_ids(planning_dependency, frozenset({"WP02"})) == frozenset()
+
+
+def test_accept_passes_its_canceled_work_packages_to_the_cleanup(mission: tuple[Path, Path, dict[str, Path]]) -> None:
+    # The wiring a committed pr-mode acceptance uses: the summary's canceled bucket reaches the hold.
+    root, feature_dir, worktrees = mission
+    _depends(feature_dir, lane_b=("lane-a",))
+    summary = cast(Any, SimpleNamespace(primary_repo_root=root, feature_dir=feature_dir, lanes={"canceled": ["WP01"], "approved": ["WP02"]}))
+
+    lines = _pr_mode_cleanup_lines(summary, _PR_HEAD)
+
+    assert any("lane-a" in line and CANCELED_DEPENDENCY_LANE_KEPT in line for line in lines), lines
     assert worktrees["lane-a"].exists()

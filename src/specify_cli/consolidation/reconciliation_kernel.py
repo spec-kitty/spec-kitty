@@ -209,6 +209,24 @@ def _dependency_lane_ids(lanes_manifest: LanesManifest, lane: ExecutionLane) -> 
     return sorted(seen)
 
 
+def canceled_dependency_lane_ids(lanes_manifest: LanesManifest, excluded_canceled_wp_ids: frozenset[str]) -> frozenset[str]:
+    """The fully canceled code lanes some live code lane depends on, transitively (#5569, #7931).
+
+    Live is a code (non-planning) lane that is not fully canceled. The one rule both sides read:
+    ``consolidate`` refuses when such a lane's branch is unreadable
+    (``reconciliation_canceled._unreadable_canceled_dependency_lanes``), and ``accept``'s pr-mode
+    cleanup therefore never removes one (``acceptance.pr_mode_lane_cleanup``).
+    """
+    by_id = {lane.lane_id: lane for lane in lanes_manifest.lanes}
+    return frozenset(
+        dep
+        for lane in lanes_manifest.lanes
+        if not is_planning_lane(lane) and not lane_fully_canceled(lane, excluded_canceled_wp_ids)
+        for dep in _dependency_lane_ids(lanes_manifest, lane)
+        if not is_planning_lane(by_id[dep]) and lane_fully_canceled(by_id[dep], excluded_canceled_wp_ids)
+    )
+
+
 # Lives in the kernel (rank 0) because the closed world, the canceled-lane readers, the approved bound and the
 # approved-reviewed attestation all read the same anchor set; any higher home would make them import upwards.
 def _closed_world_anchors(
@@ -362,5 +380,6 @@ __all__ = [
     "_lane_is_approved",
     "_lane_tip_commits",
     "_planning_prefix",
+    "canceled_dependency_lane_ids",
     "is_mission_bookkeeping_path",
 ]

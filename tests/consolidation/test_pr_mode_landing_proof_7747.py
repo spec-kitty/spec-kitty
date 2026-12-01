@@ -111,7 +111,7 @@ def pushed(tmp_path: Path) -> tuple[Path, Path, Path, Path]:
 
 def test_a_lane_whose_head_carries_its_work_is_removed(pushed: tuple[Path, Path, Path, Path]) -> None:
     root, feature_dir, lane, _head = pushed
-    report = pr_mode_lane_cleanup(root, feature_dir, _PR_HEAD, probe=_idle)
+    report = pr_mode_lane_cleanup(root, feature_dir, _PR_HEAD, canceled_wp_ids=frozenset(), probe=_idle)
     assert report is not None
     [result] = report.results
     assert result.outcome is LaneCleanupOutcome.REMOVED, result
@@ -121,7 +121,7 @@ def test_a_lane_whose_head_carries_its_work_is_removed(pushed: tuple[Path, Path,
 def test_a_lane_with_work_the_head_lacks_is_kept(pushed: tuple[Path, Path, Path, Path]) -> None:
     root, feature_dir, lane, _head = pushed
     _commit(lane, "late work", {"src/late.py": "z = 3\n"})
-    report = pr_mode_lane_cleanup(root, feature_dir, _PR_HEAD, probe=_idle)
+    report = pr_mode_lane_cleanup(root, feature_dir, _PR_HEAD, canceled_wp_ids=frozenset(), probe=_idle)
     assert report is not None
     [result] = report.results
     assert result.outcome is LaneCleanupOutcome.KEPT, result
