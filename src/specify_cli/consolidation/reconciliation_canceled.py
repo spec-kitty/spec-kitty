@@ -22,7 +22,7 @@ from specify_cli.consolidation.reconciliation_claim_types import CanceledDepende
 from specify_cli.consolidation.reconciliation_kernel import (
     _ClaimEventLog,
     _closed_world_anchors,
-    _dependency_lane_ids,
+    canceled_dependency_lane_ids,
     _is_bookkeeping,
     _lane_branch_for,
     _lane_first_parent_spine,
@@ -745,15 +745,10 @@ def _unreadable_canceled_dependency_lanes(
     not the proof: ``read_tip`` returns ``None`` on any git failure, and the ref is
     normally cleared when a lane becomes fully terminal.
     """
-    live_dependencies = {
-        dep
-        for lane in lanes_manifest.lanes
-        if not is_planning_lane(lane) and not lane_fully_canceled(lane, excluded_canceled_wp_ids)
-        for dep in _dependency_lane_ids(lanes_manifest, lane)
-    }
+    held = canceled_dependency_lane_ids(lanes_manifest, excluded_canceled_wp_ids)
     unreadable: list[_UnreadableCanceledLane] = []
     for lane in sorted(lanes_manifest.lanes, key=lambda candidate: candidate.lane_id):
-        if lane.lane_id not in live_dependencies or is_planning_lane(lane) or not lane_fully_canceled(lane, excluded_canceled_wp_ids):
+        if lane.lane_id not in held:
             continue
         branch = _lane_branch_for(lanes_manifest, lane.lane_id)
         if not branch_exists(repo_root, branch):

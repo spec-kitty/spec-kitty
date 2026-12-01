@@ -2234,6 +2234,7 @@ def pr_mode_lane_cleanup(
     feature_dir: Path,
     branch: str,
     *,
+    canceled_wp_ids: frozenset[str],
     probe: Callable[[Sequence[Path]], ProcessProbeResult] | None = None,
 ) -> LaneCleanupReport | None:
     """FR-036 / SC-006: remove every code lane the pushed PR head absorbs, before the PR merges (unless the Mission retains it).
@@ -2242,8 +2243,14 @@ def pr_mode_lane_cleanup(
     through the lane-cleanup module bound to ``guarded_landed_removal``. A lane the pushed head does
     not carry is kept with the guard's code (``NOT_LANDED_ON_NAMED_REMOTE``), a missing tracking ref
     keeps every lane (``LANDING_REF_UNNAMED``). ``None`` when the Mission has no ``lanes.json``.
+
+    #7931: a lane whose work packages are all in *canceled_wp_ids* and that a live lane depends on
+    is kept, branch, worktree and lane-tip ref alike (``CANCELED_DEPENDENCY_LANE_KEPT``):
+    ``consolidate`` still reads it to subtract its commits from the dependent lane, and refuses
+    when it is missing. ``consolidate``'s own cleanup handles it after the verified landing.
     """
     from specify_cli.consolidation import lane_cleanup
+    from specify_cli.consolidation.reconciliation_kernel import canceled_dependency_lane_ids
     from specify_cli.coordination.coherence import CheckoutRole, residue_context_or_strictest
     from specify_cli.core.paths import resolve_merge_retention
     from specify_cli.lanes.persistence import read_lanes_json
@@ -2257,18 +2264,23 @@ def pr_mode_lane_cleanup(
     decision = resolve_merge_retention(feature_dir, explicit_delete_branch=None, explicit_remove_worktree=None)
     retention = lane_cleanup.LaneRetention(remove_worktree=decision.remove_worktree, delete_branch=decision.delete_branch)
     items = lane_cleanup.plan_lane_cleanup(manifest, repo_root=repo_root)
+    held = canceled_dependency_lane_ids(manifest, canceled_wp_ids)
+    kept = [lane_cleanup.kept_canceled_dependency_lane(item) for item in items if item.lane_id in held]
+    items = tuple(item for item in items if item.lane_id not in held)
     remote = _pr_head_remote(repo_root, branch)
     landing = lane_cleanup.RemoteRef(remote=remote, ref=f"refs/remotes/{remote}/{branch}")
     context = residue_context_or_strictest(repo_root, manifest.mission_slug, CheckoutRole.LANE)
     # #7747 (G1): the Mission slug makes the landing proof set aside the bookkeeping a lane never authored.
     remover = lane_cleanup.GuardedLaneRemover(repo_root, context=context, probe=probe or processes_with_cwd_under, mission_slug=manifest.mission_slug)
-    return lane_cleanup.apply(items, remover, landing=landing, retention=retention)
+    report = lane_cleanup.apply(items, remover, landing=landing, retention=retention)
+    return lane_cleanup.LaneCleanupReport(results=(*kept, *report.results)) if kept else report
 
 
 def _pr_mode_cleanup_lines(summary: AcceptanceSummary, branch: str) -> list[str]:
     """The cleanup report lines of a committed pr-mode acceptance; never raises (a failed cleanup is a note)."""
     try:
-        report = pr_mode_lane_cleanup(summary.primary_repo_root, summary.feature_dir, branch)
+        canceled = frozenset(summary.lanes.get("canceled", []))
+        report = pr_mode_lane_cleanup(summary.primary_repo_root, summary.feature_dir, branch, canceled_wp_ids=canceled)
     except (OSError, RuntimeError, ValueError, CorruptLanesError) as exc:  # the acceptance is committed: report, never raise
         return [f"Lane cleanup did not run ({exc}); run `{_PRUNE_BACKSTOP}` after the pull request lands."]
     return report.render_lines() if report is not None else []
