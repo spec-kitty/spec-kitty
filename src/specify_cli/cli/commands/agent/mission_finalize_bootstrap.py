@@ -850,6 +850,7 @@ def _emit_validate_only_report(
     planning_sha: PlanningCommitResolution | None = None,
     refresh_status_findings: list[str] | None = None,
     frozen: FrozenLaneMembership | None = None,
+    topology_decision: object = None,
 ) -> None:
     """Phase: emit the --validate-only report (INV-6: zero mutation).
 
@@ -889,6 +890,20 @@ def _emit_validate_only_report(
         mission_id = raw_mission_id if isinstance(raw_mission_id, str) else None
         raw_mission_branch = meta.get("mission_branch") if meta else None
         mission_branch = raw_mission_branch if isinstance(raw_mission_branch, str) else None
+        # #7744: when a provisional Mission will settle to a different topology,
+        # preview the lane set it will actually settle to, not the provisional one.
+        if topology_decision is not None:
+            from mission_runtime.context import MissionTopology
+            settled_topo_raw = getattr(topology_decision, "to_topology", None)
+            if isinstance(settled_topo_raw, str):
+                try:
+                    settled_topology = MissionTopology(settled_topo_raw)
+                except ValueError:
+                    settled_topology = topology_from_meta(meta or {}, planning_dir)
+            else:
+                settled_topology = topology_from_meta(meta or {}, planning_dir)
+        else:
+            settled_topology = topology_from_meta(meta or {}, planning_dir)
         lanes_manifest_dry = _compute_lanes_validate(
             dependency_graph=wp_dependencies,
             ownership_manifests=wp_manifests,
@@ -897,7 +912,7 @@ def _emit_validate_only_report(
             wp_bodies=wp_bodies,
             mission_id=mission_id,
             previous_lanes=read_lanes_json(planning_dir),
-            topology=topology_from_meta(meta or {}, planning_dir),
+            topology=settled_topology,
             mission_branch=mission_branch,
             frozen=frozen,
         )
