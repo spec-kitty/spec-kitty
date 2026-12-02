@@ -1809,6 +1809,7 @@ def finalize_tasks(
                 planning_sha=planning_sha,
                 refresh_status_findings=refresh_status_findings,
                 frozen=validated.frozen,
+                topology_decision=validated.topology_decision,
             )
             return
 
