@@ -1124,3 +1124,50 @@ def test_a_performance_escalation_explains_the_weekly_cadence_and_the_main_dispa
     assert "gh workflow run ci-nightly.yml --ref main" in body
     assert body.index("runs weekly") < body.index(mod.escalation_marker("performance"))
     assert "runs weekly" not in mod.issue_body("e2e", "https://example.invalid/run/1")
+
+
+# ---------------------------------------------------------------------------
+# #7981: an inner SIGINT timeout leaves a xunit that covers only the tests that finished.
+# A truncated report must not read as the full result: it names the timeout, states no
+# delta (unreached tests are not "now passing") and leaves the recorded ids untouched.
+# ---------------------------------------------------------------------------
+
+
+def test_recurrence_on_a_truncated_report_names_the_timeout_and_keeps_the_recorded_ids() -> None:
+    from scripts.ci.nightly_xunit import XunitRead, with_recorded_ids
+
+    existing = _triaged_issue(77)
+    existing["body"] = with_recorded_ids(mod.escalation_marker("integration-next-shard-4"), ["tests/a.py::test_old"])
+    report = XunitRead((_failed("tests/b.py::test_new"),), None)
+    client = FakeClient(existing=existing)
+    mod.run_escalation(client, ref=_MAIN, suite_key="integration-next-shard-4", conclusion="failure", report=report, truncated=True)
+
+    comment = _call_args(client, "comment")[1]
+    assert mod.TRUNCATED_NOTE in comment
+    assert "tests/b.py::test_new" in comment
+    assert "Now passing" not in comment
+    assert "Newly failing" not in comment
+    assert "update_body" not in _call_names(client)
+
+
+def test_a_new_issue_on_a_truncated_report_names_the_timeout_and_records_no_ids() -> None:
+    from scripts.ci.nightly_xunit import XunitRead, recorded_ids
+
+    body = mod.issue_body("integration-next-shard-4", "https://run/1", report=XunitRead((), None), truncated=True)
+    assert mod.TRUNCATED_NOTE in body
+    assert recorded_ids(body) is None
+
+
+def test_main_passes_truncated_into_the_issue(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("GH_TOKEN", _FAKE_TOKEN)
+    created: dict[str, str] = {}
+
+    def _fake_create(self: Any, *, title: str, body: str, labels: list[str]) -> dict[str, Any]:
+        created["body"] = body
+        return _triaged_issue(5)
+
+    monkeypatch.setattr(mod.GitHubIssueClient, "find_open_issue_by_marker", lambda self, marker: None)
+    monkeypatch.setattr(mod.GitHubIssueClient, "create_issue", _fake_create)
+    args = [*_MAIN_ARGS, "--suite-key", "integration-next-shard-4", "--conclusion", "failure", "--repo", "spec-kitty/spec-kitty", "--truncated"]
+    assert mod.main(args) == 0
+    assert mod.TRUNCATED_NOTE in created["body"]

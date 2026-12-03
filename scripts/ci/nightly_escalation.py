@@ -103,6 +103,15 @@ _JOB_RESULT_NOTES = {
     ),
 }
 
+# #7981: an inner SIGINT timeout (exit 124, or 137 after its --kill-after grace) leaves a xunit
+# that covers only the tests that finished. Such a report is evidence, never the full result:
+# it states no delta (an unreached test is not "now passing") and records no ids.
+TRUNCATED_NOTE = (
+    "The suite was stopped by its time budget before it finished, so the xunit covers only the tests that "
+    "completed. Tests it never reached are not listed and are not counted as passing. Open the run to see "
+    "how far it got."
+)
+
 # The only ref whose nightly verdict may touch a standing P0 (open/bump/close).
 MAINLINE_REF = "refs/heads/main"
 
@@ -175,7 +184,7 @@ def _cadence_note(suite_key: str) -> str:
     return _WEEKLY_SUITE_NOTES.get(suite_key, "")
 
 
-def issue_body(suite_key: str, run_url: str | None, *, report: XunitRead | None = None, job_result: str | None = None) -> str:
+def issue_body(suite_key: str, run_url: str | None, *, report: XunitRead | None = None, job_result: str | None = None, truncated: bool = False) -> str:
     """Return the body for a freshly created escalation issue (carries the marker)."""
     marker = escalation_marker(suite_key)
     note = job_result_note(job_result, report)
@@ -192,18 +201,33 @@ def issue_body(suite_key: str, run_url: str | None, *, report: XunitRead | None 
         body = body.replace(marker, issue_evidence(report) + marker, 1)
     if note:
         body = body.replace(marker, f"{note}\n\n{marker}", 1)
+    if truncated:
+        body = body.replace(marker, f"{TRUNCATED_NOTE}\n\n{marker}", 1)
+        return body
     if report is not None and report.problem is None:
         return with_recorded_ids(body, [item.test_id for item in report.failures])
     return body
 
 
-def _recurrence_comment(suite_key: str, run_url: str | None, *, report: XunitRead | None = None, previous_body: str = "", job_result: str | None = None) -> str:
+def _recurrence_comment(
+    suite_key: str,
+    run_url: str | None,
+    *,
+    report: XunitRead | None = None,
+    previous_body: str = "",
+    job_result: str | None = None,
+    truncated: bool = False,
+) -> str:
     text = f"The nightly `{suite_key}` suite failed again on {_run_reference(run_url)}."
     note = job_result_note(job_result, report)
     if note:
         text += f"\n\n{note}"
+    if truncated:
+        text += f"\n\n{TRUNCATED_NOTE}"
     if report is None:
         return text
+    if truncated:
+        return text + "\n\n" + issue_evidence(report).rstrip("\n") + "\n"
     return text + recurrence_evidence(previous_body, report)
 
 
@@ -347,6 +371,7 @@ def run_escalation(
     run_url: str | None = None,
     report: XunitRead | None = None,
     job_result: str | None = None,
+    truncated: bool = False,
     warn: Callable[[str], None] = _emit_warning,
 ) -> str:
     """Apply the dedup/open/close policy for one suite; return a human summary.
@@ -359,6 +384,8 @@ def run_escalation(
     failure is reported through ``warn`` and noted in the summary, never raised.
     ``job_result`` (the GitHub job result) only explains a red in the issue text
     (:func:`job_result_note`); it never decides whether to open, bump or close.
+    ``truncated`` marks a report the suite's time budget cut short (#7981): the issue
+    names it, and no delta is stated and no ids are recorded from it.
     """
     if not escalation_allowed(ref):
         return _non_mainline_summary(suite_key, ref)
@@ -370,13 +397,15 @@ def run_escalation(
         if existing is not None:
             number = int(existing["number"])
             previous = str(existing.get("body") or "")
-            client.comment_on_issue(number, _recurrence_comment(suite_key, run_url, report=report, previous_body=previous, job_result=job_result))
-            _record_failure_ids(client, number, previous, report, warn)
+            comment = _recurrence_comment(suite_key, run_url, report=report, previous_body=previous, job_result=job_result, truncated=truncated)
+            client.comment_on_issue(number, comment)
+            if not truncated:
+                _record_failure_ids(client, number, previous, report, warn)
             failed = triage_issue(client, existing, warn=warn)
             return f"updated existing escalation issue #{number} for {suite_key!r}{_triage_note(failed)}"
         created = client.create_issue(
             title=issue_title(suite_key),
-            body=issue_body(suite_key, run_url, report=report, job_result=job_result),
+            body=issue_body(suite_key, run_url, report=report, job_result=job_result, truncated=truncated),
             labels=list(ESCALATION_LABELS),
         )
         failed = triage_issue(client, created, warn=warn)
@@ -535,6 +564,11 @@ def main(argv: Sequence[str] | None = None) -> int:
         help="the suite job's GitHub result (needs.<job>.result); names a cancelled, skipped or non-test red in the issue",
     )
     parser.add_argument(
+        "--truncated",
+        action="store_true",
+        help="the suite was stopped by its time budget (#7981): name it, state no delta and record no ids",
+    )
+    parser.add_argument(
         "--ref",
         default=os.environ.get("GITHUB_REF"),
         help=f"the run's git ref (default: $GITHUB_REF); only {MAINLINE_REF} escalates",
@@ -565,6 +599,7 @@ def main(argv: Sequence[str] | None = None) -> int:
             run_url=args.run_url,
             report=report,
             job_result=args.job_result,
+            truncated=args.truncated,
         )
     except EscalationError as exc:
         print(f"warning: nightly P0 escalation degraded (fail-loud only): {exc}", file=sys.stderr)

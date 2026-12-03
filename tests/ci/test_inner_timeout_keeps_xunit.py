@@ -5,8 +5,8 @@ never reached ``pytest_sessionfinish`` and the escalation could name no test. Th
 ``timeout --foreground --signal=INT --kill-after=60s <N>m uv run --frozen pytest ...``. This test
 runs that exact wrapper shape around a tiny xdist suite whose last tests outlast the budget, and
 asserts the contract the workflow relies on: exit 124, and an xunit that lists the finished tests
-and keeps the real failure. ``--foreground`` matters: without it ``timeout`` signals the whole
-process group, pytest receives a second SIGINT from ``uv run``'s forwarding and dies mid-teardown
+and keeps the real failure. It goes through ``uv run`` as the workflow does, because
+``--foreground`` matters: without it ``timeout`` signals the whole process group, pytest receives a second SIGINT from ``uv run``'s forwarding and dies mid-teardown
 with no report (observed while fixing #7981).
 """
 
@@ -42,18 +42,22 @@ def test_outlasts_the_budget(i):
     time.sleep(120)
 """
 
-_BUDGET_SECONDS = "8s"
+_BUDGET_SECONDS = "15s"
+_REPO_ROOT = Path(__file__).resolve().parents[2]
 _TIMEOUT_EXIT = 124
 
 
-@pytest.mark.skipif(shutil.which("timeout") is None or sys.platform == "win32", reason="coreutils timeout (the nightly runs on ubuntu)")
+@pytest.mark.skipif(
+    shutil.which("timeout") is None or shutil.which("uv") is None or sys.platform == "win32",
+    reason="coreutils timeout and uv (the nightly runs on ubuntu with uv)",
+)
 def test_inner_sigint_timeout_keeps_a_partial_xunit(tmp_path: Path) -> None:
     (tmp_path / "test_suite.py").write_text(_SUITE, encoding="utf-8")
     (tmp_path / "pytest.ini").write_text("[pytest]\n", encoding="utf-8")
     report = tmp_path / "xunit.xml"
     command = [
         "timeout", "--foreground", "--signal=INT", "--kill-after=60s", _BUDGET_SECONDS,
-        sys.executable, "-m", "pytest", str(tmp_path / "test_suite.py"),
+        "uv", "run", "--frozen", "--no-sync", "--project", str(_REPO_ROOT), "python", "-m", "pytest", str(tmp_path / "test_suite.py"),
         "-q", "-n", "2", "--dist", "loadfile", "-p", "no:cacheprovider",
         "--rootdir", str(tmp_path), "-c", str(tmp_path / "pytest.ini"), f"--junitxml={report}",
     ]  # fmt: skip

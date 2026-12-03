@@ -90,6 +90,9 @@ def workflow_wiring_defects(jobs: Mapping[str, object], summary_needs: Sequence[
             f"INTEGRATION_NEXT_SHARD_{number}_EXIT=$code",
             f'--suite-key "{key}"',
             f"--suite-key {key} --xunit out/reports/xunit-nightly-integration-next-shard-{number}.xml",
+            # #7981: a time-budget exit marks the report truncated so the escalation states no false delta.
+            f'case "${{INTEGRATION_NEXT_SHARD_{number}_EXIT:-1}}" in 124|137) truncated=(--truncated) ;; esac',
+            f'--suite-key "{key}" "${{truncated[@]}}"',
         )
         problems.extend(f"{key}: expected `{needle}` in its run steps" for needle in expected if needle not in run_text)
         if "-ne 5" in run_text:
@@ -126,7 +129,7 @@ def report_preserving_timeout_defects(key: str, number: int, job: Mapping[str, o
     step_cap = step.get("timeout-minutes")
     if not isinstance(step_cap, int) or step_cap - budget < INNER_TIMEOUT_ROOM_MINUTES:
         return [f"{key}: step timeout-minutes {step_cap} must exceed the inner pytest budget {budget}m by at least {INNER_TIMEOUT_ROOM_MINUTES} minutes"]
-    if "-eq 124" not in str(step.get("run") or ""):
+    if not any("-eq 124" in line and "::error::" in line for line in str(step.get("run") or "").splitlines()):
         return [f"{key}: the suite step must name an inner-timeout exit 124 in an ::error:: annotation"]
     return []
 
@@ -285,3 +288,22 @@ def test_control_a_suite_step_without_the_exit_124_annotation_is_reported() -> N
     key = SHARD_JOB_KEYS[1]
     job = _with_suite_run(jobs[key], 2, lambda step: {**step, "run": str(step["run"]).replace("-eq 124", "-eq 125")})
     assert report_preserving_timeout_defects(key, 2, job) == [f"{key}: the suite step must name an inner-timeout exit 124 in an ::error:: annotation"]
+
+
+def test_control_a_suite_without_foreground_is_reported() -> None:
+    jobs = load_spliced_workflow(_WORKFLOW_PATH)["jobs"]
+    key = SHARD_JOB_KEYS[2]
+    job = _with_suite_run(jobs[key], 3, lambda step: {**step, "run": str(step["run"]).replace("timeout --foreground ", "timeout ")})
+    problems = report_preserving_timeout_defects(key, 3, job)
+    assert len(problems) == 1 and "so a timeout still writes the xunit" in problems[0], problems
+
+
+def test_control_an_escalation_without_the_truncated_flag_is_reported() -> None:
+    jobs = dict(load_spliced_workflow(_WORKFLOW_PATH)["jobs"])
+    needs = list(jobs["nightly-summary"]["needs"])
+    key = SHARD_JOB_KEYS[3]
+    raw_steps = jobs[key]["steps"]
+    assert isinstance(raw_steps, list)
+    steps = [{**step, "run": str(step.get("run") or "").replace(' "${truncated[@]}"', "")} if "run" in step else step for step in raw_steps]
+    jobs[key] = {**jobs[key], "steps": steps}
+    assert workflow_wiring_defects(jobs, needs) == [f'{key}: expected `--suite-key "{key}" "${{truncated[@]}}"` in its run steps']
