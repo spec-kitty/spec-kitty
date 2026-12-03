@@ -21,9 +21,10 @@ a shard job removed from the workflow and a shard renumbered wrongly are each re
 from __future__ import annotations
 
 import functools
+import re
 import subprocess
 import sys
-from collections.abc import Mapping, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from pathlib import Path
 
 import pytest
@@ -95,7 +96,39 @@ def workflow_wiring_defects(jobs: Mapping[str, object], summary_needs: Sequence[
             problems.append(f"{key}: a directory lane must not exempt pytest exit 5 (a vanished shard is a lost signal)")
         if key not in summary_needs:
             problems.append(f"{key}: missing from nightly-summary.needs")
+        problems.extend(report_preserving_timeout_defects(key, number, job))
     return problems
+
+
+# #7981: a step `timeout-minutes` kill is a SIGKILL-like hard stop, so pytest never writes its
+# xunit and the escalation can name no test. The suite therefore runs under an inner
+# `timeout --foreground --signal=INT` (one SIGINT to `uv run`, which forwards it once; pytest
+# then finishes its session and writes the partial report, exit 124). The step cap stays a
+# backstop and must leave room for that teardown plus the `--kill-after` grace.
+_INNER_TIMEOUT_RE = re.compile(r"timeout --foreground --signal=INT --kill-after=60s (\d+)m uv run --frozen pytest @(\S+)")
+INNER_TIMEOUT_ROOM_MINUTES = 2
+_WRAPPER_SHAPE = "`timeout --foreground --signal=INT --kill-after=60s <N>m uv run --frozen pytest @"
+
+
+def report_preserving_timeout_defects(key: str, number: int, job: Mapping[str, object]) -> list[str]:
+    """Named defects when shard ``number``'s suite step can be hard-killed before pytest writes its xunit."""
+    args_file = f"out/reports/integration-next-shard-{number}.args"
+    raw_steps = job.get("steps")
+    candidates = raw_steps if isinstance(raw_steps, list) else []
+    steps = [step for step in candidates if isinstance(step, dict) and f"pytest @{args_file}" in str(step.get("run") or "")]
+    if len(steps) != 1:
+        return [f"{key}: expected exactly one step running `pytest @{args_file}`, found {len(steps)}"]
+    step = steps[0]
+    match = _INNER_TIMEOUT_RE.search(str(step.get("run") or ""))
+    if match is None or match.group(2) != args_file:
+        return [f"{key}: the suite must run under {_WRAPPER_SHAPE} {args_file}` so a timeout still writes the xunit"]
+    budget = int(match.group(1))
+    step_cap = step.get("timeout-minutes")
+    if not isinstance(step_cap, int) or step_cap - budget < INNER_TIMEOUT_ROOM_MINUTES:
+        return [f"{key}: step timeout-minutes {step_cap} must exceed the inner pytest budget {budget}m by at least {INNER_TIMEOUT_ROOM_MINUTES} minutes"]
+    if "-eq 124" not in str(step.get("run") or ""):
+        return [f"{key}: the suite step must name an inner-timeout exit 124 in an ::error:: annotation"]
+    return []
 
 
 def test_declared_shard_count_matches_the_job_keys() -> None:
@@ -211,3 +244,44 @@ def test_control_a_miswired_shard_is_reported() -> None:
     problems = workflow_wiring_defects(jobs, needs)
     assert f"{SHARD_JOB_KEYS[0]}: missing from nightly-summary.needs" in problems
     assert any(problem.startswith(f"{SHARD_JOB_KEYS[1]}: expected `integration_next_shard.py --shard 2/4") for problem in problems), problems
+
+
+_SHARD_4_ARGS = "out/reports/integration-next-shard-4.args"
+
+
+def _with_suite_run(job: Mapping[str, object], number: int, rewrite: Callable[[dict[str, object]], dict[str, object]]) -> dict[str, object]:
+    """``job`` with its suite step (the one running ``pytest @<args>``) passed through ``rewrite``."""
+    args_file = f"out/reports/integration-next-shard-{number}.args"
+    raw_steps = job.get("steps")
+    assert isinstance(raw_steps, list)
+    steps = [rewrite(dict(step)) if f"pytest @{args_file}" in str(step.get("run") or "") else step for step in raw_steps]
+    return {**job, "steps": steps}
+
+
+def _inner_budget(step: Mapping[str, object]) -> int:
+    match = _INNER_TIMEOUT_RE.search(str(step.get("run") or ""))
+    assert match is not None, step
+    return int(match.group(1))
+
+
+def test_control_a_shard_suite_without_the_inner_timeout_is_reported() -> None:
+    jobs = load_spliced_workflow(_WORKFLOW_PATH)["jobs"]
+    key = SHARD_JOB_KEYS[3]
+    job = _with_suite_run(jobs[key], 4, lambda step: {**step, "run": re.sub(r"timeout --foreground \S+ \S+ \d+m ", "", str(step["run"]))})
+    problems = report_preserving_timeout_defects(key, 4, job)
+    assert problems == [f"{key}: the suite must run under {_WRAPPER_SHAPE} {_SHARD_4_ARGS}` so a timeout still writes the xunit"]
+
+
+def test_control_a_step_cap_without_teardown_room_is_reported() -> None:
+    jobs = load_spliced_workflow(_WORKFLOW_PATH)["jobs"]
+    key = SHARD_JOB_KEYS[0]
+    job = _with_suite_run(jobs[key], 1, lambda step: {**step, "timeout-minutes": _inner_budget(step) + 1})
+    problems = report_preserving_timeout_defects(key, 1, job)
+    assert len(problems) == 1 and "must exceed the inner pytest budget" in problems[0], problems
+
+
+def test_control_a_suite_step_without_the_exit_124_annotation_is_reported() -> None:
+    jobs = load_spliced_workflow(_WORKFLOW_PATH)["jobs"]
+    key = SHARD_JOB_KEYS[1]
+    job = _with_suite_run(jobs[key], 2, lambda step: {**step, "run": str(step["run"]).replace("-eq 124", "-eq 125")})
+    assert report_preserving_timeout_defects(key, 2, job) == [f"{key}: the suite step must name an inner-timeout exit 124 in an ::error:: annotation"]
