@@ -1166,7 +1166,7 @@ jobs:
           if [ "$code" -eq 0 ]; then
             timeout --foreground --signal=INT --kill-after=60s 37m uv run --frozen pytest @out/reports/integration-next-shard-1.args -q -n auto --dist loadfile --junitxml=out/reports/xunit-nightly-integration-next-shard-1.xml
             code=$?
-            if [ "$code" -eq 124 ]; then echo "::error::integration+next shard 1 suite hit its 37-minute inner timeout (exit 124); the xunit lists the tests that finished (#7981)"; fi
+            if [ "$code" -eq 124 ] || [ "$code" -eq 137 ]; then echo "::error::integration+next shard 1 suite hit its 37-minute inner timeout (exit $code); the xunit lists only the tests that finished (#7981)"; fi
           fi
           echo "INTEGRATION_NEXT_SHARD_1_EXIT=$code" >> "$GITHUB_ENV"
           echo "::notice::integration+next shard 1 suite exit=$code (if: always() -- full mode never short-circuits; a red suite is surfaced by the terminal fail-loud step, #4212)"
@@ -1192,7 +1192,10 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           if [ "${INTEGRATION_NEXT_SHARD_1_EXIT:-1}" -ne 0 ]; then conclusion=failure; else conclusion=success; fi
-          python3 scripts/ci/nightly_escalation.py --suite-key "integration-next-shard-1" --conclusion "$conclusion" --ref "$GITHUB_REF" --run-url "${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}" --xunit out/reports/xunit-nightly-integration-next-shard-1.xml
+          # #7981: 124 (inner SIGINT timeout) or 137 (its --kill-after) means the xunit covers only finished tests.
+          truncated=()
+          case "${INTEGRATION_NEXT_SHARD_1_EXIT:-1}" in 124|137) truncated=(--truncated) ;; esac
+          python3 scripts/ci/nightly_escalation.py --suite-key "integration-next-shard-1" "${truncated[@]}" --conclusion "$conclusion" --ref "$GITHUB_REF" --run-url "${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}" --xunit out/reports/xunit-nightly-integration-next-shard-1.xml
 
       # Terminal fail-loud gate (#4212), applied per shard: only exit 0 passes; any nonzero exit,
       # including 5 (zero collected) and an unset/timeout-killed exit (`:-1`, FIND-1), fails the job.
@@ -1252,7 +1255,7 @@ jobs:
           if [ "$code" -eq 0 ]; then
             timeout --foreground --signal=INT --kill-after=60s 32m uv run --frozen pytest @out/reports/integration-next-shard-2.args -q -n auto --dist loadfile --junitxml=out/reports/xunit-nightly-integration-next-shard-2.xml
             code=$?
-            if [ "$code" -eq 124 ]; then echo "::error::integration+next shard 2 suite hit its 32-minute inner timeout (exit 124); the xunit lists the tests that finished (#7981)"; fi
+            if [ "$code" -eq 124 ] || [ "$code" -eq 137 ]; then echo "::error::integration+next shard 2 suite hit its 32-minute inner timeout (exit $code); the xunit lists only the tests that finished (#7981)"; fi
           fi
           echo "INTEGRATION_NEXT_SHARD_2_EXIT=$code" >> "$GITHUB_ENV"
           echo "::notice::integration+next shard 2 suite exit=$code (if: always() -- full mode never short-circuits; a red suite is surfaced by the terminal fail-loud step, #4212)"
@@ -1278,7 +1281,10 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           if [ "${INTEGRATION_NEXT_SHARD_2_EXIT:-1}" -ne 0 ]; then conclusion=failure; else conclusion=success; fi
-          python3 scripts/ci/nightly_escalation.py --suite-key "integration-next-shard-2" --conclusion "$conclusion" --ref "$GITHUB_REF" --run-url "${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}" --xunit out/reports/xunit-nightly-integration-next-shard-2.xml
+          # #7981: 124 (inner SIGINT timeout) or 137 (its --kill-after) means the xunit covers only finished tests.
+          truncated=()
+          case "${INTEGRATION_NEXT_SHARD_2_EXIT:-1}" in 124|137) truncated=(--truncated) ;; esac
+          python3 scripts/ci/nightly_escalation.py --suite-key "integration-next-shard-2" "${truncated[@]}" --conclusion "$conclusion" --ref "$GITHUB_REF" --run-url "${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}" --xunit out/reports/xunit-nightly-integration-next-shard-2.xml
 
       # Terminal fail-loud gate (#4212), applied per shard: only exit 0 passes; any nonzero exit,
       # including 5 (zero collected) and an unset/timeout-killed exit (`:-1`, FIND-1), fails the job.
@@ -1338,7 +1344,7 @@ jobs:
           if [ "$code" -eq 0 ]; then
             timeout --foreground --signal=INT --kill-after=60s 33m uv run --frozen pytest @out/reports/integration-next-shard-3.args -q -n auto --dist loadfile --junitxml=out/reports/xunit-nightly-integration-next-shard-3.xml
             code=$?
-            if [ "$code" -eq 124 ]; then echo "::error::integration+next shard 3 suite hit its 33-minute inner timeout (exit 124); the xunit lists the tests that finished (#7981)"; fi
+            if [ "$code" -eq 124 ] || [ "$code" -eq 137 ]; then echo "::error::integration+next shard 3 suite hit its 33-minute inner timeout (exit $code); the xunit lists only the tests that finished (#7981)"; fi
           fi
           echo "INTEGRATION_NEXT_SHARD_3_EXIT=$code" >> "$GITHUB_ENV"
           echo "::notice::integration+next shard 3 suite exit=$code (if: always() -- full mode never short-circuits; a red suite is surfaced by the terminal fail-loud step, #4212)"
@@ -1364,7 +1370,10 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           if [ "${INTEGRATION_NEXT_SHARD_3_EXIT:-1}" -ne 0 ]; then conclusion=failure; else conclusion=success; fi
-          python3 scripts/ci/nightly_escalation.py --suite-key "integration-next-shard-3" --conclusion "$conclusion" --ref "$GITHUB_REF" --run-url "${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}" --xunit out/reports/xunit-nightly-integration-next-shard-3.xml
+          # #7981: 124 (inner SIGINT timeout) or 137 (its --kill-after) means the xunit covers only finished tests.
+          truncated=()
+          case "${INTEGRATION_NEXT_SHARD_3_EXIT:-1}" in 124|137) truncated=(--truncated) ;; esac
+          python3 scripts/ci/nightly_escalation.py --suite-key "integration-next-shard-3" "${truncated[@]}" --conclusion "$conclusion" --ref "$GITHUB_REF" --run-url "${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}" --xunit out/reports/xunit-nightly-integration-next-shard-3.xml
 
       # Terminal fail-loud gate (#4212), applied per shard: only exit 0 passes; any nonzero exit,
       # including 5 (zero collected) and an unset/timeout-killed exit (`:-1`, FIND-1), fails the job.
@@ -1424,7 +1433,7 @@ jobs:
           if [ "$code" -eq 0 ]; then
             timeout --foreground --signal=INT --kill-after=60s 34m uv run --frozen pytest @out/reports/integration-next-shard-4.args -q -n auto --dist loadfile --junitxml=out/reports/xunit-nightly-integration-next-shard-4.xml
             code=$?
-            if [ "$code" -eq 124 ]; then echo "::error::integration+next shard 4 suite hit its 34-minute inner timeout (exit 124); the xunit lists the tests that finished (#7981)"; fi
+            if [ "$code" -eq 124 ] || [ "$code" -eq 137 ]; then echo "::error::integration+next shard 4 suite hit its 34-minute inner timeout (exit $code); the xunit lists only the tests that finished (#7981)"; fi
           fi
           echo "INTEGRATION_NEXT_SHARD_4_EXIT=$code" >> "$GITHUB_ENV"
           echo "::notice::integration+next shard 4 suite exit=$code (if: always() -- full mode never short-circuits; a red suite is surfaced by the terminal fail-loud step, #4212)"
@@ -1450,7 +1459,10 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           if [ "${INTEGRATION_NEXT_SHARD_4_EXIT:-1}" -ne 0 ]; then conclusion=failure; else conclusion=success; fi
-          python3 scripts/ci/nightly_escalation.py --suite-key "integration-next-shard-4" --conclusion "$conclusion" --ref "$GITHUB_REF" --run-url "${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}" --xunit out/reports/xunit-nightly-integration-next-shard-4.xml
+          # #7981: 124 (inner SIGINT timeout) or 137 (its --kill-after) means the xunit covers only finished tests.
+          truncated=()
+          case "${INTEGRATION_NEXT_SHARD_4_EXIT:-1}" in 124|137) truncated=(--truncated) ;; esac
+          python3 scripts/ci/nightly_escalation.py --suite-key "integration-next-shard-4" "${truncated[@]}" --conclusion "$conclusion" --ref "$GITHUB_REF" --run-url "${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}" --xunit out/reports/xunit-nightly-integration-next-shard-4.xml
 
       # Terminal fail-loud gate (#4212), applied per shard: only exit 0 passes; any nonzero exit,
       # including 5 (zero collected) and an unset/timeout-killed exit (`:-1`, FIND-1), fails the job.
