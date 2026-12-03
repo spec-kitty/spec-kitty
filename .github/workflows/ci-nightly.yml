@@ -1126,8 +1126,9 @@ jobs:
     name: "Integration + next suite shard 1 (nightly-only, #4729, #7456)"
     runs-on: ubuntu-24.04
     # #7456 / #6787: shard 1 holds test_6715_lane_autowalk_guards.py (~15-19 min of CLI lifecycles on one --dist loadfile worker), which is the floor of the whole lane; its cap follows that file, not the shard's share.
-    # headroom (#5378): max-suite=20:58 runs=42556248147,42516534769 formula=ceil((max+0:30)*1.5)
-    timeout-minutes: 33
+    # #7981: re-derived from nightlies #119-#121 (the measured spread across those runs is up to 1.5x per shard). Cap = formula + 2, so the step keeps its 37-minute pytest budget plus 2 minutes for the inner SIGINT timeout to write the xunit.
+    # headroom (#5378): max-suite=27:23 runs=47028349514,46803127203,46618751907 formula=ceil((max+0:30)*1.5)
+    timeout-minutes: 44
     # `issues: write` for the FR-007 escalation step below.
     permissions:
       contents: read
@@ -1155,15 +1156,17 @@ jobs:
       - name: Run integration + next suites, shard 1 (full-mode, run-all-regardless)
         if: always()
         # #6787: below the job cap, so a timeout fails this step and the if: always() steps still escalate.
-        timeout-minutes: 28
+        # #7981: the backstop only. pytest runs under an inner 37-minute SIGINT timeout (exit 124) so it still writes its xunit; this cap leaves 2 minutes for that teardown and the --kill-after grace.
+        timeout-minutes: 39
         shell: bash
         run: |
           set +e
           python3 scripts/ci/integration_next_shard.py --shard 1/4 --out out/reports/integration-next-shard-1.args
           code=$?
           if [ "$code" -eq 0 ]; then
-            uv run --frozen pytest @out/reports/integration-next-shard-1.args -q -n auto --dist loadfile --junitxml=out/reports/xunit-nightly-integration-next-shard-1.xml
+            timeout --foreground --signal=INT --kill-after=60s 37m uv run --frozen pytest @out/reports/integration-next-shard-1.args -q -n auto --dist loadfile --junitxml=out/reports/xunit-nightly-integration-next-shard-1.xml
             code=$?
+            if [ "$code" -eq 124 ]; then echo "::error::integration+next shard 1 suite hit its 37-minute inner timeout (exit 124); the xunit lists the tests that finished (#7981)"; fi
           fi
           echo "INTEGRATION_NEXT_SHARD_1_EXIT=$code" >> "$GITHUB_ENV"
           echo "::notice::integration+next shard 1 suite exit=$code (if: always() -- full mode never short-circuits; a red suite is surfaced by the terminal fail-loud step, #4212)"
@@ -1208,9 +1211,10 @@ jobs:
     if: (github.repository == 'spec-kitty/spec-kitty' || github.event_name == 'workflow_dispatch')
     name: "Integration + next suite shard 2 (nightly-only, #4729, #7456)"
     runs-on: ubuntu-24.04
-    # #7456 / #6787: projected share of the 44:34 worst recorded single-job suite time (run 42442477189): 25% of the lane's weight in .github/ci-shard-timings.json, ~11 min projected. The first sharded nightly (run 42556248147) measured shard 3 at 12:30 and stopped shards 2 and 4 at their 13-minute step cap with no test failure, run 42570568758 then measured shards 2/3/4 at 17:21/13:02/16:05; caps 30/25 by operator ruling. The scheduled ci-shard-recapture.yml refreshes the lane's weights from these shards' xunit (recapture_battery_timings.py, #7913), so the partition tracks the measured load instead of a stale table.
-    # headroom (#5378): max-suite=17:21 runs=42570568758,42556248147,42516534769 formula=ceil((max+0:30)*1.5)
-    timeout-minutes: 30
+    # #7456 / #6787: projected share of the 44:34 worst recorded single-job suite time (run 42442477189): 25% of the lane's weight in .github/ci-shard-timings.json, ~11 min projected. The first sharded nightly (run 42556248147) measured shard 3 at 12:30 and stopped shards 2 and 4 at their 13-minute step cap with no test failure, run 42570568758 then measured shards 2/3/4 at 17:21/13:02/16:05; caps 30/25 by operator ruling, re-derived from measured runs by operator ruling on #7981. The scheduled ci-shard-recapture.yml refreshes the lane's weights from these shards' xunit (recapture_battery_timings.py, #7913), so the partition tracks the measured load instead of a stale table.
+    # #7981: re-derived from nightlies #119-#121 (the measured spread across those runs is up to 1.5x per shard). Cap = formula + 2, so the step keeps its 32-minute pytest budget plus 2 minutes for the inner SIGINT timeout to write the xunit.
+    # headroom (#5378): max-suite=23:45 runs=47028349514,46803127203,46618751907 formula=ceil((max+0:30)*1.5)
+    timeout-minutes: 39
     # `issues: write` for the FR-007 escalation step below.
     permissions:
       contents: read
@@ -1238,15 +1242,17 @@ jobs:
       - name: Run integration + next suites, shard 2 (full-mode, run-all-regardless)
         if: always()
         # #6787: below the job cap, so a timeout fails this step and the if: always() steps still escalate.
-        timeout-minutes: 25
+        # #7981: the backstop only. pytest runs under an inner 32-minute SIGINT timeout (exit 124) so it still writes its xunit; this cap leaves 2 minutes for that teardown and the --kill-after grace.
+        timeout-minutes: 34
         shell: bash
         run: |
           set +e
           python3 scripts/ci/integration_next_shard.py --shard 2/4 --out out/reports/integration-next-shard-2.args
           code=$?
           if [ "$code" -eq 0 ]; then
-            uv run --frozen pytest @out/reports/integration-next-shard-2.args -q -n auto --dist loadfile --junitxml=out/reports/xunit-nightly-integration-next-shard-2.xml
+            timeout --foreground --signal=INT --kill-after=60s 32m uv run --frozen pytest @out/reports/integration-next-shard-2.args -q -n auto --dist loadfile --junitxml=out/reports/xunit-nightly-integration-next-shard-2.xml
             code=$?
+            if [ "$code" -eq 124 ]; then echo "::error::integration+next shard 2 suite hit its 32-minute inner timeout (exit 124); the xunit lists the tests that finished (#7981)"; fi
           fi
           echo "INTEGRATION_NEXT_SHARD_2_EXIT=$code" >> "$GITHUB_ENV"
           echo "::notice::integration+next shard 2 suite exit=$code (if: always() -- full mode never short-circuits; a red suite is surfaced by the terminal fail-loud step, #4212)"
@@ -1291,9 +1297,10 @@ jobs:
     if: (github.repository == 'spec-kitty/spec-kitty' || github.event_name == 'workflow_dispatch')
     name: "Integration + next suite shard 3 (nightly-only, #4729, #7456)"
     runs-on: ubuntu-24.04
-    # #7456 / #6787: projected share of the 44:34 worst recorded single-job suite time (run 42442477189): 25% of the lane's weight in .github/ci-shard-timings.json, ~11 min projected. The first sharded nightly (run 42556248147) measured shard 3 at 12:30 and stopped shards 2 and 4 at their 13-minute step cap with no test failure, run 42570568758 then measured shards 2/3/4 at 17:21/13:02/16:05; caps 30/25 by operator ruling. The scheduled ci-shard-recapture.yml refreshes the lane's weights from these shards' xunit (recapture_battery_timings.py, #7913), so the partition tracks the measured load instead of a stale table.
-    # headroom (#5378): max-suite=13:02 runs=42570568758,42556248147,42516534769 formula=ceil((max+0:30)*1.5)
-    timeout-minutes: 30
+    # #7456 / #6787: projected share of the 44:34 worst recorded single-job suite time (run 42442477189): 25% of the lane's weight in .github/ci-shard-timings.json, ~11 min projected. The first sharded nightly (run 42556248147) measured shard 3 at 12:30 and stopped shards 2 and 4 at their 13-minute step cap with no test failure, run 42570568758 then measured shards 2/3/4 at 17:21/13:02/16:05; caps 30/25 by operator ruling, re-derived from measured runs by operator ruling on #7981. The scheduled ci-shard-recapture.yml refreshes the lane's weights from these shards' xunit (recapture_battery_timings.py, #7913), so the partition tracks the measured load instead of a stale table.
+    # #7981: re-derived from nightlies #119-#121 (the measured spread across those runs is up to 1.5x per shard). Cap = formula + 2, so the step keeps its 33-minute pytest budget plus 2 minutes for the inner SIGINT timeout to write the xunit.
+    # headroom (#5378): max-suite=24:17 runs=47028349514,46803127203,46618751907 formula=ceil((max+0:30)*1.5)
+    timeout-minutes: 40
     # `issues: write` for the FR-007 escalation step below.
     permissions:
       contents: read
@@ -1321,15 +1328,17 @@ jobs:
       - name: Run integration + next suites, shard 3 (full-mode, run-all-regardless)
         if: always()
         # #6787: below the job cap, so a timeout fails this step and the if: always() steps still escalate.
-        timeout-minutes: 25
+        # #7981: the backstop only. pytest runs under an inner 33-minute SIGINT timeout (exit 124) so it still writes its xunit; this cap leaves 2 minutes for that teardown and the --kill-after grace.
+        timeout-minutes: 35
         shell: bash
         run: |
           set +e
           python3 scripts/ci/integration_next_shard.py --shard 3/4 --out out/reports/integration-next-shard-3.args
           code=$?
           if [ "$code" -eq 0 ]; then
-            uv run --frozen pytest @out/reports/integration-next-shard-3.args -q -n auto --dist loadfile --junitxml=out/reports/xunit-nightly-integration-next-shard-3.xml
+            timeout --foreground --signal=INT --kill-after=60s 33m uv run --frozen pytest @out/reports/integration-next-shard-3.args -q -n auto --dist loadfile --junitxml=out/reports/xunit-nightly-integration-next-shard-3.xml
             code=$?
+            if [ "$code" -eq 124 ]; then echo "::error::integration+next shard 3 suite hit its 33-minute inner timeout (exit 124); the xunit lists the tests that finished (#7981)"; fi
           fi
           echo "INTEGRATION_NEXT_SHARD_3_EXIT=$code" >> "$GITHUB_ENV"
           echo "::notice::integration+next shard 3 suite exit=$code (if: always() -- full mode never short-circuits; a red suite is surfaced by the terminal fail-loud step, #4212)"
@@ -1374,9 +1383,10 @@ jobs:
     if: (github.repository == 'spec-kitty/spec-kitty' || github.event_name == 'workflow_dispatch')
     name: "Integration + next suite shard 4 (nightly-only, #4729, #7456)"
     runs-on: ubuntu-24.04
-    # #7456 / #6787: projected share of the 44:34 worst recorded single-job suite time (run 42442477189): 25% of the lane's weight in .github/ci-shard-timings.json, ~11 min projected. The first sharded nightly (run 42556248147) measured shard 3 at 12:30 and stopped shards 2 and 4 at their 13-minute step cap with no test failure, run 42570568758 then measured shards 2/3/4 at 17:21/13:02/16:05; caps 30/25 by operator ruling. The scheduled ci-shard-recapture.yml refreshes the lane's weights from these shards' xunit (recapture_battery_timings.py, #7913), so the partition tracks the measured load instead of a stale table.
-    # headroom (#5378): max-suite=16:05 runs=42570568758,42556248147,42516534769 formula=ceil((max+0:30)*1.5)
-    timeout-minutes: 30
+    # #7456 / #6787: projected share of the 44:34 worst recorded single-job suite time (run 42442477189): 25% of the lane's weight in .github/ci-shard-timings.json, ~11 min projected. The first sharded nightly (run 42556248147) measured shard 3 at 12:30 and stopped shards 2 and 4 at their 13-minute step cap with no test failure, run 42570568758 then measured shards 2/3/4 at 17:21/13:02/16:05; caps 30/25 by operator ruling, re-derived from measured runs by operator ruling on #7981. The scheduled ci-shard-recapture.yml refreshes the lane's weights from these shards' xunit (recapture_battery_timings.py, #7913), so the partition tracks the measured load instead of a stale table.
+    # #7981: re-derived from nightlies #119-#121 (lower bound: the run hit its 25-minute step cap with 87%+ done on a runner ~1.6x slower in every progress interval than run 46803127203 (#7981); the measured spread across those runs is up to 1.5x per shard). Cap = formula + 2, so the step keeps its 34-minute pytest budget plus 2 minutes for the inner SIGINT timeout to write the xunit.
+    # headroom (#5378): max-suite>=25:12 runs=47028349514,46803127203,46618751907 formula=ceil((max+0:30)*1.5)
+    timeout-minutes: 41
     # `issues: write` for the FR-007 escalation step below.
     permissions:
       contents: read
@@ -1404,15 +1414,17 @@ jobs:
       - name: Run integration + next suites, shard 4 (full-mode, run-all-regardless)
         if: always()
         # #6787: below the job cap, so a timeout fails this step and the if: always() steps still escalate.
-        timeout-minutes: 25
+        # #7981: the backstop only. pytest runs under an inner 34-minute SIGINT timeout (exit 124) so it still writes its xunit; this cap leaves 2 minutes for that teardown and the --kill-after grace.
+        timeout-minutes: 36
         shell: bash
         run: |
           set +e
           python3 scripts/ci/integration_next_shard.py --shard 4/4 --out out/reports/integration-next-shard-4.args
           code=$?
           if [ "$code" -eq 0 ]; then
-            uv run --frozen pytest @out/reports/integration-next-shard-4.args -q -n auto --dist loadfile --junitxml=out/reports/xunit-nightly-integration-next-shard-4.xml
+            timeout --foreground --signal=INT --kill-after=60s 34m uv run --frozen pytest @out/reports/integration-next-shard-4.args -q -n auto --dist loadfile --junitxml=out/reports/xunit-nightly-integration-next-shard-4.xml
             code=$?
+            if [ "$code" -eq 124 ]; then echo "::error::integration+next shard 4 suite hit its 34-minute inner timeout (exit 124); the xunit lists the tests that finished (#7981)"; fi
           fi
           echo "INTEGRATION_NEXT_SHARD_4_EXIT=$code" >> "$GITHUB_ENV"
           echo "::notice::integration+next shard 4 suite exit=$code (if: always() -- full mode never short-circuits; a red suite is surfaced by the terminal fail-loud step, #4212)"
