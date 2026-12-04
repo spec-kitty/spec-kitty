@@ -20,7 +20,7 @@ from specify_cli.core.mission_creation_errors import (
     WriteCheckoutSwitchOccupiedError,
 )
 
-__all__ = ["switch_write_checkout"]
+__all__ = ["refuse_unswitchable_write_checkout", "switch_write_checkout"]
 
 
 def _refuse_occupied_write_checkout(write_root: Path, repository_root: Path) -> None:
@@ -79,6 +79,24 @@ def switch_write_checkout(
     With *start_point* the branch is created there; without it, an existing branch is
     checked out.
     """
+    refuse_unswitchable_write_checkout(write_root, repository_root, owned_paths=owned_paths, decide=decide)
+    _git_switch(write_root, branch_name, start_point=start_point)
+
+
+def refuse_unswitchable_write_checkout(
+    write_root: Path,
+    repository_root: Path,
+    *,
+    owned_paths: tuple[str, ...],
+    decide: Callable[[tuple[str, ...]], None] | None = None,
+) -> None:
+    """Refuse a write-checkout switch before any git write, without switching (the checks of :func:`switch_write_checkout`).
+
+    In order: ``WRITE_CHECKOUT_OCCUPIED``, then *decide* (when given) with the uncommitted
+    paths outside *owned_paths*, then ``WRITE_CHECKOUT_DIRTY``. Public so a caller can run
+    every refusal before it starts work that would need undoing (#7979: an explicit
+    create's implied switch refuses before its rollback wrapper is entered).
+    """
     _refuse_occupied_write_checkout(write_root, repository_root)
     dirty = _dirty_paths_outside(write_root, owned_paths)
     if decide is not None:
@@ -88,4 +106,3 @@ def switch_write_checkout(
             f"{WriteCheckoutSwitchDirtyError.error_code}: cannot switch the write checkout at {write_root}: "
             f"it has uncommitted changes: {', '.join(dirty)}. Commit or discard them, then retry."
         )
-    _git_switch(write_root, branch_name, start_point=start_point)

@@ -51,6 +51,7 @@ from specify_cli.cli.commands.agent.mission_parsing import _emit_json
 
 if TYPE_CHECKING:
     from specify_cli.core.mission_creation import MissionCreationResult
+    from specify_cli.core.mission_creation_errors import MissionCreationError
     from specify_cli.core.owned_mission import OwnedCreateRoot
 
 
@@ -244,12 +245,85 @@ def _rollback_start_branch_on_failure(
         raise
 
 
+@dataclass(frozen=True)
+class _ImpliedSwitch:
+    """An explicit-topology create's implied switch to its target (#7979, ADR 2026-11-06-3 Amendment 2026-12-03)."""
+
+    from_branch: str
+    to_branch: str
+
+    def as_payload(self) -> dict[str, str]:
+        return {"from": self.from_branch, "to": self.to_branch}
+
+
+def _emit_switch_refusal_and_exit(exc: MissionCreationError, *, json_output: bool) -> NoReturn:
+    """Exit 1 with the refusal's own code: nothing was written (#7979)."""
+    if json_output:
+        _emit_json({"error_code": exc.error_code, "error": str(exc)})
+    else:
+        console.print(f"[bold red]Error:[/bold red] {exc}")
+    raise typer.Exit(1) from exc
+
+
+def _implied_target_switch_phase(
+    *,
+    command_checkout: Path | None,
+    explicit_topology: MissionTopology | None,
+    owned: bool,
+    start_branch: str | None,
+    target_branch: str | None,
+    commit_to_target: bool,
+    json_output: bool,
+) -> _ImpliedSwitch | None:
+    """Decide and pre-flight the implied switch, before the rollback wrapper is entered (#7979).
+
+    Every refusal (``TARGET_BRANCH_MISSING``, ``TARGET_CHECKED_OUT_ELSEWHERE``,
+    ``WRITE_CHECKOUT_OCCUPIED``, ``WRITE_CHECKOUT_DIRTY``) runs here, before anything
+    is written, so a refusal never runs the wrapper's restore and the index stays as it was.
+    """
+    from specify_cli.cli.commands.agent import mission as _mission
+    from specify_cli.core.mission_creation_errors import MissionCreationError
+    from specify_cli.core.mission_creation_target_switch import implied_switch_branch, preflight_target_switch
+
+    if command_checkout is None or explicit_topology is None or owned or start_branch:
+        return None
+    current = _mission.get_current_branch(command_checkout)
+    target = implied_switch_branch(
+        command_checkout,
+        explicit_topology=explicit_topology,
+        owned=owned,
+        start_branch=start_branch,
+        target_branch=target_branch,
+        current_branch=current,
+        commit_to_target=commit_to_target,
+    )
+    if target is None or current is None:
+        return None
+    try:
+        preflight_target_switch(command_checkout, command_checkout, target)
+    except MissionCreationError as exc:
+        _emit_switch_refusal_and_exit(exc, json_output=json_output)
+    return _ImpliedSwitch(from_branch=current, to_branch=target)
+
+
+def _switch_to_implied_target(command_checkout: Path, implied: _ImpliedSwitch, *, json_output: bool) -> None:
+    """Switch the write checkout to the target inside the rollback wrapper (#7979)."""
+    from specify_cli.core.mission_creation_errors import MissionCreationError
+    from specify_cli.core.mission_creation_target_switch import switch_to_target
+
+    try:
+        switch_to_target(command_checkout, command_checkout, implied.to_branch)
+    except MissionCreationError as exc:
+        _emit_switch_refusal_and_exit(exc, json_output=json_output)
+
+
 def _resolve_start_branch_phase(
     *,
     repo_root: Path | None,
     start_branch: str | None,
     target_branch: str | None,
     json_output: bool,
+    implied_switch: _ImpliedSwitch | None = None,
 ) -> None:
     """Validate start/target branch coherence and switch to ``--start-branch``.
 
@@ -259,6 +333,8 @@ def _resolve_start_branch_phase(
     monkeypatch seam.
     """
     if start_branch is None:
+        if implied_switch is not None and repo_root is not None:
+            _switch_to_implied_target(repo_root, implied_switch, json_output=json_output)
         return
 
     from specify_cli.cli.commands.agent import mission as _mission
@@ -757,11 +833,14 @@ def _emit_create_result_phase(
     *,
     resolved_mission_type: str | None,
     json_output: bool,
+    implied_switch: _ImpliedSwitch | None = None,
 ) -> None:
     """Emit the create result in JSON or human form (output stays in the CLI layer)."""
     mission_branch = _minted_mission_branch(result)
     if not json_output:
         print_experimental_notice([resolved_mission_type])
+        if implied_switch is not None:
+            console.print(f"[yellow]Note:[/yellow] Switched checkout to {implied_switch.to_branch} (was {implied_switch.from_branch})")
         if result.target_replacement is not None:
             console.print(f"[yellow]Note:[/yellow] {result.target_replacement.notice()}")
         _print_branch_line(result, mission_branch)
@@ -769,9 +848,12 @@ def _emit_create_result_phase(
             console.print("[cyan]→ Documentation state initialized in meta.json[/cyan]")
 
     if json_output:
+        payload = _build_create_payload(result)
+        if implied_switch is not None:
+            payload["checkout_switched"] = implied_switch.as_payload()
         _emit_json(
             _inject_branch_contract(
-                _build_create_payload(result),
+                payload,
                 target_branch=result.target_branch,
                 # A minted mission branch is the real checkout after create
                 # (``result.current_branch`` is the pre-mint branch), so the
@@ -939,12 +1021,23 @@ def create_mission(
     owned_create_root = _mint_owned_create_root(repo_root, owned_checkout, mission_slug=mission_slug, json_output=json_output)
     command_checkout = owned_create_root.checkout if owned_create_root is not None else repo_root
 
-    with _rollback_start_branch_on_failure(command_checkout, start_branch):
+    implied_switch = _implied_target_switch_phase(
+        command_checkout=command_checkout,
+        explicit_topology=topology,
+        owned=owned_create_root is not None,
+        start_branch=start_branch,
+        target_branch=target_branch,
+        commit_to_target=commit_to_target,
+        json_output=json_output,
+    )
+    effective_start_branch = implied_switch.to_branch if implied_switch is not None else start_branch
+    with _rollback_start_branch_on_failure(command_checkout, effective_start_branch):
         _resolve_start_branch_phase(
             repo_root=command_checkout,
             start_branch=start_branch,
             target_branch=target_branch,
             json_output=json_output,
+            implied_switch=implied_switch,
         )
 
         resolved_mission_type = _resolve_mission_type_phase(
@@ -959,7 +1052,7 @@ def create_mission(
             current_branch=current_branch,
             target_branch=target_branch,
             branch_strategy=branch_strategy,
-            start_branch=start_branch,
+            start_branch=effective_start_branch,
             json_output=json_output,
         )
 
@@ -1000,4 +1093,5 @@ def create_mission(
         result,
         resolved_mission_type=resolved_mission_type,
         json_output=json_output,
+        implied_switch=implied_switch,
     )

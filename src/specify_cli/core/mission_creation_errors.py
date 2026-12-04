@@ -230,3 +230,42 @@ class LanesProtectedTargetError(MissionCreationError):
             "coordination branch."
         )
         self.target_branch = target_branch
+
+
+class TargetBranchMissingError(MissionCreationError):
+    """An explicit-topology create whose target branch does not exist locally (#7979).
+
+    Refused before any write (ADR 2026-11-06-3 Amendment 2026-12-03): the implied switch to the
+    target never creates a branch, so a mistyped ``--target-branch`` cannot mint one silently.
+    When a remote-tracking copy exists, the message names the ``git branch`` that creates it.
+    """
+
+    error_code: str = "TARGET_BRANCH_MISSING"
+
+    def __init__(self, target_branch: str, *, remote_copy: str | None = None) -> None:
+        self.target_branch = target_branch
+        self.remote_copy = remote_copy
+        remedy = (
+            f"Create it from the remote copy with `git branch {target_branch} {remote_copy}`, then retry."
+            if remote_copy
+            else "Check the name, or create the branch first, then retry."
+        )
+        super().__init__(f"{self.error_code}: the target branch {target_branch!r} does not exist in this repository; nothing was written. {remedy}")
+
+
+class TargetCheckedOutElsewhereError(MissionCreationError):
+    """An explicit-topology create whose target is checked out in another worktree (#7979).
+
+    git allows a branch in one worktree at a time, so the write checkout cannot switch to it.
+    Refused before any write (ADR 2026-11-06-3 Amendment 2026-12-03).
+    """
+
+    error_code: str = "TARGET_CHECKED_OUT_ELSEWHERE"
+
+    def __init__(self, target_branch: str, holder: Path) -> None:
+        self.target_branch = target_branch
+        self.holder = holder
+        super().__init__(
+            f"{self.error_code}: the target branch {target_branch!r} is checked out in another worktree ({holder}); "
+            "nothing was written. Run the create from that worktree, or switch it to another branch, then retry."
+        )
