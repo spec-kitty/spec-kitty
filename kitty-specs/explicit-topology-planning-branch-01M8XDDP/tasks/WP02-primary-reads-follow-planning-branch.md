@@ -28,19 +28,19 @@ agent_profile: implementer-ivan
 authoritative_surface: src/specify_cli/missions/planning_branch_holder.py
 create_intent:
 - src/specify_cli/missions/planning_branch_holder.py
-- src/specify_cli/status/read_surface.py
-- src/specify_cli/cli/commands/agent/tasks_shared.py
-- src/specify_cli/cli/commands/next_cmd.py
 - tests/mission_runtime/test_planning_branch_of.py
 - tests/integration/test_explicit_mission_primary_placement_7980.py
 execution_mode: code_change
 owned_files:
+- src/specify_cli/status/read_surface.py
+- src/specify_cli/cli/commands/agent/tasks_shared.py
+- src/specify_cli/cli/commands/next_cmd.py
+- src/specify_cli/missions/planning_branch_holder.py
 - src/mission_runtime/resolution.py
 - src/mission_runtime/__init__.py
 - src/specify_cli/missions/_read_path_resolver.py
 - src/specify_cli/context/mission_resolver.py
 - src/specify_cli/cli/selector_resolution.py
-- src/specify_cli/missions/planning_branch_holder.py
 - tests/architectural/test_mission_runtime_surface.py
 - tests/mission_runtime/test_planning_branch_of.py
 - tests/integration/test_explicit_mission_primary_placement_7980.py

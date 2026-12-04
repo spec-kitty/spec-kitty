@@ -32,6 +32,7 @@ create_intent:
 - tests/specify_cli/cli/commands/agent/test_mission_create_implied_switch_7979.py
 execution_mode: code_change
 owned_files:
+- src/specify_cli/core/write_checkout_switch.py
 - docs/adr/4.x/2026-11-06-3-topology-is-settled-once-at-first-finalize.md
 - src/specify_cli/core/mission_creation_target_switch.py
 - src/specify_cli/core/mission_creation_errors.py
