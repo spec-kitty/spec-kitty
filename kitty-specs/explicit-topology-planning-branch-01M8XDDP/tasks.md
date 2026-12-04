@@ -16,7 +16,7 @@
 - [ ] T003 `core/mission_creation_target_switch.py`: pure decision `implied_switch_branch` + preflight (`TARGET_BRANCH_MISSING`, `TARGET_CHECKED_OUT_ELSEWHERE`) + switch through `switch_write_checkout`
 - [ ] T004 New error classes in `core/mission_creation_errors.py`
 - [ ] T005 CLI phase in `mission_create.py`: compute the implied branch, wrap it in the existing rollback, report `checkout_switched` (JSON) and a human line
-- [ ] T006 Tests: switched case for each explicit topology (asserting `branch_matches_target: true`, FR-007), no-switch case, human line, four refusals (missing incl. remote hint, dirty, occupied, elsewhere) with byte-identical repo state, switch onto a protected target (`lanes_with_coord`, `single_branch --commit-to-target`), protected `single_branch` mint and protected `lanes` unchanged
+- [ ] T006 Tests: switched case for each explicit topology (asserting `branch_matches_target: true`, FR-007), `--pr-bound --json` switched create (gate confirmed), retry over a leftover untracked scaffold refuses `WRITE_CHECKOUT_DIRTY`, no-switch case, human line, four refusals (missing incl. remote hint, dirty, occupied, elsewhere) with byte-identical repo state, switch onto a protected target (`lanes_with_coord`, `single_branch --commit-to-target`), protected `single_branch` mint and protected `lanes` unchanged
 
 ### Dependencies
 
@@ -36,9 +36,9 @@ None.
 
 - [ ] T007 Red-first: `agent action implement WP01` with the root on `main` (both variants: no root copy, stale root copy) fails with the wrong message on current main
 - [ ] T008 `mission_runtime.resolution.planning_branch_of` predicate (default + explicit `lanes_with_coord`, landed boundary) and export
-- [ ] T009 New module `missions/planning_branch_holder.py`: verdict (`HELD`/`ROOT`/`NOT_COVERED`/`UNHELD`), creation-event reader, confirmation (holder copy, else committed copy), the two refusal kinds; thin delegation from `default_mission_topic_dir` (no rename)
-- [ ] T010 Raising PRIMARY read for covered Missions only: `resolve_planning_read_dir` raises `PlanningMetaNotCheckedOutError` (a `MissionMetaReadError`) on `UNHELD` with a root copy; remedy names the stale copy first
-- [ ] T011 Lookup seam: list coordination-only explicit Missions, `_topic_holder_or` consults the locator for covered root copies, `resolve_mission` (default path only) raises `PlanningBranchNotCheckedOutError` (a `MissionNotFoundError`), `selector_resolution` renders the code with the not-found exit codes
+- [ ] T009 New module `missions/planning_branch_holder.py` (also used for the root-less source: creation event → confirmation → holder): verdict (`HELD`/`ROOT`/`NOT_COVERED`/`UNHELD`), creation-event reader, confirmation (holder copy, else committed copy), the two refusal kinds; thin delegation from `default_mission_topic_dir` (no rename)
+- [ ] T010 Raising PRIMARY read for covered Missions only: `resolve_planning_read_dir` raises `PlanningMetaNotCheckedOutError` (a `MissionMetaReadError`) on `UNHELD`, with or without a root copy; canonicalization re-raises `PlanningBranchNotCheckedOutError`; remedy names a stale untracked copy first; `planning_write_ref` re-raises it and gains `follows_holder`
+- [ ] T011 Status door (`read_surface._locate_mission`) maps a covered Mission to its holder; `tasks_shared` and `next_cmd` emit `error_code`. Lookup seam: list coordination-only explicit Missions, `_topic_holder_or` consults the locator for covered root copies, `resolve_mission` (default path only) raises `PlanningBranchNotCheckedOutError` (a `MissionNotFoundError`), `selector_resolution` renders the code with the not-found exit codes
 - [ ] T012 Tests: held holder (implement, tasks status, spec-commit writes in the holder), unheld refusal (no root copy; stale root copy with the move-first remedy; remote-only branch), landed and legacy not covered, failed confirmation refuses, corrupt event / unreadable confirming meta / git listing failure refuse, settled default Mission with root on an unrelated branch (regression), per-path subprocess budgets (NFR-001)
 
 ### Dependencies
@@ -50,14 +50,30 @@ Depends on WP01 (the ADR record and the create path used by the end-to-end fixtu
 - Listing must not raise for `UNHELD`: only the covered PRIMARY read and the lookup miss raise, each as a type existing handlers render.
 - The claim commit follows the shared locator; no claim file is edited; the dispatcher is told (C-004, #7978).
 
+## Work Package WP03: Planning lane follows the holder (Priority: P1)
+
+**Goal**: `implement` of a `planning_artifact` work package of a covered explicit Mission works in the checkout holding its planning branch, or refuses `PLANNING_CHECKOUT_MISSING` (operator ruling 2026-12-04).
+**Requirements**: FR-012, NFR-004
+
+### Included Subtasks
+
+- [ ] T013 Red-first: `agent action implement` of a planning work package of an explicit `lanes_with_coord` Mission, root on `main`, planning branch held by another checkout, resolves to the root today
+- [ ] T014 `planning_lane_target` takes the holder arm when `ref.follows_holder`, with explicit-target `PlanningCheckoutMissing` wording; `_planning_workspace` uses it
+- [ ] T015 Tests: held elsewhere → holder; root holds → root; unheld → `PLANNING_CHECKOUT_MISSING`; default Missions unchanged (existing #7860 tests)
+
+### Dependencies
+
+Depends on WP02 (`PlanningWriteRef.follows_holder`).
+
 ## Dependency & Execution Summary
 
-WP01 → WP02, sequential.
+WP01 → WP02 → WP03, sequential.
 
 ## Requirements Coverage Summary
 
 | Requirement | WP |
 |-------------|----|
 | FR-001–FR-007, NFR-003 | WP01 |
-| FR-008–FR-011, NFR-001, NFR-002 | WP02 |
+| FR-008–FR-011, FR-013, NFR-001, NFR-002 | WP02 |
+| FR-012 | WP03 |
 | NFR-004 | WP01, WP02 |

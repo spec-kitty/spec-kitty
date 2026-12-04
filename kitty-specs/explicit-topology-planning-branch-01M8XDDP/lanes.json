@@ -9,7 +9,8 @@
       "lane_id": "lane-planning",
       "wp_ids": [
         "WP01",
-        "WP02"
+        "WP02",
+        "WP03"
       ],
       "write_scope": [
         "docs/adr/4.x/2026-11-06-3-topology-is-settled-once-at-first-finalize.md",
@@ -18,12 +19,15 @@
         "src/specify_cli/cli/commands/agent/mission_create.py",
         "src/specify_cli/cli/selector_resolution.py",
         "src/specify_cli/context/mission_resolver.py",
+        "src/specify_cli/coordination/planning_commit.py",
         "src/specify_cli/core/mission_creation_errors.py",
         "src/specify_cli/core/mission_creation_target_switch.py",
         "src/specify_cli/missions/_read_path_resolver.py",
-        "src/specify_cli/workspace/root_resolver.py",
+        "src/specify_cli/missions/planning_branch_holder.py",
+        "src/specify_cli/workspace/context.py",
         "tests/architectural/test_mission_runtime_surface.py",
         "tests/core/test_mission_creation_target_switch.py",
+        "tests/integration/test_explicit_mission_planning_lane_holder.py",
         "tests/integration/test_explicit_mission_primary_placement_7980.py",
         "tests/mission_runtime/test_planning_branch_of.py",
         "tests/specify_cli/cli/commands/agent/test_mission_create_implied_switch_7979.py"
@@ -33,8 +37,8 @@
       "parallel_group": 0
     }
   ],
-  "computed_at": "2026-12-04T08:52:09.315734+00:00",
+  "computed_at": "2026-12-04T09:46:45.925179+00:00",
   "computed_from": "dependency_graph+ownership",
   "planning_artifact_wps": [],
-  "planning_commit_sha": "b617399722101d1a80565cc816a0b3b65eaeae6c"
+  "planning_commit_sha": "bc2039c0163d5a8dd083b055a7230c33467a5142"
 }

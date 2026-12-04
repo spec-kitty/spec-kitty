@@ -4,6 +4,7 @@ title: PRIMARY reads follow the planning branch (#7980)
 dependencies:
 - WP01
 requirement_refs:
+- FR-013
 - FR-008
 - FR-009
 - FR-010
@@ -27,6 +28,9 @@ agent_profile: implementer-ivan
 authoritative_surface: src/specify_cli/missions/planning_branch_holder.py
 create_intent:
 - src/specify_cli/missions/planning_branch_holder.py
+- src/specify_cli/status/read_surface.py
+- src/specify_cli/cli/commands/agent/tasks_shared.py
+- src/specify_cli/cli/commands/next_cmd.py
 - tests/mission_runtime/test_planning_branch_of.py
 - tests/integration/test_explicit_mission_primary_placement_7980.py
 execution_mode: code_change
