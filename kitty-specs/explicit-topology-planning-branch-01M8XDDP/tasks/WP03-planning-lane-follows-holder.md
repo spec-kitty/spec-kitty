@@ -44,5 +44,5 @@ Operator ruling 2026-12-04 (Decision Moment `01M9072XQSQNHTR11PVRRYKBBE`): a cov
 
 ## Validation (targeted)
 
-- The new test file, plus `tests/specify_cli/coordination/test_planning_commit.py tests/mission_runtime/test_planning_write_ref.py tests/integration/test_default_mission_implement_claim.py tests/integration/test_planning_evidence_window_e2e.py` and `tests/specify_cli/workspace/` (the context resolver tests)
+- The new test file, plus `tests/specify_cli/coordination/test_planning_commit.py tests/mission_runtime/test_planning_write_ref.py tests/integration/test_default_mission_implement_claim.py tests/integration/test_planning_evidence_window_e2e.py tests/lanes/test_planning_claim_base.py` and `tests/specify_cli/workspace/` (the context resolver tests)
 - `ruff`, `ruff format --check --force-exclude`, `mypy` on changed files
