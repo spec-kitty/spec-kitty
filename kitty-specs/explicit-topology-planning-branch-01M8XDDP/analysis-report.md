@@ -4,153 +4,113 @@ artifact_type: spec-kitty.analysis-report
 command: /spec-kitty.analyze
 mission_slug: explicit-topology-planning-branch-01M8XDDP
 mission_id: 01M8XDDPJ2SQS20EJ8GZ5PGPNP
-generated_at: '2026-12-04T09:02:13.477149+00:00'
+generated_at: '2026-12-04T09:45:03.639242+00:00'
 analyzer_agent: unknown
 input_artifacts:
   spec.md:
     path: kitty-specs/explicit-topology-planning-branch-01M8XDDP/spec.md
-    sha256: 13c0a07ead13de17c3ab7773a0e2ac11d2d4388aa35710937aa8f787d6716039
+    sha256: c35f9d2c1214ed0a5a4a2652c6452182295a5cae05994f6f3b9311161f491be1
   plan.md:
     path: kitty-specs/explicit-topology-planning-branch-01M8XDDP/plan.md
-    sha256: af9f1839b70421768828d11d6b4b6d9a0415d84985155e8ebd0bcfaa18979617
+    sha256: 81cbe1ea9bc2859d53ae182e6372f7b0e97417d0c38d719e2d1006d84609c770
   tasks.md:
     path: kitty-specs/explicit-topology-planning-branch-01M8XDDP/tasks.md
-    sha256: f3b57a57ebd33738be96ef23485323face3ad191be0363996efcbb10c5e08715
+    sha256: 5d9dcc3923c7aff35f42ec9bd19dd9d86ed08d26433ad2ad4a5a92f6d816232c
   charter:
     path: .kittify/charter/charter.yaml
     sha256: 83874f7451d21cf0615682164d7bb883844ee032e7622bb1359a343fd0e6fb03
 verdict: blocked
 issue_counts:
-  high: 5
-  medium: 9
-  low: 6
+  low: 5
+  high: 2
+  medium: 5
   critical: 0
   info: 0
 findings:
-- id: A1
+- id: B1
   severity: high
   category: design-hole
-  summary: Raising PlanningCheckoutMissing from resolve_planning_read_dir/read_primary_meta reaches ~30 seam consumers, including documented non-raising ones; only selector_resolution renders it.
-- id: A2
+  summary: 'Covered Mission with no root copy and its planning branch held elsewhere has no path to the holder: the locator delegates only when the root copy has meta.json, and the lookup row needs root meta.'
+- id: B2
   severity: high
   category: design-hole
-  summary: resolve_mission raising PlanningCheckoutMissing (not MissionNotFoundError) on a miss breaks ~17 callers that catch MissionNotFoundError and bypasses the injected MissionResolver port.
-- id: A3
-  severity: high
-  category: design-hole
-  summary: Extending the shared locator also redirects PRIMARY writes and the claim/planning commit (primary_partition_checkout); unplanned and untested, at odds with C-004.
-- id: A4
-  severity: high
-  category: coverage
-  summary: Amendment promises the planning lane's checkout follows the holder, but no task implements it (planning_lane_target/_planning_workspace stay on the root checkout).
-- id: A5
-  severity: high
-  category: inconsistency
-  summary: NFR-001 (at most one extra worktree listing) contradicts FR-009 design (ref event read + blob_at confirmation), run per directory by the listing.
-- id: A6
-  severity: medium
-  category: design-hole
-  summary: _topic_holder_or keeps a stale root copy with meta.json, so ResolvedMission.feature_dir stays stale when a holder exists.
-- id: A7
-  severity: medium
-  category: design-hole
-  summary: US3-3 remedy `git switch <T>` fails when an untracked stale copy would be overwritten.
-- id: A8
-  severity: medium
-  category: ambiguity
-  summary: Verdict on a failed confirmation unspecified; spec and plan name different confirmation sources.
-- id: A9
-  severity: medium
-  category: coverage
-  summary: NFR-002 needs tests for unreadable meta, creation event and git failure; T012 lists only the event.
-- id: A10
+  summary: 'NFR-002 fails for a covered Mission with no root copy and no holder: the PRIMARY leg raises only with a root copy, and handle canonicalization swallows MissionNotFoundError subclasses.'
+- id: B3
   severity: medium
   category: inconsistency
-  summary: switch_write_checkout adds WRITE_CHECKOUT_OCCUPIED, unlisted in spec/NFR-003/SC-003/C-005/T006.
-- id: A11
+  summary: Existing handlers relabel PLANNING_CHECKOUT_MISSING (next_cmd MISSION_META_READ_ERROR, planning_write_ref PlanningWriteRefUnavailable, tasks_shared MISSION_NOT_FOUND); unowned, untested.
+- id: B4
   severity: medium
   category: coverage
-  summary: FR-007 has no subtask or test.
-- id: A12
+  summary: '`agent tasks status` goes through the status read door, which composes the root PRIMARY dir without the locator; US3-5 is tested but not designed.'
+- id: B5
   severity: medium
-  category: coverage
-  summary: '`agent tasks status` (US3 Independent Test) is neither changed nor tested.'
-- id: A13
+  category: design-hole
+  summary: Implied switch owned_paths differ from the mint's; a retry over a leftover untracked scaffold refuses WRITE_CHECKOUT_DIRTY, unstated and untested.
+- id: B6
   severity: medium
+  category: design-hole
+  summary: The PR-bound branch-strategy gate auto-confirms only on start_branch; phase order and the gate's start_branch are unspecified; no --pr-bound test.
+- id: B7
+  severity: medium
+  category: inconsistency
+  summary: adr-amendment.md still says the locator is renamed; plan and T009 say no rename.
+- id: B8
+  severity: low
   category: charter
-  summary: Standing Order 2 campsite-first not applied on god-surfaces (_read_path_resolver.py, mission_create.py).
-- id: A14
-  severity: medium
-  category: coverage
-  summary: No test for an implied switch onto a protected target (lanes_with_coord / coord / single_branch --commit-to-target).
-- id: A15
+  summary: "C-002 overclaims: the single-home gate scans only topology_source == 'default' comparisons."
+- id: B9
   severity: low
   category: inconsistency
-  summary: Locator is not non-raising today (MissionMetaReadError); a rename leaves stale docstrings in unowned files.
-- id: A16
+  summary: Charter Check says the refusal reuses PlanningCheckoutMissing; the design reuses the code via two new classes.
+- id: B10
+  severity: low
+  category: ambiguity
+  summary: The move-first remedy is right only for an untracked stale copy.
+- id: B11
   severity: low
   category: coverage
-  summary: WP02 omits test_mission_resolver_walker_gate.py and test_no_dead_symbols.py.
-- id: A17
-  severity: low
-  category: coverage
-  summary: 'WP01 blast radius incomplete: 23 test files use explicit --topology with --target-branch; provisional_topology.py:224 is not HEAD == target.'
-- id: A18
+  summary: root_resolver changes implicitly through the locator; not owned or tested; module count off.
+- id: B12
   severity: low
   category: inconsistency
-  summary: Plan says exit 1; resolve_mission_handle exits 2 in human mode.
-- id: A19
-  severity: low
-  category: scope
-  summary: 'Explicit coord Missions keep the #7980 read failure (as ruled); no follow-up recorded.'
-- id: A20
-  severity: low
-  category: hygiene
-  summary: 'issue-matrix.json has placeholder rows for context-only #1619, #7545, #7978.'
+  summary: NFR-001's 1-call budget for a covered root copy omits the remote-ref probe of the UNHELD remedy.
 ---
 
 ## Specification Analysis Report
 
-Independent adversarial analyst; artifacts at `64b2e0b2`. Plan claims about existing code (function names, call sites, gates, test files) were verified and hold. Findings:
+Second independent analyst, artifacts at `3fe5e59e`. Previous findings: A3, A4, A6–A11, A13, A14, A16–A18 resolved; A5 mostly; A1, A2, A12, A15, A19, A20 partial (carried into B1–B4, B7 and the hygiene notes below).
 
 | ID | Category | Severity | Location(s) | Summary | Recommendation |
 |----|----------|----------|-------------|---------|----------------|
-| A1 | design-hole | HIGH | plan.md "Raising PRIMARY read"; resolution.py `_default_mission_facts`; ~30 seam consumers | A new raise through every PRIMARY read/write path, unrendered | Raise a type existing handlers render (MissionMetaReadError family), only on covered Missions |
-| A2 | design-hole | HIGH | mission_resolver.py `resolve_mission`; ~17 `MissionNotFoundError` handlers | Exception type change on lookup miss | Raise a `MissionNotFoundError` subclass carrying the facts; keep the probe out of the injected-resolver path |
-| A3 | design-hole | HIGH | resolution.py `_declared_primary_write_dir`; planning_commit.py `primary_partition_checkout`; root_resolver.py | Writes and the claim commit follow the locator too | State and test the write side; coordinate with #7978 |
-| A4 | coverage | HIGH | adr-amendment.md planning-lane sentence; planning_commit.py `planning_lane_target` | Unimplemented promise | Implement or remove the sentence |
-| A5 | inconsistency | HIGH | spec NFR-001; plan step 3 | Subprocess budget contradicts design | Restate per path and assert |
-| A6 | design-hole | MEDIUM | mission_resolver.py `_topic_holder_or` | Stale root copy wins in the index | Consult the verdict for covered Missions |
-| A7 | design-hole | MEDIUM | spec US3-3 | Remedy fails over untracked copy | Word the refusal to move the stale copy first |
-| A8 | ambiguity | MEDIUM | spec FR-009; plan | Failed confirmation verdict unspecified | Refuse; pick one source |
-| A9 | coverage | MEDIUM | NFR-002; T012 | Missing fail-closed tests | Add meta / event / git failure tests |
-| A10 | inconsistency | MEDIUM | spec US2, NFR-003, SC-003, C-005, T006 | OCCUPIED unlisted | Add it and test it |
-| A11 | coverage | MEDIUM | FR-007 | No test | Assert `branch_matches_target` on every explicit shape |
-| A12 | coverage | MEDIUM | spec US3 | `tasks status` untested | Add a test |
-| A13 | charter | MEDIUM | plan Charter Check | Campsite-first | Keep new logic out of god-files, or record a deferral |
-| A14 | coverage | MEDIUM | T006 | Protected-target switch untested | Add cases |
-| A15 | inconsistency | LOW | plan; unowned docstrings | Wording; rename side effects | Correct; avoid the rename |
-| A16 | coverage | LOW | WP02 validation | Two gates missing | Add them |
-| A17 | coverage | LOW | WP01 validation | Blast radius incomplete | Add the matching files |
-| A18 | inconsistency | LOW | plan "(exit 1)" | Exit code | Keep the not-found exit codes |
-| A19 | scope | LOW | DM scope ruling | No follow-up recorded | Record a follow-up |
-| A20 | hygiene | LOW | issue-matrix.json | Placeholder rows | Set context verdicts |
+| B1 | design-hole | HIGH | plan.md read side; mission_resolver.py `_topic_holder_or`; _read_path_resolver.py `default_mission_topic_dir` | Root-less, held elsewhere: no holder path | Third meta source in the locator (creation event, then confirmation); lookup row points at the holder; test US3-1 with no root copy |
+| B2 | design-hole | HIGH | _read_path_resolver.py handle canonicalization; NFR-002 | Root-less, unheld: falls back to the composed path | Raise from the PRIMARY leg for root-less too; canonicalization must not swallow the subclass; direct seam test |
+| B3 | inconsistency | MEDIUM | next_cmd.py; resolution.py `planning_write_ref`; tasks_shared.py | The code is relabelled | Prefer `error_code` in those handlers; JSON tests |
+| B4 | coverage | MEDIUM | read_surface.py `_locate_mission` | Status door bypasses the locator | Route its PRIMARY dir through the locator; own it |
+| B5 | design-hole | MEDIUM | plan create side | Owned paths | State the stricter rule and test the retry |
+| B6 | design-hole | MEDIUM | mission_create.py branch-strategy gate | Phase order | Implied switch before the gate; gate sees `start_branch or implied`; test |
+| B7 | inconsistency | MEDIUM | adr-amendment.md | "renamed" | Fix before T001 |
+| B8 | charter | LOW | spec C-002 | Gate overclaim | Reword or extend |
+| B9 | inconsistency | LOW | plan Charter Check | Reuse wording | Reword |
+| B10 | ambiguity | LOW | FR-010, US3-3 | Tracked vs untracked copy | Condition the advice |
+| B11 | coverage | LOW | plan IC-03 | root_resolver implicit change | Test or drop |
+| B12 | inconsistency | LOW | NFR-001 | Remote probe | Count it |
 
 **Coverage Summary**
 
 | Requirement Key | Has Task? | Task IDs | Notes |
 |-----------------|-----------|----------|-------|
-| FR-001..FR-006 | Yes | T001-T006 | A10, A14 |
-| FR-007 | Partial | none | A11 |
-| FR-008..FR-011 | Yes | T008-T012 | A3, A4, A7, A8, A12 |
-| NFR-001 | Yes | T012 | A5 |
-| NFR-002 | Partial | T012 | A9 |
-| NFR-003, NFR-004 | Yes | T006, validation | A10 |
+| FR-001..FR-007 | Yes | T001-T006 | B5, B6, B7 |
+| FR-008..FR-010 | Partial | T008-T012 | B1, B2, B3 |
+| FR-011 | Yes | T012 | |
+| NFR-001 | Yes | T012 | B12 |
+| NFR-002 | Partial | T012 | B2 |
+| NFR-003, NFR-004 | Yes | T006, validation | |
 
-**Charter Alignment Issues:** A13 (SO2), A16 (SO5 gate list), A20 (SO8).
+**Charter Alignment Issues:** fail closed (B2); single authority for the refusal code (B3); C-002 gate wording (B8).
 
 **Unmapped Tasks:** none.
 
-**Metrics:** 15 requirements, 12 tasks, coverage 100% (2 partial), ambiguity 2, duplication 0, critical 0.
+**Metrics:** 15 requirements, 12 tasks, coverage 100% (5 partial), ambiguity 1, duplication 0, critical 0.
 
-**Next Actions:** resolve A1-A5 in spec/plan/tasks before implementation; extend T006/T012; re-run analysis.
+**Next Actions:** fix B1–B7 in spec/plan/tasks, then the lows, then re-run.
