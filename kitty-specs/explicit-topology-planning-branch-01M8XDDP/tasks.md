@@ -59,7 +59,7 @@ Depends on WP01 (the ADR record and the create path used by the end-to-end fixtu
 
 - [ ] T013 Red-first: `agent action implement` of a planning work package of an explicit `lanes_with_coord` Mission, root on `main`, planning branch held by another checkout, resolves to the root today
 - [ ] T014 `PlanningLaneTarget.follows_holder`; `planning_lane_target` takes the holder arm when `ref.follows_holder` (raising `PlanningCheckoutMissing(..., explicit_target=True)`, wording from WP02); `planning_mission_branch_target` keeps a target when `on_mission_branch or follows_holder`; `_planning_workspace` uses it
-- [ ] T015 Tests: held elsewhere → holder (`resolution_kind == mission_branch_checkout`, holder path); self-heal workspace, #5296 waiver and move-task advisory follow the holder; unheld → `PlanningCheckoutMissing` through `planning_write_ref` (evidence gate, workspace); root holds → root; unheld → `PLANNING_CHECKOUT_MISSING`; default Missions unchanged (existing #7860 tests)
+- [ ] T015 Tests: a settled `single_branch` default Mission with the root off its Mission branch keeps today's workspace, self-heal and waiver results (E1); held elsewhere → holder (`resolution_kind == mission_branch_checkout`, holder path); self-heal workspace, #5296 waiver and move-task advisory follow the holder; unheld → `PlanningCheckoutMissing` through `planning_write_ref` (evidence gate, workspace); root holds → root; unheld → `PLANNING_CHECKOUT_MISSING`; default Missions unchanged (existing #7860 tests)
 
 ### Dependencies
 
