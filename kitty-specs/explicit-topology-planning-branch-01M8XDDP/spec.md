@@ -94,7 +94,7 @@ An explicit `lanes_with_coord` Mission has finalized tasks on `mission/example`.
 
 | ID | Title | Requirement | Category | Priority | Status |
 |----|-------|-------------|----------|----------|--------|
-| NFR-001 | No extra cost in the common case | When the root checkout holds the planning branch, a PRIMARY read runs no git command beyond today's (0 additional subprocesses, asserted by a test). | Performance | Medium | Open |
+| NFR-001 | No extra cost outside the rule | A PRIMARY read of a Mission the rule does not cover (default, legacy, landed, other explicit topologies) runs 0 additional git subprocesses; a covered Mission runs at most 1 additional worktree listing (asserted by tests). | Performance | Medium | Open |
 | NFR-002 | Fail closed | 0 code paths fall back to the root checkout's composed directory for an explicit `lanes_with_coord` Mission whose planning branch the root does not hold; an unreadable `meta.json`, creation event or git failure raises a typed error (asserted by tests for each). | Reliability | High | Open |
 | NFR-003 | Refusals write nothing | For each of the three create refusals, the repository state (branches, HEAD, index, working tree, worktree list) is byte-identical before and after (asserted by tests). | Reliability | High | Open |
 | NFR-004 | Quality gates | New and changed code passes `ruff check`, `ruff format --check` and `mypy` with 0 new findings, and every new branch is covered by tests (diff-cover ≥ 90%). | Maintainability | High | Open |
@@ -126,5 +126,5 @@ An explicit `lanes_with_coord` Mission has finalized tasks on `mission/example`.
 
 ## Assumptions
 
-- The planning branch of an explicit `lanes_with_coord` Mission is `meta.target_branch` for the Mission's whole life, because consolidation lands on that same branch.
+- The planning branch of an explicit `lanes_with_coord` Mission (`topology_source: explicit`) is `meta.target_branch` until it lands; a landed or legacy Mission is read where the root holds it (research R-3).
 - A remote-only target is "missing" for the create (the remedy creates the local branch first), matching the existing `PLANNING_CHECKOUT_MISSING` remote wording.
