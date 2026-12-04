@@ -24,7 +24,7 @@ Two fixes to the explicit-topology layout, both from current `main` (`538f41cf`)
 
 ## Charter Check
 
-- **Single canonical authority.** One predicate in `mission_runtime/resolution.py` names the planning branch for both rules; one locator reads it; the switch reuses `switch_write_checkout`; the refusal reuses `PlanningCheckoutMissing`. Pass.
+- **Single canonical authority.** One predicate pair in `mission_runtime/resolution.py` names the planning branch for both rules; one locator reads it; the switch reuses `switch_write_checkout`; the refusal reuses the code `PLANNING_CHECKOUT_MISSING` (the existing `PlanningCheckoutMissing` at the planning lane, and two subclasses of the not-found and meta-read errors at lookup and read, sharing one message builder). Pass.
 - **ATDD / red-first (Standing Order 4).** Each work package starts with a failing CLI-level reproduction on current `main`. Pass.
 - **Architectural gates (Standing Order 5).** `test_default_mission_rule_single_home.py` keeps the predicate in `resolution.py`; `test_no_read_side_bypass.py` sees no new caller; `test_mission_runtime_surface.py` pins any new export. These are run targeted, not as a sweep. Pass.
 - **Terminology.** Mission, planning branch, holder, repository root checkout, PRIMARY partition (not the primary branch). Pass.
@@ -50,6 +50,11 @@ src/specify_cli/missions/planning_branch_holder.py     # NEW: verdict, creation-
 src/specify_cli/missions/_read_path_resolver.py        # thin delegation in default_mission_topic_dir + resolve_planning_read_dir
 src/specify_cli/context/mission_resolver.py            # lookup seam: discover coord-only explicit Missions; refuse unheld ones
 src/specify_cli/cli/selector_resolution.py             # render PLANNING_CHECKOUT_MISSING from the lookup seam
+src/specify_cli/status/read_surface.py                 # status door: covered Mission's PRIMARY dir -> holder
+src/specify_cli/cli/commands/agent/tasks_shared.py     # emit error_code
+src/specify_cli/cli/commands/next_cmd.py               # emit error_code
+src/specify_cli/coordination/planning_commit.py        # planning_lane_target follows the holder (WP03)
+src/specify_cli/workspace/context.py                   # _planning_workspace (WP03)
 src/specify_cli/core/mission_creation_target_switch.py # NEW: implied switch decision + preflight refusals
 src/specify_cli/core/mission_creation_errors.py        # TargetBranchMissingError, TargetCheckedOutElsewhereError
 src/specify_cli/cli/commands/agent/mission_create.py   # implied-switch phase, checkout_switched reporting
@@ -62,6 +67,8 @@ docs/adr/4.x/2026-11-06-3-topology-is-settled-once-at-first-finalize.md  # amend
 
 ### Create side (#7979)
 
+- **Phase order (B6).** The implied branch is computed first and given to the rollback context, the switch phase, *and* the branch-strategy gate as `start_branch or implied`. An implied switch therefore confirms the strategy exactly as `--start-branch` does. This is tested with `--pr-bound --json`.
+- **Owned paths (B5).** Only `.kittify` counts as Spec Kitty's own state. A leftover untracked scaffold makes the checkout dirty, and the refusal names it. This is tested.
 - **Decision (pure, `mission_creation_target_switch.implied_switch_branch`).** It returns `<target>` when all of these hold:
   - `--topology` was given;
   - this is not an owned create and no `--start-branch` was passed;
@@ -88,13 +95,15 @@ docs/adr/4.x/2026-11-06-3-topology-is-settled-once-at-first-finalize.md  # amend
   - `creation_target_branch(repo_root, dir_name)`, the `MissionCreated` reader: it reads the coordination worktree's `status.events.jsonl`, or the `kitty/mission-<dir>` ref only when no coordination worktree exists;
   - `confirm_mission_meta(...)`: the holder's copy when held, else `blob_at(refs/heads/<T>)` or a remote-tracking ref;
   - the two refusal kinds, sharing one message builder: `PlanningBranchNotCheckedOutError(MissionNotFoundError)` and `PlanningMetaNotCheckedOutError(MissionMetaReadError)`, both with `error_code = PLANNING_CHECKOUT_MISSING`.
-- **Locator.** `default_mission_topic_dir` keeps its name (no rename, so no stale docstrings in unowned files; A15) and its signature. For a covered Mission whose root copy has `meta.json` it delegates to `explicit_planning_verdict` and returns the holder on `HELD`. Its existing raise for a corrupt coordination copy is unchanged. It still never raises for `UNHELD`, so the Mission listing, the root resolver and `read_primary_meta`'s callers keep their contract (A1).
-- **Raising PRIMARY read, covered Missions only.** In `resolve_planning_read_dir`'s PRIMARY leg, a covered Mission whose root copy exists and whose verdict is `UNHELD` raises `PlanningMetaNotCheckedOutError`, a `MissionMetaReadError`. That is the fail-closed type the seam's consumers already handle and render; `_default_mission_facts`, for example, catches it and stays non-raising (A1). No other Mission's read changes.
+- **Locator (B1).** `default_mission_topic_dir` keeps its name and signature. Its meta sources become: the composed copy; the coordination-worktree copy (default Missions); and, new, when neither has `meta.json`, the creation event followed by confirmation. For a covered Mission, from either a root copy or the root-less source, it returns the holder on `HELD`. Its existing raise for a corrupt coordination copy is unchanged. It never raises for `UNHELD`, so the Mission listing, the root resolver (`canonicalize_feature_dir`, whose write redirect onto the holder is wanted) and `read_primary_meta`'s callers keep their contract.
+- **Raising PRIMARY read, covered Missions only (B2).** In `resolve_planning_read_dir`'s PRIMARY leg, a covered Mission whose verdict is `UNHELD` raises `PlanningMetaNotCheckedOutError`, a `MissionMetaReadError`. That applies with or without a root copy. It is the fail-closed type the seam's consumers already handle; `_default_mission_facts`, for example, catches it and stays non-raising. Handle canonicalization re-raises `PlanningBranchNotCheckedOutError` instead of swallowing it as a miss. No other Mission's read changes.
 - **Lookup seam (A2, A6).** `_iter_mission_dirs` also lists coordination-worktree directories that have a creation event but no root copy and no coordination `meta.json`. `_topic_holder_or` asks the locator for a covered root copy as well (A6). On a miss, `resolve_mission`'s default path (no injected resolver, so the port contract holds) asks `explicit_planning_verdict` for the handle's directory and raises `PlanningBranchNotCheckedOutError`, a `MissionNotFoundError`. Every existing handler still sees a not-found. `selector_resolution` renders the precise code and message and keeps the not-found exit codes: 1 with `--json`, 2 in human mode (A18).
-- **Remedy wording (A7).** When the root carries a stale copy, the message first says to move `kitty-specs/<dir>/` out of the repository root checkout, then `git switch <T>`.
+- **Remedy wording (A7, B10).** When the root carries a stale *untracked* copy (`git ls-files` reports none of it), the message first says to move `kitty-specs/<dir>/` out of the repository root checkout, then `git switch <T>`.
+- **One code at every handler (B3, FR-013).** Both refusal kinds carry `error_code = PLANNING_CHECKOUT_MISSING`. `tasks_shared` (the `agent tasks status` lookup) and `next_cmd` (its meta-read handler) emit `exc.error_code` when present. `planning_write_ref` re-raises the subclass instead of wrapping it in `PlanningWriteRefUnavailable`. Each is covered by a JSON test.
+- **Status door (B4).** `read_surface._locate_mission` maps a covered Mission's PRIMARY dir to its holder, through the same `planning_branch_holder` call, so the door reads the holder's `meta.json` (topology, coordination branch). Status itself still comes from the coordination branch. Default-Mission handling in the door is unchanged; `test_read_surface_door.py:545` stays true.
 - **Writes and claim (A3).** PRIMARY writes, the claim commit and the planning commit already follow the locator (#7372). A covered Mission held outside the root therefore writes and commits from its holder, the same as a default Mission. This is tested with one `spec-commit` from root ≠ holder. No claim-path file is edited, and the change is reported to the dispatcher (C-004).
-- **The planning lane workspace (A4).** Unchanged; the amendment sentence was corrected. A residual is recorded.
-- **Cost (A5).** NFR-001 is restated per path; T012 asserts each budget by counting `subprocess.run` calls for git.
+- **The planning lane workspace (operator ruling 2026-12-04, FR-012).** `PlanningWriteRef` gains `follows_holder`, True for a covered explicit Mission (WP02, in `resolution.py`). `planning_lane_target` then takes the default arm's path: the holder through `primary_partition_checkout`, else the root when it holds the branch, else `PlanningCheckoutMissing`, now with explicit-target wording. `_planning_workspace` uses that target under `MISSION_BRANCH_CHECKOUT_KIND`, documented as "the checkout holding the planning lane's write branch". `on_mission_branch` keeps its meaning, so the evidence window is unchanged (WP03).
+- **Cost (A5, B12).** NFR-001 is restated per path, with the remote probe counted; T012 asserts each budget by counting git subprocess calls.
 - **The landed boundary.** A landed explicit Mission (with `merged_at`) is read where the root holds it, the same as a default Mission. This protects Missions already merged to `main`. Legacy Missions with no `topology_source` are not covered (research R-3).
 
 ## Complexity Tracking
