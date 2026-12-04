@@ -24,8 +24,9 @@ subtasks:
 phase: Phase 2 - Read side
 history: []
 agent_profile: implementer-ivan
-authoritative_surface: src/specify_cli/missions/_read_path_resolver.py
+authoritative_surface: src/specify_cli/missions/planning_branch_holder.py
 create_intent:
+- src/specify_cli/missions/planning_branch_holder.py
 - tests/mission_runtime/test_planning_branch_of.py
 - tests/integration/test_explicit_mission_primary_placement_7980.py
 execution_mode: code_change
@@ -35,7 +36,7 @@ owned_files:
 - src/specify_cli/missions/_read_path_resolver.py
 - src/specify_cli/context/mission_resolver.py
 - src/specify_cli/cli/selector_resolution.py
-- src/specify_cli/workspace/root_resolver.py
+- src/specify_cli/missions/planning_branch_holder.py
 - tests/architectural/test_mission_runtime_surface.py
 - tests/mission_runtime/test_planning_branch_of.py
 - tests/integration/test_explicit_mission_primary_placement_7980.py
@@ -55,11 +56,11 @@ For an explicit `lanes_with_coord` Mission that has not landed, PRIMARY reads an
 
 - **T007** Red-first end-to-end reproduction: create through WP01's path, plan and finalize, switch the root to `main`, then run `agent action implement WP01`. It must refuse with `PLANNING_CHECKOUT_MISSING`, and it fails today. Cover both variants: no root copy, and a stale untracked root copy.
 - **T008** `planning_branch_of(meta, *, landed)` in `resolution.py`; export it and pin it in the surface test.
-- **T009–T011** Locator verdict, creation-event reader, raising PRIMARY read, lookup seam and selector rendering.
-- **T012** Tests, including the FR-061 regression: a settled default Mission with the root on an unrelated branch.
+- **T009–T011** See tasks.md (revised after analysis report 1): new module, thin delegation (no rename), covered-only raising PRIMARY read as a `MissionMetaReadError`, lookup miss as a `MissionNotFoundError`, selector rendering with the not-found exit codes.
+- **T012** See tasks.md: held/unheld/landed/legacy/failed-confirmation/fail-closed cases, `tasks status`, a `spec-commit` written from the holder, the FR-061 regression, per-path subprocess budgets.
 
 ## Validation (targeted)
 
 - New test files, plus `tests/status/test_read_surface_door.py tests/integration/test_default_mission_primary_placement.py tests/integration/test_default_mission_implement_claim.py tests/specify_cli/cli/commands/test_implement_claim_topic_holder_7372.py tests/specify_cli/coordination/test_transaction_primary_partition_holder_7372.py tests/specify_cli/coordination/test_planning_commit.py tests/mission_runtime/test_planning_write_ref.py tests/specify_cli/cli/commands/agent/test_context_resolve_primary_partition.py tests/specify_cli/cli/commands/test_implement_settled_protected_root.py`
-- Gates: `tests/architectural/test_default_mission_rule_single_home.py tests/architectural/test_no_read_side_bypass.py tests/architectural/test_mission_runtime_surface.py`
+- Gates: `tests/architectural/test_default_mission_rule_single_home.py tests/architectural/test_no_read_side_bypass.py tests/architectural/test_mission_runtime_surface.py tests/architectural/test_mission_resolver_walker_gate.py tests/architectural/test_no_dead_symbols.py`
 - `tests/context/`, `tests/missions/` directories; `make test-fast`
