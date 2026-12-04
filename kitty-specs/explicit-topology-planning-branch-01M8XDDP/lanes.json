@@ -1,0 +1,40 @@
+{
+  "version": 1,
+  "mission_slug": "explicit-topology-planning-branch-01M8XDDP",
+  "mission_id": "01M8XDDPJ2SQS20EJ8GZ5PGPNP",
+  "mission_branch": "kitty/mission-explicit-topology-planning-branch-01M8XDDP",
+  "target_branch": "issue-7979-7980-explicit-topology-planning-branch",
+  "lanes": [
+    {
+      "lane_id": "lane-planning",
+      "wp_ids": [
+        "WP01",
+        "WP02"
+      ],
+      "write_scope": [
+        "docs/adr/4.x/2026-11-06-3-topology-is-settled-once-at-first-finalize.md",
+        "src/mission_runtime/__init__.py",
+        "src/mission_runtime/resolution.py",
+        "src/specify_cli/cli/commands/agent/mission_create.py",
+        "src/specify_cli/cli/selector_resolution.py",
+        "src/specify_cli/context/mission_resolver.py",
+        "src/specify_cli/core/mission_creation_errors.py",
+        "src/specify_cli/core/mission_creation_target_switch.py",
+        "src/specify_cli/missions/_read_path_resolver.py",
+        "src/specify_cli/workspace/root_resolver.py",
+        "tests/architectural/test_mission_runtime_surface.py",
+        "tests/core/test_mission_creation_target_switch.py",
+        "tests/integration/test_explicit_mission_primary_placement_7980.py",
+        "tests/mission_runtime/test_planning_branch_of.py",
+        "tests/specify_cli/cli/commands/agent/test_mission_create_implied_switch_7979.py"
+      ],
+      "predicted_surfaces": [],
+      "depends_on_lanes": [],
+      "parallel_group": 0
+    }
+  ],
+  "computed_at": "2026-12-04T08:52:09.315734+00:00",
+  "computed_from": "dependency_graph+ownership",
+  "planning_artifact_wps": [],
+  "planning_commit_sha": "b617399722101d1a80565cc816a0b3b65eaeae6c"
+}
