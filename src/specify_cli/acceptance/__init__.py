@@ -245,13 +245,17 @@ def _encoding_backup_scope_prefix(
     this seam-resolved one does.
 
     Returns ``None`` (fail-closed, matching every other predicate in this
-    module) when the resolved directory does not sit inside ``repo_root`` --
-    an unexpected shape for the PRIMARY anchor this seam returns, but never
-    silently treated as a match.
+    module) when the resolved directory sits inside neither ``repo_root`` nor
+    the checkout holding an explicit Mission's planning branch -- an unexpected
+    shape for the PRIMARY anchor this seam returns, but never silently treated
+    as a match.
     """
+    from specify_cli.missions.planning_branch_holder import planning_checkout_root
+
     feature_dir = _planning_read_dir(repo_root, feature, owned=owned)
+    # An explicit Mission held in another checkout is relative to that checkout (#7980).
     try:
-        relative = feature_dir.relative_to(repo_root)
+        relative = feature_dir.relative_to(planning_checkout_root(repo_root, feature_dir))
     except ValueError:
         return None
     return f"{to_posix(relative)}/"

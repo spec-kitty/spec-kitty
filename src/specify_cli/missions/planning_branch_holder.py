@@ -20,7 +20,8 @@ Both carry ``error_code = PLANNING_CHECKOUT_MISSING`` and the one wording,
 Every explicit lookup goes through three public entry points, all built on one verdict
 (:func:`explicit_planning_verdict`): :func:`explicit_primary_dir` (raising on ``UNHELD``),
 :func:`held_dir` (non-raising on ``UNHELD``, for readers that keep the composed path) and
-:func:`root_less_match` (a Mission with no root copy, found by its handle). A read failure
+:func:`root_less_match` (a Mission with no root copy, found by its handle);
+:func:`planning_checkout_root` answers which checkout a held directory is relative to. A read failure
 (an unreadable ``meta.json`` or creation event, a failed git call) raises
 :class:`MissionMetaReadError` from all three; none of them answers a miss for it.
 
@@ -48,6 +49,7 @@ __all__ = [
     "PlanningMetaNotCheckedOutError",
     "explicit_primary_dir",
     "held_dir",
+    "planning_checkout_root",
     "root_less_match",
 ]
 
@@ -72,6 +74,7 @@ class PlanningHolderVerdict:
     kind: HolderKind
     branch: str | None = None
     held_dir: Path | None = None
+    holder: Path | None = None  # the checkout root that holds the planning branch (HELD)
     remote: str | None = None
     stale_copy: Path | None = None
     only_copy: bool = False  # ``stale_copy`` is the Mission's only copy: the planning branch carries none
@@ -291,7 +294,7 @@ def _verdict_for(repo_root: Path, composed: Path, branch: str, mission_id: objec
         held = holder / _KITTY_SPECS / composed.name
         confirmed = _confirms(_read_meta_file(held) if (held / "meta.json").is_file() else None, mission_id, branch)
         if confirmed is True:
-            return PlanningHolderVerdict(HolderKind.HELD, branch=branch, held_dir=held)
+            return PlanningHolderVerdict(HolderKind.HELD, branch=branch, held_dir=held, holder=holder)
         if confirmed is None:
             return _NOT_COVERED
         return PlanningHolderVerdict(
@@ -429,6 +432,26 @@ def held_dir(repo_root: Path, composed: Path, *, root_copy_only: bool = False) -
         return None
     verdict = explicit_planning_verdict(repo_root, composed)
     return verdict.held_dir if verdict.kind is HolderKind.HELD else None
+
+
+def planning_checkout_root(repo_root: Path, feature_dir: Path) -> Path:
+    """The checkout root *feature_dir* is relative to: *repo_root*, or the checkout holding it (#7980).
+
+    A covered explicit Mission's PRIMARY directory can be in another checkout of its planning
+    branch; paths recorded or compared for it (the analysis report's hash inputs, accept's
+    dirty-path filter) are relative to that checkout. Read from the verdict's holder, never
+    derived from the directory's depth. *repo_root* when *feature_dir* is inside it, and when
+    no verdict places *feature_dir* at a holder (so an escaping path still fails closed there).
+
+    Raises:
+        MissionMetaReadError: the composed ``meta.json`` or the creation event is unreadable, or git failed.
+    """
+    if feature_dir.resolve().is_relative_to(repo_root.resolve()):
+        return repo_root
+    verdict = explicit_planning_verdict(repo_root, repo_root / _KITTY_SPECS / feature_dir.name)
+    if verdict.kind is HolderKind.HELD and verdict.holder is not None and verdict.held_dir is not None and verdict.held_dir.resolve() == feature_dir.resolve():
+        return verdict.holder
+    return repo_root
 
 
 def explicit_primary_dir(repo_root: Path, composed: Path) -> Path | None:

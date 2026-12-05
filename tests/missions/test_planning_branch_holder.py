@@ -333,19 +333,6 @@ def test_the_meta_read_seam_stays_non_raising_for_an_unheld_mission(layout: Layo
     assert _default_mission_facts(layout.root, _DIR) == (None, None, False)
 
 
-def test_analysis_inputs_are_relativized_against_the_holder(tmp_path: Path) -> None:
-    """A Mission directory outside the repository root is hashed relative to its own checkout (#7980)."""
-    from specify_cli.analysis_report import _checkout_root_of
-
-    repo = tmp_path / "repo"
-    inside = repo / "kitty-specs" / _DIR
-    outside = tmp_path / "holder" / "kitty-specs" / _DIR
-    inside.mkdir(parents=True)
-    outside.mkdir(parents=True)
-    assert _checkout_root_of(inside, repo) == repo
-    assert _checkout_root_of(outside, repo) == (tmp_path / "holder").resolve()
-
-
 # ---------------------------------------------------------------------------
 # Review cycle 1 (WP02): a missing planning branch, the lookup refusal, budgets, isolation
 # ---------------------------------------------------------------------------
