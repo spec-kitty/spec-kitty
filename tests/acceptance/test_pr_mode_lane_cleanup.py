@@ -239,10 +239,17 @@ def test_accept_reads_the_canceled_set_consolidate_reads(
     # The pr-mode cleanup reads acceptably_canceled_wp_ids, the set consolidate feeds the same predicate (#7941).
     root, feature_dir, worktrees = mission
     _depends(feature_dir, lane_b=("lane-a",))
-    monkeypatch.setattr("specify_cli.consolidation.acceptably_canceled_wp_ids", lambda *_a, **_k: source_canceled)
+    seen: list[tuple[Path, str]] = []
+
+    def _reader(repo_root: Path, mission_slug: str) -> set[str]:
+        seen.append((repo_root, mission_slug))
+        return source_canceled
+
+    monkeypatch.setattr("specify_cli.consolidation.acceptably_canceled_wp_ids", _reader)
     summary = cast(Any, SimpleNamespace(primary_repo_root=root, feature_dir=feature_dir, feature=_SLUG, lanes={"canceled": summary_canceled}))
 
     lines = _pr_mode_cleanup_lines(summary, _PR_HEAD)
 
     assert any("lane-a" in line and CANCELED_DEPENDENCY_LANE_KEPT in line for line in lines) is kept, lines
     assert worktrees["lane-a"].exists() is kept
+    assert seen == [(root, _SLUG)]  # read from the primary root, by Mission slug
