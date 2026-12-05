@@ -138,3 +138,37 @@ def test_self_heal_failure_envelope_carries_the_structured_cause(tmp_path: Path,
     assert data["missing_refs"] == []
     assert data["cause"]["error_code"] == "DEPENDENCY_LANE_MERGE_CONFLICT"
     assert data["cause"]["next_step"] == conflict.next_step
+
+
+def test_execution_mode_drift_envelope_carries_the_drift_cause(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """#7978: the drift refusal keeps the registered ``ANCESTRY_NOT_ESTABLISHED`` code;
+    its own ``EXECUTION_MODE_DRIFT`` code, mode, lane and recovery travel in ``data.cause``."""
+    repo_root, _mission_dir = _make_mission(tmp_path, _SLUG)
+    drift = implement_support.ExecutionModeDriftError("WP01", _SLUG, "planning_artifact", "lane-b", ("bogus-ref",))
+
+    def _heal_finds_nothing(*args: object, **kwargs: object) -> None:
+        """The drifted WP's code lane has no worktree, so the self-heal does nothing."""
+
+    monkeypatch.setattr(
+        implement_support,
+        "check_claim_ancestry",
+        lambda *args, **kwargs: AncestryCheckResult(ok=False, missing_refs=("bogus-ref",)),
+    )
+    monkeypatch.setattr(implement_support, "_execution_mode_drift", lambda *args, **kwargs: drift)
+    monkeypatch.setattr(implement_support, "reenter_lane_self_heal", _heal_finds_nothing)
+
+    with patch("specify_cli.orchestrator_api._common._get_main_repo_root", return_value=repo_root):
+        result = runner.invoke(
+            app,
+            ["start-implementation", "--mission", _SLUG, "--wp", "WP01", "--actor", "claude", "--policy", _valid_policy_json()],
+        )
+
+    envelope: dict[str, Any] = json.loads(result.output)
+    assert envelope["error_code"] == "ANCESTRY_NOT_ESTABLISHED", envelope
+    data = envelope["data"]
+    assert data["missing_refs"] == ["bogus-ref"]
+    assert data["cause"]["error_code"] == "EXECUTION_MODE_DRIFT"
+    assert data["cause"]["execution_mode"] == "planning_artifact"
+    assert data["cause"]["lane_id"] == "lane-b"
+    assert data["cause"]["next_step"] == drift.next_step
+    assert "finalize-tasks" in data["message"]

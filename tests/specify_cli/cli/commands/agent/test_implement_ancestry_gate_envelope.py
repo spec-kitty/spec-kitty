@@ -86,3 +86,30 @@ def test_ancestry_refusal_still_names_missing_refs(workflow_repo: Path, monkeypa
     assert result.exit_code == 1, result.stdout
     assert "ancestry could not be established after self-heal" in result.stdout
     assert "bogus-ref" in result.stdout
+
+
+def test_execution_mode_drift_exits_with_named_code(workflow_repo: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """#7978: the CLI seam renders the drift refusal's own code and recovery, not the ancestry text."""
+    _capture_create_dispatch(monkeypatch, workflow_repo)
+    monkeypatch.setattr(
+        implement_support,
+        "check_claim_ancestry",
+        lambda *args, **kwargs: AncestryCheckResult(ok=False, missing_refs=("bogus-ref",)),
+    )
+    monkeypatch.setattr(
+        implement_support,
+        "_execution_mode_drift",
+        lambda *args, **kwargs: implement_support.ExecutionModeDriftError(_WP_ID, _MISSION_SLUG, "planning_artifact", "lane-b"),
+    )
+
+    def _heal_finds_nothing(*args: object, **kwargs: object) -> None:
+        """The drifted WP's code lane has no worktree, so the self-heal does nothing."""
+
+    monkeypatch.setattr(implement_support, "reenter_lane_self_heal", _heal_finds_nothing)
+
+    result = _invoke()
+
+    assert result.exit_code == 1, result.stdout
+    assert "EXECUTION_MODE_DRIFT" in result.stdout, result.stdout
+    assert "finalize-tasks" in result.stdout, result.stdout
+    assert "ancestry could not be established" not in result.stdout, result.stdout

@@ -2062,6 +2062,7 @@ def implement(
         # been merged into this lane's worktree yet.
         from specify_cli.lanes.implement_support import (
             AncestryNotEstablishedError,
+            ExecutionModeDriftError,
             resolve_claim_ancestry_gate,
         )
 
@@ -2077,7 +2078,7 @@ def implement(
             ancestry = resolve_claim_ancestry_gate(
                 main_repo_root, mission_slug, status_feature_dir, normalized_wp_id, workspace_path
             )
-        except AncestryNotEstablishedError as exc:
+        except (AncestryNotEstablishedError, ExecutionModeDriftError) as exc:
             print(f"Error: {exc.error_code}: {exc}")
             raise typer.Exit(1) from exc
         if not ancestry.ok:

@@ -208,22 +208,27 @@ def _enforce_claim_ancestry(
     """
     from specify_cli.lanes.implement_support import (
         AncestryNotEstablishedError,
+        ExecutionModeDriftError,
         resolve_claim_ancestry_gate,
     )
 
     try:
         result = resolve_claim_ancestry_gate(main_repo_root, mission, mission_dir, wp, workspace_path)
-    except AncestryNotEstablishedError as exc:
+    except (AncestryNotEstablishedError, ExecutionModeDriftError) as exc:
+        # #7978: EXECUTION_MODE_DRIFT is not a registered envelope code; like a self-heal
+        # failure (#3763) it travels in data.cause, with its own error_code and next_step.
+        cause = exc.failure if isinstance(exc, AncestryNotEstablishedError) else exc
+        missing = list(exc.missing_refs) if isinstance(exc, ExecutionModeDriftError) else []
         _fail(
             cmd,
-            exc.error_code,
+            "ANCESTRY_NOT_ESTABLISHED",
             str(exc),
             {
                 **_common._mission_identity_payload(mission_dir),
                 "wp_id": wp,
                 # Same shape as the not-ok path below, so a caller reads one envelope.
-                "missing_refs": [],
-                "cause": _self_heal_failure_cause(exc.failure),
+                "missing_refs": missing,
+                "cause": _self_heal_failure_cause(cause),
             },
         )
     if result.ok:
