@@ -169,16 +169,28 @@ def test_a_root_copy_held_elsewhere_reads_the_holder(layout: Layout) -> None:
     assert explicit_primary_dir(layout.root, layout.composed) == holder_root / "kitty-specs" / _DIR
 
 
-def test_a_stale_untracked_root_copy_unheld_names_the_copy(layout: Layout) -> None:
-    _root_copy(layout, _meta())
+@pytest.mark.parametrize("branch_carries_copy", [True, False], ids=["stale-duplicate", "only-copy"])
+def test_an_untracked_root_copy_unheld_names_the_copy_and_says_whether_it_is_the_only_one(layout: Layout, branch_carries_copy: bool) -> None:
+    """A copy the planning branch also commits is stale; one it does not is the Mission's only copy (#7979 in flight)."""
+    target = _TARGET if branch_carries_copy else "mission/fresh"
+    if not branch_carries_copy:
+        _git(layout.root, "branch", target, "main")  # the planning branch exists but carries no kitty-specs/<mission>
+    _root_copy(layout, _meta(target_branch=target))
     verdict = explicit_planning_verdict(layout.root, layout.composed)
     assert verdict.kind is HolderKind.UNHELD
     assert verdict.stale_copy == layout.composed
+    assert verdict.only_copy is not branch_carries_copy
     with pytest.raises(PlanningMetaNotCheckedOutError) as caught:
         explicit_primary_dir(layout.root, layout.composed)
     assert caught.value.error_code == "PLANNING_CHECKOUT_MISSING"
     assert isinstance(caught.value, MissionMetaReadError)
-    assert "move the stale, untracked copy" in str(caught.value)
+    message = str(caught.value)
+    if branch_carries_copy:
+        assert "move the stale, untracked copy" in message and "only copy" not in message
+    else:
+        # Moving the copy away would make the Mission unreadable: the recovery puts it back on the target.
+        assert "is the Mission's only copy" in message and "stale" not in message
+        assert message.index("move the untracked copy") < message.index(f"git switch {target}") < message.index(f"commit it on {target}")
     assert held_dir(layout.root, layout.composed, root_copy_only=True) is None  # non-raising locator
 
 

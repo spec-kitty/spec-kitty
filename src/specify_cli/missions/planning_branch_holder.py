@@ -74,6 +74,7 @@ class PlanningHolderVerdict:
     held_dir: Path | None = None
     remote: str | None = None
     stale_copy: Path | None = None
+    only_copy: bool = False  # ``stale_copy`` is the Mission's only copy: the planning branch carries none
     reason: str | None = None
 
 
@@ -88,6 +89,7 @@ def _message(mission_slug: str, verdict: PlanningHolderVerdict) -> str:
         verdict.branch or "",
         remote=verdict.remote,
         stale_copy=verdict.stale_copy,
+        only_copy=verdict.only_copy,
         reason=verdict.reason,
     )
 
@@ -303,7 +305,9 @@ def _unheld_verdict(repo_root: Path, composed: Path, branch: str, mission_id: ob
     exists = ref_exists(repo_root, f"{LOCAL_REFS_PREFIX}{branch}")
     remote = None if exists else _remote_copy(repo_root, branch)
     if root_copy:
-        return PlanningHolderVerdict(HolderKind.UNHELD, branch=branch, remote=remote, stale_copy=_untracked_copy(repo_root, composed))
+        untracked = _untracked_copy(repo_root, composed)
+        only_copy = untracked is not None and not _branch_carries_mission(repo_root, branch, composed.name, remote, mission_id, exists=exists)
+        return PlanningHolderVerdict(HolderKind.UNHELD, branch=branch, remote=remote, stale_copy=untracked, only_copy=only_copy)
     if not exists and remote is None:
         return PlanningHolderVerdict(HolderKind.UNHELD, branch=branch, reason="it does not exist in this repository")
     confirmed = _confirms(_committed_meta(repo_root, branch, composed.name, remote), mission_id, branch)
@@ -318,6 +322,17 @@ def explicit_planning_verdict(repo_root: Path, composed: Path) -> PlanningHolder
     """:func:`_explicit_planning_verdict`, where a git failure is a refusal (:class:`MissionMetaReadError`), not a miss."""
     with _git_failure_refuses(composed / "meta.json"):
         return _explicit_planning_verdict(repo_root, composed)
+
+
+def _branch_carries_mission(repo_root: Path, branch: str, dir_name: str, remote: str | None, mission_id: object, *, exists: bool) -> bool:
+    """Whether the planning branch (or its remote copy) commits this Mission's own ``meta.json``.
+
+    When it does, an untracked root copy is a stale duplicate; when it does not, that copy may be
+    the Mission's only one (an in-flight #7979 create wrote it where no checkout of the branch was).
+    """
+    if not exists and remote is None:
+        return False
+    return _confirms(_committed_meta(repo_root, branch, dir_name, remote), mission_id, branch) is True
 
 
 def _explicit_planning_verdict(repo_root: Path, composed: Path) -> PlanningHolderVerdict:
