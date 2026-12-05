@@ -1166,7 +1166,7 @@ jobs:
           if [ "$code" -eq 0 ]; then
             timeout --foreground --signal=INT --kill-after=60s 37m uv run --frozen pytest @out/reports/integration-next-shard-1.args -q -n auto --dist loadfile --junitxml=out/reports/xunit-nightly-integration-next-shard-1.xml
             code=$?
-            if [ "$code" -eq 124 ] || [ "$code" -eq 137 ]; then echo "::error::integration+next shard 1 suite hit its 37-minute inner timeout (exit $code); the xunit lists only the tests that finished (#7981)"; fi
+            if [ "$code" -eq 124 ] || [ "$code" -eq 137 ]; then touch out/reports/TRUNCATED; echo "::error::integration+next shard 1 suite hit its 37-minute inner timeout (exit $code); the xunit lists only the tests that finished (#7981)"; fi
           fi
           echo "INTEGRATION_NEXT_SHARD_1_EXIT=$code" >> "$GITHUB_ENV"
           echo "::notice::integration+next shard 1 suite exit=$code (if: always() -- full mode never short-circuits; a red suite is surfaced by the terminal fail-loud step, #4212)"
@@ -1255,7 +1255,7 @@ jobs:
           if [ "$code" -eq 0 ]; then
             timeout --foreground --signal=INT --kill-after=60s 32m uv run --frozen pytest @out/reports/integration-next-shard-2.args -q -n auto --dist loadfile --junitxml=out/reports/xunit-nightly-integration-next-shard-2.xml
             code=$?
-            if [ "$code" -eq 124 ] || [ "$code" -eq 137 ]; then echo "::error::integration+next shard 2 suite hit its 32-minute inner timeout (exit $code); the xunit lists only the tests that finished (#7981)"; fi
+            if [ "$code" -eq 124 ] || [ "$code" -eq 137 ]; then touch out/reports/TRUNCATED; echo "::error::integration+next shard 2 suite hit its 32-minute inner timeout (exit $code); the xunit lists only the tests that finished (#7981)"; fi
           fi
           echo "INTEGRATION_NEXT_SHARD_2_EXIT=$code" >> "$GITHUB_ENV"
           echo "::notice::integration+next shard 2 suite exit=$code (if: always() -- full mode never short-circuits; a red suite is surfaced by the terminal fail-loud step, #4212)"
@@ -1344,7 +1344,7 @@ jobs:
           if [ "$code" -eq 0 ]; then
             timeout --foreground --signal=INT --kill-after=60s 33m uv run --frozen pytest @out/reports/integration-next-shard-3.args -q -n auto --dist loadfile --junitxml=out/reports/xunit-nightly-integration-next-shard-3.xml
             code=$?
-            if [ "$code" -eq 124 ] || [ "$code" -eq 137 ]; then echo "::error::integration+next shard 3 suite hit its 33-minute inner timeout (exit $code); the xunit lists only the tests that finished (#7981)"; fi
+            if [ "$code" -eq 124 ] || [ "$code" -eq 137 ]; then touch out/reports/TRUNCATED; echo "::error::integration+next shard 3 suite hit its 33-minute inner timeout (exit $code); the xunit lists only the tests that finished (#7981)"; fi
           fi
           echo "INTEGRATION_NEXT_SHARD_3_EXIT=$code" >> "$GITHUB_ENV"
           echo "::notice::integration+next shard 3 suite exit=$code (if: always() -- full mode never short-circuits; a red suite is surfaced by the terminal fail-loud step, #4212)"
@@ -1433,7 +1433,7 @@ jobs:
           if [ "$code" -eq 0 ]; then
             timeout --foreground --signal=INT --kill-after=60s 34m uv run --frozen pytest @out/reports/integration-next-shard-4.args -q -n auto --dist loadfile --junitxml=out/reports/xunit-nightly-integration-next-shard-4.xml
             code=$?
-            if [ "$code" -eq 124 ] || [ "$code" -eq 137 ]; then echo "::error::integration+next shard 4 suite hit its 34-minute inner timeout (exit $code); the xunit lists only the tests that finished (#7981)"; fi
+            if [ "$code" -eq 124 ] || [ "$code" -eq 137 ]; then touch out/reports/TRUNCATED; echo "::error::integration+next shard 4 suite hit its 34-minute inner timeout (exit $code); the xunit lists only the tests that finished (#7981)"; fi
           fi
           echo "INTEGRATION_NEXT_SHARD_4_EXIT=$code" >> "$GITHUB_ENV"
           echo "::notice::integration+next shard 4 suite exit=$code (if: always() -- full mode never short-circuits; a red suite is surfaced by the terminal fail-loud step, #4212)"

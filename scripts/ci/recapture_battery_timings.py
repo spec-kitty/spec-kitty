@@ -26,7 +26,9 @@ Each suite runs steps 1-4 on its own; a failure of one does not stop the other.
    timed-out job), is skipped. A sharded suite's run counts when any of its shards left junit;
    a file is then measured in the runs whose shard reported it (the producer's per-file median).
    A step that hits its ``timeout-minutes`` is killed before pytest writes its report (run
-   46220169412's shard 2 left none), so a timed-out shard is absent, never half-counted.
+   46220169412's shard 2 left none), and a shard its inner time budget stopped (#7981) leaves a
+   partial report beside a :data:`TRUNCATED_MARKER` file, which is discarded the same way, so a
+   timed-out shard is absent, never half-counted.
    A file that no scanned run measured keeps its committed weight (:func:`carry_forward`).
 2. **Capture to a scratch file.** The producer runs in its own subprocess with ``--output`` (the
    committed file is never written by it), one ``--run-id nightly-<id>`` per run, so the
@@ -61,6 +63,7 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import shutil
 import subprocess
 import sys
 from collections.abc import Callable, Mapping, Sequence
@@ -83,6 +86,9 @@ ARTIFACT_NAME = "ci-nightly-architectural-backstop-reports"
 #: The nightly Integration + next lane (``scripts/ci/integration_next_shard.py``) and its shards' artefacts.
 INTEGRATION_NEXT_SUITE = "integration_next"
 INTEGRATION_NEXT_SHARDS = 4
+#: Written next to a shard's junit when its inner time budget stopped pytest (#7981): that junit
+#: lists only the tests that finished, so it is evidence for the escalation, never a timing.
+TRUNCATED_MARKER = "TRUNCATED"
 INTEGRATION_NEXT_ARTIFACTS = tuple(f"ci-nightly-integration-next-shard-{index}-reports" for index in range(1, INTEGRATION_NEXT_SHARDS + 1))
 #: The nightly workflow the artefacts come from.
 NIGHTLY_WORKFLOW = "ci-nightly.yml"
@@ -272,6 +278,10 @@ def _download_artifact(run_id: str, artifact: str, directory: Path, repository: 
         return False
     if not any(directory.rglob("*.xml")):
         print(f"::notice::nightly run {run_id}: {artifact} holds no junit file -- skipped")
+        return False
+    if any(directory.rglob(TRUNCATED_MARKER)):
+        shutil.rmtree(directory)
+        print(f"::notice::nightly run {run_id}: {artifact} was stopped by its time budget (partial junit) -- skipped")
         return False
     return True
 
