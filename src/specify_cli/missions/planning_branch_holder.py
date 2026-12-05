@@ -40,6 +40,7 @@ from enum import Enum
 from pathlib import Path
 
 from kernel.git import LOCAL_REFS_PREFIX, REMOTE_REFS_PREFIX, GitCommandError, blob_at, ref_exists, ref_names, tracked_paths
+from kernel.git_anchor import find_git_anchor
 from specify_cli.context.mission_resolver import MissionNotFoundError
 from specify_cli.core.paths import MissionMetaReadError
 
@@ -382,12 +383,15 @@ def _explicit_planning_verdict(repo_root: Path, composed: Path) -> PlanningHolde
 def _mission_branch_refs(repo_root: Path, pattern: str) -> tuple[str, ...]:
     """The local ``kitty/mission-*`` refs; none when *repo_root* is not a git repository at all (no branch, no covered Mission).
 
-    Only git's own "not a git repository" answer is read as none; every other failure raises.
+    "No repository" is established by the ``.git`` walk (:func:`kernel.git_anchor.find_git_anchor`:
+    absent or harmless residue at and above *repo_root*), never by git's message text: git prints
+    the same "not a git repository" when it finds a repository it refuses (a garbled ``.git``, a
+    pruned gitdir). A refusal with an anchor present raises, so a held Mission is not read as absent.
     """
     try:
         return ref_names(repo_root, pattern)
     except GitCommandError as exc:
-        if "not a git repository" in exc.stderr:
+        if "not a git repository" in exc.stderr and find_git_anchor(repo_root) is None:
             return ()
         raise
 
