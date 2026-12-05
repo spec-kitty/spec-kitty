@@ -61,7 +61,7 @@ class TestPlanningLaneTarget:
         _stub_current_branch(monkeypatch, "main")
         with pytest.raises(PlanningCheckoutMissing) as caught:
             planning_commit.planning_lane_target(tmp_path, _SLUG, _TARGET)
-        assert caught.value.explicit_target is True
+        assert "(the target branch)" in str(caught.value)
         assert f"git switch {_TARGET}" in str(caught.value)
 
     def test_an_uncovered_mission_keeps_the_repository_root(self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -89,7 +89,7 @@ class TestPlanningMissionBranchTarget:
         self._stub_topology(monkeypatch, MissionTopology.LANES_WITH_COORD)
 
         def _refuse(*_a: object) -> object:
-            raise PlanningCheckoutMissing(_SLUG, _TARGET, explicit_target=True)
+            raise PlanningCheckoutMissing.for_explicit_target(_SLUG, _TARGET)
 
         monkeypatch.setattr(planning_commit, "planning_lane_target", _refuse)
         with pytest.raises(workspace_context.PlanningWorkspaceMissing, match="PLANNING_CHECKOUT_MISSING"):

@@ -23,7 +23,7 @@ import subprocess
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path
-from typing import TYPE_CHECKING, Any, Literal, cast, get_args
+from typing import TYPE_CHECKING, Any, Literal, Protocol, cast, get_args, runtime_checkable
 
 from kernel.git import GitCommandError, tree_entry
 from kernel.git_anchor import checkout_root_in_spelling
@@ -106,6 +106,7 @@ __all__ = [
     "ACTION_NAMES",
     "ActionContextError",
     "ActionName",
+    "ExplicitPlanningCheckoutRefusal",
     # #5222 (F2): the ONE typed error every content-source consumer of
     # ``read_issue_matrix_ref_content`` catches — previously reachable only
     # via ``mission_runtime.resolution`` (an import-forbidden submodule per
@@ -1185,20 +1186,18 @@ def planning_checkout_missing_message(
     mission_slug: str,
     branch: str,
     *,
-    explicit_target: bool,
     remote: str | None = None,
     stale_copy: Path | None = None,
     reason: str | None = None,
 ) -> str:
     """The one wording of an explicit Mission's ``PLANNING_CHECKOUT_MISSING`` refusal (#7980).
 
-    Shared by :class:`PlanningCheckoutMissing` (``explicit_target=True``) and the lookup and
+    Shared by :meth:`PlanningCheckoutMissing.for_explicit_target` and the lookup and
     PRIMARY-read refusals in ``specify_cli.missions.planning_branch_holder``. The remedy is
     ordered: move a stale untracked copy out of the repository root checkout (``git switch``
     would refuse to overwrite it), create the local branch from a remote-only copy, then
     switch to it. A default Mission's wording stays in :class:`PlanningCheckoutMissing`.
     """
-    del explicit_target  # one wording today; the keyword keeps call sites self-describing
     where = reason or (f"exists only as {remote}/{branch}" if remote else "is not checked out anywhere")
     steps: list[str] = []
     if stale_copy is not None:
@@ -1226,17 +1225,13 @@ class PlanningCheckoutMissing(RuntimeError):
 
     error_code = PLANNING_CHECKOUT_MISSING
 
-    def __init__(self, mission_slug: str, mission_branch: str, *, remote: str | None = None, coordinated: bool = True, explicit_target: bool = False) -> None:
+    def __init__(self, mission_slug: str, mission_branch: str, *, remote: str | None = None, coordinated: bool = True) -> None:
         from mission_runtime.coord_remedy import coordination_doctor_command
 
         self.mission_slug = mission_slug
         self.mission_branch = mission_branch
         self.remote = remote
         self.coordinated = coordinated
-        self.explicit_target = explicit_target
-        if explicit_target:
-            super().__init__(planning_checkout_missing_message(mission_slug, mission_branch, explicit_target=True, remote=remote))
-            return
         where = f"exists only as {remote}/{mission_branch}" if remote else "is not checked out anywhere"
         first = f"create it with `git branch {mission_branch} {remote}/{mission_branch}`, then " if remote else ""
         if coordinated:
@@ -1248,6 +1243,26 @@ class PlanningCheckoutMissing(RuntimeError):
         super().__init__(
             f"{PLANNING_CHECKOUT_MISSING}: {branch} of Mission {mission_slug!r} {where}; its planning work is written there until it lands. {restore}, then retry."
         )
+
+    @classmethod
+    def for_explicit_target(cls, mission_slug: str, planning_branch: str, *, remote: str | None = None) -> PlanningCheckoutMissing:
+        """The refusal of a covered explicit Mission, whose planning branch is its target (#7980): the explicit wording."""
+        refusal = cls(mission_slug, planning_branch, remote=remote)
+        refusal.args = (planning_checkout_missing_message(mission_slug, planning_branch, remote=remote),)
+        return refusal
+
+
+@runtime_checkable
+class ExplicitPlanningCheckoutRefusal(Protocol):
+    """The shape of an explicit Mission's PRIMARY-read refusal (#7980), implemented above this layer.
+
+    ``specify_cli.missions.planning_branch_holder.PlanningMetaNotCheckedOutError`` carries these
+    members; :func:`planning_write_ref` recognises it structurally (it cannot import it).
+    """
+
+    error_code: str
+    branch: str | None
+    remote: str | None
 
 
 @dataclass(frozen=True)
@@ -1386,12 +1401,10 @@ def planning_write_ref(repo_root: Path, mission_slug: str, target_branch: str, *
     try:
         read = _primary_meta_strict(main_root, mission_slug, resolver=resolver)
     except MissionMetaReadError as exc:
-        if getattr(exc, "error_code", None) == PLANNING_CHECKOUT_MISSING:
+        if isinstance(exc, ExplicitPlanningCheckoutRefusal) and exc.error_code == PLANNING_CHECKOUT_MISSING:
             # The explicit-Mission PRIMARY-read refusal (#7980): one typed refusal on the
-            # planning-lane path, matched by code so no import is added here.
-            verdict = getattr(exc, "verdict", None)
-            branch = getattr(verdict, "branch", None) or target_branch
-            raise PlanningCheckoutMissing(mission_slug, branch, remote=getattr(verdict, "remote", None), explicit_target=True) from exc
+            # planning-lane path, recognised structurally so this layer imports nothing from above.
+            raise PlanningCheckoutMissing.for_explicit_target(mission_slug, exc.branch or target_branch, remote=exc.remote) from exc
         raise PlanningWriteRefUnavailable(mission_slug, f"meta.json is unreadable ({exc})") from exc
     fallback = resolve_single_branch_write_ref(repo_root, mission_slug, target_branch, resolver=resolver)
     if read is None:
