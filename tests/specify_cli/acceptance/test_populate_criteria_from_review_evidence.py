@@ -298,30 +298,20 @@ def _cancel_event(mission_slug: str, wp_id: str, *, reason_source: str) -> Statu
     )
 
 
-def test_a_wp_canceled_with_operator_provenance_keeps_criteria_pending(tmp_path: Path) -> None:
+@pytest.mark.parametrize("reason_source", ["operator", "synthetic"])
+def test_a_canceled_wp_keeps_criteria_pending(tmp_path: Path, reason_source: str) -> None:
     """Matrix criteria carry no work-package mapping, so the reviews of the remaining WPs cannot
     vouch for scope a descoped WP owned: the rows stay pending for an explicit acceptance verdict
     (#5781 PR review; the auto-derivation stall on descoped Missions is a recorded follow-up)."""
     feature_dir = tmp_path / "kitty-specs" / "demo"
     feature_dir.mkdir(parents=True)
     seed_status_event(feature_dir, _approve_event("demo", "WP01"))
-    seed_status_event(feature_dir, _cancel_event("demo", "WP02", reason_source="operator"))
+    seed_status_event(feature_dir, _cancel_event("demo", "WP02", reason_source=reason_source))
 
     updated = populate_criteria_from_review_evidence(feature_dir, [_criterion()])
 
     assert updated[0].pass_fail == "pending"
     assert not updated[0].evidence
-
-
-def test_a_synthetic_cancellation_still_blocks_auto_population(tmp_path: Path) -> None:
-    feature_dir = tmp_path / "kitty-specs" / "demo"
-    feature_dir.mkdir(parents=True)
-    seed_status_event(feature_dir, _approve_event("demo", "WP01"))
-    seed_status_event(feature_dir, _cancel_event("demo", "WP02", reason_source="synthetic"))
-
-    updated = populate_criteria_from_review_evidence(feature_dir, [_criterion()])
-
-    assert updated[0].pass_fail == "pending"
 
 
 def test_a_mission_whose_only_wps_were_canceled_derives_nothing(tmp_path: Path) -> None:
