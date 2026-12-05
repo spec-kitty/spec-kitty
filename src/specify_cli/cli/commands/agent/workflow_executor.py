@@ -78,7 +78,7 @@ from specify_cli.status import FORCE_NOTE_HINT, ActorRole, Lane, StoreError, Wor
 from specify_cli.status import RollbackOutcome, RollbackPoint, RollbackRefusal, UNBOUNDED_LOCK_WAIT, appended_event_ids, capture_rollback_point, mission_write_lock
 from specify_cli import status as _status_facade
 from specify_cli.task_utils import extract_scalar
-from specify_cli.workspace.context import MISSION_BRANCH_CHECKOUT_KIND, ResolvedWorkspace, husk_resolution_error, mission_branch_label
+from specify_cli.workspace.context import MISSION_BRANCH_CHECKOUT_KIND, ResolvedWorkspace, husk_resolution_error
 
 if TYPE_CHECKING:
     from specify_cli.coordination.types import CommitReceipt
@@ -1770,7 +1770,7 @@ def build_implement_prompt_lines(
     lines.append("📍 WORKING DIRECTORY:")
     lines.append(f"   cd {workspace_path}")
     if workspace.resolution_kind == MISSION_BRANCH_CHECKOUT_KIND:
-        lines.append(f"   # Planning-artifact work for this WP is committed on {mission_branch_label(workspace.branch_name)}, in this checkout")
+        lines.append(f"   # Planning-artifact work for this WP is committed on {workspace.planning_branch_label}, in this checkout")
         lines.append("   # `spec-kitty consolidate` lands it on the target branch")
     elif workspace.lane_id:
         lines.append("   # All implementation work happens in this workspace")
@@ -1882,7 +1882,7 @@ def implement_finalize_and_print(
     else:
         print("   Repository-root planning workspace")
     if workspace.resolution_kind == MISSION_BRANCH_CHECKOUT_KIND:
-        print(f"   Commit this WP's planning-artifact work on {mission_branch_label(workspace.branch_name)}, in this checkout")
+        print(f"   Commit this WP's planning-artifact work on {workspace.planning_branch_label}, in this checkout")
     if has_feedback:
         if review_feedback_ref:
             print(f"⚠️  Has review feedback - read reference: {review_feedback_ref}")

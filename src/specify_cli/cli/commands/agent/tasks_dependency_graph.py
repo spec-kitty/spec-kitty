@@ -39,7 +39,7 @@ from specify_cli.core.vcs.git import (
     git_rev_list_count,
 )
 from specify_cli.status import Lane, resolve_lane_alias
-from specify_cli.workspace.context import MISSION_BRANCH_CHECKOUT_KIND, ResolvedWorkspace, mission_branch_label, resolve_workspace_for_wp
+from specify_cli.workspace.context import MISSION_BRANCH_CHECKOUT_KIND, ResolvedWorkspace, resolve_workspace_for_wp
 
 __all__ = [
     "compute_incomplete_dependents",
@@ -177,7 +177,7 @@ def _dependent_rebase_line(dep: str, dep_workspace: ResolvedWorkspace, current_w
     if dep_workspace.resolution_kind == MISSION_BRANCH_CHECKOUT_KIND:
         # #7860: a default Mission's planning lane works on its Mission branch, in the checkout
         # holding it; it has no lane worktree of its own to rebase.
-        return f"     {dep}: planning-lane workspace on {mission_branch_label(dep_workspace.branch_name)} ({dep_workspace.worktree_path}) — no rebase needed"
+        return f"     {dep}: planning-lane workspace on {dep_workspace.planning_branch_label} ({dep_workspace.worktree_path}) — no rebase needed"
     if dep_workspace.branch_name is None:
         # Planning-lane WP: operates in the repository root checkout, no worktree
         # to rebase. The planning workspace is up to date with the target branch.

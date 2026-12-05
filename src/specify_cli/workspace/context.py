@@ -94,18 +94,17 @@ def is_shared_checkout_kind(resolution_kind: str | None) -> bool:
     return resolution_kind in SHARED_CHECKOUT_KINDS
 
 
-def mission_branch_label(branch: str | None) -> str:
+def mission_branch_label(branch: str | None, *, follows_holder: bool = False) -> str:
     """How every surface names the planning lane's held write branch (#7860, FR-002, contract C1).
 
-    A default Mission's Mission branch (``kitty/mission-...``, its coordination branch once
-    settled) keeps its wording. A covered explicit Mission's planning branch is its target
+    A default Mission's Mission branch (its coordination branch once settled) keeps its
+    wording. A covered explicit Mission's planning branch (*follows_holder*, the one fact
+    :class:`~specify_cli.coordination.planning_commit.PlanningLaneTarget` carries) is its target
     branch (ADR 2026-11-06-3 Amendment 2026-12-03), never a Mission or coordination branch.
     """
-    from specify_cli.lanes.branch_naming import is_mission_branch
-
-    if branch is None or is_mission_branch(branch):
-        return f"the Mission branch {branch} (the coordination branch)"
-    return f"the planning branch {branch} (the target branch)"
+    if follows_holder:
+        return f"the planning branch {branch} (the target branch)"
+    return f"the Mission branch {branch} (the coordination branch)"
 
 
 class PlanningWorkspaceMissing(StructuredError):
@@ -317,6 +316,12 @@ class ResolvedWorkspace:
     lane_id: str | None
     lane_wp_ids: list[str]
     context: WorkspaceContext | None = None
+    follows_holder: bool = False  # a covered explicit Mission's planning branch (its target), not a Mission branch
+
+    @property
+    def planning_branch_label(self) -> str:
+        """:func:`mission_branch_label` of this workspace's held write branch."""
+        return mission_branch_label(self.branch_name, follows_holder=self.follows_holder)
 
     @property
     def runs_in_checkout_root(self) -> bool:
@@ -1038,6 +1043,7 @@ def _planning_workspace(
 
     mission_branch_target = None if arm.owned is not None else planning_mission_branch_target(arm.repo_root, arm.mission_slug, target_branch())
     branch: str | None  # the repository-root arm may name no branch (``ResolvedWorkspace.branch_name``)
+    follows = mission_branch_target is not None and mission_branch_target.follows_holder
     if mission_branch_target is not None:
         kind, path, branch = MISSION_BRANCH_CHECKOUT_KIND, mission_branch_target.checkout, mission_branch_target.branch
     else:
@@ -1054,6 +1060,7 @@ def _planning_workspace(
         lane_id=PLANNING_LANE_ID,
         lane_wp_ids=arm.lane_wp_ids,
         context=None,
+        follows_holder=follows,
     )
 
 

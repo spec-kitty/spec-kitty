@@ -49,7 +49,7 @@ from specify_cli.review.context_block import describe_gap, render_review_context
 from specify_cli.review.context_inputs import review_context_inputs
 from specify_cli.review.wp_range import RangeStatus
 from specify_cli.status import FrontmatterError, read_authored_wp_frontmatter
-from specify_cli.workspace.context import MISSION_BRANCH_CHECKOUT_KIND, mission_branch_label, resolve_workspace_for_wp
+from specify_cli.workspace.context import MISSION_BRANCH_CHECKOUT_KIND, resolve_workspace_for_wp
 
 
 _DEFAULT_MISSION_TYPE = "software-dev"
@@ -254,7 +254,7 @@ def _build_wp_prompt(
     if owned is not None:
         lines.append("  # Work for this WP happens in the owned checkout")
     elif workspace.resolution_kind == MISSION_BRANCH_CHECKOUT_KIND:
-        lines.append(f"  # Planning-artifact work for this WP is committed on {mission_branch_label(workspace.branch_name)}, in this checkout")
+        lines.append(f"  # Planning-artifact work for this WP is committed on {workspace.planning_branch_label}, in this checkout")
     elif not workspace.lane_id:
         lines.append("  # Planning-artifact work for this WP happens in the repository root")
     lines.append("")
@@ -299,7 +299,7 @@ def _workspace_header_lines(
         f"Workspace: {workspace.worktree_path}",
     ]
     if workspace.resolution_kind == MISSION_BRANCH_CHECKOUT_KIND:
-        lines.append(f"Workspace branch: {mission_branch_label(workspace.branch_name)}")
+        lines.append(f"Workspace branch: {workspace.planning_branch_label}")
     if workspace.lane_id:
         shared = ", ".join(workspace.lane_wp_ids or [wp_id])
         lines.append(f"Workspace contract: lane {workspace.lane_id} shared by {shared}")
