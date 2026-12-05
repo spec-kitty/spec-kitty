@@ -9,9 +9,9 @@ from __future__ import annotations
 
 import pytest
 
-from specify_cli.acceptance import _generic_claimants
 from specify_cli.acceptance.summary_core import missing_implementer_issue
 from specify_cli.status.models import Lane, StatusEvent
+from specify_cli.status.review_roles import generic_implementation_claimants
 
 pytestmark = pytest.mark.fast
 
@@ -56,4 +56,4 @@ def test_generic_claimants_records_only_placeholder_claims() -> None:
         _event(3, "WP03", "in_review", "approved", "user"),
     ]
 
-    assert _generic_claimants(transitions) == {"WP01": "user"}
+    assert generic_implementation_claimants(transitions) == {"WP01": "user"}

@@ -1161,24 +1161,6 @@ def _resolve_git_context(repo_root: Path) -> tuple[str | None, Path, Path, tuple
     return branch, worktree_root, primary_repo_root, git_dirty
 
 
-def _generic_claimants(transitions: Sequence[Any]) -> dict[str, str]:
-    """Each WP's latest claim actor that is a placeholder (``GENERIC_IMPLEMENTATION_ACTORS``).
-
-    Such a claim records no implementer of record; the strict gate names it so the
-    refusal can say why the implementer is missing (#5781).
-    """
-    from specify_cli.status import GENERIC_IMPLEMENTATION_ACTORS, _actor_key
-
-    claimants: dict[str, str] = {}
-    for event in transitions:
-        if str(event.to_lane) not in {"claimed", "in_progress"}:
-            continue
-        key = _actor_key(event.actor)
-        if key is not None and key in GENERIC_IMPLEMENTATION_ACTORS:
-            claimants[event.wp_id] = key
-    return claimants
-
-
 def _collect_snapshot_wps(
     feature: str,
     feature_dir: Path,
@@ -1220,7 +1202,9 @@ def _collect_snapshot_wps(
 
         implementers.update({wp_id: latest_implementer_identity(event_stream.transitions, wp_id) for wp_id in work_packages})
     if generic_claimants is not None:
-        generic_claimants.update(_generic_claimants(event_stream.transitions))
+        from specify_cli.status.review_roles import generic_implementation_claimants
+
+        generic_claimants.update(generic_implementation_claimants(event_stream.transitions))
     return work_packages
 
 
