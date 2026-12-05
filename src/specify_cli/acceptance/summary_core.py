@@ -36,6 +36,7 @@ from .gates_core import AcceptanceCheckDiagnostic
 _ACTIVE_METADATA_LANES = frozenset({"doing", "in_progress", "for_review"})
 
 _PATH_CONVENTIONS_NOT_SATISFIED = "Path conventions not satisfied."
+_MOVE_TASK_CMD = "spec-kitty agent tasks move-task"
 
 
 def _runtime_metadata_field(
@@ -122,9 +123,9 @@ def missing_implementer_issue(
         # The lane hands back to planned (move-task asks every move to planned for a feedback file);
         # a named agent then claims it.
         return (
-            f"{prefix}; run `spec-kitty agent tasks move-task {wp_id} --to {release.value} --review-feedback-file <file> "
+            f"{prefix}; run `{_MOVE_TASK_CMD} {wp_id} --to {release.value} --review-feedback-file <file> "
             f"--mission {mission}`, "
-            f"then `spec-kitty agent tasks move-task {wp_id} --to claimed --agent <name> --mission {mission}` to claim it)"
+            f"then `{_MOVE_TASK_CMD} {wp_id} --to claimed --agent <name> --mission {mission}` to claim it)"
         )
     if target is None:
         # No single command records a claim from here: a review or terminal lane is left only
@@ -133,7 +134,7 @@ def missing_implementer_issue(
             f"{prefix}; no command applies from lane '{lane}': it is left only by a review rejection back to "
             "planned or a forced operator rewind, after which a named --agent claims it)"
         )
-    return f"{prefix}; run `spec-kitty agent tasks move-task {wp_id} --to {target.value} --agent <name> --mission {mission}` to claim it)"
+    return f"{prefix}; run `{_MOVE_TASK_CMD} {wp_id} --to {target.value} --agent <name> --mission {mission}` to claim it)"
 
 
 def build_work_package_state(
