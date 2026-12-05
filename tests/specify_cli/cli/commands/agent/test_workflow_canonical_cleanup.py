@@ -12,6 +12,7 @@ Verifies:
 from __future__ import annotations
 
 import json
+import os
 import subprocess
 import tempfile
 from pathlib import Path
@@ -144,7 +145,7 @@ def _mint_fake_worktree(repo_root: Path, workspace: Path) -> None:
     ``.git`` entry, so plant the gitfile marker the real command would create.
     """
     workspace.mkdir(parents=True, exist_ok=True)
-    gitdir = repo_root / ".git" / "worktrees" / workspace.name
+    gitdir = repo_root / ".kittify" / "fake-worktree-gitdirs" / workspace.name  # not under .git: a HEAD-less .git is an unknown repository (#7262)
     gitdir.mkdir(parents=True, exist_ok=True)
     (workspace / ".git").write_text(f"gitdir: {gitdir}\n", encoding="utf-8")
 
@@ -385,8 +386,15 @@ class TestImplementHardFailNoCanonical:
         _seed_wp_lane(feature_dir, "WP01", "planned")
         _write_current_analysis_report(feature_dir, workflow_repo)
 
+        # The lookup reads this root's branches with git, so the lane worktree must be a real one.
         workspace = lane_worktree_path(workflow_repo, mission_slug)
-        _mint_fake_worktree(workflow_repo, workspace)
+        git_env = {**os.environ, "GIT_AUTHOR_NAME": "t", "GIT_AUTHOR_EMAIL": "t@t", "GIT_COMMITTER_NAME": "t", "GIT_COMMITTER_EMAIL": "t@t"}
+        for argv in (
+            ["init", "-q"],
+            ["commit", "-q", "--allow-empty", "-m", "init"],
+            ["worktree", "add", "-q", "--detach", str(workspace)],
+        ):
+            subprocess.run(["git", *argv], cwd=workflow_repo, check=True, env=git_env)
         (workspace / ".kittify").mkdir()
         (workspace / "kitty-specs" / mission_slug).mkdir(parents=True)
         monkeypatch.setenv("SPECIFY_REPO_ROOT", str(workspace))

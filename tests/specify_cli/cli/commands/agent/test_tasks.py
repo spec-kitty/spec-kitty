@@ -1401,9 +1401,9 @@ class TestLaneGuardErrorMessage:
                 # commits ahead of base: 1 (so we reach the contamination guard)
                 result_mock.stdout = "1\n"
             elif "rev-parse" in cmd_str and any(
-                ref in cmd_str for ref in ("MERGE_HEAD", "REBASE_HEAD", "CHERRY_PICK_HEAD")
+                ref in cmd_str for ref in ("MERGE_HEAD", "REBASE_HEAD", "CHERRY_PICK_HEAD", "refs/heads/kitty/mission-")
             ):
-                # No in-progress git operation
+                # No in-progress git operation, and no Mission branch to carry a creation event
                 result_mock.returncode = 1
                 result_mock.stdout = ""
             return result_mock
