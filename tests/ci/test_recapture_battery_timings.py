@@ -158,6 +158,8 @@ class Fake:
     empty_artifact: set[str] = field(default_factory=set)
     #: ``(run id, artefact name)`` pairs that hold no junit (a timed-out shard).
     empty_artifacts: set[tuple[str, str]] = field(default_factory=set)
+    #: ``(run id, artefact name)`` pairs whose partial junit sits beside the #7981 truncation marker.
+    truncated_artifacts: set[tuple[str, str]] = field(default_factory=set)
     fresh: dict[str, float] = field(default_factory=lambda: dict(THREE_FILES))
     fresh_integration_next: dict[str, float] = field(default_factory=lambda: dict(NEXT_FILES))
     producer_outcome: str = "valid"
@@ -185,6 +187,8 @@ class Fake:
         directory.mkdir(parents=True, exist_ok=True)
         if run_id not in self.empty_artifact and (run_id, artifact) not in self.empty_artifacts:
             (directory / f"xunit-{artifact}.xml").write_text("<testsuites/>", encoding="utf-8")
+        if (run_id, artifact) in self.truncated_artifacts:
+            (directory / battery.TRUNCATED_MARKER).write_text("", encoding="utf-8")
         return subprocess.CompletedProcess(cmd, 0, stdout="", stderr="")
 
     def _produce(self, cmd: list[str], kwargs: dict[str, Any]) -> subprocess.CompletedProcess[str]:
@@ -463,9 +467,13 @@ def test_the_hand_derived_integration_next_table_is_replaced_from_the_four_shard
     assert len(listings) == 1  # one run listing feeds both suites
 
 
-def test_a_run_with_a_timed_out_shard_still_counts_for_the_other_shards(both: Fake, tmp_path: Path) -> None:
+@pytest.mark.parametrize("stopped", ["killed_without_junit", "truncated_by_inner_budget"])
+def test_a_run_with_a_timed_out_shard_still_counts_for_the_other_shards(both: Fake, tmp_path: Path, stopped: str) -> None:
     shard_2 = battery.INTEGRATION_NEXT_ARTIFACTS[1]
-    both.empty_artifacts = {("30", shard_2)}
+    if stopped == "killed_without_junit":
+        both.empty_artifacts = {("30", shard_2)}
+    else:  # #7981: a partial junit beside the marker is never a timing
+        both.truncated_artifacts = {("30", shard_2)}
 
     exit_code, _, result = _main(tmp_path)
 
