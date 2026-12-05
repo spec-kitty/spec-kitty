@@ -169,6 +169,14 @@ def test_a_root_copy_held_elsewhere_reads_the_holder(layout: Layout) -> None:
     assert explicit_primary_dir(layout.root, layout.composed) == holder_root / "kitty-specs" / _DIR
 
 
+def test_the_lookup_maps_a_covered_root_copy_to_its_holder(layout: Layout) -> None:
+    from specify_cli.context.mission_resolver import resolve_mission
+
+    _root_copy(layout, _meta())
+    holder_root = layout.hold()
+    assert resolve_mission(_DIR, layout.root).feature_dir == holder_root / "kitty-specs" / _DIR
+
+
 def test_branch_listing_reads_no_repository_as_none_but_a_refused_repository_raises(tmp_path: Path, layout: Layout) -> None:
     from kernel.git import GitCommandError
 
