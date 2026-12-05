@@ -1083,9 +1083,9 @@ def _with_explicit_holder(resolved: ResolvedMission, repo_root: Path) -> Resolve
     Only the matched row is probed, never the index build (NFR-001: a lookup of an uncovered
     Mission costs no git call).
     """
-    from specify_cli.missions.planning_branch_holder import held_dir_for_root_copy
+    from specify_cli.missions.planning_branch_holder import held_dir
 
-    held = held_dir_for_root_copy(repo_root, resolved.feature_dir)
+    held = held_dir(repo_root, resolved.feature_dir, root_copy_only=True)
     return resolved if held is None else replace(resolved, feature_dir=held)
 
 
