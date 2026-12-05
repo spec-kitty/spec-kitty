@@ -36,7 +36,10 @@ Error codes used:
                                  ancestor of the claimed workspace's HEAD, even
                                  after self-heal re-ran the reuse-path merges;
                                  or (#3763) that self-heal itself failed, with
-                                 the failure in data.cause and missing_refs []
+                                 the failure in data.cause and missing_refs [];
+                                 or (#7978) a planning_artifact WP is still in a
+                                 code lane of lanes.json, with
+                                 data.cause.error_code EXECUTION_MODE_DRIFT
   MISSION_ALREADY_EXISTS      -- specify: the delegate mission-creation call
                                  failed with its own typed duplicate signal
                                  (MissionAlreadyExistsError, #3861)

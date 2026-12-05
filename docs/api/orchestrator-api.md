@@ -1151,7 +1151,7 @@ documented in the same change that registers it.
 - `HISTORY_COMMIT_FAILED`
 - `DEPENDENCIES_NOT_SATISFIED`
 - `LANE_ALLOCATION_FAILED` (`start-implementation`, `resolve-workspace`: since 1.32.0 a planning-lane workspace refusal whose own code is not registered carries it in `data.workspace_error_code`, e.g. `PLANNING_CHECKOUT_MISSING` or `WRITE_CHECKOUT_*`; a failure with no code is named in `data.error_type`)
-- `ANCESTRY_NOT_ESTABLISHED`
+- `ANCESTRY_NOT_ESTABLISHED` (`start-implementation`, `transition --to claimed`: `data.cause` carries a self-heal failure (#3763, `missing_refs: []`); `data.cause.error_code` is `EXECUTION_MODE_DRIFT` when a `planning_artifact` work package is still in a code lane of `lanes.json`, i.e. its prompt was changed after `finalize-tasks`; follow `data.cause.next_step`, #7978)
 - `STATUS_LOCK_HELD` (`start-implementation`: the single_branch write-checkout claim lock stayed held past its bound; retry)
 - `SAFE_COMMIT_BACKSTOP`
 - `SAFE_COMMIT_DESTINATION_NOT_FOUND`

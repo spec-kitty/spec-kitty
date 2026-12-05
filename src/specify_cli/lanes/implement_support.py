@@ -1069,6 +1069,11 @@ def resolve_claim_ancestry_gate(
     :class:`AncestryNotEstablishedError` (chaining the original failure,
     #3763) so every claim seam renders the structured
     ``ANCESTRY_NOT_ESTABLISHED`` envelope instead of a raw traceback.
+
+    #7978: when the recheck still fails for a ``planning_artifact`` WP that
+    ``lanes.json`` places in a code lane, :class:`ExecutionModeDriftError` is
+    raised instead of the not-ok result; it names the drift and its recovery
+    rather than the ancestry symptom. Only the refusal changes, never a pass.
     """
     result = check_claim_ancestry(main_repo_root, mission_slug, mission_dir, wp_id, workspace_path)
     if result.ok:
@@ -1077,7 +1082,83 @@ def resolve_claim_ancestry_gate(
         reenter_lane_self_heal(main_repo_root, mission_slug, wp_id)
     except Exception as exc:
         raise AncestryNotEstablishedError(wp_id, exc) from exc
-    return check_claim_ancestry(main_repo_root, mission_slug, mission_dir, wp_id, workspace_path)
+    result = check_claim_ancestry(main_repo_root, mission_slug, mission_dir, wp_id, workspace_path)
+    if not result.ok:
+        drift = _execution_mode_drift(main_repo_root, mission_slug, wp_id, result.missing_refs)
+        if drift is not None:
+            raise drift
+    return result
+
+
+#: #7978: a WP's prompt ``execution_mode`` disagrees with its finalized ``lanes.json`` lane.
+EXECUTION_MODE_DRIFT = "EXECUTION_MODE_DRIFT"
+
+
+class ExecutionModeDriftError(StructuredError):
+    """A ``planning_artifact`` WP is still assigned to a code lane in ``lanes.json`` (#7978).
+
+    Arises when a WP's ``execution_mode`` no longer matches the lanes that
+    ``finalize-tasks`` computed, typically after a hand edit of the frontmatter.
+    Workspace resolution follows the prompt (the planning workspace), while the
+    ancestry predicate and its self-heal follow the manifest lane, so the claim
+    would otherwise refuse with a misleading ancestry diagnostic. Raised by
+    :func:`resolve_claim_ancestry_gate` only where it would refuse anyway (after
+    the self-heal recheck failed), so a claim that passed before still passes.
+    """
+
+    error_code: str = EXECUTION_MODE_DRIFT
+
+    def __init__(self, wp_id: str, mission_slug: str, execution_mode: str, lane_id: str, missing_refs: tuple[str, ...] = ()) -> None:
+        self.wp_id = wp_id
+        self.missing_refs = missing_refs
+        self.execution_mode = execution_mode
+        self.lane_id = lane_id
+        from specify_cli.lanes.compute import PLANNING_LANE_ID
+
+        self.next_step = (
+            f"Restore {wp_id}'s execution_mode; or, if {wp_id} has not started, keep it, remove any dependency "
+            "cycle it creates (a code work package depending on a planning work package) and re-run "
+            f"`spec-kitty agent mission finalize-tasks --mission {mission_slug}` to recompute lanes.json "
+            "(`--validate-only` previews it)."
+        )
+        super().__init__(
+            f"cannot claim {wp_id}: its execution_mode is {execution_mode} but the finalized lanes.json "
+            f"assigns it to code lane {lane_id}, not {PLANNING_LANE_ID}; the work package and its lanes "
+            f"disagree (the execution_mode was likely changed after finalize-tasks). {self.next_step}"
+        )
+
+    def to_dict(self) -> dict[str, object]:
+        return {
+            **super().to_dict(),
+            "wp_id": self.wp_id,
+            "execution_mode": self.execution_mode,
+            "lane_id": self.lane_id,
+            "missing_refs": list(self.missing_refs),
+            "next_step": self.next_step,
+        }
+
+
+def _execution_mode_drift(main_repo_root: Path, mission_slug: str, wp_id: str, missing_refs: tuple[str, ...] = ()) -> ExecutionModeDriftError | None:
+    """Return the drift refusal when a ``planning_artifact`` WP sits in a code lane, else ``None``.
+
+    Only this direction is drift: a ``code_change`` WP on the planning lane is a
+    supported assignment (every ``single_branch`` WP, for one). A WP whose
+    metadata cannot be read is not judged here; workspace resolution already
+    reads the same metadata before the claim reaches this gate.
+    """
+    from specify_cli.lanes.compute import is_planning_lane
+    from specify_cli.ownership.models import WorkProductKind
+    from specify_cli.workspace.context import build_normalized_wp_index
+
+    manifest = read_lanes_json(_planning_dir(main_repo_root, mission_slug))
+    lane = manifest.lane_for_wp(wp_id) if manifest is not None else None
+    normalized = build_normalized_wp_index(main_repo_root, mission_slug).get(wp_id)
+    if lane is None or normalized is None or is_planning_lane(lane):
+        return None
+    mode = str(normalized.metadata.execution_mode)
+    if mode != WorkProductKind.PLANNING_ARTIFACT.value:
+        return None
+    return ExecutionModeDriftError(wp_id, mission_slug, mode, lane.lane_id, missing_refs)
 
 
 def _rev_parse_ref(repo_root: Path, ref: str) -> str:
