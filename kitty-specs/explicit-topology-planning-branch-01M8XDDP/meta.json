@@ -1,0 +1,48 @@
+{
+  "accept_commit": "aaf43b7a450eac325e17c9c2a574e557ab2cadf1",
+  "acceptance_history": [
+    {
+      "accept_commit": "aaf43b7a450eac325e17c9c2a574e557ab2cadf1",
+      "acceptance_mode": "local",
+      "accepted_at": "2026-12-04T13:23:13.873921+00:00",
+      "accepted_by": "claude",
+      "accepted_from_commit": "5e21e0dd647dec3f3e9c471b65461863a53a31f6"
+    }
+  ],
+  "acceptance_mode": "local",
+  "accepted_at": "2026-12-04T13:23:13.873921+00:00",
+  "accepted_by": "claude",
+  "accepted_from_commit": "5e21e0dd647dec3f3e9c471b65461863a53a31f6",
+  "baseline_merge_commit": "538f41cfcfec932069fdd65816f4958124aeda9b",
+  "contracts": "none",
+  "contracts_rationale": "No interface contract artifacts: the Mission's CLI surface changes (TARGET_BRANCH_MISSING, TARGET_CHECKED_OUT_ELSEWHERE, the checkout_switched JSON key, PLANNING_CHECKOUT_MISSING at lookup and PRIMARY reads) are specified in spec.md FR-002..FR-013 and ADR 2026-11-06-3 Amendment 2026-12-03.",
+  "create_return_branch": "issue-7979-7980-explicit-topology-planning-branch",
+  "created_at": "2026-12-03T07:38:09.682726+00:00",
+  "flattened": false,
+  "friendly_name": "Explicit-topology planning branch: create and read",
+  "merged_at": "2026-12-04T13:24:24.899814+00:00",
+  "merged_commit": "8907cfaa26fbed2a0f03f52d926a54be0558630d",
+  "mid8": "01M8XDDP",
+  "mission_base_sha": "538f41cfcfec932069fdd65816f4958124aeda9b",
+  "mission_id": "01M8XDDPJ2SQS20EJ8GZ5PGPNP",
+  "mission_number": 268,
+  "mission_slug": "explicit-topology-planning-branch-01M8XDDP",
+  "mission_type": "software-dev",
+  "pr_bound": true,
+  "purpose_context": "Fixes #7979 and #7980: an explicit lanes_with_coord create reports success while leaving the planning scaffold uncommitted on the wrong branch, and PRIMARY reads of such a Mission look at whatever branch the repository root checkout holds. Create now switches to the target (or refuses with a named code), and PRIMARY reads resolve against the recorded planning branch.",
+  "purpose_tldr": "Explicit lanes_with_coord Missions are created on, and read from, their recorded planning branch.",
+  "slug": "explicit-topology-planning-branch-01M8XDDP",
+  "status_phase": "1",
+  "target_branch": "issue-7979-7980-explicit-topology-planning-branch",
+  "topology": "single_branch",
+  "topology_decision": {
+    "code_lane_count": 2,
+    "from": "single_branch",
+    "rule": "wp_count_le_2",
+    "target_protected": false,
+    "to": "single_branch",
+    "wp_count": 2
+  },
+  "topology_settled": true,
+  "topology_source": "default"
+}

@@ -1,0 +1,80 @@
+{
+  "entries": [
+    {
+      "created_at": "2026-12-03T07:39:25.376335Z",
+      "decision_id": "01M8XDG1A0BSKD4VCHPK0P9GF1",
+      "final_answer": "Accept",
+      "input_key": "adr_amendment_acceptance",
+      "mission_id": "01M8XDDPJ2SQS20EJ8GZ5PGPNP",
+      "mission_slug": "explicit-topology-planning-branch-01M8XDDP",
+      "opened_by": "cli",
+      "options": [
+        "Accept",
+        "Accept with changes",
+        "Reject",
+        "Other"
+      ],
+      "origin_flow": "specify",
+      "other_answer": false,
+      "question": "Accept the ADR 2026-11-06-3 amendment (2026-12-03) for explicit lanes_with_coord create (implied --start-branch with TARGET_BRANCH_MISSING / WRITE_CHECKOUT_DIRTY / TARGET_CHECKED_OUT_ELSEWHERE refusals) and read (PRIMARY reads follow target_branch via the holder; PLANNING_CHECKOUT_MISSING when unheld)?",
+      "rationale": null,
+      "resolved_at": "2026-12-04T08:46:43.193122Z",
+      "resolved_by": null,
+      "slot_key": "specify.governance.adr-amendment-acceptance",
+      "status": "resolved",
+      "step_id": null,
+      "summary_json": null
+    },
+    {
+      "created_at": "2026-12-03T07:39:27.329470Z",
+      "decision_id": "01M8XDG371Q2NZ3DE6JCGBXKCC",
+      "final_answer": "Same implied switch for all explicit topologies (create side only); read side stays lanes_with_coord",
+      "input_key": "other_explicit_topologies",
+      "mission_id": "01M8XDDPJ2SQS20EJ8GZ5PGPNP",
+      "mission_slug": "explicit-topology-planning-branch-01M8XDDP",
+      "opened_by": "cli",
+      "options": [
+        "lanes_with_coord only; file a follow-up",
+        "Refuse (no switch) for the others",
+        "Same implied switch for all explicit topologies",
+        "Other"
+      ],
+      "origin_flow": "specify",
+      "other_answer": true,
+      "question": "Explicit lanes, coord and unprotected single_branch creates with target != HEAD hit the same silent uncommitted-scaffold success. Extend the fix to them?",
+      "rationale": null,
+      "resolved_at": "2026-12-04T08:46:45.513079Z",
+      "resolved_by": null,
+      "slot_key": "specify.scope.other-explicit-topologies",
+      "status": "resolved",
+      "step_id": null,
+      "summary_json": null
+    },
+    {
+      "created_at": "2026-12-04T09:45:07.578036Z",
+      "decision_id": "01M9072XQSQNHTR11PVRRYKBBE",
+      "final_answer": "Accept, but fix (4) too: the planning-lane workspace of a covered explicit Mission follows the holder of its planning branch in this Mission",
+      "input_key": "revised_amendment_acceptance",
+      "mission_id": "01M8XDDPJ2SQS20EJ8GZ5PGPNP",
+      "mission_slug": "explicit-topology-planning-branch-01M8XDDP",
+      "opened_by": "cli",
+      "options": [
+        "Accept revised",
+        "Accept, but fix (4) too",
+        "Reject revisions"
+      ],
+      "origin_flow": "plan",
+      "other_answer": true,
+      "question": "Accept the revised ADR 2026-11-06-3 amendment (writes follow the holder; explicit+not-landed only; refusal kinds; planning-lane residual)?",
+      "rationale": null,
+      "resolved_at": "2026-12-04T09:45:13.196852Z",
+      "resolved_by": null,
+      "slot_key": "plan.governance.revised-amendment",
+      "status": "resolved",
+      "step_id": null,
+      "summary_json": null
+    }
+  ],
+  "mission_id": "01M8XDDPJ2SQS20EJ8GZ5PGPNP",
+  "version": 1
+}
