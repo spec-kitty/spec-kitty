@@ -527,6 +527,10 @@ def test_write_commit_argv_names_only_meta(tmp_path: Path) -> None:
             specs = Path(args[4]) / "kitty-specs" / "m"
             specs.mkdir(parents=True, exist_ok=True)
             (specs / "meta.json").write_text(_json.dumps({"mission_number": None}), encoding="utf-8")
+        if args[:3] == ["git", "rev-parse", "--verify"] and "--end-of-options" in args:
+            return CompletedProcess(args, 1, stdout="", stderr="")  # the holder's ref probe: no creation event to read
+        if "for-each-ref" in args:
+            return CompletedProcess(args, 0, stdout=b"", stderr=b"")  # the lookup miss's branch listing: no Mission branches
         return CompletedProcess(args, 0, stdout="abc123\n", stderr="")
 
     with (
