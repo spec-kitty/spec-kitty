@@ -114,7 +114,7 @@ def _write_current_analysis_report(feature_dir: Path, repo_root: Path) -> None:
 def _mint_fake_worktree(repo_root: Path, workspace: Path) -> None:
     """Mark a fixture workspace as a git worktree (#1833 husk guard)."""
     workspace.mkdir(parents=True, exist_ok=True)
-    gitdir = repo_root / ".git" / "worktrees" / workspace.name
+    gitdir = repo_root / ".kittify" / "fake-worktree-gitdirs" / workspace.name  # not under .git: a HEAD-less .git is an unknown repository (#7262)
     gitdir.mkdir(parents=True, exist_ok=True)
     (workspace / ".git").write_text(f"gitdir: {gitdir}\n", encoding="utf-8")
 

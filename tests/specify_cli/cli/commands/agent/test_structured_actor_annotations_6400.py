@@ -280,7 +280,7 @@ def _seed_claim_mission(repo_root: Path, lane: Lane) -> Path:
     )
     workspace = lane_worktree_path(repo_root, _CLAIM_SLUG)
     workspace.mkdir(parents=True, exist_ok=True)
-    gitdir = repo_root / ".git" / "worktrees" / workspace.name
+    gitdir = repo_root / ".kittify" / "fake-worktree-gitdirs" / workspace.name  # not under .git: a HEAD-less .git is an unknown repository (#7262)
     gitdir.mkdir(parents=True, exist_ok=True)
     (workspace / ".git").write_text(f"gitdir: {gitdir}\n", encoding="utf-8")
     return feature_dir
