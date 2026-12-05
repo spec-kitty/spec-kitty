@@ -507,7 +507,8 @@ in_review -> in_progress -> for_review
 | `canceled_wps` | (contract >= 1.35.0) WPs canceled with operator provenance, accepted as descoped |
 
 `accept-mission` does not move WPs from `approved` to `done`; merge owns that
-transition.
+transition. A Mission whose work packages are all operator-canceled is accepted, as host
+`accept` does.
 
 ### `MISSION_NOT_READY` (contract >= 1.7.0)
 
