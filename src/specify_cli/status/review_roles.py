@@ -39,6 +39,7 @@ from specify_cli.status.models import (
 from specify_cli.status.work_package_lifecycle import GENERIC_IMPLEMENTATION_ACTORS, _actor_key
 
 __all__ = [
+    "generic_implementation_claimants",
     "implementer_identities",
     "IMPLEMENTER_RESUBMISSION_ROLE",
     "implementer_claim_target",
@@ -327,6 +328,22 @@ def latest_implementer_identity(events: Sequence[StatusEvent], wp_id: str) -> st
     """
     identities = implementer_identities(events, wp_id)
     return identities[0] if identities else None
+
+
+def generic_implementation_claimants(events: Sequence[StatusEvent]) -> dict[str, str]:
+    """Each work package's latest implementing claim actor that is a placeholder (``GENERIC_IMPLEMENTATION_ACTORS``).
+
+    Such a claim records no implementer of record (:func:`_qualifies` skips it); the strict
+    accept gate names it so the refusal can say why the implementer is missing (#5781).
+    """
+    claimants: dict[str, str] = {}
+    for event in events:
+        if Lane(event.to_lane).value not in _IMPLEMENTING_LANES:
+            continue
+        key = _actor_key(event.actor)
+        if key is not None and key in GENERIC_IMPLEMENTATION_ACTORS:
+            claimants[event.wp_id] = key
+    return claimants
 
 
 #: The implementing lanes, in the order a repair should reach for them: a claim first.
