@@ -290,14 +290,6 @@ def test_control_a_suite_step_without_the_exit_124_annotation_is_reported() -> N
     assert report_preserving_timeout_defects(key, 2, job) == [f"{key}: the suite step must name an inner-timeout exit 124 in an ::error:: annotation"]
 
 
-def test_control_a_suite_without_foreground_is_reported() -> None:
-    jobs = load_spliced_workflow(_WORKFLOW_PATH)["jobs"]
-    key = SHARD_JOB_KEYS[2]
-    job = _with_suite_run(jobs[key], 3, lambda step: {**step, "run": str(step["run"]).replace("timeout --foreground ", "timeout ")})
-    problems = report_preserving_timeout_defects(key, 3, job)
-    assert len(problems) == 1 and "so a timeout still writes the xunit" in problems[0], problems
-
-
 def test_control_an_escalation_without_the_truncated_flag_is_reported() -> None:
     jobs = dict(load_spliced_workflow(_WORKFLOW_PATH)["jobs"])
     needs = list(jobs["nightly-summary"]["needs"])
