@@ -2278,8 +2278,12 @@ def pr_mode_lane_cleanup(
 
 def _pr_mode_cleanup_lines(summary: AcceptanceSummary, branch: str) -> list[str]:
     """The cleanup report lines of a committed pr-mode acceptance; never raises (a failed cleanup is a note)."""
+    from specify_cli.consolidation import acceptably_canceled_wp_ids
+
     try:
-        canceled = frozenset(summary.lanes.get("canceled", []))
+        # The one source consolidate reads for its own hold (operator-provenance cancels only), not the
+        # summary's broader canceled bucket, so accept and consolidate judge the same lanes (#7941).
+        canceled = frozenset(acceptably_canceled_wp_ids(summary.primary_repo_root, summary.feature))
         report = pr_mode_lane_cleanup(summary.primary_repo_root, summary.feature_dir, branch, canceled_wp_ids=canceled)
     except (OSError, RuntimeError, ValueError, CorruptLanesError) as exc:  # the acceptance is committed: report, never raise
         return [f"Lane cleanup did not run ({exc}); run `{_PRUNE_BACKSTOP}` after the pull request lands."]
