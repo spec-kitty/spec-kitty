@@ -1188,27 +1188,32 @@ def planning_checkout_missing_message(
     *,
     remote: str | None = None,
     stale_copy: Path | None = None,
+    only_copy: bool = False,
     reason: str | None = None,
 ) -> str:
     """The one wording of an explicit Mission's ``PLANNING_CHECKOUT_MISSING`` refusal (#7980).
 
     Shared by :meth:`PlanningCheckoutMissing.for_explicit_target` and the lookup and
     PRIMARY-read refusals in ``specify_cli.missions.planning_branch_holder``. The remedy is
-    ordered: move a stale untracked copy out of the repository root checkout (``git switch``
-    would refuse to overwrite it), create the local branch from a remote-only copy, then
-    switch to it. A default Mission's wording stays in :class:`PlanningCheckoutMissing`.
+    ordered: move an untracked copy out of the repository root checkout (``git switch`` would
+    refuse to overwrite it), create the local branch from a remote-only copy, then switch to it.
+    When *only_copy* is set the planning branch carries no copy of the Mission, so the untracked
+    one is the Mission's only copy: it is not called stale, and the remedy ends by copying it
+    back and committing it on the planning branch. A default Mission's wording stays in
+    :class:`PlanningCheckoutMissing`.
     """
     where = reason or (f"exists only as {remote}/{branch}" if remote else "is not checked out anywhere")
+    head = f"{PLANNING_CHECKOUT_MISSING}: the planning branch {branch} (the target branch) of Mission {mission_slug!r}: {where}; "
     steps: list[str] = []
     if stale_copy is not None:
-        steps.append(f"move the stale, untracked copy {stale_copy} out of the repository root checkout")
+        steps.append(f"move the {'untracked' if only_copy else 'stale, untracked'} copy {stale_copy} out of the repository root checkout")
     if remote:
         steps.append(f"create the branch with `git branch {branch} {remote}/{branch}`")
     steps.append(f"run `git switch {branch}` in the repository root checkout (or check it out in another worktree)")
-    return (
-        f"{PLANNING_CHECKOUT_MISSING}: the planning branch {branch} (the target branch) of Mission {mission_slug!r}: {where}; "
-        f"its spec, plan and work packages live there. To read them, {', then '.join(steps)}, then retry."
-    )
+    if only_copy:
+        steps.append(f"copy it back into kitty-specs/ and commit it on {branch}")
+        return f"{head}that untracked copy is the Mission's only copy, because {branch} carries none. To recover it, {', then '.join(steps)}, then retry."
+    return f"{head}its spec, plan and work packages live there. To read them, {', then '.join(steps)}, then retry."
 
 
 class PlanningCheckoutMissing(RuntimeError):
