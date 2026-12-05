@@ -84,22 +84,6 @@ def _git(cwd: Path, *args: str) -> subprocess.CompletedProcess[str]:
     return subprocess.run(["git", "-C", str(cwd), *args], capture_output=True, text=True, check=False)
 
 
-def _keeps_its_own_handling(write_root: Path, topology: MissionTopology, target_branch: str, *, commit_to_target: bool) -> bool:
-    """True for the two shapes the core already handles: the protected ``single_branch`` mint and the protected ``lanes`` refusal."""
-    from specify_cli.core.mission_creation_decisions import lanes_create_refused
-    from specify_cli.core.mission_creation_protected_mint import _protected_mint_applies
-
-    if topology is MissionTopology.SINGLE_BRANCH:
-        # Typed binding (the protected-mint module's own idiom): the create core reads as Any to mypy.
-        mints: bool = _protected_mint_applies(write_root, topology=topology, commit_to_target=commit_to_target, target_branch=target_branch)
-        return mints
-    if lanes_create_refused(topology, None) is False:
-        return False
-    from specify_cli.git.protection_policy import ProtectionPolicy
-
-    return bool(ProtectionPolicy.resolve(write_root).is_protected(target_branch))
-
-
 def implied_switch_branch(
     write_root: Path | None,
     *,
@@ -115,14 +99,16 @@ def implied_switch_branch(
     ``None`` -- no switch -- for a default create (no ``--topology``), an owned-checkout
     create, an explicit ``--start-branch`` (it switches by itself), no ``--target-branch``,
     a checkout already on the target, and the two shapes the core keeps
-    (:func:`_keeps_its_own_handling`).
+    (:func:`~specify_cli.core.mission_creation_protected_mint.create_handles_protected_target`).
     """
     if write_root is None or explicit_topology is None or owned or start_branch:
         return None
     target = (target_branch or "").strip()
     if not target or target == (current_branch or ""):
         return None
-    if _keeps_its_own_handling(write_root, explicit_topology, target, commit_to_target=commit_to_target):
+    from specify_cli.core.mission_creation_protected_mint import create_handles_protected_target
+
+    if create_handles_protected_target(write_root, topology=explicit_topology, commit_to_target=commit_to_target, target_branch=target):
         return None
     return target
 

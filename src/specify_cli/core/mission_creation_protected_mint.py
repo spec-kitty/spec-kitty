@@ -149,6 +149,30 @@ def _protected_mint_applies(
     return applies is True
 
 
+def create_handles_protected_target(
+    write_root: Path,
+    *,
+    topology: MissionTopology,
+    commit_to_target: bool,
+    target_branch: str,
+) -> bool:
+    """True when create itself handles a protected *target_branch*, so no implied switch to it is made (#7979).
+
+    The two shapes the core keeps: a ``single_branch`` create that mints its own Mission
+    branch off the protected target (:func:`_protected_mint_applies`), and a ``lanes`` create
+    on a target the bookkeeping guard protects, which :func:`_refuse_lanes_on_protected_target`
+    refuses. Every other shape is False. Public so a caller outside the ``mission_creation*``
+    family reads the core's decision instead of re-deriving it.
+    """
+    if topology is MissionTopology.SINGLE_BRANCH:
+        return _protected_mint_applies(write_root, topology=topology, commit_to_target=commit_to_target, target_branch=target_branch)
+    if lanes_create_refused(topology, None) is False:
+        return False
+    from specify_cli.git.protection_policy import ProtectionPolicy
+
+    return bool(ProtectionPolicy.resolve(write_root).is_protected(target_branch))
+
+
 def _refuse_lanes_on_protected_target(
     repository_root: Path,
     write_root: Path,
