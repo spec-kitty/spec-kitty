@@ -163,7 +163,12 @@ def preflight_target_switch(write_root: Path, repository_root: Path, target: str
 
 
 def switch_to_target(write_root: Path, repository_root: Path, target: str) -> None:
-    """Switch *write_root* to *target* through the one write-checkout switch core."""
+    """Switch *write_root* to *target* through the one write-checkout switch core.
+
+    The core re-runs the occupied and dirty refusals :func:`preflight_target_switch` already
+    ran. That repetition is deliberate: the switch is the only step that changes the checkout,
+    so it must stay safe on its own if the checkout changed since the preflight.
+    """
     from specify_cli.core.write_checkout_switch import switch_write_checkout
 
     switch_write_checkout(write_root, target, start_point=None, repository_root=repository_root, owned_paths=_CREATE_OWNED_PATHS)
