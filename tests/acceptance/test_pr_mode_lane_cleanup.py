@@ -262,13 +262,28 @@ def test_planning_lane_is_neither_live_nor_held() -> None:
     assert canceled_dependency_lane_ids(planning_dependency, frozenset({"WP02"})) == frozenset()
 
 
-def test_accept_passes_its_canceled_work_packages_to_the_cleanup(mission: tuple[Path, Path, dict[str, Path]]) -> None:
-    # The wiring a committed pr-mode acceptance uses: the summary's canceled bucket reaches the hold.
+@pytest.mark.parametrize(
+    ("summary_canceled", "source_canceled", "kept"),
+    [
+        ([], {"WP01"}, True),  # the status source decides: held although the summary bucket is empty
+        (["WP01"], set(), False),  # a canceled bucket entry without operator provenance holds nothing
+    ],
+    ids=["source-holds", "summary-bucket-ignored"],
+)
+def test_accept_reads_the_canceled_set_consolidate_reads(
+    mission: tuple[Path, Path, dict[str, Path]],
+    monkeypatch: pytest.MonkeyPatch,
+    summary_canceled: list[str],
+    source_canceled: set[str],
+    kept: bool,
+) -> None:
+    # The pr-mode cleanup reads acceptably_canceled_wp_ids, the set consolidate feeds the same predicate (#7941).
     root, feature_dir, worktrees = mission
     _depends(feature_dir, lane_b=("lane-a",))
-    summary = cast(Any, SimpleNamespace(primary_repo_root=root, feature_dir=feature_dir, lanes={"canceled": ["WP01"], "approved": ["WP02"]}))
+    monkeypatch.setattr("specify_cli.consolidation.acceptably_canceled_wp_ids", lambda *_a, **_k: source_canceled)
+    summary = cast(Any, SimpleNamespace(primary_repo_root=root, feature_dir=feature_dir, feature=_SLUG, lanes={"canceled": summary_canceled}))
 
     lines = _pr_mode_cleanup_lines(summary, _PR_HEAD)
 
-    assert any("lane-a" in line and CANCELED_DEPENDENCY_LANE_KEPT in line for line in lines), lines
-    assert worktrees["lane-a"].exists()
+    assert any("lane-a" in line and CANCELED_DEPENDENCY_LANE_KEPT in line for line in lines) is kept, lines
+    assert worktrees["lane-a"].exists() is kept
