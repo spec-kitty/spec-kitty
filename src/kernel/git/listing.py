@@ -27,6 +27,8 @@ from kernel.git.paths import GitPath
 from kernel.git.runner import GitCommandError, decode_path, run_git
 
 __all__ = [
+    "LOCAL_REFS_PREFIX",
+    "REMOTE_REFS_PREFIX",
     "IndexEntry",
     "MergeTreeResult",
     "NameStatusEntry",
@@ -44,6 +46,8 @@ __all__ = [
     "commit_tree",
     "merge_tree",
     "numstat_entries",
+    "ref_exists",
+    "ref_names",
     "parse_config_entries_z",
     "remerge_paths",
     "status_entries",
@@ -660,3 +664,33 @@ def is_tracked(cwd: Path, path: str, *, env: Env = None, timeout: float | None =
     if result.returncode not in (0, _NOT_TRACKED_EXIT):
         raise GitCommandError(argv=args, cwd=cwd, returncode=result.returncode, stderr=result.stderr.decode("utf-8", "replace"))
     return result.returncode == 0
+
+
+#: The namespace of local branches, and of remote-tracking refs (a remote name may contain ``/``).
+LOCAL_REFS_PREFIX: str = "refs/heads/"
+REMOTE_REFS_PREFIX: str = "refs/remotes/"
+_REF_MISSING_EXIT: int = 1
+
+
+def ref_exists(cwd: Path, ref: str, *, env: Env = None, timeout: float | None = None) -> bool:
+    """Whether the fully-qualified *ref* resolves to an object (``rev-parse --verify --quiet``).
+
+    Raises:
+        GitCommandError: git failed for a reason other than "no such ref" (not a repository,
+            a timeout, a git that did not start), so a failed probe never reads as a missing ref.
+    """
+    args = ("rev-parse", "--verify", "--quiet", "--end-of-options", ref)
+    result = run_git(cwd, *args, env=env, timeout=timeout, check=False)
+    if result.returncode not in (0, _REF_MISSING_EXIT):
+        raise GitCommandError(argv=args, cwd=cwd, returncode=result.returncode, stderr=result.stderr.decode("utf-8", "replace"))
+    return result.returncode == 0
+
+
+def ref_names(cwd: Path, *patterns: str, env: Env = None, timeout: float | None = None) -> tuple[str, ...]:
+    """Full ref names matching *patterns* (``for-each-ref``; a pattern ending in ``/`` is a prefix).
+
+    Raises:
+        GitCommandError: git failed; an empty tuple always means "no such refs".
+    """
+    listed = run_git(cwd, "for-each-ref", "--format=%(refname)", *patterns, env=env, timeout=timeout).stdout
+    return tuple(decode_path(line) for line in listed.splitlines() if line)

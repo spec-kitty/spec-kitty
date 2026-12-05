@@ -22,9 +22,9 @@ create on a protected target is refused by the core (``LANES_PROTECTED_TARGET_RE
 
 from __future__ import annotations
 
-import subprocess
 from pathlib import Path
 
+from kernel.git import LOCAL_REFS_PREFIX, GitCommandError, REMOTE_REFS_PREFIX, ref_exists, ref_names, run_git
 from mission_runtime import MissionTopology
 from specify_cli.core.mission_creation_errors import MissionCreationError
 
@@ -77,11 +77,6 @@ class TargetCheckedOutElsewhereError(MissionCreationError):
 
 #: Spec Kitty's own paths in the write checkout; their uncommitted state is not operator work.
 _CREATE_OWNED_PATHS: tuple[str, ...] = (".kittify",)
-_REMOTES_PREFIX = "refs/remotes/"
-
-
-def _git(cwd: Path, *args: str) -> subprocess.CompletedProcess[str]:
-    return subprocess.run(["git", "-C", str(cwd), *args], capture_output=True, text=True, check=False)
 
 
 def implied_switch_branch(
@@ -119,21 +114,29 @@ def remote_tracking_copy(repo_root: Path, branch: str) -> str | None:
     Matched exactly as ``refs/remotes/<remote>/<branch>`` for each remote ``git remote`` names,
     so a remote name containing ``/`` is kept and a ref whose name merely ends like *branch*
     (``origin/mission/example`` for ``example``) is never taken for a copy. Two git calls.
+
+    Raises:
+        kernel.git.GitCommandError: git could not list the remotes or the refs; a failed read is
+            never an absent copy (the caller refuses rather than answering "no such branch").
     """
-    remotes = _git(repo_root, "remote").stdout.split()
+    remotes = run_git(repo_root, "remote").stdout.decode("utf-8", "replace").split()
     if not remotes:
         return None
-    listed = set(_git(repo_root, "for-each-ref", "--format=%(refname)", _REMOTES_PREFIX).stdout.split())
+    listed = set(ref_names(repo_root, REMOTE_REFS_PREFIX))
     for remote in sorted(remotes):
-        if f"{_REMOTES_PREFIX}{remote}/{branch}" in listed:
+        if f"{REMOTE_REFS_PREFIX}{remote}/{branch}" in listed:
             return f"{remote}/{branch}"
     return None
 
 
 def _refuse_missing_target(write_root: Path, target: str) -> None:
-    if _git(write_root, "rev-parse", "--verify", "--quiet", f"refs/heads/{target}").returncode == 0:
-        return
-    raise TargetBranchMissingError(target, remote_copy=remote_tracking_copy(write_root, target))
+    try:
+        if ref_exists(write_root, f"{LOCAL_REFS_PREFIX}{target}"):
+            return
+        remote_copy = remote_tracking_copy(write_root, target)
+    except GitCommandError as exc:
+        raise MissionCreationError(f"Cannot tell whether the target branch {target!r} exists: {exc}") from exc
+    raise TargetBranchMissingError(target, remote_copy=remote_copy)
 
 
 def _refuse_target_checked_out_elsewhere(write_root: Path, target: str) -> None:
