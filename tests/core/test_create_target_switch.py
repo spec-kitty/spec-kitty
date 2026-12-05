@@ -14,6 +14,7 @@ import pytest
 
 from mission_runtime import MissionTopology
 from specify_cli.core.create_target_switch import (
+    DetachedWriteCheckoutError,
     TargetBranchMissingError,
     TargetCheckedOutElsewhereError,
     implied_switch_branch,
@@ -76,6 +77,12 @@ def test_explicit_create_off_target_switches(repo: Path) -> None:
 )
 def test_no_switch_shapes(repo: Path, overrides: dict[str, object]) -> None:
     assert _decide(repo, **overrides) is None
+
+
+def test_a_detached_write_checkout_is_refused_not_skipped(repo: Path) -> None:
+    """Skipping the switch would commit the scaffold on the detached HEAD: the #7979 shape."""
+    with pytest.raises(DetachedWriteCheckoutError, match="WRITE_CHECKOUT_DETACHED"):
+        _decide(repo, current_branch=None)
 
 
 def test_no_write_root_means_no_switch() -> None:

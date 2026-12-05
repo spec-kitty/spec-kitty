@@ -11,6 +11,8 @@ switch cannot happen it refuses with a named code, before anything is written:
 
 * ``TARGET_BRANCH_MISSING`` -- no local ``refs/heads/<target>`` (a remote-only copy is
   named with its ``git branch`` remedy; nothing is created implicitly);
+* ``WRITE_CHECKOUT_DETACHED`` -- the write checkout is on no branch, so no switch could tell
+  where the scaffold would be committed (a silent skip would bring back the #7979 shape);
 * ``TARGET_CHECKED_OUT_ELSEWHERE`` -- another worktree holds the target;
 * ``WRITE_CHECKOUT_OCCUPIED`` / ``WRITE_CHECKOUT_DIRTY`` -- the one write-checkout switch
   core's own refusals (:func:`~specify_cli.core.write_checkout_switch.switch_write_checkout`).
@@ -57,6 +59,23 @@ class TargetBranchMissingError(MissionCreationError):
         super().__init__(f"{self.error_code}: the target branch {target_branch!r} does not exist in this repository; nothing was written. {remedy}")
 
 
+class DetachedWriteCheckoutError(MissionCreationError):
+    """An explicit-topology create run from a write checkout on a detached HEAD (#7979).
+
+    The scaffold would be committed on the detached HEAD, not on the target, which is the
+    #7979 shape. Refused before any write rather than skipping the implied switch.
+    """
+
+    error_code: str = "WRITE_CHECKOUT_DETACHED"
+
+    def __init__(self, write_root: Path, target_branch: str) -> None:
+        self.target_branch = target_branch
+        super().__init__(
+            f"{self.error_code}: the write checkout {write_root} is on a detached HEAD, so create cannot switch it to the target "
+            f"branch {target_branch!r}; nothing was written. Check out a branch (for example `git switch {target_branch}`), then retry."
+        )
+
+
 class TargetCheckedOutElsewhereError(MissionCreationError):
     """An explicit-topology create whose target is checked out in another worktree (#7979).
 
@@ -95,6 +114,9 @@ def implied_switch_branch(
     create, an explicit ``--start-branch`` (it switches by itself), no ``--target-branch``,
     a checkout already on the target, and the two shapes the core keeps
     (:func:`~specify_cli.core.mission_creation_protected_mint.create_handles_protected_target`).
+
+    Raises:
+        DetachedWriteCheckoutError: a switch is implied but the write checkout is on a detached HEAD.
     """
     if write_root is None or explicit_topology is None or owned or start_branch:
         return None
@@ -105,6 +127,8 @@ def implied_switch_branch(
 
     if create_handles_protected_target(write_root, topology=explicit_topology, commit_to_target=commit_to_target, target_branch=target):
         return None
+    if current_branch is None:
+        raise DetachedWriteCheckoutError(write_root, target)
     return target
 
 
