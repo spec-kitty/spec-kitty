@@ -198,6 +198,7 @@ from specify_cli.core.mission_creation_protected_mint import (
     _decide_mint_switch as _decide_mint_switch,
     _scaffold_owned_paths as _scaffold_owned_paths,
     _recorded_mission_branches as _recorded_mission_branches,
+    create_handles_protected_target as create_handles_protected_target,
     _resolve_planning_branch as _resolve_planning_branch,
     _record_create_return_branch as _record_create_return_branch,
 )
