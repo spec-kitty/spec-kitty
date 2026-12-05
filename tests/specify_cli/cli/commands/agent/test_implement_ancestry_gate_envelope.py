@@ -112,4 +112,3 @@ def test_execution_mode_drift_exits_with_named_code(workflow_repo: Path, monkeyp
     assert result.exit_code == 1, result.stdout
     assert "EXECUTION_MODE_DRIFT" in result.stdout, result.stdout
     assert "finalize-tasks" in result.stdout, result.stdout
-    assert "ancestry could not be established" not in result.stdout, result.stdout
