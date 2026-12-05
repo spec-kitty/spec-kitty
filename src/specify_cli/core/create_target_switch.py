@@ -59,6 +59,18 @@ class TargetBranchMissingError(MissionCreationError):
         super().__init__(f"{self.error_code}: the target branch {target_branch!r} does not exist in this repository; nothing was written. {remedy}")
 
 
+class TargetGitReadError(MissionCreationError):
+    """A git read the implied target switch depends on failed (#7979).
+
+    A failed read is never an absent branch or holder: the create refuses before any write.
+    """
+
+    error_code: str = "TARGET_GIT_READ_FAILED"
+
+    def __init__(self, detail: str) -> None:
+        super().__init__(f"{self.error_code}: {detail}; nothing was written. Check the repository (`git status`), then retry.")
+
+
 class DetachedWriteCheckoutError(MissionCreationError):
     """An explicit-topology create run from a write checkout on a detached HEAD (#7979).
 
@@ -159,7 +171,7 @@ def _refuse_missing_target(write_root: Path, target: str) -> None:
             return
         remote_copy = remote_tracking_copy(write_root, target)
     except GitCommandError as exc:
-        raise MissionCreationError(f"Cannot tell whether the target branch {target!r} exists: {exc}") from exc
+        raise TargetGitReadError(f"Cannot tell whether the target branch {target!r} exists: {exc}") from exc
     raise TargetBranchMissingError(target, remote_copy=remote_copy)
 
 
@@ -169,7 +181,7 @@ def _refuse_target_checked_out_elsewhere(write_root: Path, target: str) -> None:
     try:
         holders = worktrees_with_branch_checked_out(write_root, target)
     except RefAdvanceError as exc:
-        raise MissionCreationError(f"Cannot tell whether another worktree holds {target!r}: {exc}") from exc
+        raise TargetGitReadError(f"Cannot tell whether another worktree holds {target!r}: {exc}") from exc
     here = write_root.resolve()
     elsewhere = [path for path in holders if Path(path).resolve() != here]
     if elsewhere:
