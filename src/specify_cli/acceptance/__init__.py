@@ -1198,7 +1198,7 @@ def _collect_snapshot_wps(
 
         implementers.update({wp_id: latest_implementer_identity(event_stream.transitions, wp_id) for wp_id in work_packages})
     if generic_claimants is not None:
-        from specify_cli.status.review_roles import generic_implementation_claimants
+        from specify_cli.status import generic_implementation_claimants
 
         generic_claimants.update(generic_implementation_claimants(event_stream.transitions))
     return work_packages
