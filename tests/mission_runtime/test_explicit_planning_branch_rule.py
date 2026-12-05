@@ -42,29 +42,23 @@ def test_explicit_planning_rule(source: object, topology: object, target: object
 
 
 def test_message_orders_the_remedy() -> None:
-    message = planning_checkout_missing_message("example-01ABCDEF", "mission/example", explicit_target=True, remote="origin", stale_copy=Path("/r/kitty-specs/x"))
+    message = planning_checkout_missing_message("example-01ABCDEF", "mission/example", remote="origin", stale_copy=Path("/r/kitty-specs/x"))
     assert message.startswith("PLANNING_CHECKOUT_MISSING: the planning branch mission/example (the target branch) of Mission 'example-01ABCDEF'")
     assert "exists only as origin/mission/example;" in message
     stale = message.index("move the stale, untracked copy /r/kitty-specs/x")
     branch = message.index("git branch mission/example origin/mission/example")
     switch = message.index("git switch mission/example")
     assert stale < branch < switch
+    # The refusal the planning lane raises for a covered Mission carries the same wording.
+    exc = PlanningCheckoutMissing.for_explicit_target("example-01ABCDEF", "mission/example")
+    assert exc.error_code == "PLANNING_CHECKOUT_MISSING"
+    assert "git switch mission/example" in str(exc) and "coordination worktree" not in str(exc)
 
 
 def test_message_states_a_failed_confirmation() -> None:
-    message = planning_checkout_missing_message(
-        "m", "mission/example", explicit_target=True, reason="the planning branch carries no meta.json that confirms this Mission"
-    )
+    message = planning_checkout_missing_message("m", "mission/example", reason="the planning branch carries no meta.json that confirms this Mission")
     assert "carries no meta.json that confirms this Mission" in message
     assert "is not checked out anywhere" not in message
-
-
-def test_planning_checkout_missing_explicit_wording() -> None:
-    exc = PlanningCheckoutMissing("example-01ABCDEF", "mission/example", explicit_target=True)
-    assert exc.error_code == "PLANNING_CHECKOUT_MISSING"
-    assert exc.explicit_target is True
-    assert "git switch mission/example" in str(exc)
-    assert "coordination worktree" not in str(exc)
 
 
 def test_planning_checkout_missing_default_wording_is_unchanged() -> None:
@@ -74,7 +68,6 @@ def test_planning_checkout_missing_default_wording_is_unchanged() -> None:
         "its planning work is written there until it lands. Its planning work is done in the repository root checkout: "
         "run `git switch kitty/mission-m-01ABCDEF` there, then retry."
     )
-    assert exc.explicit_target is False
 
 
 class _CodeTaggedMetaError(MissionMetaReadError):
@@ -82,7 +75,8 @@ class _CodeTaggedMetaError(MissionMetaReadError):
 
     def __init__(self) -> None:
         super().__init__(Path("meta.json"), RuntimeError("unheld"))
-        self.verdict = type("V", (), {"branch": "mission/example", "remote": "origin"})()
+        self.branch = "mission/example"
+        self.remote = "origin"
 
 
 def _patch_meta(monkeypatch: pytest.MonkeyPatch, result: object) -> None:
@@ -99,7 +93,7 @@ def test_planning_write_ref_translates_the_explicit_refusal(monkeypatch: pytest.
     _patch_meta(monkeypatch, _CodeTaggedMetaError())
     with pytest.raises(PlanningCheckoutMissing) as caught:
         mission_runtime.planning_write_ref(tmp_path, "example-01ABCDEF", "mission/example")
-    assert caught.value.explicit_target is True
+    assert str(caught.value).startswith("PLANNING_CHECKOUT_MISSING: the planning branch mission/example (the target branch)")
     assert caught.value.mission_branch == "mission/example"
     assert caught.value.remote == "origin"
 

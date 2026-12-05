@@ -298,7 +298,7 @@ def planning_lane_target(repo_root: Path, mission_slug: str, target_branch: str)
     if get_current_branch(main_root) == ref.branch:
         return PlanningLaneTarget(branch=ref.branch, checkout=main_root, **flags)
     if ref.follows_holder:
-        raise mission_runtime.PlanningCheckoutMissing(mission_slug, ref.branch, explicit_target=True)
+        raise mission_runtime.PlanningCheckoutMissing.for_explicit_target(mission_slug, ref.branch)
     coordinated = routes_through_coordination(resolve_topology(repo_root, mission_slug))
     raise mission_runtime.PlanningCheckoutMissing(mission_slug, ref.branch, coordinated=coordinated)
 

@@ -81,7 +81,6 @@ def _message(mission_slug: str, verdict: PlanningHolderVerdict) -> str:
     return planning_checkout_missing_message(
         mission_slug,
         verdict.branch or "",
-        explicit_target=True,
         remote=verdict.remote,
         stale_copy=verdict.stale_copy,
         reason=verdict.reason,
@@ -122,6 +121,9 @@ class PlanningMetaNotCheckedOutError(MissionMetaReadError):
         super().__init__(meta_path, RuntimeError(message))
         self.mission_slug = mission_slug
         self.verdict = verdict
+        # ``mission_runtime.ExplicitPlanningCheckoutRefusal``: what the planning-lane path reads.
+        self.branch = verdict.branch
+        self.remote = verdict.remote
         self.args = (message,)
 
     def __str__(self) -> str:
