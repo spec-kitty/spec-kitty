@@ -32,7 +32,6 @@ from specify_cli.status import (
     REJECTED,
     ResolvedBinding,
     Lane,
-    ReviewOverride,
     ReviewResult,
     StatusEvent,
     _actor_key,
@@ -293,7 +292,7 @@ def _mt_hop_policy_metadata(st: _MoveTaskState, target: str) -> dict[str, Any] |
     FR-004: the claim triple (``shell_pid``/``shell_pid_created_at``/``agent``)
     rides the real ``planned -> claimed`` transition's ``policy_metadata`` — the
     reducer's claim fold extracts those exact keys into the snapshot runtime
-    slots (``build_claim_policy_metadata`` is the WP01 shape authority). The
+    slots (``claim_policy_metadata`` builds it, over the ``build_claim_policy_metadata`` shape authority). The
     pre-review-gate metadata rides the ``* -> for_review`` hop. FR-006: the
     APPROVED/DONE hop carries the gate-side decision-evidence sidecar
     (``_mt_approval_policy_metadata``, IC-04). #7582: the PLANNED hop of a move to
@@ -301,11 +300,10 @@ def _mt_hop_policy_metadata(st: _MoveTaskState, target: str) -> dict[str, Any] |
     ``_mt_prepare_rollback_reset``). ``None`` otherwise.
     """
     if target == Lane.CLAIMED and st.shell_pid:
-        from specify_cli.status import build_claim_policy_metadata
+        from specify_cli.status import claim_policy_metadata
 
-        pid = int(st.shell_pid)
-        baseline = _mt_shell_pid_baseline(pid)
-        claim_metadata: dict[str, Any] = build_claim_policy_metadata(pid, baseline or "", st.agent or st.actor or "unknown")
+        # The one claim-sidecar shape: an uncapturable baseline OMITS ``shell_pid_created_at`` (C-007).
+        claim_metadata: dict[str, Any] = claim_policy_metadata(int(st.shell_pid), st.agent or st.actor or "unknown")
         return claim_metadata
     if target == Lane.FOR_REVIEW and st.pre_review_gate_metadata is not None:
         return {"pre_review_gate": st.pre_review_gate_metadata}
@@ -543,6 +541,7 @@ def _build_claim_review_override(st: _MoveTaskState, ports: TasksPorts) -> dict[
       WP that is actually back in ``planned`` awaiting rework.
     """
     from specify_cli.cli.commands.agent.tasks_move_task_executor import _mt_prepare_rollback_reset
+    from specify_cli.status import planned_claim_release_fields
 
     additions: dict[str, Any] = {}
     # #7582: read the map ``_mt_prepare_rollback_reset`` computed before the PLANNED
@@ -552,8 +551,9 @@ def _build_claim_review_override(st: _MoveTaskState, ports: TasksPorts) -> dict[
         reset = _mt_prepare_rollback_reset(st, ports)
     if reset:
         additions["subtasks"] = reset
-    additions["release_runtime_claim"] = True
-    additions["review"] = ReviewOverride(at="", actor="", wp_id="", reason="")
+    # #7644: the release is defined once (``status.claim_release``) and shared with
+    # ``orchestrator-api transition --to planned``.
+    additions.update(planned_claim_release_fields())
     # #3578: the operator signal for all three otherwise-silent deltas (subtask
     # reset + claim release + review-override clear) is ``st.rollback_reset_summary``,
     # set with the map -- unconditionally on a rollback-to-``planned``, the siblings
