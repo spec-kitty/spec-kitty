@@ -4230,6 +4230,7 @@ pages:
     - {slug: "amendment-2026-11-13-accepted-an-explicit-lanes-create-on-a-protected-target-is-refused", text: "Amendment 2026-11-13 (Accepted): an explicit `lanes` create on a protected target is refused", level: 2}
     - {slug: "amendment-2026-11-22-accepted-a-docs-work-package-gets-its-own-lane-in-a-lane-topology", text: "Amendment 2026-11-22 (Accepted): a docs work package gets its own lane in a lane topology", level: 2}
     - {slug: "amendment-2026-11-25-accepted-a-default-mission-s-planning-lane-writes-to-its-mission-branch-until-it-lands-7860", text: "Amendment 2026-11-25 (Accepted): a default Mission's planning lane writes to its Mission branch until it lands (#7860)", level: 2}
+    - {slug: "amendment-2026-12-03-accepted-an-explicit-topology-mission-is-created-on-its-planning-branch-and-an-explicit-lanes-with-coord-mission-is-read-from-it-7979-7980", text: "Amendment 2026-12-03 (Accepted): an explicit-topology Mission is created on its planning branch, and an explicit `lanes_with_coord` Mission is read from it (#7979, #7980)", level: 2}
   - path: "docs/adr/4.x/2026-11-06-4-coordination-branch-written-by-commit.md"
     title: "ADR: a coordination branch is written by commit, not through a coordination worktree"
     divio_type: "none"
