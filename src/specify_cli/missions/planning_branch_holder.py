@@ -132,7 +132,7 @@ class PlanningMetaNotCheckedOutError(MissionMetaReadError):
         super().__init__(meta_path, RuntimeError(message))
         self.mission_slug = mission_slug
         self.verdict = verdict
-        # ``mission_runtime.ExplicitPlanningCheckoutRefusal``: what the planning-lane path reads.
+        # the planning-checkout refusal protocol in ``mission_runtime.resolution``: what the planning-lane path reads.
         self.branch = verdict.branch
         self.remote = verdict.remote
         self.args = (message,)

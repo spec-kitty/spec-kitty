@@ -106,7 +106,6 @@ __all__ = [
     "ACTION_NAMES",
     "ActionContextError",
     "ActionName",
-    "ExplicitPlanningCheckoutRefusal",
     # #5222 (F2): the ONE typed error every content-source consumer of
     # ``read_issue_matrix_ref_content`` catches — previously reachable only
     # via ``mission_runtime.resolution`` (an import-forbidden submodule per
@@ -1258,7 +1257,7 @@ class PlanningCheckoutMissing(RuntimeError):
 
 
 @runtime_checkable
-class ExplicitPlanningCheckoutRefusal(Protocol):
+class _ExplicitPlanningCheckoutRefusal(Protocol):
     """The shape of an explicit Mission's PRIMARY-read refusal (#7980), implemented above this layer.
 
     ``specify_cli.missions.planning_branch_holder.PlanningMetaNotCheckedOutError`` carries these
@@ -1406,7 +1405,7 @@ def planning_write_ref(repo_root: Path, mission_slug: str, target_branch: str, *
     try:
         read = _primary_meta_strict(main_root, mission_slug, resolver=resolver)
     except MissionMetaReadError as exc:
-        if isinstance(exc, ExplicitPlanningCheckoutRefusal) and exc.error_code == PLANNING_CHECKOUT_MISSING:
+        if isinstance(exc, _ExplicitPlanningCheckoutRefusal) and exc.error_code == PLANNING_CHECKOUT_MISSING:
             # The explicit-Mission PRIMARY-read refusal (#7980): one typed refusal on the
             # planning-lane path, recognised structurally so this layer imports nothing from above.
             raise PlanningCheckoutMissing.for_explicit_target(mission_slug, exc.branch or target_branch, remote=exc.remote) from exc
