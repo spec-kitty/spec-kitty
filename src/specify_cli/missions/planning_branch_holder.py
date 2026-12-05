@@ -17,6 +17,13 @@ this module only finds the branch and its holder, and builds the two refusal kin
 Both carry ``error_code = PLANNING_CHECKOUT_MISSING`` and the one wording,
 :func:`mission_runtime.planning_checkout_missing_message`.
 
+Every explicit lookup goes through three public entry points, all built on one verdict
+(:func:`explicit_planning_verdict`): :func:`explicit_primary_dir` (raising on ``UNHELD``),
+:func:`held_dir` (non-raising on ``UNHELD``, for readers that keep the composed path) and
+:func:`root_less_match` (a Mission with no root copy, found by its handle). A read failure
+(an unreadable ``meta.json`` or creation event, a failed git call) raises
+:class:`MissionMetaReadError` from all three; none of them answers a miss for it.
+
 Cost (NFR-001): a Mission the rule does not cover is decided from the ``meta.json`` already
 on disk with no git call; a covered one costs one worktree listing; an unheld one adds the
 remote-tracking probe and, when the root has no copy, the committed-copy confirmation.
@@ -41,7 +48,6 @@ __all__ = [
     "PlanningMetaNotCheckedOutError",
     "explicit_primary_dir",
     "held_dir",
-    "held_dir_for_root_copy",
     "root_less_match",
 ]
 
@@ -387,32 +393,25 @@ def root_less_candidates(repo_root: Path) -> list[str]:
 
 
 # ---------------------------------------------------------------------------
-# The three call sites
+# The locators
 # ---------------------------------------------------------------------------
 
 
-def held_dir_for_root_copy(repo_root: Path, composed: Path) -> Path | None:
-    """The holder's Mission directory when a covered root copy's planning branch is held elsewhere, else ``None``.
+def held_dir(repo_root: Path, composed: Path, *, root_copy_only: bool = False) -> Path | None:
+    """The holder's Mission directory of a covered Mission held elsewhere, else ``None`` -- the non-raising locator.
 
-    Non-raising for ``UNHELD`` (the FR-061 locator's contract: the listing, the root resolver
-    and ``read_primary_meta`` keep the composed path). Only a root copy is considered here;
-    the root-less case is the PRIMARY read's and the lookup's.
-    """
-    if not (composed / "meta.json").is_file():
-        return None
-    verdict = explicit_planning_verdict(repo_root, composed)
-    return verdict.held_dir if verdict.kind is HolderKind.HELD else None
-
-
-def held_dir(repo_root: Path, composed: Path) -> Path | None:
-    """The holder's Mission directory of a covered Mission, root copy or not, else ``None`` (non-raising for UNHELD).
-
-    For readers whose contract is non-raising on a missing Mission (``read_primary_meta``,
-    which the coordination write location reads its ``coordination_branch`` from).
+    ``None`` -- keep *composed* -- for every uncovered Mission and for ``UNHELD`` (the FR-061
+    locator's contract: the listing, the root resolver and ``read_primary_meta`` keep the
+    composed path). The raising counterpart is :func:`explicit_primary_dir`.
+    *root_copy_only* skips a Mission whose repository root checkout has no ``meta.json``
+    (the listing and the matched-row lookup, which never discover a root-less Mission).
 
     Raises:
-        MissionMetaReadError: the composed ``meta.json`` or the creation event is unreadable.
+        MissionMetaReadError: the composed ``meta.json`` or the creation event is unreadable,
+            or git failed.
     """
+    if root_copy_only and not (composed / "meta.json").is_file():
+        return None
     verdict = explicit_planning_verdict(repo_root, composed)
     return verdict.held_dir if verdict.kind is HolderKind.HELD else None
 

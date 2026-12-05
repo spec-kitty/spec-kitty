@@ -2193,9 +2193,9 @@ def default_mission_topic_dir(repo_root: Path, composed: Path) -> Path | None:
             return None
         # ADR 2026-11-06-3 Amendment 2026-12-03 (#7980): an explicit ``lanes_with_coord``
         # Mission's root copy, its planning branch held by another checkout.
-        from specify_cli.missions.planning_branch_holder import held_dir_for_root_copy
+        from specify_cli.missions.planning_branch_holder import held_dir
 
-        return held_dir_for_root_copy(repo_root, composed)
+        return held_dir(repo_root, composed, root_copy_only=True)
     if meta_dir == composed and mission_has_landed(composed):
         return None
     from specify_cli.status import topic_holder_mission_dir

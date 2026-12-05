@@ -25,7 +25,6 @@ from specify_cli.missions.planning_branch_holder import (
     explicit_planning_verdict,
     explicit_primary_dir,
     held_dir,
-    held_dir_for_root_copy,
     root_less_candidates,
     root_less_match,
 )
@@ -166,7 +165,7 @@ def test_root_holding_the_planning_branch_is_root_with_one_listing(layout: Layou
 def test_a_root_copy_held_elsewhere_reads_the_holder(layout: Layout) -> None:
     _root_copy(layout, _meta())
     holder_root = layout.hold()
-    assert held_dir_for_root_copy(layout.root, layout.composed) == holder_root / "kitty-specs" / _DIR
+    assert held_dir(layout.root, layout.composed, root_copy_only=True) == holder_root / "kitty-specs" / _DIR
     assert explicit_primary_dir(layout.root, layout.composed) == holder_root / "kitty-specs" / _DIR
 
 
@@ -180,7 +179,7 @@ def test_a_stale_untracked_root_copy_unheld_names_the_copy(layout: Layout) -> No
     assert caught.value.error_code == "PLANNING_CHECKOUT_MISSING"
     assert isinstance(caught.value, MissionMetaReadError)
     assert "move the stale, untracked copy" in str(caught.value)
-    assert held_dir_for_root_copy(layout.root, layout.composed) is None  # non-raising locator
+    assert held_dir(layout.root, layout.composed, root_copy_only=True) is None  # non-raising locator
 
 
 def test_a_tracked_root_copy_gets_no_move_advice(layout: Layout) -> None:
