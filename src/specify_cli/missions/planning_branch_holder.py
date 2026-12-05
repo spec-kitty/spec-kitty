@@ -6,7 +6,7 @@ Mission directory in the non-lane checkout holding its planning branch (``target
 exactly as FR-061 places a default Mission's on its Mission branch. When no checkout holds
 that branch, a lookup or PRIMARY read refuses with ``PLANNING_CHECKOUT_MISSING``.
 
-Which Missions are covered is decided in one place, :func:`mission_runtime.planning_branch_of`;
+Which Missions are covered is decided in one place, :func:`mission_runtime.explicit_planning_rule_applies`;
 this module only finds the branch and its holder, and builds the two refusal kinds:
 
 * :class:`PlanningBranchNotCheckedOutError`, a :class:`MissionNotFoundError`, raised by the

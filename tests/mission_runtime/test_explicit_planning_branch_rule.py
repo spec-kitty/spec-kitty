@@ -11,7 +11,6 @@ from mission_runtime import (
     PlanningCheckoutMissing,
     PlanningWriteRefUnavailable,
     explicit_planning_rule_applies,
-    planning_branch_of,
     planning_checkout_missing_message,
 )
 from mission_runtime import resolution
@@ -40,32 +39,6 @@ _EXPLICIT = {"topology_source": "explicit", "topology": "lanes_with_coord", "tar
 )
 def test_explicit_planning_rule(source: object, topology: object, target: object, landed: bool, expected: bool) -> None:
     assert explicit_planning_rule_applies(source, topology, target, landed) is expected
-
-
-def test_planning_branch_of_an_explicit_mission_is_its_target() -> None:
-    assert planning_branch_of({**_EXPLICIT, "target_branch": " mission/example "}, landed=False) == "mission/example"
-
-
-def test_planning_branch_of_a_default_mission_is_its_mission_branch() -> None:
-    meta = {"topology_source": "default", "mission_branch": "kitty/mission-x-01ABCDEF", "target_branch": "main"}
-    assert planning_branch_of(meta, landed=False) == "kitty/mission-x-01ABCDEF"
-
-
-@pytest.mark.parametrize(
-    "meta",
-    [
-        {**_EXPLICIT, "topology": "coord"},
-        {"topology": "lanes_with_coord", "target_branch": "x"},
-        {"topology_source": "default", "target_branch": "main"},
-    ],
-    ids=["explicit-coord", "legacy", "default-without-branch"],
-)
-def test_planning_branch_of_uncovered_missions_is_none(meta: dict[str, object]) -> None:
-    assert planning_branch_of(meta, landed=False) is None
-
-
-def test_planning_branch_of_a_landed_mission_is_none() -> None:
-    assert planning_branch_of(_EXPLICIT, landed=True) is None
 
 
 def test_message_orders_the_remedy() -> None:
