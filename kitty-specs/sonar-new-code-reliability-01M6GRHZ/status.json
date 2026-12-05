@@ -42,8 +42,8 @@
         "verdict": "approved"
       },
       "role": "reviewer",
-      "shell_pid": null,
-      "shell_pid_created_at": null,
+      "shell_pid": 392316,
+      "shell_pid_created_at": "1793712971.4",
       "subtasks": {
         "T001": "done",
         "T002": "done",

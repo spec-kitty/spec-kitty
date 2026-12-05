@@ -2292,7 +2292,7 @@ requires-dist = [
     { name = "rich", specifier = ">=14.3.3" },
     { name = "ruamel-yaml", specifier = ">=0.18.0" },
     { name = "ruff", marker = "extra == 'lint'", specifier = ">=0.4.0" },
-    { name = "spec-kitty-events", specifier = ">=11.3.0,<12" },
+    { name = "spec-kitty-events", specifier = ">=11.5.0,<12" },
     { name = "spec-kitty-services", marker = "extra == 'services'", editable = "packages/spec-kitty-services" },
     { name = "spec-kitty-tracker", specifier = ">=0.5.2,<0.6" },
     { name = "toml", specifier = ">=0.10.2" },
@@ -2324,15 +2324,15 @@ sbom = [{ name = "cyclonedx-bom", specifier = ">=4.0" }]
 
 [[package]]
 name = "spec-kitty-events"
-version = "11.3.0"
+version = "11.5.0"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "pydantic" },
     { name = "python-ulid" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/b0/19/80eb0b6f2c4cfef0901f7d02a9d3a26f23923f1f5a1b99a3834fc2f2231c/spec_kitty_events-11.3.0.tar.gz", hash = "sha256:da28c9775562f2078747e55de137c11408f33c7d790a587a2b0aaae02ca0c458", size = 706219, upload-time = "2026-10-27T21:27:27.987Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/d4/2b/c2df34a1df0c49f10a88b152cbb7704719d8c144f45298426944ca3b9414/spec_kitty_events-11.5.0.tar.gz", hash = "sha256:a1b198283365bce10ac8c2c93a3b7c540c018dcfdba424ec2a9b8a4f60801104", size = 877152, upload-time = "2026-12-01T15:45:55.267Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/a3/25/66d2e90850b932e58604bef7ecd542de5ba8818fc942571f779fa855d520/spec_kitty_events-11.3.0-py3-none-any.whl", hash = "sha256:92e72cec8bdeb320621cb754bbc46a9f915d9a5179f9dc6f8c6046623eed1d25", size = 1508662, upload-time = "2026-10-27T21:27:26.21Z" },
+    { url = "https://files.pythonhosted.org/packages/49/c2/ae0ee4b539022fcd25e4ce106479aec5408232126841ea158fee773c2806/spec_kitty_events-11.5.0-py3-none-any.whl", hash = "sha256:51a8e8fba4c4aa3f5de974494b16539dc85b1096f2fa0870949a8e2d90324b42", size = 1909354, upload-time = "2026-12-01T15:45:53.357Z" },
 ]
 
 [[package]]

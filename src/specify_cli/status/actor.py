@@ -5,13 +5,13 @@ agent and operator commands (FR-004). ``status.emit.build_resolved_actor`` and
 ``build_self_asserting_actor`` are thin delegates to :func:`compose_status_actor` and
 :func:`build_status_actor`.
 
-Phase split (operator decision 2026-10-27, spec C-006): ``spec_kitty_events`` 11.0.0's
-``diary.decode_actor`` accepts only ``{tool, role, profile, model}``, so writers emit
-that 4-key actor. ``profile`` comes only from the dispatch binding (``--invocation-id``
-or ``--profile``) or the profile segment of a compact ``--agent``, else ``None``. The
-WP-frontmatter fill and ``profile_source`` on the wire wait for an events release whose
-decoder accepts the fifth key. Readers already accept it
-(:func:`~specify_cli.status.models.decode_actor`).
+Phase split (operator decision 2026-10-27, spec C-006): writers emit the 4-key actor
+``{tool, role, profile, model}``. ``profile`` comes only from the dispatch binding
+(``--invocation-id`` or ``--profile``) or the profile segment of a compact ``--agent``,
+else ``None``. Both decoders accept the fifth key ``profile_source``: this one
+(:func:`~specify_cli.status.models.decode_actor`) and, since the ``spec_kitty_events``
+11.5.0 floor, ``diary.decode_actor`` too. The WP-frontmatter fill and ``profile_source``
+on the wire are #6721.
 
 * ``role`` comes from the action (:func:`role_for_hop`), never from the profile (FR-006).
 * Nothing is synthesized: a value absent everywhere stays ``None`` (C-002/C-007).
