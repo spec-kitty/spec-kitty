@@ -104,7 +104,7 @@ def mission_terminal_acceptability(
     """Return whether every WP in ``work_packages`` has reached an acceptable ending.
 
     The single mission-level, provenance-aware readiness aggregate (FR-009,
-    contract ``C-SHARED-AUTHORITY``), consumed by ``merge``, ``mission
+    contract ``C-SHARED-AUTHORITY``), consumed by ``consolidate``, ``mission
     close`` and ``orchestrator-api accept-mission`` (#5818) so none re-inlines its
     own acceptable-ending loop (C-001).
     ``accept``'s lane-bucket views (``gates_core``/``summary_core``) are
