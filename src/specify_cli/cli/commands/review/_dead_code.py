@@ -81,7 +81,7 @@ def _is_test_only_path(path: str) -> bool:
     """Return True when *path* is a test path by segment or file name, never by substring.
 
     A directory segment named ``test``/``tests``, or a file named ``test_*.py``,
-    ``*_test.py`` or ``conftest.py`` (case-insensitive), marks a test path;
+    ``test-*.py``, ``*_test.py`` or ``conftest.py`` (case-insensitive), marks a test path;
     ``latest.py``, ``contest.py`` and ``attestation.py`` do not.
     """
     pure = PurePosixPath(path.casefold())
@@ -89,7 +89,7 @@ def _is_test_only_path(path: str) -> bool:
         return True
     if pure.name == "conftest.py":
         return True
-    return pure.suffix == _PYTHON_SUFFIX and (pure.stem.startswith("test_") or pure.stem.endswith("_test"))
+    return pure.suffix == _PYTHON_SUFFIX and (pure.stem.startswith(("test_", "test-")) or pure.stem.endswith("_test"))
 
 
 def _summarize_unsupported(

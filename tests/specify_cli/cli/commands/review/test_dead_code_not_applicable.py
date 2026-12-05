@@ -318,10 +318,19 @@ def test_substring_test_in_a_name_is_still_scanned_python(tmp_path: Path, path: 
 
 @pytest.mark.parametrize(
     "path",
-    ["tests/helper.py", "pkg/test/helper.py", "pkg/test_foo.py", "pkg/foo_test.py", "pkg/conftest.py", "pkg/TEST_case.PY"],
+    [
+        "tests/helper.py",
+        "pkg/test/helper.py",
+        "pkg/test_foo.py",
+        "pkg/foo_test.py",
+        "pkg/conftest.py",
+        "pkg/TEST_case.PY",
+        "scripts/test-checkout.py",
+        "scripts/TEST-checkout.PY",
+    ],
 )
 def test_real_test_paths_stay_test_only(tmp_path: Path, path: str) -> None:
-    """GREEN control (pins unchanged behaviour): directory segments and test file names are still test-only."""
+    """Recognize test directory segments and file names, including the hyphenated-script regression."""
     discovery = _discover(tmp_path, {path: "def helper_fn() -> None:\n    return None\n"})
 
     assert discovery.outcome == "not_applicable"
@@ -329,9 +338,10 @@ def test_real_test_paths_stay_test_only(tmp_path: Path, path: str) -> None:
     assert discovery.unsupported_extensions == ()
 
 
-def test_src_prefix_keeps_test_named_module_supported(tmp_path: Path) -> None:
+@pytest.mark.parametrize("path", ["src/pkg/test_support.py", "src/pkg/test-support.py"])
+def test_src_prefix_keeps_test_named_module_supported(tmp_path: Path, path: str) -> None:
     """GREEN control (pins unchanged behaviour): anything under ``src/`` is scanned even when named like a test."""
-    discovery = _discover(tmp_path, {"src/pkg/test_support.py": "def support_fn() -> None:\n    return None\n"})
+    discovery = _discover(tmp_path, {path: "def support_fn() -> None:\n    return None\n"})
 
     assert discovery.outcome == "scan"
-    assert discovery.symbols == (("support_fn", "src/pkg/test_support.py"),)
+    assert discovery.symbols == (("support_fn", path),)

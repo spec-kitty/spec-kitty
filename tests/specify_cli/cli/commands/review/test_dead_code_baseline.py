@@ -510,14 +510,15 @@ def test_mixed_change_set_prints_remainder_note_without_a_finding(tmp_path: Path
     assert "not applicable to some changed files (.zig)" in console.export_text()
 
 
-def test_unreferenced_symbols_caller_path_test_rule() -> None:
-    """A caller in ``pkg/latest.py`` counts; a caller under ``tests/`` does not."""
+@pytest.mark.parametrize("test_caller", ["tests/test_x.py", "scripts/test-checkout.py"])
+def test_unreferenced_symbols_caller_path_test_rule(test_caller: str) -> None:
+    """A caller in ``pkg/latest.py`` counts, while a test caller does not."""
     symbols = (("Alpha", "pkg/a.py"), ("Beta", "pkg/b.py"))
     corpus = (
         ("pkg/a.py", "def Alpha(): ...\n"),
         ("pkg/b.py", "def Beta(): ...\n"),
         ("pkg/latest.py", "Alpha()\n"),
-        ("tests/test_x.py", "Beta()\n"),
+        (test_caller, "Beta()\n"),
     )
     dead = _unreferenced_symbols(symbols, corpus)
     assert dead == [{"symbol": "Beta", "file": "pkg/b.py"}]
