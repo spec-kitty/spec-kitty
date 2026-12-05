@@ -169,6 +169,18 @@ def test_a_root_copy_held_elsewhere_reads_the_holder(layout: Layout) -> None:
     assert explicit_primary_dir(layout.root, layout.composed) == holder_root / "kitty-specs" / _DIR
 
 
+def test_branch_listing_reads_no_repository_as_none_but_a_refused_repository_raises(tmp_path: Path, layout: Layout) -> None:
+    from kernel.git import GitCommandError
+
+    plain = tmp_path / "plain"
+    plain.mkdir()
+    assert holder._mission_branch_refs(plain, "refs/heads/kitty/mission-*") == ()
+    # A repository git refuses (its HEAD is garbled): git prints the same "not a git repository".
+    (layout.root / ".git" / "HEAD").write_text("garbage\n", encoding="utf-8")
+    with pytest.raises(GitCommandError):
+        holder._mission_branch_refs(layout.root, "refs/heads/kitty/mission-*")
+
+
 @pytest.mark.parametrize("branch_carries_copy", [True, False], ids=["stale-duplicate", "only-copy"])
 def test_an_untracked_root_copy_unheld_names_the_copy_and_says_whether_it_is_the_only_one(layout: Layout, branch_carries_copy: bool) -> None:
     """A copy the planning branch also commits is stale; one it does not is the Mission's only copy (#7979 in flight)."""
