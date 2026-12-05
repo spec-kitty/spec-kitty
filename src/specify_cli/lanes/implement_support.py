@@ -1154,9 +1154,12 @@ def _execution_mode_drift(main_repo_root: Path, mission_slug: str, wp_id: str, m
     from specify_cli.ownership.models import WorkProductKind
     from specify_cli.workspace.context import build_normalized_wp_index
 
-    manifest = read_lanes_json(_planning_dir(main_repo_root, mission_slug))
-    lane = manifest.lane_for_wp(wp_id) if manifest is not None else None
-    normalized = build_normalized_wp_index(main_repo_root, mission_slug).get(wp_id)
+    try:
+        manifest = read_lanes_json(_planning_dir(main_repo_root, mission_slug))
+        lane = manifest.lane_for_wp(wp_id) if manifest is not None else None
+        normalized = build_normalized_wp_index(main_repo_root, mission_slug).get(wp_id)
+    except Exception:  # noqa: BLE001 - a diagnostic probe must never replace the original refusal
+        return None
     if lane is None or normalized is None or is_planning_lane(lane):
         return None
     mode = str(normalized.metadata.execution_mode)
