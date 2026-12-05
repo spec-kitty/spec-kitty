@@ -277,8 +277,8 @@ def _implied_target_switch_phase(
 ) -> _ImpliedSwitch | None:
     """Decide and pre-flight the implied switch, before the rollback wrapper is entered (#7979).
 
-    Every refusal (``TARGET_BRANCH_MISSING``, ``TARGET_CHECKED_OUT_ELSEWHERE``,
-    ``WRITE_CHECKOUT_OCCUPIED``, ``WRITE_CHECKOUT_DIRTY``) runs here, before anything
+    Every refusal (``WRITE_CHECKOUT_DETACHED``, ``TARGET_BRANCH_MISSING``,
+    ``TARGET_CHECKED_OUT_ELSEWHERE``, ``WRITE_CHECKOUT_OCCUPIED``, ``WRITE_CHECKOUT_DIRTY``) runs here, before anything
     is written, so a refusal never runs the wrapper's restore and the index stays as it was.
     """
     from specify_cli.cli.commands.agent import mission as _mission
@@ -288,18 +288,18 @@ def _implied_target_switch_phase(
     if command_checkout is None or explicit_topology is None or owned or start_branch:
         return None
     current = _mission.get_current_branch(command_checkout)
-    target = implied_switch_branch(
-        command_checkout,
-        explicit_topology=explicit_topology,
-        owned=owned,
-        start_branch=start_branch,
-        target_branch=target_branch,
-        current_branch=current,
-        commit_to_target=commit_to_target,
-    )
-    if target is None or current is None:
-        return None
     try:
+        target = implied_switch_branch(
+            command_checkout,
+            explicit_topology=explicit_topology,
+            owned=owned,
+            start_branch=start_branch,
+            target_branch=target_branch,
+            current_branch=current,
+            commit_to_target=commit_to_target,
+        )
+        if target is None or current is None:  # a detached HEAD was refused above, so ``current`` is set here
+            return None
         preflight_target_switch(command_checkout, command_checkout, target)
     except MissionCreationError as exc:
         _emit_switch_refusal_and_exit(exc, json_output=json_output)
