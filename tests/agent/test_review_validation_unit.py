@@ -31,13 +31,13 @@ def _status_z(porcelain: str = "") -> Mock:
 
 
 def _git_status_only(porcelain: str) -> Callable[..., Mock]:
-    """A ``subprocess.run`` stand-in: ``git status`` gets *porcelain*; any other call an empty text success.
+    """A ``subprocess.run`` stand-in: ``git status`` gets *porcelain*; any other call an empty success.
 
-    The Mission lookup's miss path lists ``kitty/mission-*`` branches with one text-mode
+    The Mission lookup's miss path lists ``kitty/mission-*`` branches with one
     ``git for-each-ref`` (#7980), which must not receive the status bytes.
     """
     status = _status_z(porcelain)
-    return lambda argv, *_a, **_k: status if "status" in argv else Mock(returncode=0, stdout="", stderr="")
+    return lambda argv, *_a, **_k: status if "status" in argv else Mock(returncode=0, stdout=b"", stderr=b"")
 
 
 def _git(cwd: Path, *args: str) -> str:

@@ -269,11 +269,30 @@ def test_a_mission_with_only_its_coordination_branch_is_found(layout: Layout) ->
     assert match is not None and match[1].kind is HolderKind.UNHELD
 
 
-def test_a_corrupt_creation_event_fails_closed_at_the_read_and_is_skipped_by_the_lookup(layout: Layout) -> None:
+def test_a_corrupt_creation_event_fails_closed_at_the_read_and_at_the_lookup(layout: Layout) -> None:
     _coord_worktree(layout.root, "{not json\n")
     with pytest.raises(MissionMetaReadError):
         explicit_primary_dir(layout.root, layout.composed)
-    assert root_less_match(layout.root, "01ABCDEF") is None
+    with pytest.raises(MissionMetaReadError):
+        root_less_match(layout.root, "01ABCDEF")
+
+
+def test_a_failed_git_read_refuses_instead_of_answering_no_such_mission(layout: Layout, monkeypatch: pytest.MonkeyPatch) -> None:
+    """NFR-002: a git failure is a refusal at every entry point, never an unheld verdict or a plain miss."""
+    from kernel.git import GitCommandError
+    from specify_cli.context.mission_resolver import resolve_mission
+
+    def _broken(*_a: object, **_k: object) -> bool:
+        raise GitCommandError(argv=("rev-parse",), cwd=layout.root, returncode=128, stderr="fatal: broken")
+
+    _root_copy(layout, _meta(target_branch="mission/gone"))
+    monkeypatch.setattr(holder, "ref_exists", _broken)
+    with pytest.raises(MissionMetaReadError, match="fatal: broken"):
+        explicit_primary_dir(layout.root, layout.composed)
+    layout.composed.joinpath("meta.json").unlink()
+    _coord_worktree(layout.root, _created_event(target="mission/gone"))
+    with pytest.raises(MissionMetaReadError, match="fatal: broken"):
+        resolve_mission("01ABCDEF", layout.root)
 
 
 def test_a_default_missions_coordination_copy_is_not_covered(layout: Layout) -> None:

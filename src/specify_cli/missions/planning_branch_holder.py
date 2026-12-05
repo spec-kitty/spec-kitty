@@ -25,12 +25,13 @@ remote-tracking probe and, when the root has no copy, the committed-copy confirm
 from __future__ import annotations
 
 import json
-import subprocess
-from collections.abc import Mapping
+from collections.abc import Iterator, Mapping
+from contextlib import contextmanager
 from dataclasses import dataclass
 from enum import Enum
 from pathlib import Path
 
+from kernel.git import LOCAL_REFS_PREFIX, REMOTE_REFS_PREFIX, GitCommandError, blob_at, ref_exists, ref_names, tracked_paths
 from specify_cli.context.mission_resolver import MissionNotFoundError
 from specify_cli.core.paths import MissionMetaReadError
 
@@ -47,8 +48,6 @@ __all__ = [
 _KITTY_SPECS = "kitty-specs"
 _EVENTS_FILENAME = "status.events.jsonl"
 _MISSION_CREATED = "MissionCreated"
-_REMOTES_PREFIX = "refs/remotes/"  # the committed-copy confirmation of a remote-only branch
-_HEADS_PREFIX = "refs/heads/"
 
 
 class HolderKind(Enum):
@@ -135,8 +134,13 @@ class PlanningMetaNotCheckedOutError(MissionMetaReadError):
 # ---------------------------------------------------------------------------
 
 
-def _git(repo_root: Path, *args: str) -> subprocess.CompletedProcess[str]:
-    return subprocess.run(["git", "-C", str(repo_root), *args], capture_output=True, text=True, check=False)
+@contextmanager
+def _git_failure_refuses(path: Path) -> Iterator[None]:
+    """A failed git read is a refusal (a :class:`MissionMetaReadError`), never "no such Mission" or a missing copy (NFR-002)."""
+    try:
+        yield
+    except GitCommandError as exc:
+        raise MissionMetaReadError(path, exc) from exc
 
 
 def _planning_branch(meta: Mapping[str, object], landed: bool) -> str | None:
@@ -189,13 +193,7 @@ def _untracked_copy(repo_root: Path, composed: Path) -> Path | None:
     rel = composed.relative_to(repo_root).as_posix() if composed.is_relative_to(repo_root) else None
     if rel is None:
         return None
-    from kernel.git import GitCommandError, tracked_paths
-
-    try:
-        tracked = tracked_paths(repo_root, pathspecs=(rel,))
-    except GitCommandError:
-        return None
-    return None if tracked else composed
+    return None if tracked_paths(repo_root, pathspecs=(rel,)) else composed
 
 
 def _holder_of(repo_root: Path, branch: str) -> Path | None:
@@ -232,7 +230,12 @@ def creation_target_branch(repo_root: Path, dir_name: str) -> tuple[str, str | N
     """The target recorded by the Mission's ``MissionCreated`` event on its coordination branch.
 
     Read from the coordination worktree's file when it exists (no git call), else from the
-    ``kitty/mission-<dir_name>`` branch (one git call). ``None`` when neither carries one.
+    ``kitty/mission-<dir_name>`` branch (a ref probe, then the blob). ``None`` when neither
+    carries one.
+
+    Raises:
+        MissionMetaReadError: the file or event is unreadable.
+        kernel.git.GitCommandError: git failed (a missing branch or blob is ``None``, never an error).
     """
     from specify_cli.lanes.branch_naming import coord_worktree_path_for_dir, mission_branch_for_dir
 
@@ -243,22 +246,21 @@ def creation_target_branch(repo_root: Path, dir_name: str) -> tuple[str, str | N
         except OSError as exc:
             raise MissionMetaReadError(events, exc) from exc
         return _parse_creation_event(raw, dir_name)
-    shown = _git(repo_root, "cat-file", "blob", f"{_HEADS_PREFIX}{mission_branch_for_dir(dir_name)}:{_KITTY_SPECS}/{dir_name}/{_EVENTS_FILENAME}")
-    if shown.returncode != 0:
+    ref = f"{LOCAL_REFS_PREFIX}{mission_branch_for_dir(dir_name)}"
+    if not ref_exists(repo_root, ref):
         return None
-    return _parse_creation_event(shown.stdout, dir_name)
+    shown = blob_at(repo_root, ref, f"{_KITTY_SPECS}/{dir_name}/{_EVENTS_FILENAME}")
+    if shown is None:
+        return None
+    return _parse_creation_event(shown.decode("utf-8", "replace"), dir_name)
 
 
 def _committed_meta(repo_root: Path, branch: str, dir_name: str, remote: str | None) -> Mapping[str, object] | None:
-    """The Mission's ``meta.json`` as committed on *branch* (or its remote copy), else ``None`` (also when unreadable)."""
-    from kernel.git import GitCommandError, blob_at
+    """The Mission's ``meta.json`` as committed on *branch* (or its remote copy), else ``None`` (absent or undecodable). A git failure raises."""
     from kernel.meta_decode import MetaDecodeError, decode_meta
 
-    ref = f"{_HEADS_PREFIX}{branch}" if remote is None else f"{_REMOTES_PREFIX}{remote}/{branch}"
-    try:
-        raw = blob_at(repo_root, ref, f"{_KITTY_SPECS}/{dir_name}/meta.json")
-    except GitCommandError:
-        return None
+    ref = f"{LOCAL_REFS_PREFIX}{branch}" if remote is None else f"{REMOTE_REFS_PREFIX}{remote}/{branch}"
+    raw = blob_at(repo_root, ref, f"{_KITTY_SPECS}/{dir_name}/meta.json")
     if raw is None:
         return None
     try:
@@ -292,7 +294,7 @@ def _verdict_for(repo_root: Path, composed: Path, branch: str, mission_id: objec
 
 def _unheld_verdict(repo_root: Path, composed: Path, branch: str, mission_id: object, *, root_copy: bool) -> PlanningHolderVerdict:
     """No checkout holds *branch*: the refusal's facts (NFR-001: at most 4 more git calls)."""
-    exists = _branch_exists(repo_root, branch)
+    exists = ref_exists(repo_root, f"{LOCAL_REFS_PREFIX}{branch}")
     remote = None if exists else _remote_copy(repo_root, branch)
     if root_copy:
         return PlanningHolderVerdict(HolderKind.UNHELD, branch=branch, remote=remote, stale_copy=_untracked_copy(repo_root, composed))
@@ -306,11 +308,13 @@ def _unheld_verdict(repo_root: Path, composed: Path, branch: str, mission_id: ob
     return PlanningHolderVerdict(HolderKind.UNHELD, branch=branch, remote=remote)
 
 
-def _branch_exists(repo_root: Path, branch: str) -> bool:
-    return _git(repo_root, "rev-parse", "--verify", "--quiet", f"{_HEADS_PREFIX}{branch}").returncode == 0
-
-
 def explicit_planning_verdict(repo_root: Path, composed: Path) -> PlanningHolderVerdict:
+    """:func:`_explicit_planning_verdict`, where a git failure is a refusal (:class:`MissionMetaReadError`), not a miss."""
+    with _git_failure_refuses(composed / "meta.json"):
+        return _explicit_planning_verdict(repo_root, composed)
+
+
+def _explicit_planning_verdict(repo_root: Path, composed: Path) -> PlanningHolderVerdict:
     """Where the PRIMARY partition of the Mission composed at *composed* lives, for the explicit rule.
 
     *composed* is ``<repository root checkout>/kitty-specs/<dir>``. Sources, in order:
@@ -351,6 +355,19 @@ def explicit_planning_verdict(repo_root: Path, composed: Path) -> PlanningHolder
     return _verdict_for(repo_root, composed, branch, mission_id, root_copy=False)
 
 
+def _mission_branch_refs(repo_root: Path, pattern: str) -> tuple[str, ...]:
+    """The local ``kitty/mission-*`` refs; none when *repo_root* is not a git repository at all (no branch, no covered Mission).
+
+    Only git's own "not a git repository" answer is read as none; every other failure raises.
+    """
+    try:
+        return ref_names(repo_root, pattern)
+    except GitCommandError as exc:
+        if "not a git repository" in exc.stderr:
+            return ()
+        raise
+
+
 def root_less_candidates(repo_root: Path) -> list[str]:
     """Mission directory names with no root copy that a coordination worktree or ``kitty/mission-*`` branch names.
 
@@ -364,8 +381,8 @@ def root_less_candidates(repo_root: Path) -> list[str]:
     if worktrees.is_dir():
         for coord in worktrees.glob(coord_worktree_glob()):
             names.update(child.name for child in (coord / _KITTY_SPECS).glob("*") if (child / _EVENTS_FILENAME).is_file())
-    listed = _git(repo_root, "for-each-ref", "--format=%(refname:short)", mission_branch_ref_glob())
-    names.update(name for name in map(mission_dir_of_branch, listed.stdout.split()) if name is not None)
+    branches = (ref.removeprefix(LOCAL_REFS_PREFIX) for ref in _mission_branch_refs(repo_root, mission_branch_ref_glob()))
+    names.update(name for name in map(mission_dir_of_branch, branches) if name is not None)
     return sorted(name for name in names if not (specs / name / "meta.json").is_file())
 
 
@@ -435,20 +452,23 @@ def root_less_match(repo_root: Path, handle: str) -> tuple[str, PlanningHolderVe
     """The one covered Mission with no root copy that *handle* names, with its verdict, else ``None``.
 
     The lookup miss path (C1): candidates are coordination-worktree directories and
-    ``kitty/mission-*`` branches with no root copy. A candidate whose verdict cannot be read is
-    skipped, so one broken Mission never breaks the lookup of another (C5); an ambiguous
-    handle answers ``None`` (the ordinary miss).
+    ``kitty/mission-*`` branches with no root copy. Only the Mission *handle* names is read, so a
+    broken Mission cannot break the lookup of another (C5): no read failure is swallowed here.
+    A verdict that cannot be read (an unreadable ``meta.json`` or creation event, a git
+    failure) raises, so the lookup refuses instead of answering "No mission found". An
+    ambiguous handle answers ``None`` (the ordinary miss).
+
+    Raises:
+        MissionMetaReadError: the named Mission's facts cannot be read.
     """
-    named = [name for name in root_less_candidates(repo_root) if _handle_names(handle, name)]
+    with _git_failure_refuses(repo_root / _KITTY_SPECS):
+        candidates = root_less_candidates(repo_root)
+    named = [name for name in candidates if _handle_names(handle, name)]
     if len(named) != 1:
         return None
     name = named[0]
-    from kernel.git import GitCommandError
-
-    try:
+    with _git_failure_refuses(repo_root / _KITTY_SPECS / name / "meta.json"):
         verdict = explicit_planning_verdict(repo_root, repo_root / _KITTY_SPECS / name)
-    except (MissionMetaReadError, GitCommandError):
-        return None
     if verdict.kind in (HolderKind.HELD, HolderKind.UNHELD):
         return name, verdict
     return None

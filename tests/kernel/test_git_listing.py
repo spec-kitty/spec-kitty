@@ -320,6 +320,18 @@ def test_is_tracked_raises_on_real_failure(tmp_path: Path) -> None:
         listing.is_tracked(tmp_path, "x")
 
 
+def test_ref_queries_fail_closed_and_list_full_names(tmp_path: Path) -> None:
+    for returncode, expected in ((0, True), (1, False)):
+        with patch.object(listing, "run_git", return_value=GitResult(returncode=returncode, stdout=b"", stderr=b"")):
+            assert listing.ref_exists(tmp_path, "refs/heads/x") is expected
+    failed = GitResult(returncode=128, stdout=b"", stderr=b"fatal: not a git repository")
+    with patch.object(listing, "run_git", return_value=failed), pytest.raises(GitCommandError, match="not a git repository"):
+        listing.ref_exists(tmp_path, "refs/heads/x")
+    with patch.object(listing, "run_git", return_value=GitResult(returncode=0, stdout=b"refs/heads/a\nrefs/heads/b/c\n", stderr=b"")) as run:
+        assert listing.ref_names(tmp_path, "refs/heads/") == ("refs/heads/a", "refs/heads/b/c")
+    assert _argv(run) == ("for-each-ref", "--format=%(refname)", "refs/heads/")
+
+
 def test_query_failure_propagates(tmp_path: Path) -> None:
     error = GitCommandError(argv=("status",), cwd=tmp_path, returncode=128, stderr="fatal")
     with patch.object(listing, "run_git", side_effect=error), pytest.raises(GitCommandError):

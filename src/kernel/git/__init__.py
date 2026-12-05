@@ -24,6 +24,8 @@ from __future__ import annotations
 
 from kernel.git.blame import BlameLine, DiffHunk, blame_lines, diff_hunks
 from kernel.git.listing import (
+    LOCAL_REFS_PREFIX,
+    REMOTE_REFS_PREFIX,
     IndexEntry,
     MergeTreeResult,
     NameStatusEntry,
@@ -41,6 +43,8 @@ from kernel.git.listing import (
     merge_tree,
     remerge_paths,
     numstat_entries,
+    ref_exists,
+    ref_names,
     status_entries,
     subtree_entries,
     tracked_paths,
@@ -70,6 +74,8 @@ from kernel.git.runner import GitCommandError, GitResult, decode_path, refuses_o
 
 __all__ = [
     "CLONE_TIMEOUT",
+    "LOCAL_REFS_PREFIX",
+    "REMOTE_REFS_PREFIX",
     "FETCH_TIMEOUT",
     "LS_REMOTE_TIMEOUT",
     "AheadBehind",
@@ -105,6 +111,8 @@ __all__ = [
     "remerge_paths",
     "no_prompt_env",
     "numstat_entries",
+    "ref_exists",
+    "ref_names",
     "refuses_ownership",
     "remote_heads",
     "resolve_remote",
