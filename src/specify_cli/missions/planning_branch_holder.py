@@ -403,7 +403,9 @@ def _mission_branch_refs(repo_root: Path, pattern: str) -> tuple[str, ...]:
 
 
 def _is_no_repository(exc: GitCommandError, repo_root: Path) -> bool:
-    """Whether *exc* is git saying there is no repository at *repo_root*, confirmed by the ``.git`` walk."""
+    """Whether *exc* is git saying there is no repository at *repo_root* (a root that is not a directory included), confirmed by the ``.git`` walk."""
+    if not repo_root.is_dir():
+        return True
     return "not a git repository" in exc.stderr and find_git_anchor(repo_root) is None
 
 
