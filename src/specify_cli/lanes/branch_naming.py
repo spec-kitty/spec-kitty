@@ -75,7 +75,6 @@ __all__ = [
     "resolve_mid8",
     "coord_worktree_glob",
     "coord_worktree_path_for_dir",
-    "is_mission_branch",
     "lane_branch_ref_glob",
     "mission_branch_for_dir",
     "mission_branch_ref_glob",
@@ -810,7 +809,7 @@ def mission_branch_ref_glob() -> str:
     return f"refs/heads/{_MISSION_PREFIX}*"
 
 
-def is_mission_branch(branch_name: str) -> bool:
+def _is_mission_branch(branch_name: str) -> bool:
     """Whether *branch_name* is in the ``kitty/mission-*`` namespace (a Mission, coordination or lane branch)."""
     return branch_name.startswith(_MISSION_PREFIX)
 
@@ -820,7 +819,7 @@ def mission_dir_of_branch(branch_name: str) -> str | None:
 
     The inverse of :func:`mission_branch_for_dir`.
     """
-    if not is_mission_branch(branch_name) or is_lane_branch(branch_name):
+    if not _is_mission_branch(branch_name) or is_lane_branch(branch_name):
         return None
     return branch_name[len(_MISSION_PREFIX) :] or None
 
