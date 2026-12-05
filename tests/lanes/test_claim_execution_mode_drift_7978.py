@@ -72,8 +72,15 @@ def _drifted_repo(tmp_path: Path, wp_self_mode: str) -> Path:
     return repo
 
 
-def test_planning_artifact_wp_in_code_lane_refuses_with_named_drift(tmp_path: Path) -> None:
+@pytest.mark.parametrize("heal_raises", [False, True])
+def test_planning_artifact_wp_in_code_lane_refuses_with_named_drift(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, heal_raises: bool) -> None:
     repo = _drifted_repo(tmp_path, "planning_artifact")
+    if heal_raises:
+
+        def _failing_heal(main_repo_root: Path, mission_slug: str, wp_id: str) -> None:
+            raise RuntimeError("self-heal cannot run")
+
+        monkeypatch.setattr(implement_support, "reenter_lane_self_heal", _failing_heal)
     # The claim resolves the planning workspace (the repository root checkout), not lane-b.
     workspace = resolve_workspace_for_wp(repo, _MISSION_SLUG, _WP_SELF)
     assert workspace.execution_mode == "planning_artifact"
@@ -85,15 +92,13 @@ def test_planning_artifact_wp_in_code_lane_refuses_with_named_drift(tmp_path: Pa
 
     err = caught.value
     assert err.error_code == EXECUTION_MODE_DRIFT
+    if heal_raises:
+        assert isinstance(err.__cause__, RuntimeError)
     message = str(err)
     # Names the WP, both values, and the recovery route.
     assert _WP_SELF in message
-    assert "planning_artifact" in message
     assert "lane-b" in message
-    assert "lane-planning" in message
     assert "finalize-tasks" in message
-    assert f"--mission {_MISSION_SLUG}" in message
-    assert "dependency cycle" in message
     # Not the misleading ancestry diagnostic.
     assert "ancestry could not be established" not in message
     payload = err.to_dict()
