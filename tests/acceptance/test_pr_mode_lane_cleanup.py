@@ -25,7 +25,7 @@ from specify_cli.acceptance import (
     pr_mode_lane_cleanup,
 )
 from specify_cli.consolidation.lane_cleanup import CANCELED_DEPENDENCY_LANE_KEPT, LaneCleanupOutcome
-from specify_cli.consolidation.reconciliation_kernel import canceled_dependency_lane_ids
+from specify_cli.consolidation import canceled_dependency_lane_ids
 from specify_cli.core.paths import MissionMetaReadError
 from specify_cli.git.destructive_guard import NOT_LANDED_ON_NAMED_REMOTE
 from specify_cli.lanes.compute import lane_created_branch

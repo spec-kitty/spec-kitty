@@ -2250,7 +2250,7 @@ def pr_mode_lane_cleanup(
     when it is missing. ``consolidate``'s own cleanup handles it after the verified landing.
     """
     from specify_cli.consolidation import lane_cleanup
-    from specify_cli.consolidation.reconciliation_kernel import canceled_dependency_lane_ids
+    from specify_cli.consolidation import canceled_dependency_lane_ids
     from specify_cli.coordination.coherence import CheckoutRole, residue_context_or_strictest
     from specify_cli.core.paths import resolve_merge_retention
     from specify_cli.lanes.persistence import read_lanes_json
