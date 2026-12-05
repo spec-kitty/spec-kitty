@@ -1081,6 +1081,10 @@ def resolve_claim_ancestry_gate(
     try:
         reenter_lane_self_heal(main_repo_root, mission_slug, wp_id)
     except Exception as exc:
+        # #7978: a heal that cannot run for a drifted WP is the drift, not an ancestry failure.
+        drift = _execution_mode_drift(main_repo_root, mission_slug, wp_id, result.missing_refs)
+        if drift is not None:
+            raise drift from exc
         raise AncestryNotEstablishedError(wp_id, exc) from exc
     result = check_claim_ancestry(main_repo_root, mission_slug, mission_dir, wp_id, workspace_path)
     if not result.ok:
@@ -1143,8 +1147,8 @@ def _execution_mode_drift(main_repo_root: Path, mission_slug: str, wp_id: str, m
 
     Only this direction is drift: a ``code_change`` WP on the planning lane is a
     supported assignment (every ``single_branch`` WP, for one). A WP whose
-    metadata cannot be read is not judged here; workspace resolution already
-    reads the same metadata before the claim reaches this gate.
+    metadata cannot be read is not judged here (any read failure yields ``None``
+    so the original not-ok result stands).
     """
     from specify_cli.lanes.compute import is_planning_lane
     from specify_cli.ownership.models import WorkProductKind
