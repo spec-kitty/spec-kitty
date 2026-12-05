@@ -292,7 +292,7 @@ def _mt_hop_policy_metadata(st: _MoveTaskState, target: str) -> dict[str, Any] |
     FR-004: the claim triple (``shell_pid``/``shell_pid_created_at``/``agent``)
     rides the real ``planned -> claimed`` transition's ``policy_metadata`` — the
     reducer's claim fold extracts those exact keys into the snapshot runtime
-    slots (``build_claim_policy_metadata`` is the WP01 shape authority). The
+    slots (``claim_policy_metadata`` builds it, over the ``build_claim_policy_metadata`` shape authority). The
     pre-review-gate metadata rides the ``* -> for_review`` hop. FR-006: the
     APPROVED/DONE hop carries the gate-side decision-evidence sidecar
     (``_mt_approval_policy_metadata``, IC-04). #7582: the PLANNED hop of a move to
@@ -300,11 +300,10 @@ def _mt_hop_policy_metadata(st: _MoveTaskState, target: str) -> dict[str, Any] |
     ``_mt_prepare_rollback_reset``). ``None`` otherwise.
     """
     if target == Lane.CLAIMED and st.shell_pid:
-        from specify_cli.status import build_claim_policy_metadata
+        from specify_cli.status import claim_policy_metadata
 
-        pid = int(st.shell_pid)
-        baseline = _mt_shell_pid_baseline(pid)
-        claim_metadata: dict[str, Any] = build_claim_policy_metadata(pid, baseline or "", st.agent or st.actor or "unknown")
+        # The one claim-sidecar shape: an uncapturable baseline OMITS ``shell_pid_created_at`` (C-007).
+        claim_metadata: dict[str, Any] = claim_policy_metadata(int(st.shell_pid), st.agent or st.actor or "unknown")
         return claim_metadata
     if target == Lane.FOR_REVIEW and st.pre_review_gate_metadata is not None:
         return {"pre_review_gate": st.pre_review_gate_metadata}
