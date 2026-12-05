@@ -2246,8 +2246,10 @@ def pr_mode_lane_cleanup(
 
     #7931: a lane whose work packages are all in *canceled_wp_ids* and that a live lane depends on
     is kept, branch, worktree and lane-tip ref alike (``CANCELED_DEPENDENCY_LANE_KEPT``):
-    ``consolidate`` still reads it to subtract its commits from the dependent lane, and refuses
-    when it is missing. ``consolidate``'s own cleanup handles it after the verified landing.
+    ``consolidate`` reads it to subtract its commits from the dependent lane, and refuses when it
+    is missing. This holds for the work package statuses as they stand when accept runs.
+    ``consolidate`` judges the lane again under the same guard after the landing: a canceled lane
+    that holds commits stays kept.
     """
     from specify_cli.consolidation import lane_cleanup
     from specify_cli.consolidation import canceled_dependency_lane_ids
