@@ -54,7 +54,7 @@ import logging
 import os
 import re
 from collections.abc import Callable, Iterator
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import cast
 
@@ -1029,6 +1029,7 @@ def resolve_mission(
     repo_root: Path,
     *,
     resolver: MissionResolver | None = None,
+    discover_root_less: bool = True,
 ) -> ResolvedMission:
     """Resolve a user-supplied handle to a canonical mission.
 
@@ -1045,6 +1046,10 @@ def resolve_mission(
             ``resolver`` is supplied (the resolver owns its own scope).
         resolver: Optional :class:`~mission_runtime.MissionResolver` to
             delegate to. Defaults to a fresh ``FsMissionResolver(repo_root)``.
+        discover_root_less: On a miss, look for a covered explicit Mission with
+            no root copy (#7980; one ``git for-each-ref``). ``False`` raises the
+            plain miss instead, for a caller that can never be asked about such
+            a Mission (the owned-checkout probe).
 
     Returns:
         The uniquely resolved :class:`ResolvedMission`.
@@ -1059,7 +1064,50 @@ def resolve_mission(
     # Every MissionResolver implementation in this codebase is defined in this
     # module and is known, by this module's own construction, to return
     # ResolvedMission.
-    return cast(ResolvedMission, active_resolver.resolve(handle))
+    if resolver is not None:
+        return cast(ResolvedMission, active_resolver.resolve(handle))
+    try:
+        resolved = cast(ResolvedMission, active_resolver.resolve(handle))
+    except AmbiguousHandleError:
+        raise
+    except MissionNotFoundError:
+        if not discover_root_less:
+            raise
+        return _resolve_root_less_explicit(handle, repo_root)
+    return _with_explicit_holder(resolved, repo_root)
+
+
+def _with_explicit_holder(resolved: ResolvedMission, repo_root: Path) -> ResolvedMission:
+    """*resolved*, its ``feature_dir`` moved to the holder for a covered explicit Mission held elsewhere (#7980, A6).
+
+    Only the matched row is probed, never the index build (NFR-001: a lookup of an uncovered
+    Mission costs no git call).
+    """
+    from specify_cli.missions.planning_branch_holder import held_dir_for_root_copy
+
+    held = held_dir_for_root_copy(repo_root, resolved.feature_dir)
+    return resolved if held is None else replace(resolved, feature_dir=held)
+
+
+def _resolve_root_less_explicit(handle: str, repo_root: Path) -> ResolvedMission:
+    """The lookup miss path for a covered explicit Mission with no root copy (#7980, C1).
+
+    Its holder's row when another checkout holds its planning branch; otherwise
+    :class:`~specify_cli.missions.planning_branch_holder.PlanningBranchNotCheckedOutError`, a
+    :class:`MissionNotFoundError` carrying ``PLANNING_CHECKOUT_MISSING``. Any other miss raises
+    the plain :class:`MissionNotFoundError`, as before.
+    """
+    from specify_cli.missions.planning_branch_holder import HolderKind, PlanningBranchNotCheckedOutError, root_less_match
+
+    match = root_less_match(repo_root, handle)
+    if match is None:
+        raise MissionNotFoundError(handle)
+    dir_name, verdict = match
+    if verdict.kind is HolderKind.HELD and verdict.held_dir is not None:
+        row = _index_entry(verdict.held_dir)
+        if row is not None:
+            return row
+    raise PlanningBranchNotCheckedOutError(handle, dir_name, verdict)
 
 
 # ---------------------------------------------------------------------------

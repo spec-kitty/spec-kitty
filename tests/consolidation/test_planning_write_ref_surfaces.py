@@ -205,8 +205,10 @@ def test_without_the_patch_every_surface_reports_the_target(tmp_path: Path, monk
     assert reported == {
         "planning_lane_target.branch": _TARGET,
         "planning_lane_target.checkout": repo.resolve(),
-        # The repository root arm of a lanes Mission records no branch name (its pre-#7860 value).
-        "workspace.branch_name": None,
+        # A covered explicit lanes_with_coord Mission's planning lane follows the holder of its
+        # planning branch (ADR 2026-11-06-3 Amendment 2026-12-03, operator ruling 2026-12-04):
+        # the root holds the target here, so the held arm records the branch it holds.
+        "workspace.branch_name": _TARGET,
         "workspace.worktree_path": repo.resolve(),
         "claim_base": _git(repo, "rev-parse", "HEAD"),
         "for_review_gate.lane_branch": _TARGET,

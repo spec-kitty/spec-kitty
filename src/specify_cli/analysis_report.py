@@ -572,9 +572,24 @@ def report_semantics(content: str) -> tuple[dict[str, Any], str] | None:
     return ({key: value for key, value in metadata.items() if key not in {"generated_at", "report_transaction"}}, body)
 
 
+def _checkout_root_of(feature_dir: Path, repo_root: Path) -> Path:
+    """*repo_root*, or the checkout holding *feature_dir* when it lies outside it (#7980).
+
+    An explicit ``lanes_with_coord`` Mission's PRIMARY partition can be in a checkout of its
+    planning branch outside the repository root checkout (ADR 2026-11-06-3 Amendment
+    2026-12-03). Its inputs are hashed relative to that checkout, where they have the same
+    ``kitty-specs/<mission>/...`` keys the report recorded.
+    """
+    resolved = feature_dir.resolve()
+    if resolved.is_relative_to(repo_root.resolve()):
+        return repo_root
+    return resolved.parent.parent
+
+
 def check_analysis_report_current(feature_dir: Path, repo_root: Path, *, charter_root: Path | None = None) -> AnalysisFreshness:
     """Return whether `analysis-report.md` exists and matches current inputs."""
 
+    repo_root = _checkout_root_of(feature_dir, repo_root)
     path = feature_dir / ANALYSIS_REPORT_FILENAME
     if not path.exists():
         return AnalysisFreshness(

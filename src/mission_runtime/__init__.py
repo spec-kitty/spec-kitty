@@ -90,6 +90,9 @@ from mission_runtime.resolution import (
     declared_read_surface,
     default_mission_primary_ref,
     default_mission_rule_applies,
+    explicit_planning_rule_applies,
+    planning_branch_of,
+    planning_checkout_missing_message,
     mission_context_for,
     placement_seam,
     planning_write_ref,
@@ -196,6 +199,7 @@ __all__ = [
     # #7860 (C-004): the one FR-061 predicate, shared by every reader of the default-Mission rule.
     "default_mission_rule_applies",
     "enforce_checkout_identity",
+    "explicit_planning_rule_applies",
     "handle_names_mission",
     "is_primary_artifact_kind",
     # owned-ssot-3862 item A: the SINGLE enum-based single_branch predicate the
@@ -210,6 +214,8 @@ __all__ = [
     "mission_file_basenames_for_kind",
     "mission_has_landed",
     "placement_seam",
+    "planning_branch_of",
+    "planning_checkout_missing_message",
     # #7860: one write-branch rule for the planning lane (workspace, claim base, evidence window).
     "planning_write_ref",
     # settled-placement-surface (#7595): the PRIMARY-metadata reader the core

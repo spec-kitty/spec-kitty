@@ -351,8 +351,10 @@ def _resolve_mission_dir_best_effort(root: Path, handle: str | None) -> Path | N
 
     if not handle or not handle.strip():
         return None
+    # An owned Mission is never a covered explicit lanes_with_coord Mission, so the
+    # root-less discovery (#7980) is skipped: it would cost this probe a git call.
     try:
-        resolved_dir: Path = resolve_mission(handle, root).feature_dir.resolve()
+        resolved_dir: Path = resolve_mission(handle, root, discover_root_less=False).feature_dir.resolve()
     except (MissionNotFoundError, AmbiguousHandleError):
         return None
     return resolved_dir

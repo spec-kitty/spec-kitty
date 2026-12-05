@@ -1099,6 +1099,39 @@ def default_mission_rule_applies(topology_source: object, mission_branch: object
     return topology_source == "default" and not landed and isinstance(mission_branch, str) and bool(mission_branch)
 
 
+def explicit_planning_rule_applies(topology_source: object, topology: object, target_branch: object, landed: bool) -> bool:
+    """Whether the explicit-Mission rule puts the PRIMARY partition on ``target_branch`` -- pure.
+
+    ADR 2026-11-06-3 Amendment 2026-12-03 (#7980): true for an explicit (``topology_source:
+    explicit``) ``lanes_with_coord`` Mission that has not landed and records a target branch.
+    Its planning branch is ``target_branch``, whatever branch the repository root checkout
+    holds. Legacy Missions (no ``topology_source``) and landed ones are not covered.
+    """
+    return (
+        topology_source == "explicit"
+        and topology == MissionTopology.LANES_WITH_COORD.value
+        and not landed
+        and isinstance(target_branch, str)
+        and bool(target_branch.strip())
+    )
+
+
+def planning_branch_of(meta: Mapping[str, object], *, landed: bool) -> str | None:
+    """The branch carrying a Mission's PRIMARY partition when a rule places it off the root, else ``None`` -- pure.
+
+    The one answer for both rules: a default Mission's ``mission_branch`` until it lands
+    (FR-061, :func:`default_mission_rule_applies`), an explicit ``lanes_with_coord`` Mission's
+    ``target_branch`` until it lands (:func:`explicit_planning_rule_applies`).
+    """
+    mission_branch = meta.get("mission_branch")
+    if default_mission_rule_applies(meta.get("topology_source"), mission_branch, landed):
+        return str(mission_branch)
+    target = meta.get("target_branch")
+    if explicit_planning_rule_applies(meta.get("topology_source"), meta.get("topology"), target, landed):
+        return str(target).strip()
+    return None
+
+
 def default_mission_primary_ref(topology_source: object, mission_branch: object, landed: bool, fallback_ref: str) -> str:
     """The PRIMARY write ref of a ``topology_source: default`` Mission (FR-061) -- pure.
 
@@ -1121,6 +1154,15 @@ def _default_mission_facts_strict(primary_root: Path, mission_slug: str, *, reso
     cannot be read. The one parser behind both :func:`_default_mission_facts` (placement,
     non-raising) and :func:`planning_write_ref` (raising, #7860).
     """
+    read = _primary_meta_strict(primary_root, mission_slug, resolver=resolver)
+    if read is None:
+        return None
+    meta, landed = read
+    return meta.get("topology_source"), meta.get("mission_branch"), landed
+
+
+def _primary_meta_strict(primary_root: Path, mission_slug: str, *, resolver: MissionResolver | None = None) -> tuple[Mapping[str, Any], bool] | None:
+    """``(meta, landed)`` from the PRIMARY ``meta.json``, or ``None`` when it is absent (raising, as above)."""
     from specify_cli.core.paths import load_meta_fail_closed
 
     from .landing import mission_has_landed
@@ -1129,7 +1171,7 @@ def _default_mission_facts_strict(primary_root: Path, mission_slug: str, *, reso
     meta = load_meta_fail_closed(primary_dir)
     if not meta:
         return None
-    return meta.get("topology_source"), meta.get("mission_branch"), mission_has_landed(primary_dir)
+    return meta, mission_has_landed(primary_dir)
 
 
 def _default_mission_facts(primary_root: Path, mission_slug: str, *, resolver: MissionResolver | None = None) -> tuple[object, object, bool]:
@@ -1155,6 +1197,37 @@ class PlanningWriteRefUnavailable(RuntimeError):
         super().__init__(f"cannot decide the planning lane's write branch of Mission {mission_slug!r}: {reason}")
 
 
+def planning_checkout_missing_message(
+    mission_slug: str,
+    branch: str,
+    *,
+    explicit_target: bool,
+    remote: str | None = None,
+    stale_copy: Path | None = None,
+    reason: str | None = None,
+) -> str:
+    """The one wording of an explicit Mission's ``PLANNING_CHECKOUT_MISSING`` refusal (#7980).
+
+    Shared by :class:`PlanningCheckoutMissing` (``explicit_target=True``) and the lookup and
+    PRIMARY-read refusals in ``specify_cli.missions.planning_branch_holder``. The remedy is
+    ordered: move a stale untracked copy out of the repository root checkout (``git switch``
+    would refuse to overwrite it), create the local branch from a remote-only copy, then
+    switch to it. A default Mission's wording stays in :class:`PlanningCheckoutMissing`.
+    """
+    del explicit_target  # one wording today; the keyword keeps call sites self-describing
+    where = reason or (f"exists only as {remote}/{branch}" if remote else "is not checked out anywhere")
+    steps: list[str] = []
+    if stale_copy is not None:
+        steps.append(f"move the stale, untracked copy {stale_copy} out of the repository root checkout")
+    if remote:
+        steps.append(f"create the branch with `git branch {branch} {remote}/{branch}`")
+    steps.append(f"run `git switch {branch}` in the repository root checkout (or check it out in another worktree)")
+    return (
+        f"{PLANNING_CHECKOUT_MISSING}: the planning branch {branch} (the target branch) of Mission {mission_slug!r}: {where}; "
+        f"its spec, plan and work packages live there. To read them, {', then '.join(steps)}, then retry."
+    )
+
+
 class PlanningCheckoutMissing(RuntimeError):
     """No checkout holds the Mission branch a default Mission's planning lane writes to (#7860).
 
@@ -1169,13 +1242,17 @@ class PlanningCheckoutMissing(RuntimeError):
 
     error_code = PLANNING_CHECKOUT_MISSING
 
-    def __init__(self, mission_slug: str, mission_branch: str, *, remote: str | None = None, coordinated: bool = True) -> None:
+    def __init__(self, mission_slug: str, mission_branch: str, *, remote: str | None = None, coordinated: bool = True, explicit_target: bool = False) -> None:
         from mission_runtime.coord_remedy import coordination_doctor_command
 
         self.mission_slug = mission_slug
         self.mission_branch = mission_branch
         self.remote = remote
         self.coordinated = coordinated
+        self.explicit_target = explicit_target
+        if explicit_target:
+            super().__init__(planning_checkout_missing_message(mission_slug, mission_branch, explicit_target=True, remote=remote))
+            return
         where = f"exists only as {remote}/{mission_branch}" if remote else "is not checked out anywhere"
         first = f"create it with `git branch {mission_branch} {remote}/{mission_branch}`, then " if remote else ""
         if coordinated:
@@ -1203,6 +1280,7 @@ class PlanningWriteRef:
     branch: str
     on_mission_branch: bool
     landed: bool
+    follows_holder: bool = False
 
 
 #: The Mission branch namespace (``kitty/mission-<slug>[-<mid8>]``); lane branches share it.
@@ -1322,18 +1400,26 @@ def planning_write_ref(repo_root: Path, mission_slug: str, target_branch: str, *
 
     main_root = get_main_repo_root(repo_root)
     try:
-        facts = _default_mission_facts_strict(main_root, mission_slug, resolver=resolver)
+        read = _primary_meta_strict(main_root, mission_slug, resolver=resolver)
     except MissionMetaReadError as exc:
+        if getattr(exc, "error_code", None) == PLANNING_CHECKOUT_MISSING:
+            # The explicit-Mission PRIMARY-read refusal (#7980): one typed refusal on the
+            # planning-lane path, matched by code so no import is added here.
+            verdict = getattr(exc, "verdict", None)
+            branch = getattr(verdict, "branch", None) or target_branch
+            raise PlanningCheckoutMissing(mission_slug, branch, remote=getattr(verdict, "remote", None), explicit_target=True) from exc
         raise PlanningWriteRefUnavailable(mission_slug, f"meta.json is unreadable ({exc})") from exc
     fallback = resolve_single_branch_write_ref(repo_root, mission_slug, target_branch, resolver=resolver)
-    if facts is None:
+    if read is None:
         claimed = _branch_claiming_mission(main_root, mission_slug)
         if claimed is not None:
             raise PlanningCheckoutMissing(mission_slug, claimed.branch, remote=claimed.remote, coordinated=claimed.coordinated)
         return PlanningWriteRef(branch=fallback, on_mission_branch=False, landed=False)
-    topology_source, mission_branch, landed = facts
-    applies = default_mission_rule_applies(topology_source, mission_branch, landed)
-    return PlanningWriteRef(branch=str(mission_branch) if applies else fallback, on_mission_branch=applies, landed=landed)
+    meta, landed = read
+    mission_branch = meta.get("mission_branch")
+    applies = default_mission_rule_applies(meta.get("topology_source"), mission_branch, landed)
+    follows = explicit_planning_rule_applies(meta.get("topology_source"), meta.get("topology"), meta.get("target_branch"), landed)
+    return PlanningWriteRef(branch=str(mission_branch) if applies else fallback, on_mission_branch=applies, landed=landed, follows_holder=follows)
 
 
 def resolve_single_branch_write_ref(

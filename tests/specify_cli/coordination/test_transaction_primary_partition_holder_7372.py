@@ -37,12 +37,27 @@ def test_default_mission_commits_in_the_holder_of_its_topic_branch(tmp_path: Pat
     assert transaction._primary_partition_holder(mission.root, mission.slug, mission.topic).resolve() == holder.resolve()
 
 
-def test_mission_that_is_not_default_keeps_the_root_even_when_another_checkout_holds_the_ref(tmp_path: Path) -> None:
-    """The reviewer's M2 scenario: an operator's own worktree holds the destination branch."""
+def test_explicit_lanes_with_coord_mission_commits_in_the_checkout_holding_its_planning_branch(tmp_path: Path) -> None:
+    """Re-pinned by ADR 2026-11-06-3 Amendment 2026-12-03 (#7980, operator ruling 2026-12-03).
+
+    The reviewer's M2 scenario used to pin the opposite: an explicit Mission kept the repository
+    root checkout even when another checkout held its target. The accepted amendment places an
+    explicit ``lanes_with_coord`` Mission's PRIMARY partition (reads and writes) in the non-lane
+    checkout holding its planning branch, ``target_branch``, once that checkout's own copy of the
+    Mission confirms it -- so the planning commit stages there, never in a root on another branch.
+    """
     mission = make_default_mission(tmp_path, THREE_LANES, standing_on="work", explicit="lanes_with_coord")
     target = git(mission.root, "branch", "--show-current")
     git(mission.root, "checkout", "-q", "--detach")
-    git(mission.root, "worktree", "add", "-q", str(tmp_path / "operator"), target)
+    operator = tmp_path / "operator"
+    git(mission.root, "worktree", "add", "-q", str(operator), target)
+    assert transaction._primary_partition_holder(mission.root, mission.slug, target).resolve() == operator.resolve()
+
+
+def test_explicit_mission_keeps_the_root_when_the_root_holds_its_planning_branch(tmp_path: Path) -> None:
+    """The common case is unchanged: the root on the target is the PRIMARY holder."""
+    mission = make_default_mission(tmp_path, THREE_LANES, standing_on="work", explicit="lanes_with_coord")
+    target = git(mission.root, "branch", "--show-current")
     assert transaction._primary_partition_holder(mission.root, mission.slug, target) == mission.root
 
 

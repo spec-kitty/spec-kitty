@@ -262,10 +262,13 @@ def test_merge_command_auto_retry_logic(
     # Verify deterministic worktree resolution happened
     mock_find_feature_worktree.assert_called_once_with(repo_root, "002-feature")
 
-    # Verify command was re-run in worktree
+    # Verify command was re-run in worktree. Match the re-run command itself (its argv[0]), not
+    # any call whose argv merely contains "spec-kitty" -- pytest's temp root is named
+    # ``spec-kitty-pytest-tmp``, so a git call on the repository (e.g. the #7980 lookup-miss
+    # probe of ``kitty/mission-*`` branches) would otherwise be taken for it.
     for call in mock_subprocess.call_args_list:
         call_args = call[0][0] if call[0] else []
-        if "spec-kitty" in str(call_args):
+        if isinstance(call_args, list) and call_args and call_args[0] == "spec-kitty":
             call_kwargs = call[1]
             assert call_kwargs.get("cwd") == latest_worktree
             break
