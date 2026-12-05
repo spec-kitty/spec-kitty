@@ -21,7 +21,7 @@ Every explicit lookup goes through three public entry points, all built on one v
 (:func:`explicit_planning_verdict`): :func:`explicit_primary_dir` (raising on ``UNHELD``),
 :func:`held_dir` (non-raising on ``UNHELD``, for readers that keep the composed path) and
 :func:`root_less_match` (a Mission with no root copy, found by its handle);
-:func:`planning_checkout_root` answers which checkout a held directory is relative to. A read failure
+:func:`explicit_planning_checkout_root` answers which checkout a held directory is relative to. A read failure
 (an unreadable ``meta.json`` or creation event, a failed git call) raises
 :class:`MissionMetaReadError` from all three; none of them answers a miss for it.
 
@@ -49,7 +49,7 @@ __all__ = [
     "PlanningMetaNotCheckedOutError",
     "explicit_primary_dir",
     "held_dir",
-    "planning_checkout_root",
+    "explicit_planning_checkout_root",
     "root_less_match",
 ]
 
@@ -434,7 +434,7 @@ def held_dir(repo_root: Path, composed: Path, *, root_copy_only: bool = False) -
     return verdict.held_dir if verdict.kind is HolderKind.HELD else None
 
 
-def planning_checkout_root(repo_root: Path, feature_dir: Path) -> Path:
+def explicit_planning_checkout_root(repo_root: Path, feature_dir: Path) -> Path:
     """The checkout root *feature_dir* is relative to: *repo_root*, or the checkout holding it (#7980).
 
     A covered explicit Mission's PRIMARY directory can be in another checkout of its planning

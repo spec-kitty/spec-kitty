@@ -576,9 +576,9 @@ def check_analysis_report_current(feature_dir: Path, repo_root: Path, *, charter
     """Return whether `analysis-report.md` exists and matches current inputs."""
 
     # An explicit Mission held in another checkout is hashed relative to that checkout (#7980).
-    from specify_cli.missions.planning_branch_holder import planning_checkout_root
+    from specify_cli.missions.planning_branch_holder import explicit_planning_checkout_root
 
-    repo_root = planning_checkout_root(repo_root, feature_dir)
+    repo_root = explicit_planning_checkout_root(repo_root, feature_dir)
     path = feature_dir / ANALYSIS_REPORT_FILENAME
     if not path.exists():
         return AnalysisFreshness(

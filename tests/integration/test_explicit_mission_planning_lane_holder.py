@@ -206,10 +206,10 @@ def test_planning_work_package_is_implemented_in_the_holder(tmp_path: Path, run_
     # Inputs recorded or compared for a held Mission are relative to the checkout that holds it (#7980).
     from specify_cli.acceptance import _encoding_backup_scope_prefix
     from specify_cli.analysis_report import check_analysis_report_current
-    from specify_cli.missions.planning_branch_holder import planning_checkout_root
+    from specify_cli.missions.planning_branch_holder import explicit_planning_checkout_root
 
     held = holder / "kitty-specs" / slug
-    assert planning_checkout_root(repo, held) == holder
+    assert explicit_planning_checkout_root(repo, held) == holder
     assert check_analysis_report_current(held, repo).ok is True
     assert _encoding_backup_scope_prefix(repo, slug) == f"kitty-specs/{slug}/"
 
