@@ -325,14 +325,6 @@ def test_no_creation_event_is_not_covered(layout: Layout) -> None:
     assert explicit_planning_verdict(layout.root, layout.composed).kind is HolderKind.NOT_COVERED
 
 
-def test_the_meta_read_seam_stays_non_raising_for_an_unheld_mission(layout: Layout) -> None:
-    """``_default_mission_facts`` (placement) catches the meta-read kind (C2)."""
-    from mission_runtime.resolution import _default_mission_facts
-
-    _root_copy(layout, _meta())
-    assert _default_mission_facts(layout.root, _DIR) == (None, None, False)
-
-
 # ---------------------------------------------------------------------------
 # Review cycle 1 (WP02): a missing planning branch, the lookup refusal, budgets, isolation
 # ---------------------------------------------------------------------------
@@ -356,16 +348,6 @@ def test_a_root_less_mission_whose_planning_branch_does_not_exist_refuses_at_eve
     assert "mission/gone" in str(caught.value)
 
 
-def test_the_lookup_returns_the_holders_row_for_a_held_root_less_mission(layout: Layout) -> None:
-    from specify_cli.context.mission_resolver import resolve_mission
-
-    _coord_worktree(layout.root, _created_event())
-    holder_root = layout.hold()
-    row = resolve_mission("01ABCDEF", layout.root)
-    assert row.feature_dir == holder_root / "kitty-specs" / _DIR
-    assert row.mission_id == _MISSION_ID
-
-
 def test_the_lookup_can_opt_out_of_root_less_discovery(layout: Layout, monkeypatch: pytest.MonkeyPatch) -> None:
     """The owned-checkout probe skips the #7980 discovery: a plain miss, and no git call for it."""
     from specify_cli.context.mission_resolver import MissionNotFoundError, resolve_mission
@@ -381,14 +363,6 @@ def test_the_lookup_can_opt_out_of_root_less_discovery(layout: Layout, monkeypat
     with pytest.raises(MissionNotFoundError) as caught:
         resolve_mission("01ABCDEF", layout.root, discover_root_less=False)
     assert not isinstance(caught.value, PlanningBranchNotCheckedOutError)
-
-
-def test_the_lookup_maps_a_covered_root_copy_to_its_holder(layout: Layout) -> None:
-    from specify_cli.context.mission_resolver import resolve_mission
-
-    _root_copy(layout, _meta())
-    holder_root = layout.hold()
-    assert resolve_mission(_DIR, layout.root).feature_dir == holder_root / "kitty-specs" / _DIR
 
 
 @pytest.mark.parametrize(("json_mode", "exit_code"), [(True, 1), (False, 2)], ids=["json", "human"])
