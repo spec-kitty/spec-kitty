@@ -350,6 +350,16 @@ def generic_implementation_claimants(events: Sequence[StatusEvent]) -> dict[str,
 _IMPLEMENTING_TARGETS: tuple[Lane, ...] = (Lane.CLAIMED, Lane.IN_PROGRESS)
 
 
+def _parse_lane(lane: str | Lane) -> Lane | None:
+    """*lane* as a :class:`Lane` (aliases resolved), or ``None`` for a lane the state machine does not know."""
+    from specify_cli.status.transitions import resolve_lane_alias
+
+    try:
+        return Lane(resolve_lane_alias(str(lane)))
+    except ValueError:
+        return None
+
+
 def implementer_claim_target(lane: str | Lane) -> Lane | None:
     """The implementing lane a work package in *lane* can move into as an implementing claim, or ``None`` (#5781).
 
@@ -361,15 +371,11 @@ def implementer_claim_target(lane: str | Lane) -> Lane | None:
     lanes, and the terminal ``done`` / ``canceled``. The accept gate names a repair only when
     this returns a lane.
     """
-    from specify_cli.status.transitions import resolve_lane_alias
     from specify_cli.status.wp_state import wp_state_for
 
-    try:
-        source = Lane(resolve_lane_alias(str(lane)))
-    except ValueError:
-        return None  # a lane the state machine does not know offers no repair
-    if source.value in _REVIEWER_SOURCE_LANES:
-        return None
+    source = _parse_lane(lane)
+    if source is None or source.value in _REVIEWER_SOURCE_LANES:
+        return None  # an unknown lane offers no repair; a review lane's exit is a verdict
     allowed = wp_state_for(source).allowed_targets()
     return next((target for target in _IMPLEMENTING_TARGETS if target in allowed), None)
 
@@ -384,14 +390,10 @@ def implementer_release_target(lane: str | Lane) -> Lane | None:
     review lane's exit to ``planned`` is a rework verdict, and a terminal lane has no exit, so
     both yield ``None``.
     """
-    from specify_cli.status.transitions import resolve_lane_alias
     from specify_cli.status.wp_state import wp_state_for
 
-    if implementer_claim_target(lane) is not None:
-        return None
-    try:
-        source = Lane(resolve_lane_alias(str(lane)))
-    except ValueError:
+    source = _parse_lane(lane)
+    if source is None or implementer_claim_target(source) is not None:
         return None
     if source.value not in _IMPLEMENTING_LANES:
         return None  # a review lane's exit is a verdict; genesis is left by finalize, not a hand-back
