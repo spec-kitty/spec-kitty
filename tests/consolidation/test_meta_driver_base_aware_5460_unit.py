@@ -225,6 +225,8 @@ def test_mission_to_target_merge_sets_the_two_way_opt_out_and_lane_to_mission_do
     def fake_run(cmd: list[str], **kwargs: Any) -> subprocess.CompletedProcess[str]:
         if cmd[:2] == ["git", "merge"] and cmd[2] not in ("--abort",):
             seen.append(dict(kwargs["env"]))
+        if cmd[:2] == ["git", "rev-parse"] and "--verify" in cmd:
+            return subprocess.CompletedProcess(cmd, 1, "", "")  # no such branch: the holder probe finds no creation event
         return subprocess.CompletedProcess(cmd, 0, "", "")
 
     monkeypatch.setattr(lanes_consolidation.subprocess, "run", fake_run)
