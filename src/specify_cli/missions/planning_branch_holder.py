@@ -1,0 +1,452 @@
+"""Where an explicit ``lanes_with_coord`` Mission's PRIMARY partition lives (#7980).
+
+ADR 2026-11-06-3 Amendment 2026-12-03 (accepted 2026-12-04): for an explicit
+``lanes_with_coord`` Mission that has not landed, the PRIMARY partition resolves to the
+Mission directory in the non-lane checkout holding its planning branch (``target_branch``),
+exactly as FR-061 places a default Mission's on its Mission branch. When no checkout holds
+that branch, a lookup or PRIMARY read refuses with ``PLANNING_CHECKOUT_MISSING``.
+
+Which Missions are covered is decided in one place, :func:`mission_runtime.planning_branch_of`;
+this module only finds the branch and its holder, and builds the two refusal kinds:
+
+* :class:`PlanningBranchNotCheckedOutError`, a :class:`MissionNotFoundError`, raised by the
+  Mission lookup (``resolve_mission``) on a miss;
+* :class:`PlanningMetaNotCheckedOutError`, a :class:`MissionMetaReadError`, raised by a
+  PRIMARY read, the fail-closed kind the seam's consumers already handle.
+
+Both carry ``error_code = PLANNING_CHECKOUT_MISSING`` and the one wording,
+:func:`mission_runtime.planning_checkout_missing_message`.
+
+Cost (NFR-001): a Mission the rule does not cover is decided from the ``meta.json`` already
+on disk with no git call; a covered one costs one worktree listing; an unheld one adds the
+remote-tracking probe and, when the root has no copy, the committed-copy confirmation.
+"""
+
+from __future__ import annotations
+
+import json
+import subprocess
+from collections.abc import Mapping
+from dataclasses import dataclass
+from enum import Enum
+from pathlib import Path
+
+from specify_cli.context.mission_resolver import MissionNotFoundError
+from specify_cli.core.paths import MissionMetaReadError
+
+__all__ = [
+    "HolderKind",
+    "PlanningBranchNotCheckedOutError",
+    "PlanningMetaNotCheckedOutError",
+    "explicit_primary_dir",
+    "held_dir",
+    "held_dir_for_root_copy",
+    "root_less_match",
+]
+
+_KITTY_SPECS = "kitty-specs"
+_EVENTS_FILENAME = "status.events.jsonl"
+_MISSION_CREATED = "MissionCreated"
+_REMOTES_PREFIX = "refs/remotes/"  # the committed-copy confirmation of a remote-only branch
+_HEADS_PREFIX = "refs/heads/"
+
+
+class HolderKind(Enum):
+    """The verdict of :func:`explicit_planning_verdict`."""
+
+    NOT_COVERED = "not_covered"  # not an explicit lanes_with_coord Mission that has not landed
+    ROOT = "root"  # the repository root checkout holds the planning branch: the composed dir is right
+    HELD = "held"  # another non-lane checkout holds it: read and write there
+    UNHELD = "unheld"  # no checkout holds it (or its copy does not confirm the Mission): refuse
+
+
+@dataclass(frozen=True)
+class PlanningHolderVerdict:
+    """Where a Mission's PRIMARY partition is, for the explicit planning-branch rule."""
+
+    kind: HolderKind
+    branch: str | None = None
+    held_dir: Path | None = None
+    remote: str | None = None
+    stale_copy: Path | None = None
+    reason: str | None = None
+
+
+_NOT_COVERED = PlanningHolderVerdict(HolderKind.NOT_COVERED)
+
+
+def _message(mission_slug: str, verdict: PlanningHolderVerdict) -> str:
+    from mission_runtime import planning_checkout_missing_message
+
+    return planning_checkout_missing_message(
+        mission_slug,
+        verdict.branch or "",
+        explicit_target=True,
+        remote=verdict.remote,
+        stale_copy=verdict.stale_copy,
+        reason=verdict.reason,
+    )
+
+
+class PlanningBranchNotCheckedOutError(MissionNotFoundError):
+    """A lookup of a covered Mission whose planning branch no checkout holds (#7980).
+
+    A :class:`MissionNotFoundError`, so every existing handler of a lookup miss still sees a
+    miss; ``selector_resolution`` and ``tasks_shared`` report its own code.
+    """
+
+    error_code = "PLANNING_CHECKOUT_MISSING"
+
+    def __init__(self, handle: str, mission_slug: str, verdict: PlanningHolderVerdict) -> None:
+        self.mission_slug = mission_slug
+        self.verdict = verdict
+        super().__init__(handle)
+        self.args = (_message(mission_slug, verdict),)
+
+    def __str__(self) -> str:
+        return str(self.args[0])
+
+
+class PlanningMetaNotCheckedOutError(MissionMetaReadError):
+    """A PRIMARY read of a covered Mission whose planning branch no checkout holds (#7980).
+
+    A :class:`MissionMetaReadError`: the fail-closed kind every PRIMARY-seam consumer already
+    handles (``_default_mission_facts`` stays non-raising), and a ``GuardedReadError`` the CLI's
+    error hook renders.
+    """
+
+    error_code = "PLANNING_CHECKOUT_MISSING"
+
+    def __init__(self, meta_path: Path, mission_slug: str, verdict: PlanningHolderVerdict) -> None:
+        message = _message(mission_slug, verdict)
+        super().__init__(meta_path, RuntimeError(message))
+        self.mission_slug = mission_slug
+        self.verdict = verdict
+        self.args = (message,)
+
+    def __str__(self) -> str:
+        return str(self.args[0])
+
+
+# ---------------------------------------------------------------------------
+# Facts
+# ---------------------------------------------------------------------------
+
+
+def _git(repo_root: Path, *args: str) -> subprocess.CompletedProcess[str]:
+    return subprocess.run(["git", "-C", str(repo_root), *args], capture_output=True, text=True, check=False)
+
+
+def _planning_branch(meta: Mapping[str, object], landed: bool) -> str | None:
+    """The explicit rule's planning branch, or ``None`` (a default Mission keeps its own locator)."""
+    from mission_runtime import explicit_planning_rule_applies
+
+    target = meta.get("target_branch")
+    if explicit_planning_rule_applies(meta.get("topology_source"), meta.get("topology"), target, landed):
+        return str(target).strip()
+    return None
+
+
+def _confirms(meta: Mapping[str, object] | None, mission_id: object, branch: str) -> bool | None:
+    """Whether *meta* confirms the Mission is covered with planning branch *branch*.
+
+    ``True``: this Mission's, explicit ``lanes_with_coord``, naming *branch*. ``None``: this
+    Mission's own copy, but the rule does not cover it (a default or explicit ``coord``
+    Mission): not this rule's to refuse. ``False``: absent, unreadable, another Mission's, or a
+    covered copy naming another planning branch.
+    """
+    if not meta or (mission_id and meta.get("mission_id") != mission_id):
+        return False
+    covered_branch = _planning_branch(meta, landed=False)
+    if covered_branch is None:
+        return None  # the rule does not cover this Mission (default, explicit coord, legacy)
+    # Covered: it confirms only when it names the same planning branch; a covered copy naming
+    # another target (rewritten after create) fails the confirmation and refuses (FR-009).
+    return covered_branch == branch
+
+
+def _read_meta_file(path: Path) -> Mapping[str, object] | None:
+    from specify_cli.core.paths import load_meta_fail_closed
+
+    meta = load_meta_fail_closed(path)
+    return meta or None
+
+
+def _remote_copy(repo_root: Path, branch: str) -> str | None:
+    """The NAME of a remote holding *branch* (as ``PlanningCheckoutMissing.remote``), from the one exact matcher."""
+    from specify_cli.core.create_target_switch import remote_tracking_copy
+
+    copy = remote_tracking_copy(repo_root, branch)
+    return copy.removesuffix("/" + branch) if copy is not None else None
+
+
+def _untracked_copy(repo_root: Path, composed: Path) -> Path | None:
+    """*composed* when it exists and git tracks none of it (a stale leftover `git switch` would refuse to overwrite)."""
+    if not composed.is_dir():
+        return None
+    rel = composed.relative_to(repo_root).as_posix() if composed.is_relative_to(repo_root) else None
+    if rel is None:
+        return None
+    from kernel.git import GitCommandError, tracked_paths
+
+    try:
+        tracked = tracked_paths(repo_root, pathspecs=(rel,))
+    except GitCommandError:
+        return None
+    return None if tracked else composed
+
+
+def _holder_of(repo_root: Path, branch: str) -> Path | None:
+    from specify_cli.status import non_lane_checkout_holding_branch
+
+    return non_lane_checkout_holding_branch(repo_root, branch)
+
+
+def _parse_creation_event(raw: str, dir_name: str) -> tuple[str, str | None] | None:
+    """``(target_branch, mission_id)`` from the first ``MissionCreated`` event in *raw*.
+
+    Raises:
+        MissionMetaReadError: a line that is not JSON (fail closed, NFR-002).
+    """
+    for number, line in enumerate(raw.splitlines(), start=1):
+        if not line.strip():
+            continue
+        try:
+            event = json.loads(line)
+        except ValueError as exc:
+            raise MissionMetaReadError(Path(_KITTY_SPECS, dir_name, _EVENTS_FILENAME), ValueError(f"line {number}: {exc}")) from exc
+        if not isinstance(event, dict) or event.get("event_type") != _MISSION_CREATED:
+            continue
+        payload = event.get("payload")
+        target = payload.get("target_branch") if isinstance(payload, dict) else None
+        if isinstance(target, str) and target.strip():
+            mission_id = payload.get("mission_id") if isinstance(payload, dict) else None
+            return target.strip(), mission_id if isinstance(mission_id, str) else None
+        return None
+    return None
+
+
+def creation_target_branch(repo_root: Path, dir_name: str) -> tuple[str, str | None] | None:
+    """The target recorded by the Mission's ``MissionCreated`` event on its coordination branch.
+
+    Read from the coordination worktree's file when it exists (no git call), else from the
+    ``kitty/mission-<dir_name>`` branch (one git call). ``None`` when neither carries one.
+    """
+    from specify_cli.lanes.branch_naming import coord_worktree_path_for_dir, mission_branch_for_dir
+
+    events = coord_worktree_path_for_dir(repo_root, dir_name) / _KITTY_SPECS / dir_name / _EVENTS_FILENAME
+    if events.is_file():
+        try:
+            raw = events.read_text(encoding="utf-8")
+        except OSError as exc:
+            raise MissionMetaReadError(events, exc) from exc
+        return _parse_creation_event(raw, dir_name)
+    shown = _git(repo_root, "cat-file", "blob", f"{_HEADS_PREFIX}{mission_branch_for_dir(dir_name)}:{_KITTY_SPECS}/{dir_name}/{_EVENTS_FILENAME}")
+    if shown.returncode != 0:
+        return None
+    return _parse_creation_event(shown.stdout, dir_name)
+
+
+def _committed_meta(repo_root: Path, branch: str, dir_name: str, remote: str | None) -> Mapping[str, object] | None:
+    """The Mission's ``meta.json`` as committed on *branch* (or its remote copy), else ``None`` (also when unreadable)."""
+    from kernel.git import GitCommandError, blob_at
+    from kernel.meta_decode import MetaDecodeError, decode_meta
+
+    ref = f"{_HEADS_PREFIX}{branch}" if remote is None else f"{_REMOTES_PREFIX}{remote}/{branch}"
+    try:
+        raw = blob_at(repo_root, ref, f"{_KITTY_SPECS}/{dir_name}/meta.json")
+    except GitCommandError:
+        return None
+    if raw is None:
+        return None
+    try:
+        return decode_meta(raw)
+    except MetaDecodeError:
+        return None
+
+
+# ---------------------------------------------------------------------------
+# Verdict
+# ---------------------------------------------------------------------------
+
+
+def _verdict_for(repo_root: Path, composed: Path, branch: str, mission_id: object, *, root_copy: bool) -> PlanningHolderVerdict:
+    """HELD / ROOT / UNHELD (or NOT_COVERED, when the Mission's own copy says the rule does not cover it)."""
+    holder = _holder_of(repo_root, branch)
+    if holder is not None and holder.resolve() == repo_root.resolve():
+        return PlanningHolderVerdict(HolderKind.ROOT, branch=branch)
+    if holder is not None:
+        held = holder / _KITTY_SPECS / composed.name
+        confirmed = _confirms(_read_meta_file(held) if (held / "meta.json").is_file() else None, mission_id, branch)
+        if confirmed is True:
+            return PlanningHolderVerdict(HolderKind.HELD, branch=branch, held_dir=held)
+        if confirmed is None:
+            return _NOT_COVERED
+        return PlanningHolderVerdict(
+            HolderKind.UNHELD, branch=branch, reason=f"the checkout holding it ({holder}) carries no copy of this Mission that confirms it"
+        )
+    return _unheld_verdict(repo_root, composed, branch, mission_id, root_copy=root_copy)
+
+
+def _unheld_verdict(repo_root: Path, composed: Path, branch: str, mission_id: object, *, root_copy: bool) -> PlanningHolderVerdict:
+    """No checkout holds *branch*: the refusal's facts (NFR-001: at most 4 more git calls)."""
+    exists = _branch_exists(repo_root, branch)
+    remote = None if exists else _remote_copy(repo_root, branch)
+    if root_copy:
+        return PlanningHolderVerdict(HolderKind.UNHELD, branch=branch, remote=remote, stale_copy=_untracked_copy(repo_root, composed))
+    if not exists and remote is None:
+        return PlanningHolderVerdict(HolderKind.UNHELD, branch=branch, reason="it does not exist in this repository")
+    confirmed = _confirms(_committed_meta(repo_root, branch, composed.name, remote), mission_id, branch)
+    if confirmed is None:
+        return _NOT_COVERED
+    if confirmed is False:
+        return PlanningHolderVerdict(HolderKind.UNHELD, branch=branch, remote=remote, reason="the planning branch carries no meta.json that confirms this Mission")
+    return PlanningHolderVerdict(HolderKind.UNHELD, branch=branch, remote=remote)
+
+
+def _branch_exists(repo_root: Path, branch: str) -> bool:
+    return _git(repo_root, "rev-parse", "--verify", "--quiet", f"{_HEADS_PREFIX}{branch}").returncode == 0
+
+
+def explicit_planning_verdict(repo_root: Path, composed: Path) -> PlanningHolderVerdict:
+    """Where the PRIMARY partition of the Mission composed at *composed* lives, for the explicit rule.
+
+    *composed* is ``<repository root checkout>/kitty-specs/<dir>``. Sources, in order:
+
+    1. the composed ``meta.json`` (no git call to decide coverage; landed per the one landed
+       signal, so a landed or legacy Mission is ``NOT_COVERED``);
+    2. when the root has no ``meta.json``: a coordination-worktree ``meta.json`` means a default
+       Mission (``NOT_COVERED``: FR-061's locator owns it); otherwise the coordination branch's
+       ``MissionCreated`` event names the planning branch, confirmed by the Mission's own
+       ``meta.json`` (the holder's copy, else the committed one).
+
+    Raises:
+        MissionMetaReadError: the composed ``meta.json`` or the creation event is unreadable.
+    """
+    from mission_runtime import mission_has_landed
+
+    if (composed / "meta.json").is_file():
+        try:
+            meta = _read_meta_file(composed)
+        except MissionMetaReadError:
+            # A corrupt root copy keeps today's fail-closed reader verdict downstream (NFR-002):
+            # coverage cannot be read from it, so it is not this rule's to decide.
+            return _NOT_COVERED
+        if not meta or _planning_branch(meta, landed=False) is None:
+            return _NOT_COVERED  # decided from the meta in hand: no git call, no landing read
+        branch = _planning_branch(meta, mission_has_landed(composed))
+        if branch is None:
+            return _NOT_COVERED
+        return _verdict_for(repo_root, composed, branch, meta.get("mission_id"), root_copy=True)
+    from specify_cli.lanes.branch_naming import coord_worktree_path_for_dir
+
+    if (coord_worktree_path_for_dir(repo_root, composed.name) / _KITTY_SPECS / composed.name / "meta.json").is_file():
+        return _NOT_COVERED
+    created = creation_target_branch(repo_root, composed.name)
+    if created is None:
+        return _NOT_COVERED
+    branch, mission_id = created
+    return _verdict_for(repo_root, composed, branch, mission_id, root_copy=False)
+
+
+def root_less_candidates(repo_root: Path) -> list[str]:
+    """Mission directory names with no root copy that a coordination worktree or ``kitty/mission-*`` branch names.
+
+    The lookup miss path's candidates (one ``for-each-ref``); the listing never calls this.
+    """
+    from specify_cli.lanes.branch_naming import coord_worktree_glob, mission_branch_ref_glob, mission_dir_of_branch
+
+    specs = repo_root / _KITTY_SPECS
+    names: set[str] = set()
+    worktrees = repo_root / ".worktrees"
+    if worktrees.is_dir():
+        for coord in worktrees.glob(coord_worktree_glob()):
+            names.update(child.name for child in (coord / _KITTY_SPECS).glob("*") if (child / _EVENTS_FILENAME).is_file())
+    listed = _git(repo_root, "for-each-ref", "--format=%(refname:short)", mission_branch_ref_glob())
+    names.update(name for name in map(mission_dir_of_branch, listed.stdout.split()) if name is not None)
+    return sorted(name for name in names if not (specs / name / "meta.json").is_file())
+
+
+# ---------------------------------------------------------------------------
+# The three call sites
+# ---------------------------------------------------------------------------
+
+
+def held_dir_for_root_copy(repo_root: Path, composed: Path) -> Path | None:
+    """The holder's Mission directory when a covered root copy's planning branch is held elsewhere, else ``None``.
+
+    Non-raising for ``UNHELD`` (the FR-061 locator's contract: the listing, the root resolver
+    and ``read_primary_meta`` keep the composed path). Only a root copy is considered here;
+    the root-less case is the PRIMARY read's and the lookup's.
+    """
+    if not (composed / "meta.json").is_file():
+        return None
+    verdict = explicit_planning_verdict(repo_root, composed)
+    return verdict.held_dir if verdict.kind is HolderKind.HELD else None
+
+
+def held_dir(repo_root: Path, composed: Path) -> Path | None:
+    """The holder's Mission directory of a covered Mission, root copy or not, else ``None`` (non-raising for UNHELD).
+
+    For readers whose contract is non-raising on a missing Mission (``read_primary_meta``,
+    which the coordination write location reads its ``coordination_branch`` from).
+
+    Raises:
+        MissionMetaReadError: the composed ``meta.json`` or the creation event is unreadable.
+    """
+    verdict = explicit_planning_verdict(repo_root, composed)
+    return verdict.held_dir if verdict.kind is HolderKind.HELD else None
+
+
+def explicit_primary_dir(repo_root: Path, composed: Path) -> Path | None:
+    """The PRIMARY directory of a covered Mission, ``None`` for any other Mission (FR-008 to FR-010).
+
+    ``composed`` itself when the repository root checkout holds the planning branch, the
+    holder's directory when another non-lane checkout does.
+
+    Raises:
+        PlanningMetaNotCheckedOutError: no checkout holds the planning branch (``PLANNING_CHECKOUT_MISSING``).
+        MissionMetaReadError: the composed ``meta.json`` or the creation event is unreadable.
+    """
+    verdict = explicit_planning_verdict(repo_root, composed)
+    if verdict.kind is HolderKind.HELD:
+        return verdict.held_dir
+    if verdict.kind is HolderKind.ROOT:
+        return composed
+    if verdict.kind is HolderKind.UNHELD:
+        raise PlanningMetaNotCheckedOutError(composed / "meta.json", composed.name, verdict)
+    return None
+
+
+def _handle_names(handle: str, dir_name: str) -> bool:
+    """The index's handle forms over a directory name: full name, mid8, mission id, or the bare human slug."""
+    from mission_runtime import handle_names_mission, mid8_from_slug
+    from specify_cli.lanes.branch_naming import coord_mission_dir_name
+
+    if handle_names_mission(handle, dir_name):
+        return True
+    mid8 = mid8_from_slug(dir_name)
+    return bool(mid8) and dir_name == coord_mission_dir_name(handle, mid8=mid8)
+
+
+def root_less_match(repo_root: Path, handle: str) -> tuple[str, PlanningHolderVerdict] | None:
+    """The one covered Mission with no root copy that *handle* names, with its verdict, else ``None``.
+
+    The lookup miss path (C1): candidates are coordination-worktree directories and
+    ``kitty/mission-*`` branches with no root copy. A candidate whose verdict cannot be read is
+    skipped, so one broken Mission never breaks the lookup of another (C5); an ambiguous
+    handle answers ``None`` (the ordinary miss).
+    """
+    named = [name for name in root_less_candidates(repo_root) if _handle_names(handle, name)]
+    if len(named) != 1:
+        return None
+    name = named[0]
+    from kernel.git import GitCommandError
+
+    try:
+        verdict = explicit_planning_verdict(repo_root, repo_root / _KITTY_SPECS / name)
+    except (MissionMetaReadError, GitCommandError):
+        return None
+    if verdict.kind in (HolderKind.HELD, HolderKind.UNHELD):
+        return name, verdict
+    return None

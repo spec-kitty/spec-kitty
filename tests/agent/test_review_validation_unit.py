@@ -6,6 +6,7 @@ These test the active 2.x _validate_ready_for_review helper.
 
 from __future__ import annotations
 
+from collections.abc import Callable
 import subprocess
 from pathlib import Path
 from unittest.mock import Mock, patch
@@ -27,6 +28,16 @@ def _status_z(porcelain: str = "") -> Mock:
     """
     records = [line for line in porcelain.splitlines() if line.strip()]
     return Mock(returncode=0, stdout="".join(f"{record}\0" for record in records).encode(), stderr=b"")
+
+
+def _git_status_only(porcelain: str) -> Callable[..., Mock]:
+    """A ``subprocess.run`` stand-in: ``git status`` gets *porcelain*; any other call an empty text success.
+
+    The Mission lookup's miss path lists ``kitty/mission-*`` branches with one text-mode
+    ``git for-each-ref`` (#7980), which must not receive the status bytes.
+    """
+    status = _status_z(porcelain)
+    return lambda argv, *_a, **_k: status if "status" in argv else Mock(returncode=0, stdout="", stderr="")
 
 
 def _git(cwd: Path, *args: str) -> str:
@@ -94,7 +105,7 @@ class TestValidateReadyForReview:
         feature_dir.mkdir(parents=True)
 
         # Simulate uncommitted research artifacts
-        mock_run.return_value = _status_z(
+        mock_run.side_effect = _git_status_only(
             " M kitty-specs/008-research/data-model.md\n M kitty-specs/008-research/research/evidence-log.csv\n"
         )
 
@@ -179,7 +190,7 @@ class TestValidateReadyForReview:
         feature_dir.mkdir(parents=True)
 
         # Simulate only WP status files modified (should be filtered out)
-        mock_run.return_value = _status_z(" M kitty-specs/008-research/tasks/WP01-task.md\n")
+        mock_run.side_effect = _git_status_only(" M kitty-specs/008-research/tasks/WP01-task.md\n")
 
         is_valid, guidance = _validate_ready_for_review(tmp_path, "008-research", "WP01", force=False)
 

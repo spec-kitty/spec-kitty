@@ -473,3 +473,32 @@ def test_lane_branch_ref_glob_matches_code_lane_branch_names() -> None:
     topic = "kitty/mission-my-mission-01KNXQS9"
     assert lane_branch_ref_glob(topic) == f"refs/heads/{topic}-lane-*"
     assert fnmatch(f"refs/heads/{code_lane_branch_name('my-mission-01KNXQS9', 'lane-a')}", lane_branch_ref_glob(topic))
+
+
+# ---------------------------------------------------------------------------
+# Mission-branch namespace helpers (#7980: root-less discovery and the planning-lane label)
+# ---------------------------------------------------------------------------
+
+
+def test_mission_branch_for_dir_and_its_inverse_round_trip() -> None:
+    branch = bn.mission_branch_for_dir("example-01ABCDEF")
+    assert branch == "kitty/mission-example-01ABCDEF"
+    assert bn.mission_dir_of_branch(branch) == "example-01ABCDEF"
+    assert bn.mission_branch_ref_glob() == "refs/heads/kitty/mission-*"
+
+
+@pytest.mark.parametrize(
+    "branch",
+    ["kitty/mission-example-01ABCDEF-lane-a", "main", "mission/example", "kitty/mission-"],
+    ids=["lane", "main", "foreign", "empty-body"],
+)
+def test_mission_dir_of_branch_declines_lane_foreign_and_empty_branches(branch: str) -> None:
+    assert bn.mission_dir_of_branch(branch) is None
+
+
+@pytest.mark.parametrize(
+    ("branch", "expected"),
+    [("kitty/mission-example-01ABCDEF", True), ("kitty/mission-example-01ABCDEF-lane-a", True), ("mission/example", False), ("main", False)],
+)
+def test_is_mission_branch(branch: str, expected: bool) -> None:
+    assert bn.is_mission_branch(branch) is expected

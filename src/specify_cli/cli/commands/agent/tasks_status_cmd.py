@@ -150,13 +150,13 @@ class _StatusState:
     stalled_wps: list[dict[str, object]] = field(default_factory=list)
 
 
-def _status_error(json_output: bool, message: str) -> None:
-    """Render status failures at the command boundary."""
+def _status_error(json_output: bool, message: str, *, code: str = "status_failed") -> None:
+    """Render status failures at the command boundary (*code*: a refusal's own code, else ``status_failed``)."""
     from specify_cli.cli.commands.agent import tasks as _tasks
     from specify_cli.cli.json_contract import json_error
 
     if json_output:
-        _tasks.console.emit_json(json_error("status_failed", message))
+        _tasks.console.emit_json(json_error(code, message))
     else:
         _tasks._output_error(False, message)
 
@@ -1003,7 +1003,8 @@ def _do_status(
     except typer.Exit:
         raise
     except Exception as e:
-        _status_error(json_output, str(e))
+        # A refusal that carries its own code (#7980: PLANNING_CHECKOUT_MISSING) is reported by it.
+        _status_error(json_output, str(e), code=getattr(e, "error_code", None) or "status_failed")
         raise typer.Exit(1) from None
 
 

@@ -262,6 +262,7 @@ class PlanningLaneTarget:
     branch: str
     checkout: Path
     on_mission_branch: bool
+    follows_holder: bool = False
 
 
 def planning_lane_target(repo_root: Path, mission_slug: str, target_branch: str) -> PlanningLaneTarget:
@@ -285,13 +286,19 @@ def planning_lane_target(repo_root: Path, mission_slug: str, target_branch: str)
 
     ref = mission_runtime.planning_write_ref(repo_root, mission_slug, target_branch)
     main_root = get_main_repo_root(repo_root)
-    if not ref.on_mission_branch:
+    if not (ref.on_mission_branch or ref.follows_holder):
         return PlanningLaneTarget(branch=ref.branch, checkout=main_root, on_mission_branch=False)
+    # A default Mission's Mission branch (#7860), or -- ADR 2026-11-06-3 Amendment 2026-12-03,
+    # operator ruling 2026-12-04 -- a covered explicit Mission's planning branch (its target):
+    # the checkout holding it, the repository root checkout when it holds it, else refuse.
+    flags = {"on_mission_branch": ref.on_mission_branch, "follows_holder": ref.follows_holder}
     holder = primary_partition_checkout(repo_root, mission_slug)
     if holder is not None:
-        return PlanningLaneTarget(branch=ref.branch, checkout=holder, on_mission_branch=True)
+        return PlanningLaneTarget(branch=ref.branch, checkout=holder, **flags)
     if get_current_branch(main_root) == ref.branch:
-        return PlanningLaneTarget(branch=ref.branch, checkout=main_root, on_mission_branch=True)
+        return PlanningLaneTarget(branch=ref.branch, checkout=main_root, **flags)
+    if ref.follows_holder:
+        raise mission_runtime.PlanningCheckoutMissing(mission_slug, ref.branch, explicit_target=True)
     coordinated = routes_through_coordination(resolve_topology(repo_root, mission_slug))
     raise mission_runtime.PlanningCheckoutMissing(mission_slug, ref.branch, coordinated=coordinated)
 

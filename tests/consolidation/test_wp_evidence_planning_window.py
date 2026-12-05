@@ -452,7 +452,12 @@ def _force_approve(fx: _Fixture, wp_id: str, *, attestation: bool = False) -> st
 @pytest.mark.parametrize("case", ["review_approval", "forced_move_skips_attestation", "no_approval", "not_on_mission_branch"])
 def test_planning_approval_end_is_the_commit_that_introduced_the_approval(tmp_path: Path, case: str) -> None:
     """The window end is the commit introducing the newest approval; with no review approval, the newest forced move (never an attestation)."""
-    fx = _build(tmp_path, meta=_meta(topology_source="explicit") if case == "not_on_mission_branch" else None)
+    # ``not_on_mission_branch``: an explicit Mission's planning lane never writes to a Mission branch. Since
+    # ADR 2026-11-06-3 Amendment 2026-12-03 an explicit ``lanes_with_coord`` Mission whose planning branch
+    # (its target) no checkout holds refuses PLANNING_CHECKOUT_MISSING before this window is read, so the
+    # case uses an explicit topology outside that rule (``lanes``) to keep exercising this path.
+    explicit_meta = _meta(topology_source="explicit", topology="lanes")
+    fx = _build(tmp_path, meta=explicit_meta if case == "not_on_mission_branch" else None)
     _claim(fx, "WP02")
     expected: str | None = None
     if case == "review_approval":

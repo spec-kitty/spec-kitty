@@ -18,6 +18,8 @@ Example::
 
 from __future__ import annotations
 
+from rich.markup import escape
+
 import json as _json
 import os
 import sys
@@ -244,12 +246,17 @@ def resolve_mission_handle(
             _err_console.print(str(exc))
         sys.exit(2)
     except MissionNotFoundError as exc:
+        # A miss that carries its own code (#7980: PLANNING_CHECKOUT_MISSING, the Mission's
+        # planning branch is checked out nowhere) is reported by it, with its own remedy.
+        own_code: str | None = getattr(exc, "error_code", None)
         if json_mode:
             _emit_json_error(
-                error_code="MISSION_NOT_FOUND",
+                error_code=own_code or "MISSION_NOT_FOUND",
                 message=str(exc),
                 data={"handle": exc.handle},
             )
+        elif own_code is not None:
+            _err_console.print(f"[red]Error:[/red] {escape(str(exc))}")
         else:
             _err_console.print(
                 f'[red]Error:[/red] No mission found for handle "{exc.handle}". Check that the handle is correct and that the mission exists in kitty-specs/.'

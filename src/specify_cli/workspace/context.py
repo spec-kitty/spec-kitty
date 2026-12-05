@@ -95,8 +95,17 @@ def is_shared_checkout_kind(resolution_kind: str | None) -> bool:
 
 
 def mission_branch_label(branch: str | None) -> str:
-    """How every surface names a default Mission's planning write branch (#7860, FR-002, contract C1)."""
-    return f"the Mission branch {branch} (the coordination branch)"
+    """How every surface names the planning lane's held write branch (#7860, FR-002, contract C1).
+
+    A default Mission's Mission branch (``kitty/mission-...``, its coordination branch once
+    settled) keeps its wording. A covered explicit Mission's planning branch is its target
+    branch (ADR 2026-11-06-3 Amendment 2026-12-03), never a Mission or coordination branch.
+    """
+    from specify_cli.lanes.branch_naming import is_mission_branch
+
+    if branch is None or is_mission_branch(branch):
+        return f"the Mission branch {branch} (the coordination branch)"
+    return f"the planning branch {branch} (the target branch)"
 
 
 class PlanningWorkspaceMissing(StructuredError):
@@ -984,7 +993,10 @@ def _recorded_target_branch(repo_root: Path, mission_slug: str) -> str:
 
 
 def planning_mission_branch_target(repo_root: Path, mission_slug: str, target_branch: str) -> PlanningLaneTarget | None:
-    """The planning lane's Mission-branch target of a default Mission that has not landed, else ``None``.
+    """The planning lane's held target: a default Mission's Mission branch, or a covered explicit Mission's planning branch.
+
+    ``None`` for every other Mission. (Default Missions until they land, #7860; explicit
+    ``lanes_with_coord`` Missions until they land, ADR 2026-11-06-3 Amendment 2026-12-03.)
 
     Reads the one authority, :func:`specify_cli.coordination.planning_commit.planning_lane_target`,
     looked up at call time so a monkeypatch reaches it. ``None`` when that target is not the
@@ -1003,7 +1015,8 @@ def planning_mission_branch_target(repo_root: Path, mission_slug: str, target_br
         target = planning_commit.planning_lane_target(repo_root, mission_slug, target_branch)
     except mission_runtime.PlanningCheckoutMissing as exc:
         raise PlanningWorkspaceMissing(exc) from exc
-    return target if target.on_mission_branch else None
+    # A covered explicit Mission's planning branch (#7980) is held the same way (operator ruling 2026-12-04).
+    return target if (target.on_mission_branch or target.follows_holder) else None
 
 
 def _planning_workspace(

@@ -872,6 +872,13 @@ def read_primary_meta(
     # FR-061 (WP14): a settled default Mission's PRIMARY meta lives in the checkout that
     # holds its topic branch, not in the repository root checkout.
     primary_dir = default_mission_topic_dir(repo_root, primary_dir) or primary_dir
+    if not (primary_dir / "meta.json").is_file():
+        # #7980: an explicit ``lanes_with_coord`` Mission with no root copy reads its meta in
+        # the checkout holding its planning branch (the coordination write location reads its
+        # ``coordination_branch`` here). Non-raising when no checkout holds it.
+        from specify_cli.missions.planning_branch_holder import held_dir
+
+        primary_dir = held_dir(repo_root, primary_dir) or primary_dir
     # FR-007 / #3162: routed through the ONE fail-closed reader — a missing
     # primary meta still reads as the empty mapping (the legacy/coord-only
     # arm below); a corrupt or non-object one raises the typed
@@ -1687,6 +1694,16 @@ def _canonicalize_primary_read_handle(
     if resolved is not None:
         _, _, canonical_dir = resolved
         return canonical_dir.name
+    # A covered explicit Mission with no root copy (#7980, C2): its directory name when held,
+    # the PRIMARY-read refusal (a MissionMetaReadError) when no checkout holds its planning branch.
+    from specify_cli.missions.planning_branch_holder import HolderKind, PlanningMetaNotCheckedOutError, root_less_match
+
+    root_less = root_less_match(repo_root, handle)
+    if root_less is not None:
+        dir_name, verdict = root_less
+        if verdict.kind is HolderKind.UNHELD:
+            raise PlanningMetaNotCheckedOutError(repo_root / KITTY_SPECS_DIR / dir_name / "meta.json", dir_name, verdict)
+        return dir_name
     # Genuinely unresolvable (no matching mission, no meta) — the back-compat no-op
     # leg: literal compose, byte-identical to the pre-FR-011 behaviour (NFR-005).
     return bare_folded
@@ -1784,6 +1801,14 @@ def resolve_planning_read_dir(
             repo_root, mission_slug, resolver=resolver
         )
         composed = _compose_primary_feature_dir(repo_root, canonical)
+        # ADR 2026-11-06-3 Amendment 2026-12-03 (#7980): an explicit ``lanes_with_coord``
+        # Mission's PRIMARY partition is in the checkout holding its planning branch, root
+        # copy or not; no holder refuses PLANNING_CHECKOUT_MISSING (a MissionMetaReadError).
+        from specify_cli.missions.planning_branch_holder import explicit_primary_dir
+
+        explicit = explicit_primary_dir(repo_root, composed)
+        if explicit is not None:
+            return explicit
         return default_mission_topic_dir(repo_root, composed) or composed
     # STATUS-partition read → topology-aware seam (C-001 / C-005 transients intact).
     return candidate_feature_dir_for_mission(repo_root, mission_slug, resolver=resolver)
@@ -2164,7 +2189,13 @@ def default_mission_topic_dir(repo_root: Path, composed: Path) -> Path | None:
     # The landing is read lazily, and only off the composed copy, as before.
     topic = meta.get("mission_branch")
     if not default_mission_rule_applies(meta.get("topology_source"), topic, False):
-        return None
+        if meta_dir != composed:
+            return None
+        # ADR 2026-11-06-3 Amendment 2026-12-03 (#7980): an explicit ``lanes_with_coord``
+        # Mission's root copy, its planning branch held by another checkout.
+        from specify_cli.missions.planning_branch_holder import held_dir_for_root_copy
+
+        return held_dir_for_root_copy(repo_root, composed)
     if meta_dir == composed and mission_has_landed(composed):
         return None
     from specify_cli.status import topic_holder_mission_dir
