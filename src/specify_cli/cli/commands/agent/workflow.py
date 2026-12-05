@@ -2087,13 +2087,13 @@ def implement(
             )
             raise typer.Exit(1)
         if ancestry.code_lanes_deferred_to is not None:
-            from specify_cli.workspace.context import MISSION_BRANCH_CHECKOUT_KIND, mission_branch_label
+            from specify_cli.workspace.context import MISSION_BRANCH_CHECKOUT_KIND
 
             if workspace.resolution_kind == MISSION_BRANCH_CHECKOUT_KIND:
                 # #7860 (FR-002): a default Mission's planning lane writes on its Mission branch.
                 print(
                     "Planning work package: code dependency lanes are not merged into "
-                    f"{mission_branch_label(workspace.branch_name)}, checked out in {workspace_path}; "
+                    f"{workspace.planning_branch_label}, checked out in {workspace_path}; "
                     f"they reach {ancestry.code_lanes_deferred_to} through `spec-kitty consolidate` (#5296)."
                 )
             else:

@@ -520,7 +520,9 @@ def test_the_implement_banner_names_the_mission_branch_checkout(tmp_path: Path) 
     from specify_cli.cli.commands import implement as implement_module
     from specify_cli.cli.console import console
 
-    result = SimpleNamespace(resolution_kind=MISSION_BRANCH_CHECKOUT_KIND, branch_name=_MISSION_BRANCH, lane_id=PLANNING_LANE_ID, lane_test_env={})
+    result = SimpleNamespace(
+        resolution_kind=MISSION_BRANCH_CHECKOUT_KIND, branch_name=_MISSION_BRANCH, lane_id=PLANNING_LANE_ID, lane_test_env={}, follows_holder=False
+    )
     with console.capture() as captured:
         implement_module._print_workspace_ready_banner(result, tmp_path, None)
     printed = captured.get()

@@ -315,7 +315,7 @@ def _report_workspace_created(tracker: StepTracker, result: Any, workspace_path:
     if result.mission_branch:
         console.print(f"[cyan]→ Mission branch: {result.mission_branch}[/cyan]")
     if _in_mission_branch_checkout(result):
-        console.print(f"[cyan]→ Workspace contract: planning workspace on {mission_branch_label(result.branch_name)}[/cyan]")
+        console.print(f"[cyan]→ Workspace contract: planning workspace on {mission_branch_label(result.branch_name, follows_holder=result.follows_holder)}[/cyan]")
     elif result.branch_name:
         console.print(f"[cyan]→ Lane branch: {result.branch_name}[/cyan]")
     else:
@@ -332,7 +332,8 @@ def _print_mission_branch_checkout_banner(result: Any, workspace_path: Path) -> 
     console.print("\n[bold green]✓ Planning workspace ready[/bold green]")
     console.print()
     console.print(_BANNER_OPEN + "=" * 72 + _BANNER_CLOSE)
-    console.print(_BANNER_OPEN + f"Planning-artifact work for this WP is committed on {mission_branch_label(result.branch_name)}" + _BANNER_CLOSE)
+    label = mission_branch_label(result.branch_name, follows_holder=result.follows_holder)
+    console.print(_BANNER_OPEN + f"Planning-artifact work for this WP is committed on {label}" + _BANNER_CLOSE)
     console.print(_BANNER_OPEN + "=" * 72 + _BANNER_CLOSE)
     console.print()
     console.print(f"  [bold]cd {workspace_path}[/bold]")

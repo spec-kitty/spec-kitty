@@ -49,6 +49,7 @@ class WPTopologyEntry:
     lane: str = "planned"
     worktree_exists: bool = False
     commits_ahead_of_base: int = 0
+    follows_holder: bool = False
 
 
 @dataclass
@@ -235,6 +236,7 @@ def materialize_worktree_topology(repo_root: Path, mission_slug: str, *, owned: 
                 lane_id=lane_entry.lane_id if lane_entry else workspace.lane_id,
                 lane_wp_ids=list(lane_entry.wp_ids) if lane_entry else list(workspace.lane_wp_ids),
                 branch_name=_entry_branch_name(workspace, lane_entry, mission_slug, target_branch),
+                follows_holder=workspace.follows_holder,
                 base_branch=base_branch,
                 review_paths=(
                     list(normalized_wp.metadata.owned_files)
@@ -338,7 +340,7 @@ def _topology_note(current_entry: WPTopologyEntry | None, current_wp_id: str) ->
         return f"{current_wp_id} is not in the computed topology."
     if current_entry.resolution_kind == MISSION_BRANCH_CHECKOUT_KIND:
         # #7860: a default Mission's planning lane writes on its Mission branch.
-        return f"{current_wp_id} runs in the planning workspace on {mission_branch_label(current_entry.branch_name)}."
+        return f"{current_wp_id} runs in the planning workspace on {mission_branch_label(current_entry.branch_name, follows_holder=current_entry.follows_holder)}."
     if current_entry.resolution_kind == REPO_ROOT_KIND:
         return f"{current_wp_id} runs in the repository root planning workspace."
     if len(current_entry.lane_wp_ids) > 1:
