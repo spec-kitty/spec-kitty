@@ -250,12 +250,12 @@ def _encoding_backup_scope_prefix(
     shape for the PRIMARY anchor this seam returns, but never silently treated
     as a match.
     """
-    from specify_cli.missions.planning_branch_holder import planning_checkout_root
+    from specify_cli.missions.planning_branch_holder import explicit_planning_checkout_root
 
     feature_dir = _planning_read_dir(repo_root, feature, owned=owned)
     # An explicit Mission held in another checkout is relative to that checkout (#7980).
     try:
-        relative = feature_dir.relative_to(planning_checkout_root(repo_root, feature_dir))
+        relative = feature_dir.relative_to(explicit_planning_checkout_root(repo_root, feature_dir))
     except ValueError:
         return None
     return f"{to_posix(relative)}/"
