@@ -170,8 +170,9 @@ def test_worktree_listing_failure_fails_closed(repo: Path, monkeypatch: pytest.M
         raise ref_advance.RefAdvanceError("listing failed")
 
     monkeypatch.setattr(ref_advance, "worktrees_with_branch_checked_out", _boom)
-    with pytest.raises(MissionCreationError, match="Cannot tell whether another worktree holds"):
+    with pytest.raises(MissionCreationError, match="Cannot tell whether another worktree holds") as caught:
         preflight_target_switch(repo, repo, "mission/example")
+    assert caught.value.error_code == "TARGET_GIT_READ_FAILED"
 
 
 def test_dirty_checkout_is_refused_but_kittify_state_is_spec_kittys_own(repo: Path) -> None:
