@@ -259,7 +259,13 @@ def creation_target_branch(repo_root: Path, dir_name: str) -> tuple[str, str | N
             raise MissionMetaReadError(events, exc) from exc
         return _parse_creation_event(raw, dir_name)
     ref = f"{LOCAL_REFS_PREFIX}{mission_branch_for_dir(dir_name)}"
-    if not ref_exists(repo_root, ref):
+    try:
+        present = ref_exists(repo_root, ref)
+    except GitCommandError as exc:
+        if _is_no_repository(exc, repo_root):
+            return None  # no repository, so no branch to carry a creation event
+        raise
+    if not present:
         return None
     shown = blob_at(repo_root, ref, f"{_KITTY_SPECS}/{dir_name}/{_EVENTS_FILENAME}")
     if shown is None:
@@ -391,9 +397,14 @@ def _mission_branch_refs(repo_root: Path, pattern: str) -> tuple[str, ...]:
     try:
         return ref_names(repo_root, pattern)
     except GitCommandError as exc:
-        if "not a git repository" in exc.stderr and find_git_anchor(repo_root) is None:
+        if _is_no_repository(exc, repo_root):
             return ()
         raise
+
+
+def _is_no_repository(exc: GitCommandError, repo_root: Path) -> bool:
+    """Whether *exc* is git saying there is no repository at *repo_root*, confirmed by the ``.git`` walk."""
+    return "not a git repository" in exc.stderr and find_git_anchor(repo_root) is None
 
 
 def root_less_candidates(repo_root: Path) -> list[str]:
