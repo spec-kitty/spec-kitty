@@ -75,7 +75,7 @@ class _CodeTaggedMetaError(MissionMetaReadError):
 
     def __init__(self) -> None:
         super().__init__(Path("meta.json"), RuntimeError("unheld"))
-        self.branch = "mission/example"
+        self.branch = "mission/held-elsewhere"
         self.remote = "origin"
 
 
@@ -93,8 +93,8 @@ def test_planning_write_ref_translates_the_explicit_refusal(monkeypatch: pytest.
     _patch_meta(monkeypatch, _CodeTaggedMetaError())
     with pytest.raises(PlanningCheckoutMissing) as caught:
         mission_runtime.planning_write_ref(tmp_path, "example-01ABCDEF", "mission/example")
-    assert str(caught.value).startswith("PLANNING_CHECKOUT_MISSING: the planning branch mission/example (the target branch)")
-    assert caught.value.mission_branch == "mission/example"
+    assert str(caught.value).startswith("PLANNING_CHECKOUT_MISSING: the planning branch mission/held-elsewhere (the target branch)")
+    assert caught.value.mission_branch == "mission/held-elsewhere"
     assert caught.value.remote == "origin"
 
 
