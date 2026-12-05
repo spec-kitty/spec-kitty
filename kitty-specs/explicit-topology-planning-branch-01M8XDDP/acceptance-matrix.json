@@ -1,0 +1,119 @@
+{
+  "mission_slug": "explicit-topology-planning-branch-01M8XDDP",
+  "mission_number": "",
+  "mission_type": "software-dev",
+  "overall_verdict": "pass",
+  "criteria": [
+    {
+      "criterion_id": "FR-001",
+      "description": "ADR 2026-11-06-3 carries the accepted 2026-12-03 amendment",
+      "proof_type": "automated_test",
+      "evidence": "docs/adr/4.x/2026-11-06-3-topology-is-settled-once-at-first-finalize.md (Amendment 2026-12-03, Accepted 2026-12-04)",
+      "pass_fail": "pass",
+      "verified_by": "claude",
+      "verified_at": "2026-12-04T13:21:49.948304+00:00",
+      "notes": "159 passed across the Mission suites on 2026-12-04"
+    },
+    {
+      "criterion_id": "FR-002",
+      "description": "An explicit-topology create off its target switches the write checkout to the target before any write",
+      "proof_type": "automated_test",
+      "evidence": "tests/specify_cli/cli/commands/agent/test_mission_create_implied_switch_7979.py::test_explicit_create_switches_to_target_and_commits_scaffold_there",
+      "pass_fail": "pass",
+      "verified_by": "claude",
+      "verified_at": "2026-12-04T13:21:54.003362+00:00",
+      "notes": "159 passed across the Mission suites on 2026-12-04"
+    },
+    {
+      "criterion_id": "FR-003",
+      "description": "checkout_switched is reported in JSON and one human line, only when a switch happened",
+      "proof_type": "automated_test",
+      "evidence": "tests/specify_cli/cli/commands/agent/test_mission_create_implied_switch_7979.py::test_explicit_create_switches_to_target_and_commits_scaffold_there, ::test_explicit_create_on_the_target_does_not_switch, ::test_human_output_names_the_switch",
+      "pass_fail": "pass",
+      "verified_by": "claude",
+      "verified_at": "2026-12-04T13:21:58.048701+00:00",
+      "notes": "159 passed across the Mission suites on 2026-12-04"
+    },
+    {
+      "criterion_id": "FR-004",
+      "description": "A missing target refuses TARGET_BRANCH_MISSING before any write, naming the remote copy",
+      "proof_type": "automated_test",
+      "evidence": "tests/specify_cli/cli/commands/agent/test_mission_create_implied_switch_7979.py::test_missing_target_is_refused_before_any_write, ::test_missing_target_with_a_remote_copy_names_the_branch_command",
+      "pass_fail": "pass",
+      "verified_by": "claude",
+      "verified_at": "2026-12-04T13:22:01.630524+00:00",
+      "notes": "159 passed across the Mission suites on 2026-12-04"
+    },
+    {
+      "criterion_id": "FR-005",
+      "description": "A dirty or occupied write checkout refuses WRITE_CHECKOUT_DIRTY / WRITE_CHECKOUT_OCCUPIED before any write",
+      "proof_type": "automated_test",
+      "evidence": "tests/specify_cli/cli/commands/agent/test_mission_create_implied_switch_7979.py::test_dirty_checkout_is_refused_before_any_write, ::test_occupied_checkout_is_refused_before_any_write",
+      "pass_fail": "pass",
+      "verified_by": "claude",
+      "verified_at": "2026-12-04T13:22:05.383045+00:00",
+      "notes": "159 passed across the Mission suites on 2026-12-04"
+    },
+    {
+      "criterion_id": "FR-006",
+      "description": "A target checked out in another worktree refuses TARGET_CHECKED_OUT_ELSEWHERE naming it",
+      "proof_type": "automated_test",
+      "evidence": "tests/specify_cli/cli/commands/agent/test_mission_create_implied_switch_7979.py::test_target_checked_out_elsewhere_is_refused_before_any_write",
+      "pass_fail": "pass",
+      "verified_by": "claude",
+      "verified_at": "2026-12-04T13:22:08.950817+00:00",
+      "notes": "159 passed across the Mission suites on 2026-12-04"
+    },
+    {
+      "criterion_id": "FR-007",
+      "description": "No explicit create succeeds with the scaffold left uncommitted off its target",
+      "proof_type": "automated_test",
+      "evidence": "tests/specify_cli/cli/commands/agent/test_mission_create_implied_switch_7979.py::test_explicit_create_switches_to_target_and_commits_scaffold_there (4 topologies, branch_matches_target true), ::test_pr_bound_json_create_is_confirmed_by_the_implied_switch",
+      "pass_fail": "pass",
+      "verified_by": "claude",
+      "verified_at": "2026-12-04T13:22:12.960821+00:00",
+      "notes": "159 passed across the Mission suites on 2026-12-04"
+    },
+    {
+      "criterion_id": "FR-008",
+      "description": "PRIMARY reads and writes of a covered explicit Mission resolve to the holder of its planning branch",
+      "proof_type": "automated_test",
+      "evidence": "tests/integration/test_explicit_mission_primary_placement_7980.py::test_primary_write_from_the_root_lands_in_the_holder, ::test_spec_commit_from_the_root_commits_on_the_planning_branch_in_the_holder; tests/missions/test_planning_branch_holder.py::test_the_lookup_maps_a_covered_root_copy_to_its_holder",
+      "pass_fail": "pass",
+      "verified_by": "claude",
+      "verified_at": "2026-12-04T13:22:16.729721+00:00",
+      "notes": "159 passed across the Mission suites on 2026-12-04"
+    },
+    {
+      "criterion_id": "FR-009",
+      "description": "A root-less covered Mission is found from its MissionCreated event and confirmed by its own meta.json",
+      "proof_type": "automated_test",
+      "evidence": "tests/integration/test_explicit_mission_primary_placement_7980.py::test_root_less_held_elsewhere_is_found_by_mid8_and_read_from_the_holder; tests/missions/test_planning_branch_holder.py::test_root_less_held_mission_is_found_from_its_creation_event",
+      "pass_fail": "pass",
+      "verified_by": "claude",
+      "verified_at": "2026-12-04T13:22:21.154359+00:00",
+      "notes": "159 passed across the Mission suites on 2026-12-04"
+    },
+    {
+      "criterion_id": "FR-010",
+      "description": "An unheld planning branch refuses PLANNING_CHECKOUT_MISSING naming git switch <T>",
+      "proof_type": "automated_test",
+      "evidence": "tests/integration/test_explicit_mission_primary_placement_7980.py::test_root_less_unheld_refuses_planning_checkout_missing, ::test_stale_untracked_root_copy_unheld_refuses_with_move_first_remedy; tests/missions/test_planning_branch_holder.py::test_a_remote_only_planning_branch_names_the_remote",
+      "pass_fail": "pass",
+      "verified_by": "claude",
+      "verified_at": "2026-12-04T13:22:25.469993+00:00",
+      "notes": "159 passed across the Mission suites on 2026-12-04"
+    },
+    {
+      "criterion_id": "FR-011",
+      "description": "Default-Mission FR-061 placement is unchanged",
+      "proof_type": "automated_test",
+      "evidence": "tests/specify_cli/coordination/test_transaction_primary_partition_holder_7372.py::test_default_mission_commits_in_the_holder_of_its_topic_branch; tests/missions/test_planning_branch_holder.py::test_a_default_missions_coordination_copy_is_not_covered; WP02 blast radius 4066 passed",
+      "pass_fail": "pass",
+      "verified_by": "claude",
+      "verified_at": "2026-12-04T13:22:28.881610+00:00",
+      "notes": "159 passed across the Mission suites on 2026-12-04"
+    }
+  ],
+  "negative_invariants": []
+}

@@ -1,0 +1,131 @@
+{
+  "event_count": 47,
+  "last_event_id": "01M90KKVYFVKEJM3VQ41CK6DWE",
+  "materialized_at": "2026-12-04T13:24:05.711424+00:00",
+  "mission_number": "268",
+  "mission_slug": "explicit-topology-planning-branch-01M8XDDP",
+  "mission_type": "software-dev",
+  "schema_version": 2,
+  "summary": {
+    "approved": 0,
+    "blocked": 0,
+    "canceled": 0,
+    "claimed": 0,
+    "done": 3,
+    "for_review": 0,
+    "in_progress": 0,
+    "in_review": 0,
+    "planned": 0
+  },
+  "work_packages": {
+    "WP01": {
+      "actor": "merge",
+      "agent": "claude::reviewer-renata",
+      "agent_profile": "__resolved_profile_absent__",
+      "agent_profile_version": "__resolved_profile_version_absent__",
+      "force_count": 2,
+      "implementer_of_record": "claude::implementer-ivan",
+      "lane": "done",
+      "last_event_id": "01M90KKTG92QSCGBK3HZ739P5Y",
+      "last_transition_at": "2026-12-04T13:24:04.233633+00:00",
+      "model": "__resolved_model_absent__",
+      "notes": [
+        "Ready for review: implied switch + four named refusals, ADR amendment landed. Module lives in core/create_target_switch.py (outside the mission_creation family gate) instead of the planned mission_creation_target_switch.py; error classes moved with it.",
+        "Review cycle 1 addressed: ownership frontmatter now names create_target_switch.py; late-failure rollback pinned (mutation-checked); exact remote-copy matching; markup escaped. mypy: run with mission_creation_errors.py included (follow_imports=skip).",
+        "Review cycle 2 passed (independent reviewer). R1 fixed: owned_files/authoritative_surface/create_intent name create_target_switch.py and its tests; review range now covers them. R2 fixed: test_a_late_create_failure_switches_back_and_restores_the_target pins the switch-back (the branch assertion catches the start_branch mutation). N1 fixed: remote_tracking_copy matches refs/remotes/<remote>/<branch> exactly per configured remote, with cross-segment and unconfigured-remote negatives. N3 fixed: rich escape. Targeted run 144 passed; ruff/format clean; mypy clean with mission_creation_errors.py included. Nit: _emit_create_events runs before _commit_create_scaffold, so the test's target-tip assertion never sees a moved tip; the tip-restore leg stays untested (a failure injected after the scaffold commit would pin it). Pre-existing: a late failure leaves the scaffold untracked, so a retry refuses WRITE_CHECKOUT_DIRTY (same as --start-branch).",
+        "Reopened for the dead-symbol gate finding",
+        "Cycle 3: dead-symbol gate fix only (create_target_switch.__all__).",
+        "Review cycle 3 passed. Only change: 2ee79588 drops TargetBranchMissingError and TargetCheckedOutElsewhereError from create_target_switch.__all__ (dead-symbol gate). Classes stay defined and raised in the module; the CLI catches them as MissionCreationError; tests import them directly. Run: tests/architectural/test_no_dead_symbols.py + test_create_target_switch.py + test_mission_create_implied_switch_7979.py = 76 passed; ruff/format clean. Note: remote_tracking_copy stays in __all__ and its only src importer is WP02's missions/planning_branch_holder.py, so if WP02 changes, recheck the dead-symbol gate. Earlier nit stands: the late-failure test's target-tip assertion cannot see a moved tip (events are emitted before the scaffold commit)."
+      ],
+      "provider": "__resolved_provider_absent__",
+      "review": null,
+      "review_result": {
+        "feedback_path": "/home/user/spec-kitty/kitty-specs/explicit-topology-planning-branch-01M8XDDP/tasks/WP01-adr-and-create-implied-switch/review-cycle-2.md",
+        "reference": "review-cycle://explicit-topology-planning-branch-01M8XDDP/WP01-adr-and-create-implied-switch/review-cycle-2.md",
+        "reviewer": "claude::reviewer-renata",
+        "verdict": "approved"
+      },
+      "role": "reviewer",
+      "shell_pid": 2690,
+      "shell_pid_created_at": "1796385614.81",
+      "subtasks": {
+        "T001": "done",
+        "T002": "done",
+        "T003": "done",
+        "T004": "done",
+        "T005": "done",
+        "T006": "done"
+      }
+    },
+    "WP02": {
+      "actor": "merge",
+      "agent": "claude::reviewer-rhea",
+      "agent_profile": "__resolved_profile_absent__",
+      "agent_profile_version": "__resolved_profile_version_absent__",
+      "force_count": 2,
+      "implementer_of_record": "claude::implementer-ivan",
+      "lane": "done",
+      "last_event_id": "01M90KKV7AT8Z8ZRX7VXE33NQ6",
+      "last_transition_at": "2026-12-04T13:24:04.970684+00:00",
+      "model": "__resolved_model_absent__",
+      "notes": [
+        "PRIMARY placement follows the planning branch for explicit lanes_with_coord Missions (root copy or not); PLANNING_CHECKOUT_MISSING refusals at lookup/read; handlers report the code; analysis inputs relativized against the holder. Owned files grew during implementation (tasks_status_cmd.py, analysis_report.py, two test files), recorded in the frontmatter. One stale test re-pinned to the accepted amendment (#7372 M2). Known: the dead-symbol gate flags WP01's two error classes (in __all__); WP01 will be reopened for that one-line fix.",
+        "Review cycle 1 addressed (see the fix commit). Blast radius: 4066 passed, 8 skipped, 0 failed (tests/missions tests/mission_runtime tests/context tests/status + FR-061/#7372 suites + 5 named gates). Residual noted: analysis_report._checkout_root_of keeps the repo-root relativization for a holder nested under the repo root (changing it would re-key in-flight default Missions' recorded hashes).",
+        "Review cycle 2 addressed: _confirms returns None only for uncovered copies; covered copy naming another target -> UNHELD (held and unheld tests). 49 passed (holder unit + 7980 e2e). FR-013 reading: next --json reports via the global envelope (message prefix + kind), recorded in the PR.",
+        "Review passed (cycle 3). All cycle-1/2 findings fixed: missing planning branch and covered target mismatch both refuse PLANNING_CHECKOUT_MISSING; selector, NFR-001 budget, NFR-002 fail-closed and door tests present and non-vacuous (mutation-checked). 177 passed/1 skipped targeted; ruff/format clean; mypy only pre-existing analysis_report.py:291. Accepted residuals/nits: _checkout_root_of keeps repo-root relativization for a holder nested under the root; FR-013 next --json reports via the global envelope (message prefix + kind), recorded in the PR; root_less_match GitCommandError catch is defence in depth."
+      ],
+      "provider": "__resolved_provider_absent__",
+      "review": null,
+      "review_result": {
+        "feedback_path": "/home/user/spec-kitty/kitty-specs/explicit-topology-planning-branch-01M8XDDP/tasks/WP02-primary-reads-follow-planning-branch/review-cycle-3.md",
+        "reference": "review-cycle://explicit-topology-planning-branch-01M8XDDP/WP02-primary-reads-follow-planning-branch/review-cycle-3.md",
+        "reviewer": "claude::reviewer-rhea",
+        "verdict": "approved"
+      },
+      "role": "reviewer",
+      "shell_pid": 15895,
+      "shell_pid_created_at": "1796387712.49",
+      "subtasks": {
+        "T007": "done",
+        "T008": "done",
+        "T009": "done",
+        "T010": "done",
+        "T011": "done",
+        "T012": "done"
+      }
+    },
+    "WP03": {
+      "actor": "merge",
+      "agent": "claude::reviewer-rhea",
+      "agent_profile": "__resolved_profile_absent__",
+      "agent_profile_version": "__resolved_profile_version_absent__",
+      "force_count": 1,
+      "implementer_of_record": "claude::implementer-ivan",
+      "lane": "done",
+      "last_event_id": "01M90KKVYFVKEJM3VQ41CK6DWE",
+      "last_transition_at": "2026-12-04T13:24:05.711424+00:00",
+      "model": "__resolved_model_absent__",
+      "notes": [
+        "Planning lane follows the holder (operator ruling 2026-12-04). 315 passed across planning_commit/planning_write_ref/claim/evidence-window/planning_claim_base/workspace/7980 suites; mypy clean.",
+        "Cycle 1 addressed. Label fixed via the shared helper (default wording byte-identical); waiver/self-heal tests exercise the real filter (mutation-checked); e2e asserts label + unmoved branches; evidence case re-pinned. Move-task advisory: inert for explicit Missions (planning-evidence leg only), as the reviewer found. lanes.json target_branch is written from meta.json at finalize, so the two agree. 644+223+13 targeted tests green; mypy clean.",
+        "Cycle 2 approved by claude::reviewer-rhea. Both cycle-1 blockers fixed: mission_branch_label names an explicit planning branch 'the planning branch <T> (the target branch)', with the default wording byte-identical, pinned by unit and e2e tests; the waiver and self-heal tests now run the real planning_mission_branch_target filter (mutation-checked red); the e2e pins that main and the target tips do not move. The test_wp_evidence_planning_window re-pin is legitimate: that case was already red at the end of WP02 (IMPLEMENTATION_UNREADABLE vs EVIDENCE_WINDOW_UNCOMPUTABLE), caused by WP02's accepted fail-closed refusal, and switching to an explicit 'lanes' Mission keeps the same path. Non-blocking follow-ups: (a) add an explicit lanes_with_coord unheld case asserting the refusal in the evidence-window test; (b) for_review_gate.py:249/266 and tasks_move_task.py:1572 still say 'Mission branch' for an explicit target, without misnaming it the coordination branch (campsite); (c) the label tells the two cases apart by the kitty/mission- prefix, a heuristic. Tests: 125 passed (WP03 suites + evidence window), 50 passed (label-pinning suites); ruff, format and mypy clean."
+      ],
+      "provider": "__resolved_provider_absent__",
+      "review": null,
+      "review_result": {
+        "feedback_path": "/home/user/spec-kitty/kitty-specs/explicit-topology-planning-branch-01M8XDDP/tasks/WP03-planning-lane-follows-holder/review-cycle-2.md",
+        "reference": "review-cycle://explicit-topology-planning-branch-01M8XDDP/WP03-planning-lane-follows-holder/review-cycle-2.md",
+        "reviewer": "claude::reviewer-rhea",
+        "verdict": "approved"
+      },
+      "role": "reviewer",
+      "shell_pid": 27506,
+      "shell_pid_created_at": "1796390256.72",
+      "subtasks": {
+        "T013": "done",
+        "T014": "done",
+        "T015": "done"
+      }
+    }
+  }
+}

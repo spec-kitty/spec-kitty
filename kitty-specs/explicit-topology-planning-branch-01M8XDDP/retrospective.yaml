@@ -1,0 +1,126 @@
+schema_version: 1
+mission_id: 01M8XDDPJ2SQS20EJ8GZ5PGPNP
+mission_slug: explicit-topology-planning-branch-01M8XDDP
+mission_number: 268
+friendly_name: 'Explicit-topology planning branch: create and read'
+mission_type: software-dev
+target_branch: issue-7979-7980-explicit-topology-planning-branch
+created_at: '2026-12-04T13:24:47.725603+00:00'
+created_by:
+  kind: runtime
+  id: spec-kitty-generator
+  display: Spec Kitty Generator
+provenance:
+  kind: runtime_post_completion
+  invoked_at: '2026-12-04T13:24:47.725603+00:00'
+  policy_resolved_from:
+    enabled: <default>
+    timing: <default>
+    failure_policy: <default>
+    write_record: <default>
+    generate_proposals: <default>
+    apply_proposals: <default>
+    permissions.write_record: <default>
+    permissions.inspect_mission_artifacts: <default>
+    permissions.propose_glossary_changes: <default>
+    permissions.propose_drg_changes: <default>
+    permissions.propose_doctrine_changes: <default>
+    permissions.apply_low_risk_changes: <default>
+    permissions.apply_structural_changes: <default>
+    precedence: <default>
+    generator: <default>
+policy_source:
+  enabled: <default>
+  timing: <default>
+  failure_policy: <default>
+  write_record: <default>
+  generate_proposals: <default>
+  apply_proposals: <default>
+  permissions.write_record: <default>
+  permissions.inspect_mission_artifacts: <default>
+  permissions.propose_glossary_changes: <default>
+  permissions.propose_drg_changes: <default>
+  permissions.propose_doctrine_changes: <default>
+  permissions.apply_low_risk_changes: <default>
+  permissions.apply_structural_changes: <default>
+  precedence: <default>
+  generator: <default>
+findings_status: has_findings
+helped: []
+not_helpful:
+- id: n-004
+  category: doc
+  summary: analysis-report.md records 2 finding(s)
+  evidence_refs:
+  - e-012
+  details: The analysis-report.md artifact for this mission records 2 finding(s) in its structured frontmatter. Review
+    them to understand documented issues and decisions.
+- id: n-001
+  category: review_loop
+  summary: WP01 required 2 rejection cycle(s) before approval
+  evidence_refs:
+  - e-009
+  details: WP WP01 was sent back to an earlier lane with documented review feedback 2 time(s).
+- id: n-002
+  category: review_loop
+  summary: WP02 required 2 rejection cycle(s) before approval
+  evidence_refs:
+  - e-010
+  details: WP WP02 was sent back to an earlier lane with documented review feedback 2 time(s).
+- id: n-003
+  category: review_loop
+  summary: WP03 required 1 rejection cycle(s) before approval
+  evidence_refs:
+  - e-011
+  details: WP WP03 was sent back to an earlier lane with documented review feedback 1 time(s).
+gaps:
+- id: g-001
+  category: doc
+  summary: data-model.md absent
+  evidence_refs:
+  - e-002
+  details: spec.md declares domain entities but data-model.md is missing. A data model document clarifies domain entity
+    relationships.
+proposals: []
+evidence_refs:
+- id: e-001
+  kind: file
+  path: kitty-specs/explicit-topology-planning-branch-01M8XDDP/meta.json
+- id: e-002
+  kind: file
+  path: kitty-specs/explicit-topology-planning-branch-01M8XDDP/spec.md
+- id: e-003
+  kind: file
+  path: kitty-specs/explicit-topology-planning-branch-01M8XDDP/plan.md
+- id: e-004
+  kind: file
+  path: kitty-specs/explicit-topology-planning-branch-01M8XDDP/tasks.md
+- id: e-005
+  kind: file
+  path: kitty-specs/explicit-topology-planning-branch-01M8XDDP/tasks/WP01-adr-and-create-implied-switch.md
+- id: e-006
+  kind: file
+  path: kitty-specs/explicit-topology-planning-branch-01M8XDDP/tasks/WP02-primary-reads-follow-planning-branch.md
+- id: e-007
+  kind: file
+  path: kitty-specs/explicit-topology-planning-branch-01M8XDDP/tasks/WP03-planning-lane-follows-holder.md
+- id: e-008
+  kind: file
+  path: kitty-specs/explicit-topology-planning-branch-01M8XDDP/status.events.jsonl
+- id: e-009
+  kind: event_range
+  path: kitty-specs/explicit-topology-planning-branch-01M8XDDP/status.events.jsonl
+  range: 01M90AV5C1BS1RMB41HQWGFE66..01M90EC4EVGSXZZ2ANEXGKSN0A
+- id: e-010
+  kind: event_range
+  path: kitty-specs/explicit-topology-planning-branch-01M8XDDP/status.events.jsonl
+  range: 01M90F9YKR5551QAQA58DCD2VZ..01M90GEA3JFAK3S7MKD7G2G678
+- id: e-011
+  kind: event_range
+  path: kitty-specs/explicit-topology-planning-branch-01M8XDDP/status.events.jsonl
+  range: 01M90J8474HN23T2MXJJZZF3TM
+- id: e-012
+  kind: file
+  path: kitty-specs/explicit-topology-planning-branch-01M8XDDP/analysis-report.md
+generator_version: '1.0'
+provenance_history: []
