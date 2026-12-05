@@ -91,7 +91,6 @@ from mission_runtime.resolution import (
     default_mission_primary_ref,
     default_mission_rule_applies,
     explicit_planning_rule_applies,
-    planning_branch_of,
     planning_checkout_missing_message,
     mission_context_for,
     placement_seam,
@@ -214,7 +213,6 @@ __all__ = [
     "mission_file_basenames_for_kind",
     "mission_has_landed",
     "placement_seam",
-    "planning_branch_of",
     "planning_checkout_missing_message",
     # #7860: one write-branch rule for the planning lane (workspace, claim base, evidence window).
     "planning_write_ref",

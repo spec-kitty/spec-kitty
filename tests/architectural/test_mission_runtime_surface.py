@@ -165,9 +165,8 @@ _PUBLIC_SURFACE = sorted(
         # #7860 (C-004): the one FR-061 predicate (the topic-holder locator reads it).
         "default_mission_rule_applies",
         # #7980 (ADR 2026-11-06-3 Amendment 2026-12-03): the explicit-Mission planning-branch
-        # predicate beside it, the one answer for both rules, and the refusal's one wording.
+        # predicate beside it and the refusal's one wording.
         "explicit_planning_rule_applies",
-        "planning_branch_of",
         "planning_checkout_missing_message",
         # owned-checkout-lifecycle-authority WP04 (review cycle 2, F4): the ONE
         # canonical handle-canonicalisation authority (slug / mid8 / full

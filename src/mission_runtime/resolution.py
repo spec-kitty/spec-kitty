@@ -1116,22 +1116,6 @@ def explicit_planning_rule_applies(topology_source: object, topology: object, ta
     )
 
 
-def planning_branch_of(meta: Mapping[str, object], *, landed: bool) -> str | None:
-    """The branch carrying a Mission's PRIMARY partition when a rule places it off the root, else ``None`` -- pure.
-
-    The one answer for both rules: a default Mission's ``mission_branch`` until it lands
-    (FR-061, :func:`default_mission_rule_applies`), an explicit ``lanes_with_coord`` Mission's
-    ``target_branch`` until it lands (:func:`explicit_planning_rule_applies`).
-    """
-    mission_branch = meta.get("mission_branch")
-    if default_mission_rule_applies(meta.get("topology_source"), mission_branch, landed):
-        return str(mission_branch)
-    target = meta.get("target_branch")
-    if explicit_planning_rule_applies(meta.get("topology_source"), meta.get("topology"), target, landed):
-        return str(target).strip()
-    return None
-
-
 def default_mission_primary_ref(topology_source: object, mission_branch: object, landed: bool, fallback_ref: str) -> str:
     """The PRIMARY write ref of a ``topology_source: default`` Mission (FR-061) -- pure.
 
