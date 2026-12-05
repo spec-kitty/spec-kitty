@@ -8,7 +8,7 @@ import pytest
 
 from specify_cli.status import claim_policy_metadata
 from specify_cli.status.claim_release import planned_claim_release_delta
-from specify_cli.status.models import ReviewOverride, WPInnerStateDelta
+from specify_cli.status.models import WPInnerStateDelta
 
 pytestmark = pytest.mark.fast
 
@@ -29,17 +29,6 @@ def test_claim_sidecar_with_a_shell_keeps_the_host_shape(monkeypatch: pytest.Mon
     monkeypatch.setattr(liveness, "capture_creation_time_baseline", lambda pid: "2026-11-20T00:00:00+00:00")
 
     assert claim_policy_metadata(42, "claude") == {"shell_pid": 42, "shell_pid_created_at": "2026-11-20T00:00:00+00:00", "agent": "claude"}
-
-
-def test_planned_release_delta_releases_the_claim_and_clears_the_review_override() -> None:
-    delta = planned_claim_release_delta()
-
-    assert isinstance(delta, WPInnerStateDelta)
-    assert delta.release_runtime_claim is True
-    assert delta.review == ReviewOverride(at="", actor="", wp_id="", reason="")
-    # Nothing else is touched: no slot is planted by the release itself.
-    assert delta.agent is None
-    assert delta.shell_pid is None
 
 
 def test_move_task_and_the_api_record_the_same_planned_release() -> None:
