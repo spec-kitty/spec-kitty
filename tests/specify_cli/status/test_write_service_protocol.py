@@ -601,7 +601,7 @@ def test_a_repair_acknowledgement_reads_its_action() -> None:
         {**_REPAIR_NONE, "movedBytes": 5},
         {**_REPAIR_NONE, "quarantinedFile": "status.events.jsonl.torn"},
         {**_REPAIR_QUARANTINED, "quarantinedFile": None},
-        {**_REPAIR_QUARANTINED, "quarantinedFile": "/tmp/host/path"},
+        {**_REPAIR_QUARANTINED, "quarantinedFile": "/srv/checkout/status.events.jsonl.torn"},
         {key: value for key, value in _REPAIR_NONE.items() if key != "quarantinedFile"},
         {**_REPAIR_NONE, "repaired": True},
         {**_REPAIR_QUARANTINED, "repaired": False},
