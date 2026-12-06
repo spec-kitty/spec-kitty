@@ -217,3 +217,32 @@ def test_unreadable_lanes_json_keeps_a_pr_accepted_lane_report_only(repo: tuple[
     _meta(root, accepted_at="2026-11-06T00:00:00+00:00", acceptance_mode="pr")
     (root / "kitty-specs" / _SLUG / "lanes.json").write_text("{not json", encoding="utf-8")
     assert _verdict(assess_worktrees(root, current_dir=root, probe=_idle), worktree).verdict is Verdict.MISSION_OWNED
+
+
+def test_live_dependency_lane_is_not_held(repo: tuple[Path, Path]) -> None:
+    # Negative control: the hold needs the cancellation, not the dependency alone.
+    root, worktree = repo
+    _meta(root, accepted_at="2026-11-06T00:00:00+00:00", acceptance_mode="pr")
+    _lanes(root, lane_b_depends_on_a=True)
+    assert _verdict(assess_worktrees(root, current_dir=root, probe=_idle), worktree).verdict is Verdict.LANDED
+
+
+def test_unreadable_status_surface_keeps_the_lane_and_the_doctor_runs(repo: tuple[Path, Path]) -> None:
+    # #8010 review: a pr-accepted coord Mission whose coordination branch was deleted (often the PR head,
+    # deleted after the merge) made the status read raise out of assess_worktrees.
+    root, worktree = repo
+    _meta(
+        root,
+        accepted_at="2026-11-06T00:00:00+00:00",
+        acceptance_mode="pr",
+        topology="lanes_with_coord",
+        coordination_branch=f"kitty/mission-{_SLUG}",
+    )
+    _lanes(root, lane_b_depends_on_a=True)
+    _cancel_wp01_by_operator(root)
+
+    verdict = _verdict(assess_worktrees(root, current_dir=root, probe=_idle), worktree)
+
+    assert verdict.verdict is Verdict.MISSION_OWNED
+    assert prune_landed(root, current_dir=root, probe=_idle) == []
+    assert worktree.exists()

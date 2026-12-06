@@ -26,7 +26,9 @@ verdict rule (``data-model.md``, first match wins):
    ``LANE_WORK_TIP_UNKNOWN`` own those worktrees, C-004), except a lane of a
    consolidated or pr-accepted Mission with no active consolidation record and
    no retention (:func:`released_mission_lane`, FR-039): it goes on to the
-   steps below like any other worktree
+   steps below like any other worktree. Until the Mission records ``merged_at``
+   (``consolidate``, or ``accept --mode pr --merge-commit``), a fully canceled
+   lane a live lane depends on stays ``mission_owned`` (#8010)
 6. locked -> ``not_landed`` (``LOCKED``)
 7. local state -> ``not_landed``: dirty by the guard's own predicate (tracked
    or untracked, nothing is residue), or an index entry flagged
@@ -493,7 +495,7 @@ def released_mission_slug(repo_root: Path, branch: str) -> str | None:
     """FR-039: the Mission directory name when ``branch`` is a released Mission's lane, else ``None``.
 
     Released: a lane of a consolidated or pr-accepted Mission with no active consolidation record
-    and no retention, and (before ``consolidate``) not a fully canceled lane a live lane depends on (#8010).
+    and no retention, and (until ``merged_at``) not a fully canceled lane a live lane depends on (#8010).
     Such a lane leaves the report-only ``mission_owned`` scope and is judged by the same proofs as any
     landed worktree (absorption, local state, process probe, the guard). Anything unreadable, an
     active record (``.kittify/runtime/merge/<mission_id>/state.json``) or a declared retention
@@ -519,31 +521,36 @@ def _consolidated(meta: dict[str, Any]) -> bool:
 
 
 def _held_for_consolidate(repo_root: Path, mission_slug: str, branch: str) -> bool:
-    """#8010: before ``consolidate``, a fully canceled lane a live lane depends on stays report-only.
+    """#8010: before the Mission records ``merged_at``, a fully canceled lane a live lane depends on stays report-only.
 
     ``consolidate`` reads that lane to subtract its commits from the dependent lane and refuses
     when its branch is gone; ``accept --mode pr`` keeps it for the same reason (#7931). The rule is
     the one both share (``reconciliation_kernel.canceled_dependency_lane_ids``) over the canceled
-    set ``consolidate`` reads (``acceptably_canceled_wp_ids``). An unreadable ``lanes.json`` keeps
-    the lane, like every other unreadable input of this proof.
+    set ``consolidate`` reads (``acceptably_canceled_wp_ids``). A lane no other lane lists in
+    ``depends_on_lanes`` is never held, so its status is not read. Anything unreadable on the
+    way (``lanes.json``, the placement seam, the status surface, e.g. a deleted coordination
+    branch) keeps the lane, like every other unreadable input of this proof.
     """
     from mission_runtime import MissionArtifactKind, placement_seam
 
     from specify_cli.consolidation.done_bookkeeping import acceptably_canceled_wp_ids
     from specify_cli.consolidation.reconciliation_kernel import canceled_dependency_lane_ids
     from specify_cli.lanes.persistence import CorruptLanesError, read_lanes_json
+    from specify_cli.missions._read_path_resolver import StatusReadPathNotFound
 
     parsed = parse_mission_slug_from_branch(branch)
     if parsed is None or parsed.lane_id is None:
         return False
+    lane_id = parsed.lane_id
     try:
         manifest = read_lanes_json(placement_seam(repo_root, mission_slug).read_dir(MissionArtifactKind.WORK_PACKAGE_TASK))
-    except CorruptLanesError:
+        if manifest is None or not any(lane_id in lane.depends_on_lanes for lane in manifest.lanes):
+            return False
+        canceled = frozenset(acceptably_canceled_wp_ids(repo_root, mission_slug))
+    except (CorruptLanesError, StatusReadPathNotFound, RuntimeError, OSError, ValueError):
+        # Unreadable: keep the lane report-only (fail closed), never crash the doctor.
         return True
-    if manifest is None:
-        return False
-    canceled = frozenset(acceptably_canceled_wp_ids(repo_root, mission_slug))
-    return parsed.lane_id in canceled_dependency_lane_ids(manifest, canceled)
+    return lane_id in canceled_dependency_lane_ids(manifest, canceled)
 
 
 def released_mission_lane(repo_root: Path, branch: str) -> bool:
