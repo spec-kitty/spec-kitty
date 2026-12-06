@@ -570,8 +570,10 @@ def malformed_problems(fixtures: list[gen.Fixture], found: Mapping[str, Mapping[
                 problems.append("dir-without-meta: the directory without meta.json is listed or refused")
             continue
         if fixture.name in SERVED_MALFORMED_FIXTURES:
-            if REFUSAL in document or not document.get("items"):
-                problems.append(f"{fixture.name}: the fixture is refused or lists no Mission, but events 11.5.0 serves it")
+            served = {mission.name for mission in (fixture.path / "kitty-specs").iterdir() if mission.is_dir()}
+            items = document.get("items") or []
+            if REFUSAL in document or {item["slug"] for item in items} != served or not all(item.get("eventCount") for item in items):
+                problems.append(f"{fixture.name}: the fixture is refused or does not list its Missions with their events, but events 11.5.0 serves it")
             continue
         refusal = document.get(REFUSAL)
         if refusal is None:
