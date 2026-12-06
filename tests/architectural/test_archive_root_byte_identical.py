@@ -146,6 +146,16 @@ _OPERATOR_SANCTIONED_CORRECTIONS: frozenset[str] = frozenset(
         "kitty-specs/058-hybrid-prompt-and-shim-agent-surface/tasks/WP04-consumer-migration.md",
         "kitty-specs/058-hybrid-prompt-and-shim-agent-surface/tasks/WP05-deploy-to-consumers.md",
         "kitty-specs/058-hybrid-prompt-and-shim-agent-surface/tasks/WP06-tests-and-validation.md",
+        # 2026-12-01 operator decision on #7794 (PR #7967): spec-kitty-events 11.5.0 lets a
+        # re-claim after a claim release keep agent, shell_pid and shell_pid_created_at, so
+        # these five derived snapshots no longer matched the reducer (mission-state audit
+        # SNAPSHOT_DRIFT). They are re-materialized with the audit's remedy; only the claim
+        # slots change. Remove these entries in a follow-up once the PR is on main.
+        "kitty-specs/charter-epic-golden-path-nfr-budget-01M35H35/status.json",
+        "kitty-specs/ci-nightly-interpreter-matrix-45min-timeout-01M3G17F/status.json",
+        "kitty-specs/durable-concurrent-review-cycle-records-01M0QRX7/status.json",
+        "kitty-specs/per-project-sync-consent-ledgers-01KZKMQZ/status.json",
+        "kitty-specs/sonar-new-code-reliability-01M6GRHZ/status.json",
     }
 )
 

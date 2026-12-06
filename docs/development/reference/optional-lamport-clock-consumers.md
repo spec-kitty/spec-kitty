@@ -19,7 +19,7 @@ not have to re-run the audit from scratch. Tracking issue: #6414 (parent epic #6
 
 ## The contract this page is written against
 
-Pinned floor: `spec-kitty-events>=11.3.0,<12` (`pyproject.toml`). Read from the installed
+Pinned floor: `spec-kitty-events>=11.5.0,<12` (`pyproject.toml`). Read from the installed
 package, not from the issue that requested the audit:
 
 | Surface | Behaviour |

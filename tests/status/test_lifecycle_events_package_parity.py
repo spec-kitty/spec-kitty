@@ -38,7 +38,7 @@ pytestmark = [pytest.mark.fast]
 
 #: The twelve CLI lifecycle constant names, not the package's separate
 #: ``CANONICAL_LIFECYCLE_EVENT_TYPES``. Each is exported at the ``spec_kitty_events``
-#: top level from the pinned floor (``>=11.3.0,<12``).
+#: top level from the pinned floor (``>=11.5.0,<12``).
 LIFECYCLE_CONSTANT_NAMES = (
     "PROJECT_INITIALIZED",
     "MISSION_CREATED",

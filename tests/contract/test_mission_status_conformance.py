@@ -518,6 +518,9 @@ def log_truncated_problems(fixtures: list[gen.Fixture], found: Mapping[str, Mapp
 
 
 BLANK_LINE_FIXTURES = ("blank-line", "blank-line-final")
+# A malformed-rows fixture whose rows the installed events version reads (#263, events 11.5.0):
+# a structured actor carrying a profile source is served, never refused.
+SERVED_MALFORMED_FIXTURES = frozenset({"profile-source-actor"})
 
 
 def blank_line_resume_problems(ledger: Path, cursor: Mapping[str, Any]) -> list[str]:
@@ -565,6 +568,12 @@ def malformed_problems(fixtures: list[gen.Fixture], found: Mapping[str, Mapping[
         if fixture.name == "dir-without-meta":
             if REFUSAL in document or [item["slug"] for item in items_of(found[fixture.name])] != ["with-meta"]:
                 problems.append("dir-without-meta: the directory without meta.json is listed or refused")
+            continue
+        if fixture.name in SERVED_MALFORMED_FIXTURES:
+            served = {mission.name for mission in (fixture.path / "kitty-specs").iterdir() if mission.is_dir()}
+            items = document.get("items") or []
+            if REFUSAL in document or {item["slug"] for item in items} != served or not all(item.get("eventCount") for item in items):
+                problems.append(f"{fixture.name}: the fixture is refused or does not list its Missions with their events, but events 11.5.0 serves it")
             continue
         refusal = document.get(REFUSAL)
         if refusal is None:
