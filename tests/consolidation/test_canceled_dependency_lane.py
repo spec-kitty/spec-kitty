@@ -16,6 +16,7 @@ refusing, and each has a unit here.
 from __future__ import annotations
 
 import inspect
+import shlex
 import subprocess
 from collections.abc import Callable
 from dataclasses import dataclass
@@ -302,14 +303,18 @@ def _unreadable(
     return unreadable
 
 
-# The #5569 refusal text for a missing or unreadable lane-a, as it read before spec-kitty#5937 (byte-identity pin).
-_PRE_5937_LANE_A_TEXT = (
+# The #5569 refusal text for a missing or unreadable lane-a (byte-identity pin). Unchanged by spec-kitty#5937; its
+# recovery was rewritten by #8011 (operator ruling 2026-12-06): the lane-tip ref it named is usually cleared at cancel time.
+_LANE_A_REFUSAL_TEXT = (
     "fully-canceled lane lane-a (branch 'kitty/mission-canceled-dep-lane-a') is a dependency of a live lane but its commits "
     "cannot be read (the branch is missing or its history is unreadable): its canceled content, which the dependent lane "
-    "inherited, cannot be told apart from approved work. Recovery: restore 'kitty/mission-canceled-dep-lane-a' (for example "
-    "`git branch kitty/mission-canceled-dep-lane-a refs/spec-kitty/lane-tip/kitty/mission-canceled-dep-lane-a` when a "
-    "lane-tip ref was recorded, or from `git reflog`), then re-run `spec-kitty consolidate`; if the branch was rebuilt, run "
-    "`spec-kitty consolidate --abort` before re-running"
+    "inherited, cannot be told apart from approved work. Recovery: restore 'kitty/mission-canceled-dep-lane-a' at its last "
+    "tip with `git branch kitty/mission-canceled-dep-lane-a <sha>`, then re-run `spec-kitty consolidate`; if the branch was "
+    "rebuilt, run `spec-kitty consolidate --abort` before re-running. Find the tip, first match wins: the lane-tip ref "
+    "`refs/spec-kitty/lane-tip/kitty/mission-canceled-dep-lane-a` if it still exists (it is usually cleared when the lane's "
+    "last work package is canceled); the `recreate: git branch ...` line the lane cleanup printed when it removed the lane; "
+    "the last hash printed by `git log --all --merges --format='%H %P' --grep='^Merge dependency lane lane-a into '` (the "
+    "dependency merge's second parent); or a commit `git fsck --lost-found` lists"
 )
 
 
@@ -320,7 +325,7 @@ def test_fully_canceled_dependency_lane_whose_branch_is_gone_refuses(dep: Dep) -
     unreadable = _unreadable(dep, _started_then_canceled("WP01"))
 
     assert unreadable == [_UnreadableCanceledLane("lane-a", _branch("lane-a"))]
-    assert _unreadable_canceled_dependency_refusal_text(unreadable) == _PRE_5937_LANE_A_TEXT
+    assert _unreadable_canceled_dependency_refusal_text(unreadable) == _LANE_A_REFUSAL_TEXT
 
 
 def test_fully_canceled_dependency_lane_with_an_unreadable_range_refuses(dep: Dep) -> None:
@@ -546,3 +551,45 @@ def test_approved_dependency_commit_stays_exempt_and_passes_the_closed_world(dep
     outcome = _resolve_in_lane_b(dep, never_exempt=frozenset())
 
     assert isinstance(outcome, Attributed)
+
+
+# --------------------------------------------------------------------------- #
+# #8011 -- the restore remedy names a recovery that still works
+# --------------------------------------------------------------------------- #
+
+
+def _recovery_command(refusal: str) -> list[str]:
+    """The ``git log ... --format=%H %P`` command the refusal prints to find a merged-in tip."""
+    start = refusal.index("`git log --all --merges")
+    command = refusal[start + 1 : refusal.index("`", start + 1)]
+    return shlex.split(command)
+
+
+def test_restore_remedy_finds_the_tip_through_the_dependency_merge(tmp_path: Path) -> None:
+    """The lane-tip ref is cleared at cancel time (#8011); the dependency merge still names the tip."""
+    repo = tmp_path / "repo"
+    repo.mkdir()
+    _git(repo, "init", "-q", "-b", _TARGET)
+    _git(repo, "config", "user.email", "t@example.invalid")
+    _git(repo, "config", "user.name", "Test")
+    _git(repo, "config", "commit.gpgsign", "false")
+    base = _commit(repo, "README.md", "init\n")
+    manifest = _manifest(_lane("lane-a", "WP01"), _lane("lane-b", "WP02", ("lane-a",)))
+    _git(repo, "checkout", "-q", "-b", _branch("lane-a"), base)
+    canceled_sha = _commit(repo, _ALPHA, "ALPHA = 'canceled work'\n")
+    _git(repo, "checkout", "-q", "-b", _branch("lane-b"), base)
+    _commit(repo, _BETA, "BETA = 'approved work'\n")
+    # The allocator's message when the dependency cannot be fast-forwarded (lanes/worktree_allocator.py).
+    _git(repo, "merge", "-q", "--no-ff", "-m", "Merge dependency lane lane-a into lane-b", _branch("lane-a"))
+    _git(repo, "branch", "-D", _branch("lane-a"))
+    dep = Dep(repo=repo, manifest=manifest, base=base, canceled_sha=canceled_sha, approved_sha="")
+
+    refusal = _unreadable_canceled_dependency_refusal_text(_unreadable(dep, _started_then_canceled("WP01")))
+
+    assert f"refs/spec-kitty/lane-tip/{_branch('lane-a')}" in refusal
+    assert "`recreate: git branch" in refusal
+    assert "git fsck --lost-found" in refusal
+    found = _git(repo, *_recovery_command(refusal)[1:]).split()
+    assert found[-1] == canceled_sha, f"the merge's second parent is the canceled tip: {found}"
+    _git(repo, "branch", _branch("lane-a"), found[-1])
+    assert _unreadable(dep, _started_then_canceled("WP01")) == []

@@ -776,9 +776,13 @@ def _unreadable_canceled_dependency_clause(lane: _UnreadableCanceledLane) -> str
     return (
         f"fully-canceled lane {lane_id} (branch '{branch}') is a dependency of a live lane but its commits cannot be read "
         "(the branch is missing or its history is unreadable): its canceled content, which the dependent lane inherited, "
-        f"cannot be told apart from approved work. Recovery: restore '{branch}' (for example "
-        f"`git branch {branch} refs/spec-kitty/lane-tip/{branch}` when a lane-tip ref was recorded, or from `git reflog`), "
-        "then re-run `spec-kitty consolidate`; if the branch was rebuilt, run `spec-kitty consolidate --abort` before re-running"
+        f"cannot be told apart from approved work. Recovery: restore '{branch}' at its last tip with `git branch {branch} <sha>`, "
+        "then re-run `spec-kitty consolidate`; if the branch was rebuilt, run `spec-kitty consolidate --abort` before re-running. "
+        f"Find the tip, first match wins: the lane-tip ref `refs/spec-kitty/lane-tip/{branch}` if it still exists (it is usually "
+        "cleared when the lane's last work package is canceled); the `recreate: git branch ...` line the lane cleanup printed when "
+        "it removed the lane; the last hash printed by "
+        f"`git log --all --merges --format='%H %P' --grep='^Merge dependency lane {lane_id} into '` (the dependency merge's second "
+        "parent); or a commit `git fsck --lost-found` lists"
     )
 
 
