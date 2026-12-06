@@ -399,7 +399,24 @@ SANCTIONED_OVERLAY_PATHS: tuple[str, ...] = (
     "kitty-specs/up-org-doctrine-consumers-01M05YAB/status.events.jsonl",
     "kitty-specs/up-org-doctrine-consumers-01M05YAB/status.json",
 )
-FULL_CORPUS_SANCTIONED_COUNT = 25
+# #7794 (PR #7967, operator decision 2026-12-01): spec-kitty-events 11.5.0 restores a
+# re-claim's claim slots after a claim release, so the corpus's derived snapshots for
+# these Missions drift under the new reducer. Their bytes are read from the PR's
+# re-materialization commit, which holds the 11.5.0 output. The per-project event log
+# is overlaid with it: the exported corpus holds that Mission's pre-redaction log
+# (#4260), whose snapshot no commit records; main's log and snapshot travel together.
+SANCTIONED_AT_7794 = "2e2047eb1be61d22d0623600d8ea939855d97121"
+SANCTIONED_OVERLAY_PATHS_7794: tuple[str, ...] = (
+    "kitty-specs/durable-concurrent-review-cycle-records-01M0QRX7/status.json",
+    "kitty-specs/per-project-sync-consent-ledgers-01KZKMQZ/status.events.jsonl",
+    "kitty-specs/per-project-sync-consent-ledgers-01KZKMQZ/status.json",
+)
+FULL_CORPUS_SANCTIONED_COUNT = 28
+
+
+def _sanctioned_source(path: str) -> str:
+    """The pinned commit whose bytes overlay ``path``: the #7794 pin wins over the older one."""
+    return SANCTIONED_AT_7794 if path in SANCTIONED_OVERLAY_PATHS_7794 else SANCTIONED_AT
 
 
 def _apply_sanctioned_corrections(repo: Path) -> list[str]:
@@ -407,15 +424,15 @@ def _apply_sanctioned_corrections(repo: Path) -> list[str]:
 
     Only paths that already exist in the exported tree are rewritten; absent
     paths are skipped and never created. The path set is
-    ``SANCTIONED_OVERLAY_PATHS``. The narrower non-full fixture contains none of
+    ``SANCTIONED_OVERLAY_PATHS`` plus ``SANCTIONED_OVERLAY_PATHS_7794``. The narrower non-full fixture contains none of
     them, so the overlay applies 0 there.
     """
     applied: list[str] = []
-    for path in sorted(SANCTIONED_OVERLAY_PATHS):
+    for path in sorted({*SANCTIONED_OVERLAY_PATHS, *SANCTIONED_OVERLAY_PATHS_7794}):
         target = repo / path
         if not target.is_file():
             continue
-        target.write_bytes(git(REPO_ROOT, "show", f"{SANCTIONED_AT}:{path}"))
+        target.write_bytes(git(REPO_ROOT, "show", f"{_sanctioned_source(path)}:{path}"))
         applied.append(path)
     return applied
 

@@ -19,7 +19,7 @@
   "work_packages": {
     "WP01": {
       "actor": "user",
-      "agent": null,
+      "agent": "codex",
       "agent_profile": "__resolved_profile_absent__",
       "agent_profile_version": "__resolved_profile_version_absent__",
       "force_count": 9,
@@ -47,8 +47,8 @@
         "verdict": "approved"
       },
       "role": "reviewer",
-      "shell_pid": null,
-      "shell_pid_created_at": null,
+      "shell_pid": 92579,
+      "shell_pid_created_at": "1787573794.331037",
       "subtasks": {
         "T001": "done",
         "T002": "done",
@@ -62,7 +62,7 @@
     },
     "WP02": {
       "actor": "user",
-      "agent": null,
+      "agent": "codex",
       "agent_profile": "__resolved_profile_absent__",
       "agent_profile_version": "__resolved_profile_version_absent__",
       "force_count": 8,
@@ -87,8 +87,8 @@
         "verdict": "approved"
       },
       "role": "reviewer",
-      "shell_pid": null,
-      "shell_pid_created_at": null,
+      "shell_pid": 26945,
+      "shell_pid_created_at": "1787570893.643474",
       "subtasks": {
         "T006": "done",
         "T007": "done",
@@ -102,7 +102,7 @@
     },
     "WP03": {
       "actor": "user",
-      "agent": null,
+      "agent": "codex",
       "agent_profile": "__resolved_profile_absent__",
       "agent_profile_version": "__resolved_profile_version_absent__",
       "force_count": 5,
@@ -125,8 +125,8 @@
         "verdict": "approved"
       },
       "role": "reviewer",
-      "shell_pid": null,
-      "shell_pid_created_at": null,
+      "shell_pid": 93598,
+      "shell_pid_created_at": "1787573827.068796",
       "subtasks": {
         "T011": "done",
         "T012": "done",
@@ -168,8 +168,8 @@
         "verdict": "approved"
       },
       "role": "reviewer",
-      "shell_pid": null,
-      "shell_pid_created_at": null,
+      "shell_pid": 35175,
+      "shell_pid_created_at": "1787575513.843022",
       "subtasks": {
         "T017": "done",
         "T018": "done",
@@ -184,7 +184,7 @@
     },
     "WP05": {
       "actor": "user",
-      "agent": null,
+      "agent": "codex",
       "agent_profile": "__resolved_profile_absent__",
       "agent_profile_version": "__resolved_profile_version_absent__",
       "force_count": 5,
@@ -207,8 +207,8 @@
         "verdict": "approved"
       },
       "role": "reviewer",
-      "shell_pid": null,
-      "shell_pid_created_at": null,
+      "shell_pid": 61633,
+      "shell_pid_created_at": "1787572426.969369",
       "subtasks": {
         "T023": "done",
         "T024": "done",
@@ -220,7 +220,7 @@
     },
     "WP06": {
       "actor": "user",
-      "agent": null,
+      "agent": "codex",
       "agent_profile": "__resolved_profile_absent__",
       "agent_profile_version": "__resolved_profile_version_absent__",
       "force_count": 5,
@@ -244,8 +244,8 @@
         "verdict": "approved"
       },
       "role": "reviewer",
-      "shell_pid": null,
-      "shell_pid_created_at": null,
+      "shell_pid": 62719,
+      "shell_pid_created_at": "1787572454.300669",
       "subtasks": {
         "T026": "done",
         "T027": "done",
@@ -273,8 +273,8 @@
         "verdict": "approved"
       },
       "role": "reviewer",
-      "shell_pid": null,
-      "shell_pid_created_at": null,
+      "shell_pid": 56736,
+      "shell_pid_created_at": "1787578236.062848",
       "subtasks": {
         "T029": "done",
         "T030": "done",

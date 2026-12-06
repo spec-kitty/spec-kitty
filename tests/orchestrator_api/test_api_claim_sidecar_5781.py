@@ -140,22 +140,6 @@ def test_transition_to_planned_releases_the_claim_and_keeps_the_implementer_of_r
     assert state.get("implementer_of_record") == "claude"
 
 
-_KNOWN_7794 = (
-    "#7794: spec_kitty_events.diary.reduce_parsed folds every annotation after every transition, "
-    "so a rollback's claim release also clears the slots the LATER claim set. Same for move-task."
-)
-
-
-def _expect_7794(slots_hold: bool) -> None:
-    """Strict-xfail the one known-wrong assertion without muting the assertions before it (#7794).
-
-    Fails when the slots hold, so fixing #7794 forces the guard's removal (``xfail(strict=True)`` parity).
-    """
-    if not slots_hold:
-        pytest.xfail(_KNOWN_7794)
-    pytest.fail("#7794 is fixed: assert the claim slots directly and drop this guard")
-
-
 def test_after_an_api_rollback_another_implementer_claims_unforced(tmp_path: Path) -> None:
     repo_root, mission_dir = _make_mission(tmp_path, _SLUG)
     _host_shaped_claim(mission_dir, "claude")
@@ -169,8 +153,8 @@ def test_after_an_api_rollback_another_implementer_claims_unforced(tmp_path: Pat
     assert state["implementer_of_record"] == "codex"
     # The new claim event records its agent through the shared sidecar.
     assert _claim_event_metadata(mission_dir)["agent"] == "codex"
-    # Known gap (#7794): the later claim's agent slot is cleared by the earlier release.
-    _expect_7794(_wp01(mission_dir).get("agent") == "codex")
+    # #7794: the earlier release no longer clears the later claim's agent slot.
+    assert _wp01(mission_dir).get("agent") == "codex"
 
 
 def test_a_policy_agent_key_cannot_name_the_claimant(tmp_path: Path) -> None:
@@ -248,9 +232,9 @@ def test_after_an_api_rollback_host_implement_claims_unforced(flat_topology_miss
     assert _claim_event_metadata(ctx.primary_feature_dir)["agent"] == "codex"
     reclaim = [e for e in read_events(ctx.primary_feature_dir) if e.wp_id == "WP01" and Lane(e.to_lane) == Lane.CLAIMED][-1]
     assert reclaim.force is False
-    # Known gap (#7794), a regression on this path from the #7644 release: the release folds after the later
-    # host claim and clears agent/shell_pid, as it already did after move-task --to planned.
-    _expect_7794(state.get("agent") == "codex" and bool(state.get("shell_pid")))
+    # #7794: the release no longer clears the later host claim's agent/shell_pid.
+    assert state.get("agent") == "codex"
+    assert state.get("shell_pid")
 
 
 def test_an_api_claimed_wp_meets_the_host_ownership_guard(flat_topology_mission: FlatTopologyContext) -> None:
