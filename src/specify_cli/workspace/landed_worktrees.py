@@ -484,7 +484,7 @@ def _mission_meta_for_lane(repo_root: Path, branch: str) -> tuple[str, dict[str,
 
 def _is_released(meta: dict[str, Any]) -> bool:
     """Consolidated (``merged_at``) or accepted in pr mode."""
-    if str(meta.get("merged_at") or "").strip():
+    if _consolidated(meta):
         return True
     return bool(str(meta.get("accepted_at") or "").strip()) and meta.get("acceptance_mode") == "pr"
 
@@ -493,7 +493,8 @@ def released_mission_slug(repo_root: Path, branch: str) -> str | None:
     """FR-039: the Mission directory name when ``branch`` is a released Mission's lane, else ``None``.
 
     Released: a lane of a consolidated or pr-accepted Mission with no active consolidation record
-    and no retention. Such a lane leaves the report-only ``mission_owned`` scope and is judged by the same proofs as any
+    and no retention, and (before ``consolidate``) not a fully canceled lane a live lane depends on (#8010).
+    Such a lane leaves the report-only ``mission_owned`` scope and is judged by the same proofs as any
     landed worktree (absorption, local state, process probe, the guard). Anything unreadable, an
     active record (``.kittify/runtime/merge/<mission_id>/state.json``) or a declared retention
     (``retain_worktrees`` / ``retain_branches`` present and not ``false``: a malformed value retains) keeps it report-only.
@@ -508,7 +509,41 @@ def released_mission_slug(repo_root: Path, branch: str) -> str | None:
     if not mission_id:
         return None
     active = os.path.lexists(repo_root / ".kittify" / "runtime" / "merge" / mission_id / "state.json")
-    return None if active else mission_slug
+    if active or (not _consolidated(meta) and _held_for_consolidate(repo_root, mission_slug, branch)):
+        return None
+    return mission_slug
+
+
+def _consolidated(meta: dict[str, Any]) -> bool:
+    return bool(str(meta.get("merged_at") or "").strip())
+
+
+def _held_for_consolidate(repo_root: Path, mission_slug: str, branch: str) -> bool:
+    """#8010: before ``consolidate``, a fully canceled lane a live lane depends on stays report-only.
+
+    ``consolidate`` reads that lane to subtract its commits from the dependent lane and refuses
+    when its branch is gone; ``accept --mode pr`` keeps it for the same reason (#7931). The rule is
+    the one both share (``reconciliation_kernel.canceled_dependency_lane_ids``) over the canceled
+    set ``consolidate`` reads (``acceptably_canceled_wp_ids``). An unreadable ``lanes.json`` keeps
+    the lane, like every other unreadable input of this proof.
+    """
+    from mission_runtime import MissionArtifactKind, placement_seam
+
+    from specify_cli.consolidation.done_bookkeeping import acceptably_canceled_wp_ids
+    from specify_cli.consolidation.reconciliation_kernel import canceled_dependency_lane_ids
+    from specify_cli.lanes.persistence import CorruptLanesError, read_lanes_json
+
+    parsed = parse_mission_slug_from_branch(branch)
+    if parsed is None or parsed.lane_id is None:
+        return False
+    try:
+        manifest = read_lanes_json(placement_seam(repo_root, mission_slug).read_dir(MissionArtifactKind.WORK_PACKAGE_TASK))
+    except CorruptLanesError:
+        return True
+    if manifest is None:
+        return False
+    canceled = frozenset(acceptably_canceled_wp_ids(repo_root, mission_slug))
+    return parsed.lane_id in canceled_dependency_lane_ids(manifest, canceled)
 
 
 def released_mission_lane(repo_root: Path, branch: str) -> bool:
