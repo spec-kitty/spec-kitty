@@ -3,7 +3,10 @@
 # Every code of WriteRefusalCode appears exactly once. origin: cli means the CLI raises this exact
 # string today, in `source` (a tracked file whose text holds the literal); origin: protocol means the
 # contract mints it and the CLI has no counterpart. Every guard reason names the CLI file that raises
-# it as text today and a fragment of that text (`source_text`, verbatim in the file).
+# it as text today and a fragment of that text (`source_text`, verbatim in the file), or is
+# origin: protocol when the contract mints it with no CLI counterpart (stale_from_lane, provisional).
+# The coordination write is a ref commit (mission-write 1.0.1, #7284): the codes that presuppose a
+# coordination worktree are off the wire, and the three COORDINATION_* ref codes are protocol-only.
 # tests/contract/test_mission_write_contract.py checks this file against the contract, the client
 # shapes (specify_cli.status.write_service_protocol) and the cited sources.
 codes:
@@ -14,17 +17,15 @@ codes:
   - {code: MISSION_NOT_FOUND, status: 404, origin: cli, source: src/specify_cli/cli/selector_resolution.py}
   - {code: STATUS_LOCK_HELD, status: 409, origin: cli, source: src/specify_cli/status/locking.py}
   - {code: BOOKKEEPING_DOUBLE_EVENT_ID, status: 409, origin: cli, source: src/specify_cli/coordination/transaction_errors.py}
-  - {code: COORD_STATUS_SURFACE_DIVERGED, status: 409, origin: cli, source: src/specify_cli/coordination/transaction_errors.py}
+  - {code: COORDINATION_REF_MOVED, status: 409, origin: protocol}
+  - {code: COORDINATION_REF_CHECKED_OUT, status: 409, origin: protocol}
   - {code: PROTECTED_BRANCH_REFUSED, status: 422, origin: cli, source: src/specify_cli/coordination/types.py}
   - {code: DESTINATION_REF_NOT_FOUND, status: 422, origin: cli, source: src/specify_cli/coordination/types.py}
   - {code: DESTINATION_REF_INVALID_SHAPE, status: 422, origin: cli, source: src/specify_cli/coordination/policy.py}
   - {code: DESTINATION_REF_NOT_LOCAL, status: 422, origin: cli, source: src/specify_cli/coordination/policy.py}
-  - {code: BOOKKEEPING_WORKTREE_MISSING, status: 422, origin: cli, source: src/specify_cli/coordination/transaction_errors.py}
-  - {code: FALLBACK_COORD_WORKTREE_UNRESOLVED, status: 422, origin: cli, source: src/specify_cli/coordination/status_transition.py}
   - {code: COORDINATION_BRANCH_DELETED, status: 422, origin: cli, source: src/specify_cli/coordination/surface_resolver.py}
-  - {code: COORDINATION_WORKTREE_UNMATERIALIZED, status: 422, origin: cli, source: src/specify_cli/coordination/surface_resolver.py}
   - {code: OWNED_MISSION_PATH_REFUSED, status: 422, origin: cli, source: src/specify_cli/coordination/status_transition.py}
-  - {code: COORD_STATUS_SURFACE_UNREADABLE, status: 500, origin: cli, source: src/specify_cli/coordination/transaction_errors.py}
+  - {code: COORDINATION_LEDGER_UNREADABLE, status: 500, origin: protocol}
   - {code: STATUS_EVENT_PERSISTENCE_VERIFICATION_FAILED, status: 500, origin: cli, source: src/specify_cli/status/store.py}
   - {code: BOOKKEEPING_COMMIT_FAILED, status: 500, origin: cli, source: src/specify_cli/coordination/transaction_errors.py}
   - {code: WRITE_LOCATION_UNVERIFIED, status: 422, origin: protocol}
@@ -52,3 +53,4 @@ reasons:
   - {reason: done_evidence_incomplete, code: TRANSITION_REJECTED, source: src/specify_cli/status/emit.py, source_text: "Moving to done requires evidence"}
   - {reason: claim_held_by_other_actor, code: WP_ALREADY_CLAIMED, source: src/specify_cli/status/work_package_lifecycle.py, source_text: "class WorkPackageClaimConflict"}
   - {reason: start_rejected, code: TRANSITION_REJECTED, source: src/specify_cli/status/work_package_lifecycle.py, source_text: "class WorkPackageStartRejected"}
+  - {reason: stale_from_lane, code: TRANSITION_REJECTED, origin: protocol}
