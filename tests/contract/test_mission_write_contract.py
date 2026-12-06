@@ -19,6 +19,7 @@ spec-kitty-events (``make sync-services``, #6915); the bundle keeps each example
 from __future__ import annotations
 
 import ast
+import json
 import subprocess
 from collections.abc import Iterator, Mapping
 from dataclasses import dataclass
@@ -383,16 +384,16 @@ COORDINATION_BRANCH = "kitty/mission-demo-01M5Z6N5"
 
 
 def _ref_commit_unit_from_the_port(tmp_path: Path) -> wsp.TransitionUnit:
-    """A coordination write: the caller asks from the repository root; the Mission directory is a path in the branch's tree."""
-    ref_tree_root = tmp_path / ".worktrees" / "demo-01M5Z6N5-coord"
-    mission_dir = ref_tree_root / "kitty-specs" / "demo-01M5Z6N5"
+    """A coordination write: the caller asks from the repository root; the branch comes from the Mission's meta.json."""
+    mission_dir = tmp_path / ".worktrees" / "demo-01M5Z6N5-coord" / "kitty-specs" / "demo-01M5Z6N5"
     mission_dir.mkdir(parents=True)
+    (mission_dir / "meta.json").write_text(json.dumps({"coordination_branch": COORDINATION_BRANCH}), encoding="utf-8")
     transition = WorkPackageTransition(
         write_location=mission_dir,
         rows=(_Row(_plain_unit()["rows"][0]),),
         write_contract=EventLogWriteContract.coordination_transaction_append(mission_dir),
     )
-    return wsp.transition_unit_from(transition, checkout=tmp_path, repository_root=tmp_path, destination_ref=COORDINATION_BRANCH, ref_tree_root=ref_tree_root)
+    return wsp.transition_unit_from(transition, checkout=tmp_path, repository_root=tmp_path)
 
 
 def _checkout_append_unit_from_the_port(tmp_path: Path) -> wsp.TransitionUnit:
