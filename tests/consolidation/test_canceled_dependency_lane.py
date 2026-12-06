@@ -302,14 +302,20 @@ def _unreadable(
     return unreadable
 
 
-# The #5569 refusal text for a missing or unreadable lane-a, as it read before spec-kitty#5937 (byte-identity pin).
-_PRE_5937_LANE_A_TEXT = (
+# The #5569 refusal text for a missing or unreadable lane-a (byte-identity pin). Unchanged by spec-kitty#5937; its
+# recovery was rewritten by #8011 (operator ruling 2026-12-06): the lane-tip ref it named is usually cleared at cancel
+# time, and a restore at a guessed (older) tip would let canceled work count as approved.
+_LANE_A_REFUSAL_TEXT = (
     "fully-canceled lane lane-a (branch 'kitty/mission-canceled-dep-lane-a') is a dependency of a live lane but its commits "
     "cannot be read (the branch is missing or its history is unreadable): its canceled content, which the dependent lane "
-    "inherited, cannot be told apart from approved work. Recovery: restore 'kitty/mission-canceled-dep-lane-a' (for example "
-    "`git branch kitty/mission-canceled-dep-lane-a refs/spec-kitty/lane-tip/kitty/mission-canceled-dep-lane-a` when a "
-    "lane-tip ref was recorded, or from `git reflog`), then re-run `spec-kitty consolidate`; if the branch was rebuilt, run "
-    "`spec-kitty consolidate --abort` before re-running"
+    "inherited, cannot be told apart from approved work. Recovery: restore 'kitty/mission-canceled-dep-lane-a' at its exact "
+    "last tip with `git branch kitty/mission-canceled-dep-lane-a <sha>`, then re-run `spec-kitty consolidate`; if the branch "
+    "was rebuilt, run `spec-kitty consolidate --abort` before re-running. The exact tip is the lane-tip ref "
+    "`refs/spec-kitty/lane-tip/kitty/mission-canceled-dep-lane-a` if it still exists (it is usually cleared when the lane's "
+    "last work package is canceled), or the sha a lane cleanup printed in its `recreate: git branch ...` line when it "
+    "removed the lane. Do not recreate the branch at a guessed commit: a tip older than the one the dependent lane "
+    "inherited lets the canceled work count as approved. With neither source, the canceled work cannot be told apart "
+    "safely: leave the Mission unconsolidated and report it"
 )
 
 
@@ -320,7 +326,7 @@ def test_fully_canceled_dependency_lane_whose_branch_is_gone_refuses(dep: Dep) -
     unreadable = _unreadable(dep, _started_then_canceled("WP01"))
 
     assert unreadable == [_UnreadableCanceledLane("lane-a", _branch("lane-a"))]
-    assert _unreadable_canceled_dependency_refusal_text(unreadable) == _PRE_5937_LANE_A_TEXT
+    assert _unreadable_canceled_dependency_refusal_text(unreadable) == _LANE_A_REFUSAL_TEXT
 
 
 def test_fully_canceled_dependency_lane_with_an_unreadable_range_refuses(dep: Dep) -> None:
@@ -546,3 +552,31 @@ def test_approved_dependency_commit_stays_exempt_and_passes_the_closed_world(dep
     outcome = _resolve_in_lane_b(dep, never_exempt=frozenset())
 
     assert isinstance(outcome, Attributed)
+
+
+# --------------------------------------------------------------------------- #
+# #8011 -- the restore remedy names only exact tips, and warns against a guess
+# --------------------------------------------------------------------------- #
+
+
+def test_restore_remedy_names_only_exact_tip_sources(dep: Dep) -> None:
+    _git(dep.repo, "branch", "-D", _branch("lane-a"))
+    refusal = _unreadable_canceled_dependency_refusal_text(_unreadable(dep, _started_then_canceled("WP01")))
+
+    assert f"`refs/spec-kitty/lane-tip/{_branch('lane-a')}`" in refusal
+    assert "`recreate: git branch ...`" in refusal
+    assert "Do not recreate the branch at a guessed commit" in refusal
+    # Routes that cannot name the exact tip (#8011 review): never offered.
+    assert "git reflog" not in refusal and "fsck" not in refusal and "git log" not in refusal
+
+
+def test_restore_from_the_named_lane_tip_ref_clears_the_refusal(dep: Dep) -> None:
+    """Following the first named route on a real repository: the restored lane reads again."""
+    branch = _branch("lane-a")
+    _git(dep.repo, "update-ref", f"refs/spec-kitty/lane-tip/{branch}", dep.canceled_sha)
+    _git(dep.repo, "branch", "-D", branch)
+    assert _unreadable(dep, _started_then_canceled("WP01")) != []
+
+    _git(dep.repo, "branch", branch, f"refs/spec-kitty/lane-tip/{branch}")
+
+    assert _unreadable(dep, _started_then_canceled("WP01")) == []
