@@ -122,3 +122,127 @@ def test_prune_second_run_changes_nothing(repo: tuple[Path, Path]) -> None:
     assert len(prune_landed(root, current_dir=root, probe=_idle)) == 1
     assert prune_landed(root, current_dir=root, probe=_idle) == []
     assert not any(v.removable for v in assess_worktrees(root, current_dir=root, probe=_idle).verdicts)
+
+
+# --- #8010: a fully canceled lane a live lane depends on stays for consolidate ----------------
+
+
+def _lanes(root: Path, *, lane_b_depends_on_a: bool) -> None:
+    """lane-a holds WP01, lane-b holds WP02 (optionally depending on lane-a)."""
+    from specify_cli.lanes.models import ExecutionLane, LanesManifest
+    from specify_cli.lanes.persistence import write_lanes_json
+
+    lanes = [
+        ExecutionLane(lane_id="lane-a", wp_ids=("WP01",), write_scope=(), predicted_surfaces=(), depends_on_lanes=(), parallel_group=0),
+        ExecutionLane(
+            lane_id="lane-b",
+            wp_ids=("WP02",),
+            write_scope=(),
+            predicted_surfaces=(),
+            depends_on_lanes=("lane-a",) if lane_b_depends_on_a else (),
+            parallel_group=0,
+        ),
+    ]
+    manifest = LanesManifest(
+        version=1,
+        mission_slug=_SLUG,
+        mission_id=_MISSION_ID,
+        mission_branch=f"kitty/mission-{_SLUG}",
+        target_branch="main",
+        lanes=lanes,
+        computed_at="2026-12-06T00:00:00+00:00",
+        computed_from="test",
+    )
+    write_lanes_json(root / "kitty-specs" / _SLUG, manifest)
+
+
+def _cancel_wp01_by_operator(root: Path) -> None:
+    """WP01 claimed, started, then canceled with operator provenance (what ``move-task --note`` persists)."""
+    hops = [("planned", "claimed", None), ("claimed", "in_progress", None), ("in_progress", "canceled", "operator ruling")]
+    lines = []
+    for i, (from_lane, to_lane, reason) in enumerate(hops, start=1):
+        event = {
+            "actor": "operator",
+            "at": f"2026-12-06T00:00:0{i}+00:00",
+            "event_id": f"01HXYZPRUNE00000000000000{i}",
+            "evidence": None,
+            "execution_mode": "worktree",
+            "feature_slug": _SLUG,
+            "force": False,
+            "from_lane": from_lane,
+            "reason": reason,
+            "review_ref": None,
+            "to_lane": to_lane,
+            "wp_id": "WP01",
+        }
+        if reason is not None:
+            event["reason_source"] = "operator"
+        lines.append(json.dumps(event, sort_keys=True))
+    (root / "kitty-specs" / _SLUG / "status.events.jsonl").write_text("\n".join(lines) + "\n", encoding="utf-8")
+
+
+def test_pr_accepted_canceled_lane_a_live_lane_depends_on_stays_report_only(repo: tuple[Path, Path]) -> None:
+    root, worktree = repo
+    _meta(root, accepted_at="2026-11-06T00:00:00+00:00", acceptance_mode="pr")
+    _lanes(root, lane_b_depends_on_a=True)
+    _cancel_wp01_by_operator(root)
+
+    verdict = _verdict(assess_worktrees(root, current_dir=root, probe=_idle), worktree)
+
+    assert verdict.verdict is Verdict.MISSION_OWNED and verdict.reason is Reason.MISSION_LANE
+    assert prune_landed(root, current_dir=root, probe=_idle) == []
+    assert worktree.exists()
+    assert _git(root, "branch", "--list", _LANE)
+
+
+def test_pr_accepted_canceled_lane_nobody_depends_on_is_a_candidate(repo: tuple[Path, Path]) -> None:
+    root, worktree = repo
+    _meta(root, accepted_at="2026-11-06T00:00:00+00:00", acceptance_mode="pr")
+    _lanes(root, lane_b_depends_on_a=False)
+    _cancel_wp01_by_operator(root)
+    assert _verdict(assess_worktrees(root, current_dir=root, probe=_idle), worktree).verdict is Verdict.LANDED
+
+
+def test_consolidated_canceled_dependency_lane_is_a_candidate(repo: tuple[Path, Path]) -> None:
+    # After consolidate (merged_at) nothing reads the lane any more: the hold ends.
+    root, worktree = repo
+    _meta(root, merged_at="2026-11-06T00:00:00+00:00")
+    _lanes(root, lane_b_depends_on_a=True)
+    _cancel_wp01_by_operator(root)
+    assert _verdict(assess_worktrees(root, current_dir=root, probe=_idle), worktree).verdict is Verdict.LANDED
+
+
+def test_unreadable_lanes_json_keeps_a_pr_accepted_lane_report_only(repo: tuple[Path, Path]) -> None:
+    root, worktree = repo
+    _meta(root, accepted_at="2026-11-06T00:00:00+00:00", acceptance_mode="pr")
+    (root / "kitty-specs" / _SLUG / "lanes.json").write_text("{not json", encoding="utf-8")
+    assert _verdict(assess_worktrees(root, current_dir=root, probe=_idle), worktree).verdict is Verdict.MISSION_OWNED
+
+
+def test_live_dependency_lane_is_not_held(repo: tuple[Path, Path]) -> None:
+    # Negative control: the hold needs the cancellation, not the dependency alone.
+    root, worktree = repo
+    _meta(root, accepted_at="2026-11-06T00:00:00+00:00", acceptance_mode="pr")
+    _lanes(root, lane_b_depends_on_a=True)
+    assert _verdict(assess_worktrees(root, current_dir=root, probe=_idle), worktree).verdict is Verdict.LANDED
+
+
+def test_unreadable_status_surface_keeps_the_lane_and_the_doctor_runs(repo: tuple[Path, Path]) -> None:
+    # #8010 review: a pr-accepted coord Mission whose coordination branch was deleted (often the PR head,
+    # deleted after the merge) made the status read raise out of assess_worktrees.
+    root, worktree = repo
+    _meta(
+        root,
+        accepted_at="2026-11-06T00:00:00+00:00",
+        acceptance_mode="pr",
+        topology="lanes_with_coord",
+        coordination_branch=f"kitty/mission-{_SLUG}",
+    )
+    _lanes(root, lane_b_depends_on_a=True)
+    _cancel_wp01_by_operator(root)
+
+    verdict = _verdict(assess_worktrees(root, current_dir=root, probe=_idle), worktree)
+
+    assert verdict.verdict is Verdict.MISSION_OWNED
+    assert prune_landed(root, current_dir=root, probe=_idle) == []
+    assert worktree.exists()
