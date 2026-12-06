@@ -13,7 +13,7 @@ import json
 import os
 import stat
 import threading
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import Any
 
@@ -115,31 +115,29 @@ def test_transition_batch_and_annotation_wire_shapes() -> None:
 COORDINATION_BRANCH = "kitty/mission-demo-01M5Z6N5"
 
 
-def _coordination_transition(tmp_path: Path) -> tuple[WorkPackageTransition, Path]:
-    ref_tree_root = tmp_path / "repo" / ".worktrees" / "demo-coord"
-    mission_dir = ref_tree_root / "kitty-specs" / "demo-01M5Z6N5"
+def _coordination_transition(tmp_path: Path, meta: Any = None) -> WorkPackageTransition:
+    mission_dir = tmp_path / "repo" / ".worktrees" / "demo-coord" / "kitty-specs" / "demo-01M5Z6N5"
     mission_dir.mkdir(parents=True)
-    transition = WorkPackageTransition(
+    if meta is not None:
+        (mission_dir / "meta.json").write_text(meta if isinstance(meta, str) else json.dumps(meta), encoding="utf-8")
+    return WorkPackageTransition(
         write_location=mission_dir,
         rows=(_Row(EVENT_ID, {"wp_id": "WP03", "actor": "claude"}),),
         write_contract=EventLogWriteContract.coordination_transaction_append(mission_dir),
     )
-    return transition, ref_tree_root
 
 
 def test_transition_unit_from_a_coordination_write_is_a_ref_commit_onto_its_branch(tmp_path: Path) -> None:
-    transition, ref_tree_root = _coordination_transition(tmp_path)
+    transition = _coordination_transition(tmp_path, {"coordination_branch": COORDINATION_BRANCH})
     repository_root = tmp_path / "repo"
 
-    unit = wsp.transition_unit_from(
-        transition, checkout=repository_root, repository_root=repository_root, destination_ref=COORDINATION_BRANCH, ref_tree_root=ref_tree_root
-    )
+    unit = wsp.transition_unit_from(transition, checkout=repository_root / ".worktrees" / "demo-lane-a", repository_root=repository_root)
 
     assert unit.wp_id == "WP03"
     assert unit.rows == ({"event_id": EVENT_ID, "wp_id": "WP03", "actor": "claude"},)
     assert unit.context == wsp.RequestContext(
         actor="claude",
-        checkout=".",
+        checkout=".worktrees/demo-lane-a",
         mission_directory="kitty-specs/demo-01M5Z6N5",
         write_surface=wsp.WriteSurface.COORDINATION_REF_COMMIT,
         destination_ref=COORDINATION_BRANCH,
@@ -147,25 +145,47 @@ def test_transition_unit_from_a_coordination_write_is_a_ref_commit_onto_its_bran
     assert unit.context.to_wire()["writeSurface"] == "coordination_ref_commit"
 
 
-@pytest.mark.parametrize("missing", ["destination_ref", "ref_tree_root"])
-def test_transition_unit_from_a_coordination_write_refuses_without_its_branch_or_tree(tmp_path: Path, missing: str) -> None:
-    transition, ref_tree_root = _coordination_transition(tmp_path)
+@pytest.mark.parametrize(
+    "meta",
+    [None, "{not json", {"coordination_branch": ""}, {"coordination_branch": 7}, {}],
+    ids=["missing", "malformed", "empty-branch", "non-string-branch", "no-branch"],
+)
+def test_transition_unit_from_a_coordination_write_refuses_without_its_coordination_branch(tmp_path: Path, meta: Any) -> None:
+    transition = _coordination_transition(tmp_path, meta)
     repository_root = tmp_path / "repo"
-    arguments: dict[str, Any] = {"destination_ref": COORDINATION_BRANCH, "ref_tree_root": ref_tree_root}
-    del arguments[missing]
 
     with pytest.raises(wsp.ProtocolShapeError):
-        wsp.transition_unit_from(transition, checkout=repository_root, repository_root=repository_root, **arguments)
+        wsp.transition_unit_from(transition, checkout=repository_root, repository_root=repository_root)
 
 
-def test_a_checkout_append_sends_a_resolved_destination_ref_as_given(tmp_path: Path) -> None:
-    mission_dir = tmp_path / "kitty-specs" / "demo"
-    mission_dir.mkdir(parents=True)
-    transition = WorkPackageTransition(write_location=mission_dir, rows=(_Row(EVENT_ID, {"wp_id": "WP01", "actor": "a"}),))
+@pytest.mark.parametrize(
+    ("checkout", "destination_ref"),
+    [(".worktrees/demo-lane-a", None), (".", "kitty/mission-demo")],
+    ids=["lane-checkout", "destination-ref"],
+)
+def test_a_checkout_append_from_another_checkout_or_with_a_ref_is_refused(checkout: str, destination_ref: str | None) -> None:
+    # mission-write 1.0.1: the service answers WRITE_LOCATION_UNVERIFIED to either.
+    with pytest.raises(wsp.ProtocolShapeError):
+        wsp.RequestContext(
+            actor="claude", checkout=checkout, mission_directory="kitty-specs/demo", write_surface=wsp.WriteSurface.CHECKOUT_APPEND, destination_ref=destination_ref
+        )
 
-    unit = wsp.transition_unit_from(transition, checkout=tmp_path, repository_root=tmp_path, destination_ref="kitty/mission-demo")
 
-    assert (unit.context.write_surface, unit.context.destination_ref) == (wsp.WriteSurface.CHECKOUT_APPEND, "kitty/mission-demo")
+def test_a_ref_commit_without_its_branch_is_refused() -> None:
+    with pytest.raises(wsp.ProtocolShapeError):
+        wsp.RequestContext(actor="claude", checkout=".", mission_directory="kitty-specs/demo", write_surface=wsp.WriteSurface.COORDINATION_REF_COMMIT)
+
+
+@pytest.mark.parametrize(
+    "change",
+    [{"mission_directory": "kitty-specs/other"}, {"write_surface": wsp.WriteSurface.COORDINATION_REF_COMMIT, "destination_ref": COORDINATION_BRANCH}],
+    ids=["mission-directory", "surface-and-ref"],
+)
+def test_a_batch_of_units_landing_in_different_places_is_refused(change: dict[str, Any]) -> None:
+    other = wsp.TransitionUnit(wp_id="WP02", rows=({"event_id": EVENT_ID, "wp_id": "WP02"},), context=replace(_context(), **change))
+
+    with pytest.raises(wsp.ProtocolShapeError):
+        wsp.TransitionBatch(units=(_unit(), other))
 
 
 def test_transition_unit_from_a_flat_shell_append_is_a_primary_append_at_the_root(tmp_path: Path) -> None:
@@ -555,3 +575,49 @@ def test_an_unknown_write_target_is_a_shape_error(tmp_path: Path) -> None:
 
     with pytest.raises(wsp.ProtocolShapeError):
         wsp.transition_unit_from(transition, checkout=tmp_path, repository_root=tmp_path)
+
+
+# -- status-log repair --------------------------------------------------------
+
+_REPAIR_QUARANTINED = {"repaired": True, "action": "quarantined", "movedBytes": 37, "quarantinedFile": "status.events.jsonl.torn", "readableAfterRepair": True}
+_REPAIR_NONE = {"repaired": False, "action": "none", "movedBytes": 0, "quarantinedFile": None, "readableAfterRepair": True}
+
+
+def test_a_repair_request_carries_only_its_context() -> None:
+    assert wsp.StatusLogRepairRequest(context=_context()).to_wire() == {"context": _context().to_wire()}
+
+
+def test_a_repair_acknowledgement_reads_its_action() -> None:
+    ack = wsp.StatusLogRepairAck.from_wire(_REPAIR_QUARANTINED)
+
+    assert (ack.action, ack.moved_bytes, ack.quarantined_file, ack.repaired) == (wsp.StatusLogRepairAction.QUARANTINED, 37, "status.events.jsonl.torn", True)
+
+
+@pytest.mark.parametrize(
+    "wire",
+    [
+        {**_REPAIR_NONE, "action": "rewritten"},
+        {**_REPAIR_QUARANTINED, "movedBytes": -1},
+        {**_REPAIR_NONE, "movedBytes": 5},
+        {**_REPAIR_NONE, "quarantinedFile": "status.events.jsonl.torn"},
+        {**_REPAIR_QUARANTINED, "quarantinedFile": None},
+        {**_REPAIR_QUARANTINED, "quarantinedFile": "/tmp/host/path"},
+        {key: value for key, value in _REPAIR_NONE.items() if key != "quarantinedFile"},
+        {**_REPAIR_NONE, "repaired": True},
+        {**_REPAIR_QUARANTINED, "repaired": False},
+    ],
+    ids=[
+        "unknown-action",
+        "negative-bytes",
+        "bytes-without-quarantine",
+        "file-without-quarantine",
+        "quarantine-without-file",
+        "host-path",
+        "file-key-missing",
+        "repaired-with-none",
+        "not-repaired-with-quarantine",
+    ],
+)
+def test_a_repair_acknowledgement_breaking_the_contract_is_refused(wire: dict[str, Any]) -> None:
+    with pytest.raises(wsp.ProtocolShapeError):
+        wsp.StatusLogRepairAck.from_wire(wire)
