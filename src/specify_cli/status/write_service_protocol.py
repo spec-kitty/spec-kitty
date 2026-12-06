@@ -43,9 +43,11 @@ if TYPE_CHECKING:
 # (category_c_write_service_client_6675). Everything else stays importable (tests use it).
 __all__ = [
     "PROTOCOL_ONLY_CODES",
+    "PROTOCOL_ONLY_REASONS",
     "REASON_CODE",
     "WRITE_PROTOCOL_HEADER",
     "AnnotationRequest",
+    "StatusLogRepairRequest",
     "TransitionBatch",
     "endpoint_file_path",
     "negotiate_protocol_version",
@@ -88,19 +90,24 @@ class WriteSurface(enum.StrEnum):
 
     ``checkout_append`` is a direct append in the checkout that holds the Mission
     directory (the CLI's ``EventLogWriteTarget.PRIMARY_CHECKOUT_APPEND``, whose
-    internal name predates the glossary); ``coordination_transaction_append`` is an
-    append inside the coordination transaction.
+    internal name predates the glossary); ``coordination_ref_commit`` is the
+    coordination write: the service commits the appended event log straight onto
+    the coordination branch named by ``destinationRef``, from git objects, with a
+    compare-and-swap ref update, and reads or writes no coordination worktree
+    (mission-write 1.0.1, spec-kitty-events ADR-0007; #7284). It replaces the
+    retired ``coordination_transaction_append`` wire value.
     """
 
     CHECKOUT_APPEND = "checkout_append"
-    COORDINATION_TRANSACTION_APPEND = "coordination_transaction_append"
+    COORDINATION_REF_COMMIT = "coordination_ref_commit"
 
 
-# The CLI's EventLogWriteTarget values, mapped to the wire values.
+# The CLI's EventLogWriteTarget values, mapped to the wire values. The CLI's in-process
+# coordination transaction append is served by the service as a ref commit (#7284).
 _SURFACE_BY_TARGET: Mapping[str, WriteSurface] = MappingProxyType(
     {
         "primary_checkout_append": WriteSurface.CHECKOUT_APPEND,
-        "coordination_transaction_append": WriteSurface.COORDINATION_TRANSACTION_APPEND,
+        "coordination_transaction_append": WriteSurface.COORDINATION_REF_COMMIT,
     }
 )
 
@@ -109,7 +116,9 @@ class WriteRefusalCode(enum.StrEnum):
     """Every ``code`` a write-service refusal carries (the contract's ``WriteRefusalCode``).
 
     The CLI codes are the strings the CLI raises today, verbatim; the
-    protocol-only ones are listed in :data:`PROTOCOL_ONLY_CODES`.
+    protocol-only ones are listed in :data:`PROTOCOL_ONLY_CODES`. The codes that
+    presuppose a coordination worktree are not on the wire: the coordination
+    write is a ref commit (mission-write 1.0.1, #7284).
     """
 
     TRANSITION_REJECTED = "TRANSITION_REJECTED"
@@ -119,17 +128,15 @@ class WriteRefusalCode(enum.StrEnum):
     MISSION_NOT_FOUND = "MISSION_NOT_FOUND"
     STATUS_LOCK_HELD = "STATUS_LOCK_HELD"
     BOOKKEEPING_DOUBLE_EVENT_ID = "BOOKKEEPING_DOUBLE_EVENT_ID"
-    COORD_STATUS_SURFACE_DIVERGED = "COORD_STATUS_SURFACE_DIVERGED"
+    COORDINATION_REF_MOVED = "COORDINATION_REF_MOVED"
+    COORDINATION_REF_CHECKED_OUT = "COORDINATION_REF_CHECKED_OUT"
     PROTECTED_BRANCH_REFUSED = "PROTECTED_BRANCH_REFUSED"
     DESTINATION_REF_NOT_FOUND = "DESTINATION_REF_NOT_FOUND"
     DESTINATION_REF_INVALID_SHAPE = "DESTINATION_REF_INVALID_SHAPE"
     DESTINATION_REF_NOT_LOCAL = "DESTINATION_REF_NOT_LOCAL"
-    BOOKKEEPING_WORKTREE_MISSING = "BOOKKEEPING_WORKTREE_MISSING"
-    FALLBACK_COORD_WORKTREE_UNRESOLVED = "FALLBACK_COORD_WORKTREE_UNRESOLVED"
     COORDINATION_BRANCH_DELETED = "COORDINATION_BRANCH_DELETED"
-    COORDINATION_WORKTREE_UNMATERIALIZED = "COORDINATION_WORKTREE_UNMATERIALIZED"
     OWNED_MISSION_PATH_REFUSED = "OWNED_MISSION_PATH_REFUSED"
-    COORD_STATUS_SURFACE_UNREADABLE = "COORD_STATUS_SURFACE_UNREADABLE"
+    COORDINATION_LEDGER_UNREADABLE = "COORDINATION_LEDGER_UNREADABLE"
     STATUS_EVENT_PERSISTENCE_VERIFICATION_FAILED = "STATUS_EVENT_PERSISTENCE_VERIFICATION_FAILED"
     BOOKKEEPING_COMMIT_FAILED = "BOOKKEEPING_COMMIT_FAILED"
     WRITE_LOCATION_UNVERIFIED = "WRITE_LOCATION_UNVERIFIED"
@@ -155,7 +162,8 @@ _STATUS_BY_FAMILY: dict[int, tuple[WriteRefusalCode, ...]] = {
         _C.DEPENDENCIES_NOT_SATISFIED,
         _C.STATUS_LOCK_HELD,
         _C.BOOKKEEPING_DOUBLE_EVENT_ID,
-        _C.COORD_STATUS_SURFACE_DIVERGED,
+        _C.COORDINATION_REF_MOVED,
+        _C.COORDINATION_REF_CHECKED_OUT,
         _C.EVENT_ID_CONFLICT,
     ),
     413: (_C.REQUEST_TOO_LARGE,),
@@ -164,14 +172,11 @@ _STATUS_BY_FAMILY: dict[int, tuple[WriteRefusalCode, ...]] = {
         _C.DESTINATION_REF_NOT_FOUND,
         _C.DESTINATION_REF_INVALID_SHAPE,
         _C.DESTINATION_REF_NOT_LOCAL,
-        _C.BOOKKEEPING_WORKTREE_MISSING,
-        _C.FALLBACK_COORD_WORKTREE_UNRESOLVED,
         _C.COORDINATION_BRANCH_DELETED,
-        _C.COORDINATION_WORKTREE_UNMATERIALIZED,
         _C.OWNED_MISSION_PATH_REFUSED,
         _C.WRITE_LOCATION_UNVERIFIED,
     ),
-    500: (_C.COORD_STATUS_SURFACE_UNREADABLE, _C.STATUS_EVENT_PERSISTENCE_VERIFICATION_FAILED, _C.BOOKKEEPING_COMMIT_FAILED),
+    500: (_C.COORDINATION_LEDGER_UNREADABLE, _C.STATUS_EVENT_PERSISTENCE_VERIFICATION_FAILED, _C.BOOKKEEPING_COMMIT_FAILED),
     503: (_C.SERVICE_BUSY, _C.SERVICE_DRAINING),
 }
 
@@ -181,6 +186,9 @@ REFUSAL_STATUS: Mapping[WriteRefusalCode, int] = MappingProxyType({code: status 
 #: Codes the contract mints because the CLI has no counterpart today.
 PROTOCOL_ONLY_CODES: frozenset[WriteRefusalCode] = frozenset(
     {
+        _C.COORDINATION_REF_MOVED,
+        _C.COORDINATION_REF_CHECKED_OUT,
+        _C.COORDINATION_LEDGER_UNREADABLE,
         _C.WRITE_LOCATION_UNVERIFIED,
         _C.REQUEST_MALFORMED,
         _C.PROTOCOL_VERSION_UNSUPPORTED,
@@ -212,6 +220,7 @@ class WriteRefusalReason(enum.StrEnum):
     DONE_EVIDENCE_INCOMPLETE = "done_evidence_incomplete"
     CLAIM_HELD_BY_OTHER_ACTOR = "claim_held_by_other_actor"
     START_REJECTED = "start_rejected"
+    STALE_FROM_LANE = "stale_from_lane"
 
     @property
     def urn(self) -> str:
@@ -232,6 +241,8 @@ REASON_CODE: Mapping[WriteRefusalReason, WriteRefusalCode] = MappingProxyType(
         for reason in WriteRefusalReason
     }
 )
+#: Reasons the contract mints because the CLI raises no counterpart text today (provisional).
+PROTOCOL_ONLY_REASONS: frozenset[WriteRefusalReason] = frozenset({_R.STALE_FROM_LANE})
 _REASON_BY_URN: Mapping[str, WriteRefusalReason] = MappingProxyType({reason.urn: reason for reason in WriteRefusalReason})
 
 
@@ -247,6 +258,10 @@ class RequestContext:
     mission_directory: str
     write_surface: WriteSurface
     destination_ref: str | None = None
+
+    def __post_init__(self) -> None:
+        if self.write_surface is WriteSurface.COORDINATION_REF_COMMIT and not self.destination_ref:
+            raise ProtocolShapeError("a coordination ref commit names the coordination branch it commits onto")
 
     def to_wire(self) -> dict[str, Any]:
         return {
@@ -300,6 +315,16 @@ class AnnotationRequest:
         return {"wpId": self.wp_id, "row": dict(self.row), "context": self.context.to_wire()}
 
 
+@dataclass(frozen=True)
+class StatusLogRepairRequest:
+    """An explicit, operator-invoked repair of one Mission's status log (``repairStatusLog``)."""
+
+    context: RequestContext
+
+    def to_wire(self) -> dict[str, Any]:
+        return {"context": self.context.to_wire()}
+
+
 def _relative(path: Path, base: Path, what: str) -> str:
     try:
         relative = path.resolve().relative_to(base.resolve())
@@ -308,15 +333,26 @@ def _relative(path: Path, base: Path, what: str) -> str:
     return relative.as_posix() or "."
 
 
-def transition_unit_from(transition: WorkPackageTransition, *, checkout: Path, repository_root: Path) -> TransitionUnit:
+def transition_unit_from(
+    transition: WorkPackageTransition,
+    *,
+    checkout: Path,
+    repository_root: Path,
+    destination_ref: str | None = None,
+    ref_tree_root: Path | None = None,
+) -> TransitionUnit:
     """Map the port's :class:`~runtime.next.event_bridge.WorkPackageTransition` to a request unit.
 
-    ``checkout`` is the checkout that holds the Mission directory (the
-    repository root checkout, a lane worktree, or the coordination worktree for
-    a coordination append);
-    ``repository_root`` is the repository root checkout. The write contract's
-    target becomes ``writeSurface``; a direct append with no write contract is a
-    checkout append.
+    ``repository_root`` is the repository root checkout and ``checkout`` the
+    caller's checkout, sent relative to it. The write contract's target becomes
+    ``writeSurface``; a direct append with no write contract is a checkout append.
+
+    For a checkout append the Mission directory is sent relative to ``checkout``,
+    which holds it. A coordination write is a ref commit (#7284): it needs
+    ``destination_ref``, the coordination branch the service commits onto, and
+    ``ref_tree_root``, a directory laid out as the tree of that branch, against
+    which the Mission directory is made relative; ``checkout`` then only names who
+    asks. ``destination_ref`` is sent as given for a checkout append.
     """
     rows = tuple(row.to_dict() for row in transition.rows)
     first = rows[0]
@@ -332,11 +368,18 @@ def transition_unit_from(transition: WorkPackageTransition, *, checkout: Path, r
         surface = mapped
     else:
         raise ProtocolShapeError("the write contract names a write target the protocol does not know")
+    if surface is WriteSurface.COORDINATION_REF_COMMIT:
+        if ref_tree_root is None:
+            raise ProtocolShapeError("a coordination ref commit needs the root of the tree of its destination ref")
+        location_base = ref_tree_root
+    else:
+        location_base = checkout
     context = RequestContext(
         actor=actor,
         checkout=_relative(checkout, repository_root, "checkout"),
-        mission_directory=_relative(transition.write_location, checkout, "write location"),
+        mission_directory=_relative(transition.write_location, location_base, "write location"),
         write_surface=surface,
+        destination_ref=destination_ref,
     )
     return TransitionUnit(wp_id=wp_id, rows=rows, context=context)
 
@@ -438,6 +481,52 @@ class Handshake:
             service_version=_field(wire, "serviceVersion", str),
             instance_id=_field(wire, "instanceId", str),
             repository_id=_field(wire, "repositoryId", str),
+        )
+
+
+class StatusLogRepairAction(enum.StrEnum):
+    """What a status-log repair did (the contract's ``StatusLogRepairAction``)."""
+
+    NONE = "none"
+    COMPLETED = "completed"
+    QUARANTINED = "quarantined"
+
+
+QUARANTINED_STATUS_LOG = "status.events.jsonl.torn"
+
+
+@dataclass(frozen=True)
+class StatusLogRepairAck:
+    """The outcome of a status-log repair."""
+
+    repaired: bool
+    action: StatusLogRepairAction
+    moved_bytes: int
+    quarantined_file: str | None
+    readable_after_repair: bool
+
+    @classmethod
+    def from_wire(cls, wire: Mapping[str, Any]) -> StatusLogRepairAck:
+        try:
+            action = StatusLogRepairAction(_field(wire, "action", str))
+        except ValueError as exc:
+            raise ProtocolShapeError("unknown repair action") from exc
+        moved_bytes = _field(wire, "movedBytes", int)
+        if moved_bytes < 0 or (moved_bytes and action is not StatusLogRepairAction.QUARANTINED):
+            raise ProtocolShapeError("field 'movedBytes' is negative, or positive for an action that moves nothing")
+        quarantined_file = wire.get("quarantinedFile")
+        expected_file = QUARANTINED_STATUS_LOG if action is StatusLogRepairAction.QUARANTINED else None
+        if quarantined_file != expected_file:
+            raise ProtocolShapeError(f"field 'quarantinedFile' must be {expected_file!r} for action {action.value!r}")
+        repaired = _field(wire, "repaired", bool)
+        if repaired is (action is StatusLogRepairAction.NONE):
+            raise ProtocolShapeError("field 'repaired' is true exactly when the action is not 'none'")
+        return cls(
+            repaired=repaired,
+            action=action,
+            moved_bytes=moved_bytes,
+            quarantined_file=quarantined_file,
+            readable_after_repair=_field(wire, "readableAfterRepair", bool),
         )
 
 

@@ -991,7 +991,15 @@ entries:
   category: category_c_write_service_client_6675
   issue: '#6195'
 - module: specify_cli.status.write_service_protocol
+  name: PROTOCOL_ONLY_REASONS
+  category: category_c_write_service_client_6675
+  issue: '#6195'
+- module: specify_cli.status.write_service_protocol
   name: REASON_CODE
+  category: category_c_write_service_client_6675
+  issue: '#6195'
+- module: specify_cli.status.write_service_protocol
+  name: StatusLogRepairRequest
   category: category_c_write_service_client_6675
   issue: '#6195'
 - module: specify_cli.status.write_service_protocol
