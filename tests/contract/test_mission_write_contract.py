@@ -1,7 +1,7 @@
 """Acceptance and refusal-parity tests of the ``mission-write`` contract (#6675, ADR 2026-10-27-1).
 
 The module is resolved with the contract resolver (the one resolution authority) and checked
-against the operator's protocol rulings: six operations, the bearer scheme on every one, the
+against the operator's protocol rulings: seven operations, the bearer scheme on every one, the
 protocol header on every one but the handshake, closed success bodies and a ``WriteRefusal`` for
 every refusal. Refusal-code parity is checked three ways: the contract, the client shapes
 (``specify_cli.status.write_service_protocol``) and the inventory
@@ -44,7 +44,14 @@ WRITE_MODULE = "mission-write"
 TOOLS_DIR = expected_extra_root("contract_tools") / "contracts" / "tools"
 MODULE_DIR = expected_extra_root("contracts") / "bundle" / WRITE_MODULE
 #: The ``code`` of each ``WriteRefusal`` example the contract carries; the list must equal the bundle's, so an empty one fails.
-REFUSAL_EXAMPLE_CODES = ("DEPENDENCIES_NOT_SATISFIED", "PROTECTED_BRANCH_REFUSED", "SERVICE_BUSY", "TRANSITION_REJECTED", "WRITE_TOKEN_INVALID")
+REFUSAL_EXAMPLE_CODES = (
+    "COORDINATION_REF_MOVED",
+    "DEPENDENCIES_NOT_SATISFIED",
+    "PROTECTED_BRANCH_REFUSED",
+    "SERVICE_BUSY",
+    "TRANSITION_REJECTED",
+    "WRITE_TOKEN_INVALID",
+)
 PARITY_FILE = Path(__file__).resolve().parent / "fixtures" / "mission_write_refusal_parity.yaml"
 CLIENT_SOURCE = REPO_ROOT / "src" / "specify_cli" / "services" / "client.py"
 
@@ -54,6 +61,7 @@ OPERATIONS = {
     ("/missions/{missionId}/work-package-transitions", "post"): "recordWorkPackageTransition",
     ("/missions/{missionId}/work-package-transitions/batch", "post"): "recordWorkPackageTransitionBatch",
     ("/missions/{missionId}/inner-state-annotations", "post"): "recordInnerStateAnnotation",
+    ("/missions/{missionId}/status-log-repairs", "post"): "repairStatusLog",
     ("/shutdown", "post"): "shutdown",
 }
 PROBLEM_MEDIA_TYPE = "application/problem+json"
@@ -115,10 +123,21 @@ def _example(title: str, **members: Any) -> Any:
     return matching[0]
 
 
+def _plain_unit() -> Any:
+    """The plain ``TransitionUnit`` example: no ``operation`` and rows with no policy metadata (1.0.1 adds the other two)."""
+    plain = [
+        example
+        for example in helper.bundled_examples("TransitionUnit", WRITE_MODULE)
+        if "operation" not in example and all(row.get("policy_metadata") is None for row in example["rows"])
+    ]
+    assert len(plain) == 1, f"{len(plain)} plain TransitionUnit examples"
+    return plain[0]
+
+
 # -- operations and security --------------------------------------------------
 
 
-def test_the_module_has_exactly_the_six_operations(tree: dict[str, Any]) -> None:
+def test_the_module_has_exactly_the_seven_operations(tree: dict[str, Any]) -> None:
     found = {(path, method): operation["operationId"] for path, method, operation in _operations(tree)}
 
     assert found == OPERATIONS
@@ -292,9 +311,15 @@ def parity_violations(inventory: Mapping[str, Any]) -> list[str]:
     if set(reasons) != {reason.value for reason in wsp.WriteRefusalReason}:
         violations.append("inventory reasons differ from WriteRefusalReason")
     for reason, row in reasons.items():
-        if reason in {r.value for r in wsp.WriteRefusalReason} and row["code"] != wsp.REASON_CODE[wsp.WriteRefusalReason(reason)].value:
+        known = reason in {r.value for r in wsp.WriteRefusalReason}
+        if known and row["code"] != wsp.REASON_CODE[wsp.WriteRefusalReason(reason)].value:
             violations.append(f"{reason}: travels under {row['code']} in the inventory but not in the client")
-        if not _tracked(row["source"]) or row["source_text"] not in (REPO_ROOT / row["source"]).read_text(encoding="utf-8"):
+        protocol_only = wsp.WriteRefusalReason(reason) in wsp.PROTOCOL_ONLY_REASONS if known else None
+        if row.get("origin") == "protocol":
+            if "source" in row or "source_text" in row or protocol_only is False:
+                violations.append(f"{reason}: a protocol-only reason names a CLI source or is not protocol-only in the client")
+            continue
+        if protocol_only or not _tracked(row["source"]) or row["source_text"] not in (REPO_ROOT / row["source"]).read_text(encoding="utf-8"):
             violations.append(f"{reason}: {row['source_text']!r} is not in {row['source']}")
     return violations
 
@@ -324,6 +349,21 @@ def test_the_parity_check_catches_a_wrong_reason_text(parity: dict[str, Any]) ->
     assert any(mutated["reasons"][0]["reason"] in v for v in parity_violations(mutated))
 
 
+def test_the_parity_check_catches_a_reason_wrongly_marked_protocol_only(parity: dict[str, Any]) -> None:
+    mutated = {**parity, "reasons": [dict(row) for row in parity["reasons"]]}
+    cli_reason = next(row for row in mutated["reasons"] if row.get("origin") != "protocol")
+    protocol_reason = next(row for row in mutated["reasons"] if row.get("origin") == "protocol")
+    cli_reason.pop("source"), cli_reason.pop("source_text")
+    cli_reason["origin"] = "protocol"
+    protocol_reason.pop("origin")
+    protocol_reason.update(source="src/specify_cli/status/wp_state.py", source_text="Illegal transition")
+
+    violations = parity_violations(mutated)
+
+    assert any(cli_reason["reason"] in v and "protocol-only" in v for v in violations)
+    assert any(protocol_reason["reason"] in v for v in violations)
+
+
 # -- client shapes against the contract -----------------------------------------
 
 
@@ -339,32 +379,55 @@ class _Row:
         return dict(self.payload)
 
 
-def _unit_from_the_port(tmp_path: Path) -> wsp.TransitionUnit:
-    checkout = tmp_path / ".worktrees" / "demo-01M5Z6N5-coord"
-    mission_dir = checkout / "kitty-specs" / "demo-01M5Z6N5"
+COORDINATION_BRANCH = "kitty/mission-demo-01M5Z6N5"
+
+
+def _ref_commit_unit_from_the_port(tmp_path: Path) -> wsp.TransitionUnit:
+    """A coordination write: the caller asks from the repository root; the Mission directory is a path in the branch's tree."""
+    ref_tree_root = tmp_path / ".worktrees" / "demo-01M5Z6N5-coord"
+    mission_dir = ref_tree_root / "kitty-specs" / "demo-01M5Z6N5"
     mission_dir.mkdir(parents=True)
-    row = _example("TransitionUnit")["rows"][0]
     transition = WorkPackageTransition(
         write_location=mission_dir,
-        rows=(_Row(row),),
+        rows=(_Row(_plain_unit()["rows"][0]),),
         write_contract=EventLogWriteContract.coordination_transaction_append(mission_dir),
     )
-    return wsp.transition_unit_from(transition, checkout=checkout, repository_root=tmp_path)
+    return wsp.transition_unit_from(transition, checkout=tmp_path, repository_root=tmp_path, destination_ref=COORDINATION_BRANCH, ref_tree_root=ref_tree_root)
+
+
+def _checkout_append_unit_from_the_port(tmp_path: Path) -> wsp.TransitionUnit:
+    mission_dir = tmp_path / "kitty-specs" / "demo-01M5Z6N5"
+    mission_dir.mkdir(parents=True)
+    transition = WorkPackageTransition(write_location=mission_dir, rows=(_Row(_plain_unit()["rows"][0]),))
+    return wsp.transition_unit_from(transition, checkout=tmp_path, repository_root=tmp_path)
 
 
 def test_requests_the_client_builds_validate_against_the_contract(tree: dict[str, Any], tmp_path: Path) -> None:
-    unit = _unit_from_the_port(tmp_path)
-    annotation = wsp.AnnotationRequest(wp_id="WP01", row=_example("AnnotationRequest")["row"], context=unit.context)
+    ref_commit = _ref_commit_unit_from_the_port(tmp_path / "coordination")
+    checkout_append = _checkout_append_unit_from_the_port(tmp_path / "checkout")
 
-    _validate(_request_schema(tree, "/missions/{missionId}/work-package-transitions"), unit.to_wire())
-    _validate(_request_schema(tree, "/missions/{missionId}/work-package-transitions/batch"), wsp.TransitionBatch(units=(unit, unit)).to_wire())
-    _validate(_request_schema(tree, "/missions/{missionId}/inner-state-annotations"), annotation.to_wire())
+    assert (ref_commit.context.checkout, ref_commit.context.mission_directory) == (".", "kitty-specs/demo-01M5Z6N5")
+    assert ref_commit.context.destination_ref == COORDINATION_BRANCH
+    for unit in (ref_commit, checkout_append):
+        annotation = wsp.AnnotationRequest(wp_id="WP01", row=_example("AnnotationRequest")["row"], context=unit.context)
+        _validate(_request_schema(tree, "/missions/{missionId}/work-package-transitions"), unit.to_wire())
+        _validate(_request_schema(tree, "/missions/{missionId}/work-package-transitions/batch"), wsp.TransitionBatch(units=(unit, unit)).to_wire())
+        _validate(_request_schema(tree, "/missions/{missionId}/inner-state-annotations"), annotation.to_wire())
+        _validate(_request_schema(tree, "/missions/{missionId}/status-log-repairs"), wsp.StatusLogRepairRequest(context=unit.context).to_wire())
+
+
+def test_a_ref_commit_without_its_coordination_branch_is_refused_by_the_contract_and_the_client(tree: dict[str, Any]) -> None:
+    context = {**_plain_unit()["context"], "writeSurface": wsp.WriteSurface.COORDINATION_REF_COMMIT.value, "destinationRef": None}
+
+    assert list(Draft202012Validator(_context_schema(tree)).iter_errors(context))
+    with pytest.raises(wsp.ProtocolShapeError):
+        wsp.RequestContext(actor="claude", checkout=".", mission_directory="kitty-specs/demo", write_surface=wsp.WriteSurface.COORDINATION_REF_COMMIT)
 
 
 @pytest.mark.parametrize(
     ("path", "method", "status", "example", "shape"),
     [
-        ("/missions/{missionId}/work-package-transitions", "post", "201", ("DurabilityAck", {"replayed": False}), wsp.DurabilityAck),
+        ("/missions/{missionId}/work-package-transitions", "post", "201", ("DurabilityAck", {"replayed": False, "statusCommit": None}), wsp.DurabilityAck),
         ("/missions/{missionId}/work-package-transitions", "post", "201", ("DurabilityAck", {"replayed": True}), wsp.DurabilityAck),
         ("/missions/{missionId}/work-package-transitions/batch", "post", "201", ("BatchDurabilityAck", {}), wsp.BatchDurabilityAck),
         ("/handshake", "get", "200", ("Handshake", {}), wsp.Handshake),
@@ -380,6 +443,27 @@ def test_success_examples_validate_and_the_client_reads_them(
 
     _validate(_success_schema(tree, path, method, status), body)
     shape.from_wire(body)
+
+
+def test_the_ref_commit_acknowledgement_names_its_status_commit(tree: dict[str, Any]) -> None:
+    body = next(example for example in helper.bundled_examples("DurabilityAck", WRITE_MODULE) if example.get("statusCommit") is not None)
+
+    _validate(_success_schema(tree, "/missions/{missionId}/work-package-transitions", "post", "201"), body)
+    assert wsp.DurabilityAck.from_wire(body).status_commit == body["statusCommit"]
+
+
+@pytest.mark.parametrize("action", [action.value for action in wsp.StatusLogRepairAction])
+def test_repair_examples_validate_and_the_client_reads_them(tree: dict[str, Any], action: str) -> None:
+    body = _example("StatusLogRepairAck", action=action)
+
+    _validate(_success_schema(tree, "/missions/{missionId}/status-log-repairs", "post", "200"), body)
+    assert wsp.StatusLogRepairAck.from_wire(body).action.value == action
+
+
+def test_the_repair_action_vocabulary_equals_the_client_enum(tree: dict[str, Any]) -> None:
+    schema = _success_schema(tree, "/missions/{missionId}/status-log-repairs", "post", "200")
+
+    assert schema["properties"]["action"]["enum"] == [action.value for action in wsp.StatusLogRepairAction]
 
 
 def test_the_refusal_examples_are_exactly_the_listed_codes() -> None:
@@ -403,7 +487,7 @@ def test_a_refusal_with_the_wrong_status_for_its_code_is_invalid(tree: dict[str,
 
 
 def test_an_empty_unit_and_an_oversized_batch_are_invalid(tree: dict[str, Any]) -> None:
-    unit = _example("TransitionUnit")
+    unit = _plain_unit()
     empty = {**unit, "rows": []}
     oversized = {"units": [unit] * (wsp.MAX_BATCH_UNITS + 1)}
 
@@ -415,17 +499,20 @@ def test_the_module_keeps_its_hands_off_the_events_envelope(tree: dict[str, Any]
     row = _request_schema(tree, "/missions/{missionId}/work-package-transitions")["properties"]["rows"]["items"]
 
     assert row["required"] == ["event_id"]
-    assert list(row["properties"]) == ["event_id"]
+    # 1.0.1 documents one policy_metadata key (wp_window, spec-kitty-events#229) and leaves the object open.
+    assert list(row["properties"]) == ["event_id", "policy_metadata"]
+    assert row["properties"]["policy_metadata"]["additionalProperties"] is True
+    assert list(row["properties"]["policy_metadata"]["properties"]) == ["wp_window"]
     assert row["additionalProperties"] is True
     assert "spec-kitty-events#92" in row["description"]
 
 
 def test_the_bundled_root_reads_without_the_resolver() -> None:
-    # A consumer with only PyYAML can read the bundled root and see the six path keys.
+    # A consumer with only PyYAML can read the bundled root and see the seven path keys.
     root: dict[str, Any] = yaml.safe_load((MODULE_DIR / "openapi.yaml").read_text(encoding="utf-8"))
 
     assert {path for path, _ in OPERATIONS} == set(root["paths"])
-    assert root["info"]["version"] == "1.0.0-SNAPSHOT"
+    assert root["info"]["version"] == "1.0.1-SNAPSHOT"
 
 
 # -- pre-merge squad folds -------------------------------------------------------
@@ -439,20 +526,20 @@ def _context_schema(tree: Mapping[str, Any]) -> dict[str, Any]:
 def test_the_write_surface_wire_values_name_no_retired_alias(tree: dict[str, Any]) -> None:
     values = _context_schema(tree)["properties"]["writeSurface"]["enum"]
 
-    assert values == [surface.value for surface in wsp.WriteSurface] == ["checkout_append", "coordination_transaction_append"]
+    assert values == [surface.value for surface in wsp.WriteSurface] == ["checkout_append", "coordination_ref_commit"]
 
 
 @pytest.mark.parametrize("field", ["checkout", "missionDirectory"])
 @pytest.mark.parametrize("value", ["..", "../x", "a/../b", "/abs", "C:/x", "a\\b", ""])
 def test_request_paths_refuse_escapes_and_host_paths(tree: dict[str, Any], field: str, value: str) -> None:
-    context = {**_example("TransitionUnit")["context"], field: value}
+    context = {**_plain_unit()["context"], field: value}
 
     assert list(Draft202012Validator(_context_schema(tree)).iter_errors(context)), f"{field}={value!r} was accepted"
 
 
 @pytest.mark.parametrize("value", [".", "kitty-specs/demo-01M5Z6N5", ".worktrees/demo-01M5Z6N5-lane-a"])
 def test_request_paths_accept_relative_forward_slash_paths(tree: dict[str, Any], value: str) -> None:
-    context = {**_example("TransitionUnit")["context"], "checkout": value}
+    context = {**_plain_unit()["context"], "checkout": value}
 
     _validate(_context_schema(tree), context)
 

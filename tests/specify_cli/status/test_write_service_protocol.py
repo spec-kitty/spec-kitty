@@ -112,29 +112,60 @@ def test_transition_batch_and_annotation_wire_shapes() -> None:
     assert annotation == {"wpId": "WP01", "row": {"event_id": EVENT_ID}, "context": _context().to_wire()}
 
 
-def test_transition_unit_from_the_port_maps_location_checkout_and_surface(tmp_path: Path) -> None:
-    repository_root = tmp_path / "repo"
-    checkout = repository_root / ".worktrees" / "demo-lane-a"
-    mission_dir = checkout / "kitty-specs" / "demo-01M5Z6N5"
+COORDINATION_BRANCH = "kitty/mission-demo-01M5Z6N5"
+
+
+def _coordination_transition(tmp_path: Path) -> tuple[WorkPackageTransition, Path]:
+    ref_tree_root = tmp_path / "repo" / ".worktrees" / "demo-coord"
+    mission_dir = ref_tree_root / "kitty-specs" / "demo-01M5Z6N5"
     mission_dir.mkdir(parents=True)
-    row = _Row(EVENT_ID, {"wp_id": "WP03", "actor": "claude"})
     transition = WorkPackageTransition(
         write_location=mission_dir,
-        rows=(row,),
+        rows=(_Row(EVENT_ID, {"wp_id": "WP03", "actor": "claude"}),),
         write_contract=EventLogWriteContract.coordination_transaction_append(mission_dir),
     )
+    return transition, ref_tree_root
 
-    unit = wsp.transition_unit_from(transition, checkout=checkout, repository_root=repository_root)
+
+def test_transition_unit_from_a_coordination_write_is_a_ref_commit_onto_its_branch(tmp_path: Path) -> None:
+    transition, ref_tree_root = _coordination_transition(tmp_path)
+    repository_root = tmp_path / "repo"
+
+    unit = wsp.transition_unit_from(
+        transition, checkout=repository_root, repository_root=repository_root, destination_ref=COORDINATION_BRANCH, ref_tree_root=ref_tree_root
+    )
 
     assert unit.wp_id == "WP03"
     assert unit.rows == ({"event_id": EVENT_ID, "wp_id": "WP03", "actor": "claude"},)
     assert unit.context == wsp.RequestContext(
         actor="claude",
-        checkout=".worktrees/demo-lane-a",
+        checkout=".",
         mission_directory="kitty-specs/demo-01M5Z6N5",
-        write_surface=wsp.WriteSurface.COORDINATION_TRANSACTION_APPEND,
-        destination_ref=None,
+        write_surface=wsp.WriteSurface.COORDINATION_REF_COMMIT,
+        destination_ref=COORDINATION_BRANCH,
     )
+    assert unit.context.to_wire()["writeSurface"] == "coordination_ref_commit"
+
+
+@pytest.mark.parametrize("missing", ["destination_ref", "ref_tree_root"])
+def test_transition_unit_from_a_coordination_write_refuses_without_its_branch_or_tree(tmp_path: Path, missing: str) -> None:
+    transition, ref_tree_root = _coordination_transition(tmp_path)
+    repository_root = tmp_path / "repo"
+    arguments: dict[str, Any] = {"destination_ref": COORDINATION_BRANCH, "ref_tree_root": ref_tree_root}
+    del arguments[missing]
+
+    with pytest.raises(wsp.ProtocolShapeError):
+        wsp.transition_unit_from(transition, checkout=repository_root, repository_root=repository_root, **arguments)
+
+
+def test_a_checkout_append_sends_a_resolved_destination_ref_as_given(tmp_path: Path) -> None:
+    mission_dir = tmp_path / "kitty-specs" / "demo"
+    mission_dir.mkdir(parents=True)
+    transition = WorkPackageTransition(write_location=mission_dir, rows=(_Row(EVENT_ID, {"wp_id": "WP01", "actor": "a"}),))
+
+    unit = wsp.transition_unit_from(transition, checkout=tmp_path, repository_root=tmp_path, destination_ref="kitty/mission-demo")
+
+    assert (unit.context.write_surface, unit.context.destination_ref) == (wsp.WriteSurface.CHECKOUT_APPEND, "kitty/mission-demo")
 
 
 def test_transition_unit_from_a_flat_shell_append_is_a_primary_append_at_the_root(tmp_path: Path) -> None:
