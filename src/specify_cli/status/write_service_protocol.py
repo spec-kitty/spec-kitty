@@ -32,8 +32,11 @@ from pathlib import Path
 from types import MappingProxyType
 from typing import TYPE_CHECKING, Any
 
+from kernel.meta_decode import MetaDecodeError, decode_meta
 from kernel.paths import is_windows
+from specify_cli.core.constants import KITTY_SPECS_DIR
 from specify_cli.core.errors import StructuredError
+from specify_cli.meta_keys import COORDINATION_BRANCH_KEY
 
 if TYPE_CHECKING:
     from runtime.next.event_bridge import WorkPackageTransition
@@ -249,6 +252,10 @@ _REASON_BY_URN: Mapping[str, WriteRefusalReason] = MappingProxyType({reason.urn:
 # -- requests -----------------------------------------------------------------
 
 
+#: The repository root checkout, relative to itself: the only checkout of a checkout append.
+ROOT_CHECKOUT = "."
+
+
 @dataclass(frozen=True)
 class RequestContext:
     """Who asks, from which checkout, and where the CLI resolved the write to land."""
@@ -260,8 +267,12 @@ class RequestContext:
     destination_ref: str | None = None
 
     def __post_init__(self) -> None:
-        if self.write_surface is WriteSurface.COORDINATION_REF_COMMIT and not self.destination_ref:
-            raise ProtocolShapeError("a coordination ref commit names the coordination branch it commits onto")
+        if self.write_surface is WriteSurface.COORDINATION_REF_COMMIT:
+            if not self.destination_ref:
+                raise ProtocolShapeError("a coordination ref commit names the coordination branch it commits onto")
+        # The service answers WRITE_LOCATION_UNVERIFIED to a checkout append from any other checkout or with a ref.
+        elif self.checkout != ROOT_CHECKOUT or self.destination_ref is not None:
+            raise ProtocolShapeError("a checkout append is made in the repository root checkout and names no destination ref")
 
     def to_wire(self) -> dict[str, Any]:
         return {
@@ -298,6 +309,9 @@ class TransitionBatch:
     def __post_init__(self) -> None:
         if not 1 <= len(self.units) <= MAX_BATCH_UNITS:
             raise ProtocolShapeError(f"a batch holds 1 to {MAX_BATCH_UNITS} units, not {len(self.units)}")
+        # A batch is one write (one commit for a ref commit), so every unit lands in the same place.
+        if len({(u.context.mission_directory, u.context.write_surface, u.context.destination_ref) for u in self.units}) != 1:
+            raise ProtocolShapeError("every unit of a batch names the same missionDirectory, writeSurface and destinationRef")
 
     def to_wire(self) -> dict[str, Any]:
         return {"units": [unit.to_wire() for unit in self.units]}
@@ -333,13 +347,23 @@ def _relative(path: Path, base: Path, what: str) -> str:
     return relative.as_posix() or "."
 
 
+def _coordination_branch(mission_directory: Path) -> str:
+    """The Mission's coordination branch, from its ``meta.json``; a ref commit cannot be sent without it."""
+    try:
+        meta = decode_meta((mission_directory / "meta.json").read_bytes())
+    except (OSError, MetaDecodeError) as exc:
+        raise ProtocolShapeError("the Mission's meta.json cannot be read for its coordination branch") from exc
+    branch = (meta or {}).get(COORDINATION_BRANCH_KEY)
+    if not isinstance(branch, str) or not branch:
+        raise ProtocolShapeError("the Mission's meta.json names no coordination branch")
+    return branch
+
+
 def transition_unit_from(
     transition: WorkPackageTransition,
     *,
     checkout: Path,
     repository_root: Path,
-    destination_ref: str | None = None,
-    ref_tree_root: Path | None = None,
 ) -> TransitionUnit:
     """Map the port's :class:`~runtime.next.event_bridge.WorkPackageTransition` to a request unit.
 
@@ -347,12 +371,12 @@ def transition_unit_from(
     caller's checkout, sent relative to it. The write contract's target becomes
     ``writeSurface``; a direct append with no write contract is a checkout append.
 
-    For a checkout append the Mission directory is sent relative to ``checkout``,
-    which holds it. A coordination write is a ref commit (#7284): it needs
-    ``destination_ref``, the coordination branch the service commits onto, and
-    ``ref_tree_root``, a directory laid out as the tree of that branch, against
-    which the Mission directory is made relative; ``checkout`` then only names who
-    asks. ``destination_ref`` is sent as given for a checkout append.
+    A checkout append is made in the repository root checkout, which holds the
+    Mission directory; it is sent relative to it and names no destination ref. A
+    coordination write is a ref commit (#7284, ADR 2026-11-06-4): ``destinationRef``
+    is the Mission's coordination branch, read from ``meta.json``
+    ``coordination_branch``, and ``missionDirectory`` is the tree-relative
+    ``kitty-specs/<mission-dir>``; ``checkout`` then only names who asks.
     """
     rows = tuple(row.to_dict() for row in transition.rows)
     first = rows[0]
@@ -369,15 +393,15 @@ def transition_unit_from(
     else:
         raise ProtocolShapeError("the write contract names a write target the protocol does not know")
     if surface is WriteSurface.COORDINATION_REF_COMMIT:
-        if ref_tree_root is None:
-            raise ProtocolShapeError("a coordination ref commit needs the root of the tree of its destination ref")
-        location_base = ref_tree_root
+        mission_directory = f"{KITTY_SPECS_DIR}/{transition.write_location.name}"
+        destination_ref = _coordination_branch(transition.write_location)
     else:
-        location_base = checkout
+        mission_directory = _relative(transition.write_location, checkout, "write location")
+        destination_ref = None
     context = RequestContext(
         actor=actor,
         checkout=_relative(checkout, repository_root, "checkout"),
-        mission_directory=_relative(transition.write_location, location_base, "write location"),
+        mission_directory=mission_directory,
         write_surface=surface,
         destination_ref=destination_ref,
     )
@@ -514,7 +538,9 @@ class StatusLogRepairAck:
         moved_bytes = _field(wire, "movedBytes", int)
         if moved_bytes < 0 or (moved_bytes and action is not StatusLogRepairAction.QUARANTINED):
             raise ProtocolShapeError("field 'movedBytes' is negative, or positive for an action that moves nothing")
-        quarantined_file = wire.get("quarantinedFile")
+        if "quarantinedFile" not in _mapping(wire):
+            raise ProtocolShapeError("field 'quarantinedFile' is missing")
+        quarantined_file = wire["quarantinedFile"]
         expected_file = QUARANTINED_STATUS_LOG if action is StatusLogRepairAction.QUARANTINED else None
         if quarantined_file != expected_file:
             raise ProtocolShapeError(f"field 'quarantinedFile' must be {expected_file!r} for action {action.value!r}")
