@@ -1551,7 +1551,7 @@ def _perform_and_finalize(
     # raise-and-exit deadlock is therefore unnecessary and has been removed.
     outcome = _FinalizeOutcome()
     try:
-        _perform_acceptance_step(run, summary, actor_name, acceptance_tests, outcome)
+        _perform_acceptance_step(run, summary, actor_name, acceptance_tests, outcome, pr_landed=pr_merge is not None)
     finally:
         _run_post_acceptance_steps(run, outcome, pr_merge)
     return outcome
@@ -1563,6 +1563,8 @@ def _perform_acceptance_step(
     actor_name: str,
     acceptance_tests: list[str],
     outcome: _FinalizeOutcome,
+    *,
+    pr_landed: bool = False,
 ) -> None:
     try:
         if run.commit_required and not run.json_output:
@@ -1575,6 +1577,7 @@ def _perform_acceptance_step(
             auto_commit=run.commit_required,
             lenient=run.lenient,
             owned=run.owned,
+            pr_landed=pr_landed,
         )
         outcome.result = result
         if run.commit_required and not run.json_output:

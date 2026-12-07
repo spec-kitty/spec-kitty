@@ -1006,7 +1006,9 @@ been fixed, the end-state is stated instead of the trap.
   `spec-kitty consolidate`, so nothing records how each lane landed, and the
   implementation-evidence gate windows each work package on
   `planning_commit..<lane branch>`. Prune the lane branches after the acceptance, not
-  between the PR merge and it — or, **for a Mission that landed through a pull request
+  between the PR merge and it. (A pr-mode acceptance *without* `--merge-commit` keeps the
+  lanes for `spec-kitty consolidate` and the prune leaves them until a landing is recorded,
+  #8009.) Or, **for a Mission that landed through a pull request
   merge commit (not a squash)**, keep `--merge-commit` on every re-run: with the verified
   landing commit supplied, a lane whose branch ref is truly absent is judged on
   `landing^1..landing` — the PR's merge commit on the target, not a lane consolidation —

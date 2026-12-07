@@ -397,7 +397,9 @@ def kept_for_consolidate(item: LaneCleanupItem) -> LaneCleanupResult:
     return _kept(
         item,
         CLEANUP_DEFERRED_TO_CONSOLIDATE,
-        "none needed: run `spec-kitty consolidate`, which lands the lane and removes it after the verified landing",
+        "none needed: run `spec-kitty consolidate`, which lands the lane and removes it after the verified landing "
+        "(if the pull-request merge lands this Mission instead, record it with "
+        "`spec-kitty migrate backfill-merge-commit --mission <mission> --merge-commit <sha>`; the lane is then released)",
         detail="this Mission lands through consolidate, which still reads the lane.",
         command=None,
     )

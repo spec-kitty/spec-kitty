@@ -272,3 +272,27 @@ def test_local_arm_without_record_branch_claims_no_branch(tmp_path: Path) -> Non
 def test_local_arm_names_record_branch(tmp_path: Path) -> None:
     instructions, _cleanup = _build_acceptance_instructions(_bare_summary(tmp_path), "local", "main", True, lanes_to_consolidate=True, record_branch=_COORD_BRANCH)
     assert instructions == [f"Acceptance recorded on `{_COORD_BRANCH}`. This Mission lands through `{_CONSOLIDATE}`; run it next."]
+
+
+# --- #8009: pr mode defers lane cleanup to consolidate, unless the PR landing is declared ----------
+
+_DEFERRED_PREFIX = f"Lane cleanup is deferred to `{_CONSOLIDATE}`"
+
+
+def test_pr_accept_of_a_coordination_mission_defers_lane_cleanup(tmp_path: Path) -> None:
+    summary = _summary_on_main(tmp_path, topology="coord", coordination_branch=_COORD_BRANCH)
+
+    result = perform_acceptance(summary, mode="pr", actor="tester", auto_commit=False)
+
+    assert any(line.startswith(_DEFERRED_PREFIX) for line in result.cleanup_instructions), result.cleanup_instructions
+    assert any("spec-kitty migrate backfill-merge-commit" in line for line in result.cleanup_instructions)
+
+
+def test_declared_pr_landing_keeps_the_fr036_cleanup(tmp_path: Path) -> None:
+    """``accept --mode pr --merge-commit``: the PR merge is the landing, so nothing is deferred to consolidate."""
+    summary = _summary_on_main(tmp_path, topology="coord", coordination_branch=_COORD_BRANCH)
+
+    result = perform_acceptance(summary, mode="pr", actor="tester", auto_commit=False, pr_landed=True)
+
+    assert not any(line.startswith(_DEFERRED_PREFIX) for line in result.cleanup_instructions), result.cleanup_instructions
+    assert any("Lanes the pushed pull request head does not carry yet" in line for line in result.cleanup_instructions)
