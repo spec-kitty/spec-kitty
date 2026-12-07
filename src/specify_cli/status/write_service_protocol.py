@@ -99,6 +99,10 @@ class WriteSurface(enum.StrEnum):
     compare-and-swap ref update, and reads or writes no coordination worktree
     (mission-write 1.0.1, spec-kitty-events ADR-0007; #7284). It replaces the
     retired ``coordination_transaction_append`` wire value.
+
+    Until migration step 4 the service refuses a ``coordination_ref_commit`` unit, and a
+    repair on a coordination-routed Mission, with ``422 WRITE_LOCATION_UNVERIFIED``
+    (mission-write contract); the client builds the request regardless.
     """
 
     CHECKOUT_APPEND = "checkout_append"
@@ -253,7 +257,7 @@ _REASON_BY_URN: Mapping[str, WriteRefusalReason] = MappingProxyType({reason.urn:
 
 
 #: The repository root checkout, relative to itself: the only checkout of a checkout append.
-ROOT_CHECKOUT = "."
+_ROOT_CHECKOUT = "."
 
 
 @dataclass(frozen=True)
@@ -270,8 +274,9 @@ class RequestContext:
         if self.write_surface is WriteSurface.COORDINATION_REF_COMMIT:
             if not self.destination_ref:
                 raise ProtocolShapeError("a coordination ref commit names the coordination branch it commits onto")
-        # The service answers WRITE_LOCATION_UNVERIFIED to a checkout append from any other checkout or with a ref.
-        elif self.checkout != ROOT_CHECKOUT or self.destination_ref is not None:
+        # mission-write contract, WRITE_LOCATION_UNVERIFIED: the service refuses a checkout append when
+        # "checkout is not ., destinationRef is not null"; refuse it here rather than send it.
+        elif self.checkout != _ROOT_CHECKOUT or self.destination_ref is not None:
             raise ProtocolShapeError("a checkout append is made in the repository root checkout and names no destination ref")
 
     def to_wire(self) -> dict[str, Any]:
@@ -348,7 +353,11 @@ def _relative(path: Path, base: Path, what: str) -> str:
 
 
 def _coordination_branch(mission_directory: Path) -> str:
-    """The Mission's coordination branch, from its ``meta.json``; a ref commit cannot be sent without it."""
+    """The Mission's coordination branch, from its ``meta.json``; a ref commit cannot be sent without it.
+
+    Client-side placeholder until placement moves into the service (ADR 2026-11-06-4, D-7); the
+    service answers ``WRITE_LOCATION_UNVERIFIED`` when the ref named here is wrong.
+    """
     try:
         meta = decode_meta((mission_directory / "meta.json").read_bytes())
     except (OSError, MetaDecodeError) as exc:
@@ -536,6 +545,8 @@ class StatusLogRepairAck:
         except ValueError as exc:
             raise ProtocolShapeError("unknown repair action") from exc
         moved_bytes = _field(wire, "movedBytes", int)
+        # Zero is accepted for ``quarantined`` on purpose: the contract rule is one-directional
+        # (movedBytes is greater than 0 only for quarantined), so it does not demand a positive length.
         if moved_bytes < 0 or (moved_bytes and action is not StatusLogRepairAction.QUARANTINED):
             raise ProtocolShapeError("field 'movedBytes' is negative, or positive for an action that moves nothing")
         if "quarantinedFile" not in _mapping(wire):
