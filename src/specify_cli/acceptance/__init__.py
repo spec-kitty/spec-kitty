@@ -2205,6 +2205,13 @@ def _build_acceptance_instructions(
         instructions.append(f"All checks passed. Recommended next step: `spec-kitty consolidate --mission {summary.feature}`.")
 
     if mode == "pr":
+        if lanes_to_consolidate:
+            # #8009: acceptance precedes consolidation for a Mission that lands through it; the lanes stay.
+            cleanup_instructions.append(
+                f"Lane cleanup is deferred to `spec-kitty consolidate --mission {summary.feature}`: this Mission lands "
+                "through consolidate, which still reads its lanes and removes them after the verified landing."
+            )
+            return instructions, cleanup_instructions
         # FR-036: pr mode removes absorbed lanes itself; no raw ``git worktree remove`` / ``git branch -d``.
         cleanup_instructions.append(f"Lanes the pushed pull request head does not carry yet stay in place; after it lands, run `{_PRUNE_BACKSTOP}`.")
         return instructions, cleanup_instructions
@@ -2263,6 +2270,7 @@ def pr_mode_lane_cleanup(
     branch: str,
     *,
     canceled_wp_ids: frozenset[str],
+    defer_to_consolidate: bool,
     probe: Callable[[Sequence[Path]], ProcessProbeResult] | None = None,
 ) -> LaneCleanupReport | None:
     """FR-036 / SC-006: remove every code lane the pushed PR head absorbs, before the PR merges (unless the Mission retains it).
@@ -2278,11 +2286,19 @@ def pr_mode_lane_cleanup(
     is missing. This holds for the work package statuses as they stand when accept runs.
     ``consolidate`` judges the lane again under the same guard after the landing: a canceled lane
     that holds commits stays kept.
+
+    #8009 (operator ruling 2026-12-07: acceptance precedes consolidation for a Mission whose landing
+    mechanism is consolidation): with *defer_to_consolidate*, every lane that is not fully canceled
+    is kept too (``CLEANUP_DEFERRED_TO_CONSOLIDATE``), because ``consolidate`` still reads it to
+    attribute the approved work and refuses when it is missing. Only a fully canceled lane no live
+    lane depends on is cleaned up here. A Mission that lands through the pull-request merge keeps
+    the FR-036 cleanup unchanged.
     """
     from specify_cli.consolidation import lane_cleanup
     from specify_cli.consolidation import canceled_dependency_lane_ids
     from specify_cli.coordination.coherence import CheckoutRole, residue_context_or_strictest
     from specify_cli.core.paths import resolve_merge_retention
+    from specify_cli.lanes.compute import lane_fully_canceled
     from specify_cli.lanes.persistence import read_lanes_json
     from specify_cli.workspace.process_probe import processes_with_cwd_under
 
@@ -2295,8 +2311,13 @@ def pr_mode_lane_cleanup(
     retention = lane_cleanup.LaneRetention(remove_worktree=decision.remove_worktree, delete_branch=decision.delete_branch)
     items = lane_cleanup.plan_lane_cleanup(manifest, repo_root=repo_root)
     held = canceled_dependency_lane_ids(manifest, canceled_wp_ids)
-    kept = [lane_cleanup.kept_canceled_dependency_lane(item) for item in items if item.lane_id in held]
-    items = tuple(item for item in items if item.lane_id not in held)
+    deferred = frozenset(lane.lane_id for lane in manifest.lanes if not lane_fully_canceled(lane, canceled_wp_ids)) if defer_to_consolidate else frozenset()
+    kept = [
+        lane_cleanup.kept_canceled_dependency_lane(item) if item.lane_id in held else lane_cleanup.kept_for_consolidate(item)
+        for item in items
+        if item.lane_id in held or item.lane_id in deferred
+    ]
+    items = tuple(item for item in items if item.lane_id not in held and item.lane_id not in deferred)
     remote = _pr_head_remote(repo_root, branch)
     landing = lane_cleanup.RemoteRef(remote=remote, ref=f"refs/remotes/{remote}/{branch}")
     context = residue_context_or_strictest(repo_root, manifest.mission_slug, CheckoutRole.LANE)
@@ -2306,7 +2327,7 @@ def pr_mode_lane_cleanup(
     return lane_cleanup.LaneCleanupReport(results=(*kept, *report.results)) if kept else report
 
 
-def _pr_mode_cleanup_lines(summary: AcceptanceSummary, branch: str) -> list[str]:
+def _pr_mode_cleanup_lines(summary: AcceptanceSummary, branch: str, *, defer_to_consolidate: bool) -> list[str]:
     """The cleanup report lines of a committed pr-mode acceptance; never raises (a failed cleanup is a note)."""
     from specify_cli.consolidation import acceptably_canceled_wp_ids
 
@@ -2314,7 +2335,7 @@ def _pr_mode_cleanup_lines(summary: AcceptanceSummary, branch: str) -> list[str]
         # The one source consolidate reads for its own hold (operator-provenance cancels only), not the
         # summary's broader canceled bucket, so accept and consolidate judge the same lanes (#7941).
         canceled = frozenset(acceptably_canceled_wp_ids(summary.primary_repo_root, summary.feature))
-        report = pr_mode_lane_cleanup(summary.primary_repo_root, summary.feature_dir, branch, canceled_wp_ids=canceled)
+        report = pr_mode_lane_cleanup(summary.primary_repo_root, summary.feature_dir, branch, canceled_wp_ids=canceled, defer_to_consolidate=defer_to_consolidate)
     except (OSError, RuntimeError, ValueError, CorruptLanesError) as exc:  # the acceptance is committed: report, never raise
         return [f"Lane cleanup did not run ({exc}); run `{_PRUNE_BACKSTOP}` after the pull request lands."]
     return report.render_lines() if report is not None else []
@@ -2365,6 +2386,17 @@ def _has_lanes_to_consolidate(feature_dir: Path, *, lands_by_consolidation: bool
     return manifest is not None and any(not is_planning_lane(lane) for lane in manifest.lanes)
 
 
+def mission_lands_through_consolidation(feature_dir: Path) -> bool:
+    """Whether the not-yet-landed Mission in *feature_dir* still lands through ``spec-kitty consolidate`` (#8009).
+
+    Coordination-bearing, or a code lane in ``lanes.json``, and no recorded landing
+    (:func:`_has_lanes_to_consolidate`). Acceptance precedes consolidation for such a Mission
+    (operator ruling 2026-12-07): ``accept --mode pr`` defers lane cleanup to it, and
+    ``doctor workspaces --prune`` does not treat its lanes as released.
+    """
+    return _has_lanes_to_consolidate(feature_dir, lands_by_consolidation=_lands_by_consolidation(feature_dir))
+
+
 def _consolidate_lands_branch(summary: AcceptanceSummary, branch: str, target_branch: str | None) -> bool:
     """True when *branch* is the minted branch of a protected single_branch Mission."""
     if not target_branch or branch == target_branch:
@@ -2412,6 +2444,7 @@ def perform_acceptance(
 
     landed_by_consolidate = _consolidate_lands_branch(summary, branch, _target_branch)
     lands_by_consolidation = _lands_by_consolidation(summary.feature_dir)
+    lanes_to_consolidate = _has_lanes_to_consolidate(summary.feature_dir, lands_by_consolidation=lands_by_consolidation)
     instructions, cleanup_instructions = _build_acceptance_instructions(
         summary,
         mode,
@@ -2419,12 +2452,12 @@ def perform_acceptance(
         is_integration_branch,
         landed_by_consolidate=landed_by_consolidate,
         lands_by_consolidation=lands_by_consolidation,
-        lanes_to_consolidate=_has_lanes_to_consolidate(summary.feature_dir, lands_by_consolidation=lands_by_consolidation),
+        lanes_to_consolidate=lanes_to_consolidate,
         record_branch=record_commit.record_branch,
     )
 
     if mode == "pr" and commit_created:
-        cleanup_instructions.extend(_pr_mode_cleanup_lines(summary, branch))
+        cleanup_instructions.extend(_pr_mode_cleanup_lines(summary, branch, defer_to_consolidate=lanes_to_consolidate))
 
     notes: list[str] = []
     if accept_commit:
@@ -2469,6 +2502,7 @@ __all__ = [
     "EncodingBackupCollisionError",
     "WorkPackageState",
     "choose_mode",
+    "mission_lands_through_consolidation",
     "collect_feature_summary",
     "normalize_feature_encoding",
     "perform_acceptance",

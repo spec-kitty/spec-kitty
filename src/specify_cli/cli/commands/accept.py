@@ -453,8 +453,8 @@ def _record_pr_merge_for_accept(
 ) -> PrMergeEvidence:
     """Record the PR's real merge commit as the post-merge review baseline (#4231).
 
-    A mission accepted through ``--mode pr`` never passes through
-    ``spec-kitty consolidate``, so without this recording its ``meta.json`` never
+    A Mission that lands through its pull-request merge (accepted with ``--mode pr``) never
+    passes through ``spec-kitty consolidate``, so without this recording its ``meta.json`` never
     carries ``baseline_merge_commit`` and both ``spec-kitty review --mode
     post-merge`` (``MISSION_REVIEW_MODE_MISMATCH``) and the lightweight
     dead-code gate (``dead_code_baseline_missing``) misreport a cleanly

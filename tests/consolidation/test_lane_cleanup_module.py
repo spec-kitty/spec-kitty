@@ -288,3 +288,19 @@ def test_resume_after_kill_in_cleanup_skips_regate(tmp_path: Path) -> None:
     assert state_files(mission) == [], out
     for lane_id in ("lane-a", "lane-b"):
         assert not ref_exists(mission.repo, f"refs/heads/{lane_branch(mission, lane_id)}"), out
+
+
+def test_kept_for_consolidate_reports_the_deferral_and_offers_no_prune() -> None:
+    """#8009: accept's pr-mode deferral; the result names consolidate and the release route, never the prune."""
+    from specify_cli.consolidation.lane_cleanup import CLEANUP_DEFERRED_TO_CONSOLIDATE, LaneCleanupReport, kept_for_consolidate
+
+    item = LaneCleanupItem(lane_id="lane-a", worktree=None, branch="kitty/mission-x-lane-a")
+    result = kept_for_consolidate(item)
+
+    assert result.outcome is LaneCleanupOutcome.KEPT
+    assert result.code == CLEANUP_DEFERRED_TO_CONSOLIDATE
+    assert result.command is None
+    assert result.remedy is not None and "spec-kitty consolidate" in result.remedy and "backfill-merge-commit" in result.remedy
+    [kept_line, remedy_line] = LaneCleanupReport(results=(result,)).render_lines()[1:]
+    assert "lane-a" in kept_line and CLEANUP_DEFERRED_TO_CONSOLIDATE in kept_line
+    assert "then run:" not in remedy_line

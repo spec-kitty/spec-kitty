@@ -3752,8 +3752,9 @@ _Migration commands: update .kittify/ layout and backfill identity fields in leg
 
  Record a GitHub PR's real merge commit as a mission's review baseline (#4231).
 
- A mission accepted through ``acceptance_mode: pr`` never passes through
- ``spec-kitty consolidate``, so its ``meta.json`` never carried
+ A Mission that lands through its pull-request merge
+ (``acceptance_mode: pr``) never passes through ``spec-kitty consolidate``,
+ so its ``meta.json`` never carried
  ``baseline_merge_commit`` — leaving ``spec-kitty review --mode post-merge``
  unreachable (``MISSION_REVIEW_MODE_MISMATCH``) and the lightweight
  dead-code gate failing a cleanly merged mission. This command repairs

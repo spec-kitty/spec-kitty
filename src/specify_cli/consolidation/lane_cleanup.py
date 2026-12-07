@@ -68,6 +68,7 @@ __all__ = [
     "cleanup_expected_tips",
     "kept_after_coordination_refusal",
     "kept_canceled_dependency_lane",
+    "kept_for_consolidate",
     "mission_branch_projection",
     "own_auto_rebase_move",
     "plan_lane_cleanup",
@@ -377,6 +378,27 @@ def kept_canceled_dependency_lane(item: LaneCleanupItem) -> LaneCleanupResult:
         CANCELED_DEPENDENCY_LANE_KEPT,
         "leave it for `spec-kitty consolidate`, which reads it; consolidate's cleanup handles it after the landing",
         detail="fully canceled, and a live lane depends on it.",
+        command=None,
+    )
+
+
+#: accept's pr-mode cleanup defers a lane to ``consolidate`` on a Mission that lands through it (#8009).
+CLEANUP_DEFERRED_TO_CONSOLIDATE = "CLEANUP_DEFERRED_TO_CONSOLIDATE"
+
+
+def kept_for_consolidate(item: LaneCleanupItem) -> LaneCleanupResult:
+    """The kept result for a lane a not-yet-landed Mission still lands through ``consolidate`` (#8009).
+
+    Acceptance precedes consolidation for such a Mission (operator ruling 2026-12-07): ``consolidate``
+    reads the lane to attribute its approved work, and refuses when its branch is gone. The lane, its
+    worktree and its lane-tip ref stay; ``consolidate``'s own guarded cleanup retires them after the
+    verified landing.
+    """
+    return _kept(
+        item,
+        CLEANUP_DEFERRED_TO_CONSOLIDATE,
+        "none needed: run `spec-kitty consolidate`, which lands the lane and removes it after the verified landing",
+        detail="this Mission lands through consolidate, which still reads the lane.",
         command=None,
     )
 
