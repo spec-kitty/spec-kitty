@@ -285,3 +285,16 @@ proof.
   proof reads the lane's product paths from the tree diff, so it still judges such a lane path by
   path; the authorship loss affects only the `kitty-specs/` rules, where a lane-written Mission file
   of a fast-forwarded lane is treated as not authored (set aside).
+
+## Amendment 2026-12-07: pr-mode lane cleanup and the prune defer to `consolidate` on a Mission that lands through it (#8009)
+
+**Reader:** a maintainer who needs to know when `accept --mode pr` removes lanes (FR-036 / SC-006 of `lane-worktree-model-hardening-01M6QY1M`) and when `doctor workspaces` treats a pr-accepted Mission's lanes as released (FR-039).
+
+**Problem.** FR-036 removed every lane the pushed pull-request head absorbs, "before the PR merges", and FR-039 released a pr-accepted Mission's lanes to the prune. Both assumed the pull-request merge is the landing. For a Mission that lands through `consolidate`, the default sequence is pr-mode acceptance followed by `consolidate`, and `consolidate` refused once acceptance had removed an approved lane it still had to land (`approved lane ... does not exist in git`, #8009).
+
+**Decision (operator ruling 2026-12-07, option B).**
+
+- **Scope.** A Mission lands through `consolidate` when it is coordination-bearing or has a code lane in `lanes.json` and has not recorded its landing: `acceptance.mission_lands_through_consolidation`, the predicate accept's next steps already use (#6450, #7599).
+- **FR-036, narrowed.** On such a Mission, `accept --mode pr` keeps every lane that is not fully canceled and says why: each is reported `CLEANUP_DEFERRED_TO_CONSOLIDATE`, with no prune command, and the next steps say cleanup is deferred to `consolidate`. A fully canceled lane that a live lane depends on keeps `CANCELED_DEPENDENCY_LANE_KEPT` (#7931). A fully canceled lane no live lane depends on is still removed, under the same guard. A Mission that lands through its pull-request merge keeps FR-036 unchanged.
+- **FR-039, narrowed.** A pr-accepted Mission that lands through `consolidate` is not released to `doctor workspaces --prune` until it records `merged_at`. A consolidated Mission is released as before.
+- **Retirement.** `consolidate`'s own guarded cleanup retires the kept lanes after the verified landing. No lane is rebuilt from a recorded lane-tip reference, and no new landing mechanism is added.

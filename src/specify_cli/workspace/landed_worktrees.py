@@ -26,7 +26,8 @@ verdict rule (``data-model.md``, first match wins):
    ``LANE_WORK_TIP_UNKNOWN`` own those worktrees, C-004), except a lane of a
    consolidated or pr-accepted Mission with no active consolidation record and
    no retention (:func:`released_mission_lane`, FR-039): it goes on to the
-   steps below like any other worktree
+   steps below like any other worktree. A pr-accepted Mission that still lands
+   through ``consolidate`` is not released until it lands (#8009)
 6. locked -> ``not_landed`` (``LOCKED``)
 7. local state -> ``not_landed``: dirty by the guard's own predicate (tracked
    or untracked, nothing is residue), or an index entry flagged
@@ -116,6 +117,7 @@ from kernel.git.listing import ignored_entries, index_entries
 from kernel.git.remote import configured_remotes, tracking_ref
 from specify_cli.git.worktree_listing import WorktreeEntry, worktree_entries
 from specify_cli.coordination.coherence import NothingIsResidue
+from specify_cli.core.constants import KITTY_SPECS_DIR
 from specify_cli.core.git_ops import COMMON_PRIMARY_BRANCHES, resolve_primary_branch
 from specify_cli.git.destructive_guard import (
     BRANCH_CHECKED_OUT,
@@ -482,11 +484,19 @@ def _mission_meta_for_lane(repo_root: Path, branch: str) -> tuple[str, dict[str,
     return matches[0] if len(matches) == 1 else None
 
 
-def _is_released(meta: dict[str, Any]) -> bool:
-    """Consolidated (``merged_at``) or accepted in pr mode."""
+def _is_released(meta: dict[str, Any], mission_dir: Path) -> bool:
+    """Consolidated (``merged_at``), or accepted in pr mode on a Mission that does not land through ``consolidate``.
+
+    #8009 (operator ruling 2026-12-07): a pr-mode acceptance precedes ``consolidate`` on a Mission whose
+    landing mechanism is consolidation; its lanes stay with ``consolidate`` until the landing.
+    """
     if str(meta.get("merged_at") or "").strip():
         return True
-    return bool(str(meta.get("accepted_at") or "").strip()) and meta.get("acceptance_mode") == "pr"
+    if not (bool(str(meta.get("accepted_at") or "").strip()) and meta.get("acceptance_mode") == "pr"):
+        return False
+    from specify_cli.acceptance import mission_lands_through_consolidation
+
+    return not mission_lands_through_consolidation(mission_dir)
 
 
 def released_mission_slug(repo_root: Path, branch: str) -> str | None:
@@ -499,7 +509,7 @@ def released_mission_slug(repo_root: Path, branch: str) -> str | None:
     (``retain_worktrees`` / ``retain_branches`` present and not ``false``: a malformed value retains) keeps it report-only.
     """
     found = _mission_meta_for_lane(repo_root, branch)
-    if found is None or not _is_released(found[1]):
+    if found is None or not _is_released(found[1], repo_root / KITTY_SPECS_DIR / found[0]):
         return None
     mission_slug, meta = found
     if any(key in meta and meta[key] is not False for key in ("retain_worktrees", "retain_branches")):

@@ -22,9 +22,10 @@ import pytest
 from specify_cli.acceptance import (
     _build_acceptance_instructions,
     _pr_mode_cleanup_lines,
+    mission_lands_through_consolidation,
     pr_mode_lane_cleanup,
 )
-from specify_cli.consolidation.lane_cleanup import CANCELED_DEPENDENCY_LANE_KEPT, LaneCleanupOutcome
+from specify_cli.consolidation.lane_cleanup import CANCELED_DEPENDENCY_LANE_KEPT, CLEANUP_DEFERRED_TO_CONSOLIDATE, LaneCleanupOutcome
 from specify_cli.core.paths import MissionMetaReadError
 from specify_cli.git.destructive_guard import NOT_LANDED_ON_NAMED_REMOTE
 from specify_cli.lanes.compute import lane_created_branch
@@ -109,7 +110,7 @@ def mission(tmp_path: Path) -> tuple[Path, Path, dict[str, Path]]:
 
 def test_pr_mode_removes_absorbed_lanes_before_pr_merge(mission: tuple[Path, Path, dict[str, Path]]) -> None:
     root, feature_dir, worktrees = mission
-    report = pr_mode_lane_cleanup(root, feature_dir, _PR_HEAD, canceled_wp_ids=frozenset(), probe=_idle)
+    report = pr_mode_lane_cleanup(root, feature_dir, _PR_HEAD, canceled_wp_ids=frozenset(), defer_to_consolidate=False, probe=_idle)
     assert report is not None
     by_lane = {result.item.lane_id: result for result in report.results}
     assert by_lane["lane-a"].outcome is LaneCleanupOutcome.REMOVED
@@ -120,7 +121,7 @@ def test_pr_mode_removes_absorbed_lanes_before_pr_merge(mission: tuple[Path, Pat
 
 def test_pr_mode_keeps_unpushed_lane_reported(mission: tuple[Path, Path, dict[str, Path]]) -> None:
     root, feature_dir, worktrees = mission
-    report = pr_mode_lane_cleanup(root, feature_dir, _PR_HEAD, canceled_wp_ids=frozenset(), probe=_idle)
+    report = pr_mode_lane_cleanup(root, feature_dir, _PR_HEAD, canceled_wp_ids=frozenset(), defer_to_consolidate=False, probe=_idle)
     assert report is not None
     kept = {result.item.lane_id: result for result in report.kept}
     assert kept["lane-b"].code == NOT_LANDED_ON_NAMED_REMOTE
@@ -157,7 +158,7 @@ def _write_meta(feature_dir: Path, **fields: object) -> None:
 def test_pr_mode_honours_meta_lane_retention(mission: tuple[Path, Path, dict[str, Path]], flag: object) -> None:
     root, feature_dir, worktrees = mission
     _write_meta(feature_dir, retain_worktrees=flag, retain_branches=flag)
-    report = pr_mode_lane_cleanup(root, feature_dir, _PR_HEAD, canceled_wp_ids=frozenset(), probe=_idle)
+    report = pr_mode_lane_cleanup(root, feature_dir, _PR_HEAD, canceled_wp_ids=frozenset(), defer_to_consolidate=False, probe=_idle)
     assert report is not None
     by_lane = {result.item.lane_id: result for result in report.results}
     assert by_lane["lane-a"].outcome is LaneCleanupOutcome.RETAINED_BY_POLICY
@@ -169,7 +170,7 @@ def test_pr_mode_corrupt_meta_removes_nothing(mission: tuple[Path, Path, dict[st
     root, feature_dir, worktrees = mission
     (feature_dir / "meta.json").write_text("{not json", encoding="utf-8")
     with pytest.raises(MissionMetaReadError):
-        pr_mode_lane_cleanup(root, feature_dir, _PR_HEAD, canceled_wp_ids=frozenset(), probe=_idle)
+        pr_mode_lane_cleanup(root, feature_dir, _PR_HEAD, canceled_wp_ids=frozenset(), defer_to_consolidate=False, probe=_idle)
     assert worktrees["lane-a"].exists()
 
 
@@ -190,7 +191,7 @@ def test_pr_mode_keeps_canceled_lane_a_live_lane_depends_on(mission: tuple[Path,
     tip_before = _git(root, "rev-parse", branch)
     _git(root, "update-ref", f"refs/spec-kitty/lane-tip/{branch}", tip_before)
 
-    report = pr_mode_lane_cleanup(root, feature_dir, _PR_HEAD, canceled_wp_ids=frozenset({"WP01"}), probe=_idle)
+    report = pr_mode_lane_cleanup(root, feature_dir, _PR_HEAD, canceled_wp_ids=frozenset({"WP01"}), defer_to_consolidate=False, probe=_idle)
 
     assert report is not None
     kept = {result.item.lane_id: result for result in report.kept}
@@ -205,7 +206,7 @@ def test_pr_mode_keeps_canceled_lane_a_live_lane_depends_on(mission: tuple[Path,
 
 def test_pr_mode_removes_canceled_lane_no_live_lane_depends_on(mission: tuple[Path, Path, dict[str, Path]]) -> None:
     root, feature_dir, worktrees = mission
-    report = pr_mode_lane_cleanup(root, feature_dir, _PR_HEAD, canceled_wp_ids=frozenset({"WP01"}), probe=_idle)
+    report = pr_mode_lane_cleanup(root, feature_dir, _PR_HEAD, canceled_wp_ids=frozenset({"WP01"}), defer_to_consolidate=False, probe=_idle)
     assert report is not None
     by_lane = {result.item.lane_id: result for result in report.results}
     assert by_lane["lane-a"].outcome is LaneCleanupOutcome.REMOVED
@@ -215,7 +216,7 @@ def test_pr_mode_removes_canceled_lane_no_live_lane_depends_on(mission: tuple[Pa
 def test_pr_mode_removes_canceled_lane_only_canceled_lanes_depend_on(mission: tuple[Path, Path, dict[str, Path]]) -> None:
     root, feature_dir, worktrees = mission
     _depends(feature_dir, lane_b=("lane-a",))
-    report = pr_mode_lane_cleanup(root, feature_dir, _PR_HEAD, canceled_wp_ids=frozenset({"WP01", "WP02"}), probe=_idle)
+    report = pr_mode_lane_cleanup(root, feature_dir, _PR_HEAD, canceled_wp_ids=frozenset({"WP01", "WP02"}), defer_to_consolidate=False, probe=_idle)
     assert report is not None
     by_lane = {result.item.lane_id: result for result in report.results}
     assert by_lane["lane-a"].outcome is LaneCleanupOutcome.REMOVED
@@ -248,8 +249,64 @@ def test_accept_reads_the_canceled_set_consolidate_reads(
     monkeypatch.setattr("specify_cli.consolidation.acceptably_canceled_wp_ids", _reader)
     summary = cast(Any, SimpleNamespace(primary_repo_root=root, feature_dir=feature_dir, feature=_SLUG, lanes={"canceled": summary_canceled}))
 
-    lines = _pr_mode_cleanup_lines(summary, _PR_HEAD)
+    lines = _pr_mode_cleanup_lines(summary, _PR_HEAD, defer_to_consolidate=False)
 
     assert any("lane-a" in line and CANCELED_DEPENDENCY_LANE_KEPT in line for line in lines) is kept, lines
     assert worktrees["lane-a"].exists() is kept
     assert seen == [(root, _SLUG)]  # read from the primary root, by Mission slug
+
+
+# --- #8009: a Mission that lands through consolidate defers lane cleanup to it ------------------
+
+
+def test_deferred_cleanup_keeps_every_live_lane_the_pushed_head_carries(mission: tuple[Path, Path, dict[str, Path]]) -> None:
+    """lane-a is carried by the pushed head (FR-036 would remove it); deferred, both lanes stay."""
+    root, feature_dir, worktrees = mission
+    report = pr_mode_lane_cleanup(root, feature_dir, _PR_HEAD, canceled_wp_ids=frozenset(), defer_to_consolidate=True, probe=_idle)
+    assert report is not None
+    kept = {result.item.lane_id: result for result in report.kept}
+    assert kept["lane-a"].code == CLEANUP_DEFERRED_TO_CONSOLIDATE
+    assert kept["lane-b"].code == CLEANUP_DEFERRED_TO_CONSOLIDATE
+    assert kept["lane-a"].command is None  # no prune backstop: it would remove what consolidate reads
+    assert worktrees["lane-a"].exists() and worktrees["lane-b"].exists()
+    assert _git(root, "branch", "--list", lane_created_branch(_manifest(), "lane-a"))
+    assert any("lane-a" in line and CLEANUP_DEFERRED_TO_CONSOLIDATE in line for line in report.render_lines())
+
+
+def test_deferred_cleanup_still_removes_a_canceled_lane_nobody_depends_on(mission: tuple[Path, Path, dict[str, Path]]) -> None:
+    """Legitimate cleanup still occurs: consolidate never reads a fully canceled lane no live lane depends on."""
+    root, feature_dir, worktrees = mission
+    report = pr_mode_lane_cleanup(root, feature_dir, _PR_HEAD, canceled_wp_ids=frozenset({"WP01"}), defer_to_consolidate=True, probe=_idle)
+    assert report is not None
+    by_lane = {result.item.lane_id: result for result in report.results}
+    assert by_lane["lane-a"].outcome is LaneCleanupOutcome.REMOVED
+    assert not worktrees["lane-a"].exists()
+    assert by_lane["lane-b"].code == CLEANUP_DEFERRED_TO_CONSOLIDATE
+
+
+def test_deferred_cleanup_keeps_the_canceled_dependency_code(mission: tuple[Path, Path, dict[str, Path]]) -> None:
+    root, feature_dir, _worktrees = mission
+    _depends(feature_dir, lane_b=("lane-a",))
+    report = pr_mode_lane_cleanup(root, feature_dir, _PR_HEAD, canceled_wp_ids=frozenset({"WP01"}), defer_to_consolidate=True, probe=_idle)
+    assert report is not None
+    kept = {result.item.lane_id: result.code for result in report.kept}
+    assert kept == {"lane-a": CANCELED_DEPENDENCY_LANE_KEPT, "lane-b": CLEANUP_DEFERRED_TO_CONSOLIDATE}
+
+
+def test_pr_mode_next_steps_explain_the_deferral(tmp_path: Path) -> None:
+    summary = cast(Any, SimpleNamespace(feature=_SLUG, worktree_root=tmp_path, primary_repo_root=tmp_path))
+    _instructions, cleanup = _build_acceptance_instructions(summary, "pr", "main", True, lands_by_consolidation=True, lanes_to_consolidate=True)
+    text = " ".join(cleanup)
+    assert f"Lane cleanup is deferred to `spec-kitty consolidate --mission {_SLUG}`" in text
+    assert "spec-kitty doctor workspaces --prune" not in text
+
+
+def test_lands_through_consolidation_follows_the_topology(tmp_path: Path) -> None:
+    feature_dir = tmp_path / "kitty-specs" / _SLUG
+    feature_dir.mkdir(parents=True)
+    _write_meta(feature_dir)
+    assert not mission_lands_through_consolidation(feature_dir)  # flat: no lanes.json, lands through the PR merge
+    write_lanes_json(feature_dir, _manifest())
+    assert mission_lands_through_consolidation(feature_dir)  # code lanes: consolidate lands them
+    _write_meta(feature_dir, merged_at="2026-12-07T00:00:00+00:00")
+    assert not mission_lands_through_consolidation(feature_dir)  # landed: nothing left to consolidate

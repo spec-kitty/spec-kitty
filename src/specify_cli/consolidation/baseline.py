@@ -415,8 +415,8 @@ def assert_mission_number_on_target(
 class PrMergeEvidenceError(RuntimeError):
     """Raised when a PR merge commit cannot be verified as genuine merge evidence.
 
-    A mission accepted via ``--mode pr`` never passes through
-    ``spec-kitty consolidate``, so the post-consolidation review baseline must be recorded
+    A Mission that lands through its pull-request merge (accepted via ``--mode pr``) never
+    passes through ``spec-kitty consolidate``, so the post-consolidation review baseline must be recorded
     from the PR's real merge commit instead. This error means the supplied
     commit does NOT prove what the caller asserted — it is not a commit in
     this repository, it does not carry the mission's corpus, the mission

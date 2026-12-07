@@ -122,3 +122,48 @@ def test_prune_second_run_changes_nothing(repo: tuple[Path, Path]) -> None:
     assert len(prune_landed(root, current_dir=root, probe=_idle)) == 1
     assert prune_landed(root, current_dir=root, probe=_idle) == []
     assert not any(v.removable for v in assess_worktrees(root, current_dir=root, probe=_idle).verdicts)
+
+
+# --- #8009: a pr-accepted Mission that lands through consolidate is not released before it lands ---
+
+
+def _code_lanes(root: Path) -> None:
+    from specify_cli.lanes.models import ExecutionLane, LanesManifest
+    from specify_cli.lanes.persistence import write_lanes_json
+
+    lane = ExecutionLane(lane_id="lane-a", wp_ids=("WP01",), write_scope=(), predicted_surfaces=(), depends_on_lanes=(), parallel_group=0)
+    manifest = LanesManifest(
+        version=1,
+        mission_slug=_SLUG,
+        mission_id=_MISSION_ID,
+        mission_branch=f"kitty/mission-{_SLUG}",
+        target_branch="main",
+        lanes=[lane],
+        computed_at="2026-12-07T00:00:00+00:00",
+        computed_from="test",
+    )
+    write_lanes_json(root / "kitty-specs" / _SLUG, manifest)
+
+
+def test_pr_accepted_mission_that_lands_through_consolidate_keeps_its_lane(repo: tuple[Path, Path]) -> None:
+    root, worktree = repo
+    _meta(root, accepted_at="2026-11-06T00:00:00+00:00", acceptance_mode="pr")
+    _code_lanes(root)
+    verdict = _verdict(assess_worktrees(root, current_dir=root, probe=_idle), worktree)
+    assert verdict.verdict is Verdict.MISSION_OWNED and verdict.reason is Reason.MISSION_LANE
+    assert prune_landed(root, current_dir=root, probe=_idle) == []
+    assert worktree.exists()
+
+
+def test_coordination_mission_accepted_in_pr_mode_keeps_its_lane(repo: tuple[Path, Path]) -> None:
+    root, worktree = repo
+    _meta(root, accepted_at="2026-11-06T00:00:00+00:00", acceptance_mode="pr", coordination_branch=f"kitty/mission-{_SLUG}")
+    assert _verdict(assess_worktrees(root, current_dir=root, probe=_idle), worktree).verdict is Verdict.MISSION_OWNED
+
+
+def test_consolidated_mission_with_code_lanes_is_released(repo: tuple[Path, Path]) -> None:
+    # Legitimate cleanup still occurs: once the Mission records merged_at the prune backstop applies.
+    root, worktree = repo
+    _meta(root, merged_at="2026-11-06T00:00:00+00:00", accepted_at="2026-11-06T00:00:00+00:00", acceptance_mode="pr")
+    _code_lanes(root)
+    assert _verdict(assess_worktrees(root, current_dir=root, probe=_idle), worktree).verdict is Verdict.LANDED
