@@ -298,7 +298,9 @@ def test_pr_mode_next_steps_explain_the_deferral(tmp_path: Path) -> None:
     _instructions, cleanup = _build_acceptance_instructions(summary, "pr", "main", True, lands_by_consolidation=True, lanes_to_consolidate=True)
     text = " ".join(cleanup)
     assert f"Lane cleanup is deferred to `spec-kitty consolidate --mission {_SLUG}`" in text
-    assert "spec-kitty doctor workspaces --prune" not in text
+    # The prune is named only as the release route after a recorded pull-request landing, never as the next step.
+    assert "record that merge (`spec-kitty migrate backfill-merge-commit" in text
+    assert "Lanes the pushed pull request head does not carry yet" not in text
 
 
 def test_lands_through_consolidation_follows_the_topology(tmp_path: Path) -> None:

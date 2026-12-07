@@ -2209,7 +2209,9 @@ def _build_acceptance_instructions(
             # #8009: acceptance precedes consolidation for a Mission that lands through it; the lanes stay.
             cleanup_instructions.append(
                 f"Lane cleanup is deferred to `spec-kitty consolidate --mission {summary.feature}`: this Mission lands "
-                "through consolidate, which still reads its lanes and removes them after the verified landing."
+                "through consolidate, which still reads its lanes and removes them after the verified landing. If the "
+                f"pull request's merge lands it instead, record that merge (`spec-kitty migrate backfill-merge-commit "
+                f"--mission {summary.feature} --merge-commit <sha>`) and the lanes are released to `{_PRUNE_BACKSTOP}`."
             )
             return instructions, cleanup_instructions
         # FR-036: pr mode removes absorbed lanes itself; no raw ``git worktree remove`` / ``git branch -d``.
@@ -2419,7 +2421,14 @@ def perform_acceptance(
     auto_commit: bool | None = None,
     lenient: bool = False,
     owned: OwnedCheckout | None = None,
+    pr_landed: bool = False,
 ) -> AcceptanceResult:
+    """Record the acceptance and build its next steps.
+
+    *pr_landed*: the Mission's pull-request merge is declared and verified (``accept --mode pr
+    --merge-commit``), so the PR merge is its landing and nothing is left for ``consolidate``: pr-mode
+    lane cleanup runs (FR-036) instead of deferring to ``consolidate`` (#8009).
+    """
     if auto_commit is None:
         auto_commit = get_auto_commit_default(summary.repo_root)
 
@@ -2444,7 +2453,7 @@ def perform_acceptance(
 
     landed_by_consolidate = _consolidate_lands_branch(summary, branch, _target_branch)
     lands_by_consolidation = _lands_by_consolidation(summary.feature_dir)
-    lanes_to_consolidate = _has_lanes_to_consolidate(summary.feature_dir, lands_by_consolidation=lands_by_consolidation)
+    lanes_to_consolidate = not pr_landed and _has_lanes_to_consolidate(summary.feature_dir, lands_by_consolidation=lands_by_consolidation)
     instructions, cleanup_instructions = _build_acceptance_instructions(
         summary,
         mode,
