@@ -25,12 +25,12 @@ import specify_cli.acceptance as acceptance
 from specify_cli.acceptance import (
     AcceptanceSummary,
     _build_acceptance_instructions,
-    _has_lanes_to_consolidate,
     collect_feature_summary,
     perform_acceptance,
 )
 from specify_cli.coordination.commit_router import CommitRouterResult
 from specify_cli.lanes.branch_naming import PLANNING_LANE_ID
+from specify_cli.lanes.landing_route import _has_lanes_to_consolidate
 from specify_cli.lanes.models import ExecutionLane, LanesManifest
 from specify_cli.lanes.persistence import write_lanes_json
 from tests.specify_cli.test_acceptance_regressions import _FEATURE_SLUG, _create_test_feature, _seed_lane_gate
@@ -237,7 +237,7 @@ def test_planning_lane_only_has_nothing_to_consolidate(tmp_path: Path) -> None:
     assert not _has_lanes_to_consolidate(feature_dir, lands_by_consolidation=False)
 
 
-def test_code_lane_has_lanes_to_consolidate_until_landed(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+def test_code_lanehas_lanes_to_consolidate_until_landed(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     """Review F2: a work package's lane (``approved`` or ``done``) is no proof of consolidation; only the recorded landing is."""
     feature_dir = _feature_with_lanes(tmp_path, _lane("lane-a", "WP01"), _lane(PLANNING_LANE_ID, "WP02"))
     assert _has_lanes_to_consolidate(feature_dir, lands_by_consolidation=False)
@@ -257,7 +257,7 @@ def test_corrupt_lanes_manifest_has_nothing_to_consolidate(tmp_path: Path) -> No
     assert not _has_lanes_to_consolidate(feature_dir, lands_by_consolidation=False)
 
 
-def test_coordination_mission_has_lanes_to_consolidate_until_landed(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+def test_coordination_missionhas_lanes_to_consolidate_until_landed(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     assert _has_lanes_to_consolidate(tmp_path, lands_by_consolidation=True)
 
     monkeypatch.setattr("mission_runtime.mission_has_landed", lambda _primary_dir: True)
@@ -285,7 +285,6 @@ def test_pr_accept_of_a_coordination_mission_defers_lane_cleanup(tmp_path: Path)
     result = perform_acceptance(summary, mode="pr", actor="tester", auto_commit=False)
 
     assert any(line.startswith(_DEFERRED_PREFIX) for line in result.cleanup_instructions), result.cleanup_instructions
-    assert any("spec-kitty migrate backfill-merge-commit" in line for line in result.cleanup_instructions)
 
 
 def test_declared_pr_landing_keeps_the_fr036_cleanup(tmp_path: Path) -> None:

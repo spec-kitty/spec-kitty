@@ -386,7 +386,7 @@ def kept_canceled_dependency_lane(item: LaneCleanupItem) -> LaneCleanupResult:
 CLEANUP_DEFERRED_TO_CONSOLIDATE = "CLEANUP_DEFERRED_TO_CONSOLIDATE"
 
 
-def kept_for_consolidate(item: LaneCleanupItem) -> LaneCleanupResult:
+def kept_for_consolidate(item: LaneCleanupItem, *, mission: str) -> LaneCleanupResult:
     """The kept result for a lane a not-yet-landed Mission still lands through ``consolidate`` (#8009).
 
     Acceptance precedes consolidation for such a Mission (operator ruling 2026-12-07): ``consolidate``
@@ -397,9 +397,9 @@ def kept_for_consolidate(item: LaneCleanupItem) -> LaneCleanupResult:
     return _kept(
         item,
         CLEANUP_DEFERRED_TO_CONSOLIDATE,
-        "none needed: run `spec-kitty consolidate`, which lands the lane and removes it after the verified landing "
+        f"none needed: run `spec-kitty consolidate --mission {mission}`, which lands the lane and removes it after the verified landing "
         "(if the pull-request merge lands this Mission instead, record it with "
-        "`spec-kitty migrate backfill-merge-commit --mission <mission> --merge-commit <sha>`; the lane is then released)",
+        f"`spec-kitty migrate backfill-merge-commit --mission {mission} --merge-commit <sha>`; the lane is then released)",
         detail="this Mission lands through consolidate, which still reads the lane.",
         command=None,
     )

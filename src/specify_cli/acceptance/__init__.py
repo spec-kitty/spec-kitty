@@ -33,6 +33,8 @@ from specify_cli.task_utils import (
     split_frontmatter,
 )
 from specify_cli.task_utils.support import TaskCliError
+from specify_cli.lanes.landing_route import lands_by_consolidation as _lands_by_consolidation
+from specify_cli.lanes.landing_route import mission_lands_through_consolidation
 from specify_cli.lanes.persistence import CorruptLanesError
 from specify_cli.runtime.resolver import resolve_configured_artifact_name
 from specify_cli.upgrade.pre30_guard import check_pre30_layout
@@ -2315,7 +2317,7 @@ def pr_mode_lane_cleanup(
     held = canceled_dependency_lane_ids(manifest, canceled_wp_ids)
     deferred = frozenset(lane.lane_id for lane in manifest.lanes if not lane_fully_canceled(lane, canceled_wp_ids)) if defer_to_consolidate else frozenset()
     kept = [
-        lane_cleanup.kept_canceled_dependency_lane(item) if item.lane_id in held else lane_cleanup.kept_for_consolidate(item)
+        lane_cleanup.kept_canceled_dependency_lane(item) if item.lane_id in held else lane_cleanup.kept_for_consolidate(item, mission=manifest.mission_slug)
         for item in items
         if item.lane_id in held or item.lane_id in deferred
     ]
@@ -2341,62 +2343,6 @@ def _pr_mode_cleanup_lines(summary: AcceptanceSummary, branch: str, *, defer_to_
     except (OSError, RuntimeError, ValueError, CorruptLanesError) as exc:  # the acceptance is committed: report, never raise
         return [f"Lane cleanup did not run ({exc}); run `{_PRUNE_BACKSTOP}` after the pull request lands."]
     return report.render_lines() if report is not None else []
-
-
-def _lands_by_consolidation(feature_dir: Path) -> bool:
-    """Whether the Mission's topology is coordination-bearing (#6450 item 6).
-
-    ``coord``/``lanes_with_coord`` Missions land through ``spec-kitty consolidate``;
-    their coordination branch is internal, so an acceptance summary must not tell the
-    operator to push it and open a pull request. Read from the same stored ``meta.json``
-    the target-branch and minted-branch decisions already use — a Mission that records a
-    ``coordination_branch`` is coordination-bearing whatever its explicit ``topology``
-    spelling is.
-    """
-    from specify_cli.mission_metadata import load_meta_or_empty
-
-    meta = load_meta_or_empty(feature_dir)
-    return bool(meta.get("coordination_branch")) or str(meta.get("topology") or "") in {
-        "coord",
-        "lanes_with_coord",
-    }
-
-
-def _has_lanes_to_consolidate(feature_dir: Path, *, lands_by_consolidation: bool) -> bool:
-    """Whether the Mission still has lanes for ``spec-kitty consolidate`` to land (#7599).
-
-    Read from data already on disk, with no git read. The recorded landing
-    (:func:`mission_runtime.landing.mission_has_landed`) is the only proof that nothing
-    is left: a work package's ``done`` lane is not, since ``approved -> done`` and an
-    unforced ``in_review -> done`` happen outside ``consolidate``. Until the landing,
-    a coordination-bearing Mission and a Mission with a code (non-planning) lane in
-    ``lanes.json`` land through ``consolidate``. An unreadable ``lanes.json`` answers
-    ``False``: the acceptance gates own that refusal.
-    """
-    from mission_runtime import mission_has_landed
-    from specify_cli.lanes.compute import is_planning_lane
-    from specify_cli.lanes.persistence import read_lanes_json
-
-    if mission_has_landed(feature_dir):
-        return False
-    if lands_by_consolidation:
-        return True
-    try:
-        manifest = read_lanes_json(feature_dir)
-    except CorruptLanesError:
-        return False
-    return manifest is not None and any(not is_planning_lane(lane) for lane in manifest.lanes)
-
-
-def mission_lands_through_consolidation(feature_dir: Path) -> bool:
-    """Whether the not-yet-landed Mission in *feature_dir* still lands through ``spec-kitty consolidate`` (#8009).
-
-    Coordination-bearing, or a code lane in ``lanes.json``, and no recorded landing
-    (:func:`_has_lanes_to_consolidate`). Acceptance precedes consolidation for such a Mission
-    (operator ruling 2026-12-07): ``accept --mode pr`` defers lane cleanup to it, and
-    ``doctor workspaces --prune`` does not treat its lanes as released.
-    """
-    return _has_lanes_to_consolidate(feature_dir, lands_by_consolidation=_lands_by_consolidation(feature_dir))
 
 
 def _consolidate_lands_branch(summary: AcceptanceSummary, branch: str, target_branch: str | None) -> bool:
@@ -2453,7 +2399,7 @@ def perform_acceptance(
 
     landed_by_consolidate = _consolidate_lands_branch(summary, branch, _target_branch)
     lands_by_consolidation = _lands_by_consolidation(summary.feature_dir)
-    lanes_to_consolidate = not pr_landed and _has_lanes_to_consolidate(summary.feature_dir, lands_by_consolidation=lands_by_consolidation)
+    lanes_to_consolidate = not pr_landed and mission_lands_through_consolidation(summary.feature_dir)
     instructions, cleanup_instructions = _build_acceptance_instructions(
         summary,
         mode,
@@ -2511,7 +2457,6 @@ __all__ = [
     "EncodingBackupCollisionError",
     "WorkPackageState",
     "choose_mode",
-    "mission_lands_through_consolidation",
     "collect_feature_summary",
     "normalize_feature_encoding",
     "perform_acceptance",
