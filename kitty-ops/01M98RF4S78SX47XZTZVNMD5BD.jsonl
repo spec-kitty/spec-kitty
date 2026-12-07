@@ -1,0 +1,5 @@
+{"event": "started", "invocation_id": "01M98RF4S78SX47XZTZVNMD5BD", "profile_id": "reviewer-renata", "action": "review", "request_text": "Fix #7999: bump transitive filelock 4.2.10 -> 4.3.0 in uv.lock to clear 30 pip-audit advisories failing nightly security-scans", "actor": "claude", "mode_of_work": "task_execution", "governance_context_hash": "944f14ddd4930c85", "governance_context_available": true, "router_confidence": "canonical_verb", "started_at": "2026-12-07T17:22:54.080509+00:00"}
+{"event": "completed", "invocation_id": "01M98RF4S78SX47XZTZVNMD5BD", "completed_at": "2026-12-07T17:33:27.135560+00:00", "outcome": "done", "closed_by": "agent"}
+{"event": "artifact_link", "invocation_id": "01M98RF4S78SX47XZTZVNMD5BD", "at": "2026-12-07T17:33:27.140985+00:00", "kind": "artifact", "ref": "uv.lock"}
+{"event": "artifact_link", "invocation_id": "01M98RF4S78SX47XZTZVNMD5BD", "at": "2026-12-07T17:33:27.143179+00:00", "kind": "artifact", "ref": "docs/changelog/unreleased/7999.internal.md"}
+{"event": "commit_link", "invocation_id": "01M98RF4S78SX47XZTZVNMD5BD", "at": "2026-12-07T17:33:27.145053+00:00", "sha": "f59e557da7e1c2850a141ad93769290e8c8e8347"}
