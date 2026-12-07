@@ -244,7 +244,7 @@ def test_accept_command_renders_the_refusal(tmp_path: Path, monkeypatch: pytest.
     outcome = accept_cmd._FinalizeOutcome()
     run = SimpleNamespace(commit_required=False, json_output=True, tracker=None, actual_mode="local", lenient=True, owned=None)
 
-    accept_cmd._perform_acceptance_step(cast("accept_cmd._AcceptRun", run), cast("AcceptanceSummary", SimpleNamespace()), "qa", [], outcome)
+    accept_cmd._perform_acceptance_step(cast("accept_cmd._AcceptRun", run), cast("AcceptanceSummary", SimpleNamespace()), "qa", [], outcome, pr_landed=False)
 
     assert outcome.accept_exc is refusal
     payload = json.loads(capsys.readouterr().out)
@@ -274,3 +274,30 @@ def test_failed_accept_commit_stamp_only_warns(tmp_path: Path, monkeypatch: pyte
     assert result == ("p0", "abc1234", True)
     assert len(calls) == 2
     assert "did not land" in caplog.text and "ACCEPT_RECORD_COMMIT_FAILED" in caplog.text
+
+
+@pytest.mark.parametrize(("pr_merge", "expected"), [(object(), True), (None, False)])
+def test_perform_and_finalize_passes_pr_landed_only_for_a_declared_pr_merge(monkeypatch: pytest.MonkeyPatch, pr_merge: object, expected: bool) -> None:
+    """#8009: a declared PR landing (``--merge-commit``) reaches ``perform_acceptance(pr_landed=True)``."""
+    from specify_cli.cli.commands import accept as accept_cmd
+
+    seen: list[bool] = []
+
+    def _perform(*_a: object, **kwargs: Any) -> object:
+        seen.append(kwargs["pr_landed"])
+        return SimpleNamespace(commit_created=False)
+
+    monkeypatch.setattr(accept_cmd, "perform_acceptance", _perform)
+    monkeypatch.setattr(accept_cmd, "resolve_acceptance_actor", lambda actor: "qa")
+    monkeypatch.setattr(accept_cmd, "_run_post_acceptance_steps", lambda *_a: None)
+    run = SimpleNamespace(commit_required=False, json_output=True, tracker=None, actual_mode="pr", lenient=True, owned=None)
+
+    accept_cmd._perform_and_finalize(
+        cast("accept_cmd._AcceptRun", run),
+        cast("AcceptanceSummary", SimpleNamespace()),
+        actor=None,
+        tests=[],
+        pr_merge=cast("accept_cmd._PrMergeRequest | None", pr_merge),
+    )
+
+    assert seen == [expected]

@@ -1564,7 +1564,7 @@ def _perform_acceptance_step(
     acceptance_tests: list[str],
     outcome: _FinalizeOutcome,
     *,
-    pr_landed: bool = False,
+    pr_landed: bool,
 ) -> None:
     try:
         if run.commit_required and not run.json_output:
