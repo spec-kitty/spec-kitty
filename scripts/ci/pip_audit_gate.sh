@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# Nightly pip-audit gate (#7390, #5083): audit the locked dependency set and fail
+# pip-audit gate (#7390, #5083), run by the nightly `security-scans` job and, per PR,
+# by the ci-router.yml `pip-audit` job (#8022): audit the locked dependency set and fail
 # only on an advisory not listed in scripts/ci/pip-audit-ignore.txt.
 # Usage: scripts/ci/pip_audit_gate.sh [requirements-out-path]
 set -euo pipefail

@@ -152,6 +152,9 @@ jobs:
       # Mission-state group (#5864): non-src, like contract_tools above; gates only `mission-state audit`.
       # Never in the unmatched loop.
       mission_state: ${{ (inputs.mode == 'full' || steps.unmatched.outputs.unmatched == 'true') && 'true' || steps.filter.outputs.mission_state }}
+      # Dependency-audit group (#8022): non-src, like mission_state above; gates only `pip-audit`.
+      # Never in the unmatched loop.
+      dependency_audit: ${{ (inputs.mode == 'full' || steps.unmatched.outputs.unmatched == 'true') && 'true' || steps.filter.outputs.dependency_audit }}
       # Mission-manifest group (#6125): non-src, like mission_state above; gates no job BY DESIGN
       # (select_modules fans it out to the charter/dossier/specify_cli_runtime modules). Never in the unmatched loop.
       mission_manifest: ${{ (inputs.mode == 'full' || steps.unmatched.outputs.unmatched == 'true') && 'true' || steps.filter.outputs.mission_manifest }}
@@ -782,6 +785,18 @@ jobs:
               - '**/charter/activation/mission_type_key.py'
               # #6668: the fabricated-identity classifier takes the slug's mid8 from mid8_from_slug.
               - '**/mission_runtime/identity.py'
+            # Dependency-audit group (#8022): NON-src (not in the unmatched loop); gates only `pip-audit`. pip-audit
+            # used to run only in the nightly `security-scans` job, so a PR that changed the locked dependency set
+            # merged unaudited and the 30 filelock advisories of #7999 reached main. The globs are the gate's inputs:
+            # the lockfile and the manifest it is exported from (`uv export --frozen`), the gate script and its
+            # ignore list, and this workflow (the job's own definition; the mission_state precedent). Pinned by
+            # tests/ci/test_dependency_audit_routing.py.
+            dependency_audit:
+              - 'uv.lock'
+              - 'pyproject.toml'
+              - 'scripts/ci/pip_audit_gate.sh'
+              - 'scripts/ci/pip-audit-ignore.txt'
+              - '.github/workflows/ci-router.yml'
             # Acceptance-scenarios group (cli-acceptance-bdd-nightly, FR-012/C-005): NON-src (not in
             # the unmatched loop). No job gates on this group BY DESIGN: the seed CLI scenarios run
             # inside the nightly acceptance-bdd job, so a PR touching them needs no JDK per-PR home.
@@ -2077,6 +2092,35 @@ jobs:
           retention-days: 14
 
   # ---------------------------------------------------------------------------
+  # pip-audit (#8022): the per-PR home of the pip-audit gate. It runs the same script as the nightly
+  # `security-scans` job (scripts/ci/pip_audit_gate.sh: audit the exported locked dependency set, fail only on
+  # an advisory not in scripts/ci/pip-audit-ignore.txt), on every PR that changes one of the gate's inputs (the
+  # `dependency_audit` group), so a vulnerable resolution is refused on the PR that introduces it instead of
+  # surfacing in the next nightly (#7999). REQUIRED: the job is in `router-gate.needs:` and carries no
+  # continue-on-error. The nightly lane stays the backstop for an advisory published after a lockfile merged,
+  # and is the only home of bandit. Pinned by tests/ci/test_dependency_audit_routing.py.
+  # ---------------------------------------------------------------------------
+  pip-audit:
+    name: pip-audit (locked dependencies)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    needs: [changes]
+    if: ${{ needs.changes.outputs.dependency_audit == 'true' }}
+    steps:
+      - uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8 # v5.0.0
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@20cfd1bf945f4377ade1205e4dbc17946fc9a30d # v10.0.1
+        with:
+          python-version: '3.12'
+      - name: Install the locked lint tools
+        run: uv sync --frozen --extra lint
+      - name: pip-audit (new advisories in the locked dependency set)
+        # Equal to ci-nightly.yml's pip-audit step (parity); below the job cap.
+        timeout-minutes: 5
+        run: bash scripts/ci/pip_audit_gate.sh
+
+  # ---------------------------------------------------------------------------
   # docs-site (#6930, required since #6937; ADR docs/adr/4.x/2026-10-31-1-the-docsite-is-built-with-doc-kitty.md
   # D-1, D-2, D-11): the doc-kitty parallel run. Builds the published docs/ corpus with
   # the site/ project on every PR that touches docs/**, site/** or the inputs of the
@@ -2134,6 +2178,7 @@ jobs:
       - tests-path-literal-audit
       - tests-orchestrator-api-contract
       - mission-state-audit
+      - pip-audit
       - docs-site
     if: ${{ (github.repository == 'spec-kitty/spec-kitty' || github.event_name == 'pull_request' || github.event_name == 'workflow_dispatch') && ((github.event.label.name == 'pr:pause-ci' && github.event.pull_request.state == 'open') || (github.event.action != 'labeled' && github.event.action != 'unlabeled')) && always() && !cancelled() }}
     steps:

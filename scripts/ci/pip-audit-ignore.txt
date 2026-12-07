@@ -1,7 +1,8 @@
-# pip-audit ignore list for the nightly `security-scans` job (#7390, #5083).
+# pip-audit ignore list for the nightly `security-scans` job (#7390, #5083) and
+# the per-PR `pip-audit` router job (#8022).
 #
 # Empty by default: every advisory found in the locked dependency set fails the
-# nightly. Accept one only when no fixed release exists or the fix cannot land
+# nightly and any PR that changes a dependency_audit input. Accept one only when no fixed release exists or the fix cannot land
 # yet, with one advisory id per line and comment lines ABOVE it saying why it
 # is accepted and what lifts it (the gate strips a trailing `# ...` too).
 # Remove the entry in the same PR that bumps the package past the advisory.
