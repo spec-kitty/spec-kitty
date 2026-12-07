@@ -497,9 +497,13 @@ def _mission_dir(repo_root: Path, slug: str, meta: dict[str, Any]) -> Path | Non
     default Mission whose topic branch no checkout holds has no readable ``lanes.json``: ``None``,
     and the destructive caller keeps the lane. Every other Mission reads the root's directory.
     """
+    from specify_cli.core.paths import assert_safe_path_segment
     from specify_cli.status import resolve_primary_partition_dir
 
-    root_dir = repo_root / KITTY_SPECS_DIR / slug
+    try:
+        root_dir = repo_root / KITTY_SPECS_DIR / assert_safe_path_segment(slug)
+    except ValueError:
+        return None
     try:
         resolved = resolve_primary_partition_dir(repo_root, slug)
     except (OSError, RuntimeError, ValueError):
