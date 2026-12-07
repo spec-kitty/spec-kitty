@@ -49,7 +49,7 @@ from specify_cli.consolidation.wp_attribution import (
 )
 from specify_cli.lanes._git import branch_exists
 from specify_cli.lanes.compute import is_planning_lane, lane_fully_canceled
-from specify_cli.lanes.lane_tip import read_tip
+from specify_cli.lanes.lane_tip import read_tip, tip_ref
 from specify_cli.lanes.models import ExecutionLane, LanesManifest
 
 
@@ -776,9 +776,14 @@ def _unreadable_canceled_dependency_clause(lane: _UnreadableCanceledLane) -> str
     return (
         f"fully-canceled lane {lane_id} (branch '{branch}') is a dependency of a live lane but its commits cannot be read "
         "(the branch is missing or its history is unreadable): its canceled content, which the dependent lane inherited, "
-        f"cannot be told apart from approved work. Recovery: restore '{branch}' (for example "
-        f"`git branch {branch} refs/spec-kitty/lane-tip/{branch}` when a lane-tip ref was recorded, or from `git reflog`), "
-        "then re-run `spec-kitty consolidate`; if the branch was rebuilt, run `spec-kitty consolidate --abort` before re-running"
+        f"cannot be told apart from approved work. Recovery: restore '{branch}' at its exact last tip with "
+        f"`git branch {branch} <sha>`, then re-run `spec-kitty consolidate`; if the branch was rebuilt, run "
+        "`spec-kitty consolidate --abort` before re-running. The exact tip is the lane-tip ref "
+        f"`{tip_ref(branch)}` if it still exists (it is usually cleared when the lane's last work package is canceled), "
+        "or the sha a lane cleanup printed in its `recreate: git branch ...` line when it removed the lane. Do not recreate "
+        "the branch at a guessed commit: a tip older than the one the dependent lane inherited lets the canceled work count "
+        "as approved. With neither source, the canceled work cannot be told apart safely: leave the Mission unconsolidated "
+        "and report it"
     )
 
 
