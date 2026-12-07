@@ -24,6 +24,7 @@ import shutil
 import subprocess
 from collections.abc import Callable, Iterator
 from pathlib import Path
+from typing import Any
 
 import pytest
 
@@ -39,7 +40,7 @@ from specify_cli.missions.planning_branch_holder import (
 from specify_cli.status import non_lane_checkout_holding_branch
 from tests._support.git_spawns import GitSpawns, count_git_spawns
 
-pytestmark = [pytest.mark.integration, pytest.mark.git_repo, pytest.mark.non_sandbox]
+pytestmark = [pytest.mark.git_repo, pytest.mark.non_sandbox]
 
 _TARGET = "mission/example"
 _MISSION_ID = "01ABCDEFGHJKMNPQRSTVWXYZ00"
@@ -223,14 +224,29 @@ def test_the_commit_remedy_names_the_current_holder(repo: Path, tmp_path: Path) 
         assert _resolved(remedy_holder_of_ref(repo, repo, "other")) == linked.resolve()
 
 
-def test_a_failed_listing_is_never_stored(repo: Path, tmp_path: Path) -> None:
-    from specify_cli.coordination.surface_resolver import worktree_checkouts
+def test_a_failed_listing_is_never_stored(repo: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """A listing git refuses once (a transient failure) is asked again, by every reader of the shared listing."""
+    from specify_cli.coordination import surface_resolver
+    from specify_cli.coordination.surface_resolver import WorktreeRegistryUnavailable
 
-    not_a_repo = tmp_path / "plain"
-    not_a_repo.mkdir()
+    linked = tmp_path / "linked"
+    _git(repo, "worktree", "add", "-q", str(linked), "side")
+    real_run: Any = subprocess.run
+    failures = {"left": 2}
+
+    def _flaky(args: list[str], *rest: object, **kwargs: object) -> object:
+        if "worktree" in args and failures["left"] > 0:
+            failures["left"] -= 1
+            return subprocess.CompletedProcess(args, 128, "", "fatal: transient")
+        return real_run(args, *rest, **kwargs)
+
+    monkeypatch.setattr(surface_resolver.subprocess, "run", _flaky)
     with git_read_cache_scope():
-        assert worktree_checkouts(not_a_repo).failure is not None
-        assert non_lane_checkout_holding_branch(not_a_repo, "main") is None
+        assert non_lane_checkout_holding_branch(repo, "side") is None  # refused: fail closed
+        with pytest.raises(WorktreeRegistryUnavailable):
+            read_worktree_registry(repo)
+        assert _resolved(non_lane_checkout_holding_branch(repo, "side")) == linked.resolve()  # asked again, not replayed
+        assert read_worktree_registry(repo) == _git_says_registry(repo)
 
 
 # ---------------------------------------------------------------------------

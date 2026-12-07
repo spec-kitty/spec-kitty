@@ -432,6 +432,11 @@ def _feed_everything(digest: hashlib.blake2b, common_dir: Path) -> None:
         _feed_checkout_presence(digest, common_dir / admin / "gitdir")
 
 
+#: An ``[include]`` or ``[includeIf ...]`` section: config the checkouts fingerprint does not read
+#: (``core.worktree`` or ``core.bare`` set there would move a checkout unseen).
+_INCLUDE_RE = re.compile(r"^\s*\[\s*include(?:if)?\b", re.IGNORECASE | re.MULTILINE)
+
+
 def _linked_worktree_names(common_dir: Path) -> list[str]:
     try:
         return sorted(entry.name for entry in os.scandir(common_dir / "worktrees") if entry.is_dir(follow_symlinks=False))
@@ -448,7 +453,9 @@ def _feed_checkouts(digest: hashlib.blake2b, common_dir: Path) -> None:
     """
     digest.update(b"\0C")
     for name in ("config", "config.worktree"):
-        _feed_file(digest, common_dir, name)
+        data = _feed_file(digest, common_dir, name)
+        if data is not None and _INCLUDE_RE.search(data.decode("utf-8", "replace")):
+            digest.update(b"\0?" + os.urandom(16))  # included files are not fingerprinted: never reusable
     _feed_symbolic_head(digest, _Repo(git_dir=common_dir, common_dir=common_dir))
     for name in _linked_worktree_names(common_dir):
         admin = f"worktrees/{name}"
@@ -466,8 +473,11 @@ def _feed_symbolic_head(digest: hashlib.blake2b, checkout: _Repo) -> None:
     ``git worktree list`` reports the last ref of the chain (``HEAD`` -> ``refs/heads/a``, itself
     symbolic -> ``refs/heads/b`` reports ``b``), so each symbolic link is fed; the ref that ends
     the chain is fed only as "not symbolic" (a loose file holding a commit id, a packed ref or
-    no ref yet all report the same branch). A detached ``HEAD`` is fed by its content, a
-    symlinked one by its link target and the content it reaches.
+    no ref yet all report the same branch). A detached ``HEAD`` is fed by its content.
+
+    A symlink (``core.preferSymlinkRefs``) is read as git reads it: link text starting with
+    ``refs/`` is a symbolic ref to that name, followed whether or not the link resolves from
+    where it lies; any other link is fed by its text and the content it reaches.
     """
     name = "HEAD"
     for _ in range(_MAX_SYMREF_DEPTH + 1):
@@ -475,7 +485,13 @@ def _feed_symbolic_head(digest: hashlib.blake2b, checkout: _Repo) -> None:
         digest.update(b"\0S" + name.encode("utf-8", "surrogateescape"))
         try:
             if path.is_symlink():
-                digest.update(b"\0L" + os.fsencode(os.readlink(path)) + b"\0" + path.read_bytes())
+                link = os.readlink(path)
+                digest.update(b"\0L" + os.fsencode(link))
+                if link.startswith("refs/"):
+                    name = link
+                    continue
+                data = path.read_bytes()
+                digest.update(b"\0+" + data)
                 return
             data = path.read_bytes()
         except (FileNotFoundError, NotADirectoryError):
