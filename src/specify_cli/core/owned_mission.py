@@ -674,10 +674,11 @@ def adopt_owned_checkout(
     if toplevel is None:
         return None
 
-    # The candidate owned checkout is never a covered explicit lanes_with_coord
-    # Mission's surface, so root-less discovery (#7980) is skipped here as in
-    # ``_resolve_mission_dir_best_effort``: a miss falls back to R as documented,
-    # instead of refusing on a git read of an unvalidated pointer (#8004).
+    # Root-less discovery (#7980) finds a Mission the lookup root does not hold;
+    # at the candidate checkout such a miss only means adoption does not apply.
+    # It is skipped here, as in ``_resolve_mission_dir_best_effort``, so the miss
+    # falls back to R as documented instead of refusing on a git read of an
+    # unvalidated pointer (#8004). The R lookup below keeps discovery on.
     try:
         toplevel_mission = resolve_mission(handle, toplevel, discover_root_less=False)
     except (MissionNotFoundError, AmbiguousHandleError):
