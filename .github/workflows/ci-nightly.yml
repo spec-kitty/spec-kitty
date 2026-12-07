@@ -2283,9 +2283,11 @@ jobs:
 
   # ---------------------------------------------------------------------------
   # security-scans (#7390, #5083): bandit over src/ and pip-audit over the locked
-  # dependency set. Not on the per-PR path; this nightly lane is the only place
-  # either tool runs. Each fails only on a NEW finding: bandit (MEDIUM severity and
-  # above, `-ll`) against the committed baseline scripts/ci/bandit-baseline.json,
+  # dependency set. bandit runs only here; pip-audit also runs per PR in ci-router.yml's
+  # `pip-audit` job when a dependency_audit input changes (#8022), and this lane stays the
+  # backstop for an advisory published after a lockfile merged. Each fails only on a
+  # NEW finding: bandit (MEDIUM severity and above, `-ll`) against the committed
+  # baseline scripts/ci/bandit-baseline.json,
   # pip-audit against the commented ignore list scripts/ci/pip-audit-ignore.txt.
   # Both scans run regardless of the other (`if: always()`); a red run opens or
   # refreshes a deduped issue through nightly_escalation.py on main.
