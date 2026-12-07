@@ -405,7 +405,7 @@ SANCTIONED_OVERLAY_PATHS: tuple[str, ...] = (
 # re-materialization commit, which holds the 11.5.0 output. The per-project event log
 # is overlaid with it: the exported corpus holds that Mission's pre-redaction log
 # (#4260), whose snapshot no commit records; main's log and snapshot travel together.
-SANCTIONED_AT_7794 = "2e2047eb1be61d22d0623600d8ea939855d97121"
+SANCTIONED_AT_7794 = "3b817135b6c14cbca5b6706e3b3cd118e329d5b4"
 SANCTIONED_OVERLAY_PATHS_7794: tuple[str, ...] = (
     "kitty-specs/durable-concurrent-review-cycle-records-01M0QRX7/status.json",
     "kitty-specs/per-project-sync-consent-ledgers-01KZKMQZ/status.events.jsonl",
