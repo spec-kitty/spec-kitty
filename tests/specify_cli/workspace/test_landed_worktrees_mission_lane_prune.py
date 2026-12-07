@@ -150,7 +150,9 @@ def test_pr_accepted_mission_that_lands_through_consolidate_keeps_its_lane(repo:
     _meta(root, accepted_at="2026-11-06T00:00:00+00:00", acceptance_mode="pr")
     _code_lanes(root)
     verdict = _verdict(assess_worktrees(root, current_dir=root, probe=_idle), worktree)
-    assert verdict.verdict is Verdict.MISSION_OWNED and verdict.reason is Reason.MISSION_LANE
+    assert verdict.verdict is Verdict.MISSION_OWNED and verdict.reason is Reason.MISSION_AWAITS_LANDING
+    assert f"spec-kitty consolidate --mission {_SLUG}" in verdict.detail
+    assert f"spec-kitty migrate backfill-merge-commit --mission {_SLUG}" in verdict.detail  # a lanes Mission may have landed by PR merge
     assert prune_landed(root, current_dir=root, probe=_idle) == []
     assert worktree.exists()
 
@@ -158,7 +160,43 @@ def test_pr_accepted_mission_that_lands_through_consolidate_keeps_its_lane(repo:
 def test_coordination_mission_accepted_in_pr_mode_keeps_its_lane(repo: tuple[Path, Path]) -> None:
     root, worktree = repo
     _meta(root, accepted_at="2026-11-06T00:00:00+00:00", acceptance_mode="pr", coordination_branch=f"kitty/mission-{_SLUG}")
+    verdict = _verdict(assess_worktrees(root, current_dir=root, probe=_idle), worktree)
+    assert verdict.verdict is Verdict.MISSION_OWNED and verdict.reason is Reason.MISSION_AWAITS_LANDING
+    assert f"spec-kitty consolidate --mission {_SLUG}" in verdict.detail
+    assert "backfill-merge-commit" not in verdict.detail  # a coordination Mission never lands through its PR merge
+
+
+def test_corrupt_lanes_json_keeps_the_lane_at_prune_time(repo: tuple[Path, Path]) -> None:
+    """The prune deletes: an unreadable lanes.json is not proof that the Mission lands through its PR merge."""
+    root, worktree = repo
+    _meta(root, accepted_at="2026-11-06T00:00:00+00:00", acceptance_mode="pr")
+    (root / "kitty-specs" / _SLUG / "lanes.json").write_text("{not json", encoding="utf-8")
     assert _verdict(assess_worktrees(root, current_dir=root, probe=_idle), worktree).verdict is Verdict.MISSION_OWNED
+    assert prune_landed(root, current_dir=root, probe=_idle) == []
+    assert worktree.exists()
+
+
+def _default_mission(root: Path, *, hold_topic_branch: bool) -> None:
+    """A pr-accepted default Mission whose lanes.json lives only on its topic branch, never in the root checkout."""
+    topic = f"kitty/mission-{_SLUG}"
+    _meta(root, accepted_at="2026-11-06T00:00:00+00:00", acceptance_mode="pr", topology_source="default", mission_branch=topic)
+    if hold_topic_branch:
+        holder = root.parent / "topic-checkout"
+        _git(root, "worktree", "add", "-q", "-b", topic, str(holder))
+        _meta(holder, accepted_at="2026-11-06T00:00:00+00:00", acceptance_mode="pr", topology_source="default", mission_branch=topic)
+        _code_lanes(holder)
+    else:
+        _git(root, "branch", topic)
+
+
+@pytest.mark.parametrize("hold_topic_branch", [True, False], ids=["lanes-on-topic-branch", "topic-branch-unreadable"])
+def test_default_mission_lanes_on_the_topic_branch_keep_the_lane(repo: tuple[Path, Path], hold_topic_branch: bool) -> None:
+    root, worktree = repo
+    _default_mission(root, hold_topic_branch=hold_topic_branch)
+    assert not (root / "kitty-specs" / _SLUG / "lanes.json").exists()
+    assert _verdict(assess_worktrees(root, current_dir=root, probe=_idle), worktree).verdict is Verdict.MISSION_OWNED
+    assert prune_landed(root, current_dir=root, probe=_idle) == []
+    assert worktree.exists()
 
 
 def test_consolidated_mission_with_code_lanes_is_released(repo: tuple[Path, Path]) -> None:

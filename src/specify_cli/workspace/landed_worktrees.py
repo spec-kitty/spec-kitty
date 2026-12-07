@@ -140,6 +140,7 @@ from specify_cli.git.destructive_guard import (
 )
 from specify_cli.lanes.branch_naming import parse_mission_slug_from_branch, resolve_mid8
 from specify_cli.git.merge_tree_probe import MERGE_TREE_WRITE_TREE_MIN_VERSION, merge_tree_write_tree_available
+from specify_cli.lanes.landing_route import lands_by_consolidation, mission_lands_through_consolidation
 from specify_cli.lanes.lane_tip import AbsorptionUnsupported, is_absorbed, is_absorbed_but_for_mission_bookkeeping, is_ancestor
 from specify_cli.workspace.process_probe import ProcessProbeResult, processes_with_cwd_under
 
@@ -195,6 +196,7 @@ class Reason(StrEnum):
     LOCKED = "LOCKED"
     PRUNABLE = "PRUNABLE"
     MISSION_LANE = "MISSION_LANE"
+    MISSION_AWAITS_LANDING = "MISSION_AWAITS_LANDING"
     PRIMARY_REF_MISSING = "PRIMARY_REF_MISSING"
     PRIMARY_UNRESOLVED = "PRIMARY_UNRESOLVED"
     NESTED_REPOSITORY = "NESTED_REPOSITORY"
@@ -451,6 +453,9 @@ def _structural(entry: WorktreeEntry, is_main: bool, ctx: _Context) -> WorktreeV
     if entry.branch is None and not _resolved(entry.path).is_relative_to(ctx.worktrees_dir):
         return _verdict(entry, Verdict.EXCLUDED, Reason.DETACHED_OUTSIDE_WORKTREES, _DETACHED_OUTSIDE_DETAIL)
     if entry.branch is not None and parse_mission_slug_from_branch(entry.branch) is not None and not released_mission_lane(ctx.repo_root, entry.branch):
+        awaiting = _awaiting_landing_detail(ctx.repo_root, entry.branch)
+        if awaiting is not None:
+            return _verdict(entry, Verdict.MISSION_OWNED, Reason.MISSION_AWAITS_LANDING, awaiting)
         return _verdict(entry, Verdict.MISSION_OWNED, Reason.MISSION_LANE, "a Mission branch; consolidate owns its worktree")
     if entry.locked:
         return _verdict(entry, Verdict.NOT_LANDED, Reason.LOCKED, "the worktree is locked")
@@ -484,19 +489,62 @@ def _mission_meta_for_lane(repo_root: Path, branch: str) -> tuple[str, dict[str,
     return matches[0] if len(matches) == 1 else None
 
 
-def _is_released(meta: dict[str, Any], mission_dir: Path) -> bool:
+def _mission_dir(repo_root: Path, slug: str, meta: dict[str, Any]) -> Path | None:
+    """The Mission directory holding ``lanes.json``, or ``None`` when it cannot be read (#8009).
+
+    Until the landing, a default Mission's PRIMARY partition lives on its topic branch, so the
+    repository root's copy can lack ``lanes.json``: the topic-branch checkout is read instead. A
+    default Mission whose topic branch no checkout holds has no readable ``lanes.json``: ``None``,
+    and the destructive caller keeps the lane. Every other Mission reads the root's directory.
+    """
+    from specify_cli.status import resolve_primary_partition_dir
+
+    root_dir = repo_root / KITTY_SPECS_DIR / slug
+    try:
+        resolved = resolve_primary_partition_dir(repo_root, slug)
+    except (OSError, RuntimeError, ValueError):
+        return None
+    if resolved is not None:
+        return Path(resolved)
+    from mission_runtime import mission_has_landed
+
+    default_topic = meta.get("topology_source") == "default" and bool(str(meta.get("mission_branch") or "").strip())
+    return None if default_topic and not mission_has_landed(root_dir) else root_dir
+
+
+def _pr_accepted_unlanded(meta: dict[str, Any]) -> bool:
+    """Accepted in pr mode with no recorded landing (``merged_at``)."""
+    return not str(meta.get("merged_at") or "").strip() and bool(str(meta.get("accepted_at") or "").strip()) and meta.get("acceptance_mode") == "pr"
+
+
+def _is_released(meta: dict[str, Any], mission_dir: Path | None) -> bool:
     """Consolidated (``merged_at``), or accepted in pr mode on a Mission that does not land through ``consolidate``.
 
     #8009 (operator ruling 2026-12-07): a pr-mode acceptance precedes ``consolidate`` on a Mission whose
-    landing mechanism is consolidation; its lanes stay with ``consolidate`` until the landing.
+    landing mechanism is consolidation; its lanes stay with ``consolidate`` until the landing. An
+    unreadable ``lanes.json`` counts as not released: this path deletes.
     """
     if str(meta.get("merged_at") or "").strip():
         return True
-    if not (bool(str(meta.get("accepted_at") or "").strip()) and meta.get("acceptance_mode") == "pr"):
+    if mission_dir is None or not _pr_accepted_unlanded(meta):
         return False
-    from specify_cli.acceptance import mission_lands_through_consolidation
+    return not mission_lands_through_consolidation(mission_dir, corrupt_lanes=True)
 
-    return not mission_lands_through_consolidation(mission_dir)
+
+def _awaiting_landing_detail(repo_root: Path, branch: str) -> str | None:
+    """For a lane kept only because its pr-accepted Mission still lands through ``consolidate``: the commands that release it."""
+    found = _mission_meta_for_lane(repo_root, branch)
+    if found is None or not _pr_accepted_unlanded(found[1]):
+        return None
+    slug = found[0]
+    mission_dir = _mission_dir(repo_root, slug, found[1])
+    if mission_dir is None or not mission_lands_through_consolidation(mission_dir, corrupt_lanes=True):
+        return None
+    consolidate = f"`spec-kitty consolidate --mission {slug}`"
+    if lands_by_consolidation(mission_dir):
+        return f"accepted, not yet landed; run {consolidate}"
+    backfill = f"`spec-kitty migrate backfill-merge-commit --mission {slug} --merge-commit <sha>`"
+    return f"accepted, not yet landed; run {consolidate}, or, if its pull request merge landed it, {backfill}"
 
 
 def released_mission_slug(repo_root: Path, branch: str) -> str | None:
@@ -509,7 +557,7 @@ def released_mission_slug(repo_root: Path, branch: str) -> str | None:
     (``retain_worktrees`` / ``retain_branches`` present and not ``false``: a malformed value retains) keeps it report-only.
     """
     found = _mission_meta_for_lane(repo_root, branch)
-    if found is None or not _is_released(found[1], repo_root / KITTY_SPECS_DIR / found[0]):
+    if found is None or not _is_released(found[1], _mission_dir(repo_root, found[0], found[1])):
         return None
     mission_slug, meta = found
     if any(key in meta and meta[key] is not False for key in ("retain_worktrees", "retain_branches")):

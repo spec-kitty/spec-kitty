@@ -22,12 +22,12 @@ import pytest
 from specify_cli.acceptance import (
     _build_acceptance_instructions,
     _pr_mode_cleanup_lines,
-    mission_lands_through_consolidation,
     pr_mode_lane_cleanup,
 )
 from specify_cli.consolidation.lane_cleanup import CANCELED_DEPENDENCY_LANE_KEPT, CLEANUP_DEFERRED_TO_CONSOLIDATE, LaneCleanupOutcome
 from specify_cli.core.paths import MissionMetaReadError
 from specify_cli.git.destructive_guard import NOT_LANDED_ON_NAMED_REMOTE
+from specify_cli.lanes.landing_route import mission_lands_through_consolidation
 from specify_cli.lanes.compute import lane_created_branch
 from specify_cli.lanes.models import ExecutionLane, LanesManifest
 from specify_cli.lanes.persistence import write_lanes_json
@@ -291,16 +291,7 @@ def test_deferred_cleanup_keeps_the_canceled_dependency_code(mission: tuple[Path
     assert report is not None
     kept = {result.item.lane_id: result.code for result in report.kept}
     assert kept == {"lane-a": CANCELED_DEPENDENCY_LANE_KEPT, "lane-b": CLEANUP_DEFERRED_TO_CONSOLIDATE}
-
-
-def test_pr_mode_next_steps_explain_the_deferral(tmp_path: Path) -> None:
-    summary = cast(Any, SimpleNamespace(feature=_SLUG, worktree_root=tmp_path, primary_repo_root=tmp_path))
-    _instructions, cleanup = _build_acceptance_instructions(summary, "pr", "main", True, lands_by_consolidation=True, lanes_to_consolidate=True)
-    text = " ".join(cleanup)
-    assert f"Lane cleanup is deferred to `spec-kitty consolidate --mission {_SLUG}`" in text
-    # The prune is named only as the release route after a recorded pull-request landing, never as the next step.
-    assert "record that merge (`spec-kitty migrate backfill-merge-commit" in text
-    assert "Lanes the pushed pull request head does not carry yet" not in text
+    assert any("lane-a" in line and CANCELED_DEPENDENCY_LANE_KEPT in line for line in report.render_lines())
 
 
 def test_lands_through_consolidation_follows_the_topology(tmp_path: Path) -> None:
