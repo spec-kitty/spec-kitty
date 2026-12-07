@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import os
+import subprocess
 from pathlib import Path
 from unittest.mock import MagicMock, patch
 
@@ -316,11 +317,17 @@ def test_agent_status_payload_emits_canonical_mission_fields(tmp_path: Path) -> 
     assert payload["mission_type"] == "software-dev"
 
 
+@pytest.mark.git_repo
 def test_verify_enhanced_feature_detection_emits_canonical_mission_fields(tmp_path: Path) -> None:
     from rich.console import Console
 
     project_root = tmp_path / "project"
     project_root.mkdir()
+    # A real repository, not a global ``subprocess.run`` double: the mission
+    # lookup reads git through ``kernel.git`` (bytes output), so a text-mode
+    # double for verify's ``git branch --show-current`` cannot stand in for both
+    # (#8000). On an unborn ``main`` that call answers ``main`` for real.
+    subprocess.run(["git", "init", "--quiet", "-b", "main"], cwd=project_root, check=True)
     (project_root / ".kittify").mkdir()
     mission_dir = project_root / "kitty-specs" / "064-complete-mission-identity-cutover"
     mission_dir.mkdir(parents=True)
@@ -340,18 +347,16 @@ def test_verify_enhanced_feature_detection_emits_canonical_mission_fields(tmp_pa
     )
 
     console = Console(file=open(os.devnull, "w"))  # noqa: SIM115
-    with patch("subprocess.run") as mock_run:
-        mock_run.return_value = MagicMock(stdout="main\n", returncode=0)
-        payload = run_enhanced_verify(
-            repo_root=project_root,
-            project_root=project_root,
-            cwd=project_root,
-            feature=mission_dir.name,
-            json_output=True,
-            check_files=False,
-            console=console,
-            feature_dir=mission_dir,
-        )
+    payload = run_enhanced_verify(
+        repo_root=project_root,
+        project_root=project_root,
+        cwd=project_root,
+        feature=mission_dir.name,
+        json_output=True,
+        check_files=False,
+        console=console,
+        feature_dir=mission_dir,
+    )
 
     detected = payload["feature_detection"]
     assert detected["mission_slug"] == mission_dir.name

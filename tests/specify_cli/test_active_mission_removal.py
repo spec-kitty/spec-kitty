@@ -10,14 +10,47 @@ Validates:
 from __future__ import annotations
 
 import json
-import types
+import subprocess
 from pathlib import Path
 from unittest.mock import MagicMock, patch
 import pytest
 
 # Marked for mutmut sandbox skip — see ADR 2026-04-20-1.
 # Reason: subprocess CLI invocation
-pytestmark = [pytest.mark.non_sandbox, pytest.mark.fast]
+pytestmark = [pytest.mark.non_sandbox, pytest.mark.fast, pytest.mark.git_repo]
+
+_GIT_IDENTITY = ("-c", "user.name=Spec Kitty Test", "-c", "user.email=test@example.invalid", "-c", "commit.gpgsign=false")
+
+
+def _git(cwd: Path, *args: str) -> None:
+    subprocess.run(["git", *_GIT_IDENTITY, *args], cwd=cwd, check=True, capture_output=True)
+
+
+def _init_repo(root: Path) -> None:
+    """Make *root* a real git repository on an unborn ``main``.
+
+    Not a ``subprocess.run`` double and not a hand-built ``.git/``: the mission
+    lookup reads git through ``kernel.git`` (bytes output) and refuses a ``.git``
+    it cannot read (#8002, NFR-002), so only a real repository exercises the
+    same path production does.
+    """
+    _git(root, "init", "--quiet", "-b", "main")
+
+
+def _main_repo_with_linked_worktree(tmp_path: Path) -> tuple[Path, Path]:
+    """A real main repository plus a real linked worktree registered to it.
+
+    The worktree's ``.git`` is the pointer file git writes, and the main
+    repository's ``kitty-specs/`` stays untracked, so the worktree has no
+    ``kitty-specs/`` of its own.
+    """
+    main_repo = tmp_path / "main_repo"
+    main_repo.mkdir()
+    _init_repo(main_repo)
+    _git(main_repo, "commit", "--quiet", "--allow-empty", "-m", "init")
+    worktree_root = tmp_path / "worktree"
+    _git(main_repo, "worktree", "add", "--quiet", "-b", "my-wt", str(worktree_root))
+    return main_repo, worktree_root
 # --------------------------------------------------------------------------- #
 # verify_enhanced tests
 # --------------------------------------------------------------------------- #
@@ -31,6 +64,7 @@ def test_verify_with_research_feature(tmp_path: Path) -> None:
     # Set up project structure
     project_root = tmp_path / "project"
     project_root.mkdir()
+    _init_repo(project_root)
     kittify_dir = project_root / ".kittify"
     kittify_dir.mkdir()
 
@@ -44,19 +78,16 @@ def test_verify_with_research_feature(tmp_path: Path) -> None:
 
     console = Console(file=open("/dev/null", "w"))  # noqa: SIM115
 
-    with patch("subprocess.run") as mock_run:
-        mock_run.return_value = types.SimpleNamespace(stdout="main\n", returncode=0)
-
-        result = run_enhanced_verify(
-            repo_root=project_root,
-            project_root=project_root,
-            cwd=project_root,
-            feature="099-research-feature",
-            json_output=True,
-            check_files=False,
-            console=console,
-            feature_dir=feature_dir,
-        )
+    result = run_enhanced_verify(
+        repo_root=project_root,
+        project_root=project_root,
+        cwd=project_root,
+        feature="099-research-feature",
+        json_output=True,
+        check_files=False,
+        console=console,
+        feature_dir=feature_dir,
+    )
 
     assert result["environment"]["active_mission"] == "research"
 
@@ -69,23 +100,21 @@ def test_verify_without_feature_dir_shows_no_context(tmp_path: Path) -> None:
 
     project_root = tmp_path / "project"
     project_root.mkdir()
+    _init_repo(project_root)
     kittify_dir = project_root / ".kittify"
     kittify_dir.mkdir()
 
     console = Console(file=open("/dev/null", "w"))  # noqa: SIM115
 
-    with patch("subprocess.run") as mock_run:
-        mock_run.return_value = types.SimpleNamespace(stdout="main\n", returncode=0)
-
-        result = run_enhanced_verify(
-            repo_root=project_root,
-            project_root=project_root,
-            cwd=project_root,
-            feature=None,
-            json_output=True,
-            check_files=False,
-            console=console,
-        )
+    result = run_enhanced_verify(
+        repo_root=project_root,
+        project_root=project_root,
+        cwd=project_root,
+        feature=None,
+        json_output=True,
+        check_files=False,
+        console=console,
+    )
 
     assert result["environment"]["active_mission"] == "no mission context"
 
@@ -98,6 +127,7 @@ def test_verify_resolves_mission_from_mission_slug(tmp_path: Path) -> None:
 
     project_root = tmp_path / "project"
     project_root.mkdir()
+    _init_repo(project_root)
     kittify_dir = project_root / ".kittify"
     kittify_dir.mkdir()
 
@@ -108,18 +138,15 @@ def test_verify_resolves_mission_from_mission_slug(tmp_path: Path) -> None:
 
     console = Console(file=open("/dev/null", "w"))  # noqa: SIM115
 
-    with patch("subprocess.run") as mock_run:
-        mock_run.return_value = types.SimpleNamespace(stdout="main\n", returncode=0)
-
-        result = run_enhanced_verify(
-            repo_root=project_root,
-            project_root=project_root,
-            cwd=project_root,
-            feature="042-my-feature",
-            json_output=True,
-            check_files=False,
-            console=console,
-        )
+    result = run_enhanced_verify(
+        repo_root=project_root,
+        project_root=project_root,
+        cwd=project_root,
+        feature="042-my-feature",
+        json_output=True,
+        check_files=False,
+        console=console,
+    )
 
     assert result["environment"]["active_mission"] == "documentation"
 
@@ -193,12 +220,12 @@ def test_resolve_feature_dir_from_worktree_without_mock(tmp_path: Path) -> None:
 
     This test creates a realistic directory layout:
       main_repo/
-        .git/                        (real git dir marker)
-        .git/worktrees/my-wt/        (worktree gitdir)
+        .git/                        (a real repository, ``git init``)
+        .git/worktrees/my-wt/        (registered by ``git worktree add``)
         .kittify/                    (project marker)
         kitty-specs/099-research-feature/meta.json
       worktree/
-        .git  (file: "gitdir: <main>/.git/worktrees/my-wt")
+        .git  (pointer file git writes: "gitdir: <main>/.git/worktrees/my-wt")
 
     Calling _existing_feature_dir(worktree_root, feature=...) must still
     resolve the feature directory under main_repo/kitty-specs/ because
@@ -223,10 +250,8 @@ def test_resolve_feature_dir_from_worktree_without_mock(tmp_path: Path) -> None:
     """
     from specify_cli.cli.commands.verify import _existing_feature_dir
 
-    # --- Set up main repo ---
-    main_repo = tmp_path / "main_repo"
-    main_repo.mkdir()
-    (main_repo / ".git").mkdir()  # Real .git directory (not a file)
+    # --- A real main repo with a real linked worktree (its .git is a pointer file) ---
+    main_repo, worktree_root = _main_repo_with_linked_worktree(tmp_path)
     (main_repo / ".kittify").mkdir()
 
     feature_dir = main_repo / "kitty-specs" / "099-research-feature"
@@ -234,18 +259,11 @@ def test_resolve_feature_dir_from_worktree_without_mock(tmp_path: Path) -> None:
     meta = {"mission_type": "research", "mission_slug": "099-research-feature"}
     (feature_dir / "meta.json").write_text(json.dumps(meta))
 
-    # --- Set up git worktree gitdir ---
-    wt_gitdir = main_repo / ".git" / "worktrees" / "my-wt"
-    wt_gitdir.mkdir(parents=True)
-
-    # --- Set up the worktree root ---
-    worktree_root = tmp_path / "worktree"
-    worktree_root.mkdir()
-    # .git is a *file* with a gitdir: pointer (this is how real worktrees work)
-    (worktree_root / ".git").write_text(f"gitdir: {wt_gitdir}\n")
     # Worktrees have .kittify/ (shared/linked) but NOT kitty-specs/
     (worktree_root / ".kittify").mkdir()
     # Do NOT create kitty-specs/ here — that's the whole point
+    assert (worktree_root / ".git").is_file()
+    assert not (worktree_root / "kitty-specs").exists()
 
     # No mocking needed: _existing_feature_dir uses explicit feature arg only
     result = _existing_feature_dir(worktree_root, feature="099-research-feature")
@@ -269,9 +287,7 @@ def test_existing_feature_dir_is_cwd_invariant(tmp_path: Path) -> None:
     """
     from specify_cli.cli.commands.verify import _existing_feature_dir
 
-    main_repo = tmp_path / "main_repo"
-    main_repo.mkdir()
-    (main_repo / ".git").mkdir()
+    main_repo, worktree_root = _main_repo_with_linked_worktree(tmp_path)
     (main_repo / ".kittify").mkdir()
 
     feature_dir = main_repo / "kitty-specs" / "099-research-feature"
@@ -279,12 +295,6 @@ def test_existing_feature_dir_is_cwd_invariant(tmp_path: Path) -> None:
     meta = {"mission_type": "research", "mission_slug": "099-research-feature"}
     (feature_dir / "meta.json").write_text(json.dumps(meta))
 
-    wt_gitdir = main_repo / ".git" / "worktrees" / "my-wt"
-    wt_gitdir.mkdir(parents=True)
-
-    worktree_root = tmp_path / "worktree"
-    worktree_root.mkdir()
-    (worktree_root / ".git").write_text(f"gitdir: {wt_gitdir}\n")
     (worktree_root / ".kittify").mkdir()
 
     from_main = _existing_feature_dir(main_repo, feature="099-research-feature")

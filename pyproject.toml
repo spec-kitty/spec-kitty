@@ -2472,6 +2472,7 @@ module = [
     "specify_cli.upgrade.migrations.base",          # BaseMigration / MigrationResult, subclassed by every migration (#7217)
     "specify_cli.upgrade.migrations._merge_driver_seeding",# MergeDriverSeedingMigration, subclassed by the merge-driver migrations (#7217)
     "specify_cli.cli.commands._charter_pack_collect",# _sanction_entry_snippet() -> list[str] | None (doctor.py, #7220)
+    "specify_cli.missions.planning_branch_holder",  # root_less_match() / explicit_primary_dir() / held_dir() (missions/_read_path_resolver.py, #8004)
 ]
 follow_imports = "normal"
 
