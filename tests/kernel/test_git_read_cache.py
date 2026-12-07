@@ -630,3 +630,41 @@ def test_a_checkouts_entry_follows_a_retargeted_symbolic_branch(repo: Path, tmp_
         _git(repo, "symbolic-ref", "refs/heads/alias", "refs/heads/main")
         assert _read_holders(repo, read) == _holders(repo)
     assert read.calls == 2
+
+
+def test_a_checkouts_entry_follows_a_symlinked_head(repo: Path, tmp_path: Path) -> None:
+    """``core.preferSymlinkRefs``: a linked checkout's ``HEAD`` is the link ``refs/heads/side``, which does not resolve from ``worktrees/<id>/``."""
+    _git(repo, "config", "core.preferSymlinkRefs", "true")
+    linked = tmp_path / "linked"
+    _git(repo, "worktree", "add", "-q", str(linked), "side")
+    read = _HolderRead(repo)
+    with git_read_cache_scope():
+        _read_holders(repo, read)
+        _git(linked, "switch", "-q", "-c", "elsewhere")
+        assert _read_holders(repo, read) == _holders(repo)
+    assert read.calls == 2
+
+
+def test_a_checkouts_entry_follows_a_symref_behind_a_symlinked_head(repo: Path) -> None:
+    _git(repo, "config", "core.preferSymlinkRefs", "true")
+    _git(repo, "symbolic-ref", "refs/heads/alias", "refs/heads/side")
+    _git(repo, "symbolic-ref", "HEAD", "refs/heads/alias")
+    read = _HolderRead(repo)
+    with git_read_cache_scope():
+        _read_holders(repo, read)
+        _git(repo, "symbolic-ref", "refs/heads/alias", "refs/heads/main")
+        assert _read_holders(repo, read) == _holders(repo)
+    assert read.calls == 2
+
+
+def test_a_checkouts_entry_is_never_reused_under_an_included_config(repo: Path) -> None:
+    """``core.bare`` set in an included file is config the fingerprint does not read."""
+    included = repo / ".git" / "extra.cfg"
+    included.write_text("[core]\n\tbare = false\n", encoding="utf-8")
+    _git(repo, "config", "include.path", "extra.cfg")
+    read = _HolderRead(repo)
+    with git_read_cache_scope():
+        _read_holders(repo, read)
+        included.write_text("[core]\n\tbare = true\n", encoding="utf-8")
+        assert _read_holders(repo, read) == _holders(repo)
+    assert read.calls == 2

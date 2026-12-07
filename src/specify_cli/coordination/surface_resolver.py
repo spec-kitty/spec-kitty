@@ -505,15 +505,17 @@ def _list_worktree_checkouts(repo_root: Path) -> WorktreeCheckouts:
             encoding="utf-8",
             errors="replace",
         ),
+        store_if=lambda listing: listing.returncode == 0,  # a failed listing is never reused by any reader of the key
     )
     if result.returncode != 0:
         return WorktreeCheckouts((), failure=result.stderr.strip() or result.stdout.strip() or f"exit {result.returncode}")
     entries: list[tuple[Path, str | None]] = []
     for line in result.stdout.splitlines():
+        # Kept exactly as git printed them (the holder lookup's pre-#8003 parse); the registry strips its own copy.
         if line.startswith("worktree "):
-            entries.append((Path(line[len("worktree ") :].strip()), None))
+            entries.append((Path(line[len("worktree ") :]), None))
         elif line.startswith("branch ") and entries:
-            entries[-1] = (entries[-1][0], line[len("branch ") :].strip())
+            entries[-1] = (entries[-1][0], line[len("branch ") :])
     return WorktreeCheckouts(tuple(entries))
 
 
@@ -562,7 +564,7 @@ def read_worktree_registry(repo_root: Path) -> frozenset[Path]:
     registered: set[Path] = set()
     for path, _branch in listing.entries:
         try:
-            registered.add(path.resolve())
+            registered.add(Path(str(path).strip()).resolve())
         except OSError:
             continue
     return frozenset(registered)
