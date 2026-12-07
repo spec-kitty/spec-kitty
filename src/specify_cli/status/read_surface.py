@@ -33,7 +33,6 @@ onto the door.
 from __future__ import annotations
 
 import enum
-import subprocess
 from collections.abc import Mapping
 from dataclasses import dataclass, field, replace
 from pathlib import Path
@@ -629,26 +628,19 @@ def _default_topic_branch(meta: Mapping[str, object]) -> str | None:
 
 
 def _checkout_holding_branch(repo_root: Path, branch: str) -> Path | None:
-    """The working tree that has *branch* checked out (git allows at most one), or ``None``."""
-    result = subprocess.run(
-        ["git", "-C", str(repo_root), "worktree", "list", "--porcelain"],
-        check=False,
-        capture_output=True,
-        text=True,
-    )
-    if result.returncode != 0:
+    """The working tree that has *branch* checked out (git allows at most one), or ``None``.
+
+    Read from the one shared checkout listing (#8003): inside a run's git read cache scope a
+    repeat is answered without a process while every checkout's ``HEAD`` and worktree
+    administrative file is unchanged (a ref move does not change which checkout holds a
+    branch); a checkout switch or worktree change re-asks git. A listing git refuses is ``None``.
+    """
+    from specify_cli.coordination.surface_resolver import WorktreeCheckouts, worktree_checkouts
+
+    listing: WorktreeCheckouts = worktree_checkouts(repo_root)
+    if listing.failure is not None:
         return None
-    return _holder_from_porcelain(result.stdout, f"{_HEADS_PREFIX}{branch}")
-
-
-def _holder_from_porcelain(porcelain: str, full_ref: str) -> Path | None:
-    current: Path | None = None
-    for line in porcelain.splitlines():
-        if line.startswith("worktree "):
-            current = Path(line[len("worktree ") :])
-        elif line == f"branch {full_ref}" and current is not None:
-            return current
-    return None
+    return listing.holder_of(f"{_HEADS_PREFIX}{branch}")
 
 
 def _topic_holder_mission_dir(repo_root: Path, topic: str, mission_dir_name: str) -> Path | None:

@@ -127,7 +127,13 @@ class Depends:
     ``HEAD``, the config and the linked-worktree administrative files (what
     ``git worktree list`` reads). ``history`` covers what rewrites the commit
     graph git presents for an object id: replace refs, ``shallow`` and
-    ``info/grafts``.
+    ``info/grafts``. ``checkouts`` covers which checkouts exist and which branch
+    each has checked out (#8003): every checkout's ``HEAD`` as the chain of
+    symbolic refs it names (a detached ``HEAD`` by its content), the config, and
+    each linked worktree's administrative files and checkout presence. It never
+    covers a branch's value, so a ref update that rewrites no ``HEAD`` leaves it
+    unchanged, while a checkout switch, a branch rename, or a worktree add, move,
+    remove, lock or prune changes it.
     """
 
     refs: tuple[str, ...] = ()
@@ -135,6 +141,7 @@ class Depends:
     config: bool = False
     everything: bool = False
     history: bool = False
+    checkouts: bool = False
 
 
 #: The whole-metadata dependency.
@@ -390,6 +397,8 @@ def _fingerprint(repo: _Repo, depends: Depends) -> bytes:
     if depends.config:
         _feed_file(digest, repo.common_dir, "config")
         _feed_file(digest, repo.git_dir, "config.worktree")
+    if depends.checkouts:
+        _feed_checkouts(digest, repo.common_dir)
     return digest.digest()
 
 
@@ -414,17 +423,75 @@ def _feed_everything(digest: hashlib.blake2b, common_dir: Path) -> None:
     for name in _COMMON_FILES:
         _feed_file(digest, common_dir, name)
     _feed_tree(digest, common_dir, "refs")
-    try:
-        names = sorted(entry.name for entry in os.scandir(common_dir / "worktrees") if entry.is_dir(follow_symlinks=False))
-    except OSError:
-        names = []
-    for name in names:
+    for name in _linked_worktree_names(common_dir):
         admin = f"worktrees/{name}"
         digest.update(b"\0W" + name.encode("utf-8", "surrogateescape"))
         for file_name in _WORKTREE_FILES:
             _feed_file(digest, common_dir, f"{admin}/{file_name}")
         _feed_tree(digest, common_dir, f"{admin}/refs")
         _feed_checkout_presence(digest, common_dir / admin / "gitdir")
+
+
+def _linked_worktree_names(common_dir: Path) -> list[str]:
+    try:
+        return sorted(entry.name for entry in os.scandir(common_dir / "worktrees") if entry.is_dir(follow_symlinks=False))
+    except OSError:
+        return []
+
+
+def _feed_checkouts(digest: hashlib.blake2b, common_dir: Path) -> None:
+    """What the ``worktree`` and ``branch`` lines of ``git worktree list`` are a function of (#8003).
+
+    The main checkout's path comes from the config (``core.worktree``, ``core.bare``), a linked
+    checkout's from its ``gitdir`` file; the branch each has checked out is its ``HEAD``'s
+    symbolic target. A branch's value (the commit it names) is not fed.
+    """
+    digest.update(b"\0C")
+    for name in ("config", "config.worktree"):
+        _feed_file(digest, common_dir, name)
+    _feed_symbolic_head(digest, _Repo(git_dir=common_dir, common_dir=common_dir))
+    for name in _linked_worktree_names(common_dir):
+        admin = f"worktrees/{name}"
+        digest.update(b"\0W" + name.encode("utf-8", "surrogateescape"))
+        for file_name in _WORKTREE_FILES:
+            if file_name != "HEAD":
+                _feed_file(digest, common_dir, f"{admin}/{file_name}")
+        _feed_symbolic_head(digest, _Repo(git_dir=common_dir / admin, common_dir=common_dir))
+        _feed_checkout_presence(digest, common_dir / admin / "gitdir")
+
+
+def _feed_symbolic_head(digest: hashlib.blake2b, checkout: _Repo) -> None:
+    """A checkout's ``HEAD`` as git names its branch: the symbolic refs it follows, never the commit at the end.
+
+    ``git worktree list`` reports the last ref of the chain (``HEAD`` -> ``refs/heads/a``, itself
+    symbolic -> ``refs/heads/b`` reports ``b``), so each symbolic link is fed; the ref that ends
+    the chain is fed only as "not symbolic" (a loose file holding a commit id, a packed ref or
+    no ref yet all report the same branch). A detached ``HEAD`` is fed by its content, a
+    symlinked one by its link target and the content it reaches.
+    """
+    name = "HEAD"
+    for _ in range(_MAX_SYMREF_DEPTH + 1):
+        path = _ref_home(checkout, name) / name
+        digest.update(b"\0S" + name.encode("utf-8", "surrogateescape"))
+        try:
+            if path.is_symlink():
+                digest.update(b"\0L" + os.fsencode(os.readlink(path)) + b"\0" + path.read_bytes())
+                return
+            data = path.read_bytes()
+        except (FileNotFoundError, NotADirectoryError):
+            # Only a loose file can be symbolic: a branch that is packed or not created yet ends the chain like one holding a commit.
+            digest.update(b"\0-" if name == "HEAD" else b"\0V")
+            return
+        except OSError:
+            digest.update(b"\0?" + os.urandom(16))
+            return
+        text = data.decode("utf-8", "replace").strip()
+        if not text.startswith("ref:"):
+            digest.update(b"\0D" + data if name == "HEAD" else b"\0V")
+            return
+        name = text[len("ref:") :].strip()
+        digest.update(b"\0R")
+    digest.update(b"\0?" + os.urandom(16))  # deeper than git follows: never reusable
 
 
 def _feed_file(digest: hashlib.blake2b, root: Path, relative: str) -> bytes | None:
