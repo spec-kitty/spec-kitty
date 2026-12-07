@@ -766,7 +766,7 @@
         ".github/workflows/ci-router.yml"
       ],
       "census_evidence": "known-live",
-      "note": "#8022: pip-audit ran only in the nightly security-scans job, so a PR that changed the locked dependency set merged unaudited and the 30 filelock advisories of #7999 reached main. Gates only pip-audit (locked dependencies), which runs scripts/ci/pip_audit_gate.sh, the nightly's own gate. The roots are the gate's inputs: the lockfile, the manifest uv export reads, the gate script, its ignore list and the router workflow that defines the job (the mission_state precedent). NON-src, so it never masks an unmapped src change; no --cov subject."
+      "note": "#8022: pip-audit ran only in the nightly security-scans job, so a PR that changed the locked dependency set merged unaudited and the 30 filelock advisories of #7999 reached main. Gates only pip-audit (locked dependencies), which runs scripts/ci/pip_audit_gate.sh, the nightly's own gate. The roots are the gate's inputs: the lockfile, the manifest uv export reads, the gate script, its ignore list and the router workflow that defines the job (the mission_state precedent). NON-src, so it never masks an unmapped src change; like every non-src group it is forced true in full mode and on the fail-closed run-all (accepted, the mission_state precedent); no --cov subject."
     }
   ],
   "excluded_surfaces": [

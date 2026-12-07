@@ -7,5 +7,9 @@
 # is accepted and what lifts it (the gate strips a trailing `# ...` too).
 # Remove the entry in the same PR that bumps the package past the advisory.
 #
+# The per-PR job audits the live advisory database, so a PR that bumps one
+# package can fail on a newly published advisory in another. Fix that package
+# or accept the advisory here with its reason; do not route around the gate.
+#
 # The 14 advisories present when the scan was wired (filelock, mcp, msgpack)
 # were cleared by the lock bump in #7481 (#7479).
