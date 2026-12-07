@@ -192,7 +192,7 @@ That is, migration steps 4 and 4a of ADR 2026-10-22-1 land in one release. Other
 Named here, **to be written by the step-4 Mission**; none exists yet:
 
 - `tests/coordination/test_coordination_ref_commit_kinds.py`: every coordination-partition kind of D-3 is written with no coordination worktree on disk, and the commit's parent is the prior tip.
-- `tests/status/test_write_service_protocol_coordination_ref_commit.py`: `transition_unit_from` sets a non-empty `destinationRef` and a tree-relative `missionDirectory` for `coordination_ref_commit`, and keeps `destinationRef` null for `checkout_append`.
+- `tests/specify_cli/status/test_write_service_protocol.py`: `transition_unit_from` sets a non-empty `destinationRef` and a tree-relative `missionDirectory` for `coordination_ref_commit`, and keeps `destinationRef` null for `checkout_append`.
 - `tests/upgrade/test_coordination_worktree_drain_migration.py`: a clean worktree is drained and removed; uncommitted rows are committed first; a dirty non-residue path, a mid-operation worktree and an unavailable process probe each keep and report; a reflog-only commit in the worktree is recorded under `refs/spec-kitty/discarded/reflog/` before removal (O4, O6); the branch survives; a second run is a no-op; a pre-seed Mission's rows are seeded onto the ref.
 - `tests/architectural/test_coordination_worktree_retired.py`: no code path creates a coordination worktree, and the five retired codes of D-8 appear nowhere in `src/` (planted-violation self-test).
 - `tests/architectural/test_coordination_ref_commit_rollout.py`: the release that serves `coordination_ref_commit` registers the D-9 migration in the order manifest (D-10).
