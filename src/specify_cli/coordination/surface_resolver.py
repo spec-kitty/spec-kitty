@@ -50,7 +50,7 @@ from pathlib import Path
 
 import kernel.paths as kernel_paths
 from kernel.git import GitCommandError, tree_paths
-from kernel.git.read_cache import cached_git_read
+from kernel.git.read_cache import Depends, cached_git_read
 from kernel.git.remote import resolve_remote
 from kernel.git.tracking_branch import ensure_local_tracking_branch, is_local_head, owning_tracking_ref
 from mission_runtime import (
@@ -97,7 +97,9 @@ __all__ = [
     "resolve_declared_mid8",
     "resolve_for_write",
     "resolve_status_surface",
+    "WorktreeCheckouts",
     "resolve_status_surface_with_anchor",
+    "worktree_checkouts",
 ]
 
 logger = logging.getLogger(__name__)
@@ -472,6 +474,73 @@ class CoordinationWorktreeUnmaterialized(StatusReadPathNotFound):  # type: ignor
         )
 
 
+@dataclass(frozen=True)
+class WorktreeCheckouts:
+    """What ``git worktree list --porcelain`` says each checkout is: its path and the branch it has checked out.
+
+    ``entries`` holds ``(path as git printed it, full branch ref or None)`` in git's order
+    (the main checkout first); ``None`` is a detached or bare checkout. ``failure`` is the
+    detail of a listing git refused (``entries`` is then empty).
+    """
+
+    entries: tuple[tuple[Path, str | None], ...]
+    failure: str | None = None
+
+    def holder_of(self, full_ref: str) -> Path | None:
+        """The first checkout that has *full_ref* checked out, or ``None``."""
+        return next((path for path, branch in self.entries if branch == full_ref), None)
+
+
+def _list_worktree_checkouts(repo_root: Path) -> WorktreeCheckouts:
+    # #7689: the full listing is shared with every other reader of it (the same key as
+    # ``ref_advance._list_worktrees``) and fingerprinted on the whole git metadata.
+    result = cached_git_read(
+        repo_root,
+        ("worktree-list-porcelain", str(repo_root)),
+        lambda: subprocess.run(
+            ["git", "-C", str(repo_root), "worktree", "list", "--porcelain"],
+            check=False,
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+        ),
+    )
+    if result.returncode != 0:
+        return WorktreeCheckouts((), failure=result.stderr.strip() or result.stdout.strip() or f"exit {result.returncode}")
+    entries: list[tuple[Path, str | None]] = []
+    for line in result.stdout.splitlines():
+        if line.startswith("worktree "):
+            entries.append((Path(line[len("worktree ") :].strip()), None))
+        elif line.startswith("branch ") and entries:
+            entries[-1] = (entries[-1][0], line[len("branch ") :].strip())
+    return WorktreeCheckouts(tuple(entries))
+
+
+def worktree_checkouts(repo_root: Path) -> WorktreeCheckouts:
+    """Every checkout of the repository at *repo_root* and the branch it has checked out (#8003).
+
+    The one read behind :func:`read_worktree_registry` and the branch-holder lookup
+    (``status.read_surface.non_lane_checkout_holding_branch``). Its answer is a function of
+    the checkouts alone (:class:`kernel.git.read_cache.Depends` ``checkouts``: each
+    ``HEAD``'s symbolic target, the config, the linked worktrees' administrative files and
+    whether each checkout exists), never of a branch's value. So inside a run scope a repeat
+    costs no process across the run's own ref moves, and a checkout switch, a branch rename
+    or a worktree add, move, remove, lock or prune re-asks git before the next answer.
+    Outside a scope it is the plain listing. A failed listing is returned, never stored.
+
+    Raises:
+        OSError: git cannot be started (never stored).
+    """
+    return cached_git_read(
+        repo_root,
+        ("worktree-checkouts", str(repo_root)),
+        lambda: _list_worktree_checkouts(repo_root),
+        depends=Depends(checkouts=True),
+        store_if=lambda listing: listing.failure is None,
+    )
+
+
 def read_worktree_registry(repo_root: Path) -> frozenset[Path]:
     """Return resolved paths registered in ``git worktree list --porcelain``.
 
@@ -485,35 +554,17 @@ def read_worktree_registry(repo_root: Path) -> frozenset[Path]:
     rather than re-shelling per path.
     """
     try:
-        # #7689: the registry is a function of the worktree administrative
-        # files and refs the read cache fingerprints, so inside a run scope a
-        # repeat costs no process; any worktree add/remove/prune or ref move
-        # invalidates it. An OSError raises out of the cached read uncached.
-        result = cached_git_read(
-            repo_root,
-            ("worktree-list-porcelain", str(repo_root)),
-            lambda: subprocess.run(
-                ["git", "-C", str(repo_root), "worktree", "list", "--porcelain"],
-                check=False,
-                capture_output=True,
-                text=True,
-                encoding="utf-8",
-                errors="replace",
-            ),
-        )
+        listing = worktree_checkouts(repo_root)
     except OSError as exc:  # git missing / not executable
         raise WorktreeRegistryUnavailable(repo_root=repo_root, detail=str(exc)) from exc
-    if result.returncode != 0:
-        detail = result.stderr.strip() or result.stdout.strip() or f"exit {result.returncode}"
-        raise WorktreeRegistryUnavailable(repo_root=repo_root, detail=detail)
+    if listing.failure is not None:
+        raise WorktreeRegistryUnavailable(repo_root=repo_root, detail=listing.failure)
     registered: set[Path] = set()
-    for line in result.stdout.splitlines():
-        if line.startswith("worktree "):
-            raw = line[len("worktree ") :].strip()
-            try:
-                registered.add(Path(raw).resolve())
-            except OSError:
-                continue
+    for path, _branch in listing.entries:
+        try:
+            registered.add(path.resolve())
+        except OSError:
+            continue
     return frozenset(registered)
 
 

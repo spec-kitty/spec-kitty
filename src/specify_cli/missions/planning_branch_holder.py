@@ -27,7 +27,10 @@ Every explicit lookup goes through three public entry points, all built on one v
 
 Cost (NFR-001): a Mission the rule does not cover is decided from the ``meta.json`` already
 on disk with no git call; a covered one costs one worktree listing; an unheld one adds the
-remote-tracking probe and, when the root has no copy, the committed-copy confirmation.
+remote-tracking probe and, when the root has no copy, the committed-copy confirmation. Inside
+a run's git read cache scope (``consolidate``) the listing is the shared checkout projection
+(``coordination.surface_resolver.worktree_checkouts``, #8003): a repeat costs no process until
+a checkout changes, while every other probe here runs each time.
 """
 
 from __future__ import annotations
