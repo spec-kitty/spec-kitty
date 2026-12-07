@@ -572,7 +572,9 @@ def malformed_problems(fixtures: list[gen.Fixture], found: Mapping[str, Mapping[
         if fixture.name in SERVED_MALFORMED_FIXTURES:
             served = {mission.name for mission in (fixture.path / "kitty-specs").iterdir() if mission.is_dir()}
             items = document.get("items") or []
-            if REFUSAL in document or {item["slug"] for item in items} != served or not all(item.get("eventCount") for item in items):
+            if not served or any("slug" not in item for item in items):
+                problems.append(f"{fixture.name}: the fixture has no Missions, or an item lists no slug")
+            elif REFUSAL in document or {item["slug"] for item in items} != served or not all(item.get("eventCount") for item in items):
                 problems.append(f"{fixture.name}: the fixture is refused or does not list its Missions with their events, but events 11.5.0 serves it")
             continue
         refusal = document.get(REFUSAL)
