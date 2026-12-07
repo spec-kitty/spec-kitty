@@ -545,3 +545,88 @@ def test_a_history_variable_does_not_bypass_a_ref_read(repo: Path, monkeypatch: 
         _read_tip(repo, read, "refs/heads/main")
         _read_tip(repo, read, "refs/heads/main")
     assert read.calls == 1
+
+
+# ---------------------------------------------------------------------------
+# Depends(checkouts=True): which checkout holds which branch (#8003)
+# ---------------------------------------------------------------------------
+
+
+def _holders(cwd: Path) -> tuple[tuple[str, str], ...]:
+    """``(path, branch line)`` per checkout, as ``git worktree list --porcelain`` reports them."""
+    rows: list[tuple[str, str]] = []
+    for line in _git(cwd, "worktree", "list", "--porcelain").splitlines():
+        if line.startswith("worktree "):
+            rows.append((line[len("worktree ") :], "detached"))
+        elif line.startswith("branch ") and rows:
+            rows[-1] = (rows[-1][0], line[len("branch ") :])
+    return tuple(rows)
+
+
+class _HolderRead:
+    """The checkout projection, counting how often it really ran git."""
+
+    def __init__(self, repo: Path) -> None:
+        self.repo = repo
+        self.calls = 0
+
+    def __call__(self) -> tuple[tuple[str, str], ...]:
+        self.calls += 1
+        return _holders(self.repo)
+
+
+def _read_holders(repo: Path, read: _HolderRead) -> tuple[tuple[str, str], ...]:
+    return cached_git_read(repo, ("holders",), read, depends=Depends(checkouts=True))
+
+
+def test_a_checkouts_entry_survives_ref_moves_and_pack_refs(repo: Path, tmp_path: Path) -> None:
+    linked = tmp_path / "linked"
+    _git(repo, "worktree", "add", "-q", str(linked), "side")
+    read = _HolderRead(repo)
+    with git_read_cache_scope():
+        first = _read_holders(repo, read)
+        _git(linked, "commit", "-q", "--allow-empty", "-m", "advance side")
+        _git(repo, "commit", "-q", "--allow-empty", "-m", "advance main")
+        _git(repo, "branch", "fresh")
+        _git(repo, "branch", "-D", "fresh")
+        _git(repo, "pack-refs", "--all")
+        assert _read_holders(repo, read) == first == _holders(repo)
+    assert read.calls == 1
+
+
+@pytest.mark.parametrize(
+    "mutate",
+    [
+        lambda repo, linked: _git(linked, "switch", "-q", "-c", "elsewhere"),
+        lambda repo, linked: _git(linked, "switch", "-q", "--detach"),
+        lambda repo, linked: _git(repo, "symbolic-ref", "HEAD", "refs/heads/unborn"),
+        lambda repo, linked: _git(linked, "branch", "-m", "side", "renamed"),
+        lambda repo, linked: _git(repo, "worktree", "lock", str(linked)),
+        lambda repo, linked: _git(repo, "worktree", "move", str(linked), str(linked) + "-moved"),
+        lambda repo, linked: _git(repo, "worktree", "remove", "--force", str(linked)),
+        lambda repo, linked: _git(repo, "config", "extensions.worktreeConfig", "true"),
+    ],
+    ids=["switch", "detach", "root-head-retargeted", "rename", "lock", "move", "remove", "config"],
+)
+def test_a_checkouts_entry_is_invalidated_by_every_checkout_change(repo: Path, tmp_path: Path, mutate: Callable[[Path, Path], object]) -> None:
+    linked = tmp_path / "linked"
+    _git(repo, "worktree", "add", "-q", str(linked), "side")
+    read = _HolderRead(repo)
+    with git_read_cache_scope():
+        _read_holders(repo, read)
+        mutate(repo, linked)
+        assert _read_holders(repo, read) == _holders(repo)
+    assert read.calls == 2
+
+
+def test_a_checkouts_entry_follows_a_retargeted_symbolic_branch(repo: Path, tmp_path: Path) -> None:
+    linked = tmp_path / "linked"
+    _git(repo, "worktree", "add", "-q", "--detach", str(linked))
+    _git(repo, "symbolic-ref", "refs/heads/alias", "refs/heads/side")
+    _git(linked, "symbolic-ref", "HEAD", "refs/heads/alias")
+    read = _HolderRead(repo)
+    with git_read_cache_scope():
+        _read_holders(repo, read)
+        _git(repo, "symbolic-ref", "refs/heads/alias", "refs/heads/main")
+        assert _read_holders(repo, read) == _holders(repo)
+    assert read.calls == 2
