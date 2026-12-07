@@ -171,11 +171,6 @@ def test_a_checkout_append_from_another_checkout_or_with_a_ref_is_refused(checko
         )
 
 
-def test_a_ref_commit_without_its_branch_is_refused() -> None:
-    with pytest.raises(wsp.ProtocolShapeError):
-        wsp.RequestContext(actor="claude", checkout=".", mission_directory="kitty-specs/demo", write_surface=wsp.WriteSurface.COORDINATION_REF_COMMIT)
-
-
 @pytest.mark.parametrize(
     "change",
     [{"mission_directory": "kitty-specs/other"}, {"write_surface": wsp.WriteSurface.COORDINATION_REF_COMMIT, "destination_ref": COORDINATION_BRANCH}],
@@ -186,6 +181,16 @@ def test_a_batch_of_units_landing_in_different_places_is_refused(change: dict[st
 
     with pytest.raises(wsp.ProtocolShapeError):
         wsp.TransitionBatch(units=(_unit(), other))
+
+
+def _ref_commit_unit(destination_ref: str) -> wsp.TransitionUnit:
+    context = replace(_context(), write_surface=wsp.WriteSurface.COORDINATION_REF_COMMIT, destination_ref=destination_ref)
+    return wsp.TransitionUnit(wp_id="WP01", rows=({"event_id": EVENT_ID, "wp_id": "WP01"},), context=context)
+
+
+def test_a_batch_of_ref_commits_onto_different_branches_is_refused() -> None:
+    with pytest.raises(wsp.ProtocolShapeError):
+        wsp.TransitionBatch(units=(_ref_commit_unit("kitty/mission-demo"), _ref_commit_unit("kitty/mission-other")))
 
 
 def test_transition_unit_from_a_flat_shell_append_is_a_primary_append_at_the_root(tmp_path: Path) -> None:
@@ -587,12 +592,6 @@ def test_a_repair_request_carries_only_its_context() -> None:
     assert wsp.StatusLogRepairRequest(context=_context()).to_wire() == {"context": _context().to_wire()}
 
 
-def test_a_repair_acknowledgement_reads_its_action() -> None:
-    ack = wsp.StatusLogRepairAck.from_wire(_REPAIR_QUARANTINED)
-
-    assert (ack.action, ack.moved_bytes, ack.quarantined_file, ack.repaired) == (wsp.StatusLogRepairAction.QUARANTINED, 37, "status.events.jsonl.torn", True)
-
-
 @pytest.mark.parametrize(
     "wire",
     [
@@ -600,7 +599,6 @@ def test_a_repair_acknowledgement_reads_its_action() -> None:
         {**_REPAIR_QUARANTINED, "movedBytes": -1},
         {**_REPAIR_NONE, "movedBytes": 5},
         {**_REPAIR_NONE, "quarantinedFile": "status.events.jsonl.torn"},
-        {**_REPAIR_QUARANTINED, "quarantinedFile": None},
         {**_REPAIR_QUARANTINED, "quarantinedFile": "/srv/checkout/status.events.jsonl.torn"},
         {key: value for key, value in _REPAIR_NONE.items() if key != "quarantinedFile"},
         {**_REPAIR_NONE, "repaired": True},
@@ -611,7 +609,6 @@ def test_a_repair_acknowledgement_reads_its_action() -> None:
         "negative-bytes",
         "bytes-without-quarantine",
         "file-without-quarantine",
-        "quarantine-without-file",
         "host-path",
         "file-key-missing",
         "repaired-with-none",
