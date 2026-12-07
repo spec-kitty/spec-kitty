@@ -2098,7 +2098,12 @@ jobs:
   # `dependency_audit` group), so a vulnerable resolution is refused on the PR that introduces it instead of
   # surfacing in the next nightly (#7999). REQUIRED: the job is in `router-gate.needs:` and carries no
   # continue-on-error. The nightly lane stays the backstop for an advisory published after a lockfile merged,
-  # and is the only home of bandit. Pinned by tests/ci/test_dependency_audit_routing.py.
+  # and is the only home of bandit. Like every non-src group the router forces it true in full mode and when an
+  # unmapped src/** path trips the fail-closed run-all, so such a PR runs the audit too (accepted, the
+  # mission_state precedent). The audit reads the live advisory database: an advisory published after the
+  # lockfile merged fails the next PR that selects this job, whatever it bumps. The response is to fix the
+  # vulnerable package or to accept the advisory in scripts/ci/pip-audit-ignore.txt with a reason, never to
+  # route around the gate. Pinned by tests/ci/test_dependency_audit_routing.py.
   # ---------------------------------------------------------------------------
   pip-audit:
     name: pip-audit (locked dependencies)
