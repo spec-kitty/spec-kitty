@@ -510,10 +510,11 @@ def _mission_dir(repo_root: Path, slug: str, meta: dict[str, Any]) -> Path | Non
         return None
     if resolved is not None:
         return Path(resolved)
-    from mission_runtime import mission_has_landed
+    from mission_runtime import default_mission_rule_applies, mission_has_landed
 
-    default_topic = meta.get("topology_source") == "default" and bool(str(meta.get("mission_branch") or "").strip())
-    return None if default_topic and not mission_has_landed(root_dir) else root_dir
+    branch = str(meta.get("mission_branch") or "").strip()
+    on_topic_branch = default_mission_rule_applies(meta.get("topology_source"), branch, mission_has_landed(root_dir))
+    return None if on_topic_branch else root_dir
 
 
 def _pr_accepted_unlanded(meta: dict[str, Any]) -> bool:
