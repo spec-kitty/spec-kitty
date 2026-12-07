@@ -674,8 +674,12 @@ def adopt_owned_checkout(
     if toplevel is None:
         return None
 
+    # The candidate owned checkout is never a covered explicit lanes_with_coord
+    # Mission's surface, so root-less discovery (#7980) is skipped here as in
+    # ``_resolve_mission_dir_best_effort``: a miss falls back to R as documented,
+    # instead of refusing on a git read of an unvalidated pointer (#8004).
     try:
-        toplevel_mission = resolve_mission(handle, toplevel)
+        toplevel_mission = resolve_mission(handle, toplevel, discover_root_less=False)
     except (MissionNotFoundError, AmbiguousHandleError):
         # Mission absent from (or ambiguous at) toplevel: fall back to R.
         return None
