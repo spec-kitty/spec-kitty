@@ -444,6 +444,13 @@ def _linked_worktree_names(common_dir: Path) -> list[str]:
         return []
 
 
+def _feed_config(digest: hashlib.blake2b, common_dir: Path, relative: str) -> None:
+    """Feed a config file; one with an ``include`` makes the entry never reusable (included files are not fingerprinted)."""
+    data = _feed_file(digest, common_dir, relative)
+    if data is not None and _INCLUDE_RE.search(data.decode("utf-8", "replace")):
+        digest.update(b"\0?" + os.urandom(16))
+
+
 def _feed_checkouts(digest: hashlib.blake2b, common_dir: Path) -> None:
     """What the ``worktree`` and ``branch`` lines of ``git worktree list`` are a function of (#8003).
 
@@ -453,15 +460,15 @@ def _feed_checkouts(digest: hashlib.blake2b, common_dir: Path) -> None:
     """
     digest.update(b"\0C")
     for name in ("config", "config.worktree"):
-        data = _feed_file(digest, common_dir, name)
-        if data is not None and _INCLUDE_RE.search(data.decode("utf-8", "replace")):
-            digest.update(b"\0?" + os.urandom(16))  # included files are not fingerprinted: never reusable
+        _feed_config(digest, common_dir, name)
     _feed_symbolic_head(digest, _Repo(git_dir=common_dir, common_dir=common_dir))
     for name in _linked_worktree_names(common_dir):
         admin = f"worktrees/{name}"
         digest.update(b"\0W" + name.encode("utf-8", "surrogateescape"))
         for file_name in _WORKTREE_FILES:
-            if file_name != "HEAD":
+            if file_name == "config.worktree":
+                _feed_config(digest, common_dir, f"{admin}/{file_name}")
+            elif file_name != "HEAD":
                 _feed_file(digest, common_dir, f"{admin}/{file_name}")
         _feed_symbolic_head(digest, _Repo(git_dir=common_dir / admin, common_dir=common_dir))
         _feed_checkout_presence(digest, common_dir / admin / "gitdir")
