@@ -282,7 +282,7 @@ To undo what an interrupted run moved and discard its record:
 spec-kitty consolidate --abort
 ```
 
-`--abort` first restores the branches the run moved: the target branch, the mission branch and the coordination branch. Each branch goes back to the commit it had before the run, and only while it is still at the commit this run recorded. A commit that someone else added since then is never overwritten. It clears the record only after every branch is restored.
+`--abort` first restores the branches the run moved: the target branch, the mission branch and the coordination branch. Each branch goes back to the commit it had before the run, and only while it is still at the commit this run recorded. A commit that someone else added between two run steps is never overwritten; one added while a run step was running is the exception, see [Undo a Run with --abort](troubleshoot-merge.md#undo-a-run-with---abort). It clears the record only after every branch is restored.
 
 The command prints a rollback report that starts `Rollback to the pre-consolidation snapshot:`, with one line per branch:
 
