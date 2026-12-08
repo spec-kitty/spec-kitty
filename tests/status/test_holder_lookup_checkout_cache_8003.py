@@ -228,11 +228,12 @@ def test_a_failed_listing_is_never_stored(repo: Path, tmp_path: Path, monkeypatc
     """A listing git refuses once (a transient failure) is asked again, by every reader of the shared listing."""
     from specify_cli.coordination import surface_resolver
     from specify_cli.coordination.surface_resolver import WorktreeRegistryUnavailable
+    from specify_cli.git import ref_advance
 
     linked = tmp_path / "linked"
     _git(repo, "worktree", "add", "-q", str(linked), "side")
     real_run: Any = subprocess.run
-    failures = {"left": 2}
+    failures = {"left": 3}
 
     def _flaky(args: list[str], *rest: object, **kwargs: object) -> object:
         if "worktree" in args and failures["left"] > 0:
@@ -242,6 +243,8 @@ def test_a_failed_listing_is_never_stored(repo: Path, tmp_path: Path, monkeypatc
 
     monkeypatch.setattr(surface_resolver.subprocess, "run", _flaky)
     with git_read_cache_scope():
+        with pytest.raises(ref_advance.RefAdvanceError):  # the ref-advance reader shares the key
+            ref_advance._list_worktrees(repo, None)
         assert non_lane_checkout_holding_branch(repo, "side") is None  # refused: fail closed
         with pytest.raises(WorktreeRegistryUnavailable):
             read_worktree_registry(repo)

@@ -349,6 +349,7 @@ def _list_worktrees(repo_root: Path, env: dict[str, str] | None) -> list[_Worktr
         ("worktree-list-porcelain", str(repo_root)),
         lambda: _run_git(repo_root, ["worktree", "list", "--porcelain"], env=env),
         env=env,
+        store_if=lambda listing: listing.returncode == 0,  # a failed listing is never replayed to another reader of the key
     )
     if result.returncode != 0:
         raise RefAdvanceError(f"Could not enumerate worktrees of {repo_root}: {result.stderr.strip() or result.stdout.strip()}")
