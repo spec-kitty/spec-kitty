@@ -34,9 +34,13 @@ process moves a run-movable branch without reporting an intent.
 - **Step windows** run inside a step-scoped, in-memory intent collector (the same
   `reporting_advance_intents` seam that `orchestrator_api/consolidation.py` already uses). A step's
   move counts as this process's own only when the step's collected chain proves it. Attestation
-  commits then take `safe_commit`'s in-span route with no extra code. The heal's porcelain
-  `git revert` gets an in-span route: a commit object plus `advance_branch_ref_for_commit`, taken
-  only while a sink is installed, so `doctor --fix` keeps its porcelain revert.
+  commits then take `safe_commit`'s in-span route with no extra code. The coordination heal is no
+  longer folded into own moves at all (squad S9): a successful heal already settles the branch,
+  which keeps a foreign commit, and a partial heal now refuses `UNEXPLAINED_BRANCH_MOVE`.
+  `coordination/coherence.py` is unchanged.
+- **Squad dispositions** (research.md, S1–S13) are binding for tasks: the proof uses the record's
+  expected tip at phase exit plus the FR-011 entry taint (S1); the gate observes every ref update via a
+  `reference-transaction` hook (S2, S3, S10); the door fixtures carry self-checking preconditions (S4, S5).
 
 ## Technical Context
 
@@ -81,7 +85,6 @@ kitty-specs/rollback-never-overwrites-foreign-commit-01M9AFY1/
 ```
 src/specify_cli/consolidation/rollback.py      # proof predicate, fail-closed recorder, own-move proof
 src/specify_cli/consolidation/executor.py      # step-scoped intent collectors around attestations and heal
-src/specify_cli/coordination/coherence.py      # in-span revert route of repair_coord_strand
 tests/consolidation/                            # door fixtures, recorder unit tests, in-span intent gate
 tests/specify_cli/git/ or tests/coordination/   # heal revert route
 docs/adr/3.x/2026-09-19-1-terminus-safety-invariant.md, AGENTS.md / CLAUDE.md
@@ -123,7 +126,7 @@ No charter violations.
 
 - **Purpose**: the attestation and heal steps count a move as this process's own only when the step's intent chain proves it.
 - **Relevant requirements**: FR-005, FR-006, SC-002.
-- **Affected surfaces**: `consolidation/executor.py` (collectors, `_own_moves_after_step`), `consolidation/rollback.py::own_moves_across` (takes the proof), `coordination/coherence.py::_revert_recorded_sha` (in-span route).
+- **Affected surfaces**: `consolidation/executor.py` (collectors, `_own_moves_after_step`), `consolidation/rollback.py::own_moves_across` (takes the proof), no change to `coordination/coherence.py` (S9).
 - **Sequencing/depends-on**: IC-02 (the predicate).
 - **Risks**: attestation commits switch from porcelain to the expected-parent route. That route is stricter: it requires the destination to be checked out only in the committing worktree, and it refuses a hook that rewrites a path. Both commits were already unsigned. The heal's commit-object route must leave the coordination worktree clean, with no revert in progress, and must keep the revert message.
 
