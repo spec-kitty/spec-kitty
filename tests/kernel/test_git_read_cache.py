@@ -657,15 +657,25 @@ def test_a_checkouts_entry_follows_a_symref_behind_a_symlinked_head(repo: Path) 
     assert read.calls == 2
 
 
-def test_a_checkouts_entry_is_never_reused_under_an_included_config(repo: Path) -> None:
-    """``core.bare`` set in an included file is config the fingerprint does not read."""
-    included = repo / ".git" / "extra.cfg"
-    included.write_text("[core]\n\tbare = false\n", encoding="utf-8")
-    _git(repo, "config", "include.path", "extra.cfg")
+@pytest.mark.parametrize("where", ["common", "linked-worktree"])
+def test_a_checkouts_entry_is_never_reused_under_an_included_config(repo: Path, tmp_path: Path, where: str) -> None:
+    """Config the fingerprint does not read (an ``include``) makes the entry unreusable, in the common or a linked checkout's config."""
+    if where == "common":
+        included = repo / ".git" / "extra.cfg"
+        _git(repo, "config", "include.path", "extra.cfg")
+        first, second = "[core]\n\tbare = false\n", "[core]\n\tbare = true\n"  # ``core.bare`` moves a checkout unseen
+    else:
+        linked = tmp_path / "linked"
+        _git(repo, "worktree", "add", "-q", str(linked), "side")
+        admin = repo / ".git" / "worktrees" / linked.name
+        included = admin / "extra.cfg"
+        (admin / "config.worktree").write_text("[include]\n\tpath = extra.cfg\n", encoding="utf-8")
+        first, second = "[core]\n\tbare = false\n", "[core]\n\tbare = false\n\tignorecase = true\n"
+    included.write_text(first, encoding="utf-8")
     read = _HolderRead(repo)
     with git_read_cache_scope():
         _read_holders(repo, read)
-        included.write_text("[core]\n\tbare = true\n", encoding="utf-8")
+        included.write_text(second, encoding="utf-8")
         assert _read_holders(repo, read) == _holders(repo)
     assert read.calls == 2
 
