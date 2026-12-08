@@ -267,7 +267,7 @@ def test_honest_attestation_rerun_is_proven_reported_and_lands(tmp_path: Path, m
     assert observed.own_moves.get(surface) == rollback.OwnMove(seen["before"], seen["step_tip"]), f"the attestation is a proven own move: {observed.own_moves}"
     moves = rtl.attestation_window_moves(log, window, [mission.target_branch, mission.coord_branch])
     assert moves, "vacuity: the attestation moved the status surface"
-    assert rtl.unreported_moves(moves, window.reported) == [], f"S10: every attestation-window move is intent-reported: {moves}"
+    assert rtl.unreported_moves(moves, window.reported, window.reported_marks) == [], f"S10: every attestation-window move is intent-reported: {moves}"
     assert blob_present_at(mission.repo, mission.target_branch, WP01_PATH), "the re-run consolidates as today"
 
 
@@ -360,3 +360,60 @@ def test_partial_heal_refuses_the_claim_without_a_foreign_commit(tmp_path: Path,
     output = " ".join(capsys.readouterr().out.split())
     assert branch_tip(mission.repo, mission.coord_branch) == seen["step_tip"], "the partial heal's tip is kept"
     _assert_refusal_text(output, excinfo, mission.coord_branch, seen["step_tip"])
+    # Squad G: the refusal explains the tool's own partial revert and names the heal remedy first.
+    assert "partial coordination-strand revert, not another actor's" in output, output
+    assert f"spec-kitty doctor coordination --mission {mission.slug} --fix" in output, output
+    assert "--release-branch" in output, "the release remedy stays offered"
+
+
+# =========================================================================== unit: the partial-heal refusal text (squad G)
+
+
+_HEAL_NOTE = "partial coordination-strand revert, not another actor's"
+
+
+def _refusal_output(capsys: pytest.CaptureFixture[str], rows: list[tuple[str, str, str]], **kwargs: Any) -> str:
+    with pytest.raises(typer.Exit) as excinfo:
+        phase_claim._exit_unexplained_branch_move(rows, **kwargs)
+    assert excinfo.value.exit_code == 1, "the verdict is unchanged: exit 1"
+    return " ".join(capsys.readouterr().out.split())
+
+
+@pytest.mark.fast
+def test_partial_heal_refusal_explains_the_tools_own_revert(capsys: pytest.CaptureFixture[str]) -> None:
+    rows = [("kitty/mission-m-coord", "a" * 7, "b" * 7)]
+    output = _refusal_output(capsys, rows, heal_branch="kitty/mission-m-coord", mission_slug="m-01ABCDEF")
+    assert _HEAL_NOTE in output and "pending_coord_reconcile marker is still set" in output and "could not finish" in output, output
+    assert "spec-kitty doctor coordination --mission m-01ABCDEF --fix" in output, output
+    assert output.index("doctor coordination") < output.index("--release-branch"), "the heal remedy comes first"
+    assert _CODE_LINE in output
+
+
+@pytest.mark.fast
+@pytest.mark.parametrize(
+    "kwargs",
+    [
+        pytest.param({}, id="no_marker"),
+        pytest.param({"heal_branch": "kitty/other-coord", "mission_slug": "m"}, id="marker_names_another_branch"),
+        pytest.param({"heal_branch": "kitty/mission-m-coord", "mission_slug": None}, id="no_slug"),
+    ],
+)
+def test_refusal_without_a_pending_heal_on_a_listed_branch_has_no_heal_note(capsys: pytest.CaptureFixture[str], kwargs: dict[str, Any]) -> None:
+    output = _refusal_output(capsys, [("kitty/mission-m-coord", "a" * 7, "b" * 7)], **kwargs)
+    assert _HEAL_NOTE not in output and "doctor coordination" not in output, output
+    assert "--release-branch" in output and _CODE_LINE in output
+
+
+@pytest.mark.fast
+@pytest.mark.parametrize(
+    ("marker", "expected"),
+    [
+        pytest.param(None, None, id="no_marker"),
+        pytest.param({}, None, id="empty_marker"),
+        pytest.param({"coord_ref": "kitty/mission-m-coord"}, "kitty/mission-m-coord", id="marker"),
+    ],
+)
+def test_pending_heal_branch(tmp_path: Path, marker: dict[str, str] | None, expected: str | None) -> None:
+    state = ConsolidationState(mission_id="M1", mission_slug="m", target_branch="main", wp_order=[], strategy="merge")
+    state.pending_coord_reconcile = marker
+    assert phase_claim._pending_heal_branch(state) == expected
