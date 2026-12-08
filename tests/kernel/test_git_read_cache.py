@@ -668,3 +668,67 @@ def test_a_checkouts_entry_is_never_reused_under_an_included_config(repo: Path) 
         included.write_text("[core]\n\tbare = true\n", encoding="utf-8")
         assert _read_holders(repo, read) == _holders(repo)
     assert read.calls == 2
+
+
+def _linked_admin(repo: Path, tmp_path: Path) -> Path:
+    """Add a linked checkout on ``side`` and return its admin directory (``.git/worktrees/<id>``)."""
+    linked = tmp_path / "linked"
+    _git(repo, "worktree", "add", "-q", str(linked), "side")
+    return repo / ".git" / "worktrees" / linked.name
+
+
+def test_a_checkouts_entry_follows_the_file_behind_a_non_ref_symlinked_head(repo: Path, tmp_path: Path) -> None:
+    """A ``HEAD`` link whose text is no ref name is read through: the file it reaches names the branch."""
+    admin = _linked_admin(repo, tmp_path)
+    target = tmp_path / "head-target"
+    target.write_text("ref: refs/heads/side\n", encoding="utf-8")
+    (admin / "HEAD").unlink()
+    (admin / "HEAD").symlink_to(target)
+    read = _HolderRead(repo)
+    with git_read_cache_scope():
+        _read_holders(repo, read)
+        _read_holders(repo, read)
+        assert read.calls == 1  # unchanged: reused
+        _git(repo, "branch", "-q", "elsewhere", "side")
+        target.write_text("ref: refs/heads/elsewhere\n", encoding="utf-8")
+        assert _read_holders(repo, read) == _holders(repo)
+    assert read.calls == 2
+
+
+class _Count:
+    """A compute that never runs git, for checkouts git itself may refuse to list."""
+
+    def __init__(self) -> None:
+        self.calls = 0
+
+    def __call__(self) -> int:
+        self.calls += 1
+        return self.calls
+
+
+def test_a_checkouts_entry_is_never_reused_while_a_head_is_unreadable(repo: Path, tmp_path: Path) -> None:
+    """A ``HEAD`` that cannot be read (here a symlink loop) proves nothing, so nothing is reused."""
+    admin = _linked_admin(repo, tmp_path)
+    (admin / "HEAD").unlink()
+    (admin / "HEAD").symlink_to(admin / "HEAD-loop")
+    (admin / "HEAD-loop").symlink_to(admin / "HEAD")
+    count = _Count()
+    with git_read_cache_scope():
+        cached_git_read(repo, ("count",), count, depends=Depends(checkouts=True))
+        cached_git_read(repo, ("count",), count, depends=Depends(checkouts=True))
+    assert count.calls == 2
+
+
+def test_a_checkouts_entry_is_never_reused_past_the_symref_depth(repo: Path, tmp_path: Path) -> None:
+    """A symbolic chain deeper than git follows is not a branch name the fingerprint can vouch for."""
+    admin = _linked_admin(repo, tmp_path)
+    heads = repo / ".git" / "refs" / "heads"
+    chain = [f"deep{i}" for i in range(8)]
+    for here, there in zip(chain, chain[1:], strict=False):
+        (heads / here).write_text(f"ref: refs/heads/{there}\n", encoding="utf-8")
+    (admin / "HEAD").write_text(f"ref: refs/heads/{chain[0]}\n", encoding="utf-8")
+    count = _Count()
+    with git_read_cache_scope():
+        cached_git_read(repo, ("count",), count, depends=Depends(checkouts=True))
+        cached_git_read(repo, ("count",), count, depends=Depends(checkouts=True))
+    assert count.calls == 2
