@@ -17,6 +17,7 @@ from __future__ import annotations
 
 import ast
 import re
+import subprocess
 import sys
 from collections.abc import Mapping
 from dataclasses import dataclass, field
@@ -31,7 +32,7 @@ from specify_cli.consolidation.reconciliation import Divergence, MergeOutcomeVer
 from specify_cli.consolidation.state import ConsolidationState, load_state
 from specify_cli.git.ref_advance import RefResyncError
 from tests.consolidation.test_executor_rollback_wiring import _begin, _run_commit_on
-from tests.consolidation.test_rollback_authority import _MISSION_BRANCH, _TARGET, _commit_on, _git, _rev, make_env
+from tests.consolidation.test_rollback_authority import _MISSION_BRANCH, _TARGET, _commit_on, _rev, make_env
 from tests.terminus.conftest import CoordMission, build_coord_mission
 from tests.terminus.foreign_commit_injection import _recording_phase, assert_record_kept, branch_tip, git, land_foreign_commit, not_restored_moved_pattern
 from tests.terminus.lanes_fixture import build_lanes_mission
@@ -68,6 +69,73 @@ def test_intent_chain_proves_truth_table(chain: list[str] | None, base: str | No
 @pytest.mark.fast
 def test_intent_chain_proves_is_exported_for_the_step_window() -> None:
     assert "intent_chain_proves" in rollback.__all__
+
+
+# ------------------------------------------------------------------ the one chain-building rule
+
+
+_C, _D = "d" * 40, "e" * 40
+
+
+@pytest.mark.parametrize(
+    ("chain", "old", "new", "expected"),
+    [
+        (None, _BASE, _A, [_BASE, _A]),  # no chain: a new one starts
+        ([], _BASE, _A, [_BASE, _A]),
+        ([_BASE, _A], _A, _B, [_BASE, _A, _B]),  # from the last entry: extend
+        ([_BASE, _A, _B], _A, _C, [_BASE, _A, _C]),  # from an earlier entry: drop the phantom tail _B
+        ([_BASE, _A, _B], _BASE, _C, [_BASE, _C]),  # from the base: the whole tail was phantom
+        ([_BASE, _A], _F, _C, [_F, _C]),  # from a SHA the chain never named: restart (a foreign tip)
+        ([_BASE, _A, _BASE, _B], _BASE, _D, [_BASE, _A, _BASE, _D]),  # the LAST matching entry wins
+    ],
+    ids=["none", "empty", "extend", "drop-phantom-tail", "drop-whole-tail", "restart", "last-match"],
+)
+@pytest.mark.fast
+def test_extend_intent_chain_truth_table(chain: list[str] | None, old: str, new: str, expected: list[str]) -> None:
+    before = list(chain) if chain is not None else None
+    assert rollback.extend_intent_chain(chain, old, new) == expected
+    assert chain == before, "the helper is pure: it never mutates its input"
+
+
+@pytest.mark.fast
+@pytest.mark.parametrize(("spelling", "name"), [("refs/heads/main", "main"), ("main", "main"), ("kitty/mission-x", "kitty/mission-x")])
+def test_intent_branch_name_normalises_the_long_spelling(spelling: str, name: str) -> None:
+    assert rollback.intent_branch_name(spelling) == name
+
+
+@pytest.mark.fast
+def test_step_chains_use_the_same_rule_as_the_persisted_intents() -> None:
+    """The step-scoped chains (``executor._chains_from_reports``) drop a phantom tail like the persisted ones."""
+    reports = [(f"refs/heads/{_TARGET}", _BASE, _A), (_TARGET, _A, _B), (_TARGET, _A, _C)]
+    assert executor._chains_from_reports(reports) == {_TARGET: [_BASE, _A, _C]}
+
+
+@pytest.mark.fast
+def test_a_failed_cas_between_two_honest_advances_is_still_proven_and_restored(tmp_path: Path) -> None:
+    """A best-effort write noted its intent but its compare-and-swap never landed (error swallowed).
+
+    The next honest advance starts from the real tip, an earlier chain entry, so the phantom tail is
+    dropped and the chain still starts at the expected tip: the phase records the move and a
+    rollback restores it.
+    """
+    env = make_env(tmp_path)
+    run = _begin(env)
+    pre = _rev(env.repo, _TARGET)
+
+    @run_state._records_post_mutation_tips
+    def phase(r: Any) -> None:
+        ours = _run_commit_on(env, _TARGET, "own-1")
+        rollback.note_advance_intent(env.repo, env.state, _TARGET, ours, _B)  # its update-ref failed; ref not moved
+        assert _rev(env.repo, _TARGET) == ours, "fixture: the phantom intent never moved the ref"
+        _run_commit_on(env, _TARGET, "own-2")
+        assert env.state.advance_intents[_TARGET][0] == pre, "the chain still starts at the expected tip"
+
+    phase(run)
+
+    assert env.state.post_mutation_refs.get(_TARGET) == _rev(env.repo, _TARGET), "the honest advance is proven and recorded"
+    report = rollback.rollback_to_snapshot(env.repo, env.state, target_branch=_TARGET)
+    target = next(o for o in report.outcomes if o.branch == _TARGET)
+    assert target.kind is rollback.BranchOutcomeKind.RESTORED and _rev(env.repo, _TARGET) == pre
 
 
 # ------------------------------------------------------------------ the recorder
@@ -211,6 +279,38 @@ def test_outer_phase_advance_after_a_nested_recorded_move_is_proven(tmp_path: Pa
 
 
 @pytest.mark.fast
+def test_nested_recorder_moving_a_branch_the_outer_phase_advanced_fails_closed(tmp_path: Path) -> None:
+    """Pin the residual: outer advance, nested recorder moves the same branch, outer advance again.
+
+    The nested recorder enters at a tip the record did not expect (tainted), so it records nothing
+    and spends the chain; the outer phase's later advance then starts a chain at a tip that is not
+    the record's expected one. Nothing is recorded and a rollback reports the branch NOT restored,
+    keeping it where the run left it: fail closed, never restored over.
+    """
+    env = make_env(tmp_path)
+    run = _begin(env)
+
+    @run_state._records_post_mutation_tips
+    def inner(r: Any) -> None:
+        _run_commit_on(env, _TARGET, "inner")
+
+    @run_state._records_post_mutation_tips
+    def outer(r: Any) -> None:
+        _run_commit_on(env, _TARGET, "outer-1")
+        inner(r)
+        _run_commit_on(env, _TARGET, "outer-2")
+
+    outer(run)
+
+    live = _rev(env.repo, _TARGET)
+    assert _TARGET not in env.state.post_mutation_refs, "neither recorder can prove the outer phase's last tip"
+    assert _TARGET not in env.state.advance_intents
+    report = rollback.rollback_to_snapshot(env.repo, env.state, target_branch=_TARGET)
+    target = next(o for o in report.outcomes if o.branch == _TARGET)
+    assert target.kind is rollback.BranchOutcomeKind.NOT_RESTORED and _rev(env.repo, _TARGET) == live
+
+
+@pytest.mark.fast
 def test_entry_tips_without_expected_tips_is_refused(tmp_path: Path) -> None:
     """S7: no unchecked recording path for a phase recorder."""
     env = make_env(tmp_path)
@@ -283,12 +383,36 @@ def test_every_production_recorder_call_passes_entry_and_expected_tips() -> None
     for path in sorted(_SRC_ROOT.rglob("*.py")):
         for call in _recorder_calls(ast.parse(path.read_text(encoding="utf-8"))):
             seen += 1
-            keywords = {kw.arg for kw in call.keywords}
             site = f"{path.relative_to(_SRC_ROOT)}:{call.lineno}"
-            if not {"entry_tips", "expected_tips"} <= keywords and site not in _ALLOWLIST:
+            if not _passes_both_tips(call) and site not in _ALLOWLIST:
                 offenders.append(site)
     assert seen >= 2, f"floor: the phase recorder's call sites must be found (saw {seen})"
-    assert not offenders, f"record_post_mutation_tips without entry_tips= and expected_tips= records unproven tips: {offenders}"
+    assert not offenders, f"record_post_mutation_tips without non-None entry_tips= and expected_tips= records unproven tips: {offenders}"
+
+
+def _passes_both_tips(call: ast.Call) -> bool:
+    """Both keywords are passed, and neither is the literal ``None`` (which would select the unchecked path)."""
+    values = {kw.arg: kw.value for kw in call.keywords}
+    required = ("entry_tips", "expected_tips")
+    return all(name in values and not (isinstance(values[name], ast.Constant) and values[name].value is None) for name in required)
+
+
+@pytest.mark.fast
+@pytest.mark.parametrize(
+    ("source", "passes"),
+    [
+        ("record_post_mutation_tips(r, s, entry_tips=e, expected_tips=x)", True),
+        ("rollback.record_post_mutation_tips(r, s, entry_tips=e, expected_tips=x)", True),
+        ("record_post_mutation_tips(r, s)", False),
+        ("record_post_mutation_tips(r, s, entry_tips=e)", False),
+        ("record_post_mutation_tips(r, s, entry_tips=None, expected_tips=x)", False),
+        ("record_post_mutation_tips(r, s, entry_tips=e, expected_tips=None)", False),
+    ],
+    ids=["both", "attribute", "neither", "entry-only", "entry-none", "expected-none"],
+)
+def test_recorder_call_pin_rejects_missing_and_none_tips(source: str, passes: bool) -> None:
+    calls = _recorder_calls(ast.parse(source))
+    assert len(calls) == 1 and _passes_both_tips(calls[0]) is passes
 
 
 # ------------------------------------------------------------------ end to end: a phase that never moves the branch
@@ -372,6 +496,13 @@ def _mission_for(case: _UnmovedCase, tmp_path: Path, mid8: str) -> tuple[CoordMi
     return mission, mission.target_branch if case.branch == "target" else mission.coord_branch
 
 
+def _is_ancestor(repo: Path, ancestor: str, descendant: str) -> bool:
+    """``git merge-base --is-ancestor`` as a boolean (exit 0 yes, 1 no); any other exit is a fixture error."""
+    probe = subprocess.run(["git", "-C", str(repo), "merge-base", "--is-ancestor", ancestor, descendant], capture_output=True, text=True, check=False)
+    assert probe.returncode in (0, 1), f"fixture: git merge-base failed: {probe.stderr}"
+    return probe.returncode == 0
+
+
 @pytest.mark.integration
 @pytest.mark.parametrize("case", _UNMOVED_CASES, ids=[f"{c.topology}-{c.branch}-{c.phase}" for c in _UNMOVED_CASES])
 def test_gate_fail_keeps_a_foreign_commit_landed_in_a_phase_that_never_moves_the_branch(
@@ -385,7 +516,9 @@ def test_gate_fail_keeps_a_foreign_commit_landed_in_a_phase_that_never_moves_the
     handle.assert_precondition()
     assert handle.foreign is not None
     live = branch_tip(mission.repo, branch)
-    assert live is not None and _git(mission.repo, "merge-base", "--is-ancestor", handle.foreign, live) == "", (
+    # A later phase may advance on top of F (the landing onto the target), so F must stay in the
+    # branch's history; a non-raising probe keeps the failure message (git exits 1 when it is not).
+    assert live is not None and _is_ancestor(mission.repo, handle.foreign, live), (
         f"#8030: the rollback restored {branch} over the foreign commit {handle.foreign} (tip is now {live}). output={output}"
     )
     assert git(mission.repo, "rev-parse", f"{handle.foreign}^") == handle.run_tip, "F's parent is the tip the phase left"

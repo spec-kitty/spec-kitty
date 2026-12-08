@@ -64,6 +64,8 @@ def _run_for(env: Env, *, coord_ref: str | None = None, is_resume: bool = False)
         is_resume=is_resume,
         own_pre_claim_moves={},
         canonical_id=env.state.mission_id,
+        # ``mission_slug`` is a real field too: the claim's refusal names it in the partial-heal remedy (#8030).
+        mission_slug=env.state.mission_slug,
     )
 
 

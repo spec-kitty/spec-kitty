@@ -49,7 +49,7 @@ import typer
 from specify_cli.consolidation import coord_strand, executor, phase_bookkeeping
 from specify_cli.consolidation.config import MergeStrategy
 from specify_cli.consolidation.reconciliation import Divergence, MergeOutcomeVerifier, VerifyResult
-from specify_cli.git import commit_helpers
+from specify_cli.git import commit_helpers, ref_advance
 from tests.terminus import ref_transaction_log as rtl
 from tests.terminus.conftest import CoordMission, blob_present_at, build_coord_mission
 from tests.terminus.lanes_fixture import build_lanes_mission
@@ -320,6 +320,51 @@ def test_gate_detects_a_raw_commit_in_an_undecorated_step(tmp_path: Path, monkey
         rtl.assert_gate(obs)
 
 
+def test_unreported_moves_requires_the_report_to_precede_the_move() -> None:
+    """Squad C (unit): a report logged at a mark after the update's position does not explain it."""
+    move = rtl.RefUpdate(seq=3, branch="develop", old="a" * 40, new="b" * 40)
+    triple = [move.triple]
+
+    assert rtl.unreported_moves([move], triple, [3]) == [], "a report at the move's own mark precedes it"
+    assert rtl.unreported_moves([move], triple, [0]) == []
+    assert rtl.unreported_moves([move], triple, [4]) == [move], "a report after the move is flagged"
+    assert rtl.unreported_moves([move], triple) == [], "without marks the order is not judged (legacy callers)"
+    with pytest.raises(AssertionError, match="marks"):
+        rtl.unreported_moves([move], triple, [])
+
+
+def test_gate_detects_a_report_made_after_the_move(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Squad C (negative control): a raw move inside a recorded phase, reported only AFTER git committed it, is named."""
+    mission = _build("lanes", tmp_path, "01M8030T")
+    original = executor._phase_merge_lanes
+    planted: list[tuple[str, str]] = []
+
+    @functools.wraps(original)
+    def merge_then_late_report(run: executor._MergeRunState) -> None:
+        original(run)
+        assert _git(mission.repo, "symbolic-ref", "--short", "HEAD") == mission.target_branch, "precondition: the root checkout holds the target"
+        old = _git(mission.repo, "rev-parse", "HEAD")
+        _git(mission.repo, "-c", "commit.gpgsign=false", "commit", "-q", "--allow-empty", "-m", "planted: reported late")
+        new = _git(mission.repo, "rev-parse", "HEAD")
+        planted.append((old, new))
+        ref_advance._report_advance_intent(mission.target_branch, old, new)  # the report comes after the ref moved
+
+    # Installed BEFORE ``observe_run`` so the planted move lies inside the recorded phase's window.
+    monkeypatch.setattr(executor, "_phase_merge_lanes", merge_then_late_report)
+    obs = rtl.observe_run(monkeypatch, _hooked(mission, tmp_path))
+
+    _run_to_any_end(mission, monkeypatch)
+
+    assert planted, "vacuity: the planted commit must have been made"
+    old, new = planted[0]
+    assert (mission.target_branch, old, new) in obs.reported, "precondition: the late report reached the span's sink"
+    violations = rtl.gate_violations(obs)
+    assert not violations.get("outside_recorded_phase"), f"precondition: the move lies inside a recorded phase: {violations}"
+    assert any(u.branch == mission.target_branch and u.new == new for u in violations.get("unreported", [])), f"the gate missed the late report: {violations}"
+    with pytest.raises(AssertionError, match="unreported"):
+        rtl.assert_gate(obs)
+
+
 # --------------------------------------------------------------------------- T011: attestation window (S10)
 
 
@@ -374,4 +419,4 @@ def test_attestation_window_moves_are_reported(tmp_path: Path, monkeypatch: pyte
 
     moves = rtl.attestation_window_moves(log, seen, [mission.target_branch, mission.coord_branch])
     assert moves, "vacuity: the attestation moved the status surface"
-    assert rtl.unreported_moves(moves, seen.reported) == [], f"attestation-window moves with no intent: {moves}"
+    assert rtl.unreported_moves(moves, seen.reported, seen.reported_marks) == [], f"attestation-window moves with no intent: {moves}"

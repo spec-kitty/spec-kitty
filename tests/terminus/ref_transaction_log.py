@@ -13,7 +13,10 @@ independent records of one run:
 Both streams share one clock: the hook's log length. A *mark* is the number of logged updates at a
 point of the run, so a window ``(start, end)`` holds exactly the updates ``log[start:end]``. The
 span window, each recorded phase's window (``run_state._records_post_mutation_tips``), the nested
-recorder's window and the attestation window are all such pairs.
+recorder's window and the attestation window are all such pairs. Each reported intent carries the
+mark at which it was reported (``reported_marks``), so the gate requires a report to PRECEDE the
+update it explains (mark <= the update's ``seq``): a report made after the ref already moved is
+what a writer that reports late would do, and it proves nothing.
 
 A same-value write (``old == new``: a checkout or ``reset --hard`` rewriting the tip a branch
 already holds) is logged by git but moves nothing, so it is never counted as a move.
@@ -131,6 +134,8 @@ class SpanObservation:
 
     log: Path
     reported: list[tuple[str, str, str]] = field(default_factory=list)
+    #: The log mark at which each ``reported`` entry was reported (same index).
+    reported_marks: list[int] = field(default_factory=list)
     span: Window | None = None
     phase_windows: dict[str, list[Window]] = field(default_factory=dict)
     nested_windows: list[Window] = field(default_factory=list)
@@ -149,16 +154,25 @@ class SpanObservation:
         return [u for u in self.updates() if start <= u.seq < end and u.branch in wanted and u.moves]
 
 
-def unreported_moves(updates: Sequence[RefUpdate], reported: Sequence[tuple[str, str, str]]) -> list[RefUpdate]:
+def unreported_moves(
+    updates: Sequence[RefUpdate],
+    reported: Sequence[tuple[str, str, str]],
+    marks: Sequence[int] | None = None,
+) -> list[RefUpdate]:
     """Every update with no matching reported ``(branch, old, new)``; a creation or deletion never matches.
 
-    Each report is consumed once, so two identical moves need two reports.
+    Each report is consumed once, so two identical moves need two reports. With ``marks`` (the log
+    mark of each report, same index), a report matches only an update it PRECEDED (``mark <=
+    update.seq``): a report made after the move is not a proof of it.
     """
-    pool = list(reported)
+    if marks is not None and len(marks) != len(reported):
+        raise AssertionError(f"fixture: {len(reported)} reports but {len(marks)} marks")
+    pool = [(triple, marks[index] if marks is not None else -1) for index, triple in enumerate(reported)]
     missing: list[RefUpdate] = []
     for update in updates:
-        if ZERO_OID not in (update.old, update.new) and update.triple in pool:
-            pool.remove(update.triple)
+        hit = next((entry for entry in pool if entry[0] == update.triple and entry[1] <= update.seq), None)
+        if ZERO_OID not in (update.old, update.new) and hit is not None:
+            pool.remove(hit)
             continue
         missing.append(update)
     return missing
@@ -227,6 +241,7 @@ def observe_run(monkeypatch: pytest.MonkeyPatch, log: Path) -> SpanObservation:
 
     def observed_note(run: executor._MergeRunState, branch: str, old_sha: str, new_sha: str) -> None:
         obs.reported.append((branch, old_sha, new_sha))
+        obs.reported_marks.append(_mark(log))
         note(run, branch, old_sha, new_sha)
 
     monkeypatch.setattr(executor, "_note_advance_intent", observed_note)
@@ -266,14 +281,14 @@ def recorded_windows(obs: SpanObservation) -> list[Window]:
 def gate_violations(obs: SpanObservation) -> dict[str, list[RefUpdate]]:
     """The gate's verdict: an empty mapping means every in-span move of a run-movable branch is proven.
 
-    * ``unreported``: a committed update in the span with no matching reported intent;
+    * ``unreported``: a committed update in the span with no matching intent reported BEFORE it;
     * ``outside_recorded_phase``: an in-span update of a run-movable branch outside every recorded phase;
     * ``nested_recorder_moves``: any committed branch update inside the nested recorder's window.
     """
     moves = obs.span_updates(obs.movable)
     nested = in_windows([u for u in obs.updates() if u.moves], obs.nested_windows)
     verdict = {
-        "unreported": unreported_moves(moves, obs.reported),
+        "unreported": unreported_moves(moves, obs.reported, obs.reported_marks),
         "outside_recorded_phase": outside_windows(moves, recorded_windows(obs)),
         "nested_recorder_moves": nested,
     }
@@ -311,6 +326,8 @@ class AttestationWindow:
 
     window: Window | None = None
     reported: list[tuple[str, str, str]] = field(default_factory=list)
+    #: The log mark at which each ``reported`` entry was reported (same index).
+    reported_marks: list[int] = field(default_factory=list)
 
 
 def observe_attestations(monkeypatch: pytest.MonkeyPatch, log: Path) -> AttestationWindow:
@@ -329,6 +346,7 @@ def observe_attestations(monkeypatch: pytest.MonkeyPatch, log: Path) -> Attestat
     def observed_report(branch: str, old_sha: str, new_sha: str) -> None:
         if inside[0] and ref_advance.advance_intents_reported():
             seen.reported.append((branch, old_sha, new_sha))
+            seen.reported_marks.append(_mark(log))
         report(branch, old_sha, new_sha)
 
     def observed(*args: Any, **kwargs: Any) -> tuple[str, ...]:
@@ -349,7 +367,7 @@ def observe_attestations(monkeypatch: pytest.MonkeyPatch, log: Path) -> Attestat
 def attestation_window_moves(log: Path, seen: AttestationWindow, branches: Sequence[str] | None = None) -> list[RefUpdate]:
     """Committed branch updates inside the attestation window (optionally only *branches*).
 
-    WP04 asserts ``unreported_moves(attestation_window_moves(...), seen.reported) == []``.
+    WP04 asserts ``unreported_moves(attestation_window_moves(...), seen.reported, seen.reported_marks) == []``.
     """
     if seen.window is None:
         raise AssertionError("the attestation step never ran")
