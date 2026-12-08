@@ -64,11 +64,14 @@ Guarantees (``contracts/rollback-authority.md``; record-anchored since #5686):
    of inheriting this attempt's (#6770).
 
 Residuals (documented, not closed): a foreign commit that lands on a run-movable
-branch INSIDE the same phase, after this run's own advance of that branch, is
-indistinguishable from this run's own move at the phase exit and IS recorded, so
-a later rollback restores over it. The window is one phase long and the forward
-advances are compare-and-swap, so the foreign commit must land after our CAS and
-before the phase's recorder. An in-span move made without an advance intent (a
+branch INSIDE a phase is indistinguishable from this run's own move at the phase
+exit and IS recorded, so a later rollback restores over it. The recorder checks
+only that the branch moved during the phase and entered at the expected tip, not
+that this run moved it, so this holds whether or not the phase itself moves that
+branch (e.g. the target while lanes are consolidated into the Mission branch; #8029 fixture
+``tests/consolidation/test_rollback_in_phase_foreign_commit.py``, fix tracked in
+#8030). The window is one phase long. The replaced commit stays in the branch's
+reflog. An in-span move made without an advance intent (a
 plain commit) and killed before its recorder is unprovable: it is reported
 ``NOT_RESTORED`` and refused at the next attempt, never adopted.
 
