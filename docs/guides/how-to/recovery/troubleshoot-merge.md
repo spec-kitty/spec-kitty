@@ -55,17 +55,7 @@ Running `spec-kitty consolidate --mission <slug>` on a Mission with an unfinishe
 spec-kitty consolidate --abort
 ```
 
-`--abort` restores the branches the run moved (the target branch, the mission branch and the coordination branch) to the commits they had before the run. It restores a branch only while that branch is still at the commit this run recorded, or at a commit the run saved as its next move before it was interrupted. A rollback never overwrites a commit that someone else added between two run steps: a branch at a commit the record cannot explain is reported `NOT restored`, and the record is kept.
-
-A narrow limit remains while a run step is running. A commit added to the target, Mission or coordination branch during a run step is treated as the run's own, whether or not that step moves the branch, and a rollback restores over it. This applies to every rollback, not only to `--abort`: a reconciliation FAIL or REFUSE, a squash-projection refusal and an interrupted run roll back the same way. The commit is not deleted. The report line `restored <branch> <replaced> -> <restored-to>` names the tip it replaced (both as short SHAs), and the commit stays in `git reflog <branch>`:
-
-```bash
-git reflog <branch>
-git log -3 <replaced>
-git branch <rescue-branch> <replaced>
-```
-
-Then cherry-pick what you want to keep onto the restored branch.
+`--abort` restores the branches the run moved (the target branch, the mission branch and the coordination branch) to the commits they had before the run. It restores a branch only while that branch is still at the commit this run recorded, or at a commit the run saved as its next move before it was interrupted. A rollback never overwrites a commit that someone else added to the target, Mission or coordination branch, whether they added it between two run steps or while a step was running. This holds for every rollback, not only `--abort`: a reconciliation FAIL or REFUSE, a squash-projection refusal, an error and an interrupted run behave the same way. A branch at a commit the record cannot explain is reported `NOT restored`, the commit stays on the branch, and the record is kept. The next `consolidate` or `consolidate --resume` refuses with `UNEXPLAINED_BRANCH_MOVE` and names the branch. To go on, read the commit and release the branch as described in [Keep a branch that cannot be restored](#keep-a-branch-that-cannot-be-restored).
 
 The command prints a rollback report with one line per branch. A branch is restored, already at its snapshot (`unchanged`), kept by an operator release (`kept`), or marked `NOT restored` with the reason. A restore marked `adopted interrupted advance` undid a move the interrupted run had saved before making it.
 
