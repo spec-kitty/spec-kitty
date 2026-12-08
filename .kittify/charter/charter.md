@@ -117,8 +117,8 @@ These bind every action; detail lives in the referenced doctrine and the section
 - **Domain-driven splits + tiered rigour.** Model bounded contexts; keep aggregates
   well-formed; apply MORE rigour to core domain logic than to glue/IO.
   → `domain-driven-design` paradigm, `tiered-standards` + `aggregate-design-rules` styleguides.
-- **ATDD-first.** Drive features outside-in from acceptance criteria; the acceptance
-  test is the contract. → `acceptance-test-first`, the ATDD-First Discipline section below.
+- **ATDD-first.** Drive features outside-in from acceptance criteria, writing the test
+  first where it gives useful feedback; the acceptance test is the contract. → `acceptance-test-first`, the ATDD-First Discipline section below.
 - **Glossary & terminology adherence.** Use the canonical terms; keep domain language
   precise across specs, code, and docs; the terminology canon (Mission, not Feature) is
   enforced. → the Terminology Canon section below, `contextive` toolguide.
@@ -592,7 +592,7 @@ The 1.x/2.x branch split was originally documented in [ADR-12: Two-Branch Strate
 
 - **Linear** — rebased onto the current upstream base and compacted into a small set of logically-sliced commits (rebase over merge; a non-reordering, behaviour-preserving snapshot chain per the `clean-linear-commit-history` tactic, never an interactive reorder).
 - **Consistent / complete** — the intended scope is finished; only genuinely high-effort / mission-sized work is deferred, and only as a tracked follow-up with a rationale.
-- **Independently reviewed** — the aggregate diff has had an independent review before, or in parallel to, opening the draft PR, with real findings folded in while it is still a draft; an adversarial review squad is the recommended mechanism (not a mandated gate). The review is proportionate to the risk of the change and states its actual independence: who or what reviewed, and what context, instructions and model it shared with the implementer. A delegated review (for example a subagent of the implementing session) is not called independent without that statement (Purpose before proxy).
+- **Independently reviewed** — the aggregate diff has had an independent review before, or in parallel to, opening the draft PR, with real findings folded in while it is still a draft; an adversarial review squad is the recommended mechanism (not a mandated gate). The review is proportionate to the risk of the change. A review described as independent states its actual independence: who or what reviewed, and what context, instructions and model it shared with the implementer; a delegated review (for example a subagent of the implementing session) is not called independent without that statement (Purpose before proxy).
 
 The standing close-out sequence that produces such a PR — accept → resolve issue verdicts → aggregate review squad → local merge → compact history → rebase onto upstream → draft PR + pre-merge squad → hand off — is captured as the `mission-wrap-up-sequence` procedure (active). The operator, not the agent, performs the mainline merge (`045-prs-only-and-read-intent`).
 

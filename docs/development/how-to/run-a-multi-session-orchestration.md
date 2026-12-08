@@ -88,8 +88,9 @@ Paste these rules into every brief.
      are re-signed before pushing at landing.
    - Open item: how signing is configured is not yet documented.
 3. **Identity** is `claude::<profile>`, never a model name.
-4. **Independent review only.** A review is done by a separate session. An
-   implementer's own subagent never counts.
+4. **Separate-session review only.** A review is done by a separate session. An
+   implementer's own subagent never counts. The review states its actual
+   independence (see the charter's Readable and Consistent PRs rule).
 5. **Fold rule.** Fold related gaps and LOW findings in. No deferral without
    the operator's OK, asked through the dispatcher.
 6. **Canonical surfaces.** Use the `spec-kitty` CLI and skills. Edit canonical
@@ -177,7 +178,7 @@ For Tier R work, spawn a reviewer in a new session once the runner's draft PR
 is up:
 
 ```text
-You are the independent reviewer (claude::reviewer-renata; no model names)
+You are the reviewer, in a separate session (claude::reviewer-renata; no model names)
 for <PR or Mission>, implemented by <implementer session>.
 Orchestrator: @parent. Report verdicts to both.
 Rulings in scope: <list>.
