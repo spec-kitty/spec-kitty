@@ -126,6 +126,8 @@ __all__ = [
     "branch_tips",
     "capture_pre_mutation_snapshot",
     "expected_tips",
+    "extend_intent_chain",
+    "intent_branch_name",
     "intent_chain_proves",
     "missing_snapshot_branches",
     "movable_branch_tips",
@@ -847,20 +849,42 @@ def begin_attempt(repo_root: Path, state: ConsolidationState, *, own_moves: Mapp
     return []
 
 
+def intent_branch_name(branch: str) -> str:
+    """The branch name an advance intent is keyed by: a ``refs/heads/<b>`` spelling is ``<b>``."""
+    return branch.removeprefix("refs/heads/")
+
+
+def extend_intent_chain(chain: Sequence[str] | None, old_sha: str, new_sha: str) -> list[str]:
+    """The ONE chain-building rule for advance intents (persisted and step-scoped alike, #8030).
+
+    When ``old_sha`` is an entry ``chain[i]`` (the last such entry), the result is
+    ``chain[:i + 1] + [new_sha]``: an advance from the chain's last entry extends
+    it, and an advance from an earlier entry drops the tail after it -- a phantom
+    left by an intent whose compare-and-swap never landed (e.g. a best-effort
+    write whose error was swallowed). Any other ``old_sha`` starts ``[old_sha,
+    new_sha]``. Safety: ``chain[0]`` stays the base and every entry is still a
+    SHA this run intended to write, so the proof (:func:`intent_chain_proves`)
+    never names a commit the run did not.
+    """
+    entries = list(chain or ())
+    for index in range(len(entries) - 1, -1, -1):
+        if entries[index] == old_sha:
+            return [*entries[: index + 1], new_sha]
+    return [old_sha, new_sha]
+
+
 def note_advance_intent(repo_root: Path, state: ConsolidationState, branch: str, old_sha: str, new_sha: str) -> None:
     """Persist, before a compare-and-swap advance, that this run is moving ``branch`` from ``old_sha`` to ``new_sha``.
 
     Only run-movable snapshotted branches are tracked; a ``refs/heads/<b>``
-    spelling is normalised to ``<b>`` first. A new advance whose old
-    SHA is the chain's last entry extends the chain; otherwise a new chain
-    ``[old, new]`` starts. Fail closed: a save error propagates, so the caller
-    never advances without a persisted intent.
+    spelling is normalised to ``<b>`` first (:func:`intent_branch_name`). The
+    chain grows by the ONE rule :func:`extend_intent_chain`. Fail closed: a save
+    error propagates, so the caller never advances without a persisted intent.
     """
-    branch = branch.removeprefix("refs/heads/")  # S8: a long spelling is the same branch, never silently untracked
+    branch = intent_branch_name(branch)  # S8: a long spelling is the same branch, never silently untracked
     if branch not in run_movable_branches(state):
         return
-    chain = state.advance_intents.get(branch)
-    state.advance_intents[branch] = [*chain, new_sha] if chain and chain[-1] == old_sha else [old_sha, new_sha]
+    state.advance_intents[branch] = extend_intent_chain(state.advance_intents.get(branch), old_sha, new_sha)
     save_state(state, repo_root)
 
 

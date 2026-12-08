@@ -92,7 +92,6 @@ from specify_cli.consolidation.push_preflight import _enforce_target_branch_sync
 from specify_cli.consolidation.resolve import DependencyRefSetChanged, _load_merge_state_entry_for_mission, _load_or_create_merge_state
 from specify_cli.consolidation.state import (
     MergeLockError,
-    ConsolidationState,
     acquire_merge_lock,
     load_state,
     release_merge_lock,
@@ -134,6 +133,7 @@ from specify_cli.consolidation.phase_claim import (
     _capture_reconciliation_claim,
     _clear_fresh_record_on_pre_mutation_exit,
     _exit_unexplained_branch_move,
+    _pending_heal_branch,
     _persist_executed_strategy,
     _verified_landing_exempt_branches,
     _phase_gates_and_state,
@@ -159,12 +159,6 @@ from specify_cli.consolidation.run_state import (
     landing_verified_for_resume,
 )
 from specify_cli.consolidation.status_surface import status_surface_ref
-
-
-def _pending_heal_branch(state: ConsolidationState) -> str | None:
-    """The coordination branch a ``pending_coord_reconcile`` marker names; the resume-start heal owns it."""
-    marker = state.pending_coord_reconcile
-    return str(marker["coord_ref"]) if marker and marker.get("coord_ref") else None
 
 
 def _refuse_unexplained_branch_moves(main_repo: Path, canonical_id: str) -> dict[str, str]:
@@ -227,15 +221,14 @@ def _settle_healed_coordination_branch(run: _MergeRunState, marker: Mapping[str,
 def _chains_from_reports(reports: Iterable[tuple[str, str, str]]) -> dict[str, list[str]]:
     """Per-branch advance-intent chains of one pre-claim step, built from its reported ``(branch, old, new)`` advances.
 
-    The same chain rule as the persisted intents (:func:`rollback.note_advance_intent`): a
-    ``refs/heads/<b>`` spelling is ``<b>``; an advance whose old SHA is the chain's last entry
-    extends it, any other starts a new chain ``[old, new]``.
+    The same rule as the persisted intents (:func:`rollback.note_advance_intent`):
+    :func:`rollback.intent_branch_name` keys the branch and :func:`rollback.extend_intent_chain`
+    grows its chain.
     """
     chains: dict[str, list[str]] = {}
     for branch, old_sha, new_sha in reports:
-        name = branch.removeprefix("refs/heads/")
-        chain = chains.get(name)
-        chains[name] = [*chain, new_sha] if chain and chain[-1] == old_sha else [old_sha, new_sha]
+        name = rollback.intent_branch_name(branch)
+        chains[name] = rollback.extend_intent_chain(chains.get(name), old_sha, new_sha)
     return chains
 
 

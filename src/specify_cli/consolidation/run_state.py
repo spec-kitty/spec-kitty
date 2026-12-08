@@ -424,6 +424,7 @@ def _records_post_mutation_tips(phase: Callable[Concatenate[_MergeRunState, _P],
         try:
             phase(run, *args, **kwargs)
         except BaseException as exc:
+            # Defence in depth since #8030: the intent-chain proof already refuses a foreign tip, so no rollback outcome depends on this skip alone.
             if _moved_by_this_run(exc):
                 with contextlib.suppress(Exception):
                     rollback.record_post_mutation_tips(run.main_repo, run.state, entry_tips=entry_tips, expected_tips=expected)

@@ -1881,7 +1881,10 @@ def _in_span_parent(worktree_root: Path, destination_ref: str) -> str | None:
     must be checked out in ``worktree_root`` only (``advance_branch_ref_for_commit``), a
     pre-commit hook that rewrites a requested path refuses instead of being committed,
     and a failed real-index sync after the compare-and-swap is a diagnostic on the
-    result. No consolidate caller hits these today (its scratch worktrees are detached).
+    result. Since #8030 the operator attestations of ``spec-kitty consolidate`` commit
+    through this path (a step-scoped span), in the coordination worktree or the
+    repository root checkout that holds the status-surface branch, so these stricter
+    rules apply to them; the merge's scratch worktrees are detached and never do.
     ``index_deletions`` commits (migration-only) report no intent, so ``safe_commit``
     refuses them inside a span before any index mutation.
     """
