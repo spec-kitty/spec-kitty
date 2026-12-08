@@ -357,7 +357,7 @@ class _MergeRunState:
     validated_lane_tips: dict[str, str] = field(default_factory=dict)
     bound_anchor_shas: tuple[str, ...] = ()
     # rollback-anchor-authority (#5686, FR-005): the run-movable branches THIS
-    # process moved itself before the claim (the operator attestations, the
+    # process moved itself before the claim (the operator attestations, proven by their intents; #8030: never the
     # coord-strand heal), each with its tips immediately before and after those
     # steps (``rollback.own_moves_across``). The claim hands it to
     # ``rollback.begin_attempt(own_moves=...)``, which judges a branch by its
@@ -393,9 +393,15 @@ def _records_post_mutation_tips(phase: Callable[Concatenate[_MergeRunState, _P],
     (:func:`rollback.phase_records_branch`). A phase that commits on top of a
     foreign commit that landed between phases therefore never records that tip.
     A nested recorder (e.g. ``coord_strand._restore_and_guard_coord_coherence``)
-    keeps its own entry expectations, so it never taints the outer phase. Every
-    branch that moved during the phase has its advance-intent chain cleared,
-    recorded or rejected.
+    keeps its own entry expectations, so it never taints the outer phase.
+
+    Proof (#8030): a moved branch is recorded only when this run's persisted
+    advance-intent chain proves its live tip (:func:`rollback.intent_chain_proves`
+    against the record's expected tip at phase exit). A foreign commit that lands
+    inside the phase, after this run's last advance or on a branch the phase
+    never moves, is therefore not recorded, and every rollback door reports it
+    ``NOT restored`` instead of restoring over it. Every branch that moved during
+    the phase has its advance-intent chain cleared, recorded or rejected.
 
     Two exceptions on the raising path (review cycle 1):
 

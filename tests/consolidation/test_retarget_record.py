@@ -18,6 +18,7 @@ for ``main`` onto ``develop``:
 
 from __future__ import annotations
 
+import functools
 import json
 import subprocess
 from pathlib import Path
@@ -29,6 +30,7 @@ import typer
 
 from specify_cli.consolidation import executor, phase_advance, phase_claim, rollback, run_state
 from specify_cli.consolidation.state import ConsolidationState, load_state, save_state
+from specify_cli.git.ref_advance import reporting_advance_intents
 from specify_cli.lanes.persistence import read_lanes_json
 from tests.terminus.conftest import CoordMission, build_coord_mission
 from tests.terminus.lanes_fixture import build_lanes_mission
@@ -71,11 +73,22 @@ def _run(m: CoordMission, *, retarget: dict[str, Any] | None = None) -> Any:
         lanes_manifest=manifest,
         is_resume=False,
         own_pre_claim_moves={},
+        own_ref_advances=[],
         coord_checkpoint=None,
     )
     run.coord_checkpoint = run_state._capture_coord_checkpoint(run)
     phase_claim._capture_snapshot_and_begin_attempt(run)
     return run
+
+
+def _retarget_in_span(run: Any) -> None:
+    """Run the phase inside the executor's advance-intent sink, as the door span does in production.
+
+    #8030: the phase recorder records only a tip the persisted intent chain proves, so a phase
+    driven outside the span (no sink, no intents) would record nothing.
+    """
+    with reporting_advance_intents(functools.partial(executor._note_advance_intent, run)):
+        phase_advance._phase_retarget_record(run)
 
 
 def _lanes_onto_develop(tmp_path: Path) -> CoordMission:
@@ -93,7 +106,7 @@ def test_lanes_retarget_writes_both_copies_and_records_both_moves(tmp_path: Path
     run = _run(m)
     mission_before, develop_before, main_before = _rev(m.repo, m.coord_branch), _rev(m.repo, "develop"), _rev(m.repo, "main")
 
-    phase_advance._phase_retarget_record(run)
+    _retarget_in_span(run)  # #8030 re-pin: inside the intent sink, as in production
 
     entry = {"from": "main", "to": "develop", "actor": "operator", "at": _AT, "reason": "move the Mission to develop"}
     for ref in (m.coord_branch, "develop"):
@@ -206,7 +219,7 @@ def test_rollback_undoes_both_commits_and_the_rebaseline_keeps_the_retarget_unco
     m = _lanes_onto_develop(tmp_path)
     run = _run(m)
     snapshot = dict(run.state.pre_mutation_refs)
-    phase_advance._phase_retarget_record(run)
+    _retarget_in_span(run)  # #8030 re-pin: inside the intent sink, as in production
 
     executor._report_rollback(run, anchor_before=None)
 

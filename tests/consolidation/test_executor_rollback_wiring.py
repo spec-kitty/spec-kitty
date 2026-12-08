@@ -18,7 +18,9 @@ Real temp git repos; nothing about git is mocked (only ``console`` output captur
 
 from __future__ import annotations
 
+import os
 import subprocess
+import tempfile
 from pathlib import Path
 from types import SimpleNamespace
 from typing import Any
@@ -172,7 +174,8 @@ def test_cas_refused_advance_is_not_recorded_as_this_runs_post_tip(tmp_path: Pat
 
     @run_state._records_post_mutation_tips
     def phase(r: Any) -> None:
-        _advance_run_target_only(env)  # ANOTHER actor moved the branch; our CAS advance is refused
+        # #8030 re-pin: ANOTHER actor moved the branch (no intent of this run); our CAS advance is refused.
+        _commit_on(env.repo, _TARGET, "foreign-before-our-cas")
         raise error
 
     with pytest.raises(type(error)):
@@ -220,7 +223,7 @@ def test_foreign_lane_commit_during_a_phase_is_never_reverted(tmp_path: Path) ->
 
     @run_state._records_post_mutation_tips
     def phase(r: Any) -> None:
-        _commit_on(env.repo, _MISSION_BRANCH, "run-merge")  # this run's own advance
+        _run_commit_on(env, _MISSION_BRANCH, "run-merge")  # this run's own advance (#8030 re-pin: reports its intent)
         _commit_on(env.repo, lane, "agent-late-commit")  # ANOTHER actor, concurrently
 
     phase(run)
@@ -250,7 +253,7 @@ def test_foreign_commit_on_the_target_between_phases_is_not_recorded(tmp_path: P
 
     @run_state._records_post_mutation_tips
     def phase_b(r: Any) -> None:
-        _commit_on(env.repo, _MISSION_BRANCH, "phase-b")
+        _run_commit_on(env, _MISSION_BRANCH, "phase-b")  # #8030 re-pin: this run's own advance reports its intent
 
     phase_a(run)
     ours = _rev(env.repo, _TARGET)
@@ -300,10 +303,35 @@ def test_recorder_failure_on_normal_exit_propagates(tmp_path: Path, monkeypatch:
         phase(run)
 
 
-def _advance_run_target_only(env: Env) -> None:
-    (env.repo / "phase.txt").write_text("phase\n")
-    _git(env.repo, "add", "-A")
-    _git(env.repo, "commit", "-qm", "phase advance")
+def _run_commit_on(env: Env, branch: str, name: str) -> str:
+    """This run's own advance of ``branch``, made as production makes it (#8030 re-pin, squad S6).
+
+    The commit is built with plumbing in a scratch index, its intent is reported
+    through ``rollback.note_advance_intent`` BEFORE the compare-and-swap
+    ``update-ref``, and every checkout of ``branch`` is then fast-forwarded. The
+    phase recorder records only a tip the persisted intent chain proves, so a
+    test that models the run's own move must report it like ``advance_branch_ref`` does.
+    """
+    old = _rev(env.repo, branch)
+    with tempfile.TemporaryDirectory(prefix="run-index-") as scratch:
+        idx = {**os.environ, "GIT_INDEX_FILE": str(Path(scratch) / "index")}
+        subprocess.run(["git", "-C", str(env.repo), "read-tree", old], check=True, env=idx)
+        blob = subprocess.run(
+            ["git", "-C", str(env.repo), "hash-object", "-w", "--stdin"], input=f"{name}\n", capture_output=True, text=True, check=True
+        ).stdout.strip()
+        subprocess.run(["git", "-C", str(env.repo), "update-index", "--add", "--cacheinfo", f"100644,{blob},{name}.txt"], check=True, env=idx)
+        tree = subprocess.run(["git", "-C", str(env.repo), "write-tree"], capture_output=True, text=True, check=True, env=idx).stdout.strip()
+    new = _git(env.repo, "commit-tree", tree, "-p", old, "-m", name)
+    rollback.note_advance_intent(env.repo, env.state, branch, old, new)
+    _git(env.repo, "update-ref", f"refs/heads/{branch}", new, old)
+    if _git(env.repo, "rev-parse", "--abbrev-ref", "HEAD") == branch:
+        _git(env.repo, "read-tree", "-m", "-u", old, new)
+    return new
+
+
+def _advance_run_target_only(env: Env, name: str = "phase-advance") -> None:
+    # #8030 re-pin (S6): the run's own advance reports its intent, as production does.
+    _run_commit_on(env, _TARGET, name)
 
 
 @pytest.mark.parametrize(
@@ -693,8 +721,8 @@ def test_foreign_commit_between_phases_under_this_runs_next_commit_is_not_record
 
     @run_state._records_post_mutation_tips
     def phase_b(r: Any) -> None:
-        rollback.note_advance_intent(env.repo, env.state, _TARGET, _rev(env.repo, _TARGET), "f" * 40)
-        _commit_on(env.repo, _TARGET, "phase-b-on-top-of-foreign")
+        # #8030 re-pin: a real intent (``[foreign, ours]``) replaces the fake ``"f" * 40`` one; still rejected (taint).
+        _run_commit_on(env, _TARGET, "phase-b-on-top-of-foreign")
 
     phase_a(run)
     ours = _rev(env.repo, _TARGET)
@@ -717,7 +745,7 @@ def test_recorder_clears_the_intent_chain_of_a_recorded_branch(tmp_path: Path) -
 
     @run_state._records_post_mutation_tips
     def phase(r: Any) -> None:
-        rollback.note_advance_intent(env.repo, env.state, _TARGET, _rev(env.repo, _TARGET), "e" * 40)
+        # #8030 re-pin: the advance reports its real intent; the fake ``"e" * 40`` intent would leave the tip unproven.
         _advance_run_target_only(env)
 
     phase(run)
@@ -743,19 +771,31 @@ def test_unmoved_branch_keeps_its_intent_chain(tmp_path: Path) -> None:
 
 
 def test_nested_recorders_never_taint_the_outer_phase(tmp_path: Path) -> None:
-    """Expectations are captured per recorder instance at ITS entry, so an inner recorder never taints the outer one."""
+    """Expectations are captured per recorder instance at ITS entry, so an inner recorder never taints the outer one.
+
+    #8030 re-pin (squad S1): every advance reports its real intent. The inner
+    recorder records the move it proved and spends the chain, so the outer
+    phase's later advance starts a fresh chain ``[inner_tip, outer_tip]``. The
+    outer recorder proves it against the record's expected tip at its EXIT
+    (the inner's recorded tip), not at its entry, and its FR-011 taint check
+    still uses its own entry expectation. (Order changed from advance-inner-advance:
+    an inner recorder that moves a branch the outer one already advanced leaves
+    the outer advance unproven, a fail-closed residual the rollback docstring
+    names; the only production nested recorder moves no ref.)
+    """
     env = make_env(tmp_path)
     run = _begin(env)
 
     @run_state._records_post_mutation_tips
     def inner(r: Any) -> None:
-        _commit_on(env.repo, _TARGET, "inner-advance")
+        _run_commit_on(env, _TARGET, "inner-advance")
 
     @run_state._records_post_mutation_tips
     def outer(r: Any) -> None:
-        _advance_run_target_only(env)
         inner(r)
-        _commit_on(env.repo, _TARGET, "outer-after-inner")
+        inner_tip = _rev(env.repo, _TARGET)
+        assert env.state.post_mutation_refs[_TARGET] == inner_tip, "the inner recorder records the move it proved"
+        _advance_run_target_only(env, "outer-after-inner")
 
     outer(run)
 
@@ -932,11 +972,13 @@ def test_a_foreign_move_on_another_branch_in_the_attestation_window_stays_unexpl
     env = make_env(tmp_path)
     _begin(env)
     start = {b: tip for b, tip in rollback.movable_branch_tips(env.repo, env.state).items() if tip is not None}
-    _commit_on(env.repo, _TARGET, "attestation-status-commit")  # LANES: the status surface is the target
+    attested = _commit_on(env.repo, _TARGET, "attestation-status-commit")  # LANES: the status surface is the target
     foreign = _commit_on(env.repo, _MISSION_BRANCH, "teammate-commit")
     before = _state_bytes(env)
+    # #8030: the step's own intents prove its status-surface move (the collector the executor installs around it).
+    chains = {_TARGET: [start[_TARGET], attested]}
 
-    own = executor._own_moves_after_step(env.repo, {}, start, writes=(_TARGET,))
+    own = executor._own_moves_after_step(env.repo, {}, start, writes=(_TARGET,), chains=chains)
 
     assert set(own) == {_TARGET}, f"only the status-surface branch is the attestations' own move: {own}"
     run = _run_for(env, is_resume=True)
