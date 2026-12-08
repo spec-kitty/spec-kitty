@@ -214,8 +214,16 @@ def test_keeping_the_record_releases_the_lock_this_abort_took(repo: Path) -> Non
         consolidate._abort_exit_keeping_record(repo, state)
 
     assert excinfo.value.exit_code == 1
-    assert "Kept the consolidation record" in " ".join(capture.get().split())
+    output = " ".join(capture.get().split())
+    assert "Kept the consolidation record so a later abort can finish the restore" in output
     assert not is_merge_locked(_LOCK, repo)
+
+
+@pytest.mark.parametrize("message", [consolidate._ABORT_KEPT_RECORD_MESSAGE, consolidate._ABORT_KEPT_RECORD_NEXT_STEPS])
+def test_the_kept_record_line_claims_no_more_than_the_rollback_guarantees(message: str) -> None:
+    """#8029: a rollback can restore over a commit landed inside one run step (ADR 2026-09-19-1 A2/A3), so never "nothing is lost"."""
+    assert "nothing is lost" not in message
+    assert "so a later abort can finish the restore" in message
 
 
 def test_success_line_is_truthful_about_restoration() -> None:

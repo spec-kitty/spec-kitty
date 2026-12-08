@@ -448,8 +448,8 @@ _ABORT_NO_SNAPSHOT_NOTICE = (
     "[yellow]Notice:[/yellow] no pre-mutation snapshot was recorded for this consolidation (older record); aborting without restoring branches."
 )
 _ABORT_KEPT_RECORD = "[red]Kept the consolidation record[/red]"
-_ABORT_KEPT_RECORD_MESSAGE = f"{_ABORT_KEPT_RECORD} so nothing is lost; resolve the branches named above, then re-run `{_ABORT_COMMAND}`."
-_ABORT_KEPT_RECORD_NEXT_STEPS = f"{_ABORT_KEPT_RECORD} so nothing is lost; complete the next steps above to finish the abort."
+_ABORT_KEPT_RECORD_MESSAGE = f"{_ABORT_KEPT_RECORD} so a later abort can finish the restore; resolve the branches named above, then re-run `{_ABORT_COMMAND}`."
+_ABORT_KEPT_RECORD_NEXT_STEPS = f"{_ABORT_KEPT_RECORD} so a later abort can finish the restore; complete the next steps above to finish the abort."
 _ABORT_KEPT_VERIFIED_LANDING = f"{_ABORT_KEPT_RECORD} and the verified landing; nothing was rolled back (see the next step above)."
 
 
