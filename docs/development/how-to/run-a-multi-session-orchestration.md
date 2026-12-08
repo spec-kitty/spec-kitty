@@ -114,7 +114,10 @@ Paste these rules into every brief.
     - Tier R (behavior-changing code, gates, migrations, status or
       consolidation logic, release work, anything marked risky): a separate
       reviewer's PR comment headed "Independent adversarial review (agent)"
-      comes first.
+      comes first. Its first line states the review's actual independence:
+      the reviewer session and profile, and what it shares with the
+      implementer (dispatcher, brief, model). A review by another agent
+      session is not fully independent; say so rather than imply it.
     - The brief names the tier. When in doubt, it is R.
     - If the flip starts a CI round, report ready only after that round
       completes with 0 failed and a clean merge state.
@@ -179,10 +182,12 @@ for <PR or Mission>, implemented by <implementer session>.
 Orchestrator: @parent. Report verdicts to both.
 Rulings in scope: <list>.
 Check: <claims, gates to run yourself, invariants to attack>.
-Verify red-first: run the red commit's tests on the pre-fix sources.
+Verify the PR's tests detect the defect: run them on the pre-fix sources.
 Post the result as a PR comment headed
   "Independent adversarial review (agent)"
-with findings by severity, evidence and a verdict.
+opening with one line on your actual independence (session, profile, and
+what you share with the implementer), then findings by severity, evidence
+and a verdict.
 Review only: never merge, mark ready, push to main or touch pr:pause-ci.
 No PIT. For an action the classifier blocks, ask the operator through the
 orchestrator.

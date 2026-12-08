@@ -1,7 +1,17 @@
 # Spec Kitty Charter
 
 > Created: 2026-01-27
-> Version: 1.8.0
+> Version: 1.9.0
+> Updated: 2026-12-08 — the engineering directive "Purpose before proxy" is binding (operator
+> instruction 2026-12-08, #8032; text in `AGENTS.md` until its single home in the
+> `spec-kitty-open-packs` built-in foundation pack is pinned). Operator ruling 2026-12-08: where
+> charter text conflicts with the directive, the directive wins and the text is amended; mandatory
+> checks, integrity protections and release requirements stay in force. Amended here: ATDD-First
+> Discipline (C-011) no longer requires a separate red-first commit for every work package;
+> Standing Order #4 and Governance by Workflow Action (Implement) ask for a test that detects the
+> defect, not a commit order; Readable and Consistent PRs asks the review to state its actual
+> independence. Version 1.9.0: a substantive governance change. Proposed amendment: the operator
+> accepts it by merging this change.
 > Updated: 2026-11-25 — `charter.activation`'s switch to the charter surface is a 4.0
 > deliverable, not a post-GA rework (ADR `2026-10-16-1`, Amendments 2026-10-19 and 2026-10-20;
 > operator ruling 2026-11-25 on PR #7840). Version 1.8.0: a change in stated direction is a
@@ -140,8 +150,10 @@ the cheapest point in the lifecycle.
    design-decisions) at planning, append during implementation, assess at close —
    friction and rationale feed the next mission. → `mission-tracer-files` procedure.
 4. **Test remediation & bug-fix discipline.** Judge the test, not git-blame
-   (stale → re-pin, stub → delete, valid → fix the product); reproduce RED-FIRST
-   through the pre-existing entry point; require live evidence over "looks fixed";
+   (stale → re-pin, stub → delete, valid → fix the product); reproduce the defect
+   through the pre-existing entry point and show the test detects it (it fails on the
+   pre-fix sources); report the actual sequence and never retro-manufacture a red
+   commit (Purpose before proxy); require live evidence over "looks fixed";
    use realistic data; never retry-to-green. → `DIRECTIVE_041`, `DIRECTIVE_034`.
 5. **Architectural gate discipline.** Close defect classes by construction with a
    NON-VACUOUS call-site gate (concrete floor + self-mutation test); prefer an
@@ -275,7 +287,8 @@ context for the detail).
   adding one); run an adversarial squad at each planning point-cut (advisory, never a
   gate); fold only domain-matched debt; model bounded contexts with tiered rigour; assign
   no version numbers in scope.
-- **Implement** — ATDD / red-first through the pre-existing entry point; close defect
+- **Implement** — acceptance-test-first where it gives useful feedback, and a fix's test
+  shown to detect the defect through the pre-existing entry point; close defect
   classes with non-vacuous gates; use canonical sources (no improvise); keep the
   terminology canon; append the mission tracer files.
 - **Review** — reviewer ≠ implementer; validate against the diff's full targeted
@@ -579,7 +592,7 @@ The 1.x/2.x branch split was originally documented in [ADR-12: Two-Branch Strate
 
 - **Linear** — rebased onto the current upstream base and compacted into a small set of logically-sliced commits (rebase over merge; a non-reordering, behaviour-preserving snapshot chain per the `clean-linear-commit-history` tactic, never an interactive reorder).
 - **Consistent / complete** — the intended scope is finished; only genuinely high-effort / mission-sized work is deferred, and only as a tracked follow-up with a rationale.
-- **Independently reviewed** — the aggregate diff has had an independent review before, or in parallel to, opening the draft PR, with real findings folded in while it is still a draft; an adversarial review squad is the recommended mechanism (not a mandated gate).
+- **Independently reviewed** — the aggregate diff has had an independent review before, or in parallel to, opening the draft PR, with real findings folded in while it is still a draft; an adversarial review squad is the recommended mechanism (not a mandated gate). The review is proportionate to the risk of the change and states its actual independence: who or what reviewed, and what context, instructions and model it shared with the implementer. A delegated review (for example a subagent of the implementing session) is not called independent without that statement (Purpose before proxy).
 
 The standing close-out sequence that produces such a PR — accept → resolve issue verdicts → aggregate review squad → local merge → compact history → rebase onto upstream → draft PR + pre-merge squad → hand off — is captured as the `mission-wrap-up-sequence` procedure (active). The operator, not the agent, performs the mainline merge (`045-prs-only-and-read-intent`).
 
@@ -787,14 +800,19 @@ Future expansion to other subpackages is a per-mission scope decision.
 
 ## ATDD-First Discipline (binding per C-011)
 
-Every implementation work package follows the red-green-refactor cycle.
-The WP cannot start coding until at least one failing-first ATDD test
-exists that pins the user-observable behaviour the WP delivers. The ATDD
-test is committed as a separate commit (often the first commit of the lane)
-**BEFORE** any implementation commits.
+Every implementation work package delivers acceptance tests that pin the
+user-observable behaviour it delivers, and those tests must be able to detect
+its absence: they fail on the WP's `planning_base_branch` sources and pass on
+the WP's final commit. The reviewer verifies that red→green, by running the
+tests against the base sources.
 
-The reviewer verifies red→green: the test was RED on the WP's
-`planning_base_branch` AND GREEN on the WP's final commit.
+Write the acceptance test first where that gives useful feedback, design
+discovery or defect reproduction; for a bug fix it usually does. A separate,
+earlier test commit is not required, and one is never manufactured after the
+fact to look test-first. Report the actual development sequence and evidence
+in the WP and the PR. (Amended 2026-12-08 under the "Purpose before proxy"
+directive, operator ruling: the directive wins over the former
+separate-red-first-commit rule.)
 
 This mirrors Mission B's executable-contract pattern (the 7-file ATDD spec
 at `bd95f1f5` was the canonical contract).

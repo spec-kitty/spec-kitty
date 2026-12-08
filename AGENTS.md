@@ -15,11 +15,54 @@
 The charter is the binding governance document. It carries rules that are NOT repeated in this file, including:
 
 - **Governing principles** — single canonical authority, architectural alignment, DDD + tiered rigour, ATDD-first, terminology adherence.
-- **Quality & Tech-Debt Standing Orders** — the nine binding practices (adversarial squad cadence, campsite cleaning, mission tracer files, test-remediation/red-first discipline, architectural gate discipline, canonical sources, git/workflow discipline, mission hygiene, red-main & release discipline).
+- **Quality & Tech-Debt Standing Orders** — the nine binding practices (adversarial squad cadence, campsite cleaning, mission tracer files, test-remediation/defect-reproduction discipline, architectural gate discipline, canonical sources, git/workflow discipline, mission hygiene, red-main & release discipline).
 - **Agent operating discipline and collaboration strategy** — model routing, profile-loaded delegation, draft-PR-first, the operator merges.
 - **Governance by workflow action** — which rules bind specify/plan/implement/review/merge.
 
 For action-scoped detail, load the doctrine context via `spec-kitty charter context --action <name>` rather than improvising. If the charter and this file ever disagree, the charter wins — flag the drift instead of picking silently.
+
+---
+
+## ⚠️ BINDING: Purpose before proxy
+
+**This engineering directive is binding (required) for every agent working in this repository** (operator instruction 2026-12-08, #8032). Its single authoritative home will be the `spec-kitty-open-packs` built-in foundation pack; once core's pack pin includes it, this section points there instead of holding the text. Where other guidance in this file or the charter conflicts with it, the directive wins (operator ruling 2026-12-08) and the conflicting text is amended. Mandatory checks, integrity protections and release requirements remain in force.
+
+> Engineering practices exist to realise benefits. Observable adherence is not a substitute for those benefits.
+>
+> **Verification**
+> - Verify meaningful behaviour, contracts, architectural boundaries and operational guarantees.
+> - Prefer verification that remains valid under behaviour-preserving implementation changes.
+> - Do not introduce tests solely to increase coverage, mutation scores, test counts or other quantitative indicators.
+> - Do not assert incidental implementation names, private structure or interaction sequences unless they represent an intentional guarantee.
+> - Preserve meaningful negative cases and evidence that verification can detect relevant failures.
+>
+> **Engineering practices**
+> - Use test-first development where it provides useful feedback, design discovery or defect reproduction.
+> - Do not retrospectively manufacture procedural compliance.
+> - Report the actual development sequence and evidence honestly.
+> - Treat recommendations as recommendations unless their applicable governance explicitly establishes an obligation.
+>
+> **Enforcement**
+> - Distinguish the importance of an expectation from the appropriate consequence of deviation.
+> - Exercise explicitly permitted discretion.
+> - Do not introduce additional enforcement merely because an expectation exists.
+> - Establish whether an existing actor, mechanism or boundary already provides the necessary protection.
+> - Escalate consequential ambiguity rather than inventing additional obligations.
+>
+> **Complexity**
+> - Before introducing a compensating mechanism, investigate whether the generating constraint can be removed, simplified or relocated.
+> - Prefer a single authoritative representation of a rule where practical.
+> - Consider the maintenance burden introduced by implementation and verification together.
+> - Do not undertake unrelated historical cleanup merely to demonstrate compliance with this directive.
+>
+> **Evidence and authority**
+> - State what verification establishes and what remains unverified.
+> - Do not describe delegated review as independent without explaining its actual independence.
+> - Technical permission does not establish delegated decision authority.
+> - Existing integrity protections, mandatory checks and release requirements remain in force.
+>
+> The objective is improved engineering outcomes, not additional compliance artefacts.
+> No separate attestation, checklist, test suite or recurring report is required merely to demonstrate adherence to this directive.
 
 ---
 
@@ -393,8 +436,8 @@ Treat these as code-shaping constraints, not post-hoc cleanup:
 - **Complexity ceiling is 15.** Ruff `C901` and Sonar `S3776` are aligned (`[tool.ruff.lint.mccabe].max-complexity = 15`). When touching a function near that limit, keep it at `<=15` by extracting small helpers, flattening nested conditionals, or separating lookup/build/emit phases. Do **not** leave a function at 16+ and assume "tests passing" is enough.
 - **Repeated non-trivial literals become constants.** If a string/path/message/help text appears `>=3` times in the same module, hoist it to a named module constant instead of duplicating it. This is the default response to Sonar `S1192`.
 - **Do not leave empty or effect-free exception handlers.** If an `except` block does nothing meaningful, either remove it and let the exception propagate, or add the concrete recovery/logging/translation logic Sonar expects.
-- **Every new branch/helper needs tests in the same PR.** Sonar's project gate is dominated by new-code coverage; extracting helpers without adding focused tests simply moves the failure. When you add or refactor logic, add narrow tests that execute the new branches/helpers directly.
-- **Prefer testable extractions.** Sonar generally rewards pure/helper extraction plus focused tests. If a function is large, extract deterministic subroutines with stable inputs/outputs, then test those paths instead of only relying on a broad integration test.
+- **Verify the behaviour your change adds, in the same PR.** When you add or change logic, add verification for the behaviour, contracts and failure cases it introduces, at whatever level keeps that verification valid under behaviour-preserving refactors (often the public entry point, not each private helper). The diff-cover ≥90% gate stays in force; meet it with tests that check meaningful behaviour, never with tests written only to execute lines. If meaningful verification cannot reach a line, say so in the PR rather than adding a coverage-only test (Purpose before proxy).
+- **Prefer extractions that clarify the design.** Extract a deterministic subroutine with stable inputs and outputs when that makes the code simpler or its contract clearer, and test it directly when that contract is itself an intentional guarantee. Do not extract only to satisfy a metric.
 - **Prefer real fixes over suppression.** Do not add `# noqa`, `# type: ignore`, or Sonar suppression comments to silence maintainability findings unless the tool is materially wrong about correct code. If suppression is unavoidable, keep it narrow and explain why the code is safe.
 - **Loopback/local-only HTTP is a special case.** Do not "fix" localhost/127.0.0.1 control-plane URLs by forcing HTTPS when the transport is intentionally loopback-only. Keep the safe loopback semantics, add/keep regression tests, and record the rationale in the PR if Sonar raises a hotspot. Code change and hotspot review are separate actions.
 - **PR description must call out remaining Sonar UI work.** If the code is correct but Sonar still needs hotspot review or UI-side rationale application, say so explicitly in the PR body so a later agent does not waste time trying to "fix" it in code.
