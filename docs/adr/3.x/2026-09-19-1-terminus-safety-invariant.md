@@ -874,9 +874,11 @@ the next rollback restored over it. The overwritten commit stayed in the branch'
 the pre-fix loss was recoverable by hand (context: #8029, issuecomment-7512754916); the tool
 still discarded a commit it did not write.
 
-- **Decision: one proof predicate.** `rollback.intent_chain_proves(chain, base, live)` is true
-  only when the persisted advance-intent chain starts at `base` and names `live` as one of this
-  run's writes. The phase recorder (`record_post_mutation_tips` through `_phase_exit_tips` and
+- **Decision: one proof predicate for the rollback record.** `rollback.intent_chain_proves(chain,
+  base, live)` is true only when the persisted advance-intent chain starts at `base` and names
+  `live` as one of this run's writes. It is the one proof the rollback record uses; the
+  pre-landing window's own chain check (`pre_landing_window._advances_chain`, #7954) is separate
+  and unchanged. The phase recorder (`record_post_mutation_tips` through `_phase_exit_tips` and
   `_phase_proves`) records a moved run-movable branch only when the FR-011 entry taint passes
   (`phase_records_branch`) AND the chain proves the live tip from the record's expected tip at
   phase exit. The kill-window adoption (`_effective_post`) and the attestation step use the same
@@ -884,9 +886,20 @@ still discarded a commit it did not write.
   refuses `entry_tips` without `expected_tips`; the call without `entry_tips` (record every live
   tip, no proof) is for test setup only and pinned unreachable from production.
   `note_advance_intent` normalises a `refs/heads/<b>` spelling to `<b>`.
+- **Decision: one chain-building rule.** The persisted intents (`note_advance_intent`) and the
+  attestation step's in-memory chains (`executor._chains_from_reports`) grow by the same pure
+  helper, `rollback.extend_intent_chain(chain, old, new)` (keyed by `rollback.intent_branch_name`).
+  When `old` is an entry `chain[i]` (the last such entry) the chain becomes `chain[:i+1] + [new]`;
+  any other `old` starts `[old, new]`. Before, only an advance from the chain's last entry
+  extended it, so an intent whose compare-and-swap never landed (a best-effort write whose error
+  is swallowed, such as `phase_bookkeeping._commit_coord_seed_events`) left a phantom tail and the
+  next honest advance restarted the chain at a tip the record did not expect: its move was
+  unproven and reported `NOT restored`. Dropping the tail keeps `chain[0]` the base and every
+  entry a SHA this run intended to write.
 - **Consequence.** A move the chain does not prove is not recorded, so every rollback door
   (`--abort`, a reconciliation-gate FAIL or REFUSE, a squash-projection refusal, an exception or
-  interrupt) reports that branch `NOT restored`, keeps the record and offers
+  interrupt) reports that branch `NOT restored` and keeps the record. The in-process doors stop
+  there; `--abort` and the next run's `UNEXPLAINED_BRANCH_MOVE` refusal offer
   `consolidate --abort --release-branch <b> --release-reason "<why>"`. A foreign commit is never
   restored over. The FR-011 entry taint is kept as an independent defence.
 - **In-span movers.** #5931 had already sent every in-span move of a run-movable branch
@@ -895,22 +908,38 @@ still discarded a commit it did not write.
   `advance_branch_ref` or `safe_commit`), so the proof costs no legitimate restore. The Follow-up
   2026-10-05 residual "In-span moves that report no intent" was stale. A gate now keeps it so:
   `tests/consolidation/test_in_span_intent_gate_8030.py` installs a git `reference-transaction`
-  hook and fails on any in-span ref update of a run-movable branch that reported no intent,
+  hook and fails on any in-span ref update of a run-movable branch that reported no intent
+  before the update (each report carries the hook log's position, so a report made after the
+  ref moved does not count),
   across LANES and coordination topologies under squash and merge, a second attempt after a gate
   FAIL rollback, the retarget record commit and the attestation window on a re-run. Each case
   asserts an observed-move floor, and negative controls (a raw commit in an undecorated step, a
-  bookkeeping commit forced down the porcelain route, a commit inside the nested recorder) show
-  the gate goes red.
+  bookkeeping commit forced down the porcelain route, a commit inside the nested recorder, a move
+  reported only after git committed it) show the gate goes red.
 - **Pre-claim step windows.** The operator attestations run under a step-scoped in-memory
   collector (`reporting_advance_intents`); their move on the status-surface branch counts as this
   process's own only when the collected chain proves it (`executor._chains_from_reports`,
   `_own_moves_after_step`). A commit another writer lands inside that step is not proven, so
-  `begin_attempt` judges the branch as unsettled and the claim refuses with
-  `UNEXPLAINED_BRANCH_MOVE`. The coord-strand heal is no longer folded into the own moves at all
+  `begin_attempt` judges the branch as unsettled and, on a re-run or `--resume` that has a
+  record, the claim refuses with `UNEXPLAINED_BRANCH_MOVE`. On a first run the pre-mutation
+  snapshot is taken after the step, so such a commit becomes the baseline and is kept (never
+  restored over). The attestations now commit inside a span, so they take `safe_commit`'s
+  in-span expected-parent path (`commit_helpers._in_span_parent`), which is stricter than the
+  porcelain path: a pre-commit hook that rewrites a requested path refuses instead of being
+  committed, and the status-surface branch must be checked out in the `worktree_root` the
+  commit runs in. The coord-strand heal is no longer folded into the own moves at all
   (squad S9): a heal that clears its `pending_coord_reconcile` marker settles its branch, which
   re-anchors at the live tip and keeps any other commit (A2); a partial heal leaves the branch
-  unsettled, so the claim refuses any move on it (`UNEXPLAINED_BRANCH_MOVE`; recover with
-  `--abort --release-branch`). `coordination/coherence.py` is unchanged.
+  unsettled, so the claim refuses any move on it (`UNEXPLAINED_BRANCH_MOVE`).
+  `coordination/coherence.py` is unchanged.
+- **Heal-specific refusal text.** When the unexplained branch is the coordination branch a
+  still-set `pending_coord_reconcile` marker names, the `UNEXPLAINED_BRANCH_MOVE` refusal
+  (`phase_claim._exit_unexplained_branch_move`) explains that the commits are most likely this
+  consolidation's own partial strand revert, not another actor's, and names
+  `spec-kitty doctor coordination --mission <slug> --fix` (which finishes the heal and clears the
+  marker) as the first remedy. The doctor does not settle the branch, so the heal's revert
+  commits are then kept with the `--abort --release-branch` remedy that follows. The verdict is
+  unchanged.
 - **Closed.** The A2/A3 residual "Same-phase foreign commit" and the Follow-up 2026-10-05
   residuals "The same-phase foreign commit of the A2/A3 residuals is unchanged", "In-span moves
   that report no intent" (stale since #5931) and "A foreign commit that lands on a step's own
@@ -920,14 +949,19 @@ still discarded a commit it did not write.
 
 - A nested recorder that moves a branch the enclosing phase already advanced clears that
   branch's chain, so the enclosing phase's later advance is unproven and reported `NOT restored`
-  (fail closed). The only nested recorder (`coord_strand._restore_and_guard_coord_coherence`)
-  moves no ref.
+  (fail closed; pinned by `test_nested_recorder_moving_a_branch_the_outer_phase_advanced_fails_closed`).
+  The only nested recorder (`coord_strand._restore_and_guard_coord_coherence`) moves no ref.
+- A chain proves a SHA the run intended, not a SHA the run's own compare-and-swap wrote. An
+  operator who fast-forwards a branch to exactly a SHA in the chain (or rewinds it to an earlier
+  chain entry) is therefore adopted as this run's move. The run never adopts a commit it did not
+  name.
 - A persisted `attestation_undo` record written before #8030 is still trusted as written.
 - The attestation step's intents are held in memory only. A kill between the attestations and
   the claim leaves an unproven move, and the `--resume` refuses with `UNEXPLAINED_BRANCH_MOVE`
   (fail closed).
-- A partial heal now needs an operator release (`--abort --release-branch`) where the earlier
-  rule folded the heal's move into the run's own.
+- A partial heal now needs the heal finished (`doctor coordination --fix`) or an operator
+  release (`--abort --release-branch`) where the earlier rule folded the heal's move into the
+  run's own.
 - The in-span intent gate does not cover a `single_branch` landing or a planning-only Mission.
   An intent-less mover there would be reported `NOT restored`, not restored over.
 - The moved branches the recorder leaves unproven are logged at DEBUG level only.
