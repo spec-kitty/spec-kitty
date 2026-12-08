@@ -55,7 +55,17 @@ Running `spec-kitty consolidate --mission <slug>` on a Mission with an unfinishe
 spec-kitty consolidate --abort
 ```
 
-`--abort` restores the branches the run moved (the target branch, the mission branch and the coordination branch) to the commits they had before the run. It restores a branch only while that branch is still at the commit this run recorded, or at a commit the run saved as its next move before it was interrupted. It never overwrites a commit that someone else added, and it never treats a commit it cannot explain as already restored.
+`--abort` restores the branches the run moved (the target branch, the mission branch and the coordination branch) to the commits they had before the run. It restores a branch only while that branch is still at the commit this run recorded, or at a commit the run saved as its next move before it was interrupted. Every forward move the run makes is compare-and-swap, so it never lands over a commit that is not the one it read. A rollback never overwrites a commit that someone else added before the run's own move of that branch or between two run steps, and it never treats a commit it cannot explain as already restored: such a branch is reported `NOT restored` and the record is kept.
+
+One narrow limit remains. A commit added to a branch *during* a run step, after the run's own move of that branch and before the step records it, is treated as the run's own, and a rollback restores over it. This applies to every rollback, not only to `--abort`: a reconciliation FAIL or REFUSE, a squash-projection refusal and an interrupted run roll back the same way. The commit is not deleted. The report line `restored <branch> <old> -> <new>` names the tip it replaced, and the commit stays in `git reflog <branch>`:
+
+```bash
+git reflog <branch>
+git log -3 <old>
+git branch <rescue-branch> <old>
+```
+
+Then cherry-pick what you want to keep onto the restored branch.
 
 The command prints a rollback report with one line per branch. A branch is restored, already at its snapshot (`unchanged`), kept by an operator release (`kept`), or marked `NOT restored` with the reason. A restore marked `adopted interrupted advance` undid a move the interrupted run had saved before making it.
 
@@ -63,7 +73,7 @@ The command prints a rollback report with one line per branch. A branch is resto
 - **A branch could not be restored.** The command exits 1 and keeps the record. Running `--abort` again gives the same answer until you decide what happens to that branch; see [Keep a branch that cannot be restored](#keep-a-branch-that-cannot-be-restored).
 - **The landing was already verified.** The command prints `Kept the landing verified by an earlier reconciliation`, rolls nothing back, exits 1 and keeps the record. Finish with `spec-kitty consolidate --resume` instead.
 
-Lane branches are never moved. For a Mission with a coordination topology, `--abort` also removes the coordination worktree unless the Mission's `meta.json` retains worktrees.
+A lane branch is moved back only when this run's own auto-rebase merged into it: the rollback restores that recorded move, and only while the lane is still at the merge the run made. A lane that moved again since then is reported and kept. No other lane move is restored. For a Mission with a coordination topology, `--abort` also removes the coordination worktree unless the Mission's `meta.json` retains worktrees.
 
 For the full description, see [Recover from an Interrupted Consolidation](recover-from-interrupted-merge.md#aborting-a-consolidation).
 

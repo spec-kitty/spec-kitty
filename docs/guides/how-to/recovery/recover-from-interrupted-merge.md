@@ -300,12 +300,12 @@ What happens next depends on the report:
   - **The restore was refused** (the branch moved while it was being restored, or git failed): inspect it (`git log -3 <branch>`), then re-run `spec-kitty consolidate --abort`.
   - **The coordination worktree holds a change that is not the tool's own**: commit or stash it there, then re-run `spec-kitty consolidate --abort`.
 
-  The report then closes with `Kept the consolidation record so nothing is lost; complete the next steps above to finish the abort.`
+  The report then closes with `Kept the consolidation record so a later abort can finish the restore; complete the next steps above to finish the abort.`
 - **The landing was already verified.** The command prints `Kept the landing verified by an earlier reconciliation`, rolls nothing back, exits 1 and keeps the record. A verified landing is never rolled back, so `--abort` cannot finish here; its next step is `spec-kitty consolidate --resume`, which finishes the teardown of that landing.
 - **The record has no snapshot** (written by an older release). The command prints a notice that no branch is restored, clears the record and exits 0.
 - **Another Mission's consolidation holds the merge lock and is still active.** The command refuses, exits 1, and restores and clears nothing. Finish or abort that consolidation first.
 
-Lane branches are never moved by a consolidation, so `--abort` never moves them. A lane branch that was deleted since the run began is reported with the `git branch` command that recreates it, and does not block the abort.
+`--abort` moves a lane branch back only when this run's own auto-rebase merged into it, and only while the lane is still at that merge; a lane that moved again since is reported and kept, and no other lane move is restored. A lane branch that was deleted since the run began is reported with the `git branch` command that recreates it, and does not block the abort.
 
 `--abort` does not touch a git merge in progress in your own checkout. For a Mission with a coordination topology, it also removes the coordination worktree unless the Mission's `meta.json` retains worktrees (`retain_worktrees`); it then prints a notice.
 
