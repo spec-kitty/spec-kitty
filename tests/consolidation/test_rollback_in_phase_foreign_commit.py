@@ -1,39 +1,25 @@
-"""A foreign commit inside one phase, after this run's own advance, and ``consolidate --abort`` (#8029, #8030).
+"""A foreign commit inside one run step, then ``consolidate --abort`` keeps it (#8029, #8030).
 
-The documented A2/A3 residual of ADR ``2026-09-19-1`` and of the ``rollback.py`` docstring:
-the phase recorder (``rollback._phase_exit_tips``) records a moved branch's live tip at phase
-exit without checking the advance-intent chain that would prove this run wrote it. A commit
-another actor lands on a run-movable branch AFTER this run's compare-and-swap advance of that
-branch and BEFORE the phase's recorder runs is therefore recorded as this run's own post tip,
-and a later rollback restores over it.
+The #8029 fixture, kept as the end-to-end guard of the #8030 guarantee for the one window the
+rollback-door tests do not drive: a commit another actor lands on a run-movable branch while a
+run step is running, including a step that never moves that branch.
 
-This fixture is independent of the triage reproduction. It drives the REAL ``spec-kitty`` CLI in
-a subprocess on a LANES mission (target ``develop``) and patches only two things:
+It drives the REAL ``spec-kitty`` CLI in a subprocess on a LANES mission (target ``develop``)
+and patches only two things:
 
-* right after the run's own compare-and-swap advance of the target (inside
-  ``_phase_mission_to_target``, once ``advance_branch_ref`` resynced the checkout), a teammate
-  commits one file of their own on the target in the repository root checkout;
-* right after that phase's recorder ran, the process dies with ``os._exit(137)`` (a SIGKILL), so
+* right after the run's compare-and-swap advance of the branch that opens the window (once
+  ``advance_branch_ref`` resynced the checkout), a teammate commits one file of their own on the
+  target in the repository root checkout;
+* right after that step's recorder ran, the process dies with ``os._exit(137)`` (a SIGKILL), so
   no in-process rollback door runs.
 
-Then the operator runs the real ``spec-kitty consolidate --abort``.
-
-Evidence (``main`` ``02df9a69``, recorded on #8029):
-
-* the teammate commit is overwritten: ``--abort`` exits 0, reports the target ``restored`` and
-  the commit is no longer reachable from the target;
-* it is still in ``git reflog <target>``, so ``git branch <name> <sha>`` (or a cherry-pick) gets
-  it back. :func:`test_the_overwritten_commit_stays_in_the_target_reflog` pins that recovery step,
-  which the recovery guide documents.
-
-:func:`test_abort_keeps_a_foreign_commit_landed_inside_the_phase` is the red-first test of the
-#8030 Mission (the recorder fails closed on a move it cannot prove). It is a strict ``xfail``
-until that Mission lands; then it passes, the strict marker turns the XPASS red, and the marker
-comes off together with the guide's in-phase limit.
+Then the operator runs the real ``spec-kitty consolidate --abort``. The teammate commit stays
+reachable from the target, the target is reported ``NOT restored``, and the record is kept.
 """
 
 from __future__ import annotations
 
+import json
 import os
 import re
 import shutil
@@ -48,7 +34,7 @@ import pytest
 from specify_cli.consolidation.state import get_state_path
 from tests.terminus.conftest import _SRC, CoordMission, _bootstrapped_home_template, run_terminus
 from tests.terminus.lanes_fixture import build_lanes_mission
-from tests.terminus.rollback_harness import flat, reflog_shas, restored_pairs
+from tests.terminus.rollback_harness import flat
 
 pytestmark = [pytest.mark.integration, pytest.mark.git_repo]
 
@@ -114,7 +100,6 @@ class _Evidence:
     mission: CoordMission
     pre_run_target: str
     teammate: str
-    recorded_post: str
     abort: subprocess.CompletedProcess[str]
 
 
@@ -170,44 +155,20 @@ def _in_phase_foreign_commit_then_abort(tmp_path: Path, mid8: str, window: _Wind
         _precondition(parent != pre_run_target, "the teammate committed on top of this run's own advance of the target")
     else:
         _precondition(parent == pre_run_target, "the recording step did not move the target; the teammate committed on its pre-run tip")
-    state_text = get_state_path(repo, mission.mission_id).read_text(encoding="utf-8")
-    match = re.search(rf'"post_mutation_refs":\s*\{{[^}}]*"{re.escape(target)}":\s*"([0-9a-f]{{40}})"', state_text)
-    _precondition(match is not None, f"the step recorder recorded a post tip for {target}. record={state_text}")
-    assert match is not None
+    recorded = json.loads(get_state_path(repo, mission.mission_id).read_text(encoding="utf-8")).get("post_mutation_refs", {})
+    _precondition(recorded.get(target) != teammate, "the step recorder did not adopt the teammate commit as this run's post tip")
     _remove_the_dead_runs_lock(mission)
 
     abort = run_terminus(mission, ["consolidate", "--abort", "--mission", mission.slug])
-    return _Evidence(mission, pre_run_target, teammate, match.group(1), abort)
+    return _Evidence(mission, pre_run_target, teammate, abort)
 
 
-@pytest.mark.parametrize("window", _WINDOWS)
-def test_abort_restores_over_the_in_phase_commit_which_stays_in_the_reflog(tmp_path: Path, window: _Window) -> None:
-    """Today's behavior and the guide's recovery step.
-
-    The recorder adopts the teammate commit as this run's post tip, ``--abort`` restores over it
-    (exit 0, report line ``restored <target> <replaced> -> <restored-to>``), and the commit stays
-    in ``git reflog <target>``.
-    """
-    evidence = _in_phase_foreign_commit_then_abort(tmp_path, "01M8029R" if window.run_moved_target else "01M8029S", window)
-    repo, target = evidence.mission.repo, evidence.mission.target_branch
-    output = flat(evidence.abort)
-
-    assert evidence.recorded_post == evidence.teammate, "the step recorder records the live tip, the teammate commit included"
-    assert evidence.abort.returncode == 0, f"--abort reports a full restore. output={output}"
-    assert not _is_ancestor(repo, evidence.teammate, target), f"the teammate commit is restored over. output={output}"
-    assert (evidence.teammate[:7], evidence.pre_run_target[:7]) in restored_pairs(output, target), f"the report names the replaced tip. output={output}"
-    assert evidence.teammate in reflog_shas(evidence.mission, target), f"the teammate commit is in `git reflog {target}`"
-    assert _git(repo, "cat-file", "-e", f"{evidence.teammate}^{{commit}}").returncode == 0, "the commit object is still there"
-
-
-@pytest.mark.xfail(
-    strict=True,
-    raises=AssertionError,
-    reason="#8030: the step recorder records a branch's live tip without proving this run wrote it, so --abort restores over an in-phase foreign commit",
-)
 @pytest.mark.parametrize("window", _WINDOWS)
 def test_abort_keeps_a_foreign_commit_landed_inside_a_step(tmp_path: Path, window: _Window) -> None:
-    """#8030 red-first: ``--abort`` never restores over a commit this run did not make, even inside one step."""
+    """``--abort`` never restores over a commit this run did not make, even inside one step (#8030).
+
+    The commit stays on the branch, the branch is reported ``NOT restored`` and the record is kept.
+    """
     evidence = _in_phase_foreign_commit_then_abort(tmp_path, "01M8029X" if window.run_moved_target else "01M8029Y", window)
     target = evidence.mission.target_branch
     output = flat(evidence.abort)
