@@ -26,13 +26,21 @@ Guarantees (``contracts/rollback-authority.md``; record-anchored since #5686):
    a lane that moved again since its recorded merge is ``LANE_MOVED_SINCE_AUTO_REBASE``
    (kept, its record kept). Lanes are never recorded in ``post_mutation_refs``.
 2b. A phase records a post tip only for a run-movable branch whose tip CHANGED
-   during that phase AND whose tip at phase entry was the tip the record
-   expected (:func:`movable_branch_tips` and :func:`expected_tips` at phase
-   entry, :func:`phase_records_branch` applied by :func:`record_post_mutation_tips`
-   at exit). A foreign commit landing on the target BETWEEN phases is therefore
-   never attributed to this run, not even when the next phase commits on top of
-   it (FR-011). Every branch that moved during the phase has its advance-intent
-   chain cleared, whether it was recorded or rejected.
+   during that phase, whose tip at phase entry was the tip the record expected
+   (:func:`movable_branch_tips` and :func:`expected_tips` at phase entry,
+   :func:`phase_records_branch` applied by :func:`record_post_mutation_tips` at
+   exit, FR-011), AND whose live tip this run's persisted intent chain proves
+   (:func:`intent_chain_proves`: the chain starts at the record's expected tip
+   at phase exit and names the live tip as one of this run's writes; #8030).
+   A foreign commit landing on the target BETWEEN phases is therefore never
+   attributed to this run, not even when the next phase commits on top of it;
+   nor is a foreign commit landing INSIDE a phase, after this run's last
+   advance of the branch or during a phase that never moves it: the live tip
+   is not in the chain, so it is not recorded and every rollback door reports
+   the branch ``NOT_RESTORED`` and keeps the record. Every branch that moved
+   during the phase has its advance-intent chain cleared, whether it was
+   recorded or rejected. :func:`intent_chain_proves` is the ONE proof; the
+   kill-window adoption (:func:`_effective_post`) uses it too.
 2c. The authority never adopts a live tip it cannot explain. :func:`begin_attempt`
    marks every run-movable branch *unsettled*; a restoring rollback outcome (or,
    for the target, a reconciliation PASS via :func:`settle_branch`) settles it.
@@ -63,17 +71,17 @@ Guarantees (``contracts/rollback-authority.md``; record-anchored since #5686):
    the next attempt re-derives its window base and snapshot from the live tips instead
    of inheriting this attempt's (#6770).
 
-Residuals (documented, not closed): a foreign commit that lands on a run-movable
-branch INSIDE a phase is indistinguishable from this run's own move at the phase
-exit and IS recorded, so a later rollback restores over it. The recorder checks
-only that the branch moved during the phase and entered at the expected tip, not
-that this run moved it, so this holds whether or not the phase itself moves that
-branch (e.g. the target while lanes are consolidated into the Mission branch; #8029 fixture
-``tests/consolidation/test_rollback_in_phase_foreign_commit.py``, fix tracked in
-#8030). The window is one phase long. The replaced commit stays in the branch's
-reflog. An in-span move made without an advance intent (a
-plain commit) and killed before its recorder is unprovable: it is reported
-``NOT_RESTORED`` and refused at the next attempt, never adopted.
+Residuals (documented, not closed): every in-span move of a run-movable branch
+reports its intent before it writes (#5931; the #8030 in-span intent gate keeps
+it so), so the proof costs no legitimate restore; a move that reported none
+would be unprovable, reported ``NOT_RESTORED`` and refused at the next attempt,
+never adopted (fail closed, never restored over). The same holds for a nested
+recorder that MOVES a branch an enclosing phase already advanced: it clears the
+chain, so the enclosing phase's later advance is unproven and not recorded; the
+only nested recorder (``coord_strand._restore_and_guard_coord_coherence``) moves
+no ref. A pre-#8030 persisted ``attestation_undo`` record stays trusted as
+written. The pre-claim step windows (attestations, the coord-strand heal) are
+judged by :func:`begin_attempt`, not by the phase recorder.
 
 This module takes primitives (repo root, ``ConsolidationState``, manifest) --
 not the executor's run state -- so ``--abort`` can call it with only the
@@ -82,8 +90,9 @@ persisted record.
 
 from __future__ import annotations
 
+import logging
 import subprocess
-from collections.abc import Iterable, Mapping
+from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass, replace
 from enum import StrEnum
 from pathlib import Path
@@ -117,6 +126,7 @@ __all__ = [
     "branch_tips",
     "capture_pre_mutation_snapshot",
     "expected_tips",
+    "intent_chain_proves",
     "missing_snapshot_branches",
     "movable_branch_tips",
     "note_advance_intent",
@@ -133,6 +143,8 @@ __all__ = [
     "settle_branch",
     "unexplained_branches",
 ]
+
+_LOG = logging.getLogger(__name__)
 
 _SHORT = 7
 _NO_SNAPSHOT_REASON = "no pre-mutation snapshot recorded (pre-fix record)"
@@ -582,10 +594,22 @@ def _expected_tip(state: ConsolidationState, branch: str) -> str:
     return post if post is not None else _record_restore_target(state, branch)
 
 
+def intent_chain_proves(chain: Sequence[str] | None, base: str | None, live: str | None) -> bool:
+    """True when ``chain`` (``[base, new1, new2, ...]``) starts at ``base`` and holds ``live`` as one of this run's writes.
+
+    The ONE proof that a run-movable tip is this run's own (#8030): every advance
+    persists its intent before its compare-and-swap (:func:`note_advance_intent`),
+    so a tip the chain names after its base was written by this run. ``live ==
+    base`` is not a write and proves nothing; an empty chain proves nothing.
+    """
+    if not chain or base is None or live is None:
+        return False
+    return chain[0] == base and live in chain[1:]
+
+
 def _effective_post(state: ConsolidationState, branch: str, live: str) -> str | None:
     """``live`` when a persisted intent chain based on the expected tip proves this run wrote it; else the recorded post."""
-    chain = state.advance_intents.get(branch)
-    if chain and chain[0] == _expected_tip(state, branch) and live in chain[1:]:
+    if intent_chain_proves(state.advance_intents.get(branch), _expected_tip(state, branch), live):
         return live
     return state.post_mutation_refs.get(branch)
 
@@ -626,6 +650,7 @@ def _classify_live(state: ConsolidationState, branch: str, live: str, unsettled:
 def _classify_own_move(state: ConsolidationState, branch: str, own: OwnMove, live: str, unsettled: bool) -> _AttemptStart:
     """A branch this process moved itself before the claim (heal, attestations), judged by its pre-move tip.
 
+    Only an intent-proven attestation move is an own move (#8030); the coord-strand heal never is.
     An undoable own move (``own.undo``, #7692) is run content: from the restore target it keeps
     the target and carries the live tip as this run's post, so the rollback undoes it.
     """
@@ -697,7 +722,7 @@ class OwnMove:
     ``undo`` (#7692, mission review RISK-2) marks a move that belongs to the run, so the rollback
     undoes it: the operator attestations of a retarget run on a Mission without a coordination
     branch, which land on the new target the run has not yet made the recorded one. Any other own
-    move (the coord-strand heal, a plain run's attestations) re-anchors and survives a rollback.
+    move (a plain run's attestations) re-anchors and survives a rollback.
     """
 
     before: str
@@ -716,7 +741,7 @@ def own_moves_across(
     """Fold one pre-claim step of this process into ``own_moves``: ``before`` / ``after`` are the tips around that step.
 
     Only the branches the step can write (``writes``: the status-surface branch
-    for the operator attestations, the marker's coordination ref for the heal)
+    for the operator attestations; #8030: the heal is never folded)
     are considered; a move on any other branch inside the window is never this
     process's. A branch counts as moved by the step only when its tip changed across it.
     A move that continues an earlier own move (the earlier ``after`` is this
@@ -796,7 +821,7 @@ def begin_attempt(repo_root: Path, state: ConsolidationState, *, own_moves: Mapp
 
     ``own_moves`` maps a branch to an :class:`OwnMove`: the tips immediately
     before and after this process's own pre-claim steps that moved it (the
-    coord-strand heal, operator attestations; :func:`own_moves_across`). Only a
+    operator attestations, proven by their intents; :func:`own_moves_across`). Only a
     branch whose claim-time tip still equals ``after`` is judged by ``before``:
     from its restore target it re-anchors; from this run's effective post it
     keeps the target and carries the live tip as the post (never laundering run
@@ -825,11 +850,13 @@ def begin_attempt(repo_root: Path, state: ConsolidationState, *, own_moves: Mapp
 def note_advance_intent(repo_root: Path, state: ConsolidationState, branch: str, old_sha: str, new_sha: str) -> None:
     """Persist, before a compare-and-swap advance, that this run is moving ``branch`` from ``old_sha`` to ``new_sha``.
 
-    Only run-movable snapshotted branches are tracked. A new advance whose old
+    Only run-movable snapshotted branches are tracked; a ``refs/heads/<b>``
+    spelling is normalised to ``<b>`` first. A new advance whose old
     SHA is the chain's last entry extends the chain; otherwise a new chain
     ``[old, new]`` starts. Fail closed: a save error propagates, so the caller
     never advances without a persisted intent.
     """
+    branch = branch.removeprefix("refs/heads/")  # S8: a long spelling is the same branch, never silently untracked
     if branch not in run_movable_branches(state):
         return
     chain = state.advance_intents.get(branch)
@@ -887,24 +914,57 @@ def phase_records_branch(entry: str | None, expected: str | None, live: str | No
     return live is not None and live != entry and entry == expected
 
 
+@dataclass(frozen=True)
+class PhaseExit:
+    """What a recorded phase's exit found for the run-movable branches."""
+
+    #: Post tips to record: moved, entered at the expected tip, and proven by the intent chain.
+    recorded: dict[str, str]
+    #: Every branch whose tip changed during the phase (its intent chain is spent).
+    moved: tuple[str, ...]
+    #: Moved branches NOT recorded (tainted entry or no intent-chain proof): a rollback reports them NOT_RESTORED.
+    unproven: tuple[str, ...]
+
+
+def _phase_proves(state: ConsolidationState, branch: str, entry: str | None, expected_at_entry: str | None, live: str | None) -> bool:
+    """FR-011 taint AND #8030 proof: the phase entered at the expected tip, and this run's intent chain proves ``live``.
+
+    The chain is judged against the record's expected tip at phase EXIT (squad
+    S1): it differs from the entry-time one only when a nested recorder recorded
+    a tip it had itself proved, so it is always this run's own.
+    """
+    return phase_records_branch(entry, expected_at_entry, live) and intent_chain_proves(state.advance_intents.get(branch), _expected_tip(state, branch), live)
+
+
 def _phase_exit_tips(
     repo_root: Path,
     state: ConsolidationState,
     entry_tips: Mapping[str, str | None],
-    expected: Mapping[str, str] | None,
-) -> tuple[dict[str, str], list[str]]:
-    """``(post tips to record, branches that moved during the phase)`` at a recorded phase's exit."""
-    post: dict[str, str] = {}
+    expected: Mapping[str, str],
+) -> PhaseExit:
+    """Classify every run-movable branch at a recorded phase's exit (``expected``: the record's tips at phase entry)."""
+    recorded: dict[str, str] = {}
     moved: list[str] = []
+    unproven: list[str] = []
     for branch in run_movable_branches(state):
         live = _live_tip(repo_root, branch)
         entry = entry_tips.get(branch)
         if live == entry:
             continue
         moved.append(branch)
-        if live is not None and (expected is None or phase_records_branch(entry, expected.get(branch), live)):
-            post[branch] = live
-    return post, moved
+        if live is not None and _phase_proves(state, branch, entry, expected.get(branch), live):
+            recorded[branch] = live
+            continue
+        unproven.append(branch)
+        _LOG.debug(
+            "phase recorder: %s moved %s -> %s but is not recorded (expected %s, intent chain %s)",
+            branch,
+            entry,
+            live,
+            expected.get(branch),
+            state.advance_intents.get(branch),
+        )
+    return PhaseExit(recorded, tuple(moved), tuple(unproven))
 
 
 def record_post_mutation_tips(
@@ -913,23 +973,33 @@ def record_post_mutation_tips(
     *,
     entry_tips: Mapping[str, str | None] | None = None,
     expected_tips: Mapping[str, str] | None = None,
-) -> None:
+) -> tuple[str, ...]:
     """Persist this run's post-mutation tips (the CAS expected values); never a lane branch.
 
-    With ``entry_tips`` (the phase recorder), only a branch whose live tip differs
-    from its tip at phase entry is (re)recorded; every other recorded tip is kept,
-    and every branch that moved has its advance-intent chain cleared. With
-    ``expected_tips`` too (the tips the record expected at phase entry), a moved
-    branch is recorded only per :func:`phase_records_branch`. Without
-    ``entry_tips``, every run-movable branch's live tip is recorded afresh.
+    With ``entry_tips`` (the phase recorder) ``expected_tips`` is required (the
+    tips the record expected at phase entry): only a branch whose live tip
+    differs from its entry tip is considered, and it is recorded only when the
+    phase entered at the expected tip (:func:`phase_records_branch`, FR-011) AND
+    the branch's persisted intent chain proves the live tip from the record's
+    expected tip (:func:`intent_chain_proves`, #8030). Every other recorded tip
+    is kept, and every branch that moved has its advance-intent chain cleared.
+    Returns the moved branches that were NOT recorded.
+
+    Without ``entry_tips``, every run-movable branch's live tip is recorded
+    afresh with no proof: a whole-record write for test setup only, pinned
+    unreachable from production (``tests/consolidation/test_rollback_intent_proof_8030.py``).
     """
     if entry_tips is None:
         state.post_mutation_refs = {b: live for b in run_movable_branches(state) if (live := _live_tip(repo_root, b)) is not None}
-    else:
-        recorded, moved = _phase_exit_tips(repo_root, state, entry_tips, expected_tips)
-        state.post_mutation_refs = {**state.post_mutation_refs, **recorded}
-        clear_advance_intents(state, moved)
+        save_state(state, repo_root)
+        return ()
+    if expected_tips is None:
+        raise ValueError("record_post_mutation_tips: entry_tips requires expected_tips (no unchecked recording path)")
+    phase_exit = _phase_exit_tips(repo_root, state, entry_tips, expected_tips)
+    state.post_mutation_refs = {**state.post_mutation_refs, **phase_exit.recorded}
+    clear_advance_intents(state, phase_exit.moved)
     save_state(state, repo_root)
+    return phase_exit.unproven
 
 
 # -------------------------------------------------------------------------- rollback

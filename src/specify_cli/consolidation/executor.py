@@ -42,7 +42,7 @@ helpers it calls. Module map:
 from __future__ import annotations
 
 import functools
-from collections.abc import Iterable, Mapping
+from collections.abc import Iterable, Mapping, Sequence
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
@@ -210,10 +210,12 @@ def _settle_healed_coordination_branch(run: _MergeRunState, marker: Mapping[str,
 
     The heal (``repair_coord_strand``) reverted this run's stranded ``done``
     forward, so nothing of this run remains unrestored on that branch. Settling
-    it, and dropping it from this process's own pre-claim moves, lets
-    ``begin_attempt`` classify it as a settled branch: it re-anchors to the live
-    tip (ADR A2) and keeps the other actor's commit. A heal that could not clear the marker leaves the branch
-    unsettled, and the claim refuses it (``UNEXPLAINED_BRANCH_MOVE``).
+    it, and dropping it from this process's own pre-claim moves (an attestation
+    may have moved the same branch), lets ``begin_attempt`` classify it as a
+    settled branch: it re-anchors to the live tip (ADR A2) and keeps the other
+    actor's commit. The heal's own move is never folded into the own moves
+    (#8030, squad S9): a heal that could not clear the marker leaves the branch
+    unsettled, and the claim refuses any move on it (``UNEXPLAINED_BRANCH_MOVE``).
     """
     if not marker or run.state.pending_coord_reconcile is not None:
         return
@@ -222,22 +224,45 @@ def _settle_healed_coordination_branch(run: _MergeRunState, marker: Mapping[str,
     run.own_pre_claim_moves.pop(branch, None)
 
 
+def _chains_from_reports(reports: Iterable[tuple[str, str, str]]) -> dict[str, list[str]]:
+    """Per-branch advance-intent chains of one pre-claim step, built from its reported ``(branch, old, new)`` advances.
+
+    The same chain rule as the persisted intents (:func:`rollback.note_advance_intent`): a
+    ``refs/heads/<b>`` spelling is ``<b>``; an advance whose old SHA is the chain's last entry
+    extends it, any other starts a new chain ``[old, new]``.
+    """
+    chains: dict[str, list[str]] = {}
+    for branch, old_sha, new_sha in reports:
+        name = branch.removeprefix("refs/heads/")
+        chain = chains.get(name)
+        chains[name] = [*chain, new_sha] if chain and chain[-1] == old_sha else [old_sha, new_sha]
+    return chains
+
+
 def _own_moves_after_step(
     main_repo: Path,
     own_moves: Mapping[str, rollback.OwnMove],
     before: Mapping[str, str | None],
     *,
     writes: Iterable[str | None],
+    chains: Mapping[str, Sequence[str]],
     undo: bool = False,
 ) -> dict[str, rollback.OwnMove]:
-    """Fold one pre-claim step into this process's own moves: only a branch the step writes whose tip changed since ``before``.
+    """Fold one pre-claim step into this process's own moves: only a branch the step writes whose move its intents prove.
 
+    #8030 (FR-005): a branch's tip after the step is this process's own only when the
+    step's advance-intent chain (``chains``, :func:`_chains_from_reports`) starts at its
+    ``before`` tip and names that tip (:func:`rollback.intent_chain_proves`). A commit
+    another writer landed inside the step is not proven, so the branch is left to
+    ``begin_attempt``'s ordinary classification (unsettled: ``UNEXPLAINED_BRANCH_MOVE``).
     ``undo`` marks the step's moves as run content the rollback undoes (:class:`rollback.OwnMove`).
     """
     branches = [branch for branch in writes if branch is not None and branch in before]
-    if not branches:
+    after = rollback.branch_tips(main_repo, branches)
+    proven = {branch: tip for branch, tip in after.items() if rollback.intent_chain_proves(chains.get(branch), before.get(branch), tip)}
+    if not proven:
         return dict(own_moves)
-    return rollback.own_moves_across(own_moves, before, rollback.branch_tips(main_repo, branches), writes=branches, undo=undo)
+    return rollback.own_moves_across(own_moves, before, proven, writes=list(proven), undo=undo)
 
 
 def _attestation_surface(
@@ -257,11 +282,6 @@ def _attestation_surface(
         return surface, dict(start_tips), False
     own_tip = {branch: tip for branch, tip in rollback.branch_tips(main_repo, [surface]).items() if tip is not None}
     return surface, {**own_tip, **start_tips}, True
-
-
-def _tips_before_heal(run: _MergeRunState, marker: Mapping[str, Any] | None) -> dict[str, str | None]:
-    """The run-movable tips immediately before the resume-start heal; ``{}`` when no heal runs or nothing is snapshotted."""
-    return rollback.movable_branch_tips(run.main_repo, run.state) if marker and run.state.pre_mutation_refs else {}
 
 
 def _note_advance_intent(run: _MergeRunState, branch: str, old_sha: str, new_sha: str) -> None:
@@ -604,23 +624,32 @@ def _run_lane_based_consolidation_locked(
     attestation_surface, attestation_before, undo_attestations = _attestation_surface(main_repo, mission_slug, retarget_pair, start_tips)
     # FR-012: record any operator attestation BEFORE the claim is captured, so
     # the reconciliation gate reads it from the event log it already reads.
-    recorded_attestations = _record_operator_attestations(
-        main_repo,
-        mission_slug,
-        wp_ids=attest_canceled_superseded,
-        reason=attest_reason,
-        acceptably_canceled=excluded_canceled_wp_ids,
-        approved_wp_ids=attest_approved_reviewed,
-        feature_dir=feature_dir,
-        lanes_manifest=lanes_manifest,
-        no_implementation_wp_ids=attest_no_implementation,
-        frozen_dependency_tips=frozen_dependency_tips,
-        retarget=retarget_pair,
-    )
-    # P1: only the status-surface branch the attestations write, and only when its tip changed across them, is this process's own move.
+    # #8030 (FR-005): the step's advances are collected in memory (a step-scoped sink), so
+    # its move is proven by its own intents, never measured as "tip before -> tip after".
+    attestation_reports: list[tuple[str, str, str]] = []
+    with reporting_advance_intents(lambda branch, old_sha, new_sha: attestation_reports.append((branch, old_sha, new_sha))):
+        recorded_attestations = _record_operator_attestations(
+            main_repo,
+            mission_slug,
+            wp_ids=attest_canceled_superseded,
+            reason=attest_reason,
+            acceptably_canceled=excluded_canceled_wp_ids,
+            approved_wp_ids=attest_approved_reviewed,
+            feature_dir=feature_dir,
+            lanes_manifest=lanes_manifest,
+            no_implementation_wp_ids=attest_no_implementation,
+            frozen_dependency_tips=frozen_dependency_tips,
+            retarget=retarget_pair,
+        )
+    # P1: only the status-surface branch the attestations write, and only a move their intents prove, is this process's own move.
     # #7692 (RISK-2): under a retarget onto a coordination-less status surface the move is undoable run content.
     own_pre_claim_moves = _own_moves_after_step(
-        main_repo, {}, attestation_before if recorded_attestations else {}, writes=(attestation_surface,), undo=undo_attestations
+        main_repo,
+        {},
+        attestation_before if recorded_attestations else {},
+        writes=(attestation_surface,),
+        chains=_chains_from_reports(attestation_reports),
+        undo=undo_attestations,
     )
 
     # INV (ordering preserved from the pre-refactor monolith): the review-artifact
@@ -706,11 +735,10 @@ def _run_lane_based_consolidation_locked(
     # so it is never part of ``expected_order``.
     if run.is_resume:
         pending_marker = run.state.pending_coord_reconcile
-        before_heal = _tips_before_heal(run, pending_marker)
         _heal_pending_coord_reconcile(run)
-        # P1: the heal's own move counts only while the branch stays where the heal left it.
-        heal_ref = str(pending_marker["coord_ref"]) if pending_marker else None
-        run.own_pre_claim_moves = _own_moves_after_step(run.main_repo, run.own_pre_claim_moves, before_heal, writes=(heal_ref,))
+        # #8030 (squad S9): the heal's move is never folded into this process's own moves. A heal
+        # that cleared its marker settles the branch (ADR A2 keeps any other commit); a partial heal
+        # leaves it unsettled, so the claim refuses any move on it (UNEXPLAINED_BRANCH_MOVE).
         _settle_healed_coordination_branch(run, pending_marker)
 
     with _clear_fresh_record_on_pre_mutation_exit(run):

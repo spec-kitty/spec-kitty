@@ -1,0 +1,189 @@
+{
+  "event_count": 35,
+  "last_event_id": "01M9B20ZMJH1D8WH343XDGMARE",
+  "materialized_at": "2026-12-08T14:48:19.859067+00:00",
+  "mission_number": "269",
+  "mission_slug": "rollback-never-overwrites-foreign-commit-01M9AFY1",
+  "mission_type": "software-dev",
+  "schema_version": 2,
+  "summary": {
+    "approved": 0,
+    "blocked": 0,
+    "canceled": 0,
+    "claimed": 0,
+    "done": 5,
+    "for_review": 0,
+    "in_progress": 0,
+    "in_review": 0,
+    "planned": 0
+  },
+  "work_packages": {
+    "WP01": {
+      "actor": "merge",
+      "agent": "claude-reviewer",
+      "agent_profile": "__resolved_profile_absent__",
+      "agent_profile_version": "__resolved_profile_version_absent__",
+      "force_count": 0,
+      "implementer_of_record": "claude",
+      "lane": "done",
+      "last_event_id": "01M9B1ZWDDG2TXSE6J5BKVQS9B",
+      "last_transition_at": "2026-12-08T14:47:43.790012+00:00",
+      "model": "__resolved_model_absent__",
+      "notes": [
+        "- 2026-12-08T10:17:00Z – claude – shell_pid=17471 – Red-first on lane base: 16 RED (gate-fail x4, gate-refuse x2, projection x2, exception x2, interrupt x2, abort-after-kill x2, step-window attestation re-run, partial heal) all on the foreign-commit assertion; 9 GREEN positive controls. Deviations: injection in last branch-moving phase for in-process doors; --release-branch asserted on --abort only (in-process doors offer --resume per _not_restored_step); partial heal is a revert-shaped stand-in; OwnMove.undo retarget case not built (same fold, cost of a third consolidation). Commit 74932836.",
+        "Ready for review",
+        "Review passed (reviewer-renata, independent subagent): 16 RED on the foreign-commit assertion and 9 GREEN controls verified; wrong-fix probes (record-nothing, target-only, author filter, refuse-all) all caught. LOW findings (anchored regexes, extra coordination controls) folded into WP03."
+      ],
+      "provider": "__resolved_provider_absent__",
+      "review_result": {
+        "feedback_path": "/home/user/spec-kitty/.worktrees/rollback-never-overwrites-foreign-commit-01M9AFY1-coord/kitty-specs/rollback-never-overwrites-foreign-commit-01M9AFY1/tasks/WP01-red-first-foreign-commit-fixtures/review-cycle-1.md",
+        "reference": "review-cycle://rollback-never-overwrites-foreign-commit-01M9AFY1/WP01-red-first-foreign-commit-fixtures/review-cycle-1.md",
+        "reviewer": "reviewer-renata",
+        "verdict": "approved"
+      },
+      "role": "reviewer",
+      "shell_pid": 4222,
+      "shell_pid_created_at": "1796725675.84",
+      "subtasks": {
+        "T001": "done",
+        "T002": "done",
+        "T003": "done",
+        "T004": "done",
+        "T005": "done",
+        "T006": "done"
+      }
+    },
+    "WP02": {
+      "actor": "merge",
+      "agent": "claude-reviewer",
+      "agent_profile": "__resolved_profile_absent__",
+      "agent_profile_version": "__resolved_profile_version_absent__",
+      "force_count": 0,
+      "implementer_of_record": "claude",
+      "lane": "done",
+      "last_event_id": "01M9B205BY4D2CPCWY92S9H7FK",
+      "last_transition_at": "2026-12-08T14:47:52.959004+00:00",
+      "model": "__resolved_model_absent__",
+      "notes": [
+        "- 2026-12-08T10:52:01Z – claude – shell_pid=16451 – Gate green on base: matrix lanes/coord x squash/merge, lanes rerun-after-rollback, lanes/coord retarget, attestation rerun after kill; floors per kind (e.g. lanes-squash target 4 mission 3; coord-squash target 2 coord 6); bookkeeping_commits_reported>=1 each run; self-mutation (porcelain commit_merge_bookkeeping, raw commit in undecorated step) detected; attestation-window reported check is strict xfail until WP04. Gaps: planning-only, single_branch (no cheap in-process builder). Commit 165c0882.",
+        "Ready for review",
+        "Review passed (reviewer-renata, independent): 12 passed / 2 strict xfail reproduced; vacuity probes (dead sink, floors per kind, self-mutation on a production mover, span window, old==new) hold. MEDIUM (nested-recorder negative control) and LOWs folded into WP03."
+      ],
+      "provider": "__resolved_provider_absent__",
+      "review_result": {
+        "feedback_path": "/home/user/spec-kitty/.worktrees/rollback-never-overwrites-foreign-commit-01M9AFY1-coord/kitty-specs/rollback-never-overwrites-foreign-commit-01M9AFY1/tasks/WP02-in-span-intent-gate/review-cycle-1.md",
+        "reference": "review-cycle://rollback-never-overwrites-foreign-commit-01M9AFY1/WP02-in-span-intent-gate/review-cycle-1.md",
+        "reviewer": "reviewer-renata",
+        "verdict": "approved"
+      },
+      "role": "reviewer",
+      "shell_pid": 7787,
+      "shell_pid_created_at": "1796727740.51",
+      "subtasks": {
+        "T007": "done",
+        "T008": "done",
+        "T009": "done",
+        "T010": "done",
+        "T011": "done"
+      }
+    },
+    "WP03": {
+      "actor": "merge",
+      "agent": "claude-reviewer",
+      "agent_profile": "__resolved_profile_absent__",
+      "agent_profile_version": "__resolved_profile_version_absent__",
+      "force_count": 0,
+      "implementer_of_record": "claude",
+      "lane": "done",
+      "last_event_id": "01M9B20E7YB0NKE4E6XF66EX5H",
+      "last_transition_at": "2026-12-08T14:48:02.046601+00:00",
+      "model": "__resolved_model_absent__",
+      "notes": [
+        "Recorder records only intent-chain-proven tips; WP01 doors green; step windows left for WP04",
+        "Approved by reviewer-renata. Recorder records only intent-chain-proven tips; FR-011 taint kept; AST pin non-vacuous; no assertion deleted. Non-blocking: in-span gate lacks single_branch/planning-only rows (S3); unproven branches logged at DEBUG only."
+      ],
+      "provider": "__resolved_provider_absent__",
+      "review_result": {
+        "feedback_path": "/home/user/spec-kitty/.worktrees/rollback-never-overwrites-foreign-commit-01M9AFY1-coord/kitty-specs/rollback-never-overwrites-foreign-commit-01M9AFY1/tasks/WP03-recorder-fails-closed/review-cycle-1.md",
+        "reference": "review-cycle://rollback-never-overwrites-foreign-commit-01M9AFY1/WP03-recorder-fails-closed/review-cycle-1.md",
+        "reviewer": "reviewer-renata",
+        "verdict": "approved"
+      },
+      "role": "reviewer",
+      "shell_pid": 6714,
+      "shell_pid_created_at": "1796732920.82",
+      "subtasks": {
+        "T012": "done",
+        "T013": "done",
+        "T014": "done",
+        "T015": "done",
+        "T016": "done",
+        "T017": "done"
+      }
+    },
+    "WP04": {
+      "actor": "merge",
+      "agent": "claude-reviewer",
+      "agent_profile": "__resolved_profile_absent__",
+      "agent_profile_version": "__resolved_profile_version_absent__",
+      "force_count": 0,
+      "implementer_of_record": "claude",
+      "lane": "done",
+      "last_event_id": "01M9B20Q0RDEYG30M01C1SB9P0",
+      "last_transition_at": "2026-12-08T14:48:11.033010+00:00",
+      "model": "__resolved_model_absent__",
+      "notes": [
+        "Step windows adopt only intent-proven moves; heal never folded (S9); spawn delta 0",
+        "Approved by reviewer-renata. Step windows adopt only intent-proven moves; heal never folded (S9); partial heal refuses, recoverable via --abort --release-branch. Non-blocking: in-memory attestation intents residual; retarget positive control skipped (cost); comment reflow."
+      ],
+      "provider": "__resolved_provider_absent__",
+      "review_result": {
+        "feedback_path": "/home/user/spec-kitty/.worktrees/rollback-never-overwrites-foreign-commit-01M9AFY1-coord/kitty-specs/rollback-never-overwrites-foreign-commit-01M9AFY1/tasks/WP04-step-windows-fail-closed/review-cycle-1.md",
+        "reference": "review-cycle://rollback-never-overwrites-foreign-commit-01M9AFY1/WP04-step-windows-fail-closed/review-cycle-1.md",
+        "reviewer": "reviewer-renata",
+        "verdict": "approved"
+      },
+      "role": "reviewer",
+      "shell_pid": 27099,
+      "shell_pid_created_at": "1796739547.73",
+      "subtasks": {
+        "T018": "done",
+        "T019": "done",
+        "T020": "done",
+        "T021": "done"
+      }
+    },
+    "WP05": {
+      "actor": "merge",
+      "agent": "claude-reviewer",
+      "agent_profile": "__resolved_profile_absent__",
+      "agent_profile_version": "__resolved_profile_version_absent__",
+      "force_count": 0,
+      "implementer_of_record": "claude",
+      "lane": "done",
+      "last_event_id": "01M9B20ZMJH1D8WH343XDGMARE",
+      "last_transition_at": "2026-12-08T14:48:19.859067+00:00",
+      "model": "__resolved_model_absent__",
+      "notes": [
+        "- 2026-12-08T14:30:03Z – claude – shell_pid=32099 – #8029 owns the troubleshoot-merge.md wording (not landed; C-004, untouched). After #8030 lands, the in-phase rollback limit that guide states no longer applies.",
+        "ADR amendment 2026-12-08, AGENTS.md residual updated; guide untouched (#8029 open)",
+        "Approved by reviewer-renata: every ADR/AGENTS.md claim verified against code; residuals complete; C-004 respected. Nits folded (cc825372)."
+      ],
+      "provider": "__resolved_provider_absent__",
+      "review_result": {
+        "feedback_path": "/home/user/spec-kitty/.worktrees/rollback-never-overwrites-foreign-commit-01M9AFY1-coord/kitty-specs/rollback-never-overwrites-foreign-commit-01M9AFY1/tasks/WP05-governance-records/review-cycle-1.md",
+        "reference": "review-cycle://rollback-never-overwrites-foreign-commit-01M9AFY1/WP05-governance-records/review-cycle-1.md",
+        "reviewer": "reviewer-renata",
+        "verdict": "approved"
+      },
+      "role": "reviewer",
+      "shell_pid": 5266,
+      "shell_pid_created_at": "1796740811.31",
+      "subtasks": {
+        "T022": "done",
+        "T023": "done",
+        "T024": "done"
+      }
+    }
+  }
+}

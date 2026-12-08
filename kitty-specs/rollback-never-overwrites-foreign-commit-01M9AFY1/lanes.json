@@ -1,0 +1,109 @@
+{
+  "version": 1,
+  "mission_slug": "rollback-never-overwrites-foreign-commit-01M9AFY1",
+  "mission_id": "01M9AFY11JM315Z7ETZ0QSTFCX",
+  "mission_branch": "kitty/mission-rollback-never-overwrites-foreign-commit-01M9AFY1",
+  "target_branch": "issue-8030-rollback-foreign-commit",
+  "lanes": [
+    {
+      "lane_id": "lane-a",
+      "wp_ids": [
+        "WP01"
+      ],
+      "write_scope": [
+        "tests/consolidation/test_rollback_foreign_commit_8030.py",
+        "tests/consolidation/test_step_window_foreign_commit_8030.py",
+        "tests/terminus/foreign_commit_injection.py"
+      ],
+      "predicted_surfaces": [
+        "api",
+        "artifact-rendering",
+        "tracker-integration"
+      ],
+      "depends_on_lanes": [],
+      "parallel_group": 0
+    },
+    {
+      "lane_id": "lane-b",
+      "wp_ids": [
+        "WP02"
+      ],
+      "write_scope": [
+        "tests/consolidation/test_in_span_intent_gate_8030.py",
+        "tests/terminus/ref_transaction_log.py"
+      ],
+      "predicted_surfaces": [
+        "api",
+        "artifact-rendering"
+      ],
+      "depends_on_lanes": [
+        "lane-a"
+      ],
+      "parallel_group": 1
+    },
+    {
+      "lane_id": "lane-c",
+      "wp_ids": [
+        "WP03"
+      ],
+      "write_scope": [
+        "src/specify_cli/consolidation/rollback.py",
+        "src/specify_cli/consolidation/run_state.py",
+        "tests/consolidation/test_executor_rollback_wiring.py",
+        "tests/consolidation/test_rollback_intent_proof_8030.py"
+      ],
+      "predicted_surfaces": [
+        "api",
+        "artifact-rendering",
+        "tracker-integration"
+      ],
+      "depends_on_lanes": [
+        "lane-b"
+      ],
+      "parallel_group": 2
+    },
+    {
+      "lane_id": "lane-d",
+      "wp_ids": [
+        "WP04"
+      ],
+      "write_scope": [
+        "src/specify_cli/consolidation/executor.py",
+        "tests/consolidation/test_step_window_intent_proof_8030.py"
+      ],
+      "predicted_surfaces": [
+        "api",
+        "artifact-rendering",
+        "legacy-cleanup"
+      ],
+      "depends_on_lanes": [
+        "lane-c"
+      ],
+      "parallel_group": 3
+    },
+    {
+      "lane_id": "lane-e",
+      "wp_ids": [
+        "WP05"
+      ],
+      "write_scope": [
+        "AGENTS.md",
+        "docs/adr/3.x/2026-09-19-1-terminus-safety-invariant.md",
+        "docs/guides/how-to/recovery/troubleshoot-merge.md"
+      ],
+      "predicted_surfaces": [
+        "api",
+        "artifact-rendering",
+        "legacy-cleanup"
+      ],
+      "depends_on_lanes": [
+        "lane-d"
+      ],
+      "parallel_group": 4
+    }
+  ],
+  "computed_at": "2026-12-08T09:53:30.087184+00:00",
+  "computed_from": "dependency_graph+ownership",
+  "planning_artifact_wps": [],
+  "planning_commit_sha": "02df9a69f73522b2bfaacd403e7194aa18864609"
+}

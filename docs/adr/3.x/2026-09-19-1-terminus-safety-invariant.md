@@ -5,7 +5,7 @@ status: Accepted
 doc_status: active
 kind: ADR
 date: '2026-09-19'
-updated: '2026-11-26T00:00:00Z'
+updated: '2026-12-08T00:00:00Z'
 ---
 
 ## Context and Problem Statement
@@ -240,6 +240,7 @@ residuals #5371 and #5372 are out of scope.
   commit that lands on a run-movable branch inside the same phase, after this run's own CAS
   advance of that branch and before the phase's recorder runs, is recorded as this run's and a
   later rollback restores over it. The window is one phase long.
+  *Closed by Amendment 2026-12-08 (#8030): the recorder also requires the intent-chain proof.*
 - *Same-mission `--abort` racing a live run (F7).* `--abort` takes the global consolidation lock
   owner-gated by the mission id, which a live run of the SAME mission also holds; an abort issued
   while that run is still mutating is not excluded by the lock. This is the pre-existing
@@ -459,12 +460,14 @@ live tip the record cannot explain.
 - **Remaining second restore paths.** `coordination/coherence.py::repair_coord_strand`, plus the
   raw `git reset --hard HEAD` of resume recovery on four checkout roles (2026-10-04 follow-up).
 - **Residuals (named, not closed).**
-  - The same-phase foreign commit of the A2/A3 residuals is unchanged.
+  - The same-phase foreign commit of the A2/A3 residuals is unchanged. *Closed by Amendment
+    2026-12-08 (#8030).*
   - In-span moves that report no intent: a plain `safe_commit`
     (`git/commit_helpers.py::_run_commit_capture_sha`, for example the LANES done bookkeeping
     commit on the target) and the primary-tree `git commit` in
     `consolidation/mission_number/bake.py`. A kill right after one leaves an unprovable move,
-    which refuses with `UNEXPLAINED_BRANCH_MOVE`.
+    which refuses with `UNEXPLAINED_BRANCH_MOVE`. *Stale since #5931, which sent both through
+    the intent path; noted and gated by Amendment 2026-12-08 (#8030).*
   - No tool-mediated undo of an unprovable landing: the operator keeps it with a release or
     moves the branch by hand (follow-up #5784).
   - Resume recovery (`_recover_behind_head_primary_on_resume`) may reset a provably
@@ -510,7 +513,8 @@ live tip the record cannot explain.
     coordination topology (`single_branch` / `lanes`) the status-surface branch *is* the target,
     so this window can fold a concurrent foreign commit on the target itself into the run's own
     move; it requires both an explicit `--attest-*` and a writer landing inside one `safe_commit`
-    window.
+    window. *Closed by Amendment 2026-12-08 (#8030): an attestation move counts only when its
+    intents prove it, and the heal is never folded in.*
   - A `git pull` (or any other commit) on an unsettled target after a hard kill makes the next
     re-run or `--resume` refuse with `UNEXPLAINED_BRANCH_MOVE` until the operator releases or
     moves that commit.
@@ -859,6 +863,85 @@ move is still report-only, and `post_mutation_refs` never makes a lane restorabl
 (`test_next_run_after_rollback_is_not_refused_by_own_auto_rebase_merge`,
 `test_foreign_commit_after_rollback_is_judged_not_reset`).
 
+### Amendment 2026-12-08 — a rollback restores only what this run proved it wrote (#8030)
+
+Issue #8030, Mission `rollback-never-overwrites-foreign-commit-01M9AFY1`, sibling of #8028 and
+#8029. Before this amendment the phase recorder proved only *when* a branch moved (entry tip
+equals the expected tip, tip changed by the phase exit), not *who* moved it. A foreign commit
+that landed inside a phase, after this run's last advance of a branch or on a branch the phase
+never moves (the target during `_phase_merge_lanes`), was recorded as this run's post tip, and
+the next rollback restored over it. The overwritten commit stayed in the branch's reflog, so
+the pre-fix loss was recoverable by hand (context: #8029, issuecomment-7512754916); the tool
+still discarded a commit it did not write.
+
+- **Decision: one proof predicate.** `rollback.intent_chain_proves(chain, base, live)` is true
+  only when the persisted advance-intent chain starts at `base` and names `live` as one of this
+  run's writes. The phase recorder (`record_post_mutation_tips` through `_phase_exit_tips` and
+  `_phase_proves`) records a moved run-movable branch only when the FR-011 entry taint passes
+  (`phase_records_branch`) AND the chain proves the live tip from the record's expected tip at
+  phase exit. The kill-window adoption (`_effective_post`) and the attestation step use the same
+  predicate. `record_post_mutation_tips` now returns the moved branches it did not record and
+  refuses `entry_tips` without `expected_tips`; the call without `entry_tips` (record every live
+  tip, no proof) is for test setup only and pinned unreachable from production.
+  `note_advance_intent` normalises a `refs/heads/<b>` spelling to `<b>`.
+- **Consequence.** A move the chain does not prove is not recorded, so every rollback door
+  (`--abort`, a reconciliation-gate FAIL or REFUSE, a squash-projection refusal, an exception or
+  interrupt) reports that branch `NOT restored`, keeps the record and offers
+  `consolidate --abort --release-branch <b> --release-reason "<why>"`. A foreign commit is never
+  restored over. The FR-011 entry taint is kept as an independent defence.
+- **In-span movers.** #5931 had already sent every in-span move of a run-movable branch
+  through the intent path (`safe_commit` inside a span builds on `_in_span_parent` and advances
+  with `advance_branch_ref_for_commit`; the mission-number bake commits through
+  `advance_branch_ref` or `safe_commit`), so the proof costs no legitimate restore. The Follow-up
+  2026-10-05 residual "In-span moves that report no intent" was stale. A gate now keeps it so:
+  `tests/consolidation/test_in_span_intent_gate_8030.py` installs a git `reference-transaction`
+  hook and fails on any in-span ref update of a run-movable branch that reported no intent,
+  across LANES and coordination topologies under squash and merge, a second attempt after a gate
+  FAIL rollback, the retarget record commit and the attestation window on a re-run. Each case
+  asserts an observed-move floor, and negative controls (a raw commit in an undecorated step, a
+  bookkeeping commit forced down the porcelain route, a commit inside the nested recorder) show
+  the gate goes red.
+- **Pre-claim step windows.** The operator attestations run under a step-scoped in-memory
+  collector (`reporting_advance_intents`); their move on the status-surface branch counts as this
+  process's own only when the collected chain proves it (`executor._chains_from_reports`,
+  `_own_moves_after_step`). A commit another writer lands inside that step is not proven, so
+  `begin_attempt` judges the branch as unsettled and the claim refuses with
+  `UNEXPLAINED_BRANCH_MOVE`. The coord-strand heal is no longer folded into the own moves at all
+  (squad S9): a heal that clears its `pending_coord_reconcile` marker settles its branch, which
+  re-anchors at the live tip and keeps any other commit (A2); a partial heal leaves the branch
+  unsettled, so the claim refuses any move on it (`UNEXPLAINED_BRANCH_MOVE`; recover with
+  `--abort --release-branch`). `coordination/coherence.py` is unchanged.
+- **Closed.** The A2/A3 residual "Same-phase foreign commit" and the Follow-up 2026-10-05
+  residuals "The same-phase foreign commit of the A2/A3 residuals is unchanged", "In-span moves
+  that report no intent" (stale since #5931) and "A foreign commit that lands on a step's own
+  branch inside that step's window".
+
+**Residuals (named, not closed).**
+
+- A nested recorder that moves a branch the enclosing phase already advanced clears that
+  branch's chain, so the enclosing phase's later advance is unproven and reported `NOT restored`
+  (fail closed). The only nested recorder (`coord_strand._restore_and_guard_coord_coherence`)
+  moves no ref.
+- A persisted `attestation_undo` record written before #8030 is still trusted as written.
+- The attestation step's intents are held in memory only. A kill between the attestations and
+  the claim leaves an unproven move, and the `--resume` refuses with `UNEXPLAINED_BRANCH_MOVE`
+  (fail closed).
+- A partial heal now needs an operator release (`--abort --release-branch`) where the earlier
+  rule folded the heal's move into the run's own.
+- The in-span intent gate does not cover a `single_branch` landing or a planning-only Mission.
+  An intent-less mover there would be reported `NOT restored`, not restored over.
+- The moved branches the recorder leaves unproven are logged at DEBUG level only.
+- The same-Mission `--abort` racing a live run (F7) is unchanged.
+
+**Confirmation.** `tests/consolidation/test_rollback_intent_proof_8030.py` (the predicate, the
+recorder, the unchecked path pinned to test setup),
+`tests/consolidation/test_rollback_foreign_commit_8030.py` (a foreign commit landed after the
+run's last advance is kept by the gate FAIL, gate REFUSE, squash-projection refusal, exception,
+interrupt and `--abort`-after-kill doors, each with a positive control that still restores the
+run's own move), `tests/consolidation/test_step_window_intent_proof_8030.py` and
+`tests/consolidation/test_step_window_foreign_commit_8030.py` (attestation and heal windows), and
+`tests/consolidation/test_in_span_intent_gate_8030.py` (the in-span gate).
+
 ## Alternatives Considered
 
 - **Two independent point-fixes for #4764 and #4765 only.** Rejected (D1): leaves #4474/#2745
@@ -881,6 +964,7 @@ move is still report-only, and `post_mutation_refs` never makes a lane restorabl
 - Follow-up 2026-10-31: #6464; mission `kitty-specs/protected-target-override-refusal-01M68JPV/`; residual: an override onto an unprotected non-recorded branch. Context-only: #3132 (PR-required delivery policy, not implemented here), #5100 (mission-scoped `commit_to_target`), #3080 (`merge` → `consolidate`).
 - Amendment 2026-11-06: #7265 (design, slice S10 of epic #7276), #7198, #7199; sequencing with #7280 (S5), #7264 (S4), #7281 (S6); supersedes PRs #7228 and #7226 (author Ivan-Melck); closes #7271; residuals #7300, #7121, #5460; separate: #7201 / PR #7233.
 - Amendment 2026-11-17: #7692; mission `kitty-specs/consolidate-retarget-01M7M5JA/`; builds on #5783 (#7688) and #6464; orchestrator-api rollback door: #7361; kill window between the record commits and the `committed` persist: resumes once, `tests/terminus/test_consolidate_retarget_resume.py`.
+- Amendment 2026-12-08: #8030; siblings #8028, #8029 (context: issuecomment-7512754916, reflog recovery of the pre-fix overwrite); builds on #5931 and #5686; mission `kitty-specs/rollback-never-overwrites-foreign-commit-01M9AFY1/`.
 - Mission: `kitty-specs/terminus-safety-invariant-01M2XFT7/spec.md`; Decision Moments
   `01M2XFVSK8JCCXMXCJNTBB0X5V` (scope), `01M2XFW9B71WKJ4XPCDCH8VYCQ` (warn semantics).
 - Related (separate): #3967 (shared integration view, epic #3894), #4161 (`next` FSM),
