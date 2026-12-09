@@ -195,10 +195,32 @@ REGISTRY_DAMAGES = [
 ]
 
 
-@pytest.mark.parametrize(
-    "damage", [_broken_org_drg, _unfetched_pack, _unparsable_charter, _string_required_skills, _empty_org_charter, _whitespace_only_org_charter, *REGISTRY_DAMAGES]
-)
-@pytest.mark.parametrize("migration", DETECTING)
+#: Damages to a pack the project takes no skill from.
+UNUSED_PACK_DAMAGES = [
+    _broken_org_drg,
+    _unfetched_pack,
+    _unparsable_charter,
+    _string_required_skills,
+    _empty_org_charter,
+    _whitespace_only_org_charter,
+    *REGISTRY_DAMAGES,
+]
+
+
+def _matrix(cases: list[Callable[[Path, Path], None]], shared: int) -> list[tuple[type, Callable[[Path, Path], None]]]:
+    """Every case through the newest detecting migration; the first ``shared`` through the older two.
+
+    All three migrations resolve the pack catalog through the one
+    ``resolve_project_skill_catalog`` and catch its refusal the same way; none of
+    these cases touches what the oldest reads before the catalog (the agent
+    config). The older two are shipped and frozen, so the full case list runs
+    once, and a few cases of different kinds prove each older catch.
+    """
+    *older, newest = DETECTING
+    return [(newest, case) for case in cases] + [(migration, case) for migration in older for case in cases[:shared]]
+
+
+@pytest.mark.parametrize(("migration", "damage"), _matrix(UNUSED_PACK_DAMAGES, shared=2))
 def test_a_broken_org_pack_changes_nothing_for_a_project_that_uses_no_pack_skill(tmp_path: Path, migration: type, damage: Callable[[Path, Path], None]) -> None:
     """No skill path may depend on the health of a pack the project takes no skill from (no pack entry, no activation)."""
     plain = tmp_path / "plain"
@@ -328,25 +350,27 @@ def _installed_copies(project: Path) -> list[Path]:
     return [project / ".claude" / "skills" / "acme-deploy-helper" / "SKILL.md", project / ".agents" / "skills" / "acme-deploy-helper" / "SKILL.md"]
 
 
-@pytest.mark.parametrize(
-    "cause",
-    [
-        _no_namespace,
-        _sibling_duplicate_id,
-        _broken_graph,
-        _non_utf8_body,
-        _non_list_activation,
-        _explicit_pack_not_fetched,
-        _org_required_pack_not_fetched,
-        _org_charter_unparsable,
-        _org_required_skills_not_a_list,
-        _org_charter_empty,
-        _org_charter_whitespace_only,
-        *[_while_org_decides(damage) for damage in REGISTRY_DAMAGES],
-        *[_while_nothing_is_installed(damage) for damage in (_org_required_without_namespace, _broken_graph, _sibling_duplicate_id)],
-    ],
-)
-@pytest.mark.parametrize("migration", DETECTING)
+#: Ways a pack the project does take a skill from can be broken. The first three differ in kind:
+#: a pack that cannot be named, a pack that is not there, and damaged registry config.
+BROKEN_PACK_CAUSES = [
+    _no_namespace,
+    _explicit_pack_not_fetched,
+    _while_org_decides(REGISTRY_DAMAGES[0]),
+    _sibling_duplicate_id,
+    _broken_graph,
+    _non_utf8_body,
+    _non_list_activation,
+    _org_required_pack_not_fetched,
+    _org_charter_unparsable,
+    _org_required_skills_not_a_list,
+    _org_charter_empty,
+    _org_charter_whitespace_only,
+    *[_while_org_decides(damage) for damage in REGISTRY_DAMAGES[1:]],
+    *[_while_nothing_is_installed(damage) for damage in (_org_required_without_namespace, _broken_graph, _sibling_duplicate_id)],
+]
+
+
+@pytest.mark.parametrize(("migration", "cause"), _matrix(BROKEN_PACK_CAUSES, shared=3))
 def test_a_broken_pack_makes_detect_true_and_apply_a_reported_error(tmp_path: Path, migration: type, cause: Callable[[Path, Path], None]) -> None:
     project = _project(tmp_path)
     save_manifest(install_all_skills(project, ["claude", "codex"], resolve_project_skill_catalog(project)), project)
