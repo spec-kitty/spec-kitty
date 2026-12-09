@@ -36,7 +36,6 @@ owns:
   - tests/docs/test_touched_set_gates.py
   - tests/docs/test_version_leakage_check.py
   - tests/lint/test_canonical_producers.py
-  - tests/release/test_pinning_inventory_fresh.py
   - tests/release/test_validate_changelog_entry.py
   - tests/release/test_validate_metadata_yaml_sync.py
   - tests/scripts/test_quality_gate_decision.py

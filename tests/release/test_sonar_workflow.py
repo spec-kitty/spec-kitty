@@ -30,9 +30,9 @@ set was ``ci-quality.yml``'s ``sonarcloud`` job (spec-kitty#3993). It was
 retired because it re-ran the whole fast tier under ``pytest --cov`` for a
 coverage report the ``ci-modules`` shards had already produced for the same
 commit; the per-PR role moved to ``ci-aggregate.yml``'s ``sonar-pr`` job, which
-consumes those artefacts. The three guards this file carried over that job are
-dispositioned in ``tests/release/pinning_rule_inventory.json`` (FR-010/C-005) —
-one relocated, two retired as moot — and none was dropped without a record.
+consumes those artefacts. Of the three guards this file carried over that job,
+one was relocated and two were retired as moot (FR-010/C-005; the disposition
+record is in the Mission's history, ``sonar-per-pr-coverage-reuse-01M2FR32``).
 
 **Partition note (WP01 coordination):** the `introduced`-set *membership* assertion
 (is ``sonar.yml`` registered in the frozen `introduced` disposition set?) lives in
@@ -349,8 +349,6 @@ def test_sonar_derives_project_version_from_pyproject() -> None:
 #     two-surface ancestor of the parity guard, was RETIRED AS MOOT: re-pointing
 #     its operand would have made it a duplicate of the relocated guard.
 #
-# The reasons are recorded in tests/release/pinning_rule_inventory.json and the
-# freshness gate proves each one against the live tree.
 # ---------------------------------------------------------------------------
 _SONAR_SCAN_PIN_RE = re.compile(r"SonarSource/sonarqube-scan-action@([0-9a-f]{40})")
 _SONAR_GATE_PIN_RE = re.compile(r"SonarSource/sonarqube-quality-gate-action@([0-9a-f]{40})")
