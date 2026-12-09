@@ -23,10 +23,8 @@ sync-services: ## Fetch and verify the pinned service assets for this host (ARGS
 lint: ## Run ruff linter
 	uv run --frozen ruff check src/
 
-# Convenience only -- the enforced copy of this check lives in
-# tests/architectural/test_ruff_format_enforcement.py (part of `make
-# test-full`), so a red gate is never silent regardless of whether anyone
-# runs this target locally (#558).
+# The enforced copy of this check is the `ruff format --check .` step of
+# ci-router.yml's lint job.
 format-check: ## Run ruff formatter check on the whole repo (issue #473's gate)
 	uv run --frozen ruff format --check .
 

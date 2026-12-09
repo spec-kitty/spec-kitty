@@ -31,7 +31,6 @@ UNCHANGED:
     test_no_raw_mission_spec_paths
     test_safe_commit_import_boundary
     test_pytest_marker_convention
-    test_auth_transport_singleton
     test_status_module_boundary
     test_tid251_enforcement
     test_guard_capability_call_sites

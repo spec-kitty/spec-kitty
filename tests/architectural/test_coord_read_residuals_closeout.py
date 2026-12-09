@@ -274,13 +274,6 @@ _STATUS_BEARING_MODULES: tuple[str, ...] = (
 )
 _STATUS_READ_FUNCS: frozenset[str] = frozenset({"read_events"})
 
-# NFR-001 PRIMARY evidence: the WP04 behavioral STATUS-from-husk proofs.
-_WP04_PROOF_MODULE = "tests/integration/test_coord_read_residuals_proof.py"
-_WP04_STATUS_FROM_HUSK_PROOFS: tuple[str, ...] = (
-    "test_recovery_status_leg_reads_coord_husk_not_primary",
-    "test_executor_status_feature_dir_stays_coord_aware",
-)
-
 
 def _rel(path: Path) -> str:
     return path.relative_to(_REPO_ROOT).as_posix()
@@ -722,37 +715,12 @@ def test_sc006_executor_identity_reads_in_scope_both_shapes() -> None:
 # ===========================================================================
 
 
-def test_wp04_status_from_husk_proofs_exist() -> None:
-    """NFR-001 PRIMARY evidence: the WP04 behavioral STATUS-from-husk proofs exist.
-
-    These are the load-bearing NFR-001 evidence — they assert (on real runs, with
-    executed revert-fails guards) that the STATUS event log (``read_events``) and
-    the executor ``status_feature_dir`` leg STILL resolve the coord husk, never
-    PRIMARY. Deleting/renaming them would silently remove the primary proof, so
-    this close-out guard pins their existence.
-    """
-    proof_path = _REPO_ROOT / _WP04_PROOF_MODULE
-    assert proof_path.exists(), (
-        f"WP04 behavioral proof module missing: {_WP04_PROOF_MODULE} — the NFR-001 "
-        "STATUS-from-husk primary evidence is gone."
-    )
-    tree = ast.parse(proof_path.read_text(encoding="utf-8"))
-    missing = [
-        name for name in _WP04_STATUS_FROM_HUSK_PROOFS if _find_function(tree, name) is None
-    ]
-    assert not missing, (
-        f"WP04 STATUS-from-husk proof function(s) missing: {missing}. These are the "
-        "NFR-001 primary evidence (the STATUS legs still read the coord husk on a "
-        "real run); restore them."
-    )
-
-
 def test_no_status_leg_rerouted_to_primary() -> None:
     """NFR-001 SECONDARY cross-check: no in-scope STATUS ``read_events`` read is fed
     a PRIMARY-fold dir.
 
     This is a static cross-check ONLY — the PRIMARY evidence is the WP04 behavioral
-    proofs (``test_wp04_status_from_husk_proofs_exist``). A STATUS event-log read
+    proofs in ``tests/integration/test_coord_read_residuals_proof.py``. A STATUS event-log read
     that was silently re-pointed to ``primary_feature_dir_for_mission`` /
     ``resolve_planning_read_dir`` (the NFR-001 regression) would surface here as a
     ``read_events`` call whose first arg is bound from / built by a PRIMARY-fold

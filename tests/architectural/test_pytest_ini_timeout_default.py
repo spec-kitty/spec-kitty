@@ -11,8 +11,7 @@ job-level ``timeout-minutes`` with no counter and no named test.
 Nothing else asserted the ini default stayed put: deleting the ``timeout`` line,
 or adding a ``timeout_method`` (which would defeat the deliberate signal/thread
 per-platform fallback), would not fail any other test. This test parses
-``pytest.ini`` with ``configparser`` -- the same approach
-``test_pytest_ini_durations_addopts.py`` uses -- and pins the invariant.
+``pytest.ini`` with ``configparser`` and pins the invariant.
 
 This is a plain invariant, not an allowlist: there is one correct value.
 """

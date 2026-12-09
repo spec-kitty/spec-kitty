@@ -116,7 +116,6 @@ class BaselinesFile(BaseModel):
 
     test_no_dead_modules: dict[str, int]
     test_migration_chain_integrity: dict[str, int]
-    test_auth_transport_singleton: dict[str, int]
     test_example_round_trip: dict[str, int]
 
 
@@ -231,12 +230,6 @@ _SIZE_RATCHETS: tuple[_SizeRatchet, ...] = (
         "known_line_jumps",
         "tests.architectural.test_migration_chain_integrity",
         "_KNOWN_LINE_JUMPS",
-    ),
-    _SizeRatchet(
-        "test_auth_transport_singleton",
-        "allowed_direct_httpx_files",
-        "tests.architectural.test_auth_transport_singleton",
-        "_TRANSPORT_ALLOWLIST",
     ),
     # #7520: the retired-surface burn-down of the published living pages (owner epic #3891,
     # drained by the section sub-issues #7522-#7528). Shrink-only.

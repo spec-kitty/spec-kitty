@@ -270,8 +270,7 @@ def pytest_configure(config: pytest.Config) -> None:
     # regardless of selection. (Historically this also re-exposed the
     # then-open #2782 P0 red under ``pytest tests/regression``; #2782 has
     # since been resolved and its reproduction retired, so nothing in
-    # ``tests/regression`` is red today. ``test_saas_sync_gate_selection_invariance.py``
-    # is the gate that bans a module-level write from reintroducing this.)
+    # ``tests/regression`` is red today.)
     os.environ.setdefault("SPEC_KITTY_ENABLE_SAAS_SYNC", "1")
 
     # WP04: isolate this worker's home BEFORE collection so modules that bind a

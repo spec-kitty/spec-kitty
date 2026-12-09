@@ -45,9 +45,6 @@ inside an ``async def`` (the shared resolver follows ``def`` only); a door
 rebound to another name (``put = append_event_log_lines``) or captured as a
 bound attribute (``fn = persistence.append_event``).
 
-The gate's own scan of ``src/`` stays under NFR-004's 5 s
-(``test_event_log_writes_gate_budget.py``, a ``timing``-only module).
-
 ``canonical-events.jsonl`` is written through ``specify_cli.status.store``
 under the status lock and the ``status/_unsafe.py`` allowlist; its raw writes
 are therefore owned by the store and not ledgered here, but a new raw writer

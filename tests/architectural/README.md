@@ -21,7 +21,7 @@ one-page architecture description:
 | **2. Surface completeness** | Schemas/facades match implementation reality; declared surfaces are exhaustive | `test_artifact_selection_completeness.py`, `test_activation_registry_schema.py`, `test_all_declarations_required.py`, `test_charter_facades_reexport_offering.py` |
 | **3. Closed-vocabulary integrity** | Operator-authored vocabularies are closed and SSOT-pinned; no dead symbols in public APIs | `test_no_dead_symbols.py`, `test_template_governance_payload_contract.py`, `test_trigger_registry_coverage.py` |
 | **4. Lifecycle presence** | Every shipped module has a runtime caller; every release has a migration; no dead modules | `test_no_dead_modules.py`, `test_migration_chain_integrity.py` |
-| **5. Dependency hygiene** | Manifests are exact; cross-cutting boundaries mediated; no retired packages; lock drift prevented | `test_auth_transport_singleton.py`, `test_compat_shims.py`, `test_shared_package_boundary.py`, `test_pyproject_shape.py`, `test_uv_lock_pin_drift.py`, `test_no_runtime_pypi_dep.py`, `test_events_tracker_public_imports.py` |
+| **5. Dependency hygiene** | Manifests are exact; cross-cutting boundaries mediated; no retired packages; lock drift prevented | `test_compat_shims.py`, `test_shared_package_boundary.py`, `test_pyproject_shape.py`, `test_uv_lock_pin_drift.py`, `test_events_tracker_public_imports.py` |
 
 ## Gate Index
 
@@ -56,10 +56,8 @@ Gates are ordered alphabetically within each axis group.
 
 ### Axis 5 — Dependency Hygiene
 
-- **`test_auth_transport_singleton.py`** — Confirms `auth.transport.AuthTransport` is used only from files in `_ALLOWED_DIRECT_HTTPX_FILES`. Guards the HTTP mediation boundary. **Note:** as of Slice F (2026-05-18), this module has zero live callers; see ADR 2026-05-18-2 and `docs/adr/3.x/2026-05-18-2-delete-specify-cli-auth-transport.md`.
 - **`test_compat_shims.py`** — Confirms every compat shim under `src/specify_cli/` is registered, follows the naming convention, and has a target removal version declared.
 - **`test_events_tracker_public_imports.py`** — Confirms `spec-kitty-events` and `spec-kitty-tracker` are consumed only via their public `spec_kitty_events.*` / `spec_kitty_tracker.*` import surfaces. No private-module access.
-- **`test_no_runtime_pypi_dep.py`** — Confirms the CLI does not depend on `spec-kitty-runtime` at runtime. The standalone runtime package is retired.
 - **`test_pyproject_shape.py`** — Confirms shared-package dependencies and `uv.lock` use exact public git-SHA references and reject path/editable/branch overrides.
 - **`test_shared_package_boundary.py`** — Confirms `spec_kitty_events` and `spec_kitty_tracker` are not vendored into `src/specify_cli/`. Boundary enforcement for external contract packages.
 - **`test_unregistered_shim_scanner.py`** — Scans for shim-shaped files not registered in the shim registry. Catches unregistered shims that bypass the compat audit.
