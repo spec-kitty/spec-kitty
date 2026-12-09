@@ -3,7 +3,7 @@ title: Run a Multi-Session Orchestration
 description: Run a dispatcher session that spawns triager, runner, reviewer and lander sessions, relays rulings, keeps a ledger and applies the standing rules.
 doc_status: active
 kind: How-To
-updated: '2026-11-20T00:00:00Z'
+updated: '2026-12-09T00:00:00Z'
 audience:
 - profile: internal/maintainer
   guidance_text: Written for the Maintainer reader.
@@ -79,14 +79,14 @@ Paste these rules into every brief.
    The operator merges and pushes tags. Never arm auto-merge, with one
    exception: a lander whose brief says "landing pass" may arm `--rebase --auto`
    after a successful landing pass, once the ready rule (rule 10) is met.
-2. **Signed commits, attribution per repository.** No model names in commit
+2. **Attribution per repository.** No model names in commit
    subjects or bodies, PR titles or bodies, or artifacts.
    - `spec-kitty-charter`: no `Co-Authored-By` trailer.
    - Core and the other repositories: keep the harness's attribution trailer
      if it adds one. It is the only place a model name may appear.
-   - Unsigned commits (from the CLI, or from cloud sessions without signing)
-     are re-signed before pushing at landing.
-   - Open item: how signing is configured is not yet documented.
+   - Commit signing is optional. Do not re-sign commits or rewrite history
+     only to add signatures. Signing guidance for agent commits lives in
+     `DIRECTIVE_029` (`spec-kitty-open-packs`).
 3. **Identity** is `claude::<profile>`, never a model name.
 4. **Separate-session review only.** A review is done by a separate session. An
    implementer's own subagent never counts. The review states its actual
@@ -156,7 +156,7 @@ PHASES: <for example:
   -> full Mission: specify -> brownfield squad -> plan -> tasks
      -> brownfield squad -> implement/review with a separate reviewer
      -> pre-accept squad -> accept -> consolidate onto the topic branch
-     -> re-sign -> draft PR -> closeout>
+     -> draft PR -> closeout>
 SCOPE LIMITS: <what is out of scope>
 READY TIER: <S|R>
 RULES: <the standing rules>
