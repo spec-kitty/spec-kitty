@@ -47,8 +47,7 @@ live check below is shaped the way it is:
 * WP06 then retired the job itself (#4334): it re-measured what the
   ``ci-modules`` shards had already measured for the same commit, and the per-PR
   Sonar report moved to ``ci-aggregate.yml``'s ``sonar-pr`` job, which executes
-  no tests. Its allowlist entry was retired as moot with its subject, recorded
-  in ``tests/release/pinning_rule_inventory.json``.
+  no tests. Its allowlist entry was retired as moot with its subject.
 
 So the empty set is the *same assertion text* that was once worthless, and it
 is therefore paired with a fault-injection probe that re-injects a
@@ -114,7 +113,7 @@ NON_BLOCKING_ALLOWLIST: dict[str, str] = {
     # would have made it a declaration about a job that is not there -- exactly
     # what its own history warned against (before WP03 it was "a declaration
     # standing in for a subtraction"; WP03 made it real; WP06 removed its
-    # subject). Reason recorded in tests/release/pinning_rule_inventory.json.
+    # subject).
 }
 
 

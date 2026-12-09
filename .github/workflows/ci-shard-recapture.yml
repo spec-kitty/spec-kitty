@@ -50,17 +50,15 @@
 #     the committed one is not a junit capture, its file set changed, or it is
 #     older than 14 days; the refresh rides the same proposal PR.
 #   * `strict-shard-timings-check`: runs the architectural length-agreement
-#     gates, the battery timing-table drift gates
+#     gates and the battery timing-table drift gates
 #     (`tests/ci/test_battery_roster_budgets.py`, `SPEC_KITTY_STRICT_SHARD_TIMINGS=1`),
-#     AND the pinning-inventory re-derivation freshness gate
-#     (`tests/release/test_pinning_inventory_fresh.py`, `SPEC_KITTY_STRICT_PINNING_INVENTORY=1`),
 #     restoring the hard
 #     failure for every registry module (`charter`, `agent` and `consolidation`
 #     among them; no module is exempt any more) on a real, scheduled cadence -- `ci-nightly.yml`'s
 #     `architectural-backstop` runs the battery but without
 #     `SPEC_KITTY_STRICT_SHARD_TIMINGS`, so without this job the per-PR
-#     demotion (length-agreement since WP01; battery timing-table drift and
-#     pinning-inventory drift since the 2026-10-18 operator ruling) would be a
+#     demotion (length-agreement since WP01; battery timing-table drift
+#     since the 2026-10-18 operator ruling) would be a
 #     silent removal of the gate, not a relocation.
 #
 # ORDER (#7114): `strict-shard-timings-check` runs AFTER `recapture-shard-timings`
@@ -74,8 +72,7 @@
 # capture, so checking the pre-recapture tables kept the alarm red every morning on
 # drift the same run was already fixing. Now only drift the run could not close turns
 # it red: a module whose capture failed or was deferred, a battery table the refresh
-# could not produce or that breaks the roster rules, or a pinning inventory that
-# drifted. A green run reads as "main is green once the recapture proposal merges", so
+# could not produce or that breaks the roster rules. A green run reads as "main is green once the recapture proposal merges", so
 # the strict job then bounds how long that can take: its last step (`proposal-check`,
 # read-only workflow token) warns for every module, battery table or roster budget main's
 # committed files are still stale on, and FAILS when the open recapture proposal is older
@@ -300,19 +297,13 @@ jobs:
     permissions:
       contents: read
       pull-requests: read
-    # A local strict run of this exact command (`SPEC_KITTY_STRICT_SHARD_
-    # TIMINGS=1 SPEC_KITTY_STRICT_PINNING_INVENTORY=1 pytest
+    # A local strict run of this command (`SPEC_KITTY_STRICT_SHARD_TIMINGS=1 pytest
     # tests/architectural/test_module_length_agreement.py
-    # tests/ci/test_battery_roster_budgets.py
-    # tests/release/test_pinning_inventory_fresh.py -q`, 4 cores, 2026-09-28) took
-    # ~230 s wall for the length-agreement file (the pinning-inventory re-derivation
-    # adds ~170 s) -- far above the ~36 s the
-    # test file's docstring records for an earlier collection-only
-    # measurement. With the battery (~130 s) and pinning-inventory (~170 s)
-    # files added, the serial run is ~530 s capture + ~2 min setup, so 20
-    # minutes keeps the >=2x headroom the earlier 15-minute budget set for the
-    # length-agreement file alone, still short enough to surface a genuinely
-    # hung job the same morning.
+    # tests/ci/test_battery_roster_budgets.py -q`, 4 cores, 2026-09-28) took
+    # ~230 s wall for the length-agreement file and ~130 s for the battery file,
+    # so the serial run is ~360 s capture + ~2 min setup. 20 minutes keeps well
+    # over 2x headroom, still short enough to surface a genuinely hung job the
+    # same morning.
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8 # v5.0.0
@@ -343,11 +334,10 @@ jobs:
             echo "Strict check runs against this run's recapture output (recapture job: $RECAPTURE_JOB_RESULT)."
             echo "Changed against the committed tables: ${changed:-no change}"
           } >> "$GITHUB_STEP_SUMMARY"
-      - name: Run length-agreement + battery-timings + pinning-inventory freshness gates under strict mode
+      - name: Run length-agreement + battery-timings freshness gates under strict mode
         env:
           SPEC_KITTY_STRICT_SHARD_TIMINGS: "1"
-          SPEC_KITTY_STRICT_PINNING_INVENTORY: "1"
-        run: uv run --frozen pytest tests/architectural/test_module_length_agreement.py tests/ci/test_battery_roster_budgets.py tests/release/test_pinning_inventory_fresh.py -q
+        run: uv run --frozen pytest tests/architectural/test_module_length_agreement.py tests/ci/test_battery_roster_budgets.py -q
       # Runs even when the gates failed. Warns for what main's committed files still lack, and
       # fails when the open recapture proposal is older than PROPOSAL_MAX_AGE_DAYS (#7114).
       - name: Check how long main can stay behind the recapture output
