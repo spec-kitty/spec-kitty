@@ -132,7 +132,7 @@ def _remove_the_dead_runs_lock(mission: CoordMission) -> None:
 
 
 def _precondition(ok: bool, message: str) -> None:
-    """A broken fixture is a real failure (``pytest.fail``), never the strict ``xfail``'s expected ``AssertionError``."""
+    """A broken fixture is a real failure (``pytest.fail``), never a quiet pass or skip of the #8030 guarantee."""
     if not ok:
         pytest.fail(f"fixture precondition: {message}")
 
