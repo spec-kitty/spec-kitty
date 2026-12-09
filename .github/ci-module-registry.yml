@@ -1414,7 +1414,6 @@ special_tiers:
       - {path: tests/architectural/test_battery_partition_proof.py, budget_seconds: 34, reason: "static three-way partition proof (FR-004); no collection, must gate every battery change"}
       - {path: tests/architectural/test_no_invalid_windows_filenames.py, budget_seconds: 10, reason: "#6994: its scan scope is every tracked path name, so it must run on every PR; measured 0.06 s"}
       - {path: tests/architectural/test_transition_guard_shrink_only.py, budget_seconds: 22, reason: "#6994: git-greps every tracked file, so it must run on every PR; measured 6.2 s"}
-      - {path: tests/architectural/test_ruff_format_enforcement.py, budget_seconds: 10, reason: "#6994: runs ruff format --check over the whole tree and checks the exclude list names live files, so it must run on every PR; measured 1.4 s"}
     shards:
       job: architectural-heavy
       shard_count: 2
@@ -1453,7 +1452,6 @@ special_tiers:
       - {gate: tests/architectural/test_adr_hygiene_convergence_retirement.py, globs: ['docs/adr/**']}
       - {gate: tests/architectural/test_archive_root_byte_identical.py, globs: ['docs/archive/program-evidence/**', 'kitty-specs/**']}
       - {gate: tests/architectural/test_bare_prose_corpus_ratchet.py, globs: ['kitty-specs/**', 'tests/fixtures/bare_prose_corpus_baseline.json']}
-      - {gate: tests/architectural/test_basetemp_retention_doc_parity.py, globs: ['docs/development/testing/testing-parallel.md', 'tests/_support/run_basetemp.py']}
       - {gate: tests/architectural/test_battery_scan_scope_routing.py, globs: ['scripts/**', 'tests/**']}
       - {gate: tests/architectural/test_builtin_pack_provenance_ratchet.py, globs: ['packs/built-in/**']}
       - {gate: tests/architectural/test_charter_offering_public_surface.py, globs: ['kitty-specs/**']}
@@ -1479,7 +1477,6 @@ special_tiers:
       - {gate: tests/architectural/test_fast_tier_marker_completeness.py, globs: ['tests/**']}
       - {gate: tests/architectural/test_first_party_hosts_are_owned.py, globs: ['scripts/**', 'packs/built-in/**']}
       - {gate: tests/architectural/test_gate_os_tier.py, globs: ['.python-version']}
-      - {gate: tests/architectural/test_gate_remedy_presence.py, globs: ['tests/docs/**']}
       - {gate: tests/architectural/test_gate_selection_authority.py, globs: ['packs/built-in/**']}
       - {gate: tests/architectural/test_glossary_authority_parity.py, globs: ['.kittify/glossaries/**', 'packs/built-in/glossary_packs/**', 'docs/context/**']}
       - {gate: tests/architectural/test_glossary_pack_parity.py, globs: ['.kittify/glossaries/**', 'packs/built-in/glossary_packs/**']}
@@ -1511,7 +1508,6 @@ special_tiers:
       - {gate: tests/architectural/test_module_shard_registry.py, globs: ['tests/**']}
       - {gate: tests/architectural/test_no_absolute_event_timestamp_mixture.py, globs: ['tests/**']}
       - {gate: tests/architectural/test_no_absolute_pack_paths.py, globs: ['.kittify/charter/charter.yaml', '.kittify/agent_profiles_manifest.json']}
-      - {gate: tests/architectural/test_no_activation_strict_env.py, globs: ['tests/**']}
       - {gate: tests/architectural/test_no_assert_swallowed_by_own_handler.py, globs: ['tests/**']}
       - {gate: tests/architectural/test_no_authored_applies_edge.py, globs: ['packs/built-in/**']}
       - {gate: tests/architectural/test_no_config_key_spelled_as_module_path.py, globs: ['docs/**', 'packs/**', 'tests/_support/**']}
@@ -1543,7 +1539,6 @@ special_tiers:
       - {gate: tests/architectural/test_retired_charter_vocabulary.py, globs: ['docs/**', 'AGENTS.md', 'CLAUDE.md', 'packs/**']}
       - {gate: tests/architectural/test_retirement_scrub.py, globs: ['tests/release/ci_retirement_scrub.json', 'docs/api/**', 'ruff.toml']}
       - {gate: tests/architectural/test_review_claim_no_frontmatter.py, globs: ['tests/**']}
-      - {gate: tests/architectural/test_ruff_format_enforcement.py, globs: ['**']}
       - {gate: tests/architectural/test_ruff_pytest_style_baseline.py, globs: ['ruff.toml', 'tests/**']}
       - {gate: tests/architectural/test_runtime_charter_doctrine_boundary.py, globs: ['kitty-specs/**']}
       - {gate: tests/architectural/test_runtime_emitter_seam.py, globs: ['tests/**']}
@@ -1565,4 +1560,3 @@ special_tiers:
       - {gate: tests/architectural/test_universe_store.py, globs: ['.gitignore']}
       - {gate: tests/architectural/test_unregistered_shim_scanner.py, globs: ['docs/migrations/**']}
       - {gate: tests/architectural/test_upgrade_recovery_preservation.py, globs: ['kitty-specs/**', 'kitty-ops/**', '.kittify/missions/**', 'docs/archive/program-evidence/**']}
-      - {gate: tests/architectural/test_workspace_resolution_doc.py, globs: ['AGENTS.md']}

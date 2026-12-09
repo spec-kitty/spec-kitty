@@ -5,7 +5,7 @@ C-EXP-4 (org_pack_config delegation, byte-preserved fail-loud) is covered in
 tests/charter_offering/test_org_pack_delegation.py. C-EXP-3 (get_packs_root_default)
 is covered in tests/kernel/test_packs_root_default.py. C-EXP-5 (no upward
 import) is covered in
-tests/architectural/test_kernel_env_expand_no_upward_import.py.
+tests/architectural/test_kernel_no_charter_offering_import.py.
 """
 
 from __future__ import annotations

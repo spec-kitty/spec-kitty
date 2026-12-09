@@ -170,19 +170,6 @@ test_migration_chain_integrity:
   # rewrite (2.2->3.0).
   known_line_jumps: 4
 
-# tests/architectural/test_auth_transport_singleton.py
-# NO CHANGE this mission per Slice F C-005 (auth-transport boundary
-# is owned by mission shared-package-boundary-cutover-01KQ22DS and
-# is descoped from this mission).
-test_auth_transport_singleton:
-  # justification: 3 modules permitted to instantiate httpx clients
-  # directly (auth/transport.py, auth/http/transport.py, and the
-  # temporary tracker/saas_client.py entry whose mock surface blocks
-  # migration to the centralized client). See the test file for the
-  # next-sweep TODO. C-005 binds this value for the duration of
-  # Slice F; do not edit downward in this mission.
-  allowed_direct_httpx_files: 3
-
 # tests/contract/test_example_round_trip.py
 # Populated by WP03 after the legacy-contract-allowlist discovery
 # sweep. WP01 pins this at 0 so the meta-test can run; WP03 edits

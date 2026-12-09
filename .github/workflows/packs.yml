@@ -39,8 +39,7 @@
 # Plus the retired-dir `__pycache__` sweep (T076): a retired test directory
 # lingering only as `__pycache__` orphans (bytecode with no live `.py`) must
 # not be picked back up by pytest collection. Swept before the corpus suite
-# runs. tests/architectural/test_pycache_sweep.py (T072) pins this step's
-# behaviour directly against the on-disk YAML.
+# runs.
 #
 # Skip-if-green (FR-011, D-30): an EVENT-LEVEL selection-step suppression, like the fork guard --
 # NOT a third CI path routing authority. On a `ready_for_review` event whose tested key already

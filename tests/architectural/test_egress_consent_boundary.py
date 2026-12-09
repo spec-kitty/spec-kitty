@@ -25,7 +25,7 @@ ungated), so ``DeliveryReceiver.deliver`` is itself treated as a sink. That make
 the two callers distinguishable even though the ``requests.post`` they share is
 one line in one file.
 
-Shape (modelled on ``tests/architectural/test_auth_transport_singleton.py``)
+Shape
 ---------------------------------------------------------------------------
 1. AST-scan every ``.py`` under ``src/`` for the sink vocabulary below.
 2. Permit a sink only in a file carrying an explicit :data:`_EGRESS_ALLOWLIST`

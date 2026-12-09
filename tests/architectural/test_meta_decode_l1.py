@@ -23,8 +23,7 @@ from specify_cli.mission_metadata import load_meta
 # ``architectural`` is the CI-gate-selected marker (no gate selects bare
 # ``unit`` -- see tests/architectural/_gate_coverage.py); ``unit`` is retained as
 # the authoring taxonomy. Without the ``architectural`` marker this file is an
-# orphan the gate-coverage meta-tests red (WP05 closeout fix of a WP01 miss,
-# matching the sibling test_saas_sync_gate_selection_invariance.py pattern).
+# orphan the gate-coverage meta-tests red (WP05 closeout fix of a WP01 miss).
 pytestmark = [pytest.mark.architectural, pytest.mark.unit]
 
 # Malformed inputs as (str, bytes) pairs so every case runs against both types.

@@ -22,8 +22,8 @@ that:
    loader's own ordering guarantee.
 
 Both checks walk actual import statements via ``ast``, not string/vocabulary
-matching (contrast ``test_kernel_env_expand_no_upward_import.py``, which
-scans for *forbidden* vocabulary in a small trusted module) -- the seam here
+matching (contrast ``test_kernel_no_charter_offering_import.py``, which
+scans for *forbidden* vocabulary) -- the seam here
 protects an *allow-list*, appropriate for a module with a live NFR-001
 performance budget.
 """

@@ -392,14 +392,13 @@ Never weaken the gate to get past it.
 
 `[tool.ruff.format].exclude` in `pyproject.toml` is a large, shrink-only
 formatter-debt allowlist (that is why a whole-repo `ruff format --check .` passes
-on `main` — excluded files are skipped). Two distinct architectural tests guard
-it, and checking only one misses failures:
+on `main` — excluded files are skipped). Two checks guard it:
 
-- `tests/architectural/test_ruff_format_enforcement.py` — asserts
-  `ruff format --check .` exits 0 and every exclude entry names a live file.
+- the always-on `ruff (lint + format)` job of `ci-router.yml` runs
+  `ruff format --check .` over the whole repo.
 - `tests/architectural/test_ruff_format_exclude_ratchet.py` — asserts every
-  exclude entry **still genuinely reformats**, and that the entry count stays
-  under a shrink-only ceiling.
+  exclude entry names a live file and **still genuinely reformats**, and that
+  the entry count stays under a shrink-only ceiling.
 
 Two changes trip the ratchet, and both are caught only at the integration/merge
 gate, not by a per-WP subset run:
