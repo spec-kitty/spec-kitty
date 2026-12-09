@@ -45,7 +45,7 @@ answers:
   risk_boundaries: >
     Do not relax quality, security, or architecture standards without
     explicit maintainer approval. Never push directly to origin/main.
-    Agents must not skip hooks or bypass signing.
+    Agents must not skip hooks.
   amendment_process: >
     Any maintainer can propose amendments via pull request. Major
     architectural changes require an ADR + PR with review. Charter
