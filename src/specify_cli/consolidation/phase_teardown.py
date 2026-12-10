@@ -851,7 +851,7 @@ def _release_sequence(run: _MergeRunState, *, branch: str, target: str, base: st
         f'(resolve a conflict by hand, keeping {target!r}\'s own fields) then `git commit -qm "Land the late coordination change by hand"`. '
         "Skip this step to drop the change (then see the end of step 4). "
         f"(2) In the checkout that holds {branch!r} (`git worktree list` shows it; when none does, as after an "
-        f"`--abort`, run `git worktree add {_coordination_checkout(run)} {branch}` in the repository root checkout), run `{revert}`. "
+        f"abort, run `git worktree add {_coordination_checkout(run)} {branch}` in the repository root checkout), run `{revert}`. "
         f"If `git log --oneline {tip[:_SHORT]}..{branch}` lists commits made after this refusal, land each on {target!r} "
         "the same way (`git show <sha> | git apply --3way`, then commit) or drop it, and revert it there too: "
         "step 4 refuses content no approved work package authored. "
