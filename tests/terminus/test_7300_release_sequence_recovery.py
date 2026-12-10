@@ -102,9 +102,11 @@ def test_printed_release_sequence_recovers_a_late_coordination_commit(tmp_path: 
 
     steps = _steps(text)
     assert sorted(steps) == [1, 2, 3, 4], steps
-    assert steps[2][:3] == ["git worktree list", f"spec-kitty doctor coordination --mission {mission.slug} --fix", f"git revert --no-edit {injected[:12]}"], steps[
-        2
-    ]
+    assert steps[2][:3] == [
+        "git worktree list",
+        f"git worktree add {mission.repo / '.worktrees' / f'{mission.slug}-coord'} {mission.coord_branch}",
+        f"git revert --no-edit {injected[:12]}",
+    ], steps[2]
     if keep:
         for command in steps[1]:
             _exec(mission, command, _holder(mission.repo, mission.target_branch))
