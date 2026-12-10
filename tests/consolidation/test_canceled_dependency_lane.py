@@ -563,7 +563,7 @@ def test_restore_remedy_names_only_exact_tip_sources(dep: Dep) -> None:
     _git(dep.repo, "branch", "-D", _branch("lane-a"))
     refusal = _unreadable_canceled_dependency_refusal_text(_unreadable(dep, _started_then_canceled("WP01")))
 
-    assert f"`refs/spec-kitty/lane-tip/{_branch('lane-a')}`" in refusal
+    assert f"`git branch {_branch('lane-a')} refs/spec-kitty/lane-tip/{_branch('lane-a')}`" in refusal
     assert "`recreate: git branch ...`" in refusal
     assert "Do not recreate the branch at a guessed commit" in refusal
     # Routes that cannot name the exact tip (#8011 review): never offered.
