@@ -679,7 +679,7 @@ def test_allocate_lane_worktree_refuses_planning_lane(tmp_path: Path) -> None:
                 predicted_surfaces=(),
                 depends_on_lanes=(),
                 parallel_group=0,
-            )
+            ),
         ],
         computed_at="2026-01-01T00:00:00Z",
         computed_from="test",
@@ -698,8 +698,8 @@ def test_allocate_lane_worktree_refuses_planning_lane(tmp_path: Path) -> None:
 # ---------------------------------------------------------------------------
 
 
-def _build_lanes_fixture_for_tip_clear(repo: Path, mission_slug: str, wp_ids: tuple[str, ...]) -> None:
-    """A minimal, no-coord ``lanes``-topology fixture: one lane sharing *wp_ids*."""
+def _build_lanes_fixture_for_tip_clear(repo: Path, mission_slug: str, wp_ids: tuple[str, ...], *, dependent_wp: str | None = None) -> None:
+    """A minimal, no-coord ``lanes``-topology fixture: one lane sharing *wp_ids*, plus ``lane-b`` (*dependent_wp*) depending on it."""
     from specify_cli.lanes.models import ExecutionLane, LanesManifest
     from specify_cli.lanes.persistence import write_lanes_json
 
@@ -724,7 +724,21 @@ def _build_lanes_fixture_for_tip_clear(repo: Path, mission_slug: str, wp_ids: tu
                 predicted_surfaces=("core",),
                 depends_on_lanes=(),
                 parallel_group=0,
-            )
+            ),
+            *(
+                [
+                    ExecutionLane(
+                        lane_id="lane-b",
+                        wp_ids=(dependent_wp,),
+                        write_scope=("lib/**",),
+                        predicted_surfaces=("core",),
+                        depends_on_lanes=("lane-a",),
+                        parallel_group=1,
+                    )
+                ]
+                if dependent_wp
+                else []
+            ),
         ],
         computed_at="2026-01-01T00:00:00Z",
         computed_from="test",
@@ -741,6 +755,7 @@ def _seed_wp_lane(repo: Path, mission_slug: str, wp_id: str, to_lane: str) -> No
     feature_dir = repo / "kitty-specs" / mission_slug
     chain = {
         "in_progress": [("genesis", "planned"), ("planned", "claimed"), ("claimed", "in_progress")],
+        "canceled": [("genesis", "planned"), ("planned", "claimed"), ("claimed", "canceled")],
         "done": [
             ("genesis", "planned"),
             ("planned", "claimed"),
@@ -802,6 +817,26 @@ def test_on_wp_terminal_preserves_lane_tip_when_a_sibling_wp_is_still_in_flight(
     on_wp_terminal(repo, mission_slug, "WP01")
 
     assert read_tip(repo, branch) == sha
+
+
+@pytest.mark.parametrize(("dependent_lane", "kept"), [("in_progress", True), ("canceled", False)], ids=["live-dependent", "no-live-dependent"])
+def test_on_wp_terminal_keeps_a_canceled_lanes_tip_while_a_live_lane_depends_on_it(tmp_path: Path, dependent_lane: str, kept: bool) -> None:
+    """#8011: the tip is the one exact restore source consolidate names for a lost canceled dependency lane."""
+    from specify_cli.lanes.lane_tip import read_tip, record_tip
+
+    mission_slug = "tip-keep-dep-01KZZTES"
+    repo = tmp_path / "repo"
+    _build_lanes_fixture_for_tip_clear(repo, mission_slug, ("WP01",), dependent_wp="WP02")
+    branch = f"kitty/mission-{mission_slug}-lane-a"
+    _git(repo, "checkout", "-q", "-b", branch)
+    sha = _git(repo, "rev-parse", "HEAD")
+    record_tip(repo, branch, sha=sha)
+    _seed_wp_lane(repo, mission_slug, "WP02", dependent_lane)
+    _seed_wp_lane(repo, mission_slug, "WP01", "canceled")
+
+    on_wp_terminal(repo, mission_slug, "WP01")
+
+    assert read_tip(repo, branch) == (sha if kept else None)
 
 
 # --- (f) bookkeeping under the mission dir is never qualifying work (A2) ---
