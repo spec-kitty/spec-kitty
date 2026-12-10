@@ -81,8 +81,11 @@ def prepare_case(sandbox: Path, checkout: Path, *, global_state: str = "G5") -> 
         # Startup writes slash commands only for the agents the project configures
         # (#6470), a scoped build that never writes the all-agent
         # ``agent-commands.lock``; the commands family's genuine marker is the
-        # freshness stamp that scoped build does write.
-        for name in ("version.lock", "agent-skills.lock", "agent-commands-freshness.lock"):
+        # freshness stamp that scoped build does write. Global skills are likewise
+        # only ever written for selected agents since DL6 (init/upgrade/sync), a
+        # scoped build that writes no ``agent-skills.lock`` stamp at all, so the
+        # skills family has no version marker to stale.
+        for name in ("version.lock", "agent-commands-freshness.lock"):
             markers = sorted(home.rglob(name))
             assert markers, f"No genuine global marker: {name}"
             for marker in markers:
