@@ -144,27 +144,31 @@ def test_startup_refreshes_only_installed_configured_agents(home: Path, sources:
 
 
 def test_users_of_the_automatic_install_see_a_one_time_notice(
-    home: Path, sources: None, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+    home: Path, sources: None, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    """The stamp only the old every-agent install wrote marks a user who relied on it."""
+    """The notice reaches the user on stderr, and --json (silenced) must not consume it."""
     legacy_stamp = home / ".kittify" / "cache" / "agent-skills.lock"
     legacy_stamp.parent.mkdir(parents=True)
     legacy_stamp.write_text("4.0.0rc8", encoding="utf-8")
     outside = tmp_path / "outside"
     outside.mkdir()
     monkeypatch.chdir(outside)
-    caplog.set_level(logging.WARNING)
 
     _run(["agent", "tasks", "status", "--json"], monkeypatch)
-    first = [r.getMessage() for r in caplog.records if _NOTICE in r.getMessage()]
-    caplog.clear()
+    json_run = capsys.readouterr()
+    assert _NOTICE not in json_run.err
+    assert legacy_stamp.is_file(), "a --json run cannot show the notice, so it must keep the stamp"
+
     monkeypatch.setattr(specify_cli, "_APP", None)
-    _run(["agent", "tasks", "status", "--json"], monkeypatch)
-    second = [r.getMessage() for r in caplog.records if _NOTICE in r.getMessage()]
+    _run(["agent", "tasks", "status"], monkeypatch)
+    first = capsys.readouterr().err
+    assert first.count(_NOTICE) == 1
+    assert "spec-kitty agent config sync --create-missing" in first
+    assert not legacy_stamp.exists()
 
-    assert len(first) == 1
-    assert "spec-kitty agent config sync --create-missing" in first[0]
-    assert second == []
+    monkeypatch.setattr(specify_cli, "_APP", None)
+    _run(["agent", "tasks", "status"], monkeypatch)
+    assert _NOTICE not in capsys.readouterr().err
 
 
 def test_fresh_home_sees_no_notice(home: Path, sources: None, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture) -> None:
