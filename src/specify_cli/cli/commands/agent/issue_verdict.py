@@ -47,6 +47,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Annotated, Any
 
 import typer
+from kernel.git import GitCommandError, status_entries
 
 from mission_runtime import MissionArtifactKind, coord_read_dir_for
 from specify_cli.cli.commands._owned_checkout import (
@@ -102,6 +103,14 @@ def _git_text(cwd: Path, *args: str) -> str | None:
     return proc.stdout.strip() if proc.returncode == 0 else None
 
 
+def _uncommitted(path: Path) -> bool:
+    """Whether git reports *path* changed (or untracked) in its checkout, asked through ``kernel.git``; ``False`` when git fails."""
+    try:
+        return bool(status_entries(path.parent, pathspecs=(path.name,)))
+    except GitCommandError:
+        return False
+
+
 def _restore_uncommitted(path: Path, prior: bytes | None) -> bool:
     """#7971: put *path* back to *prior* when a write left it changed and uncommitted; True when it did.
 
@@ -113,7 +122,7 @@ def _restore_uncommitted(path: Path, prior: bytes | None) -> bool:
         return False
     if path.exists() and prior is not None and path.read_bytes() == prior:
         return False
-    if not _git_text(path.parent, "status", "--porcelain", "--", path.name):
+    if not _uncommitted(path):
         return False
     if prior is None:
         path.unlink()
@@ -535,7 +544,7 @@ def _working_copy_note(matrix_dir: Path, *, restored: bool) -> str:
     path = matrix_dir / ISSUE_MATRIX_JSON_FILENAME
     if restored:
         return f"{path} was put back to its previous content: nothing was changed."
-    if _git_text(matrix_dir, "status", "--porcelain", "--", ISSUE_MATRIX_JSON_FILENAME):
+    if _uncommitted(path):
         return f"{path} is modified and not committed."
     return f"{path} is unchanged."
 
@@ -556,6 +565,27 @@ def _not_committed_recovery(root: Path, destination: str | None) -> str:
     return "Fix the cause named above, then run the same issue-verdict command again."
 
 
+def _resume_pending(root: Path, feature_dir: Path) -> bool:
+    """Whether this Mission still has a consolidation record, so ``consolidate --resume`` lands the branch's late commits.
+
+    A teardown refusal (#6791) keeps the coordination branch and the record: the resume then projects
+    a verdict committed there onto the target, so such a write is not stranded. An unreadable record
+    still names an unfinished consolidation, so it counts as pending.
+    """
+    from specify_cli.consolidation.state import ConsolidationStateReadError, load_state
+
+    try:
+        mission_id = json.loads((feature_dir / "meta.json").read_text(encoding="utf-8")).get("mission_id")
+    except (OSError, ValueError, AttributeError):
+        return False
+    if not isinstance(mission_id, str) or not mission_id:
+        return False
+    try:
+        return load_state(root, mission_id) is not None
+    except ConsolidationStateReadError:
+        return True
+
+
 def _stranded_on_retained_branch(root: Path, mission_slug: str, feature_dir: Path, matrix_dir: Path, result: WriteSeamResult) -> dict[str, str] | None:
     """#7990: a commit on a branch that a landed Mission never brings to its target again, with how to land it.
 
@@ -570,7 +600,7 @@ def _stranded_on_retained_branch(root: Path, mission_slug: str, feature_dir: Pat
 
     if result.status != "committed" or not result.commit_hash or not result.destination_surface:
         return None
-    if not mission_has_landed(feature_dir):
+    if not mission_has_landed(feature_dir) or _resume_pending(root, feature_dir):
         return None
     target = get_feature_target_branch(root, mission_slug)
     if not target or result.destination_surface == target:
