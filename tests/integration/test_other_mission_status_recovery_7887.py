@@ -59,6 +59,12 @@ _OTHER_BYTES = '{"event_id": "01OTHERMISSIONEVENT"}\n'
 _CODE = "OTHER_MISSION_STATUS_CHANGED"
 
 
+@pytest.fixture(autouse=True)
+def _wide_terminal(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Read the refusal at a wide terminal: Rich wraps at the width, which could split a token inside a command."""
+    monkeypatch.setenv("COLUMNS", "2000")
+
+
 def _setup(tmp_path: Path) -> _Mission:
     """A coord Mission with one work package (WP01 owns ``src/m1/**``); another Mission's event log is on ``main``."""
     env = _env(tmp_path)
