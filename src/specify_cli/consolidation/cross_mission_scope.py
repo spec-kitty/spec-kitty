@@ -233,7 +233,7 @@ def refusal_text(changes: Sequence[UnauthorizedChange], mission_slug: str, *, re
         (
             "Then re-run:",
             rerun or f"spec-kitty consolidate --mission {mission_slug}",
-            "Either route needs the new review: a declaration added or a change undone after the approval is not reviewed until then",
+            "Either route needs the new approval: a declaration added or a change undone after the approval is not reviewed until then",
         )
     )
     return "\n".join(lines)
@@ -265,9 +265,12 @@ def _recovery(carrier: Carrier, entries: Sequence[UnauthorizedChange], mission_s
             f"then have the work package that made it ({_wp_list(carrier.wp_ids)}) reviewed again.",
         ]
     paths = " ".join(f"'{entry.path}'" for entry in entries)
+    who = carrier.wp_ids[0] if carrier.lane_id and len(carrier.wp_ids) == 1 else "the work package that makes it"
     lines.append(
-        f"(b) If the change is intended, declare {paths} in the owned_files of the work package that makes it, "
-        "then have that work package reviewed again so its review range shows the change."
+        f"(b) If the change is intended, keep it but run the same review route as (a) without the undo: send {who} back with "
+        f"the move-task --to planned line, declare {paths} in its owned_files while it is open, hand it back and have it "
+        "approved again by an independent reviewer, so the review range shows the change. Declaring the path without a new "
+        "approval is not a review, although this check does not yet detect it (#8056)."
     )
     return lines
 
