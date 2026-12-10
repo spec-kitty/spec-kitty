@@ -135,7 +135,7 @@ def test_single_module_src_diff_local_parity_matches_ci(router: Router) -> None:
 
     assert local_selection == ci_selection
     assert "architectural-heavy" in local_selection.selected_code_shards
-    assert local_selection.matched_groups == frozenset({"consolidation"})
+    assert local_selection.matched_groups & router.src_backed_groups == frozenset({"consolidation"})
     assert {"terminology", "layer-rules"} <= local_selection.selected_jobs
 
 

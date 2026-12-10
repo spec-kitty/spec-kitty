@@ -117,9 +117,12 @@ def test_corpus_only_diff_selects_zero_code_shards(router: Router) -> None:
 
 
 def test_src_group_diff_selects_its_group_and_heavy_arch(router: Router) -> None:
-    """A change confined to one src group matches that group and selects the heavy battery."""
+    """A change confined to one src group matches that one src-backed group and selects the heavy battery.
+
+    Narrow non-src lanes over the same path (the consolidate git-spawn budget, #8003) may match too.
+    """
     selection = select_gates(["src/specify_cli/consolidation/executor.py"], router=router)
-    assert selection.matched_groups == frozenset({"consolidation"})
+    assert selection.matched_groups & router.src_backed_groups == frozenset({"consolidation"})
     assert "architectural-heavy" in selection.selected_code_shards
 
 

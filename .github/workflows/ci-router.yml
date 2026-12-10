@@ -131,6 +131,9 @@ jobs:
       # #7870 (operator ruling 2026-11-25): NON-src like path_literal_audit -- `**/`-spelled triggers of
       # the orchestrator-api contract-shape lane; out of the unmatched union and the heavy battery's `if:`.
       orchestrator_api_contract: ${{ (inputs.mode == 'full' || steps.unmatched.outputs.unmatched == 'true') && 'true' || steps.filter.outputs.orchestrator_api_contract }}
+      # Consolidate git-spawn budget group (#7689, #8003): NON-src like orchestrator_api_contract above;
+      # gates only `tests (consolidate git-spawn budget)`. Never in the unmatched loop.
+      consolidate_spawn_budget: ${{ (inputs.mode == 'full' || steps.unmatched.outputs.unmatched == 'true') && 'true' || steps.filter.outputs.consolidate_spawn_budget }}
       # CI-infrastructure group (spec-kitty#4386): non-src, like docs/corpus/e2e
       # above. Names the scripts/ci/** + .github/workflows/** path family so it
       # routes (matches a named group) instead of silently matching nothing.
@@ -335,6 +338,41 @@ jobs:
               - 'docs/api/orchestrator-api.md'
               - 'tests/contract/test_orchestrator_api.py'
               - 'tests/contract/conftest.py'
+              - 'tests/conftest.py'
+              - 'pytest.ini'
+              - 'pyproject.toml'
+              - 'uv.lock'
+            # Consolidate git-spawn budget group (#7689, #8003): the packages whose git reads one
+            # `spec-kitty consolidate` run makes (the landing, the lanes, the coordination and status
+            # surfaces, workspace and placement resolution, the git helpers and the run-scoped read cache),
+            # the budget test and what it runs on. A new repeated read used to be found by the nightly
+            # (#7954, #8003: 834 against the 500 budget, release blocked until fixed); it is now found on
+            # the PR that adds it. The budget is an engineering budget for the Windows acceptance run, not a
+            # product guarantee, and the nightly stays the backstop for a path this list misses.
+            # The list follows what consolidation/ imports its git reads through; #8003's read was added in
+            # missions/. It selects most code pull requests (16 of 19 src-touching commits sampled), and the
+            # `**/` spelling also matches the mirrored test trees: over-selection, accepted.
+            # NON-src on purpose, like orchestrator_api_contract above: every src path here is already
+            # mapped by a src-backed group. Pinned by tests/ci/test_consolidate_spawn_budget_routing.py.
+            consolidate_spawn_budget:
+              - '**/specify_cli/consolidation/**'
+              - '**/specify_cli/lanes/**'
+              - '**/specify_cli/coordination/**'
+              - '**/specify_cli/git/**'
+              - '**/specify_cli/status/**'
+              - '**/specify_cli/workspace/**'
+              - '**/specify_cli/cli/commands/consolidate.py'
+              - '**/kernel/git/**'
+              - '**/mission_runtime/**'
+              - '**/specify_cli/core/**'
+              - '**/specify_cli/missions/**'
+              - '**/specify_cli/policy/**'
+              - '**/specify_cli/post_merge/**'
+              - '**/specify_cli/mission_metadata.py'
+              - '**/kernel/git_topology.py'
+              - 'tests/integration/test_7689_consolidate_git_spawn_ceiling.py'
+              - 'tests/_support/git_env.py'
+              - '.github/workflows/ci-router.yml'
               - 'tests/conftest.py'
               - 'pytest.ini'
               - 'pyproject.toml'
@@ -2017,6 +2055,35 @@ jobs:
         run: |
           uv run --frozen --no-sync pytest tests/contract/test_orchestrator_api.py -q
 
+  # The per-PR home of the consolidate git-spawn budget (#7689, #8003). The test builds the acceptance
+  # scenario with the real CLI and counts the git processes one `consolidate` run starts (about 70 s).
+  # It lives in tests/integration, which only the nightly runs, so a change that added a repeated read
+  # passed its PR and turned the nightly red. One invocation naming exactly that file and no `-m`/`-k`
+  # narrowing. Pinned by tests/ci/test_consolidate_spawn_budget_routing.py and declared in
+  # tests/architectural/test_no_duplicate_suite_execution.AUTHORIZED_PER_CHANGE_SUITE_JOBS.
+  tests-consolidate-spawn-budget:
+    name: tests (consolidate git-spawn budget)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    needs: [changes]
+    if: ${{ needs.changes.outputs.consolidate_spawn_budget == 'true' }}
+    steps:
+      - uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8 # v5.0.0
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@20cfd1bf945f4377ade1205e4dbc17946fc9a30d # v10.0.1
+        with:
+          python-version: '3.12'
+          enable-cache: true
+      - uses: ./.github/actions/restore-open-packs
+      - name: Install dependencies
+        run: uv sync --frozen --all-extras
+      - name: Sync packs
+        uses: ./.github/actions/sync-packs
+      - name: Run the consolidate git-spawn budget test
+        run: |
+          uv run --frozen --no-sync pytest tests/integration/test_7689_consolidate_git_spawn_ceiling.py -q
+
   # The Mission-state audit (#5864). The upgrade witness used to audit the checkout's whole kitty-specs/
   # with this command and gate, but it runs only when upgrade code changes, so a Mission that landed with a
   # drifted status.json (SNAPSHOT_DRIFT, #5862) went red on the next unrelated upgrade PR instead of its own.
@@ -2171,6 +2238,7 @@ jobs:
       - tests-events-consumers
       - tests-path-literal-audit
       - tests-orchestrator-api-contract
+      - tests-consolidate-spawn-budget
       - mission-state-audit
       - pip-audit
       - docs-site
