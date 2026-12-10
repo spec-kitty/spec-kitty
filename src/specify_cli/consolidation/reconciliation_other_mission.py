@@ -46,6 +46,8 @@ class OtherMissionStatusChange:
     carriers: tuple[tuple[str, tuple[str, ...]], ...] = ()
     mission_slug: str | None = None
     target: str | None = None
+    #: The Mission branch, when the caller read it (``lanes.json``); ``None`` lets the recovery name it from the slug.
+    mission_branch: str | None = None
 
 
 def _path_at(repo_root: Path, rev: str, path: str) -> bool:
@@ -199,27 +201,28 @@ def other_mission_status_changes_by_carrier(
     lane_tips: Mapping[str, str],
     lane_wp_ids: Mapping[str, tuple[str, ...]],
     target: str | None = None,
+    mission_branch: str | None = None,
 ) -> list[OtherMissionStatusChange]:
-    """:func:`other_mission_status_changes_on_refs` with each path's carriers, for the claim-free refusal (#7887 G4).
+    """:func:`_other_mission_status_changes_on_refs` with each path's carriers, for the claim-free refusal (#7887 G4).
 
     A path a lane tip changes is carried by that lane (``lane_wp_ids`` names its work packages);
     a path only the Mission branch changes has no carrier. Raises
     :class:`~specify_cli.consolidation.git_probes.GitProbeError` on any git error.
     """
     refs = [*([mission_tip] if mission_tip else []), *lane_tips.values()]
-    paths = other_mission_status_changes_on_refs(repo_root, mission_slug, planning_prefix, target_tip, refs)
+    paths = _other_mission_status_changes_on_refs(repo_root, mission_slug, planning_prefix, target_tip, refs)
     changes: list[OtherMissionStatusChange] = []
     for path in paths:
         carriers = tuple(
             (lane_id, lane_wp_ids.get(lane_id, ()))
             for lane_id, tip in lane_tips.items()
-            if path in other_mission_status_changes_on_refs(repo_root, mission_slug, planning_prefix, target_tip, [tip])
+            if path in _other_mission_status_changes_on_refs(repo_root, mission_slug, planning_prefix, target_tip, [tip])
         )
-        changes.append(OtherMissionStatusChange(path, _path_at(repo_root, target_tip, path), carriers, mission_slug, target))
+        changes.append(OtherMissionStatusChange(path, _path_at(repo_root, target_tip, path), carriers, mission_slug, target, mission_branch))
     return changes
 
 
-def other_mission_status_changes_on_refs(
+def _other_mission_status_changes_on_refs(
     repo_root: Path,
     mission_slug: str,
     planning_prefix: str | None,
@@ -250,6 +253,5 @@ __all__ = [
     "OtherMissionStatusChange",
     "forecast_other_mission_status",
     "other_mission_status_changes_by_carrier",
-    "other_mission_status_changes_on_refs",
     "other_mission_status_divergence",
 ]

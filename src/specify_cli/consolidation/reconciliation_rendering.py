@@ -12,6 +12,7 @@ from collections.abc import Sequence
 from specify_cli.consolidation.canceled_attestation import ATTEST_FLAG, ATTEST_REASON_FLAG
 from specify_cli.consolidation.reconciliation_claim_types import _GAP_ABSENT, CanceledDependencyContent, MissingApprovedContent
 from specify_cli.consolidation.reconciliation_other_mission import OtherMissionStatusChange
+from specify_cli.core.commit_recipe import safe_commit_recipe
 from specify_cli.consolidation.wp_attribution import CanceledPathState
 
 
@@ -55,18 +56,37 @@ OTHER_MISSION_STATUS_CHANGED = "OTHER_MISSION_STATUS_CHANGED"
 
 
 #: The commit message the #7887 G4 recoveries print (no ``;``: the clause contract splits on it).
-_UNDO_COMMIT = 'git commit -qm "Undo the change to another Mission\'s status file"'
+_UNDO_MESSAGE = "Undo the change to another Mission's status file"
 
 
-def _undo_commands(change: OtherMissionStatusChange) -> str:
+def _undo_commands(change: OtherMissionStatusChange, branch: str | None) -> str:
     """The commands that put *change*'s path back to the target's state in the current checkout, as printed text.
 
     A path the target held is restored from it, one it lacked is removed (``git checkout`` cannot
-    restore a path its source does not have).
+    restore a path its source does not have). The commit is a ``spec-kitty safe-commit`` recipe, which
+    asserts the checkout is on *branch* before it stages (``None``: the checkout's own branch).
     """
     target = change.target or "<target>"
     undo = f"git checkout {target} -- {change.path}" if change.target_has_path else f"git rm -q -- {change.path}"
-    return f"`{undo}` then `{_UNDO_COMMIT}`"
+    return f"`{undo}` then `{safe_commit_recipe([change.path], _UNDO_MESSAGE, branch)}`"
+
+
+def _mission_branch(change: OtherMissionStatusChange) -> str | None:
+    """The Mission branch for the commit recipe's ``--to-branch``: as read by the caller, else named from the slug."""
+    from specify_cli.lanes.branch_naming import mission_branch_name
+
+    if change.mission_branch:
+        return change.mission_branch
+    return mission_branch_name(change.mission_slug) if change.mission_slug else None
+
+
+def _lane_branch(change: OtherMissionStatusChange, lane_id: str) -> str | None:
+    """The lane's branch, for the commit recipe's ``--to-branch``; ``None`` when the Mission or target is unknown."""
+    from specify_cli.lanes.branch_naming import lane_branch_name
+
+    if not change.mission_slug or not change.target:
+        return None
+    return lane_branch_name(change.mission_slug, lane_id, target_branch=change.target)
 
 
 def _clear_record(change: OtherMissionStatusChange) -> str:
@@ -91,7 +111,7 @@ def other_mission_status_recovery(change: OtherMissionStatusChange, rerun: str, 
         clear = f"(2) `{_clear_record(change)}` (clears this rolled-back attempt's record), (3)" if clear_record else "(2)"
         return (
             f"the Mission branch carries this change, so undo it there: (1) in the checkout that holds the Mission branch "
-            f"(`git worktree list` shows it) run {_undo_commands(change)}, {clear} `{rerun}`"
+            f"(`git worktree list` shows it) run {_undo_commands(change, _mission_branch(change))}, {clear} `{rerun}`"
         )
     lane_id, wp_ids = change.carriers[0]
     others = "".join(f", then the same for lane {lane} ({', '.join(wps)})" for lane, wps in change.carriers[1:])
@@ -100,7 +120,7 @@ def other_mission_status_recovery(change: OtherMissionStatusChange, rerun: str, 
         f"approved lane {lane_id} ({', '.join(wp_ids)}) carries this change, so it comes back with the lane on every re-run: "
         f"undo it on the lane and have {wp} reviewed again: (1) `spec-kitty agent tasks move-task {wp} --to in_progress --mission {mission}`, "
         f'(2) `spec-kitty agent action implement {wp} --mission {mission} --agent <agent>` (its "Workspace:" line names the lane checkout), '
-        f"(3) in that checkout run {_undo_commands(change)}, "
+        f"(3) in that checkout run {_undo_commands(change, _lane_branch(change, lane_id))}, "
         f"(4) `spec-kitty agent tasks move-task {wp} --to for_review --mission {mission} --agent <agent>` "
         f"and have an independent reviewer approve {wp} again{others}, "
         + (f"(5) `{_clear_record(change)}` (clears this rolled-back attempt's record, so the re-run starts fresh), (6) " if clear_record else "(5) ")
