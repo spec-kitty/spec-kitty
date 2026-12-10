@@ -5,19 +5,15 @@ pre-generated data file (``src/specify_cli/_completion_manifest.json``) instead
 of importing the whole CLI, so the manifest MUST stay byte-equivalent to the
 live Typer tree — command paths *and* help text.
 
-An identical assertion already lives in the fast-path integration suite
-(``tests/specify_cli/cli/commands/test_completion_fast_path.py``), but that
-directory is recorded ``out_of_matrix`` in ``.github/ci-module-registry.yml``:
-no per-PR lane selects it, so a stale manifest went red only under
-``make test-full`` and stayed red on ``main`` unnoticed (#4479). The sibling
-CLI-reference gate (``test_docs_cli_reference_parity.py``) guards command-path
-*presence* but not help *text*, so help-text drift (the #4479 failure mode:
-legacy ``feature`` wording, an un-refreshed ``zeitgeist status`` help string,
-a missing ``stale-check`` confidence level) had no always-on guard at all.
+The fast-path integration suite (``tests/specify_cli/cli/commands/test_completion_fast_path.py``)
+is ``out_of_matrix`` in ``.github/ci-module-registry.yml``: no per-PR lane selects it. A copy of
+this assertion used to live there, so a stale manifest went red only in the nightly and stayed red
+on ``main`` unnoticed (#4479). The sibling CLI-reference gate
+(``test_docs_cli_reference_parity.py``) guards command-path *presence* but not help *text*.
 
-This gate closes that CI-routing gap (#4374, narrow scope): the freshness
-invariant now runs in the always-on ``tests/architectural`` battery on every
-PR, so the manifest can never silently drift on ``main`` again. Regenerate with
+This gate is the one home of the freshness check (#4374): it runs in the always-on
+``tests/architectural`` battery on every PR, so the manifest cannot drift on ``main``
+unnoticed. Regenerate with
 ``python -m specify_cli.completion --regenerate`` when it reddens.
 """
 
@@ -48,14 +44,7 @@ def _committed_manifest() -> dict[str, Any]:
     return data
 
 
-def test_committed_completion_manifest_matches_live_cli(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    # Build the live app the same way the manifest is generated. The SaaS flag
-    # no longer gates Typer registration (see generate_manifest docstring), but
-    # set it for selection-invariance with the fast-path suite.
-    monkeypatch.setenv("SPEC_KITTY_ENABLE_SAAS_SYNC", "1")
-
+def test_committed_completion_manifest_matches_live_cli() -> None:
     live = completion.generate_manifest()
     committed = _committed_manifest()
 

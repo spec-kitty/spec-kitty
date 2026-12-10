@@ -4,8 +4,9 @@ These guard the mission's responsiveness contract (NFR-001 / SC-003 — completi
 within 500 ms) together with correctness (FR-001..FR-004, NFR-002, NFR-004) and
 shell safety (NFR-003 / SC-004).  The fast path serves command/subcommand names
 from a pre-generated manifest instead of importing the whole CLI; these tests
-prove the manifest stays in sync with the real CLI and that the emitted output
-is byte-for-byte identical to the full application.
+prove that the emitted output is byte-for-byte identical to the full application.
+Manifest freshness against the live CLI is checked on every pull request by
+``tests/architectural/test_completion_manifest_freshness.py``.
 """
 
 from __future__ import annotations
@@ -74,23 +75,6 @@ def _fast_command_for_env() -> object:
     # Mirror the real app: the SaaS-gated surface depends on the environment,
     # and Typer's completion classes read os.environ directly.
     return _fast_command()
-
-
-# --------------------------------------------------------------------------- #
-# Drift protection (Edge case: "remain accurate when commands are added,
-# removed, or renamed").
-# --------------------------------------------------------------------------- #
-
-
-def test_manifest_matches_live_cli(monkeypatch: pytest.MonkeyPatch) -> None:
-    # The committed manifest is generated with SaaS sync enabled so it contains
-    # the SaaS-gated commands; build the live app the same way to compare.
-    monkeypatch.setenv("SPEC_KITTY_ENABLE_SAAS_SYNC", "1")
-
-    live = completion.generate_manifest()
-    committed = completion._load_manifest()
-
-    assert live == committed, "completion manifest is stale; regenerate with `SPEC_KITTY_ENABLE_SAAS_SYNC=1 python -m specify_cli.completion --regenerate`"
 
 
 # --------------------------------------------------------------------------- #
