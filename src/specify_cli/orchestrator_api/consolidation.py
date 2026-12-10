@@ -37,6 +37,7 @@ from .envelope import (
 
 
 from . import _common
+from . import experimental
 from ._common import (
     _HELP_ACTOR,
     _HELP_MISSION_SLUG,
@@ -1296,6 +1297,12 @@ def consolidate_mission(
 ) -> None:
     """Consolidate a lane-based mission into target."""
     cmd = "consolidate-mission"
+
+    # B6' (DL10): experimental and outside the supported envelope. Refuse before
+    # any repository read, every flag and strategy included, unless opted in.
+    gated = experimental.refusal(cmd, mission)
+    if gated is not None:
+        _fail(cmd, "UNSUPPORTED_CAPABILITY", *gated)
 
     _SUPPORTED_STRATEGIES = frozenset(["merge", "squash", "rebase"])
     if strategy not in _SUPPORTED_STRATEGIES:

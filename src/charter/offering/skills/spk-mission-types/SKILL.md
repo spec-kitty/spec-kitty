@@ -27,3 +27,5 @@ behavior; they do not redefine the mission DAG.
 - `research`: evidence-gathering workflow before or during product decisions.
 - `plan`: planning-only workflow.
 - `documentation`: documentation-oriented workflow.
+
+`research` and `documentation` are **experimental** Mission types: known workflow gaps are tracked in #4221, #4034 and #4906; prefer `software-dev` for work you need to accept.

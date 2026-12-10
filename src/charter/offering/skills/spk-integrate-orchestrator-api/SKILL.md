@@ -15,6 +15,7 @@ Spec Kitty through orchestrator-api.
 3. Preserve state-machine invariants: no implicit success, no skipped gates.
 4. Route mission advancement through runtime decisions.
 5. A `PREFLIGHT_FAILED` without a `teardown_error_code` is raised before any lane/target mutation; a refusal leaves refs untouched.
+6. Treat experimental verbs as outside the supported envelope (contract >= 1.37.0). `consolidate-mission` refuses `UNSUPPORTED_CAPABILITY` unless `SPEC_KITTY_ORCHESTRATOR_EXPERIMENTAL` is set; consolidate with the host command `spec-kitty consolidate --mission <slug>` instead. `accept-mission` is labelled experimental and still runs.
 
 ## Legacy Alias
 

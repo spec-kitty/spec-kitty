@@ -315,6 +315,8 @@ spec-kitty orchestrator-api append-history \
 
 ## 8. accept-mission
 
+**Experimental (contract >= 1.37.0):** labelled only; it runs without an opt-in and moves no branch.
+
 Mark a Mission as accepted. Every work package must be `approved`, `done`, or (contract >= 1.35.0) `canceled` with operator provenance.
 
 ```bash
@@ -395,6 +397,12 @@ still refused with `MISSION_NOT_READY`.
 ## 9. consolidate-mission
 
 Merge all work packages for a mission into the target branch.
+
+**Experimental, opt-in only (contract >= 1.37.0).** Without `SPEC_KITTY_ORCHESTRATOR_EXPERIMENTAL`
+set to a truthy value (`1`, `true`, `yes`, `y`, `on`), the verb refuses `UNSUPPORTED_CAPABILITY`
+before any repository read, for every flag and strategy. `data` carries `capability`,
+`experimental`, `opt_in_env` and `host_command` (`spec-kitty consolidate --mission <m>`, the
+supported route).
 
 ```bash
 spec-kitty orchestrator-api consolidate-mission \
@@ -1024,7 +1032,7 @@ transition — it never invokes the WP-loop or `next` engines.
 | `STATUS_READ_PATH_NOT_FOUND` | all mission-scoped commands | Coord topology with a stale/unaddressable primary surface (fail-closed read-path guard fired; carries coord/primary candidates) |
 | `RUNTIME_BLOCKED` | next | The native runtime reported a blocked outcome; the typed payload explains why and the exit code is nonzero |
 | `RUNTIME_NEXT_FAILED` | next | The native step, prompt or request was refused; the exit code is nonzero |
-| `UNSUPPORTED_CAPABILITY` | contract-version | `--require-capability` names a capability the Python delivery profile does not register; `data.capability` names it |
+| `UNSUPPORTED_CAPABILITY` | contract-version, consolidate-mission | `--require-capability` names a capability the Python delivery profile does not support (unregistered, or gated experimental without the opt-in); or (contract >= 1.37.0) `consolidate-mission` ran without `SPEC_KITTY_ORCHESTRATOR_EXPERIMENTAL`; `data.capability` names it |
 
 <!-- orchestrator-error-codes:end -->
 

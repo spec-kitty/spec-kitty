@@ -217,3 +217,43 @@ def test_show_prints_notice_for_experimental_type(monkeypatch: pytest.MonkeyPatc
         mission_type.show_mission_type(mission_type_id=MISSION_TYPE_RESEARCH, json_output=True)
     captured = capsys.readouterr()
     assert _MARKER not in captured.out + captured.err
+
+
+# ---------------------------------------------------------------------------
+# spec-kitty next (B8)
+# ---------------------------------------------------------------------------
+
+
+def _mission_dir(tmp_path: Path, mission_type: str) -> Path:
+    mission_dir = tmp_path / "kitty-specs" / "m"
+    mission_dir.mkdir(parents=True)
+    (mission_dir / "meta.json").write_text(f'{{"mission_type": "{mission_type}"}}', encoding="utf-8")
+    return mission_dir
+
+
+@pytest.mark.parametrize("chosen", [MISSION_TYPE_RESEARCH, MISSION_TYPE_DOCUMENTATION])
+def test_next_prints_notice_for_experimental_mission(tmp_path: Path, capsys: pytest.CaptureFixture[str], chosen: str) -> None:
+    from specify_cli.cli.commands import next_cmd
+
+    owned: Any = SimpleNamespace(mission_dir=_mission_dir(tmp_path, chosen))
+    next_cmd._maybe_emit_experimental_notice("m", tmp_path, False, owned=owned)
+    out = capsys.readouterr().out
+    assert _MARKER in out
+    assert chosen in out
+
+
+def test_next_prints_no_notice_for_software_dev(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    from specify_cli.cli.commands import next_cmd
+
+    owned: Any = SimpleNamespace(mission_dir=_mission_dir(tmp_path, MISSION_TYPE_SOFTWARE_DEV))
+    next_cmd._maybe_emit_experimental_notice("m", tmp_path, False, owned=owned)
+    assert _MARKER not in capsys.readouterr().out
+
+
+def test_next_json_prints_no_notice(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    from specify_cli.cli.commands import next_cmd
+
+    owned: Any = SimpleNamespace(mission_dir=_mission_dir(tmp_path, MISSION_TYPE_RESEARCH))
+    next_cmd._maybe_emit_experimental_notice("m", tmp_path, True, owned=owned)
+    captured = capsys.readouterr()
+    assert _MARKER not in captured.out + captured.err

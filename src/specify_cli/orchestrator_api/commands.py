@@ -177,6 +177,7 @@ from . import design_phase
 from . import design_authoring
 from . import design_context
 from . import design_status
+from . import experimental
 from . import runtime_next
 from . import wp_lifecycle
 
@@ -361,6 +362,12 @@ app = typer.Typer(
 # ── Command 1: contract-version ────────────────────────────────────────────
 
 
+def _supported_commands() -> list[str]:
+    """Registered verbs, less the gated experimental ones this process refuses (B6')."""
+    refused = set(experimental.refused())
+    return [info.name for info in app.registered_commands if info.name is not None and info.name not in refused]
+
+
 def _delivery_profile() -> dict[str, object]:
     """Describe actual local capabilities without claiming the Go wire contract."""
     from specify_cli.design import context, models
@@ -369,7 +376,8 @@ def _delivery_profile() -> dict[str, object]:
         "semantic_contract": "spec-kitty.orchestrator/2",
         "transport": f"spec-kitty.orchestrator-api/{CONTRACT_VERSION}",
         "full_go_conformance": False,
-        "supported": [info.name for info in app.registered_commands if info.name is not None],
+        "supported": _supported_commands(),
+        "experimental": experimental.profile(),
         "translated": {
             "CreateMission": "specify: native host-local Mission creation",
             "RecordMissionInterview": "interview-record: canonical decision slots, not aggregate revision CAS",
@@ -459,7 +467,7 @@ def contract_version(
             )
             return
 
-    if require_capability is not None and not any(info.name == require_capability for info in app.registered_commands):
+    if require_capability is not None and require_capability not in _supported_commands():
         _fail(cmd, "UNSUPPORTED_CAPABILITY", "The Python delivery profile does not support this capability", {"capability": require_capability})
         return
 

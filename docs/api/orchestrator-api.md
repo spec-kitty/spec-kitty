@@ -3,7 +3,7 @@ title: Orchestrator API Reference
 description: Machine-contract API for external orchestration providers.
 doc_status: active
 kind: Reference
-updated: '2026-11-20T00:00:00Z'
+updated: '2026-12-10T00:00:00Z'
 related:
 - api/event-envelope
 - migrations/feature-flag-deprecation
@@ -31,7 +31,7 @@ It is intentionally stricter than the human-facing CLI:
 
 ## Contract Version
 
-- `CONTRACT_VERSION`: `1.36.0`
+- `CONTRACT_VERSION`: `1.37.0`
 - `MIN_PROVIDER_VERSION`: `0.1.0`
 - Startup probe: `spec-kitty orchestrator-api contract-version`
 - A `--provider-version` below `MIN_PROVIDER_VERSION`, or one that does not
@@ -340,6 +340,42 @@ constant in `src/specify_cli/orchestrator_api/envelope.py`):
   `data.preflight_error_code` / `data.preflight_error_codes` carry the new code
   `OTHER_MISSION_CHANGE_UNAUTHORIZED`. A call that could answer `success: true` now refuses, so a
   minor bump; no field or `error_code` is removed or renamed.
+- `1.37.0` — experimental verbs are explicit and contained (DL10): see
+  [Experimental verbs](#experimental-verbs). `consolidate-mission` refuses with
+  `UNSUPPORTED_CAPABILITY` before it reads the repository (so before every preflight refusal,
+  1.36.0's included), unless
+  `SPEC_KITTY_ORCHESTRATOR_EXPERIMENTAL` is set to a truthy value (`1`, `true`, `yes`, `y`, `on`);
+  `data` names `capability`, `opt_in_env` and the supported `host_command`
+  (`spec-kitty consolidate --mission <m>`). Without the opt-in,
+  `delivery_profile.supported` no longer lists it and `contract-version --require-capability
+  consolidate-mission` refuses. `delivery_profile` gains an `experimental` object.
+  `accept-mission` is labelled experimental and still runs. A call that used to run can now
+  refuse, so a minor bump; no field or `error_code` is removed or renamed.
+
+## Experimental verbs
+
+Experimental verbs are outside the supported release envelope. Use them only on purpose.
+
+| Verb | Treatment | Supported route |
+|---|---|---|
+| `consolidate-mission` | **Gated.** Refuses `UNSUPPORTED_CAPABILITY` before any repository read, for every flag (`--push`, `--target`, `--origin-check`) and every strategy, unless the opt-in is set. | `spec-kitty consolidate --mission <m>` |
+| `accept-mission` | **Labelled.** Runs; it moves no branch. | `spec-kitty accept --mission <m>` |
+
+The opt-in is the environment variable `SPEC_KITTY_ORCHESTRATOR_EXPERIMENTAL`, read with the
+CLI's one truthy grammar: `1`, `true`, `yes`, `y` or `on` (any case) opt in; unset, empty, `0`
+and anything else do not. The refusal's `data`:
+
+```json
+{"capability": "consolidate-mission", "experimental": true,
+ "opt_in_env": "SPEC_KITTY_ORCHESTRATOR_EXPERIMENTAL",
+ "host_command": "spec-kitty consolidate --mission <m>", "message": "..."}
+```
+
+`contract-version` reports the same state in `data.delivery_profile`: `supported` omits a
+gated verb unless the opt-in is set, and `experimental` is
+`{"opt_in_env": ..., "opted_in": bool, "refused": [...], "labelled": [...]}`, where
+`refused` lists the gated verbs this process refuses and `labelled` the experimental verbs it
+runs. `contract-version --require-capability <verb>` refuses a verb that `supported` omits.
 
 ## Response Envelope
 
@@ -347,7 +383,7 @@ Every command returns exactly one JSON object with these 7 top-level keys:
 
 ```json
 {
-  "contract_version": "1.36.0",
+  "contract_version": "1.37.0",
   "command": "orchestrator-api.mission-state",
   "timestamp": "2026-04-08T12:00:00+00:00",
   "correlation_id": "corr-0123456789abcdef",
@@ -406,8 +442,8 @@ Removed at the CLI boundary:
 | `start-review` | yes | Claim active review for a WP. |
 | `transition` | yes | Emit one explicit lane transition. |
 | `append-history` | yes | Append a WP activity-log note. |
-| `accept-mission` | yes | Record mission acceptance. |
-| `consolidate-mission` | yes | Consolidate the mission into its target branch. |
+| `accept-mission` | yes | Record mission acceptance. Experimental (contract >= 1.37.0). |
+| `consolidate-mission` | yes | Consolidate the mission into its target branch. Experimental, opt-in only (contract >= 1.37.0); see [Experimental verbs](#experimental-verbs). |
 | `specify` | yes | Create a mission scaffold (contract >= 1.4.0). |
 | `plan` | yes | Scaffold `plan.md` for a mission (contract >= 1.4.0). |
 | `tasks` | yes | Finalize WP task metadata (contract >= 1.4.0). |
@@ -1240,7 +1276,7 @@ documented in the same change that registers it.
 - `DESIGN_REVISION_CONFLICT` — `artifact-submit`: the artifact revision changed since its `expected_sha256` was read; re-read and resubmit
 - `RUNTIME_BLOCKED` — `next`: the native runtime reported a blocked outcome; the typed payload explains why and the exit code is nonzero
 - `RUNTIME_NEXT_FAILED` — `next`: the native step, prompt or request was refused; the exit code is nonzero
-- `UNSUPPORTED_CAPABILITY` — `contract-version --require-capability`: the Python delivery profile does not register the requested capability; `data.capability` names it
+- `UNSUPPORTED_CAPABILITY` — `contract-version --require-capability`: the Python delivery profile does not support the requested capability (unregistered, or gated experimental without the opt-in); `data.capability` names it. `consolidate-mission` (1.37.0): the verb is gated experimental and the opt-in is not set; `data.host_command` names the supported route
 <!-- orchestrator-error-codes:end -->
 
 Contract `1.4.0` (#3837) added the design-phase, analysis and decision verbs and
@@ -1425,7 +1461,8 @@ defines the lifecycle coverage.
 `contract-version` now returns `data.delivery_profile`, including supported
 commands, translated operations, limits and unavailable capabilities.
 `contract-version --require-capability artifact-submit` probes a required
-capability without changing a Mission. Unknown or unavailable names return
+capability without changing a Mission. Unknown or unavailable names, and a gated
+experimental verb without its opt-in (1.37.0, [Experimental verbs](#experimental-verbs)), return
 `UNSUPPORTED_CAPABILITY`. The provider-version handshake still applies.
 
 | Semantic operation | Python command or authority |

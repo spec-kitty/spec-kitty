@@ -889,7 +889,7 @@ def create_mission(
         str | None,
         typer.Option(
             "--mission-type",
-            help="Mission type (e.g., 'documentation', 'software-dev')",
+            help="Mission type (e.g., 'software-dev', 'plan')",
         ),
     ] = None,
     mission: Annotated[

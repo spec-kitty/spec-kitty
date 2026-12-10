@@ -106,6 +106,8 @@ produces code changes.
 
 ### research
 
+> **Experimental Mission type:** known workflow gaps are tracked in #4221, #4034 and #4906; prefer `software-dev` for work you need to accept.
+
 Systematic research with evidence-gated synthesis.
 
 **Steps (runtime DAG):**
@@ -139,6 +141,8 @@ specify → research → plan → review
 any work that produces planning artifacts but not code.
 
 ### documentation
+
+> **Experimental Mission type:** known workflow gaps are tracked in #4221, #4034 and #4906; prefer `software-dev` for work you need to accept.
 
 Documentation creation following the Divio 4-type system.
 
@@ -411,9 +415,9 @@ cat kitty-specs/<mission-slug>/meta.json | jq .mission
 | If you're... | Use mission type |
 |---|---|
 | Building a component, fixing a bug, refactoring | `software-dev` |
-| Investigating, evaluating options, literature review | `research` |
+| Investigating, evaluating options, literature review | `research` (experimental) |
 | Planning architecture, roadmaps, design docs | `plan` |
-| Writing tutorials, API docs, how-to guides | `documentation` |
+| Writing tutorials, API docs, how-to guides | `documentation` (experimental) |
 
 ---
 
