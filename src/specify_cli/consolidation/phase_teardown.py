@@ -830,20 +830,22 @@ def _release_sequence(run: _MergeRunState, *, branch: str, target: str, base: st
     shas = _late_commits_touching(run, base, tip, paths)
     revert = f"git revert --no-edit {' '.join(sha[:_SHORT] for sha in shas)}" if shas else f"git revert --no-edit {base[:_SHORT]}..{tip[:_SHORT]}"
     return (
-        f"To clear it, run these steps in order. `spec-kitty consolidate --resume` alone refuses again with UNEXPLAINED_BRANCH_MOVE, "
-        f"because the late commit moved {branch!r} after the merge recorded it. "
+        f"To clear it, run these steps in order. While the late commit stands, `spec-kitty consolidate --resume` refuses with "
+        f"UNEXPLAINED_BRANCH_MOVE, because it moved {branch!r} after the merge recorded it. "
         f"(1) To keep the change, land it on {target!r} by hand: in the checkout that holds {target!r} run "
         f"`git diff {base[:_SHORT]} {tip[:_SHORT]} -- {shown_paths} | git apply --3way` "
         f'(resolve a conflict by hand, keeping {target!r}\'s own fields) then `git commit -qm "Land the late coordination change by hand"`. '
-        "Skip this step to drop the change. "
+        "Skip this step to drop the change (then see the end of step 4). "
         f"(2) In the checkout that holds {branch!r} (`git worktree list` shows it, or `git worktree add <dir> {branch}` "
         f"when none does), run `{revert}`. "
         f"If `git log --oneline {tip[:_SHORT]}..{branch}` lists commits made after this refusal, land each on {target!r} "
         "the same way (`git show <sha> | git apply --3way`, then commit) or drop it, and revert it there too: "
         "step 4 refuses content no approved work package authored. "
-        f'(3) `spec-kitty consolidate --abort --mission {slug} --release-branch {branch} --release-branch {target} --release-reason "<why>"`: '
+        f"(3) Only if {target!r} moved (step 1, or another commit on it): "
+        f'`spec-kitty consolidate --abort --mission {slug} --release-branch {branch} --release-branch {target} --release-reason "<why>"`: '
         f"it keeps both branches where they are and clears the merge record (skip it when an earlier abort already cleared it). "
-        f"(4) `spec-kitty consolidate --mission {slug}`."
+        f"(4) `spec-kitty consolidate --mission {slug}`. If {target!r} did not move (you dropped the change), "
+        f"skip step 3 and run `spec-kitty consolidate --resume --mission {slug}` instead: it finishes the verified landing."
     )
 
 

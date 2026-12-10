@@ -58,7 +58,7 @@ def _holder(repo: Path, branch: str) -> Path:
     raise AssertionError(f"no checkout holds {branch}:\n{listing}")
 
 
-def _exec(mission: CoordMission, command: str, cwd: Path) -> subprocess.CompletedProcess[str]:
+def _exec(mission: CoordMission, command: str, cwd: Path, *, expect_ok: bool = True) -> subprocess.CompletedProcess[str]:
     """Run one printed command as printed (``"<why>"`` filled in); a pipeline runs in a shell."""
     command = command.replace('"<why>"', '"landed the late change by hand"')
     assert "<" not in command, f"unfilled placeholder in printed command: {command}"
@@ -70,6 +70,8 @@ def _exec(mission: CoordMission, command: str, cwd: Path) -> subprocess.Complete
         if argv[0] == "spec-kitty":
             argv = [*_CLI, *argv[1:]]
         proc = subprocess.run(argv, cwd=cwd, env=env, capture_output=True, text=True, check=False, timeout=300)
+    if not expect_ok:
+        return proc
     assert proc.returncode == 0, f"printed step failed: {command}\nrc={proc.returncode}\nstdout:\n{proc.stdout[-3000:]}\nstderr:\n{proc.stderr[-3000:]}"
     return proc
 
@@ -96,7 +98,7 @@ def test_printed_release_sequence_recovers_a_late_coordination_commit(tmp_path: 
     text = _flat(refused)
     injected = (mission.repo / _INJECTED_SHA_FILE).read_text(encoding="utf-8").strip()
     assert refused.returncode != 0 and "NOT deleted" in text, f"fixture: the teardown must refuse\n{text[-4000:]}"
-    assert "--resume` alone refuses again with UNEXPLAINED_BRANCH_MOVE" in text, text[-4000:]
+    assert "While the late commit stands, `spec-kitty consolidate --resume` refuses with UNEXPLAINED_BRANCH_MOVE" in text, text[-4000:]
 
     steps = _steps(text)
     assert sorted(steps) == [1, 2, 3, 4], steps
@@ -105,10 +107,14 @@ def test_printed_release_sequence_recovers_a_late_coordination_commit(tmp_path: 
         for command in steps[1]:
             _exec(mission, command, _holder(mission.repo, mission.target_branch))
     _exec(mission, steps[2][2], _holder(mission.repo, mission.coord_branch))
-    (abort,) = steps[3]
-    _exec(mission, abort, mission.repo)
-    (rerun,) = steps[4]
-    landed = _exec(mission, rerun, mission.repo)
+    rerun, resume = steps[4]
+    if keep:
+        (abort,) = steps[3]
+        _exec(mission, abort, mission.repo)
+        landed = _exec(mission, rerun, mission.repo)
+    else:  # the target never moved: the printed drop route finishes the verified landing
+        assert resume == f"spec-kitty consolidate --resume --mission {mission.slug}", steps[4]
+        landed = _exec(mission, resume, mission.repo)
 
     assert _BANNER in _flat(landed), _flat(landed)[-4000:]
     assert _on_target(mission, rel, payload.strip()) is keep, f"{case_id}: the late change must be on the target exactly when step 1 ran"
@@ -171,8 +177,9 @@ def test_8028_foreign_commits_after_the_refusal_survive_abort_and_land(tmp_path:
     assert f"observed {foreign[:7]}" in abort_text and f"observed {unrelated[:7]}" in abort_text, abort_text
     releases = re.findall(r"`(spec-kitty consolidate --abort --release-branch [^`]+)`", abort_text)
     assert len(releases) == 2, abort_text
-    for command in releases:
-        _exec(mission, command, mission.repo)
+    for index, command in enumerate(releases):
+        # Until the last branch is released the abort keeps the record and exits 1 (it names the next step).
+        _exec(mission, command, mission.repo, expect_ok=index == len(releases) - 1)
     for sha, branch in ((foreign, mission.coord_branch), (unrelated, mission.target_branch)):
         assert sha in _git(mission.repo, "rev-list", f"refs/heads/{branch}"), f"{sha[:12]} must stay on {branch}"
 
