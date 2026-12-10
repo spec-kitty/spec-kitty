@@ -64,7 +64,7 @@
        "deprecated": false
       },
       "sync": {
-       "help": "Sync filesystem with config.yaml.\n\nBy default, removes orphaned directories (present but not configured).\nUse --create-missing to also create directories for configured agents.\nUse --sync-hooks to update harness-specific post-edit hooks.",
+       "help": "Sync filesystem with config.yaml.\n\nBy default, removes orphaned directories (present but not configured).\nUse --create-missing to also create directories for configured agents and\ninstall their user-global commands and skills (exactly the configured\nagents; ordinary commands never first-install into an agent's home folder).\nUse --sync-hooks to update harness-specific post-edit hooks.",
        "hidden": false,
        "deprecated": false
       },
