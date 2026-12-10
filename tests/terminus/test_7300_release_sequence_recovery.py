@@ -37,6 +37,8 @@ _CLI = [sys.executable, "-m", "specify_cli"]
 def _wide_terminal(monkeypatch: pytest.MonkeyPatch) -> None:
     """Read the refusal at a wide terminal: Rich wraps at the width, which would split a long path inside a command."""
     monkeypatch.setenv("COLUMNS", "2000")
+
+
 _BANNER = "Reconciliation verified"
 
 
