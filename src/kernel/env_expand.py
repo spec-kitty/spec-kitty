@@ -50,8 +50,10 @@ org_pack_config reconstructs its exact errors") -- one detector/transform
 implementation shared by both the raising and non-raising call shapes,
 instead of a second regex fork living in ``org_pack_config.py``.
 
-Stdlib + :mod:`kernel.paths` only -- no upward import (arch-gated for all of
-``src/kernel`` by ``tests/architectural/test_kernel_no_charter_offering_import.py``, C-EXP-5).
+Uses only the stdlib and :mod:`kernel.paths`. Only the upward direction is
+gated (no import of ``charter``, ``specify_cli`` or higher layers, for all of
+``src/kernel``, by ``tests/architectural/test_kernel_no_charter_offering_import.py``
+and the layer rules, C-EXP-5); a new third-party import here is not.
 """
 
 from __future__ import annotations
