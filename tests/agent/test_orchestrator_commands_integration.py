@@ -47,8 +47,8 @@ def _disable_status_side_effects(monkeypatch: pytest.MonkeyPatch) -> None:
 def _write_tasks_index(mission_dir: Path, wp_rows: dict[str, int]) -> None:
     """Write ``tasks.md`` with a ``## WPxx`` section + ``- [x] T### …`` rows per WP.
 
-    Mirrors the real tasks.md shape counted by
-    ``core.subtask_rows.count_wp_section_subtask_rows`` — a heading whose first
+    Mirrors the real tasks.md shape walked by
+    ``core.subtask_rows.iter_wp_section_subtask_rows`` — a heading whose first
     ``WPxx`` token names the section, followed by canonical checked subtask
     rows. All rows are checked ([x]) so ``_infer_subtasks_complete`` reports the
     WP complete and the in_progress -> for_review gate passes.

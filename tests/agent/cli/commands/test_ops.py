@@ -5,16 +5,12 @@ Tests operation history and undo functionality for git backend.
 
 import subprocess
 from kernel.clock import now_utc
-from unittest.mock import MagicMock, patch
+from unittest.mock import patch
 
 import pytest
 from typer.testing import CliRunner
 
-from specify_cli.core.vcs import (
-    GIT_CAPABILITIES,
-    OperationInfo,
-    VCSBackend,
-)
+from specify_cli.core.vcs import OperationInfo
 
 
 pytestmark = [pytest.mark.git_repo]
@@ -57,15 +53,6 @@ def git_repo(tmp_path):
     )
 
     return tmp_path
-
-
-@pytest.fixture
-def mock_git_vcs():
-    """Create a mock GitVCS for testing."""
-    vcs = MagicMock()
-    vcs.backend = VCSBackend.GIT
-    vcs.capabilities = GIT_CAPABILITIES
-    return vcs
 
 
 @pytest.fixture
@@ -116,12 +103,8 @@ class TestOpsLog:
         # Import here to allow patching
         from specify_cli.cli.commands import ops as ops_module
 
-        mock_vcs = MagicMock()
-        mock_vcs.backend = VCSBackend.GIT
-        mock_vcs.capabilities = GIT_CAPABILITIES
-
         with (
-            patch.object(ops_module, "get_vcs", return_value=mock_vcs),
+            patch.object(ops_module, "is_git_available", return_value=True),
             patch(
                 "specify_cli.core.vcs.git.git_get_reflog",
                 return_value=sample_operations,
@@ -138,10 +121,6 @@ class TestOpsLog:
         """ops log should respect the --limit option."""
         from specify_cli.cli.commands import ops as ops_module
 
-        mock_vcs = MagicMock()
-        mock_vcs.backend = VCSBackend.GIT
-        mock_vcs.capabilities = GIT_CAPABILITIES
-
         # Track what limit was passed
         captured_limit = None
 
@@ -151,7 +130,7 @@ class TestOpsLog:
             return sample_operations[:limit] if limit < len(sample_operations) else sample_operations
 
         with (
-            patch.object(ops_module, "get_vcs", return_value=mock_vcs),
+            patch.object(ops_module, "is_git_available", return_value=True),
             patch(
                 "specify_cli.core.vcs.git.git_get_reflog",
                 side_effect=mock_reflog,
@@ -167,12 +146,8 @@ class TestOpsLog:
         """ops log should show appropriate message when no operations found."""
         from specify_cli.cli.commands import ops as ops_module
 
-        mock_vcs = MagicMock()
-        mock_vcs.backend = VCSBackend.GIT
-        mock_vcs.capabilities = GIT_CAPABILITIES
-
         with (
-            patch.object(ops_module, "get_vcs", return_value=mock_vcs),
+            patch.object(ops_module, "is_git_available", return_value=True),
             patch(
                 "specify_cli.core.vcs.git.git_get_reflog",
                 return_value=[],
@@ -188,12 +163,8 @@ class TestOpsLog:
         """ops log --verbose should show full operation IDs."""
         from specify_cli.cli.commands import ops as ops_module
 
-        mock_vcs = MagicMock()
-        mock_vcs.backend = VCSBackend.GIT
-        mock_vcs.capabilities = GIT_CAPABILITIES
-
         with (
-            patch.object(ops_module, "get_vcs", return_value=mock_vcs),
+            patch.object(ops_module, "is_git_available", return_value=True),
             patch(
                 "specify_cli.core.vcs.git.git_get_reflog",
                 return_value=sample_operations,
@@ -220,11 +191,7 @@ class TestOpsUndo:
         """ops undo should fail gracefully for git backend."""
         from specify_cli.cli.commands import ops as ops_module
 
-        mock_vcs = MagicMock()
-        mock_vcs.backend = VCSBackend.GIT
-        mock_vcs.capabilities = GIT_CAPABILITIES
-
-        with patch.object(ops_module, "get_vcs", return_value=mock_vcs), patch("os.getcwd", return_value=str(tmp_path)):
+        with patch("os.getcwd", return_value=str(tmp_path)):
             result = runner.invoke(ops_module.app, ["undo"])
         assert "git" in result.output.lower()
         # Should provide helpful alternatives
@@ -239,12 +206,12 @@ class TestOpsUndo:
 class TestVCSDetection:
     """Tests for VCS detection handling."""
 
-    def test_ops_log_handles_vcs_detection_error(self, runner, tmp_path):
-        """ops log should handle VCS detection errors gracefully."""
+    def test_ops_log_fails_when_git_is_unavailable(self, runner, tmp_path):
+        """ops log exits 1 with an error when git is not available."""
         from specify_cli.cli.commands import ops as ops_module
 
         with (
-            patch.object(ops_module, "get_vcs", side_effect=Exception("Not a VCS repo")),
+            patch.object(ops_module, "is_git_available", return_value=False),
             patch("os.getcwd", return_value=str(tmp_path)),
         ):
             result = runner.invoke(ops_module.app, ["log"])
@@ -266,10 +233,6 @@ class TestDisplayFormatting:
         """Long operation IDs should be truncated in display."""
         from specify_cli.cli.commands import ops as ops_module
 
-        mock_vcs = MagicMock()
-        mock_vcs.backend = VCSBackend.GIT
-        mock_vcs.capabilities = GIT_CAPABILITIES
-
         # Create operation with long ID
         long_id = "a" * 40  # 40 char SHA
         ops = [
@@ -285,7 +248,7 @@ class TestDisplayFormatting:
         ]
 
         with (
-            patch.object(ops_module, "get_vcs", return_value=mock_vcs),
+            patch.object(ops_module, "is_git_available", return_value=True),
             patch(
                 "specify_cli.core.vcs.git.git_get_reflog",
                 return_value=ops,
@@ -304,10 +267,6 @@ class TestDisplayFormatting:
         """Long descriptions should be truncated."""
         from specify_cli.cli.commands import ops as ops_module
 
-        mock_vcs = MagicMock()
-        mock_vcs.backend = VCSBackend.GIT
-        mock_vcs.capabilities = GIT_CAPABILITIES
-
         long_desc = "A" * 100  # 100 char description
         ops = [
             OperationInfo(
@@ -322,7 +281,7 @@ class TestDisplayFormatting:
         ]
 
         with (
-            patch.object(ops_module, "get_vcs", return_value=mock_vcs),
+            patch.object(ops_module, "is_git_available", return_value=True),
             patch(
                 "specify_cli.core.vcs.git.git_get_reflog",
                 return_value=ops,
@@ -349,12 +308,9 @@ class TestIntegration:
     def test_real_git_reflog(self, runner, git_repo, monkeypatch):
         """Test ops log with real git repository."""
         from specify_cli.cli.commands import ops as ops_module
-        from specify_cli.core.vcs.git import GitVCS
 
         monkeypatch.chdir(git_repo)
-        # Force git backend for this test
-        with patch.object(ops_module, "get_vcs", return_value=GitVCS()):
-            result = runner.invoke(ops_module.app, ["log"])
+        result = runner.invoke(ops_module.app, ["log"])
 
         assert result.exit_code == 0
         assert "git reflog" in result.output
@@ -364,12 +320,9 @@ class TestIntegration:
     def test_real_git_undo_fails(self, runner, git_repo, monkeypatch):
         """Test that undo fails for git with helpful message."""
         from specify_cli.cli.commands import ops as ops_module
-        from specify_cli.core.vcs.git import GitVCS
 
         monkeypatch.chdir(git_repo)
-        # Force git backend for this test
-        with patch.object(ops_module, "get_vcs", return_value=GitVCS()):
-            result = runner.invoke(ops_module.app, ["undo"])
+        result = runner.invoke(ops_module.app, ["undo"])
 
         assert result.exit_code == 1
         assert "Undo not supported" in result.output

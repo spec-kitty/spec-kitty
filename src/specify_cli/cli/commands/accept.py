@@ -304,30 +304,6 @@ def _nonartifact_residual_paths(paths: Iterable[str]) -> list[str]:
     return [path for path in paths if kind_for_mission_file(path) is None]
 
 
-def _spec_artifact_dirty_paths(repo_root: Path, mission_slug: str) -> list[str]:
-    """Return tracked-but-uncommitted spec/meta artifacts under the mission dir.
-
-    The acceptance pipeline materializes derived artifacts (e.g.
-    ``acceptance-matrix.json`` and status views) while running readiness checks
-    *before* the acceptance commit is created. Those writes happen after the
-    git-cleanliness snapshot is taken, so the acceptance commit only captures
-    ``meta.json`` and leaves the materialized artifacts modified-unstaged. This
-    helper returns those leftover tracked modifications from both surfaces.
-    Acceptance cleanup decides which copies are committable; see
-    :func:`_run_residual_acceptance_commit` for its keep-local exceptions.
-
-    M2 (T008): under coordination topology the acceptance-matrix write lands in
-    the coordination worktree, not the primary checkout, so the scan also
-    consults that surface (:func:`_coord_dirty_paths`) and unions the result —
-    a flattened/non-coord mission is unaffected (that scan returns ``[]``).
-    """
-    dirty = _primary_dirty_paths(repo_root, mission_slug)
-    for path in _coord_dirty_paths(repo_root, mission_slug):
-        if path not in dirty:
-            dirty.append(path)
-    return dirty
-
-
 def _stamp_birth_cutover_for_accept(
     repo_root: Path,
     mission_slug: str,

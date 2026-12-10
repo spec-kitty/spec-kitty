@@ -294,13 +294,10 @@ def test_build_create_payload_shape(tmp_path: Path) -> None:
     assert "origin_binding" in payload
 
 
-def test_emit_create_result_json_marks_success(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
-    marked = {"hit": False}
-    monkeypatch.setattr(seam, "mark_invocation_succeeded", lambda: marked.__setitem__("hit", True))
+def test_emit_create_result_json_emits_success_payload(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     emitted: dict[str, Any] = {}
     monkeypatch.setattr(seam, "_emit_json", lambda p: emitted.update(p))
     seam._emit_create_result_phase(_mk_result(tmp_path), resolved_mission_type="software-dev", json_output=True)
-    assert marked["hit"] is True
     assert emitted["result"] == "success"
     assert "branch_context" in emitted  # branch contract injected
 

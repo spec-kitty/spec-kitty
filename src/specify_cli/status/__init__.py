@@ -213,7 +213,6 @@ from .lane_reader import (
     has_event_log,
 )
 from .views import (
-    generate_status_view,
     git_operation_in_progress,
     materialize_if_stale,
     refresh_execution_projection,
@@ -862,7 +861,6 @@ __all__ = [
     "role_for_wp",
     "role_for_hop",
     "emit_status_transition",
-    "generate_status_view",
     "get_all_wp_lanes",
     "get_all_wp_snapshots",
     "get_wp_lane",

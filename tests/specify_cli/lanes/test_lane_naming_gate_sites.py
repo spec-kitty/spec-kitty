@@ -1,12 +1,9 @@
-"""Regression tests for three gate-pinned sites (FR-008 remainder).
+"""Regression tests for two gate-pinned sites (FR-008 remainder).
 
 Each site hand-rolled a worktree/lane name match instead of routing through
 the naming seam's parsers (``parse_lane_worktree_dir`` / ``lane_id_for_worktree_dir``).
 This file guards each fix:
 
-* ``core/vcs/detection.py::_get_locked_vcs_from_feature`` — the fake-branch
-  round trip (``parse_mission_slug_from_branch(f"kitty/mission-{name}")``)
-  under-matched a mid8-era worktree still carrying its ``NNN-`` prefix.
 * ``cli/commands/_coordination_doctor.py::_check_lane_sparse_checkout_drift`` —
   a bare ``startswith(f"{mission_slug}-lane-")`` over-matched a same-prefix
   impostor mission (the ``057-foo`` vs ``057-foobar`` trap).
@@ -17,106 +14,15 @@ This file guards each fix:
 
 from __future__ import annotations
 
-import json
 import subprocess
-from collections.abc import Iterator
 from pathlib import Path
 from typing import Any
 
 import pytest
 
 from specify_cli.cli.commands import _coordination_doctor as cd
-from specify_cli.core.vcs.detection import _clear_detection_cache, _get_locked_vcs_from_feature, get_vcs
-from specify_cli.core.vcs.types import VCSBackend
 
 pytestmark = pytest.mark.fast
-
-
-@pytest.fixture(autouse=True)
-def _clear_cache() -> Iterator[None]:
-    _clear_detection_cache()
-    yield
-    _clear_detection_cache()
-
-
-# ---------------------------------------------------------------------------
-# core/vcs/detection.py::_get_locked_vcs_from_feature
-# ---------------------------------------------------------------------------
-
-
-def test_mid8_worktree_with_nnn_prefix_resolves_mission_dir(tmp_path: Path) -> None:
-    """``057-foo-01KV6510-lane-a`` resolves the ``057-foo-01KV6510`` Mission dir.
-
-    Guards against the fake-branch round trip separating the mid8 token from
-    the slug and recovering only ``057-foo`` -- which matches neither ``==``
-    nor the ``endswith`` fallback against the real ``057-foo-01KV6510``
-    Mission dir, which would make ``_get_locked_vcs_from_feature`` return
-    ``None`` (silent lock loss) instead of the declared ``GIT`` lock.
-    The fixture's ``meta.json`` MUST carry ``mission_id`` -- without it
-    ``FsMissionResolver.all_missions()`` skips the mission entirely (C-001)
-    and the lookup never matches in either version, masking the fix.
-    """
-    feature_dir = tmp_path / "kitty-specs" / "057-foo-01KV6510"
-    feature_dir.mkdir(parents=True)
-    (feature_dir / "meta.json").write_text(json.dumps({"vcs": "git", "mission_id": "01KV6510AAAAAAAAAAAAAAAAAA"}))
-
-    worktree_root = tmp_path / ".worktrees" / "057-foo-01KV6510-lane-a"
-    src_dir = worktree_root / "src"
-    src_dir.mkdir(parents=True)
-
-    assert _get_locked_vcs_from_feature(src_dir / "file.py") is VCSBackend.GIT
-
-
-def test_legacy_worktree_dir_resolves_as_before(tmp_path: Path) -> None:
-    """Legacy ``NNN-slug-lane-a`` worktree resolves the ``NNN-slug`` Mission dir."""
-    feature_dir = tmp_path / "kitty-specs" / "057-foo"
-    feature_dir.mkdir(parents=True)
-    (feature_dir / "meta.json").write_text(json.dumps({"vcs": "git", "mission_id": "01LEGACY0AAAAAAAAAAAAAAAAA"}))
-
-    worktree_root = tmp_path / ".worktrees" / "057-foo-lane-a"
-    src_dir = worktree_root / "src"
-    src_dir.mkdir(parents=True)
-
-    assert _get_locked_vcs_from_feature(src_dir / "file.py") is VCSBackend.GIT
-
-
-def test_plain_worktree_dir_resolves_as_before(tmp_path: Path) -> None:
-    """A bare (no ``NNN-``, no mid8) ``foo-lane-a`` worktree resolves ``foo``."""
-    feature_dir = tmp_path / "kitty-specs" / "foo"
-    feature_dir.mkdir(parents=True)
-    (feature_dir / "meta.json").write_text(json.dumps({"vcs": "git", "mission_id": "01PLAIN00AAAAAAAAAAAAAAAAA"}))
-
-    worktree_root = tmp_path / ".worktrees" / "foo-lane-a"
-    src_dir = worktree_root / "src"
-    src_dir.mkdir(parents=True)
-
-    assert _get_locked_vcs_from_feature(src_dir / "file.py") is VCSBackend.GIT
-
-
-def test_prefix_collision_mission_dir_is_not_matched(tmp_path: Path) -> None:
-    """A ``057-foobar`` mission dir must NOT satisfy a ``057-foo`` worktree.
-
-    Guards against the ``endswith``/prefix trap the fake-branch round trip's
-    fallback historically fell into: an unrelated same-prefix mission must
-    never be picked because its name happens to end similarly. Asserts
-    ``None`` directly (not the ``get_vcs`` auto-detect fallback, which is
-    always ``GIT`` and would pass whether or not the lock was found).
-    """
-    unrelated = tmp_path / "kitty-specs" / "057-foobar"
-    unrelated.mkdir(parents=True)
-    (unrelated / "meta.json").write_text(json.dumps({"vcs": "git", "mission_id": "01COLLIDEAAAAAAAAAAAAAAAAA"}))
-
-    worktree_root = tmp_path / ".worktrees" / "057-foo-lane-a"
-    src_dir = worktree_root / "src"
-    src_dir.mkdir(parents=True)
-
-    # No matching Mission dir exists for "057-foo" -- the unrelated
-    # "057-foobar" mission must never be picked by prefix accident.
-    assert _get_locked_vcs_from_feature(src_dir / "file.py") is None
-
-    # get_vcs still auto-detects git (the only backend), so the caller-facing
-    # contract is unaffected by the missing lock.
-    assert get_vcs(src_dir / "file.py").backend == VCSBackend.GIT
 
 
 # ---------------------------------------------------------------------------

@@ -79,7 +79,7 @@ if TYPE_CHECKING:
     from specify_cli.git.origin_freshness import ReviewLaneAction
     from specify_cli.invocation.record import OpStartedEvent
 
-from charter.activation.context import build_charter_context
+from charter.activation.context import build_charter_context  # noqa: F401 -- late-bound via workflow_executor._wf() / patched by tests
 from specify_cli.cli.commands._owned_checkout import owned_checkout_option
 from specify_cli.cli.commands.agent.tasks import _collect_status_artifacts  # noqa: F401 -- late-bound via workflow_executor._wf() / patched by tests
 from specify_cli.cli.commands.implement import implement as top_level_implement
@@ -1264,24 +1264,6 @@ def _print_commit_summary(*, command_name: str, json_output: bool = False) -> No
         print(
             f"  - {receipt['destination_ref']}  {short_sha}  {receipt['message']}  {glyph}"
         )
-
-
-def _render_charter_context(
-    repo_root: Path, action: str, *, mission_type: str | None = None
-) -> str:
-    """Render charter context for workflow prompts.
-
-    WP11 (T062/B-8/FR-012): ``mission_type`` is forwarded so the action
-    doctrine bundle resolves for the mission grain instead of degrading to a
-    typeless (empty) bundle.
-    """
-    try:
-        context = build_charter_context(
-            repo_root, action=action, mark_loaded=True, mission_type=mission_type
-        )
-        return context.text
-    except Exception as exc:
-        return f"Governance: unavailable ({exc})"
 
 
 app = typer.Typer(name="action", help="Mission action commands that display prompts and instructions for agents", no_args_is_help=True)

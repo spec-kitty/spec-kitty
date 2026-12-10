@@ -113,6 +113,14 @@ def test_base_ref_local_only_is_kept(tmp_path: Path) -> None:
     assert resolve_base_ref(tmp_path, "main") == ("main", sha)
 
 
+def test_base_ref_with_a_leading_dash_is_read_as_a_ref(tmp_path: Path) -> None:
+    """#1917: a branch named like a ``git rev-parse`` option resolves as a ref, not as that option."""
+    _init_repo(tmp_path)
+    sha = git_out(tmp_path, "rev-parse", "main")
+    git_out(tmp_path, "update-ref", "refs/heads/--git-dir", sha)
+    assert resolve_base_ref(tmp_path, "--git-dir") == ("--git-dir", sha)
+
+
 def _with_origin(tmp_path: Path) -> tuple[Path, Path]:
     origin = tmp_path / "origin"
     clone = tmp_path / "clone"

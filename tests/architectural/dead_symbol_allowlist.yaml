@@ -773,9 +773,6 @@ entries:
 - module: specify_cli.task_metadata_validation
   name: detect_lane_mismatch
   category: category_b_grandfathered_legacy
-- module: specify_cli.task_metadata_validation
-  name: validate_task_metadata
-  category: category_b_grandfathered_legacy
 - module: specify_cli.template.asset_generator
   name: _convert_markdown_syntax_to_format
   category: category_b_grandfathered_legacy
@@ -1287,8 +1284,6 @@ widened_grandfathered_470:
     name: INVALID_WP_OWNED_FILES_KITTY_SPECS
   - module: specify_cli.cli.commands.intake
     name: MAX_BRIEF_FILE_SIZE_BYTES
-  - module: specify_cli.cli.helpers
-    name: check_version_compatibility
   - module: specify_cli.context.mission_resolver
     name: FakeMissionResolver
   - module: specify_cli.contracts.anchoring
@@ -1297,10 +1292,6 @@ widened_grandfathered_470:
     name: has_diagnostic_locator_marker
   - module: specify_cli.core.subtask_rows
     name: count_subtask_rows
-  - module: specify_cli.core.subtask_rows
-    name: count_wp_section_subtask_rows
-  - module: specify_cli.core.subtask_rows
-    name: uncheck_wp_section_subtask_rows
   - module: specify_cli.doc_analysis.doc_state
     name: ensure_documentation_state
   - module: specify_cli.doc_analysis.doc_state
@@ -1334,8 +1325,6 @@ widened_grandfathered_470:
   - module: specify_cli.mission
     name: discover_missions
   - module: specify_cli.mission
-    name: get_active_mission
-  - module: specify_cli.mission
     name: validate_deliverables_path
   - module: specify_cli.mission_metadata
     name: get_change_mode
@@ -1351,8 +1340,6 @@ widened_grandfathered_470:
     name: reset_emitted_for_testing
   - module: specify_cli.retrospective.events
     name: ProposalGeneratedPayload
-  - module: specify_cli.shims.registry
-    name: get_all_skills
   - module: specify_cli.status.adapters
     name: reset_handlers
   - module: specify_cli.status.cutover_eligibility

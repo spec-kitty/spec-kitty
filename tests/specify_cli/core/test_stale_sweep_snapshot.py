@@ -45,7 +45,7 @@ them):
   only ``shell_pid`` reference is ``repair_lane_mismatch``'s parameter, which
   is folded into a free-text Activity-Log audit note (MIGRATION-ONLY legacy
   lane repair) and is never read back as a claim-liveness signal by
-  ``detect_lane_mismatch``/``validate_task_metadata``/``scan_all_tasks_for_mismatches``.
+  ``detect_lane_mismatch``/``scan_all_tasks_for_mismatches``.
   There is no reader in this file for T022 to migrate.
 * the claim ``shell_pid``/``agent`` frontmatter write is already retired
   unconditionally — ``workflow_executor.py::_implement_write_claim_and_commit``
@@ -91,7 +91,6 @@ from specify_cli.status import read_events
 from specify_cli.task_metadata_validation import (
     detect_lane_mismatch,
     repair_lane_mismatch,
-    validate_task_metadata,
 )
 from tests.lane_test_utils import lane_worktree_path, write_single_lane_manifest
 
@@ -370,11 +369,11 @@ class TestTaskMetadataValidationHasNoLivenessReader:
             "by the legacy repair path"
         )
 
-    def test_validate_task_metadata_never_inspects_shell_pid(self, tmp_path: Path) -> None:
-        """``validate_task_metadata``/``detect_lane_mismatch`` validate lane
-        + required-field shape only -- a frontmatter ``shell_pid`` value
-        (live, stale, or absent) never changes their verdict, confirming
-        there is no claim-liveness decision embedded in this module."""
+    def test_detect_lane_mismatch_never_inspects_shell_pid(self, tmp_path: Path) -> None:
+        """``detect_lane_mismatch`` compares lane and directory only -- a
+        frontmatter ``shell_pid`` value (live, stale, or absent) never changes
+        its verdict, confirming there is no claim-liveness decision embedded
+        in this module."""
         task_file = tmp_path / "tasks" / "planned" / "WP01.md"
         task_file.parent.mkdir(parents=True)
         write_frontmatter(
@@ -388,13 +387,12 @@ class TestTaskMetadataValidationHasNoLivenessReader:
             "\n",
         )
 
-        issues_with_pid = validate_task_metadata(task_file)
+        with_pid = detect_lane_mismatch(task_file)
 
         frontmatter, body = read_frontmatter(task_file)
         del frontmatter["shell_pid"]
         write_frontmatter(task_file, frontmatter, body)
-        issues_without_pid = validate_task_metadata(task_file)
+        without_pid = detect_lane_mismatch(task_file)
 
-        assert issues_with_pid == issues_without_pid == []
-        has_mismatch, _expected, _actual = detect_lane_mismatch(task_file)
-        assert has_mismatch is False
+        assert with_pid == without_pid
+        assert with_pid[0] is False

@@ -37,7 +37,7 @@ A dated snapshot of the 184 test files under `tests/integration` (177) and `test
 | `test_cli_smoke.py` | partly | 1, 2 (done) | Create, documentation create, the refusals, `setup-plan` and the full flow to review moved to `mission/mission-create.feature` and `mission/lifecycle.feature`. The template-override test writes `.kittify/overrides/` (CLI-managed) and stays. |
 | `test_coord_status_off_target_lifecycle.py` | scenario | 2 (done) | Moved to `mission/lifecycle.feature`: status stays off the target branch and on the coordination branch. |
 | `test_feature_alias_smoke.py` | scenario | 1 (done) | The retired Mission alias option is refused with exit 2 ([migration note](../../migrations/feature-flag-deprecation.md)). Retired into `mission-create.feature`. |
-| `test_mission_create_clean_output.py` | unit | D (done) | A source scan and three in-process checks of the diagnostics module; moved to `tests/specify_cli/cli/commands/agent/`, and the one test that could not fail was deleted. |
+| `test_mission_create_clean_output.py` | unit | D (done) | A source scan and three in-process checks of the diagnostics dedup helpers; moved to `tests/specify_cli/cli/commands/agent/`, and the one test that could not fail was deleted. The helpers had no reader and were later deleted with the moved file; the emitted `create --json` payload is checked in `test_mission_create_phases.py`. |
 | `test_upgrade_post_state.py` | keep | - | Writes a legacy `.kittify/metadata.yaml`; a scenario would need an older wheel. |
 | `test_worktree_owned_root_concurrency.py` | keep | 2 (decided) | Concurrency with a barrier and measured overlap, and the retry helper's unit tests; scenarios run one CLI command at a time. |
 

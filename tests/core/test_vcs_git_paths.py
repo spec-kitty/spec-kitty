@@ -12,7 +12,6 @@ from pathlib import Path
 import pytest
 
 from specify_cli.core.vcs.git import (
-    GitVCS,
     git_diff_names,
     git_diff_names_checked,
     git_ls_tree_names_checked,
@@ -107,60 +106,3 @@ class TestLsTreeHelperReturnsExactPaths:
 
         assert git_ls_tree_names_checked(repo, "0" * 40, "kitty-specs/x/") is None
         assert git_ls_tree_names_checked(repo, "HEAD", "kitty-specs/x/") == ()
-
-
-class TestGitVcsStatusProbes:
-    def test_workspace_info_sees_a_dirty_quoted_path(self, tmp_path: Path) -> None:
-        repo = _repo(tmp_path)
-        _write(repo, _SPACED, "dirty\n")
-
-        info = GitVCS().get_workspace_info(repo)
-
-        assert info is not None
-        assert info.has_uncommitted is True
-
-    def test_workspace_info_clean_tree_has_no_uncommitted(self, tmp_path: Path) -> None:
-        repo = _repo(tmp_path)
-
-        info = GitVCS().get_workspace_info(repo)
-
-        assert info is not None
-        assert info.has_uncommitted is False
-
-    def _conflict(self, repo: Path, rel: str) -> None:
-        _write(repo, rel, "base\n")
-        _git(repo, "add", "-A")
-        _git(repo, "commit", "-q", "-m", "base")
-        _git(repo, "branch", "side")
-        _write(repo, rel, "main\n")
-        _git(repo, "commit", "-q", "-am", "main edit")
-        _git(repo, "checkout", "-q", "side")
-        _write(repo, rel, "side\n")
-        _git(repo, "commit", "-q", "-am", "side edit")
-        _git(repo, "checkout", "-q", "main")
-        subprocess.run(["git", "merge", "side"], cwd=repo, capture_output=True, check=False)
-
-    @pytest.mark.parametrize("rel", ["a b/c.txt", "é/c.txt"])
-    def test_conflict_in_a_quoted_path_is_detected_with_its_real_name(self, tmp_path: Path, rel: str) -> None:
-        repo = _repo(tmp_path)
-        self._conflict(repo, rel)
-        vcs = GitVCS()
-
-        assert vcs.has_conflicts(repo) is True
-        assert [conflict.file_path for conflict in vcs.detect_conflicts(repo)] == [Path(rel)]
-
-    def test_no_conflicts_in_a_clean_repository(self, tmp_path: Path) -> None:
-        repo = _repo(tmp_path)
-        vcs = GitVCS()
-
-        assert vcs.has_conflicts(repo) is False
-        assert vcs.detect_conflicts(repo) == []
-
-    def test_probes_outside_a_repository_report_nothing_instead_of_raising(self, tmp_path: Path) -> None:
-        # Advisory probes: an unreadable status is "no conflicts", never a crash.
-        plain = tmp_path / "plain"
-        plain.mkdir()
-        vcs = GitVCS()
-
-        assert vcs.has_conflicts(plain) is False
-        assert vcs.detect_conflicts(plain) == []

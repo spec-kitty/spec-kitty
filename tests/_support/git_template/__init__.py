@@ -140,16 +140,16 @@ def templated_repo(tmp_path: Path) -> Iterator[Path]:
     yielded path is a normal working repo with one commit on ``main`` and a
     configured commit identity.
 
-    VCS-detection caches (``is_git_available`` / ``get_git_version``) are
+    The git-detection cache (``is_git_available``) is
     cleared around the fixture so that detection never observes stale state
     from a prior test — preserving the ``cache_clear()`` semantics the
     repo-root resolver and existing git fixtures rely on.
     """
-    from specify_cli.core.vcs.detection import _clear_detection_cache
+    from specify_cli.core.vcs.detection import is_git_available
 
-    _clear_detection_cache()
+    is_git_available.cache_clear()
     repo = clone_template(tmp_path / "repo")
     try:
         yield repo
     finally:
-        _clear_detection_cache()
+        is_git_available.cache_clear()

@@ -16,9 +16,7 @@ import pytest
 from specify_cli.shims.registry import (
     CLI_DRIVEN_COMMANDS,
     CONSUMER_SKILLS,
-    INTERNAL_SKILLS,
     PROMPT_DRIVEN_COMMANDS,
-    get_all_skills,
     is_cli_driven,
     is_prompt_driven,
 )
@@ -54,34 +52,9 @@ class TestConsumerSkills:
     def test_retired_checklist_is_not_consumer_facing(self) -> None:
         assert "checklist" not in CONSUMER_SKILLS
 
-    def test_internal_skills_not_in_consumer(self) -> None:
-        for skill in INTERNAL_SKILLS:
-            assert skill not in CONSUMER_SKILLS, f"{skill} should not be consumer-facing"
-
-
-class TestInternalSkills:
     @pytest.mark.parametrize("skill", ["doctor", "materialize", "debug"])
-    def test_known_internal_skills_present(self, skill: str) -> None:
-        assert skill in INTERNAL_SKILLS
-
-    def test_internal_skills_is_frozenset(self) -> None:
-        assert isinstance(INTERNAL_SKILLS, frozenset)
-
-
-class TestGetAllSkills:
-    def test_contains_consumer_skills(self) -> None:
-        all_skills = get_all_skills()
-        assert CONSUMER_SKILLS.issubset(all_skills)
-
-    def test_contains_internal_skills(self) -> None:
-        all_skills = get_all_skills()
-        assert INTERNAL_SKILLS.issubset(all_skills)
-
-    def test_is_union(self) -> None:
-        assert get_all_skills() == CONSUMER_SKILLS | INTERNAL_SKILLS
-
-    def test_returns_frozenset(self) -> None:
-        assert isinstance(get_all_skills(), frozenset)
+    def test_operator_only_commands_are_not_consumer_facing(self, skill: str) -> None:
+        assert skill not in CONSUMER_SKILLS, f"{skill} should not be consumer-facing"
 
 
 class TestPromptDrivenCommands:

@@ -1,7 +1,6 @@
 """mission_number assignment, bake and verification cluster.
 
-Relocated verbatim from ``consolidation/ordering.py`` by #2600 (epic #2026):
-``ordering.py`` now holds only dependency merge ordering. The package's
+Relocated verbatim from the former ``consolidation/ordering.py`` by #2600 (epic #2026). The package's
 ``__init__`` (:mod:`specify_cli.consolidation.mission_number`) stays the
 standard-library-only ``is_assigned_mission_number`` leaf that
 ``consolidation/drivers.py`` imports inside git's merge-driver subprocess. The
@@ -60,8 +59,8 @@ __all__ = [
     "_read_target_tree_mission_number",
 ]
 
-# The cluster's module-logger records keep the logger name they had in
-# ``ordering.py`` (#2600 is a pure move: log labels do not change).
+# The cluster's module-logger records keep the logger name they had in the
+# former ``ordering.py`` (#2600 was a pure move: log labels do not change).
 logger = logging.getLogger("specify_cli.consolidation.ordering")
 
 

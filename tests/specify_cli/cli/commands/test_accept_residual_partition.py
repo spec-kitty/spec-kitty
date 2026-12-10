@@ -10,7 +10,7 @@ followed from that:
   writes to under coord topology), but a raw ``git commit`` in the PRIMARY
   checkout can only ever commit files tracked in the PRIMARY tree — it has no
   way to reach a *different* git worktree at all.
-* **M2 dirty-detection gap (T008)** — ``_spec_artifact_dirty_paths`` scanned
+* **M2 dirty-detection gap (T008)** — the dirty scan read
   only ``git_status_entries(repo_root)`` (the PRIMARY tree). Under coord
   topology the matrix write lands in the coordination worktree, a completely
   separate git checkout, so its dirt was invisible to the scan and the
@@ -19,8 +19,7 @@ followed from that:
 These tests build a REAL coordination-topology mission (a genuine
 ``git worktree`` materialised via the canonical
 :class:`~specify_cli.coordination.workspace.CoordinationWorkspace`, not a
-mock) and drive ``_spec_artifact_dirty_paths`` /
-``_commit_residual_acceptance_artifacts`` directly — the same function-level
+mock) and drive ``_commit_residual_acceptance_artifacts`` directly — the same function-level
 seam ``test_accept_clean_tree.py``'s
 ``test_residual_acceptance_commit_is_scoped_to_mission_paths`` already pins
 for the PRIMARY-only case. The reporting case below instead drives the real
@@ -54,11 +53,11 @@ from kernel.git import GitPath, StatusEntry
 from specify_cli.acceptance import _filter_coordination_residue
 from specify_cli.cli.commands import accept as accept_module
 from specify_cli.cli.commands.accept import (
+    _coord_dirty_paths,
     _commit_residual_acceptance_artifacts,
     _nonartifact_residual_paths,
     _residual_commit_files,
     _run_residual_acceptance_commit,
-    _spec_artifact_dirty_paths,
     accept,
 )
 from specify_cli.task_utils import TaskCliError
@@ -175,8 +174,7 @@ def _build_coord_mission(repo_root: Path, *, primary_dir_name: str = _HANDLE) ->
 
     # Commit an initial (pending) matrix on the coord branch so the later
     # rewrite registers as tracked-modified dirt, not an untracked file (the
-    # dirty scan deliberately excludes ``??`` — see
-    # ``_spec_artifact_dirty_paths``'s docstring).
+    # dirty scan deliberately excludes ``??``).
     write_acceptance_matrix(coord_feature_dir, _initial_matrix())
     _git(coord_root, "add", "-A")
     _git(coord_root, "commit", "-q", "-m", "coord baseline")
@@ -189,9 +187,8 @@ def test_dirty_scan_detects_coord_worktree_residue(tmp_path: Path) -> None:
 
     ``write_acceptance_matrix`` rewrites the matrix in the COORD worktree
     (mirroring what accept's readiness checks do); the PRIMARY checkout stays
-    perfectly clean throughout. Pre-fix, ``_spec_artifact_dirty_paths`` only
-    consulted ``git_status_entries(repo_root)`` (primary) and returned ``[]`` —
-    the M2 gap this test proves RED against.
+    perfectly clean throughout. A scan of ``git_status_entries(repo_root)`` (primary) alone returns ``[]``:
+    the M2 gap.
     """
     repo_root = (tmp_path / "repo").resolve()
     repo_root.mkdir()
@@ -215,7 +212,7 @@ def test_dirty_scan_detects_coord_worktree_residue(tmp_path: Path) -> None:
 
     assert _porcelain(repo_root) == "", "primary must stay clean for this scenario"
 
-    dirty = _spec_artifact_dirty_paths(repo_root, _HANDLE)
+    dirty = _coord_dirty_paths(repo_root, _HANDLE)
 
     assert f"kitty-specs/{_HANDLE}/acceptance-matrix.json" in dirty, (
         "coord-worktree dirt (where write_acceptance_matrix actually writes under coord topology) was not detected — M2 gap"
@@ -252,7 +249,7 @@ def test_dirty_scan_uses_coord_mission_dir_when_primary_dir_has_no_mid8(tmp_path
         ),
     )
 
-    dirty = _spec_artifact_dirty_paths(repo_root, _SLUG)
+    dirty = _coord_dirty_paths(repo_root, _SLUG)
 
     assert dirty == [f"kitty-specs/{_HANDLE}/acceptance-matrix.json"]
 

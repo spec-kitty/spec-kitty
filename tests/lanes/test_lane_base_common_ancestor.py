@@ -1,6 +1,6 @@
 """FR-009 / ADR ``2026-07-29-1``: lane-base common-ancestor regression tests (WP01).
 
-Covers T005's Definition-of-Done trio:
+Covers T005's Definition-of-Done:
 
 1. A lane created from the recorded ``planning_commit_sha`` shares a common
    ancestor with the consolidation base (both the ``coordination_branch`` /
@@ -8,9 +8,6 @@ Covers T005's Definition-of-Done trio:
    the ADR's merge step now adds).
 2. A representative write made on the lane survives consolidation with zero
    silent reversion.
-3. ``merge/ordering.get_merge_order`` (the topological sort) is unaffected by
-   the lane-base change -- it is proven base-independent by construction (no
-   git repository at all is required to run it).
 
 Plus focused coverage of the new pieces this WP introduces: the
 ``LanesManifest.planning_commit_sha`` schema slot (round-trip + backward
@@ -38,7 +35,6 @@ from specify_cli.lanes.worktree_allocator import (
     _merge_recorded_planning_commit,
     allocate_lane_worktree,
 )
-from specify_cli.consolidation.ordering import get_merge_order
 
 pytestmark = [pytest.mark.git_repo]
 
@@ -233,30 +229,6 @@ class TestWriteSurvivesConsolidation:
             "planning artifact must survive consolidation -- zero silent reversion"
         )
         assert "Lane base fix" in (feature_dir / "spec.md").read_text(encoding="utf-8")
-
-
-# ---------------------------------------------------------------------------
-# DoD 3 -- merge/ordering.py topo-sort is base-independent
-# ---------------------------------------------------------------------------
-
-
-class TestOrderingUnaffectedByLaneBase:
-    def test_get_merge_order_requires_no_git_repository(self, tmp_path: Path) -> None:
-        """``get_merge_order`` is a pure frontmatter topo-sort (research.md D-5):
-        it never inspects git ancestry, so it cannot be perturbed by this WP's
-        lane-base change. Proven by running it against a bare, non-git
-        ``tmp_path`` -- if it consulted git ancestry in any way, this would
-        fail with a "not a git repository" error instead of sorting cleanly.
-        """
-        workspaces = [
-            (tmp_path / "wt-b", "WP02", "kitty/WP02"),
-            (tmp_path / "wt-a", "WP01", "kitty/WP01"),
-        ]
-        # No dependency frontmatter present -> falls back to numerical order,
-        # exercising the real (unmocked) build_dependency_graph read against
-        # a feature_dir with no tasks/ directory at all.
-        result = get_merge_order(workspaces, tmp_path)
-        assert [wp_id for _, wp_id, _ in result] == ["WP01", "WP02"]
 
 
 # ---------------------------------------------------------------------------

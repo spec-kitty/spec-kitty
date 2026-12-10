@@ -22,7 +22,6 @@ from specify_cli.context.errors import (
 )
 from charter.activation.api import read_mission_type
 from specify_cli.context.models import MissionContext
-from specify_cli.context.store import load_context as _load_context
 from specify_cli.context.store import save_context
 from specify_cli.core.git_ops import resolve_primary_branch
 from specify_cli.core.paths import load_meta_fail_closed, read_target_branch_from_meta
@@ -314,56 +313,3 @@ def resolve_context(
     save_context(context, repo_root)
 
     return context
-
-
-def resolve_or_load(
-    token: str | None,
-    wp_code: str | None,
-    mission_slug: str | None,
-    agent: str,
-    repo_root: Path,
-) -> MissionContext:
-    """Main entry point: load from token or resolve from arguments.
-
-    - If ``token`` is provided: load the persisted context directly.
-    - If ``token`` is None and both ``wp_code`` and ``mission_slug`` are
-      provided: resolve a new context.
-    - If ``token`` is None and either ``wp_code`` or ``mission_slug`` is
-      missing: raise ``MissingArgumentError``.
-
-    This function never scans or guesses.
-
-    Args:
-        token: Existing context token, or None.
-        wp_code: Work package code (e.g., "WP01"), or None.
-        mission_slug: Feature slug, or None.
-        agent: Agent name for new context creation.
-        repo_root: Repository root path.
-
-    Returns:
-        The loaded or newly resolved MissionContext.
-
-    Raises:
-        MissingArgumentError: If neither token nor both wp_code/mission_slug
-            are provided.
-        ContextNotFoundError: If the token file does not exist.
-        ContextCorruptedError: If the token file is invalid.
-    """
-    if token:
-        return _load_context(token, repo_root)
-
-    if wp_code and mission_slug:
-        return resolve_context(wp_code, mission_slug, agent, repo_root)
-
-    missing: list[str] = []
-    if not wp_code:
-        missing.append("--wp <WP_CODE>")
-    if not mission_slug:
-        missing.append("--mission <MISSION_SLUG>")
-
-    msg = (
-        f"Missing required argument(s): {', '.join(missing)}. "
-        "Either provide a --context <token> or both --wp and --mission. "
-        "No scanning or auto-detection is performed."
-    )
-    raise MissingArgumentError(msg)

@@ -260,27 +260,6 @@ print("PASS")
             f"Process {i} didn't output PASS: {stdout}"
         )
 
-def test_version_mismatch_detection_in_regular_mode():
-    """Verify version mismatch is properly detected outside test mode.
-
-    This test verifies the normal version checking logic still works
-    when NOT in test mode.
-    """
-    from specify_cli.core.version_checker import compare_versions
-
-    # Test various comparison scenarios
-    result, mismatch_type = compare_versions("0.10.0", "0.9.0")
-    assert result == 1  # CLI newer
-    assert mismatch_type == "cli_newer"
-
-    result, mismatch_type = compare_versions("0.9.0", "0.10.0")
-    assert result == -1  # CLI older
-    assert mismatch_type == "project_newer"
-
-    result, mismatch_type = compare_versions("0.10.0", "0.10.0")
-    assert result == 0  # Match
-    assert mismatch_type == "match"
-
 def test_test_isolation_helper_function():
     """Verify assert_test_isolation() helper works correctly."""
     # This should pass if isolation is correct

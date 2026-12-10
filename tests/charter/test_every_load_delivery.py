@@ -341,23 +341,6 @@ class TestGrainCallersForwardMissionType:
             "the action bundle resolves rather than degrading to typeless (FR-012)"
         )
 
-    def test_workflow_render_forwards_mission_type(self, tmp_path: Path) -> None:
-        from specify_cli.cli.commands.agent import workflow as wf
-
-        captured: dict[str, object] = {}
-
-        class _Result:
-            mode = "bootstrap"
-            text = "stub"
-
-        def _spy(repo_root: Path, **kwargs: object) -> _Result:
-            captured.update(kwargs)
-            return _Result()
-
-        with patch.object(wf, "build_charter_context", _spy):
-            wf._render_charter_context(tmp_path, "implement", mission_type="software-dev")
-        assert captured.get("mission_type") == "software-dev"
-
 
 # ===========================================================================
 # B-9 — build_with_scope forwards the feature_dir grain (coverage added, not

@@ -76,38 +76,3 @@ def load_context(token: str, repo_root: Path) -> MissionContext:
     except KeyError as exc:
         msg = f"Context token '{token}' is missing required field: {exc}"
         raise ContextCorruptedError(msg) from exc
-
-
-def list_contexts(repo_root: Path) -> list[ContextToken]:
-    """List all persisted context tokens.
-
-    Args:
-        repo_root: Repository root path.
-
-    Returns:
-        A list of ContextToken objects for each ``.json`` file in the
-        contexts directory. Returns an empty list if the directory does
-        not exist.
-    """
-    contexts_dir = _contexts_dir(repo_root)
-    if not contexts_dir.exists():
-        return []
-
-    tokens: list[ContextToken] = []
-    for path in sorted(contexts_dir.glob("*.json")):
-        tokens.append(ContextToken(token=path.stem, context_path=path))
-    return tokens
-
-
-def delete_context(token: str, repo_root: Path) -> None:
-    """Delete a persisted context token file.
-
-    No error is raised if the file does not exist.
-
-    Args:
-        token: The opaque context token string.
-        repo_root: Repository root path.
-    """
-    context_path = _contexts_dir(repo_root) / f"{token}.json"
-    if context_path.exists():
-        context_path.unlink()

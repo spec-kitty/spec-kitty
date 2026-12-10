@@ -21,8 +21,8 @@ import pytest
 
 from specify_cli.frontmatter import write_frontmatter
 from specify_cli.task_metadata_validation import (
+    detect_lane_mismatch,
     repair_lane_mismatch,
-    validate_task_metadata,
 )
 from specify_cli.template import parse_frontmatter
 
@@ -61,7 +61,7 @@ corrupts WP frontmatter when rewriting the file.
 
 - Repaired files contain exactly one frontmatter block.
 - The corrected `lane` value matches the directory the file lives in.
-- `validate_task_metadata()` reports zero issues after repair.
+- `detect_lane_mismatch()` reports no mismatch after repair.
 
 ## Activity Log
 
@@ -105,7 +105,7 @@ class TestRepairLaneMismatchFrontmatterCorruption:
         assert body.count("## Objective") == 1, "body must not be duplicated"
         assert body.count("## Acceptance Criteria") == 1
 
-        assert validate_task_metadata(task_file) == []
+        assert detect_lane_mismatch(task_file)[0] is False
 
     def test_repair_does_not_corrupt_body_on_multiple_repairs(self, tmp_path: Path) -> None:
         """A second no-op call (already-matching lane) must not re-corrupt the file."""
@@ -122,7 +122,7 @@ class TestRepairLaneMismatchFrontmatterCorruption:
 
         raw = task_file.read_text(encoding="utf-8-sig")
         assert raw.count("\n---\n") == 1
-        assert validate_task_metadata(task_file) == []
+        assert detect_lane_mismatch(task_file)[0] is False
 
 
 if __name__ == "__main__":

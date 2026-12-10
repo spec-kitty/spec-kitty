@@ -2,9 +2,7 @@
 
 Leaf module (standard library only): no ``specify_cli`` or third-party
 imports, so it can be imported both by :mod:`specify_cli.consolidation.drivers`
-(which must not pull in :mod:`specify_cli.consolidation.ordering`, per that
-module's own import-boundary contract) and by ``ordering.py`` /
-``cli/commands/agent/mission_check_prerequisites.py`` without risking a cycle.
+and by ``cli/commands/agent/mission_check_prerequisites.py`` without risking a cycle.
 
 Before this module existed, two definitions of "assigned" disagreed:
 ``ordering._is_assigned_mission_number`` treated 0 and negative integers as

@@ -48,29 +48,6 @@ _GIT_OP_MARKERS: tuple[str, ...] = (
 )
 
 
-def generate_status_view(feature_dir: Path) -> dict[str, Any]:
-    """Read the event log and return the current snapshot as a dict.
-
-    Reads events via ``read_events(feature_dir)``, reduces to a
-    ``StatusSnapshot``, and returns its dict representation.
-
-    Returns:
-        Snapshot dict suitable for JSON serialisation.
-        Returns an empty snapshot dict if the event log is missing
-        or contains no events.
-    """
-    events = read_events(feature_dir)
-    snapshot = reduce(events)
-    identity = resolve_mission_identity(feature_dir)
-    snapshot.mission_number = (
-        str(identity.mission_number)
-        if identity.mission_number is not None
-        else None
-    )
-    snapshot.mission_type = identity.mission_type
-    return snapshot.to_dict()
-
-
 def write_derived_views(
     feature_dir: Path,
     derived_dir: Path,

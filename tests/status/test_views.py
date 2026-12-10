@@ -17,7 +17,6 @@ from specify_cli.status.models import TransitionRequest
 from specify_cli.status.reducer import materialize
 from specify_cli.status.views import (
     BOARD_SUMMARY_FILENAME,
-    generate_status_view,
     write_derived_views,
 )
 
@@ -32,47 +31,6 @@ def feature_dir(tmp_path: Path) -> Path:
     fd = tmp_path / "kitty-specs" / _SLUG
     (fd / "tasks").mkdir(parents=True)
     return fd
-
-
-class TestGenerateStatusView:
-    def test_empty_event_log_returns_empty_snapshot(self, feature_dir: Path) -> None:
-        """generate_status_view on empty feature returns empty snapshot dict."""
-        result = generate_status_view(feature_dir)
-        assert isinstance(result, dict)
-        assert result.get("work_packages", {}) == {}
-
-    def test_returns_snapshot_after_events(self, feature_dir: Path, seed_to_planned: Callable) -> None:
-        """generate_status_view reflects emitted transitions."""
-        seed_to_planned(feature_dir, "WP01", slug=_SLUG)
-        emit_status_transition(
-            TransitionRequest(
-                feature_dir=feature_dir,
-                mission_slug=_SLUG,
-                wp_id="WP01",
-                to_lane="claimed",
-                actor="agent-1",
-            )
-        )
-        result = generate_status_view(feature_dir)
-        wps = result.get("work_packages", {})
-        assert "WP01" in wps
-        assert wps["WP01"]["lane"] == "claimed"
-
-    def test_snapshot_matches_materialize(self, feature_dir: Path, seed_to_planned: Callable) -> None:
-        """generate_status_view result matches materialize().to_dict()."""
-        seed_to_planned(feature_dir, "WP02", slug=_SLUG)
-        emit_status_transition(
-            TransitionRequest(
-                feature_dir=feature_dir,
-                mission_slug=_SLUG,
-                wp_id="WP02",
-                to_lane="claimed",
-                actor="agent-2",
-            )
-        )
-        view_result = generate_status_view(feature_dir)
-        materialize_result = materialize(feature_dir).to_dict()
-        assert view_result["work_packages"] == materialize_result["work_packages"]
 
 
 class TestWriteDerivedViews:

@@ -1,9 +1,7 @@
-"""Skill allowlist — consumer-facing vs internal-only skills.
+"""Skill allowlist — the consumer-facing skills.
 
 Only skills in ``CONSUMER_SKILLS`` are written to agent shim directories
-during ``generate_all_shims()``.  Skills in ``INTERNAL_SKILLS`` are
-reserved for operator/developer use and must never appear in generated
-command directories.
+during ``generate_all_shims()``.
 
 Consumer skills are further sub-classified as either *prompt-driven* or
 *CLI-driven*:
@@ -37,16 +35,6 @@ CONSUMER_SKILLS: frozenset[str] = frozenset(
         "analyze",
         "research",
         "charter",
-    }
-)
-
-# Skills reserved for spec-kitty operators and developers.
-# These are NEVER written to consumer agent directories.
-INTERNAL_SKILLS: frozenset[str] = frozenset(
-    {
-        "doctor",
-        "materialize",
-        "debug",
     }
 )
 
@@ -120,6 +108,3 @@ def is_cli_driven(skill_name: str) -> bool:
     return skill_name in CLI_DRIVEN_COMMANDS
 
 
-def get_all_skills() -> frozenset[str]:
-    """Return the union of consumer and internal skill names."""
-    return CONSUMER_SKILLS | INTERNAL_SKILLS
