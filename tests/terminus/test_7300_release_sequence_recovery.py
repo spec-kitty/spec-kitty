@@ -31,6 +31,12 @@ from tests.terminus.test_7300_first_run_projection_window import _INJECTED_SHA_F
 pytestmark = [pytest.mark.integration, pytest.mark.git_repo, pytest.mark.timeout(900)]
 
 _CLI = [sys.executable, "-m", "specify_cli"]
+
+
+@pytest.fixture(autouse=True)
+def _wide_terminal(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Read the refusal at a wide terminal: Rich wraps at the width, which would split a long path inside a command."""
+    monkeypatch.setenv("COLUMNS", "2000")
 _BANNER = "Reconciliation verified"
 
 
