@@ -25,7 +25,7 @@ from specify_cli.lanes.models import LanesManifest
 from specify_cli.orchestrator_api import _common, consolidation
 from specify_cli.orchestrator_api.consolidation import _MergePreflightResult, consolidate_mission
 
-pytestmark = [pytest.mark.git_repo, pytest.mark.non_sandbox, pytest.mark.regression]
+pytestmark = [pytest.mark.git_repo, pytest.mark.non_sandbox, pytest.mark.regression, pytest.mark.usefixtures("orchestrator_experimental_opt_in")]
 
 MISSION_BRANCH = "kitty/mission-moved-01M5613O"
 _IDENTITY = {"mission_slug": "some-mission", "mission_number": None, "mission_type": "software-dev"}

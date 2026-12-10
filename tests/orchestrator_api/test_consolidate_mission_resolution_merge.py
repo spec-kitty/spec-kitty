@@ -35,7 +35,7 @@ from tests.terminus.post_approval_support import (
 )
 from tests.terminus.rollback_harness import flat, ref_shas
 
-pytestmark = [pytest.mark.integration, pytest.mark.git_repo]
+pytestmark = [pytest.mark.integration, pytest.mark.git_repo, pytest.mark.usefixtures("orchestrator_experimental_opt_in")]
 
 _CODE = "RESOLUTION_MERGE_UNREVIEWED"
 _LATE_CODE = "LANE_MOVED_AFTER_APPROVAL"

@@ -28,7 +28,7 @@ from tests.terminus.conftest import CoordMission, _event, build_coord_mission, r
 from tests.terminus.lanes_fixture import build_lanes_mission
 from tests._support.two_clone import attach_and_push, clone_from, isolated_git_env, make_bare_remote, unreachable_remote
 
-pytestmark = [pytest.mark.integration, pytest.mark.git_repo]
+pytestmark = [pytest.mark.integration, pytest.mark.git_repo, pytest.mark.usefixtures("orchestrator_experimental_opt_in")]
 
 _STATUS_LOG = "status.events.jsonl"
 _ORIGIN_CODES = ("ORIGIN_STATUS_STALE", "ORIGIN_LANE_STALE", "ORIGIN_UNREACHABLE", ORIGIN_REMOTE_AMBIGUOUS, ORIGIN_COMPARE_FAILED)

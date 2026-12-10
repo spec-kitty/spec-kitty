@@ -25,7 +25,7 @@ from tests.terminus.conftest import CoordMission, build_coord_mission
 from tests.terminus.post_approval_support import build_post_approval_lanes_mission
 from tests.terminus.conftest import _cli_env as cli_env
 
-pytestmark = [pytest.mark.integration, pytest.mark.git_repo]
+pytestmark = [pytest.mark.integration, pytest.mark.git_repo, pytest.mark.usefixtures("orchestrator_experimental_opt_in")]
 
 _INJECTED_SHA_FILE = "injected-commit-sha.txt"
 _COORD_MOVED_CODE = "COORD_MOVED_AFTER_LANDING"

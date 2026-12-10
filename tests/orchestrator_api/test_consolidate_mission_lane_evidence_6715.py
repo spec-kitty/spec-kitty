@@ -21,7 +21,7 @@ from tests.integration.test_6715_consolidate_lane_evidence import _commit_specs,
 
 # Each case drives ~50 real CLI calls over four work packages; the default 240 s budget is too
 # tight on a loaded runner, so the cases carry their own (pytest.ini: mark, never raise the default).
-pytestmark = [pytest.mark.integration, pytest.mark.git_repo, pytest.mark.timeout(1200)]
+pytestmark = [pytest.mark.integration, pytest.mark.git_repo, pytest.mark.timeout(1200), pytest.mark.usefixtures("orchestrator_experimental_opt_in")]
 
 
 def _envelope(result: subprocess.CompletedProcess[str]) -> dict[str, object]:

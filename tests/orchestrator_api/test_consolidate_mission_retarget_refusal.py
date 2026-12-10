@@ -28,6 +28,8 @@ from tests.terminus.conftest import _git as git
 from tests.terminus.conftest import blob_present_at, run_terminus
 from tests.terminus.rollback_harness import flat, ref_shas
 
+pytestmark = pytest.mark.usefixtures("orchestrator_experimental_opt_in")
+
 if TYPE_CHECKING:
     from specify_cli.lanes.models import LanesManifest
 

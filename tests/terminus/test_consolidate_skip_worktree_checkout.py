@@ -24,7 +24,7 @@ from tests.terminus.retarget_support import CODE_FILE, PREFLIGHT_LINE, dry_run
 from tests.terminus.rollback_harness import flat, reflog_shas
 from tests.terminus.test_target_override_recorded_target_unwritable import _branches, _consolidate, _lanes, _merge_records
 
-pytestmark = [pytest.mark.integration, pytest.mark.git_repo]
+pytestmark = [pytest.mark.integration, pytest.mark.git_repo, pytest.mark.usefixtures("orchestrator_experimental_opt_in")]
 
 _CODE = "CHECKOUT_SKIP_WORKTREE_ENTRIES"
 _TARGET = "main"

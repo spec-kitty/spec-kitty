@@ -29,7 +29,7 @@ from tests.integration.test_single_branch_approval_windows import (
     tip,
 )
 
-pytestmark = [pytest.mark.integration, pytest.mark.git_repo]
+pytestmark = [pytest.mark.integration, pytest.mark.git_repo, pytest.mark.usefixtures("orchestrator_experimental_opt_in")]
 
 _CODE = "LANE_MOVED_AFTER_APPROVAL"
 

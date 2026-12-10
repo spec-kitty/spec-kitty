@@ -26,7 +26,7 @@ from tests.terminus.conftest import CoordMission, _git as git, blob_present_at, 
 from tests.terminus.lanes_fixture import build_lanes_mission
 from tests.terminus.rollback_harness import flat, ref_shas
 
-pytestmark = [pytest.mark.integration, pytest.mark.git_repo]
+pytestmark = [pytest.mark.integration, pytest.mark.git_repo, pytest.mark.usefixtures("orchestrator_experimental_opt_in")]
 
 _REFUSAL_CODE = "PROTECTED_BRANCH_REFUSED"
 

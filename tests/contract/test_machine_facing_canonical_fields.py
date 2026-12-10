@@ -422,6 +422,7 @@ def test_orchestrator_transition_payloads_emit_canonical_mission_fields(tmp_path
     assert payload["mission_type"] == "software-dev"
 
 
+@pytest.mark.usefixtures("orchestrator_experimental_opt_in")
 def test_orchestrator_error_payloads_emit_canonical_mission_fields(tmp_path: Path) -> None:
     repo_root, mission_dir = _make_mission(tmp_path)
 
