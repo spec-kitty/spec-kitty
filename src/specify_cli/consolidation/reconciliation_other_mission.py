@@ -5,8 +5,9 @@ A landing writes only its own Mission's status. Another Mission's ``status.json`
 with ``OTHER_MISSION_STATUS_CHANGED`` (rendered by
 :func:`~specify_cli.consolidation.reconciliation_rendering._describe_other_mission_status`),
 even when an approved lane authored the bytes, which is how #7887's rewrite passed blob
-attribution. Another Mission's other files are not judged (operator ruling 2026-11-29: status
-files only). Inherited history (#6771 ``--dependency-ref``, #7560 pre-Mission history) is not
+attribution. Another Mission's other files are not judged here: since the operator decision
+of 2026-12-10 (R-7) the claim refuses a change to them outside the authorised scope, before any
+mutation (:mod:`~specify_cli.consolidation.cross_mission_scope`). Inherited history (#6771 ``--dependency-ref``, #7560 pre-Mission history) is not
 this Mission's change.
 
 :class:`~specify_cli.consolidation.reconciliation_verifier.MergeOutcomeVerifier` runs it in

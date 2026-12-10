@@ -274,7 +274,13 @@ from kernel.clock import now_utc_iso
 # refused ``MISSION_NOT_READY`` can now succeed, and its success payload gains ``canceled_wps``
 # (the descoped work packages), so a minor bump; no field or ``error_code`` is removed or
 # renamed.
-CONTRACT_VERSION = "1.35.0"
+# 1.36.0 (R-7, operator decision 2026-12-10): ``consolidate-mission`` refuses, before its first
+# merge, a landing that changes another Mission's files (beyond its status pair, which 1.33.0
+# covers) outside the owned_files of the approved work packages whose work carries the change.
+# ``PREFLIGHT_FAILED`` with ``data.preflight_error_code`` = ``OTHER_MISSION_CHANGE_UNAUTHORIZED``
+# (a new code). A call that could answer ``success: true`` now refuses, so a minor bump; no field or
+# ``error_code`` is removed or renamed.
+CONTRACT_VERSION = "1.36.0"
 MIN_PROVIDER_VERSION = "0.1.0"
 
 # Banned flags: enforced by parse_and_validate_policy() below (a policy whose
