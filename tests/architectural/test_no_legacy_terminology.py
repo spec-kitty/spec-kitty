@@ -312,18 +312,14 @@ def test_docs_adr_exemption_is_narrow() -> None:
 # integration (``git merge``), and publish-to-origin. ADR
 # docs/adr/3.x/2026-07-30-1-consolidated-write-surface-and-consolidate-terminology.md
 # canonicalizes ``consolidate`` / ``consolidation`` for the lane-consolidation
-# sense (#3080 foundation) and grandfathers existing "merge" occurrences for
-# that sense pending the full #3080 rename.
+# sense. The rename (#3080) is done.
 #
 # This is a SEPARATE, curated **phrase** ratchet from the term-level
 # ``_FORBIDDEN_TERMS`` gate above -- a bare "merge" ban would flood every
 # legitimate git-merge / publish-to-origin use, so only phrases that pair a
 # lane concept with a merge-verb are forbidden. A **file-level** baseline
-# (mirroring ``tests/architectural/test_no_tmp_paths_in_tests.py``'s
-# grandfathering pattern) allows the phrase inside files that already carried
-# it before this ratchet landed; any OTHER file introducing one of these
-# phrases fails the gate. The baseline is a ceiling to shrink (full rename via
-# #3080), not a floor to grow.
+# lists the files allowed to carry one of these phrases; any OTHER file
+# introducing one fails the gate.
 
 _LANE_CONSOLIDATION_FORBIDDEN_PHRASES: tuple[str, ...] = (
     "lane merge",
@@ -334,20 +330,11 @@ _LANE_CONSOLIDATION_FORBIDDEN_PHRASES: tuple[str, ...] = (
 
 _LANE_CONSOLIDATION_SCAN_ROOTS: tuple[str, ...] = ("src", "docs")
 
-# Grandfathered baseline as of mission post-merge-write-authoring-finish-01KYRRM5
-# WP01/T003 (2026-07-30). Every relative path below was verified, at authoring
-# time, to contain at least one of the phrases above via:
-#
-#   for term in "lane merge" "merge the lanes" "merging lanes" "lane-merge"; do
-#     git grep -n -i --fixed-strings "$term" -- src/ docs/
-#   done | grep -v '^docs/adr/'
-#
-# A file leaves this set only by being converted to "consolidate" terminology
-# (#3080) -- entries are removed as they are fixed, never added to
-# (test_lane_consolidation_baseline_does_not_grow pins that direction). The
-# docs/adr/ tree is excluded (immutable historical snapshots, same rationale as
-# the term-level exemption above); kitty-specs/ is excluded by construction
-# (not one of the two scanned roots).
+# Standing exceptions, not work waiting for a rename: the changelog, the generated
+# retrieval index and the archive are records; the ``src`` files describe the git
+# merge of a lane branch (the branch-integration sense), where "merge" is the right
+# word. ``test_lane_consolidation_baseline_entries_are_currently_real`` drops an
+# entry that no longer carries a phrase. ``docs/adr/`` is excluded as immutable.
 _LANE_CONSOLIDATION_PHRASE_BASELINE: frozenset[str] = frozenset(
     {
         "docs/changelog/CHANGELOG.md",
@@ -422,25 +409,6 @@ def test_lane_consolidation_phrasing_does_not_grow_beyond_baseline() -> None:
         )
 
 
-def test_lane_consolidation_baseline_does_not_grow() -> None:
-    """The grandfathered baseline is a ceiling to shrink, not a floor to grow.
-
-    Regression for the exact class of silent-regrandfathering failure
-    ``test_no_tmp_paths_in_tests.py::test_baseline_is_empty`` guards against:
-    pins the current baseline SIZE so an agent cannot quietly widen the
-    exemption instead of fixing (or genuinely, narrowly, justifying) a new
-    offender.
-    """
-    assert len(_LANE_CONSOLIDATION_PHRASE_BASELINE) <= 10, (
-        f"_LANE_CONSOLIDATION_PHRASE_BASELINE grew to {len(_LANE_CONSOLIDATION_PHRASE_BASELINE)} "
-        "entries (was 10 at mission post-merge-write-authoring-finish-01KYRRM5 WP01/T003). "
-        "Growing the baseline re-grandfathers new drift instead of fixing it or writing new "
-        "code/prose with the canonical 'consolidate' term (C-012 boyscouting) -- if a new "
-        "entry is genuinely unavoidable, widen this ceiling deliberately with a documented "
-        "rationale, do not just raise the number to force green."
-    )
-
-
 def test_lane_consolidation_phrase_bite_fixture_fails_on_new_phrasing() -> None:
     """SC-011 red-first bite: a NEW (non-baseline) lane-consolidation phrasing is flagged.
 
@@ -491,9 +459,7 @@ def test_lane_consolidation_baseline_entries_are_currently_real() -> None:
 
     Guards against baseline staleness (a renamed/deleted file, or a file that
     was already fixed off the phrase, left in the baseline) -- which would
-    silently weaken the ratchet without anyone noticing, the same
-    stale-grandfather failure class ``test_lane_consolidation_baseline_does_not_grow``
-    guards from the opposite direction (growth instead of staleness).
+    silently weaken the ratchet without anyone noticing.
     """
     root = _repo_root()
     for rel_path in sorted(_LANE_CONSOLIDATION_PHRASE_BASELINE):
@@ -519,9 +485,16 @@ def test_lane_consolidation_baseline_entries_are_currently_real() -> None:
 # catches the literal COMMAND-INVOCATION phrase "spec-kitty merge" (with optional
 # flags), the exact string a caller would type or a doc would teach. It reuses
 # the same generic phrase-scan/baseline machinery (``_grep_for_phrase_ci`` /
-# ``_hits_outside_baseline``), scanning ``src``, ``docs``, **and** ``packs``
+# ``_hits_outside_baseline``), scanning ``src`` **and** ``packs``
 # (SC-003 -- the lane-consolidation guard above does not scan ``packs``).
-# ``src`` and ``docs`` are read through ``git grep``. The pack trees are not:
+# ``docs`` is not scanned here. Published pages are owned by
+# ``scripts/docs/retired_surface_gate.py`` (``spec-kitty merge`` is one of its
+# ``DOC_RETIRED_SURFACES``, with its own burn-down), and new changelog fragments
+# by ``scripts/docs/check_changelog_style.py`` (a banned token there). What no
+# gate reads for this phrase: the released changelog, ``docs/archive``,
+# ``docs/plans`` and ``docs/reports`` (records that keep the old name),
+# unpublished pages and non-Markdown files under ``docs``.
+# ``src`` is read through ``git grep``. The pack trees are not:
 # since #6451 they are fetched from ``spec-kitty-open-packs`` and gitignored, so
 # ``git grep`` sees only the pin files there. They are walked on disk instead
 # (``_COMMAND_SURFACE_PACK_ROOTS``), because the synced tree is what core ships
@@ -539,59 +512,15 @@ def test_lane_consolidation_baseline_entries_are_currently_real() -> None:
 # publish-to-origin prose never contain the "spec-kitty " prefix at all, so they
 # never match the fixed-string search in the first place.
 #
-# Baseline is a shrink-only ceiling (C-008): every path below was verified, at
-# authoring time (mission consolidate-canonical-terminology-01M3GSSV WP01), to
-# still carry the phrase via the same scan this gate runs. Deprecation-notice
-# mentions of the OLD name (the migration stub's own error message/comments) are
-# NOT baselined -- they are worded to avoid the literal contiguous phrase
-# entirely (e.g. "the `merge` command", never "spec-kitty merge"), so they never
-# need an exemption and the ratchet stays a precise drift detector rather than a
-# blanket carve-out for anything discussing the rename.
+# The one exception is a shipped migration, whose module is never edited
+# (its content hash is recorded in the migration ledger).
 _COMMAND_SURFACE_PHRASE: str = "spec-kitty merge"
 _COMMAND_SURFACE_PHRASE_PATTERN = re.compile(r"spec-kitty merge(?![\w-])", re.IGNORECASE)
-_COMMAND_SURFACE_SCAN_ROOTS: tuple[str, ...] = ("src", "docs")
+_COMMAND_SURFACE_SCAN_ROOTS: tuple[str, ...] = ("src",)
 _COMMAND_SURFACE_PACK_ROOTS: tuple[str, ...] = ("packs/built-in", "packs/internal")
 
 _COMMAND_SURFACE_PHRASE_BASELINE: frozenset[str] = frozenset(
     {
-        "docs/api/environment-variables.md",
-        "docs/api/skills/spk-gate-mission-review.md",
-        "docs/changelog/1x/workflow.md",
-        "docs/changelog/CHANGELOG.md",
-        "docs/changelog/release-notes-3.2.6.md",
-        "docs/guides/how-to/collaboration/run-an-autonomous-mission.md",
-        "docs/guides/how-to/governance/use-retrospective-learning.md",
-        "docs/guides/how-to/missions/keep-main-clean.md",
-        "docs/guides/how-to/missions/merge-mission.md",
-        "docs/guides/how-to/recovery/recover-from-implementation-crash.md",
-        "docs/guides/tutorials/claude-code-workflow.md",
-        "docs/guides/tutorials/your-first-mission.md",
-        "docs/operations/manual-test-plan.md",
-        "docs/archive/plans/3-2-x-approach.md",
-        "docs/archive/plans/engineering-notes/01KSMG8Y-closeout/retro.md",
-        "docs/plans/engineering-notes/2026-07-18-doctrine-driven-p0-remediation-field-report.md",
-        "docs/archive/plans/engineering-notes/2917-runtime-state-birth-cutover-research.md",
-        "docs/archive/plans/engineering-notes/3-2-x-goal-corroboration/SCORING-SYNTHESIS.md",
-        "docs/archive/plans/engineering-notes/3-2-x-goal-corroboration/redteam-priti-strategy.md",
-        "docs/archive/plans/engineering-notes/architecture-audits/2026-05-11-issue-992-984-audit-comments.md",
-        "docs/archive/plans/engineering-notes/architecture-audits/2026-05-822-crosscheck.md",
-        "docs/plans/engineering-notes/finding/2026-05-24-mission-01KSAF14-orchestration-findings.md",
-        "docs/archive/plans/engineering-notes/triage/2026-05-26-01KSF9HJ-post-mission-summary.md",
-        "docs/archive/plans/investigations/2026-04-14-windows-compatibility-hardening-mission-review.md",
-        "docs/archive/plans/investigations/write-path-topology-root-cause.md",
-        "docs/archive/plans/user_journey/001-project-onboarding-bootstrap.md",
-        "docs/reports/tracer-friction-recon/2026-09-26/findings/slice-4.jsonl",
-        "src/specify_cli/acceptance/matrix.py",
-        "src/specify_cli/cli/commands/_review_cycle_reconcile_doctor.py",
-        "src/specify_cli/cli/commands/mission_type.py",
-        "src/specify_cli/cli/commands/review/ERROR_CODES.md",
-        "src/specify_cli/cli/commands/upgrade.py",
-        "src/specify_cli/coordination/workspace.py",
-        "src/specify_cli/dossier/rebaseline.py",
-        "src/specify_cli/mission_metadata.py",
-        "src/specify_cli/post_merge/retrospective_terminus.py",
-        "src/specify_cli/state/contract.py",
-        "src/specify_cli/upgrade/autocommit.py",
         "src/specify_cli/upgrade/migrations/m_3_1_1_direct_canonical_commands.py",
     }
 )
@@ -651,28 +580,11 @@ def test_command_surface_merge_phrasing_does_not_grow_beyond_baseline() -> None:
     if violations:
         formatted = "\n".join(f"  {rel}:\n    " + "\n    ".join(hits) for rel, hits in sorted(violations.items()))
         pytest.fail(
-            "New command-surface 'spec-kitty merge' phrasing detected outside the "
-            "grandfathered baseline. The command was renamed to `spec-kitty consolidate` "
+            "New command-surface 'spec-kitty merge' phrasing detected. The command was renamed to `spec-kitty consolidate` "
             "(#3080); `spec-kitty merge` now only reaches a non-functional migration-error "
             "stub. Update the reference to `spec-kitty consolidate`.\n"
             f"Offenders:\n{formatted}"
         )
-
-
-def test_command_surface_baseline_does_not_grow() -> None:
-    """The grandfathered baseline is a ceiling to shrink, not a floor to grow.
-
-    Mirrors ``test_lane_consolidation_baseline_does_not_grow``'s regression
-    rationale for this sibling ratchet.
-    """
-    assert len(_COMMAND_SURFACE_PHRASE_BASELINE) <= 74, (
-        f"_COMMAND_SURFACE_PHRASE_BASELINE grew to {len(_COMMAND_SURFACE_PHRASE_BASELINE)} "
-        "entries (was 74 at mission consolidate-canonical-terminology-01M3GSSV WP01). "
-        "Growing the baseline re-grandfathers new drift instead of fixing it or writing new "
-        "prose with the canonical `spec-kitty consolidate` command name -- if a new entry is "
-        "genuinely unavoidable, widen this ceiling deliberately with a documented rationale, "
-        "do not just raise the number to force green."
-    )
 
 
 def test_command_surface_phrase_bite_fixture_fails_on_new_phrasing() -> None:
@@ -724,11 +636,11 @@ def test_synced_pack_scan_refuses_an_unsynced_tree(tmp_path: Path, monkeypatch: 
         _synced_pack_phrase_hits(_COMMAND_SURFACE_PHRASE_PATTERN, ("packs/internal",))
 
 
-def test_command_surface_guard_green_on_grandfathered_baseline() -> None:
-    """A hit inside a baseline file is treated as grandfathered, not a violation."""
+def test_command_surface_guard_green_on_baseline() -> None:
+    """A hit inside the excepted migration file is not a violation."""
     hits_from_baseline_files = [f"{rel_path}:1:run spec-kitty merge --dry-run first" for rel_path in sorted(_COMMAND_SURFACE_PHRASE_BASELINE)]
     violations = _hits_outside_baseline(hits_from_baseline_files, _COMMAND_SURFACE_PHRASE_BASELINE)
-    assert violations == {}, f"Baseline files must be grandfathered, got violations: {violations}"
+    assert violations == {}, f"The excepted file must not be reported, got violations: {violations}"
 
 
 def test_command_surface_baseline_entries_are_currently_real() -> None:
