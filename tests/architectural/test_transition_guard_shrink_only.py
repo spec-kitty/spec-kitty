@@ -420,8 +420,7 @@ def test_charter_bundle_zero_pin_catches_synthetic_reintroduction() -> None:
 
 def test_cr01_control_allowlist_is_a_ceiling_not_a_floor() -> None:
     """The registered control allowlist is a ceiling to shrink (M6 deletes the
-    guard and its controls), never a floor to grow — mirrors
-    ``test_lane_consolidation_baseline_does_not_grow``."""
+    guard and its controls), never a floor to grow."""
     assert len(_CR01_CONTROL_PATHS) <= 6, (
         f"_CR01_CONTROL_PATHS grew to {len(_CR01_CONTROL_PATHS)} entries (was 4 at "
         "M1 arming). Widening it re-grandfathers new governing drift instead of "
