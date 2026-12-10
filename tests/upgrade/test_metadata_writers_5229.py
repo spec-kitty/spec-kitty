@@ -14,7 +14,8 @@ import yaml
 from specify_cli.migration import backfill_identity
 from specify_cli.migration import schema_version as schema_version_module
 from specify_cli.migration.schema_version import CURRENT_SCHEMA_CAPABILITIES, CURRENT_SCHEMA_VERSION
-from specify_cli.upgrade.metadata import ProjectMetadata, VersionStamp
+from kernel.clock import now_utc
+from specify_cli.upgrade.metadata import MigrationRecord, ProjectMetadata, VersionStamp
 from specify_cli.upgrade.runner import MigrationRunner
 
 pytestmark = [pytest.mark.unit, pytest.mark.fast]
@@ -62,7 +63,7 @@ def test_save_keeps_keys_the_model_does_not_own(tmp_path: Path) -> None:
         },
     )
     metadata = _loaded(kdir)
-    assert metadata.record_migration("some_migration", "success") is True
+    metadata.applied_migrations.append(MigrationRecord("some_migration", now_utc(), "success"))
 
     assert metadata.save(kdir) is True
 
@@ -76,9 +77,9 @@ def test_save_keeps_keys_the_model_does_not_own(tmp_path: Path) -> None:
     assert data["environment"]["editor"] == "vim"  # type: ignore[index]
     assert data["migrations"]["operator_extra"] == 1  # type: ignore[index]
     # ``migrations`` is not a model-owned block after the WP04 hard cutover
-    # (C-001): ``record_migration`` mutates the model in memory, but ``save()``
-    # neither persists it nor touches the unowned block, so the on-disk list is
-    # preserved exactly as it was (the ledger is the applied authority).
+    # (C-001): ``save()`` neither persists the model's ``applied_migrations``
+    # nor touches the unowned block, so the on-disk list is preserved exactly
+    # as it was (the ledger is the applied authority).
     assert [m["id"] for m in data["migrations"]["applied"]] == []  # type: ignore[index]
 
 
@@ -358,12 +359,11 @@ def test_failed_run_restores_the_capability_map_with_the_version_trio(tmp_path: 
     assert path.read_bytes() == before
 
 
-def test_failed_run_after_recorded_migrations_still_drops_the_added_map(tmp_path: Path) -> None:
+def test_failed_run_after_a_mid_run_save_still_drops_the_added_map(tmp_path: Path) -> None:
     kdir = tmp_path / ".kittify"
     _write(kdir, {"spec_kitty": _base_block(custom_flag=True), "operator_note": "keep-me"})
     stamp = VersionStamp.capture(kdir)
     metadata = _loaded(kdir)
-    metadata.record_migration("ran_before_the_failure", "success")
     metadata.save(kdir)
     _stamp(kdir)
 
@@ -373,9 +373,9 @@ def test_failed_run_after_recorded_migrations_still_drops_the_added_map(tmp_path
     assert "schema_capabilities" not in data["spec_kitty"]  # type: ignore[operator]
     assert "schema_version" not in data["spec_kitty"]  # type: ignore[operator]
     assert data["operator_note"] == "keep-me"
-    # Applied-state is no longer persisted to metadata.yaml after the WP04
-    # cutover (C-001): ``record_migration`` + ``save()`` writes no migrations
-    # block, so the restored file carries none -- the ledger owns applied state.
+    # Applied-state is not persisted to metadata.yaml (C-001): ``save()``
+    # writes no migrations block, so the restored file carries none -- the
+    # ledger owns applied state.
     assert "migrations" not in data
 
 

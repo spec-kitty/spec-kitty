@@ -23,7 +23,6 @@ import pytest
 
 from kernel.clock import now_utc
 from specify_cli.core.git_ops import git_exclude_file, run_command
-from specify_cli.upgrade import registry as registry_module
 from specify_cli.upgrade.ledger import MigrationLedger, build_record
 from specify_cli.upgrade.metadata import ProjectMetadata
 from specify_cli.upgrade.migrations.base import BaseMigration, MigrationResult
@@ -68,11 +67,9 @@ def git_project(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     return repo
 
 
-def _pulled_clone_ledger(repo: Path, migration_id: str) -> None:
-    """Stamp the repo as a pulled clone: version == current, the migration recorded applied."""
-    metadata = ProjectMetadata(version=_CURRENT, initialized_at=now_utc())
-    metadata.record_migration(migration_id, "success")
-    metadata.save(repo / ".kittify")
+def _pulled_clone_metadata(repo: Path) -> None:
+    """Stamp the repo as a pulled clone: version == current, and no ledger record of its own."""
+    ProjectMetadata(version=_CURRENT, initialized_at=now_utc()).save(repo / ".kittify")
 
 
 def _exclude_lines(repo: Path) -> set[str]:
@@ -98,7 +95,7 @@ def _registered_ids(migration_cls: type[BaseMigration], repo: Path) -> list[str]
 
 def test_exclude_worktrees_subcurrent_selected_and_lands(only_registry: type[MigrationRegistry], git_project: Path) -> None:
     only_registry.register(ExcludeWorktreesMigration)
-    _pulled_clone_ledger(git_project, ExcludeWorktreesMigration.migration_id)
+    _pulled_clone_metadata(git_project)
     assert ".worktrees/" not in _exclude_lines(git_project)
 
     # (a) the version window excludes 0.13.1, yet selection pulls it back in on this clone:
@@ -115,7 +112,7 @@ def test_merge_driver_subcurrent_selected_and_lands(only_registry: type[Migratio
     only_registry.register(DecisionsEventLogMergeDriverMigration)
     # Pulled clone carries the tracked .gitattributes half but not the clone-local git config.
     (git_project / ".gitattributes").write_text(f"{_DECISIONS_ATTR}\n", encoding="utf-8")
-    _pulled_clone_ledger(git_project, DecisionsEventLogMergeDriverMigration.migration_id)
+    _pulled_clone_metadata(git_project)
     assert _local_config(git_project, "merge.spec-kitty-event-log.driver") is None
 
     assert _registered_ids(DecisionsEventLogMergeDriverMigration, git_project) == [DecisionsEventLogMergeDriverMigration.migration_id]
@@ -129,16 +126,6 @@ def test_merge_driver_subcurrent_selected_and_lands(only_registry: type[Migratio
 # --------------------------------------------------------------------------------------
 # WP02: the ledger-diff selection flip + the #6233-machinery deletion (SC-001/002/006)
 # --------------------------------------------------------------------------------------
-
-
-def test_the_6233_selection_machinery_is_deleted() -> None:
-    """Regression net for SC-006: the version-window #6233 compensation is gone.
-
-    The per-clone LEDGER PARTITION now carries what these helpers carried, so they
-    must not survive -- their presence would mean the old authority is still wired."""
-    assert not hasattr(registry_module, "_clone_local_selected_below_window")
-    assert not hasattr(registry_module, "_order_runs_first")
-    assert not hasattr(registry_module, "_runs_first_selected_outside_window")
 
 
 class _StrandedTrackedMigration(BaseMigration):
@@ -164,8 +151,8 @@ def test_subwindow_stranded_tracked_migration_is_selected_by_ledger_diff(only_re
     retired version window (from==to==current) excluded every ``target < current`` migration,
     stranding it on a pulled clone forever."""
     only_registry.register(_StrandedTrackedMigration)
-    # Pulled clone stamps metadata (the retired authority) but the ledger is empty.
-    _pulled_clone_ledger(git_project, _StrandedTrackedMigration.migration_id)
+    # A pulled clone carries the version stamp, but its ledger is empty.
+    _pulled_clone_metadata(git_project)
     assert MigrationLedger(git_project).read_all() == []
 
     selected = _registered_ids(_StrandedTrackedMigration, git_project)
@@ -177,7 +164,7 @@ def test_pulled_clone_selects_clone_local_via_empty_per_clone_ledger(only_regist
     ``_clone_local_selected_below_window`` -- is what re-selects a pulled clone's
     clone-local migration. Recording it in the per-clone ledger then settles it."""
     only_registry.register(ExcludeWorktreesMigration)
-    _pulled_clone_ledger(git_project, ExcludeWorktreesMigration.migration_id)
+    _pulled_clone_metadata(git_project)
     ledger = MigrationLedger(git_project)
     assert ledger.read_clone_local() == []  # the per-clone partition is empty on a pull
 
@@ -188,3 +175,20 @@ def test_pulled_clone_selects_clone_local_via_empty_per_clone_ledger(only_regist
     ledger.append(build_record(ExcludeWorktreesMigration(), "success"))
     assert ledger.read_clone_local() != []
     assert _registered_ids(ExcludeWorktreesMigration, git_project) == []
+
+
+def test_dry_run_on_a_pulled_clone_reports_what_a_real_run_would_do(git_project: Path) -> None:
+    """A dry run on a clone that lacks the local effect says it would apply it, and writes nothing."""
+    migration = ExcludeWorktreesMigration()
+    _pulled_clone_metadata(git_project)
+    metadata = ProjectMetadata.load(git_project / ".kittify")
+    assert metadata is not None
+    before = _exclude_lines(git_project)
+    assert ".worktrees/" not in before
+
+    result, status = MigrationRunner(git_project)._apply_migration(migration, metadata, dry_run=True)
+
+    assert status == "applied"
+    assert "already applied, skipping" not in " ".join(result.warnings + result.changes_made)
+    assert result.changes_made
+    assert _exclude_lines(git_project) == before

@@ -533,7 +533,7 @@ def test_fold_relocates_seed_migration_output(
     # fold strips config.activated_*, they re-fire and the fold must relocate+
     # clear again without error. NOTE — in production this direct re-fire never
     # happens: MigrationRunner gates on the per-migration applied-ledger
-    # (metadata.has_migration) BEFORE detect(), so each migration runs at most
+    # (the Migration Ledger) BEFORE detect(), so each migration runs at most
     # once per upgrade. That ledger — not joint idempotency of the migration
     # objects — is the load-bearing guard against a seed-reseed/fold-overwrite
     # clobber; a future non-ledgered re-apply/repair path would need its own.

@@ -6,8 +6,7 @@ end-to-end reproduction): ``ProjectMetadata.save()`` used to rebuild
 included ``schema_version`` — the field was written *only* by a separate,
 success-path-gated ``_stamp_schema_version`` helper in
 ``specify_cli.upgrade.runner``. Any ``save()`` call that ran outside that
-narrow success path (a failed-migration record, ``normalize_and_save_legacy_ids``,
-``doctor``/regeneration flows, ...) silently stripped ``schema_version`` from
+narrow success path (a failed-migration record, ``doctor``/regeneration flows, ...) silently stripped ``schema_version`` from
 disk, reclassifying the project as ``LEGACY`` and blocking every non-exempt
 command with no way back in.
 
@@ -81,10 +80,9 @@ def test_save_after_material_change_preserves_schema_version(tmp_path: Path) -> 
     """save() after an unrelated material change does not drop schema_version.
 
     This is the exact shape of the #3334 bug: load metadata, mutate something
-    that has nothing to do with schema_version (here: append a migration
-    record, mirroring ``_record_migration_result``), and save. Before the
-    fix, ``schema_version`` vanished from disk on this save because
-    ``save()`` never emitted it.
+    that has nothing to do with schema_version (here: the version, as the
+    upgrade's own save does), and save. Before the fix, ``schema_version``
+    vanished from disk on this save because ``save()`` never emitted it.
     """
     kdir = tmp_path / ".kittify"
     _write_metadata(kdir, schema_version=_ARBITRARY_SCHEMA_VERSION)
@@ -92,12 +90,11 @@ def test_save_after_material_change_preserves_schema_version(tmp_path: Path) -> 
     metadata = ProjectMetadata.load(kdir)
     assert metadata is not None
 
-    # A material, schema_version-unrelated change: append a migration record.
-    recorded = metadata.record_migration("some_unrelated_migration", "failed", "boom")
-    assert recorded is True
+    # A material, schema_version-unrelated change.
+    metadata.version = "3.2.1"
 
     wrote = metadata.save(kdir)
-    assert wrote is True, "a new migration record is material and must force a write"
+    assert wrote is True, "a version change is material and must force a write"
 
     on_disk = yaml.safe_load((kdir / "metadata.yaml").read_text(encoding="utf-8"))
     assert on_disk["spec_kitty"]["schema_version"] == _ARBITRARY_SCHEMA_VERSION, (

@@ -158,11 +158,11 @@ def test_report_fail_writes_both_channels_and_as_dict_keeps_the_shape() -> None:
 class _FakeRunner:
     def __init__(self, *, record_returns: bool = True) -> None:
         self.record_returns = record_returns
-        self.records: list[tuple[str, str, str | None]] = []
+        self.records: list[tuple[str, str]] = []
         self.settled: list[WorktreeRun] = []
 
-    def record(self, metadata: ProjectMetadata, root: Path, migration: BaseMigration, result: str, notes: str | None = None, /) -> bool:
-        self.records.append((root.name, result, notes))
+    def record(self, metadata: ProjectMetadata, root: Path, migration: BaseMigration, result: str, /) -> bool:
+        self.records.append((root.name, result))
         return self.record_returns
 
     def synthesize(self, worktree: Path) -> ProjectMetadata:
@@ -194,7 +194,7 @@ def test_apply_records_settles_and_reports_each_target(tmp_path: Path) -> None:
 
     report = WorktreePass(_context(), fake.hooks(), seen_residue=set()).run(plan)
 
-    assert fake.records == [("a", "success", "one; two")]
+    assert fake.records == [("a", "success")]
     (run,) = fake.settled
     assert (run.worktree, run.metadata_dirty, run.migrated, run.failed, run.errored) == (a, True, True, False, False)
     assert run.metadata.version == "0.1.0", "a worktree without metadata.yaml gets synthesized metadata"
@@ -228,7 +228,7 @@ def test_failed_record_never_marks_metadata_dirty(tmp_path: Path) -> None:
 
     (run,) = fake.settled
     assert (run.metadata_dirty, run.failed) == (False, True)
-    assert fake.records == [("a", "failed", None)]
+    assert fake.records == [("a", "failed")]
     assert report.worktree_failures == ["Worktree a: Migration unit_stub failed"]
 
 
@@ -243,5 +243,5 @@ def test_unchanged_record_leaves_metadata_clean(tmp_path: Path) -> None:
     WorktreePass(_context(), fake.hooks(), seen_residue=set()).run(plan)
 
     (run,) = fake.settled
-    assert fake.records == [("a", "skipped", "Not applicable")]
+    assert fake.records == [("a", "skipped")]
     assert run.metadata_dirty is False, "an already recorded skip must not bump last_upgraded_at (#1872)"

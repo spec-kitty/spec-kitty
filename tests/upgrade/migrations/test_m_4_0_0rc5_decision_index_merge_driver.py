@@ -22,12 +22,17 @@ from specify_cli.upgrade.migrations.m_4_0_0rc5_decision_index_merge_driver impor
 )
 from specify_cli.upgrade.runner import MigrationRunner
 from kernel.clock import now_utc
+from specify_cli.upgrade.ledger import MigrationLedger, build_record
 from specify_cli.upgrade.metadata import ProjectMetadata
 
 pytestmark = [pytest.mark.integration, pytest.mark.git_repo]
 
 _DECISION_INDEX_ENTRY = "kitty-specs/**/decisions/index.json merge=spec-kitty-decision-index"
 _REVIEW_CYCLE_ID = "3.2.7_review_cycle_merge_driver"
+
+
+def _recorded_ids(ledger: MigrationLedger) -> set[str]:
+    return {record.id for record in ledger.read_all() if record.result == "success"}
 
 
 def _git(cmd: list[str], cwd: Path) -> subprocess.CompletedProcess[str]:
@@ -101,16 +106,17 @@ def test_prior_review_cycle_upgrade_does_not_strand_decision_index_driver(
     decision-index driver, because it carries a DISTINCT id that is not yet
     recorded.
 
-    Exercises both branches of the ``has_migration`` short-circuit so it cannot
-    pass vacuously: the un-recorded distinct id is applied; recording it skips.
+    Exercises both branches of the ledger skip so it cannot pass vacuously:
+    the un-recorded distinct id is applied; once the ledger records it, it skips.
     """
     repo = _init_repo(tmp_path)
 
     # Simulate a consumer already at the review-cycle-driver state.
     ReviewCycleMergeDriverMigration().apply(repo)
+    ledger = MigrationLedger(repo)
+    ledger.append(build_record(ReviewCycleMergeDriverMigration(), "success"))
+    assert _REVIEW_CYCLE_ID in _recorded_ids(ledger)
     metadata = ProjectMetadata(version="3.2.7", initialized_at=now_utc())
-    metadata.record_migration(_REVIEW_CYCLE_ID, "success")
-    assert metadata.has_migration(_REVIEW_CYCLE_ID) is True
     assert _DECISION_INDEX_ENTRY not in (repo / ".gitattributes").read_text(encoding="utf-8")
 
     runner = MigrationRunner(repo)
@@ -119,6 +125,7 @@ def test_prior_review_cycle_upgrade_does_not_strand_decision_index_driver(
     assert status == "applied"
     assert _DECISION_INDEX_ENTRY in (repo / ".gitattributes").read_text(encoding="utf-8")
 
-    metadata.record_migration(DecisionIndexMergeDriverMigration.migration_id, "success")
-    _result2, status2 = runner._apply_migration(DecisionIndexMergeDriverMigration(), metadata, dry_run=False)
+    assert DecisionIndexMergeDriverMigration.migration_id in _recorded_ids(ledger)
+    result2, status2 = runner._apply_migration(DecisionIndexMergeDriverMigration(), metadata, dry_run=False)
     assert status2 == "skipped"
+    assert any("already applied" in warning for warning in result2.warnings)

@@ -69,10 +69,11 @@ SOURCELESS_LIFTS: dict[str, str] = {
     ),
 }
 
-#: Non-vacuity floors (the census of 2026-10-22): a glob or docstring regression
+#: Non-vacuity floors (the census of 2026-10-22, less the evidence
+#: lift retired with its source): a glob or docstring regression
 #: that silently drops lifts or pairs fails instead of passing on nothing.
-_LIFT_FLOOR = 24
-_PAIR_FLOOR = 23
+_LIFT_FLOOR = 23
+_PAIR_FLOOR = 22
 
 
 @dataclass(frozen=True)

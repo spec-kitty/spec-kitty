@@ -156,11 +156,7 @@ def _is_governing_line(content: str) -> bool:
 # ONLY here — the methodology's registered ``control_record`` exception. This set
 # is a ceiling to shrink (M6 deletes the guard and its controls), never a floor
 # to grow.
-_CR01_CONTROL_PATHS: frozenset[str] = frozenset(
-    {
-        "tests/charter/test_answers_migration.py",
-    }
-)
+_CR01_CONTROL_PATHS: frozenset[str] = frozenset()
 
 # The authority surfaces whose governing marker M1 retires: the two glossaries'
 # ``surface: <token>`` line, and the Charter-Bundle selection key's bare

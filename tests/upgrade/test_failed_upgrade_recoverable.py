@@ -13,7 +13,7 @@ rebuilt ``metadata.yaml`` from a fixed dict that never included
 success-path-gated ``_stamp_schema_version`` helper. A *failed* migration
 still runs ``_record_migration_result`` -> ``metadata.save()`` to persist the
 failure record, which silently stripped ``schema_version`` from disk. Because
-``ProjectMetadata.has_migration()`` ignores ``"failed"`` records, re-running
+a ``"failed"`` record does not settle a migration, re-running
 ``spec-kitty upgrade`` just re-attempts (and re-fails) the same migration
 forever, so the schema stamp is never restored: a project with real 3.x
 history gets permanently misclassified alongside a genuinely-never-migrated

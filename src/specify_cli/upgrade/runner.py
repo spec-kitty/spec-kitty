@@ -362,11 +362,6 @@ class MigrationRunner:
         if metadata is None:
             metadata = self._create_initial_metadata(from_version)
 
-        # Normalize legacy migration IDs before the ledger-diff selection reads them
-        if not dry_run:
-            norm_changes = metadata.normalize_and_save_legacy_ids(self.kittify_dir)
-            result.warnings.extend(norm_changes)
-
         # FR-002 (#3334): capture the on-disk version trio BEFORE the loop.
         # A failed migration's _record_migration_result -> save() rewrites
         # metadata.yaml from a fixed dict and, on the mid-loop break, the
@@ -550,7 +545,6 @@ class MigrationRunner:
             return self._detect_failure(
                 metadata,
                 migration,
-                f"Cannot safely detect: git failed ({exc})",
                 f"Cannot safely detect {migration.migration_id}: git failed ({exc})",
                 dry_run=dry_run,
             )
@@ -558,7 +552,6 @@ class MigrationRunner:
             return self._detect_failure(
                 metadata,
                 migration,
-                f"Cannot safely detect: {exc}",
                 f"Cannot safely detect {migration.migration_id}: {exc}",
                 dry_run=dry_run,
             )
@@ -577,7 +570,6 @@ class MigrationRunner:
                     self.project_path,
                     migration,
                     "skipped",
-                    "Not applicable",
                 )
             return (
                 MigrationResult(
@@ -671,7 +663,6 @@ class MigrationRunner:
                 self.project_path,
                 migration,
                 "success" if result.success else "failed",
-                "; ".join(result.changes_made) if result.changes_made else None,
             )
 
         return result, ("applied" if result.success else "failed")
@@ -692,14 +683,13 @@ class MigrationRunner:
         self,
         metadata: ProjectMetadata,
         migration: BaseMigration,
-        message: str,
         error: str,
         *,
         dry_run: bool,
     ) -> tuple[MigrationResult, str]:
         """Record (unless dry-run) and return a failed result for a pre-apply check that could not run."""
         if not dry_run:
-            self._record_migration_result(metadata, self.project_path, migration, "failed", message)
+            self._record_migration_result(metadata, self.project_path, migration, "failed")
         return MigrationResult(success=False, errors=[error]), "failed"
 
     def _probe_unavailable_failure(
@@ -712,7 +702,7 @@ class MigrationRunner:
     ) -> tuple[MigrationResult, str]:
         """Fail closed, recorded, when the repository probe itself cannot run (git missing or unusable)."""
         reason = f"Cannot determine whether the project is inside a git repository: {exc}"
-        return self._detect_failure(metadata, migration, reason, f"{reason} ({migration.migration_id})", dry_run=dry_run)
+        return self._detect_failure(metadata, migration, f"{reason} ({migration.migration_id})", dry_run=dry_run)
 
     @staticmethod
     def _not_inside_repository_skip(migration: BaseMigration) -> tuple[MigrationResult, str]:
@@ -944,27 +934,19 @@ class MigrationRunner:
         root: Path,
         migration: BaseMigration,
         result: str,
-        notes: str | None = None,
     ) -> bool:
         """Persist each migration record immediately for crash/failure recovery.
 
-        Writes the two-partition ledger (ADR 2026-10-17-1) -- the applied
-        authority the selection flip reads -- AND makes the legacy
-        ``metadata.yaml`` ``record_migration`` call. That metadata write is now
-        in-memory only: the WP04 cutover dropped ``migrations.applied`` from
-        ``save()``, so this record never reaches disk and is NOT a second
-        on-disk authority (C-001). It survives solely so the adoption backfill
-        and any in-process legacy reader still see the applied list during a run.
+        Writes the two-partition ledger (ADR 2026-10-17-1), the applied
+        authority selection reads. ``metadata.yaml`` holds no applied list
+        (C-001); the save below only refreshes the version stamp fields.
 
         Returns ``True`` when a NEW ledger record was appended. An idempotent
         no-op (the record already existed) returns ``False`` and skips the
         metadata save, so callers can avoid bumping ``last_upgraded_at`` on a
-        re-run that recorded nothing new (issue #1872 / #1838 / #4972). The
-        ledger -- not the in-memory metadata list, which a reload leaves empty --
-        is the "new record" signal.
+        re-run that recorded nothing new (issue #1872 / #1838 / #4972).
         """
         recorded = self._record_ledger_result(root, migration, result)
-        metadata.record_migration(migration.migration_id, result, notes)
         if recorded:
             metadata.save(root / KITTIFY_DIR)
         return recorded

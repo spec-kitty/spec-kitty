@@ -260,30 +260,6 @@ def test_upgrade_persists_successful_migrations_before_later_failure(
 # ---------------------------------------------------------------------------
 
 
-def test_record_migration_is_idempotent_for_identical_records() -> None:
-    """Recording the same (id, result) twice is a no-op (issue #1872)."""
-    metadata = ProjectMetadata(version="1.0.0", initialized_at=now_utc())
-
-    first = metadata.record_migration("9.9.9_not_needed", "skipped", "Not applicable")
-    second = metadata.record_migration("9.9.9_not_needed", "skipped", "Not applicable")
-
-    assert first is True
-    assert second is False
-    assert [m.result for m in metadata.applied_migrations if m.id == "9.9.9_not_needed"] == ["skipped"]
-
-
-def test_record_migration_appends_on_result_transition() -> None:
-    """A genuine failed -> success transition still appends (issue #1872)."""
-    metadata = ProjectMetadata(version="1.0.0", initialized_at=now_utc())
-
-    assert metadata.record_migration("10.0.0_x", "failed", "boom") is True
-    assert metadata.record_migration("10.0.0_x", "success", "fixed") is True
-
-    results = [m.result for m in metadata.applied_migrations if m.id == "10.0.0_x"]
-    assert results == ["failed", "success"]
-    assert metadata.has_migration("10.0.0_x") is True
-
-
 def test_repeated_not_needed_upgrade_does_not_grow_applied_migrations(
     monkeypatch,
     tmp_path: Path,
@@ -443,29 +419,6 @@ def test_metadata_load_initialized_at_fallback_is_aware_utc(
     assert metadata is not None
     assert metadata.initialized_at.tzinfo is not None
     assert metadata.initialized_at == frozen_instant
-
-
-def test_record_migration_applied_at_is_aware_utc(monkeypatch: pytest.MonkeyPatch) -> None:
-    """``ProjectMetadata.record_migration()``'s ``MigrationRecord.applied_at``
-    stamps via the door's aware-UTC ``now_utc()``, not a naive
-    ``datetime.now()``. Persisted via ``save()``'s
-    ``m.applied_at.isoformat()`` into ``metadata.yaml``'s
-    ``migrations.applied[].applied_at``.
-
-    C-009 mutation verified: reverting to a naive ``datetime.now()`` makes
-    ``.tzinfo`` ``None``, failing this assertion.
-    """
-    import kernel.clock as clock_module
-    from kernel.clock import UTC, FrozenClock
-
-    frozen_instant = datetime(2026, 3, 4, 5, 6, 7, tzinfo=UTC)
-    monkeypatch.setattr(clock_module, "DEFAULT_CLOCK", FrozenClock(instant=frozen_instant))
-
-    metadata = ProjectMetadata(version="1.0.0", initialized_at=now_utc())
-    metadata.record_migration("9.9.9_test", "success")
-
-    assert metadata.applied_migrations[0].applied_at.tzinfo is not None
-    assert metadata.applied_migrations[0].applied_at == frozen_instant
 
 
 def test_no_migrations_needed_bumps_last_upgraded_at_as_aware_utc(

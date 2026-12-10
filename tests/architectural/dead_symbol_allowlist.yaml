@@ -269,9 +269,8 @@ categories:
       yet, content-tier (unique bare_name, no live collision): * ``charter.activation.interview::InterviewAnswersRegressionError``
       -- raised by ``write_interview_answers(..., fail_closed_on_regression=True)``. That opt-in flag
       has no production caller today: the only caller is ``tests/charter/test_answers_migration.py`` (which
-      asserts on the error directly), and the answers-migration script ``scripts/migrate_charter_interview_answers.py``
-      deliberately does NOT use this writer at all -- it does byte-preserving anchored substitution to
-      survive the archive-freeze gate. So this is test-only forward public API, exposed by design so that
+      asserts on the error directly), and the charter-pack cutover migration that rewrites ``answers.yaml``
+      does NOT use this writer. So this is test-only forward public API, exposed by design so that
       future/external migration callers can catch it. (Its former sibling ``LegacyGovernanceKeyWarning``
       was deleted with the governance compat shim, mission ``charter-pack-cutover-01M491G6`` WP14.)'
     requires_issue: false

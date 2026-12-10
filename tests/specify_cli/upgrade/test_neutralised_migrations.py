@@ -111,7 +111,3 @@ def test_runner_records_skipped_not_applicable(
 
     ledger_results = [r.result for r in MigrationLedger(tmp_path).read_all() if r.id == migration_id]
     assert ledger_results == ["skipped"]
-    # The runner's transitional in-memory dual-write still annotates the skip
-    # (``record_migration`` mutates the passed model, even though ``save()`` drops it).
-    (record,) = [m for m in metadata.applied_migrations if m.id == migration_id]
-    assert (record.result, record.notes) == ("skipped", "Not applicable")
