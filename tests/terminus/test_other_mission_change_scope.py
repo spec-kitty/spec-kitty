@@ -14,6 +14,7 @@ from __future__ import annotations
 import json
 import shlex
 import subprocess
+import sys
 from pathlib import Path
 
 import pytest
@@ -40,6 +41,7 @@ from tests.terminus.approved_lane_route_support import (
     reopen_command,
     run_printed,
 )
+from tests.terminus.conftest import _cli_env
 from tests.terminus.mixed_lane_support import collapse, transition
 
 #: The refusal code, spelled out so this test also runs against sources that predate it (red-first).
@@ -148,9 +150,12 @@ def test_unauthorised_cross_mission_edit_is_refused_and_its_recovery_lands(tmp_p
     assert reentered.returncode == 0, output(reentered)
     checkout = route.checkouts[LANE_A]
     assert str(checkout) in collapse(output(reentered)), "implement names the lane checkout the recovery runs in"
-    for argv in _git_lines(raw):
-        done = subprocess.run(argv, cwd=str(checkout), capture_output=True, text=True, check=False)
+    # The undo lines run in that checkout: the ``git restore``, then the ``spec-kitty safe-commit`` recipe.
+    safe_commit = next(argv for argv in commands if argv[:1] == ["safe-commit"])
+    for argv in [*_git_lines(raw), [sys.executable, "-m", "specify_cli", *safe_commit]]:
+        done = subprocess.run(argv, cwd=str(checkout), env=_cli_env(route.mission.home), capture_output=True, text=True, check=False)
         assert done.returncode == 0, f"{argv}: {done.stdout}{done.stderr}"
+    assert git(checkout, "diff", "--name-only", f"{route.mission.coord_branch}...HEAD", "--", OTHER_DIR) == "", "the lane no longer changes the other Mission"
     handed_back = run_printed(route, next(argv for argv in commands if argv[:4] == ["agent", "tasks", "move-task", "WP01"] and "for_review" in argv))
     assert handed_back.returncode == 0, output(handed_back)
     review_output, approve = independent_approval(route, "WP01")

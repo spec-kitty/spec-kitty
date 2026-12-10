@@ -31,6 +31,7 @@ from dataclasses import dataclass, field
 from pathlib import Path, PurePosixPath
 from typing import Any
 
+from specify_cli.core.commit_recipe import safe_commit_recipe
 from specify_cli.consolidation.git_probes import GitProbeError, blob_id_at, changed_paths_between
 from specify_cli.consolidation.reconciliation_kernel import _is_bookkeeping
 from specify_cli.lanes.models import ExecutionLane, LanesManifest
@@ -74,6 +75,8 @@ class Carrier:
     wp_ids: tuple[str, ...]
     scope: AuthorizedScope
     lane_id: str | None = None
+    #: The branch the undo is committed to (the lane's, or the Mission branch).
+    branch: str | None = None
 
 
 @dataclass(frozen=True)
@@ -182,6 +185,7 @@ def landing_carriers(
                 label=f"the Mission branch {lanes_manifest.mission_branch}",
                 wp_ids=tuple(sorted(approved)),
                 scope=authorized_scope(ownership, approved),
+                branch=lanes_manifest.mission_branch,
             )
         )
     lane_base = mission_tip or target_tip
@@ -202,6 +206,7 @@ def landing_carriers(
                 wp_ids=own,
                 scope=authorized_scope(ownership, in_scope),
                 lane_id=lane.lane_id,
+                branch=branch,
             )
         )
     return carriers
@@ -237,7 +242,7 @@ def refusal_text(changes: Sequence[UnauthorizedChange], mission_slug: str, *, re
 def _recovery(carrier: Carrier, entries: Sequence[UnauthorizedChange], mission_slug: str) -> list[str]:
     """Both routes for one carrier: undo and re-review (commands that run as printed), or declare and re-review."""
     restore = f"git restore --source={entries[0].fork_point} --staged --worktree -- {' '.join(entry.path for entry in entries)}"
-    commit = 'git commit -m "Undo the change to another Mission\'s files"'
+    commit = safe_commit_recipe([entry.path for entry in entries], "Undo the change to another Mission's files", carrier.branch)
     lines = [f"Recovery for {carrier.label}, either:"]
     if carrier.lane_id and len(carrier.wp_ids) == 1:
         wp = carrier.wp_ids[0]
@@ -307,14 +312,6 @@ def landing_refusal(
 
 __all__ = [
     "OTHER_MISSION_CHANGE_UNAUTHORIZED",
-    "AuthorizedScope",
-    "Carrier",
     "InheritedHistory",
-    "UnauthorizedChange",
-    "approved_wp_ids",
-    "authorized_scope",
-    "landing_carriers",
     "landing_refusal",
-    "refusal_text",
-    "unauthorized_changes",
 ]
