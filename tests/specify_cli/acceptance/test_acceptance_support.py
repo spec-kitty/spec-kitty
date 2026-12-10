@@ -324,8 +324,9 @@ def test_accept_command_reports_approved_wps_without_closing(feature_repo: Path,
     assert summary.lanes["canceled"] == ["WP03"]
     assert [wp.work_package_id for wp in summary.work_packages] == ["WP01", "WP02", "WP03"]
     assert [(entry["wp_id"], entry["actor"], entry["reason"]) for entry in summary.canceled_wps] == [("WP03", "test-agent", "test fixture seed")]
-    # The provenance-free fix-order view still lists a canceled WP as a fix candidate.
-    assert summary.recommended_fix_order == ["Move all work packages to approved or done."]
+    # #7881: an operator cancellation is an accepted ending, so the fix order no longer asks to move WP03.
+    assert summary.all_done
+    assert summary.recommended_fix_order == []
 
 
 def test_accept_diagnose_json_reports_missing_events_bootstrap_issue(feature_repo: Path, mission_slug: str, monkeypatch: pytest.MonkeyPatch) -> None:
