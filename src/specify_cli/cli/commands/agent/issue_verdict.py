@@ -573,11 +573,14 @@ def _resume_pending(root: Path, feature_dir: Path) -> bool:
     still names an unfinished consolidation, so it counts as pending.
     """
     from specify_cli.consolidation.state import ConsolidationStateReadError, load_state
+    from specify_cli.core.paths import MissionMetaReadError, load_meta_fail_closed
 
     try:
-        mission_id = json.loads((feature_dir / "meta.json").read_text(encoding="utf-8")).get("mission_id")
-    except (OSError, ValueError, AttributeError):
+        meta = load_meta_fail_closed(feature_dir) or {}
+    except MissionMetaReadError:
+        # Unknown, so not pending: the write is then reported as not landed, with a recovery that works either way.
         return False
+    mission_id = meta.get("mission_id")
     if not isinstance(mission_id, str) or not mission_id:
         return False
     try:
