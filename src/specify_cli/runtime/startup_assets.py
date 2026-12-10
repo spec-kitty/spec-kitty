@@ -23,6 +23,7 @@ call the owners directly and still fail with the named ``StartupAssetError``.
 from __future__ import annotations
 
 import logging
+import sys
 from collections.abc import Callable, Sequence
 
 from specify_cli.runtime.asset_preparation import UNWRITABLE_HOME_CODE, UNWRITABLE_HOME_HINT, StartupAssetError, is_unwritable_home_error
@@ -40,7 +41,7 @@ EXPLICIT_INSTALL_NOTICE = (
     "spec-kitty no longer installs agent skills and commands into every agent's home folder on each command. "
     "It now only refreshes what it already installed, for the agents a project configures in .kittify/config.yaml. "
     "To install them for a project's agents, run `spec-kitty agent config sync --create-missing` in that project "
-    "(or `spec-kitty agent config add <agent>`). Files installed earlier for other agents are left in place."
+    "(or `spec-kitty agent config add <agent>`). Files installed earlier for agents no project configures are no longer refreshed."
 )
 
 
@@ -64,14 +65,19 @@ def configured_agents_in_working_project() -> list[str]:
         return []
 
 
-def announce_explicit_global_install_once() -> None:
-    """Tell a user who relied on the every-agent install, once, that it is now explicit."""
+def announce_explicit_global_install_once(*, json_mode: bool = False) -> None:
+    """Tell a user who relied on the every-agent install, once, that it is now explicit.
+
+    The notice goes to stderr, outside ``--json``. In ``--json`` mode diagnostic
+    output is silenced, so the stamp is kept and the next human-mode command
+    delivers the notice: the stamp is consumed only once the user could see it.
+    """
     from specify_cli.runtime.home import get_kittify_home
 
     stamp = get_kittify_home() / "cache" / _LEGACY_SKILL_STAMP
-    if not stamp.is_file():
+    if json_mode or not stamp.is_file():
         return
-    logger.warning(EXPLICIT_INSTALL_NOTICE)
+    print(EXPLICIT_INSTALL_NOTICE, file=sys.stderr)
     stamp.unlink()
 
 

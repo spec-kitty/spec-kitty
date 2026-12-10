@@ -185,6 +185,8 @@ def _startup_owners(argv: list[str]) -> list[tuple[str, Callable[[], None]]]:
     from specify_cli.runtime.agent_commands import ensure_global_agent_commands
     from specify_cli.runtime.agent_skills import refresh_installed_global_agent_skills
     from specify_cli.runtime.bootstrap import ensure_runtime
+    from functools import partial
+
     from specify_cli.runtime.startup_assets import announce_explicit_global_install_once
 
     # #6488 first: it is a handful of stats, and it only ever removes directories
@@ -192,7 +194,7 @@ def _startup_owners(argv: list[str]) -> list[tuple[str, Callable[[], None]]]:
     owners: list[tuple[str, Callable[[], None]]] = [
         ("per-user cache locations", _discard_legacy_user_dirs),
         ("runtime assets", ensure_runtime),
-        ("agent install notice", announce_explicit_global_install_once),
+        ("agent install notice", partial(announce_explicit_global_install_once, json_mode=_args_request_json_mode(argv[1:]))),
         ("agent skills", refresh_installed_global_agent_skills),
     ]
     if not _is_doctor_skills_invocation(argv):
