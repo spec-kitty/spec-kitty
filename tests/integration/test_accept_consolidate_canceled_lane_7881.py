@@ -70,6 +70,11 @@ def _setup(tmp_path: Path, *, wp02_depends_on_wp01: bool) -> _Mission:
     _sk((repo, env), "init", "--ai", "claude", "--non-interactive", check=True)
     (repo / "src").mkdir(exist_ok=True)
     (repo / "src" / "shared.py").write_text("A = 1\n", encoding="utf-8")
+    # The software-dev path conventions strict ``accept`` checks (tests/, docs/, the Mission's contracts/).
+    (repo / "tests").mkdir(exist_ok=True)
+    (repo / "tests" / "test_shared.py").write_text("def test_a():\n    assert True\n", encoding="utf-8")
+    (repo / "docs").mkdir(exist_ok=True)
+    (repo / "docs" / "README.md").write_text("# Docs\n", encoding="utf-8")
     _git(repo, "add", "-A")
     _git(repo, "commit", "-qm", "init")
     created = _sk(
@@ -83,6 +88,8 @@ def _setup(tmp_path: Path, *, wp02_depends_on_wp01: bool) -> _Mission:
     fd = repo / "kitty-specs" / slug
     (fd / "spec.md").write_text("# Spec\n\n## Requirements\n\n- **FR-001**: things work.\n", encoding="utf-8")
     (fd / "plan.md").write_text("# Plan\n\nModules.\n", encoding="utf-8")
+    (fd / "contracts").mkdir(exist_ok=True)
+    (fd / "contracts" / "README.md").write_text("# Contracts\n\nNone.\n", encoding="utf-8")
     (fd / "tasks").mkdir(exist_ok=True)
     (fd / "tasks.md").write_text(
         "# Tasks\n\n"
@@ -160,7 +167,8 @@ def _accept_pr(mission: _Mission, absorbed_branch: str) -> subprocess.CompletedP
     pr_head = _git(mission.repo, "commit-tree", "main^{tree}", "-p", "main", "-p", tip, "-m", "PR head folds in the canceled lane")
     _git(mission.repo, "push", "-q", "--force", "origin", f"{pr_head}:refs/heads/main")
     _git(mission.repo, "fetch", "-q", "origin")
-    accepted = _sk(mission, "accept", "--mission", mission.slug, "--mode", "pr", "--json", "--lenient")
+    # Strict: no --lenient (#7881). A canceled lane must not need a metadata or lane waiver.
+    accepted = _sk(mission, "accept", "--mission", mission.slug, "--mode", "pr", "--json")
     _commit_specs(mission.repo)
     return accepted
 

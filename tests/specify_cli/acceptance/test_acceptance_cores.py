@@ -45,6 +45,7 @@ from specify_cli.acceptance.matrix import (
     write_acceptance_matrix,
 )
 from specify_cli.acceptance.summary_core import (
+    _build_recommended_fix_order,
     _has_blocked_check,
     _has_issue_containing,
     _has_non_terminal_lane,
@@ -497,6 +498,43 @@ class TestFixOrderPredicates:
     def test_has_issue_containing(self) -> None:
         assert _has_issue_containing(["Evidence: WP01 missing"], "Evidence:") is True
         assert _has_issue_containing(["unrelated"], "Evidence:") is False
+
+
+_MOVE_ALL = "Move all work packages to approved or done."
+
+
+def _fix_order(lanes: dict[str, list[str]], *, all_packages_acceptable: bool | None) -> list[str]:
+    return _build_recommended_fix_order(
+        lanes=lanes,
+        metadata_issues=[],
+        activity_issues=[],
+        unchecked_tasks=[],
+        needs_clarification=[],
+        missing_artifacts=[],
+        git_dirty=[],
+        path_violations=[],
+        blocked_checks=[],
+        all_packages_acceptable=all_packages_acceptable,
+    )
+
+
+class TestFixOrderMoveAllStep:
+    """#7881: the "move all work packages" step never asks to undo an acceptable operator cancellation."""
+
+    def test_operator_canceled_wp_beside_an_approved_one_needs_no_move(self) -> None:
+        assert _MOVE_ALL not in _fix_order({"approved": ["WP01"], "canceled": ["WP02"]}, all_packages_acceptable=True)
+
+    def test_a_wp_still_in_flight_needs_the_move(self) -> None:
+        assert _MOVE_ALL in _fix_order({"approved": ["WP01"], "in_review": ["WP02"]}, all_packages_acceptable=False)
+
+    def test_a_canceled_wp_without_operator_provenance_needs_the_move(self) -> None:
+        assert _MOVE_ALL in _fix_order({"approved": ["WP01"], "canceled": ["WP02"]}, all_packages_acceptable=False)
+
+    def test_a_mission_that_delivered_nothing_still_gets_the_step(self) -> None:
+        assert _MOVE_ALL in _fix_order({"approved": [], "canceled": ["WP01"]}, all_packages_acceptable=True)
+
+    def test_without_provenance_the_lane_view_is_unchanged(self) -> None:
+        assert _MOVE_ALL in _fix_order({"approved": ["WP01"], "canceled": ["WP02"]}, all_packages_acceptable=None)
 
 
 # ===========================================================================
