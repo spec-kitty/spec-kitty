@@ -219,10 +219,6 @@ class BaseMigration(ABC):
     # Target version this migration brings project to
     target_version: str = ""
 
-    # Minimum version this migration can be applied from (optional)
-    # If None, detection is used
-    min_version: str | None = None
-
     # Whether the migration should also run inside `.worktrees/*` checkouts
     # when the upgrade runner is invoked with include_worktrees=True.
     runs_on_worktrees: bool = True

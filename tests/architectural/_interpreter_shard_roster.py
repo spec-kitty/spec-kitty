@@ -324,7 +324,6 @@ INTERPRETER_SHARDS: tuple[InterpreterShard, ...] = (
             "tests/compat",
             "tests/context",
             "tests/docs",
-            "tests/evidence",
             "tests/glossary",
             "tests/lanes",
             "tests/policy",

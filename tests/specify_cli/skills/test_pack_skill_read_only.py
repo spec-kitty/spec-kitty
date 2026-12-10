@@ -448,7 +448,6 @@ def test_the_runner_records_a_failed_migration_for_a_broken_pack(tmp_path: Path)
     """The runner treats the migrations' reported failure uniformly; one migration stands for all three."""
     project = _project(tmp_path, namespace=None)
     metadata = MagicMock()
-    metadata.has_migration.return_value = False
     runner = MigrationRunner(project)
     with patch.object(MigrationRunner, "_record_migration_result"):
         result, status = runner._apply_migration(SpkSkillPackMigration(), metadata, dry_run=False)

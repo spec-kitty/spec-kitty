@@ -20,7 +20,7 @@ from pathlib import Path
 from kernel.clock import now_utc
 
 from specify_cli.upgrade.ledger import MigrationLedger
-from specify_cli.upgrade.metadata import ProjectMetadata
+from specify_cli.upgrade.metadata import MigrationRecord, ProjectMetadata
 from specify_cli.upgrade.migrations.m_4_0_0rc8_backfill_migration_ledger import (
     BackfillMigrationLedgerMigration,
 )
@@ -84,10 +84,12 @@ def test_applied_migrations_removed_as_authority_no_dual_write(tmp_path: Path) -
     """After the cutover, ``save()`` no longer persists applied state (F2, no dual-write)."""
     kittify = tmp_path / ".kittify"
     kittify.mkdir(parents=True, exist_ok=True)
-    metadata = ProjectMetadata(version="4.0.0rc8", initialized_at=now_utc())
+    metadata = ProjectMetadata(
+        version="4.0.0rc8",
+        initialized_at=now_utc(),
+        applied_migrations=[MigrationRecord(_PRIOR_ID, now_utc(), "success")],
+    )
 
-    # The runner's transitional dual-write still calls record_migration + save.
-    assert metadata.record_migration(_PRIOR_ID, "success") is True
     metadata.save(kittify)
 
     text = (kittify / "metadata.yaml").read_text(encoding="utf-8")
@@ -179,7 +181,7 @@ def test_first_adoption_also_settles_the_version_floor(tmp_path: Path) -> None:
 def test_backfill_prefers_success_over_an_earlier_non_success_record(tmp_path: Path) -> None:
     """A ``skipped`` then ``success`` history settles the migration, not leaves it pending.
 
-    ``record_migration`` appends a new entry whenever the result changes, so a
+    The pre-ledger runner appended a new entry whenever the result changed, so a
     retried migration carries ``[skipped|failed, success]``. Keeping the first
     entry would leave it unsettled and re-selected on every upgrade.
     """

@@ -201,7 +201,7 @@ Codex, Vibe, Pi, Letta and Antigravity share `.agents/skills/spec-kitty-<command
 
 **Agent key mappings** (key differs from directory for some): `copilot` → `.github/prompts`, `auggie` → `.augment/commands`, `q` → `.amazonq/prompts`. Use `AGENT_DIR_TO_KEY` in [`src/specify_cli/agent_utils/directories.py`](src/specify_cli/agent_utils/directories.py) for conversions.
 
-**Canonical source**: `src/specify_cli/upgrade/migrations/m_0_9_1_complete_lane_migration.py` → `AGENT_DIRS`
+**Canonical source**: `src/specify_cli/agent_utils/directories.py` → `AGENT_DIRS`
 
 **When modifying**: Migrations → use `get_agent_dirs_for_project()`. Template changes propagate via migration. Test at least `.claude`, `.codex`, `.opencode`.
 
@@ -223,7 +223,7 @@ spec-kitty agent config list/add/remove/status/sync
 
 Always use the config-aware helper:
 ```python
-from .m_0_9_1_complete_lane_migration import get_agent_dirs_for_project
+from specify_cli.agent_utils.directories import get_agent_dirs_for_project
 
 agent_dirs = get_agent_dirs_for_project(project_path)
 for agent_root, subdir in agent_dirs:
@@ -274,7 +274,7 @@ Appends to either partition are serialized by a per-file sidecar lock in the per
 2. **Update CLI help text** — `--ai` param description, docstrings, error messages.
 3. **Update `README.md`** Supported AI Agents section.
 4. **No release-script update needed.** Release automation is centralized and does not require a per-agent entry; follow `RELEASE_CHECKLIST.md`.
-5. **Add to `AGENT_DIRS`** in `src/specify_cli/upgrade/migrations/m_0_9_1_complete_lane_migration.py`.
+5. **Add to `AGENT_DIRS`** in `src/specify_cli/agent_utils/directories.py` (never edit a shipped migration).
 6. **CLI tool check** (only for agents with required CLI tools, not IDE-based ones):
    ```python
    tracker.add("windsurf", "Windsurf IDE (optional)")

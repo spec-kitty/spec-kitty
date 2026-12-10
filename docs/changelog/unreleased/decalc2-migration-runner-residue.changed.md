@@ -1,0 +1,1 @@
+- **`spec-kitty upgrade` no longer prints "Normalized legacy constitution-era migration IDs to charter-era IDs"**. **Before:** a project whose `metadata.yaml` still listed pre-charter migration ids got that warning on every upgrade, although nothing was rewritten. **After:** no warning; the migration ledger maps those ids itself, as before.

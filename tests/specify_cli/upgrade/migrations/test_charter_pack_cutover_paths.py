@@ -391,12 +391,10 @@ def test_report_maps_onto_migration_result() -> None:
 # --------------------------------------------------------------------------- #
 
 
-def _stamp(project: Path, version: str, *, recorded: str | None = None) -> None:
+def _stamp(project: Path, version: str) -> None:
     kittify = project / ".kittify"
     kittify.mkdir(parents=True, exist_ok=True)
     metadata = ProjectMetadata(version=version, initialized_at=datetime(2026, 1, 1), python_version="3.11", platform="t", platform_version="t")
-    if recorded is not None:
-        metadata.record_migration(CUTOVER_ID, recorded)
     metadata.save(kittify)
 
 
@@ -450,7 +448,7 @@ def test_cutover_not_selected_on_a_canonical_project(tmp_path: Path) -> None:
 @pytest.mark.usefixtures("registry")
 def test_recorded_cutover_with_a_replanted_legacy_root_runs_again(tmp_path: Path) -> None:
     """A pulled checkout brings ``.kittify/doctrine/x.md`` back after the cutover was recorded."""
-    _stamp(tmp_path, "4.0.0rc6", recorded="success")
+    _stamp(tmp_path, "4.0.0rc6")
     _settle_all_except(tmp_path)  # fully adopted; the replanted legacy root re-selects the cutover via structural_detect
     _write(tmp_path, f"{LEGACY}/x.md", "# planted\n")
     result = MigrationRunner(tmp_path).upgrade("4.0.0rc6", include_worktrees=False)
@@ -645,8 +643,8 @@ def test_kept_legacy_org_does_not_reselect_a_recorded_cutover(tmp_path: Path) ->
 
 @pytest.mark.usefixtures("registry")
 def test_recorded_cutover_with_a_replanted_config_key_runs_again(tmp_path: Path) -> None:
-    _stamp(tmp_path, "4.0.0rc6", recorded="success")
-    _settle_all_except(tmp_path, CUTOVER_ID)
+    _stamp(tmp_path, "4.0.0rc6")
+    _settle_all_except(tmp_path)  # the cutover is recorded; the replanted key re-selects it
     _write(tmp_path, ".kittify/config.yaml", "tracker:\n  doctrine:\n    mode: external_authoritative\n")
     assert CharterPackCutoverMigration().structural_detect(tmp_path) is True
     assert [m.migration_id for m in MigrationRegistry.get_applicable("4.0.0rc6", "4.0.0rc6", tmp_path)][:1] == [CUTOVER_ID]

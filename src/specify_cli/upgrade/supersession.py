@@ -70,7 +70,6 @@ _CARRIED_ATTRIBUTES = (
     "migration_id",
     "description",
     "target_version",
-    "min_version",
     "runs_on_worktrees",
     "runs_first",
     "requires_git_repository",

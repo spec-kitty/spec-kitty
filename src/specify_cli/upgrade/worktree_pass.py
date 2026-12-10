@@ -113,11 +113,6 @@ def has_upgradeable_state(worktree: Path, *, worktree_migrations_pending: bool) 
     return worktree_migrations_pending and ((worktree / KITTY_SPECS_DIR).exists() or (worktree / ".specify").exists())
 
 
-def _notes(items: list[str]) -> str | None:
-    """The ledger note for a list of changes or errors: joined, or ``None`` for none."""
-    return "; ".join(items) if items else None
-
-
 @dataclass(frozen=True)
 class WorktreePassPlan:
     """What the worktree pass will do, decided before it writes anything.
@@ -247,7 +242,7 @@ class WorktreeRun:
 class RecordHook(Protocol):
     """Persist one migration result for a checkout; True when a NEW record was written."""
 
-    def __call__(self, metadata: ProjectMetadata, root: Path, migration: BaseMigration, result: str, notes: str | None = None, /) -> bool: ...
+    def __call__(self, metadata: ProjectMetadata, root: Path, migration: BaseMigration, result: str, /) -> bool: ...
 
 
 class SettleHook(Protocol):
@@ -334,7 +329,7 @@ class WorktreePass:
         if not needed:
             # Marks the metadata dirty only when a NEW record was written: an already
             # recorded skip must not bump last_upgraded_at on every re-run (#1872).
-            self._record(run, migration, "skipped", "Not applicable")
+            self._record(run, migration, "skipped")
             return
         can_apply, reason = migration.can_apply(run.worktree)
         if not can_apply:
@@ -357,7 +352,7 @@ class WorktreePass:
             run.errored = True
             reason = f"git failed ({exc})" if isinstance(exc, GitCommandError) else str(exc)
             report.fail([f"{run.prefix}Cannot safely detect {migration.migration_id}: {reason}"])
-            self._record(run, migration, "failed", f"Cannot safely detect: {reason}")
+            self._record(run, migration, "failed")
             return None
 
     def _apply(self, run: WorktreeRun, migration: BaseMigration, report: WorktreePassReport) -> MigrationResult | None:
@@ -377,20 +372,20 @@ class WorktreePass:
             run.held.update(result.preserved_paths)
         if result.success:
             run.migrated = run.migrated or bool(result.changes_made)
-            self._record(run, migration, "success", _notes(result.changes_made))
+            self._record(run, migration, "success")
             append_warnings(report.warnings, [run.prefix + warning for warning in result.warnings], notice_root=run.worktree, seen=self.seen_residue)
             return
         # A failed migration is not an upgrade: its record does not mark the metadata
         # dirty, so it does not bump last_upgraded_at.
-        self._record(run, migration, "failed", _notes(result.errors), marks_dirty=False)
+        self._record(run, migration, "failed", marks_dirty=False)
         run.failed = True
         # A failure that gave no error of its own still needs one line, or no failure is recorded (#5746).
         report.fail([run.prefix + error for error in result.errors] or [f"{run.prefix}Migration {migration.migration_id} failed"])
 
-    def _record(self, run: WorktreeRun, migration: BaseMigration, result: str, notes: str | None, *, marks_dirty: bool = True) -> None:
+    def _record(self, run: WorktreeRun, migration: BaseMigration, result: str, *, marks_dirty: bool = True) -> None:
         """Record *result* for *migration* in the worktree (never on a dry run)."""
         if self.context.dry_run:
             return
-        recorded = self.hooks.record(run.metadata, run.worktree, migration, result, notes)
+        recorded = self.hooks.record(run.metadata, run.worktree, migration, result)
         if recorded and marks_dirty:
             run.metadata_dirty = True

@@ -1,9 +1,8 @@
 """A re-run recording an already-ledgered result is a no-op (#1838 / #1872 / #4972).
 
-Since the ledger cutover ``ProjectMetadata.save()`` no longer writes
-``migrations.applied``, so a freshly loaded ``ProjectMetadata`` has an empty
-in-memory list and ``record_migration`` always reports a new record. The
-runner must take its "new record" signal from the ledger write instead.
+``ProjectMetadata.save()`` writes no ``migrations.applied``, so nothing in
+``metadata.yaml`` can say whether a result was recorded before. The runner
+takes its "new record" signal from the ledger write.
 """
 
 from __future__ import annotations
@@ -30,9 +29,9 @@ def test_second_run_recording_same_skip_returns_false_and_leaves_metadata_bytes(
     runner = MigrationRunner(tmp_path)
     migration = CharterRenameMigration()
 
-    first = runner._record_migration_result(_load(tmp_path), tmp_path, migration, "skipped", "Not applicable")
+    first = runner._record_migration_result(_load(tmp_path), tmp_path, migration, "skipped")
     after_first = (kittify / "metadata.yaml").read_bytes()
-    second = runner._record_migration_result(_load(tmp_path), tmp_path, migration, "skipped", "Not applicable")
+    second = runner._record_migration_result(_load(tmp_path), tmp_path, migration, "skipped")
 
     assert first is True
     assert second is False

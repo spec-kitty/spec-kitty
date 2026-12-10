@@ -1,52 +1,61 @@
-# Migrations — Version Alignment Convention
+# Migrations
 
-## Why
+The rules for authoring a migration (the applied-migration ledger, the order manifest,
+`clone_local_effect`, `requires_git_repository`, supersession) are in the "Migration Ledger
+Model" section of `AGENTS.md` and in ADR
+`docs/adr/4.x/2026-10-17-1-explicit-migration-ledger.md`. This page only adds what is local
+to this directory.
 
-The upgrade runner selects migrations by comparing project version,
-`target_version`, and the installed package version. If a migration target is
-newer than the package version, users upgrading to that package will skip that
-migration. This is especially dangerous for release candidates: `3.2.0` is
-newer than `3.2.0rc35`.
+## Selection and order
 
-## Convention
+- A run applies every declared migration that its ledger partition does not record as
+  `success` (ledger-diff). The version window no longer selects anything.
+- `order_manifest.txt` is the single execution-order authority. Every registered migration
+  appears there exactly once (`tests/architectural/test_migration_order_manifest.py`).
+- `target_version` is the package version that first ships the migration. It is an upper
+  bound for a run (`upgrade --target X` never applies a migration declared for a later
+  version) and a monotonicity cross-check on the manifest, so it must not be newer than the
+  `pyproject.toml` version (`tests/architectural/test_migration_chain_integrity.py`).
+- Never edit a shipped migration. Supersede it through `SUPERSEDED_MIGRATIONS`
+  (`../supersession.py`).
 
-- New migration files land at `m_X_Y_Z[_preN]_<slug>.py` where the encoded
-  version is the package version that first ships the migration.
-- `target_version` must be less than or equal to the current
-  `pyproject.toml` version.
-- A release PR that adds or retargets migrations must keep `pyproject.toml`,
-  `.kittify/metadata.yaml`, migration filenames, and migration `target_version`
-  values aligned.
-- `test_migration_chain_integrity.py` enforces ordering and contiguity of
-  the chain.
-
-## Writing a Migration
+## Writing a migration
 
 ```python
-# m_0_14_0_my_feature.py
+# m_4_1_0_my_change.py
 from pathlib import Path
-from .base import BaseMigration
-from .m_0_9_1_complete_lane_migration import get_agent_dirs_for_project
 
-class Migration(BaseMigration):
-    version = "0.14.0"
-    description = "Add my-feature support"
+from specify_cli.agent_utils.directories import get_agent_dirs_for_project
 
-    def apply(self, project_path: Path, dry_run: bool = False) -> None:
-        # Use config-aware helper — never hardcode AGENT_DIRS
-        agent_dirs = get_agent_dirs_for_project(project_path)
-        for agent_root, subdir in agent_dirs:
+from ..registry import MigrationRegistry
+from .base import BaseMigration, MigrationResult
+
+
+@MigrationRegistry.register
+class MyChangeMigration(BaseMigration):
+    migration_id = "4.1.0_my_change"
+    description = "Describe the change"
+    target_version = "4.1.0"
+
+    def detect(self, project_path: Path) -> bool: ...
+
+    def can_apply(self, project_path: Path) -> tuple[bool, str]: ...
+
+    def apply(self, project_path: Path, dry_run: bool = False) -> MigrationResult:
+        for agent_root, subdir in get_agent_dirs_for_project(project_path):
             agent_dir = project_path / agent_root / subdir
             if not agent_dir.exists():
-                continue  # respect user deletions
-            # ... update files ...
+                continue  # respect user deletions; never recreate
+            ...
 ```
 
+Then add the `migration_id` to `order_manifest.txt`.
+
 Key rules:
-- **Always** import `get_agent_dirs_for_project` from `m_0_9_1_complete_lane_migration`.
-- **Never** hardcode `AGENT_DIRS` in new migrations.
-- **Skip** missing directories (`continue`) — do not recreate them.
-- **Idempotent**: migrations may be applied multiple times safely.
+- Use `get_agent_dirs_for_project`; never hardcode `AGENT_DIRS` (its home is
+  `specify_cli/agent_utils/directories.py`).
+- Skip missing directories; do not recreate them.
+- `apply()` is idempotent.
 
 ## Declaring a detect-input predecessor (`sequenced_after`)
 
@@ -85,23 +94,8 @@ Rules:
   the same run; once that migration is superseded (a recorded no-op) the declaration can never
   fire, so remove it rather than leave dead metadata (#7217).
 
-## Chain Integrity Gate
+## See also
 
-`tests/architectural/test_migration_chain_integrity.py` verifies:
-
-1. Every migration file is reachable from the chain manifest.
-2. Migration versions are monotonically increasing.
-3. No gaps exist between consecutive versions.
-4. The chain HEAD is valid (resolves to a real file).
-
-If the gate fails after adding a migration, check:
-- The `version` field in your `Migration` class matches the filename.
-- There is no existing migration at the same version.
-- The new migration is registered in the chain manifest (if required by the
-  chain discovery mechanism in `__init__.py`).
-
-## See Also
-
-- `tests/architectural/test_migration_chain_integrity.py` — the gate
-- `base.py` — `BaseMigration` ABC
-- `m_0_9_1_complete_lane_migration.py` — `get_agent_dirs_for_project` helper
+- `base.py`: the `BaseMigration` ABC and its ClassVars
+- `order_manifest.txt`: execution order
+- `spec-kitty migrate ledger`: what has run in this project

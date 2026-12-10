@@ -150,36 +150,9 @@ class ProjectMetadata:
             applied_migrations=applied,
             schema_version=schema_version,
         )
-        # Note: legacy ID normalization is NOT performed on load.
-        # It must be triggered explicitly via normalize_and_save_legacy_ids()
-        # to avoid mutating files during dry-run or read-only operations.
+        # Legacy ids are not normalized on load; the ledger backfill maps them
+        # through ``_LEGACY_MIGRATION_ID_MAP`` when it reads this list.
         return metadata
-
-    def normalize_and_save_legacy_ids(self, kittify_dir: Path) -> list[str]:
-        """Normalize constitution-era migration IDs and persist if changed.
-
-        Returns a list of change descriptions for reporting.
-        Call this explicitly from the migration runner or charter-rename
-        migration -- never from load().
-        """
-        changes: list[str] = []
-        if self._normalize_legacy_ids():
-            self.save(kittify_dir)
-            changes.append("Normalized legacy constitution-era migration IDs to charter-era IDs")
-        return changes
-
-    def _normalize_legacy_ids(self) -> bool:
-        """Rewrite constitution-era migration IDs to charter-era IDs.
-
-        Returns True if any IDs were rewritten.
-        """
-        changed = False
-        for record in self.applied_migrations:
-            new_id = _LEGACY_MIGRATION_ID_MAP.get(record.id)
-            if new_id:
-                record.id = new_id
-                changed = True
-        return changed
 
     def save(self, kittify_dir: Path) -> bool:
         """Save metadata to .kittify/metadata.yaml.
@@ -262,10 +235,8 @@ class ProjectMetadata:
         LONGER owned here, so ``save()`` never persists applied state. The
         two-partition migration ledger (ADR 2026-10-17-1) is the single
         "already applied" authority (C-001); keeping a mirror in ``metadata.yaml``
-        would be a dead second authority. ``record_migration`` /
-        ``has_migration`` / ``applied_migrations`` survive only so the WP01
-        adoption backfill can READ the legacy list once (NFR-003 accepted
-        back-compat cost); their results no longer reach disk.
+        would be a dead second authority. ``applied_migrations`` survives only
+        so the adoption backfill can READ a legacy list once.
         """
         spec_kitty_block: dict[str, Any] = {
             "version": self.version,
@@ -282,68 +253,6 @@ class ProjectMetadata:
                 "platform_version": self.platform_version,
             },
         }
-
-    def has_migration(self, migration_id: str) -> bool:
-        """Check if a migration has been successfully applied (legacy read helper).
-
-        RETIRED AS AUTHORITY by the IC-06 hard cutover (WP04): the two-partition
-        ledger (:func:`specify_cli.upgrade.registry.migration_settled`) is the
-        single "already applied" authority (C-001). This reads only the
-        in-memory ``applied_migrations`` list, which ``save()`` no longer
-        persists, so it is meaningful only for the WP01 adoption backfill's one
-        read of a still-legacy ``metadata.yaml``. Cross-migration callers must
-        consult the ledger instead.
-
-        Args:
-            migration_id: The ID of the migration to check
-
-        Returns:
-            True if migration was applied successfully
-        """
-        return any(m.id == migration_id and m.result == "success" for m in self.applied_migrations)
-
-    def record_migration(self, migration_id: str, result: str, notes: str | None = None) -> bool:
-        """Record a migration application in the in-memory list (legacy helper).
-
-        RETIRED AS AUTHORITY by the IC-06 hard cutover (WP04): the runner still
-        calls this (a transitional dual-write WP02 left in place), but ``save()``
-        no longer persists ``migrations.applied``, so the record never reaches
-        disk -- the ledger is the applied authority (C-001). Kept so the legacy
-        in-memory list stays coherent for the WP01 backfill's one read.
-
-        Recording is idempotent: if an identical ``(migration_id, result)``
-        record already exists, this is a no-op. Without this, a migration whose
-        ``detect()`` is ``False`` is re-recorded as ``skipped`` / "Not
-        applicable" on *every* upgrade run over the same version range, growing
-        ``applied_migrations`` without bound and churning timestamps (issue
-        #1872). A genuine result transition (e.g. a previously ``failed``
-        migration that now succeeds) carries a different ``result`` and is
-        still appended.
-
-        Args:
-            migration_id: The ID of the migration
-            result: The result ("success", "skipped", "failed")
-            notes: Optional notes about the migration
-
-        Returns:
-            ``True`` if a new record was appended; ``False`` if an identical
-            record already existed and the call was a no-op.
-        """
-        if any(
-            m.id == migration_id and m.result == result
-            for m in self.applied_migrations
-        ):
-            return False
-        self.applied_migrations.append(
-            MigrationRecord(
-                id=migration_id,
-                applied_at=now_utc(),
-                result=result,
-                notes=notes,
-            )
-        )
-        return True
-
 
 _VERSION_TRIO_KEYS = ("version", "last_upgraded_at", "schema_version")
 #: What a failed upgrade restores: the trio plus the capability map the schema stamp writes (#5229),

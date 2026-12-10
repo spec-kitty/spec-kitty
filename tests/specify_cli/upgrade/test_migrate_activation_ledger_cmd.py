@@ -181,7 +181,6 @@ def test_records_success_when_the_migration_ledger_exists(tmp_path: Path, monkey
 def test_records_nothing_without_a_migration_ledger(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     root = _project(tmp_path)
     metadata = ProjectMetadata(version="4.0.0rc7", initialized_at=now_utc(), python_version="3.11", platform="test", platform_version="test")
-    metadata.record_migration("4.0.0rc7_track_charter_pack_yaml", "success")
     metadata.save(root / ".kittify")
     metadata_before = (root / ".kittify" / "metadata.yaml").read_bytes()
 

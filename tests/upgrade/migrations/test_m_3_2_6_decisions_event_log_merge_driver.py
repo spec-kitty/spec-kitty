@@ -3,9 +3,9 @@
 The load-bearing test is the runner-level re-run binding: a consumer who already
 recorded ``3.2.6_meta_traces_merge_drivers`` as ``success`` must STILL gain the
 decisions.events.jsonl driver on their next upgrade. That only holds because the
-decisions driver ships as its own migration id -- the runner short-circuits at
-``has_migration()`` before it ever calls ``detect()``, so folding it into the
-already-recorded meta+traces id would strand it forever (re-inheriting #2709).
+decisions driver ships as its own migration id -- the runner skips a migration
+its ledger partition already records before it ever calls ``detect()``, so folding
+it into the already-recorded meta+traces id would strand it forever (re-inheriting #2709).
 """
 
 from __future__ import annotations
@@ -16,6 +16,7 @@ from pathlib import Path
 
 import pytest
 
+from specify_cli.upgrade.ledger import MigrationLedger, build_record
 from specify_cli.upgrade.metadata import ProjectMetadata
 from specify_cli.upgrade.migrations.m_3_2_6_decisions_event_log_merge_driver import (
     DecisionsEventLogMergeDriverMigration,
@@ -29,6 +30,10 @@ pytestmark = [pytest.mark.integration, pytest.mark.git_repo]
 
 _DECISIONS_ENTRY = "kitty-specs/**/decisions.events.jsonl merge=spec-kitty-event-log"
 _META_TRACES_ID = "3.2.6_meta_traces_merge_drivers"
+
+
+def _recorded_ids(ledger: MigrationLedger) -> set[str]:
+    return {record.id for record in ledger.read_all() if record.result == "success"}
 
 
 def _git(cmd: list[str], cwd: Path) -> subprocess.CompletedProcess[str]:
@@ -75,16 +80,17 @@ def test_prior_meta_traces_upgrade_does_not_strand_decisions_driver(tmp_path: Pa
     meta+traces id on a prior 3.2.6 upgrade must still gain the decisions driver,
     because it carries a DISTINCT id that is not yet recorded.
 
-    Exercises both branches of the ``has_migration`` short-circuit so it cannot
-    pass vacuously: the un-recorded distinct id is applied; recording it skips.
+    Exercises both branches of the ledger skip so it cannot pass vacuously:
+    the un-recorded distinct id is applied; once the ledger records it, it skips.
     """
     repo = _init_repo(tmp_path)
 
     # Simulate a consumer already at the 2-driver meta+traces state.
     MetaTracesMergeDriverMigration().apply(repo)
+    ledger = MigrationLedger(repo)
+    ledger.append(build_record(MetaTracesMergeDriverMigration(), "success"))
+    assert _META_TRACES_ID in _recorded_ids(ledger)
     metadata = ProjectMetadata(version="3.2.6", initialized_at=now_utc())
-    metadata.record_migration(_META_TRACES_ID, "success")
-    assert metadata.has_migration(_META_TRACES_ID) is True
     # decisions.events.jsonl driver absent from that consumer's .gitattributes:
     assert _DECISIONS_ENTRY not in (repo / ".gitattributes").read_text(encoding="utf-8")
 
@@ -98,10 +104,11 @@ def test_prior_meta_traces_upgrade_does_not_strand_decisions_driver(tmp_path: Pa
     assert status == "applied"
     assert _DECISIONS_ENTRY in (repo / ".gitattributes").read_text(encoding="utf-8")
 
-    # Contrast: once its own id is recorded, the runner correctly skips it —
-    # proving the "applied" above was the has_migration branch actually working.
-    metadata.record_migration(DecisionsEventLogMergeDriverMigration.migration_id, "success")
-    _result2, status2 = runner._apply_migration(
+    # Contrast: the apply above recorded its own id in the ledger, so the runner
+    # now skips it as already applied, before detect().
+    assert DecisionsEventLogMergeDriverMigration.migration_id in _recorded_ids(ledger)
+    result2, status2 = runner._apply_migration(
         DecisionsEventLogMergeDriverMigration(), metadata, dry_run=False
     )
     assert status2 == "skipped"
+    assert any("already applied" in warning for warning in result2.warnings)
