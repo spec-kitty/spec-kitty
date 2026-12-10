@@ -173,7 +173,7 @@ def test_another_mission_advancing_on_the_target_is_not_this_landings_change(rep
 
 
 def test_printed_undo_restores_the_fork_point_content(repo: Path) -> None:
-    """The printed ``git restore`` line, run as printed on the lane, leaves nothing to judge (an edit and an addition)."""
+    """The printed ``git restore`` line, run as printed on the lane and committed, leaves nothing to judge (an edit and an addition)."""
     manifest = _manifest(_lane("lane-a", "WP01"))
     branch = lane_created_branch(manifest, "lane-a")
     tip = _on(repo, branch, MISSION_BRANCH, {OTHER_SPEC: "# rewritten\n", f"kitty-specs/{OTHER}/extra.md": "x\n"})
@@ -192,6 +192,8 @@ def test_printed_undo_restores_the_fork_point_content(repo: Path) -> None:
     for line in text.splitlines():
         if line.startswith("git "):
             subprocess.run(["bash", "-c", line], cwd=str(repo), check=True, capture_output=True)
+    # The printed commit is a ``spec-kitty safe-commit`` recipe (run as printed in the real-CLI scenario); commit plainly here.
+    _git(repo, "commit", "-qm", "undo")
     _git(repo, "checkout", "-q", "main")
 
     assert _judge(repo, manifest, {"WP01": ("src/**",)}, {branch: _git(repo, "rev-parse", branch)}) == []
