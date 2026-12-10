@@ -772,7 +772,7 @@
         "uv.lock"
       ],
       "census_evidence": "known-live",
-      "note": "#7689/#8003: gates only tests (consolidate git-spawn budget), which runs tests/integration/test_7689_consolidate_git_spawn_ceiling.py. tests/integration is nightly-only, so a change that added a repeated git read to consolidate passed its PR and turned the nightly red. The globs are the packages whose git reads one consolidate run makes, the test and its environment inputs. Non-src: every src path here is already mapped by a src-backed group. The budget is an engineering budget; the nightly stays the backstop."
+      "note": "#7689/#8003: gates only tests (consolidate git-spawn budget), which runs tests/integration/test_7689_consolidate_git_spawn_ceiling.py. tests/integration is nightly-only, so a change that added a repeated git read to consolidate passed its PR and turned the nightly red. The globs are the packages whose git reads one consolidate run makes, the test and its environment inputs. Non-src: every src path here is already mapped by a src-backed group. The job reports only; the nightly stays the enforcing run."
     },
     {
       "group": "path_literal_audit",

@@ -1147,7 +1147,8 @@ out_of_matrix_test_dirs:
     if: always(), in nightly-summary.needs), which run this tree run-all-regardless. It is deliberately
     NOT a per-PR module row (C-003 -- per-PR promotion is the deferred spec-kitty#5037).
     One file has a per-PR home: tests/integration/test_7689_consolidate_git_spawn_ceiling.py runs in
-    'tests (consolidate git-spawn budget)', gated on the consolidate_spawn_budget group (#8003).
+    'tests (consolidate git-spawn budget)', gated on the consolidate_spawn_budget group (#8003);
+    that job reports only, and the nightly stays the enforcing run.
     This replaced the dead `integration_tests_next` special tier that declared these
     roots but was invoked by no workflow (spec-kitty#4729), retired in the same change
     (ci-coverage-honesty-01M3CZVN WP03 T011).
