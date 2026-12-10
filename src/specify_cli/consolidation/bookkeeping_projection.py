@@ -966,9 +966,12 @@ class LateProjectionRefused(Exception):
     operator-facing remedy from :attr:`kind`.
     """
 
-    def __init__(self, message: str, *, kind: LateProjectionRefusalKind) -> None:
+    def __init__(self, message: str, *, kind: LateProjectionRefusalKind, paths: tuple[str, ...] = ()) -> None:
         super().__init__(message)
         self.kind = kind
+        #: The repo-relative paths the refusal names, when it names a set of unlanded files (#7300 containment),
+        #: so the teardown can name the late commits behind them and print a recovery that runs as printed.
+        self.paths = paths
 
 
 def _terminal_issue_verdicts() -> frozenset[str]:
@@ -1545,6 +1548,7 @@ def _raise_unlanded_late_window(*, status_events: list[str], records: list[str],
             f"{len(status_events)} status event log(s) the coordination branch changed after the merge captured the coordination tip "
             f"still hold event(s) the target's committed log does not: {shown}",
             kind=LateProjectionRefusalKind.STATUS_EVENTS_NOT_LANDED,
+            paths=tuple(status_events),
         )
     if records:
         shown = ", ".join(records[:20]) + (f" (and {len(records) - 20} more)" if len(records) > 20 else "")
@@ -1552,6 +1556,7 @@ def _raise_unlanded_late_window(*, status_events: list[str], records: list[str],
             f"{len(records)} coordination record(s) the coordination branch changed after the merge captured the coordination tip "
             f"are not landed on the target: {shown}",
             kind=LateProjectionRefusalKind.RECORD_NOT_LANDED,
+            paths=tuple(records),
         )
     if primary:
         shown = ", ".join(primary[:20]) + (f" (and {len(primary) - 20} more)" if len(primary) > 20 else "")
@@ -1559,6 +1564,7 @@ def _raise_unlanded_late_window(*, status_events: list[str], records: list[str],
             f"{len(primary)} record(s) the coordination branch changed after the merge captured the coordination tip are not landed "
             f"on the target, and a projection cannot carry them because the target authors its own copy: {shown}",
             kind=LateProjectionRefusalKind.NON_COORDINATION_RECORD_NOT_LANDED,
+            paths=tuple(primary),
         )
 
 

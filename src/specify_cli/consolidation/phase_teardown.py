@@ -415,7 +415,12 @@ def _assert_window_landed_in_every_mission_dir(run: _MergeRunState, *, base: str
                 versions_since=run.coord_checkpoint.sha if run.coord_checkpoint is not None else None,
             )
     except LateProjectionRefused as exc:
-        raise CoordinationTeardownError(_late_projection_refusal(branch, target, exc)) from exc
+        sequence = (
+            _release_sequence(run, branch=branch, target=target, base=base, tip=projected_tip, paths=list(exc.paths))
+            if exc.kind in _RELEASE_SEQUENCE_KINDS and exc.paths
+            else None
+        )
+        raise CoordinationTeardownError(_late_projection_refusal(branch, target, exc, sequence)) from exc
     except GitCommandError as exc:
         # #7198 review: the assertion reads blobs through the failure-distinguishing reader, so a git
         # failure is an ERROR, never a verdict. Fail closed with the triple kept -- the same recovery as
@@ -626,8 +631,8 @@ def _land_late_coordination_commits(run: _MergeRunState) -> None:
                 f"a commit on coordination branch {branch!r} changes files outside kitty-specs/{run.target_feature_dir.name}/ "
                 f"that the target {target!r} does not have, and only Mission-directory files are landed during teardown: "
                 f"{', '.join(stranded[:20])}{f' (and {len(stranded) - 20} more)' if len(stranded) > 20 else ''}. "
-                f"Branch {branch!r} was NOT deleted. Move those files into the Mission directory, or land them on {target!r} yourself, "
-                "then run `spec-kitty consolidate --resume` again."
+                f"Branch {branch!r} was NOT deleted. "
+                f"{_release_sequence(run, branch=branch, target=target, base=base, tip=projected_tip, paths=stranded)}"
             )
         events_path, status_path = _project_status_bookkeeping_to_target(
             main_repo=run.main_repo,
@@ -666,7 +671,12 @@ def _land_late_coordination_commits(run: _MergeRunState) -> None:
             f"branch {branch!r} was NOT deleted. Re-run `spec-kitty consolidate --resume` once the git error is fixed."
         ) from exc
     except LateProjectionRefused as exc:
-        raise CoordinationTeardownError(_late_projection_refusal(branch, target, exc)) from exc
+        sequence = (
+            _release_sequence(run, branch=branch, target=target, base=base, tip=projected_tip, paths=list(exc.paths))
+            if exc.kind in _RELEASE_SEQUENCE_KINDS and exc.paths
+            else None
+        )
+        raise CoordinationTeardownError(_late_projection_refusal(branch, target, exc, sequence)) from exc
     paths = [path for path in dict.fromkeys([events_path, status_path, *late_paths, *gate_matrix_paths]) if path.exists()]
     if paths and _paths_have_status_changes(run.main_repo, paths):
         late = "landed after the merge captured the coordination tip"
@@ -789,22 +799,93 @@ def _late_projection_remedy(refused: LateProjectionRefused, branch: str, target:
     )
 
 
-def _late_projection_refusal(branch: str, target: str, refused: LateProjectionRefused) -> str:
+#: The #7300 containment kinds whose recovery is the release sequence (:func:`_release_sequence`): each names
+#: files a late coordination commit changed that the target does not have, which only the target can author.
+_RELEASE_SEQUENCE_KINDS = frozenset({LateProjectionRefusalKind.RECORD_NOT_LANDED, LateProjectionRefusalKind.NON_COORDINATION_RECORD_NOT_LANDED})
+
+_SHORT = 12
+
+
+def _late_commits_touching(run: _MergeRunState, base: str, tip: str, paths: list[str]) -> list[str]:
+    """The commits in ``base..tip`` the target lacks that change any of *paths*, newest first (``git revert``'s order).
+
+    A commit the target already has (the planning commit a lane brought into the window, for one) is never named:
+    reverting it would undo landed work. Empty when there is none or they cannot be read.
+    """
+    target = run.lanes_manifest.target_branch
+    code, out, _err = run_command(["git", "rev-list", f"{base}..{tip}", "--not", target, "--", *paths], capture=True, check_return=False, cwd=run.main_repo)
+    return [line.strip() for line in (out or "").splitlines() if line.strip()] if code == 0 else []
+
+
+def _coordination_checkout(run: _MergeRunState) -> Path:
+    """The coordination worktree this run read the Mission from: git's top level of ``run.feature_dir``.
+
+    Falls back to a placeholder when git cannot answer, so the refusal never fails while it is being rendered.
+    """
+    code, out, _err = run_command(["git", "rev-parse", "--show-toplevel"], capture=True, check_return=False, cwd=run.feature_dir)
+    top = (out or "").strip()
+    return Path(top) if code == 0 and top else Path("<coordination worktree>")
+
+
+def _release_sequence(run: _MergeRunState, *, branch: str, target: str, base: str, tip: str, paths: list[str]) -> str:
+    """The numbered recovery for a late coordination commit the teardown cannot land (#7300 containment, D1).
+
+    Probed end to end (``tests/terminus/test_7300_release_sequence_recovery.py``): ``--resume`` alone refuses
+    with ``UNEXPLAINED_BRANCH_MOVE``, because the late commit moved the coordination branch after the merge
+    recorded it, and committing on the target moves the target too. What clears it: land the change on the
+    target by hand (or skip that to drop it), revert the late commit(s) on the coordination branch, release both
+    branches with ``--abort`` so the record clears, and consolidate again. Every command runs as printed; the
+    only stand-in is the release reason.
+    """
+    slug = run.mission_slug
+    shown_paths = " ".join(paths)
+    shas = _late_commits_touching(run, base, tip, paths)
+    if not shas:
+        return (
+            f"No commit in {base[:_SHORT]}..{tip[:_SHORT]} that {target!r} lacks changes {shown_paths}, so no late commit explains this "
+            "refusal and there is nothing safe to revert: this is a spec-kitty defect, report it with this output. The landing is verified "
+            f"and {branch!r} is kept, so nothing is lost meanwhile."
+        )
+    revert = f"git revert --no-edit {' '.join(sha[:_SHORT] for sha in shas)}"
+    return (
+        f"To clear it, run these steps in order. While the late commit stands, `spec-kitty consolidate --resume` refuses with "
+        f"UNEXPLAINED_BRANCH_MOVE, because it moved {branch!r} after the merge recorded it. "
+        f"(1) To keep the change, land it on {target!r} BY HAND: in the checkout that holds {target!r} run "
+        f"`git diff {base[:_SHORT]} {tip[:_SHORT]} -- {shown_paths} | git apply --3way` "
+        f'(resolve a conflict by hand, keeping {target!r}\'s own fields) then `git commit -qm "Land the late coordination change by hand"`. '
+        "Skip this step to drop the change (then see the end of step 4). "
+        f"(2) In the checkout that holds {branch!r} (`git worktree list` shows it; when none does, as after an "
+        f"abort, run `git worktree add {_coordination_checkout(run)} {branch}` in the repository root checkout), run `{revert}`. "
+        f"If `git log --oneline {tip[:_SHORT]}..{branch}` lists commits made after this refusal, land each on {target!r} "
+        "the same way (`git show <sha> | git apply --3way`, then commit) or drop it, and revert it there too: "
+        "step 4 refuses content no approved work package authored. "
+        f"(3) Only if {target!r} moved (step 1, or another commit on it): "
+        f'`spec-kitty consolidate --abort --mission {slug} --release-branch {branch} --release-branch {target} --release-reason "<why>"`: '
+        f"it keeps both branches where they are and clears the merge record (skip it when an earlier abort already cleared it). "
+        f"(4) `spec-kitty consolidate --mission {slug}`. If {target!r} did not move (you dropped the change), "
+        f"skip step 3 and run `spec-kitty consolidate --resume --mission {slug}` instead: it finishes the verified landing."
+    )
+
+
+def _late_projection_refusal(branch: str, target: str, refused: LateProjectionRefused, release_sequence: str | None = None) -> str:
     """Operator-facing refusal for a late coordination commit that cannot be landed (#6791).
 
     The coordination triple stays together -- branch, worktree and marker -- and the landing
     is NOT rolled back (teardown runs after the rollback door), so the operator's work is
     still there to repair. The repair is spelled out per KIND (:func:`_late_projection_remedy`),
     and ``spec-kitty consolidate --abort`` is ruled out by name: the landing is already verified,
-    so an abort keeps it and refuses too. Exit code is 1.
+    so an abort keeps it and refuses too. Exit code is 1. *release_sequence* (:func:`_release_sequence`)
+    replaces the per-kind remedy and the ``--resume`` ending for the kinds whose recovery it is; it releases
+    both branches, which is what lets its ``--abort`` clear the record.
     """
+    abort = "`spec-kitty consolidate --abort` alone" if release_sequence else "`spec-kitty consolidate --abort`"
+    recovery = release_sequence or (f"To clear it: {_late_projection_remedy(refused, branch, target)} Then run `spec-kitty consolidate --resume` again.")
     return (
         f"a coordination commit on {branch!r} cannot be landed on {target!r}: {refused}. "
         f"Branch {branch!r} was NOT deleted, its worktree and the mission's coordination marker were left intact, "
         "and the verified landing was not rolled back. `spec-kitty consolidate` exits 1 for this refusal, and "
-        "`spec-kitty consolidate --abort` does not clear it (the landing is already verified, so an abort keeps it "
-        f"and refuses). To clear it: {_late_projection_remedy(refused, branch, target)} "
-        f"Then run `spec-kitty consolidate --resume` again.{COORD_LATE_PROJECTION_REFUSED_SUFFIX}"
+        f"{abort} does not clear it (the landing is already verified, so an abort keeps it "
+        f"and refuses). {recovery}{COORD_LATE_PROJECTION_REFUSED_SUFFIX}"
     )
 
 
