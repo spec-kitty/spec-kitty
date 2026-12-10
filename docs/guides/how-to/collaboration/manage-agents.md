@@ -60,7 +60,7 @@ Before using agent config commands, ensure:
 
 `.kittify/config.yaml` is the single source of truth for agent configuration. All agent management commands read from and write to this file, and the filesystem is automatically synchronized to match it.
 
-This means the config records active agents, while the command surface depends on the agent class. For slash-command agents such as Claude, Gemini, OpenCode, and Kiro, global slash-command files are written for the slash-command agents configured in the current project: `agent config add` writes them for the added agent at once, and normal CLI startup refreshes them inside the project. For Codex, Vibe, Pi, Letta, and Antigravity, Spec Kitty writes project-local command skills under `.agents/skills/`.
+This means the config records active agents, while the command surface depends on the agent class. For slash-command agents such as Claude, Gemini, OpenCode, and Kiro, global slash-command files are written for the slash-command agents configured in the current project: `agent config add` writes them for the added agent at once, `agent config sync --create-missing` writes them for every configured agent, and normal CLI startup only refreshes files already installed (it never writes an agent's home folder for the first time). For Codex, Vibe, Pi, Letta, and Antigravity, Spec Kitty writes project-local command skills under `.agents/skills/`.
 
 Do not manually edit agent directories or config.yaml directly - use the `spec-kitty agent config` commands instead. This ensures consistency and prevents sync issues.
 
@@ -81,7 +81,7 @@ The `available` field contains a list of active agent keys. Each key corresponds
 - `codex` → `.agents/skills/spec-kitty-<command>/` (project-local agent skills)
 - `opencode` → `~/.opencode/command/` (global)
 
-When you run `spec-kitty agent config add` or `remove`, this list is automatically updated. Global slash-command files are written for the slash-command agents configured in the current project: `agent config add` writes them for the added agent at once, and normal CLI startup refreshes them inside the project. Codex, Vibe, Pi, Letta, and Antigravity command skills are managed inside the project.
+When you run `spec-kitty agent config add` or `remove`, this list is automatically updated. Global slash-command files are written for the slash-command agents configured in the current project: `agent config add` writes them for the added agent at once, `agent config sync --create-missing` writes them for every configured agent, and normal CLI startup only refreshes files already installed (it never writes an agent's home folder for the first time). Codex, Vibe, Pi, Letta, and Antigravity command skills are managed inside the project.
 
 Managed command surfaces are created and refreshed by CLI commands. You should never need to manually create or delete them.
 
@@ -131,7 +131,7 @@ Use `list` to:
 - Check if configured agents have their managed command surfaces
 - Discover available agents you can add
 
-**Troubleshooting**: If you see ⚠ next to a configured slash-command agent, run any `spec-kitty` command to refresh global commands. For Codex or Vibe, run `spec-kitty agent config add <agent>` again or `spec-kitty upgrade`.
+**Troubleshooting**: If you see ⚠ next to a configured slash-command agent, run `spec-kitty agent config sync --create-missing` to install its global commands and skills. For Codex or Vibe, run `spec-kitty agent config add <agent>` again or `spec-kitty upgrade`.
 
 ## Adding Agents
 
@@ -345,7 +345,7 @@ spec-kitty agent config sync --remove-orphaned
 **Missing managed surfaces** (yellow "Missing" status):
 
 ```bash
-# Re-check global command roots and restore supported project-local skill roots
+# Install the configured agents' global commands and skills, and restore supported project-local skill roots
 spec-kitty agent config sync --create-missing
 ```
 

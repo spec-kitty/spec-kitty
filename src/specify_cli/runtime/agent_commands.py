@@ -1,9 +1,11 @@
 """Bootstrap user-global canonical slash commands for the configured agents.
 
-On every CLI startup, ``ensure_global_agent_commands()`` installs the
-consumer-facing command files (prompt-driven + CLI-driven shims) into the
+On every CLI startup, ``ensure_global_agent_commands()`` refreshes the
+consumer-facing command files (prompt-driven + CLI-driven shims) in the
 user-global command roots of the slash-command agents configured in the
-current project (none outside a project, #6470):
+current project that already hold them (none outside a project, #6470; no
+first install, DL6). ``init``, ``agent config add``/``sync --create-missing``
+and ``upgrade`` install them:
 
     ~/.claude/commands/
     ~/.gemini/commands/
@@ -708,26 +710,30 @@ def _retire_antigravity_workflows(prepared: AssetPreparation, templates: Path, s
 
 
 def _project_slash_agent_scope() -> list[str]:
-    """Return the slash-command agents configured in the project at the working directory.
+    """The configured slash-command agents whose global command root holds Spec Kitty's commands.
 
-    Outside a project, without ``.kittify/config.yaml``, or with an
-    unreadable config, the scope is empty: nothing is written. An empty list
-    never means "all agents".
+    The configured set comes from the project at the working directory
+    (``startup_assets.configured_agents_in_working_project``); outside a
+    project, without ``.kittify/config.yaml``, or with an unreadable config it
+    is empty: nothing is written. An empty list never means "all agents". An
+    agent whose global command root holds no ``spec-kitty.*`` file was never
+    installed there and is not first-installed by startup (DL6): ``init``,
+    ``agent config add``, ``agent config sync --create-missing`` and
+    ``upgrade`` install it.
     """
-    from specify_cli.core.paths import locate_project_root
-
-    project_root = locate_project_root()
-    if project_root is None or not (project_root / ".kittify" / "config.yaml").is_file():
-        return []
-    from specify_cli.core.agent_config import AgentConfigError, get_configured_agents
     from specify_cli.core.config import configured_slash_agents
+    from specify_cli.runtime.startup_assets import configured_agents_in_working_project
 
+    configured = configured_slash_agents(configured_agents_in_working_project())
+    return [agent for agent in configured if _has_installed_commands(get_global_command_dir(agent))]
+
+
+def _has_installed_commands(output_dir: Path) -> bool:
+    """Whether *output_dir* holds a ``spec-kitty.*`` command file (an earlier install)."""
     try:
-        configured = get_configured_agents(project_root)
-    except AgentConfigError as exc:
-        logger.debug("global command scope: unreadable agent config, writing none: %s", exc)
-        return []
-    return list(configured_slash_agents(configured))
+        return any(child.name.startswith(_COMMAND_FILE_PREFIX) for child in output_dir.iterdir())
+    except OSError:
+        return False
 
 
 def assess_global_agent_commands(
@@ -968,9 +974,11 @@ def ensure_global_agent_commands(*, agent_keys: list[str] | None = None) -> None
     """Ensure actual global command health, retaining unchanged bytes and mtimes.
 
     Without *agent_keys* (the CLI startup call) the scope is the slash-command
-    agents configured in the project at the working directory, and none
-    outside a project (#6470, #3048 context): an unconfigured agent's home
-    folder is never written. Pass *agent_keys* to name the agents explicitly.
+    agents configured in the project at the working directory whose global
+    command root already holds Spec Kitty's commands, and none outside a
+    project (#6470, #3048 context, DL6): startup refreshes, it never makes a
+    first install. Pass *agent_keys* to name the agents explicitly (an
+    explicit install: ``init``, ``agent config add``/``sync``, doctor repair).
     """
     keys = _project_slash_agent_scope() if agent_keys is None else agent_keys
     _apply_command_assessment(

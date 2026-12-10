@@ -141,7 +141,8 @@ def main_callback(
     if not next_fast_path and not live_work_hook_path and not session_start_path:
         root_callback(ctx)
 
-        # FR-002: Ensure global runtime (~/.kittify/) is populated and current.
+        # FR-002: Ensure global runtime (~/.kittify/) is populated and current,
+        # and refresh (never first-install, DL6) configured agents' global assets.
         # Must run BEFORE check_version_pin() so global assets are available.
         from specify_cli.runtime.startup_assets import prepare_startup_assets
 
@@ -176,17 +177,23 @@ def _startup_owners(argv: list[str]) -> list[tuple[str, Callable[[], None]]]:
     ``prepare_startup_assets`` catches each owner's unwritable-home failure
     (``StartupAssetError`` / ``OSError``; any other failure stays fatal), so one
     failing owner only warns and the command still runs.
+
+    The agent owners only refresh what Spec Kitty already installed, for the
+    agents the working project configures; they never first-install into an
+    agent's home folder (DL6).
     """
     from specify_cli.runtime.agent_commands import ensure_global_agent_commands
-    from specify_cli.runtime.agent_skills import ensure_global_agent_skills
+    from specify_cli.runtime.agent_skills import refresh_installed_global_agent_skills
     from specify_cli.runtime.bootstrap import ensure_runtime
+    from specify_cli.runtime.startup_assets import announce_explicit_global_install_once
 
     # #6488 first: it is a handful of stats, and it only ever removes directories
     # the current rules no longer use.
     owners: list[tuple[str, Callable[[], None]]] = [
         ("per-user cache locations", _discard_legacy_user_dirs),
         ("runtime assets", ensure_runtime),
-        ("agent skills", ensure_global_agent_skills),
+        ("agent install notice", announce_explicit_global_install_once),
+        ("agent skills", refresh_installed_global_agent_skills),
     ]
     if not _is_doctor_skills_invocation(argv):
         owners.append(("agent commands", ensure_global_agent_commands))

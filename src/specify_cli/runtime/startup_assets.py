@@ -2,11 +2,17 @@
 
 The CLI root callback prepares three owners in the home folder before every
 command: the runtime assets (``bootstrap.ensure_runtime``), the agent skills
-(``agent_skills.ensure_global_agent_skills``) and the agent commands
+(``agent_skills.refresh_installed_global_agent_skills``) and the agent commands
 (``agent_commands.ensure_global_agent_commands``). The requested command does
 not need them, so a home folder this process may not write (a read-only mount,
 a sandbox that only allows writes to the workspace) must not stop it: the
 failure becomes one warning and the command runs.
+
+The two agent owners only *refresh* what Spec Kitty already installed, for the
+agents the project at the working directory configures; they never make a
+first install into an agent's home folder (DL6). A first install is an explicit
+step: ``init``, ``agent config add``, ``agent config sync --create-missing``,
+``upgrade`` or ``doctor ... --fix``.
 
 Only that class degrades. Every other ``StartupAssetError`` (a torn read,
 source drift, a malformed inventory) and every other ``OSError`` stays fatal.
@@ -21,9 +27,52 @@ from collections.abc import Callable, Sequence
 
 from specify_cli.runtime.asset_preparation import UNWRITABLE_HOME_CODE, UNWRITABLE_HOME_HINT, StartupAssetError, is_unwritable_home_error
 
-__all__ = ["prepare_startup_assets"]
+__all__ = ["announce_explicit_global_install_once", "configured_agents_in_working_project", "prepare_startup_assets"]
 
 logger = logging.getLogger(__name__)
+
+#: Written only by the every-agent skill install the root callback ran before
+#: DL6; nothing reads it any more. Its presence marks a home folder that relied
+#: on that install, and removing it after the notice makes the notice one-time.
+_LEGACY_SKILL_STAMP = "agent-skills.lock"
+
+EXPLICIT_INSTALL_NOTICE = (
+    "spec-kitty no longer installs agent skills and commands into every agent's home folder on each command. "
+    "It now only refreshes what it already installed, for the agents a project configures in .kittify/config.yaml. "
+    "To install them for a project's agents, run `spec-kitty agent config sync --create-missing` in that project "
+    "(or `spec-kitty agent config add <agent>`). Files installed earlier for other agents are left in place."
+)
+
+
+def configured_agents_in_working_project() -> list[str]:
+    """The agents ``.kittify/config.yaml`` configures for the project at the working directory.
+
+    Outside a project, without ``.kittify/config.yaml``, or with an unreadable
+    config, the result is empty: an empty list never means "all agents".
+    """
+    from specify_cli.core.paths import locate_project_root
+
+    project_root = locate_project_root()
+    if project_root is None or not (project_root / ".kittify" / "config.yaml").is_file():
+        return []
+    from specify_cli.core.agent_config import AgentConfigError, get_configured_agents
+
+    try:
+        return list(get_configured_agents(project_root))
+    except AgentConfigError as exc:
+        logger.debug("startup agent scope: unreadable agent config, refreshing none: %s", exc)
+        return []
+
+
+def announce_explicit_global_install_once() -> None:
+    """Tell a user who relied on the every-agent install, once, that it is now explicit."""
+    from specify_cli.runtime.home import get_kittify_home
+
+    stamp = get_kittify_home() / "cache" / _LEGACY_SKILL_STAMP
+    if not stamp.is_file():
+        return
+    logger.warning(EXPLICIT_INSTALL_NOTICE)
+    stamp.unlink()
 
 
 def prepare_startup_assets(owners: Sequence[tuple[str, Callable[[], None]]]) -> None:

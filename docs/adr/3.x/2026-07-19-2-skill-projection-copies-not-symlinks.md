@@ -87,3 +87,4 @@ The freshness argument that justified symlinks in ADR 2026-04-08-3 is weaker tha
 * **Issue:** [#2412](https://github.com/Priivacy-ai/spec-kitty/issues/2412) — ask 3 (asks 1–2 landed via PR #2423)
 * **Code locations:** `src/specify_cli/skills/installer.py::_project_skill_file`, `src/specify_cli/skills/verifier.py::repair_skills`
 * **Superseded wiring:** [ADR 2026-04-08-3](2026-04-08-3-global-skill-installation-per-project-symlinks.md) — the global canonical install target it defines is unchanged
+* **When the global install runs:** since [ADR 2026-10-20-1](../4.x/2026-10-20-1-command-skills-use-spec-conformant-names.md) Amendment 2026-12-10, only through an explicit step (`init`, `agent config sync --create-missing`, `upgrade`) for the configured agents; CLI startup only refreshes what is already installed

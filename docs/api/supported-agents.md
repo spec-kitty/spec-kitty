@@ -364,7 +364,7 @@ spec-kitty init my-project --ai claude,pi
 spec-kitty init my-project --ai claude,copilot,gemini,cursor,qwen,opencode,windsurf,codex,kilocode,auggie,q,kiro,antigravity,vibe,pi,letta,llxprt
 ```
 
-This registers all specified agents, allowing team members to use their preferred tool. Slash-command files are installed in user-global agent roots at CLI startup; Codex, Vibe, Pi, Letta, and Antigravity command skills are installed project-locally under `.agents/skills/`.
+This registers all specified agents, allowing team members to use their preferred tool. Slash-command files are installed in user-global agent roots by `init`, `agent config add` and `agent config sync --create-missing` (ordinary commands only refresh what is installed); Codex, Vibe, Pi, Letta, and Antigravity command skills are installed project-locally under `.agents/skills/`.
 
 ---
 

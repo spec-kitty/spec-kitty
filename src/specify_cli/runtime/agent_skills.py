@@ -274,6 +274,7 @@ def assess_global_agent_skills(
     *,
     consent: ApplyConsent = ApplyConsent(),
     selection: GlobalSkillSelection | None = None,
+    retire_retired: bool = False,
     _batch: _GlobalAssetPreparation | None = None,
 ) -> OwnerAssessment:
     """Prepare complete global skill trees without writes or marker shortcuts.
@@ -281,7 +282,9 @@ def assess_global_agent_skills(
     Global callers, including project installers, must delegate this exact
     assessment once; project copy/manifest/backup policy stays in the installer.
     None uses the package catalog and all agents. An explicit selection keeps
-    caller sources/agents and never stamps or retires unrelated global skills.
+    caller sources/agents and never stamps or retires unrelated global skills;
+    with *retire_retired* it also retires, in the selected agents' roots only,
+    the retired canonical skills whose every file is a render Spec Kitty shipped.
     """
     from specify_cli.runtime.asset_preparation import build_serialized, global_asset_root, incomplete
 
@@ -325,7 +328,7 @@ def assess_global_agent_skills(
             if state.kind == "directory":
                 for existing in destination_root.iterdir():
                     if existing.name not in canonical:
-                        if selection is None and existing.name in RETIRED_CANONICAL_SKILL_NAMES:
+                        if (selection is None or retire_retired) and existing.name in RETIRED_CANONICAL_SKILL_NAMES:
                             prepared.retire(existing, proven=_retired_render_proof(existing))
                         else:
                             prepared.preserve(existing, "Unproven custom skill; preserve content and links")
@@ -355,8 +358,13 @@ def assess_global_agent_skills(
         return incomplete("global_skills", root, exc)
 
 
-def ensure_global_agent_skills() -> None:
-    """Repair actual canonical skill health and retain unchanged assets.
+def ensure_global_agent_skills(*, agent_keys: Sequence[str] | None = None) -> None:
+    """Install or repair the canonical global skills; an explicit step, never run at startup (DL6).
+
+    *agent_keys* names the agents whose user-global skill roots are written; an
+    empty list writes none. Without it every skill-capable agent's root is
+    repaired and the version stamp is written (the policy the root callback ran
+    on every command before DL6; no command runs it now).
 
     Mirrors ``bootstrap.ensure_runtime()``'s re-assess-under-lock (#4017
     WP03) via the shared ``asset_preparation.apply_with_reassess`` helper
@@ -364,8 +372,22 @@ def ensure_global_agent_skills() -> None:
     """
     from specify_cli.runtime.asset_preparation import apply_with_reassess, assess_global_assets, startup_asset_error
 
-    def _rebuild() -> OwnerAssessment:
-        return assess_global_assets(runtime=False, commands=False)
+    if agent_keys is None:
+
+        def _rebuild() -> OwnerAssessment:
+            return assess_global_assets(runtime=False, commands=False)
+
+    else:
+        keys = tuple(agent_keys)
+        if not keys:
+            return
+
+        def _rebuild() -> OwnerAssessment:
+            registry = _discover_registry()
+            if registry is None:
+                return assess_global_agent_skills(selection=GlobalSkillSelection(skills=(), agent_keys=keys))
+            selection = GlobalSkillSelection(skills=registry.discover_skills(), agent_keys=keys)
+            return assess_global_agent_skills(selection=selection, retire_retired=True)
 
     assessment = _rebuild()
     if not assessment.complete:
@@ -381,3 +403,36 @@ def ensure_global_agent_skills() -> None:
     )
     if result.outcome not in {"applied", "skipped"}:
         raise startup_asset_error(result.owner_key, result.diagnostics)
+
+
+def installed_skill_agents(agent_keys: Sequence[str]) -> list[str]:
+    """The agents of *agent_keys* whose user-global skill root holds a skill Spec Kitty installed.
+
+    Proof of an earlier install is a directory named after a skill Spec Kitty
+    ships or retired (a partly deleted skill still counts, so it is repaired). A
+    shared root (``~/.agents/skills``) proves it for every agent that reads it.
+    """
+    names = global_skill_names() | RETIRED_CANONICAL_SKILL_NAMES
+    installed: list[str] = []
+    for agent in agent_keys:
+        if agent not in AGENT_SKILL_CONFIG:
+            continue
+        root = get_primary_global_skill_root(agent)
+        if root is not None and root.is_dir() and any((root / name).is_dir() for name in names):
+            installed.append(agent)
+    return installed
+
+
+def refresh_installed_global_agent_skills() -> None:
+    """The startup owner: refresh, never first-install (DL6).
+
+    Scope: the agents the project at the working directory configures whose
+    global skill root already holds Spec Kitty's skills. Outside a project, or
+    for an agent never installed, nothing is written. This keeps an upgraded
+    CLI's skills current where the user installed them (ADR 2026-04-07-1).
+    """
+    from specify_cli.runtime.startup_assets import configured_agents_in_working_project
+
+    configured = configured_agents_in_working_project()
+    if configured:
+        ensure_global_agent_skills(agent_keys=installed_skill_agents(configured))
