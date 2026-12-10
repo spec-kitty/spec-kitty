@@ -755,6 +755,7 @@ def _refuse_other_mission_status_changes(
             lane_tips=lane_tips,
             lane_wp_ids=lane_wp_ids,
             target=lanes_manifest.target_branch,
+            mission_branch=lanes_manifest.mission_branch,
         )
     except GitProbeError as exc:
         raise RuntimeError(f"The landing could not be checked for another Mission's status files ({exc}); no lane was merged.") from exc

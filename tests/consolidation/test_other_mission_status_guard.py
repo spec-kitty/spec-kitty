@@ -243,6 +243,7 @@ def test_recovery_for_a_mission_branch_change_restores_from_the_named_target(rep
     recovery = _recovery(result.divergence)
     assert recovery.startswith("the Mission branch carries this change")
     assert f"`git checkout main -- {rel}`" in recovery and "<target>" not in recovery
+    assert f"--to-branch kitty/mission-{OWN}`" in recovery, "the commit asserts it lands on the Mission branch"
 
 
 def test_recovery_for_a_lane_carried_change_undoes_it_on_the_lane_and_reviews_again(repo: Path) -> None:
@@ -267,7 +268,7 @@ def test_recovery_for_a_lane_carried_change_undoes_it_on_the_lane_and_reviews_ag
         f"spec-kitty agent tasks move-task WP01 --to in_progress --mission {OWN}",
         f"spec-kitty agent action implement WP01 --mission {OWN} --agent <agent>",
         f"git checkout main -- {rel}",
-        'git commit -qm "Undo the change to another Mission\'s status file"',
+        f'spec-kitty safe-commit {rel} -m "Undo the change to another Mission\'s status file" --to-branch kitty/mission-{OWN}-lane-a',
         f"spec-kitty agent tasks move-task WP01 --to for_review --mission {OWN} --agent <agent>",
         f"spec-kitty consolidate --abort --mission {OWN}",
         f"spec-kitty consolidate --mission {OWN}",
