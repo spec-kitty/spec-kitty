@@ -876,7 +876,6 @@ jobs:
               - 'kitty-ops/**'
               - 'kitty-specs/**'
               - 'packs/**'
-              - 'research/**'
               - 'ruff.toml'
               - 'scripts/**'
               - 'tests/**'

@@ -126,8 +126,8 @@ def built_mission(tmp_path_factory: pytest.TempPathFactory) -> Iterator[_OwnedMi
     home = root / "home"
     home.mkdir()
     # Finalize the Mission in a child interpreter so the module-scoped fixture carries no
-    # in-process ``SPEC_KITTY_HOME`` pin (``test_home_pin_scan_limbs`` bans that shape inside an
-    # explicit-scope fixture; it is the leak-prone pattern the sibling
+    # in-process ``SPEC_KITTY_HOME`` pin (a pin held by a module-scoped fixture leaks across
+    # tests; it is the leak-prone pattern the sibling
     # ``tests/performance/test_owned_checkout_perf.py`` avoids the same way). The home is pinned in
     # the child ``env`` instead, and the counted invocations below still run in-process under the
     # function-scoped ``owned_mission`` home.

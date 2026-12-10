@@ -12,11 +12,7 @@ failure, and the vacuity floor).
 
 This module is the ONLY module that reads the allowlist YAML and compares it
 against the live scan (the contract's binding). It imports only
-``_global_state_scan``'s public API — never ``_home_pin_scan`` — so it never
-becomes a "verdict work" module under
-``tests/architectural/test_home_pin_verdict_seam.py``, and the allowlist
-directory is deliberately named ``global_state_allowlist/`` rather than
-anything containing "census"/"baseline" (that guard's artefact-read signal).
+``_global_state_scan``'s public API.
 
 Shard schema (permanent, one file per shard)::
 
@@ -42,7 +38,7 @@ contended CI-shaped runs, ~4-6s -- both comfortably under the 10s budget. No
 wall-clock assertion lives in this module (an ``architectural``-marked module
 runs under ``-n auto``, where such an assertion is flaky by construction --
 house convention scopes wall-clock budgets to a ``pytest.mark.timing``-only
-module run ``-n0``, e.g. ``test_spec_kitty_home_pin_budget.py``).
+module run ``-n0``).
 """
 
 from __future__ import annotations
@@ -575,20 +571,12 @@ def test_wrong_shard_row_is_detected(allowlist: Allowlist) -> None:
 # Performance note (measured, not asserted here): a wall-clock assertion does
 # not belong in this `architectural`-marked module, which runs under `-n
 # auto` alongside every other architectural gate (house convention:
-# `test_spec_kitty_home_pin_budget.py` scopes wall-clock budgets to a
-# `pytest.mark.timing`-only module run `-n0`). `scan_result` above is a single
+# wall-clock budgets live in a `pytest.mark.timing`-only module run `-n0`).
+# `scan_result` above is a single
 # module-scoped fixture -- the full tree is scanned exactly once per test run,
 # never per test. Measured uncontended: ~4.0s (well under the 10s budget), and
 # ~4-6s under contention in CI-shaped runs; both are far below the 10s ceiling
 # on the same tree the prototype measured at 3.9s.
-#
-# Coexistence note: this module deliberately does NOT import
-# `_home_pin_scan` -- a smoke-check import here would register this gate as a
-# `_home_pin_scan` seam consumer under
-# `test_home_pin_seam_no_second_copy.seam_consumers()`, subjecting it to the
-# second-copy ban and the zero-new-suppressions requirement for no reason.
-# Coexistence is proven by running the neighbouring gate modules themselves
-# (see the Activity Log for the recorded green run), not by an import here.
 
 
 # ---------------------------------------------------------------------------

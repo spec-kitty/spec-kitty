@@ -238,13 +238,7 @@ def pytest_configure(config: pytest.Config) -> None:
 
     # TEST-M2-03 (xdist-order-sensitive families): promote a silently-scattered
     # bare `-n <N>` to `--dist loadfile`. See
-    # tests/_support/xdist_scheduling.py for the full rationale and evidence
-    # -- the function is defined there rather than here because this module
-    # is under tests/architectural/test_home_owner_behaviour.py::
-    # test_conftest_definition_order_is_unchanged_with_the_owner_removed,
-    # which permits exactly one new top-level definition beyond a frozen
-    # merge-base snapshot; an imported call is not an AST-visible
-    # ``FunctionDef`` here.
+    # tests/_support/xdist_scheduling.py for the full rationale and evidence.
     upgrade_unspecified_xdist_load_to_loadfile(config)
 
     # #2815: arm the per-test repo-root status-artifact guard. Defined in
@@ -395,10 +389,8 @@ def _fail_on_wall_clock_assertions(items: list[pytest.Item]) -> None:
 
 #: WP06 fix-before-wiring (FR-015) extension point: the full ``SPEC_KITTY_*``
 #: env namespace, snapshotted and restored around every test by
-#: ``_isolated_worker_home`` below (folded into that existing fixture's body,
-#: not a new top-level definition, per C-001/NFR-005 — see
-#: ``tests/architectural/test_home_owner_behaviour.py``'s single-permitted-edit
-#: gate on this file). The fix-before-wiring audit found two tests mutating
+#: ``_isolated_worker_home`` below (folded into that existing fixture's body).
+#: The fix-before-wiring audit found two tests mutating
 #: ``SPEC_KITTY_*`` env vars directly (a production helper, and an inline
 #: ``os.environ[...] =``) with no restore --
 #: ``tests/agent/test_context_validation_unit.py`` (fixed locally with its own
@@ -477,38 +469,18 @@ def _isolated_worker_home(
 
 @pytest.fixture
 def canonical_home(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
-    """R1a (#3121): the ONE canonical ``SPEC_KITTY_HOME`` owner.
+    """The one canonical ``SPEC_KITTY_HOME`` pin for tests (#3121).
 
-    Binding contract:
-    ``kitty-specs/isolated-home-pin-guard-r1a-01KZNMA3/contracts/canonical-home-owner.md``.
-    Every property below is fixed there and asserted by
-    ``tests/architectural/test_home_owner_behaviour.py``, which PARSES that document for this
-    fixture's name rather than repeating it.
+    Request this fixture instead of pinning the variable to ``tmp_path / "home"`` by hand;
+    ``tests/architectural/test_spec_kitty_home_pin_guard.py`` refuses a hand-rolled copy.
+    The scan there knows this fixture by name (``OWNER_PARAM_NAMES`` in
+    ``tests/architectural/_home_pin_scan.py``), so rename it in both places.
 
-    **The name is a scanner input, not a local detail.**
-    ``tests/architectural/_home_pin_scan.py``'s ``OWNER_PARAM_NAMES`` treats a parameter naming
-    this owner as ``tmp_path`` for both the silhouette and value resolution (FR-010). Renaming
-    this fixture without renaming it there makes that resolver limb permanently inert while every
-    assertion about it stays green.
-
-    **Non-autouse and function-scoped by ABSENCE**, never ``scope="function"``: an explicit
-    ``scope=`` on a pin-bearing fixture is a shape ``_home_pin_scan.INERT_LIMBS`` registers with a
-    measured population of zero.
-
-    **Returns ``None`` deliberately, and this must not be "improved".** A fixture that returned
-    its own path would invite ``assert os.environ["SPEC_KITTY_HOME"] == canonical_home``, which
-    compares the environment against this fixture's OWN report and passes for an owner whose body
-    sets nothing. Returning ``None`` forces a probe to compute ``str(tmp_path / "home")`` itself.
-
-    **Establishes the home only via ``monkeypatch.setenv``** — no ``monkeypatch.setattr(Path,
-    "home", ...)``, no process-global patch — for the reason recorded at ``:342-356`` above: the
-    ``setattr`` form pinned ``Path.home()`` regardless of any later in-test ``setenv`` and silently
-    won over ~16 ``tests/sync`` cases. Because this fixture only sets an env var during its own
-    setup, a fixture that REQUESTS it and then keeps its own pin still wins; the owner never
-    overrides a definition managing its own home.
-
-    The directory is created before the test body runs, so a consumer may read the variable and
-    find the path already present.
+    It returns ``None`` on purpose: a test that wants the path computes
+    ``tmp_path / "home"`` itself and does not compare the environment with this fixture's
+    own report. It only sets the variable (no ``Path.home`` patch), so a fixture that
+    requests it and then sets its own home still wins. The directory exists before the
+    test body runs.
     """
     home = tmp_path / "home"
     home.mkdir(parents=True, exist_ok=True)
@@ -1323,8 +1295,7 @@ def build_artifacts(tmp_path_factory: pytest.TempPathFactory) -> dict[str, Path]
     lock-guarded run-scoped directory next to the basetemp
     (``tests/_support/shared_build_artifacts.py``); every other worker reuses
     it after validating it is complete (#80). The builder itself lives in that
-    module too — this file's definition names are pinned by
-    ``tests/architectural/test_home_owner_behaviour.py``.
+    module too.
     """
     if not _build_tool_available():
         pytest.fail(

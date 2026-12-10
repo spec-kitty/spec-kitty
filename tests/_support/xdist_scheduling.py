@@ -23,14 +23,8 @@ Promoting the *default* the same way xdist promotes ``"no"`` -- only when the
 user did not ask for a specific mode -- closes that gap at its root for every
 such file at once, rather than opting each one in individually.
 
-Kept out of ``tests/conftest.py`` itself (rather than defined there directly)
-because that module is under a hard architectural gate
-(``tests/architectural/test_home_owner_behaviour.py::
-test_conftest_definition_order_is_unchanged_with_the_owner_removed``) that
-permits exactly one new top-level definition beyond a frozen merge-base
-snapshot. An imported name does not add an AST-visible ``FunctionDef`` to
-that module, so this helper lives here instead -- see
-``tests/_support/fixture_pollution.py`` for the same pattern applied earlier.
+Defined here and called from ``tests/conftest.py``. (It was first kept out of
+that module because a gate, since removed, froze its top-level definitions.)
 """
 
 from __future__ import annotations

@@ -6,13 +6,8 @@ Shared by ``tests/conftest.py``'s ``test_project`` and ``tests/e2e/conftest.py``
 that copy that are this repository's own maintainer-only state rather than
 something a fresh project would carry.
 
-Kept out of ``tests/conftest.py`` itself (rather than defined there directly)
-because that module is under a hard architectural gate
-(``tests/architectural/test_home_owner_behaviour.py::
-test_conftest_definition_order_is_unchanged_with_the_owner_removed``) that
-permits exactly one new top-level definition beyond a frozen merge-base
-snapshot. An imported name does not add an AST-visible ``FunctionDef`` to
-that module, so the shared helper lives here instead.
+Defined here and called from ``tests/conftest.py``. (It was first kept out of
+that module because a gate, since removed, froze its top-level definitions.)
 """
 
 from __future__ import annotations

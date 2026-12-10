@@ -89,9 +89,7 @@ def _capture_nudge(
     with ExitStack() as stack:
         # mock.patch.dict snapshots/restores the whole environment at exit,
         # regardless of how entries change inside the block -- so the raw
-        # SPEC_KITTY_HOME write below (kept verbatim: this helper must stay
-        # monkeypatch-free per test_home_pin_scan_limbs.py's FR-010 limb
-        # assertion on its def chain) still gets undone automatically.
+        # SPEC_KITTY_HOME write below still gets undone automatically.
         stack.enter_context(mock.patch.dict(os.environ))
         os.environ["SPEC_KITTY_HOME"] = str(runtime_home)
         if argv is not None:

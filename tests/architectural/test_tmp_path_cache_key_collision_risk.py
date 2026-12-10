@@ -2,7 +2,7 @@
 path-keyed cache consumer.
 
 See ``tests/architectural/_tmp_path_cache_key_scan.py`` for the full rationale — PR #72 fixed
-the one live instance (``_home_pin_scan.py::_corpus``'s caller) and this sweep adds the
+the one live instance (a home-pin scanner cache, since removed) and this sweep adds the
 mechanised check the squad recommended so a future parametrized caller reds here instead of
 silently reading a sibling parametrization's stale parse.
 

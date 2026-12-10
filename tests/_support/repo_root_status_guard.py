@@ -29,12 +29,7 @@ durability.py`` documents one such fix-by-hand repoint).
 How it works
 ------------
 
-Registered from ``tests/conftest.py``'s existing ``pytest_configure`` (an
-imported call, not a new definition in that module — the frozen
-definition-order gate ``tests/architectural/test_home_owner_behaviour.py::
-test_conftest_definition_order_is_unchanged_with_the_owner_removed`` forbids
-new top-level definitions there; ``tests/_support/fixture_pollution.py``
-documents the same workaround). Once registered, two new-style hook wrappers
+Registered from ``tests/conftest.py``'s existing ``pytest_configure``. Once registered, two new-style hook wrappers
 (``wrapper=True``) bracket every test with the maximal per-test window:
 
 * ``pytest_runtest_setup`` — snapshot taken BEFORE any fixture of the test

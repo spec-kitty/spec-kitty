@@ -1,8 +1,7 @@
 """Static guard for the path-keyed-cache-fed-a-bare-``tmp_path`` defect class.
 
 Filed by planning#88 — the deferred sweep from [squad] pass 2 on PR #72. That PR fixed the one
-live instance (``tests/architectural/_home_pin_scan.py::_corpus``'s caller in
-``test_home_pin_scan_limbs.py``) and flagged the defect class for a repo-wide sweep: any
+live instance (a home-pin scanner cache, since removed) and flagged the defect class for a repo-wide sweep: any
 module-level ``@lru_cache`` keyed on a root **path** (never on the root's contents) turns two
 pytest items landing on the same physical directory into silent cache poisoning — a later
 sibling reads the earlier sibling's parse.
@@ -12,8 +11,7 @@ truncates node names at ``MAXVAL = 30`` chars, so parametrizations of one long t
 an identical truncated prefix, and once each numbered dir is ``rmtree``'d at its own teardown,
 ``make_numbered_dir``'s sibling scan restarts numbering and can hand two parametrizations the
 SAME physical directory. #72's fix folds the varying parametrize value into a subroot
-(``tmp_path / limb_id``) instead of passing the bare fixture — see
-``test_home_pin_scan_limbs.py::test_every_inert_sub_form_ships_a_positive_control``.
+(``tmp_path / limb_id``) instead of passing the bare fixture.
 
 **What this module checks, mechanically**: every ``@pytest.mark.parametrize``d test function in
 ``tests/`` that passes the bare ``tmp_path`` fixture (an ``ast.Name`` node, never a subroot
@@ -39,8 +37,6 @@ from pathlib import Path
 #: it. Adding a new path-keyed cache in ``tests/`` means adding its public consumer(s) here.
 PATH_KEYED_CACHE_CONSUMERS: frozenset[str] = frozenset(
     {
-        "inert_hits",  # tests/architectural/_home_pin_scan.py::_corpus
-        "literal_key_occurrences",  # tests/architectural/_home_pin_scan.py::_corpus
         "scan_graph_monolith_paths",  # tests/architectural/_dead_path_scan.py::_text_files
         "scan_shipped_pack_paths",  # tests/architectural/_dead_path_scan.py::_text_files
     }
