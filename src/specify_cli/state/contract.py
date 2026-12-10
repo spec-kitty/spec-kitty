@@ -568,6 +568,24 @@ STATE_SURFACES: tuple[StateSurface, ...] = (
         cleanup_policy=CleanupPolicy(RetentionRule.OWNER_LIFECYCLE, "spec-kitty consolidate"),
     ),
     StateSurface(
+        name="migration_backup",
+        path_pattern=".kittify/.migration-backup/",
+        root=StateRoot.PROJECT,
+        format=StateFormat.DIRECTORY,
+        authority=AuthorityClass.LOCAL_RUNTIME,
+        git_class=GitClass.IGNORED,
+        owner_module="migration/runner",
+        creation_trigger="schema migration backup; agent-skills installer backup",
+        notes=(
+            "Local pre-migration copies of .kittify/, kitty-specs/ and .gitignore, and "
+            "replaced agent-skill files. Never commit: an upgrade that commits its churn "
+            "would otherwise sweep the backup into the commit. Init emits it through "
+            "get_runtime_gitignore_entries(); the 4.0.0rc9_migration_backup_gitignore_backfill "
+            "migration heals existing projects."
+        ),
+        cleanup_policy=CleanupPolicy(RetentionRule.MANUAL),
+    ),
+    StateSurface(
         name="shared_skills_projection",
         path_pattern=".agents/skills/<skill_name>/",
         root=StateRoot.PROJECT,
