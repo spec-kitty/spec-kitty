@@ -818,9 +818,13 @@ def _late_commits_touching(run: _MergeRunState, base: str, tip: str, paths: list
 
 
 def _coordination_checkout(run: _MergeRunState) -> Path:
-    """The coordination worktree this run read the Mission from: the checkout above ``run.feature_dir``'s ``kitty-specs``."""
-    feature_dir = run.feature_dir
-    return next((parent.parent for parent in feature_dir.parents if parent.name == KITTY_SPECS_DIR), feature_dir.parent.parent)
+    """The coordination worktree this run read the Mission from: git's top level of ``run.feature_dir``.
+
+    Falls back to a placeholder when git cannot answer, so the refusal never fails while it is being rendered.
+    """
+    code, out, _err = run_command(["git", "rev-parse", "--show-toplevel"], capture=True, check_return=False, cwd=run.feature_dir)
+    top = (out or "").strip()
+    return Path(top) if code == 0 and top else Path("<coordination worktree>")
 
 
 def _release_sequence(run: _MergeRunState, *, branch: str, target: str, base: str, tip: str, paths: list[str]) -> str:
@@ -846,7 +850,7 @@ def _release_sequence(run: _MergeRunState, *, branch: str, target: str, base: st
     return (
         f"To clear it, run these steps in order. While the late commit stands, `spec-kitty consolidate --resume` refuses with "
         f"UNEXPLAINED_BRANCH_MOVE, because it moved {branch!r} after the merge recorded it. "
-        f"(1) To keep the change, land it on {target!r} by hand: in the checkout that holds {target!r} run "
+        f"(1) To keep the change, land it on {target!r} BY HAND: in the checkout that holds {target!r} run "
         f"`git diff {base[:_SHORT]} {tip[:_SHORT]} -- {shown_paths} | git apply --3way` "
         f'(resolve a conflict by hand, keeping {target!r}\'s own fields) then `git commit -qm "Land the late coordination change by hand"`. '
         "Skip this step to drop the change (then see the end of step 4). "
