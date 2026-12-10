@@ -787,6 +787,51 @@ def _refuse_other_mission_status_changes(
         )
 
 
+def _refuse_unauthorized_other_mission_changes(
+    main_repo_root: Path,
+    mission_dir: Path,
+    mission_slug: str,
+    lanes_manifest: LanesManifest,
+    *,
+    lane_tips: dict[str, str],
+    mission_tip: str | None,
+) -> None:
+    """R-7: refuse, before the first lane is consolidated, a change to another Mission's files outside the authorised scope.
+
+    The same check ``spec-kitty consolidate`` runs at claim time
+    (:func:`~specify_cli.consolidation.cross_mission_scope.landing_refusal`, operator decision
+    2026-12-10), over the refs this path lands: the Mission branch (*mission_tip*, the call's one
+    read) and each validated lane tip. With no claim there are no inherited-history exemptions,
+    as for :func:`_refuse_other_mission_status_changes`: a stacked Mission lands with
+    ``spec-kitty consolidate``. A status surface or ref that cannot be read refuses as well.
+    """
+    from specify_cli.consolidation.cross_mission_scope import OTHER_MISSION_CHANGE_UNAUTHORIZED, landing_refusal
+    from specify_cli.consolidation.done_bookkeeping import acceptably_canceled_wp_ids
+    from specify_cli.consolidation.git_probes import GitProbeError, resolve_commit
+    from specify_cli.consolidation.reconciliation import _planning_prefix
+    from specify_cli.status import StoreError, materialize_snapshot
+
+    try:
+        target_tip = resolve_commit(main_repo_root, lanes_manifest.target_branch)
+        work_packages = materialize_snapshot(mission_dir).work_packages or {}
+        refusal = landing_refusal(
+            main_repo_root,
+            mission_dir,
+            lanes_manifest,
+            work_packages,
+            acceptably_canceled_wp_ids(main_repo_root, mission_slug),
+            planning_prefix=_planning_prefix(main_repo_root, mission_dir),
+            target_tip=target_tip,
+            mission_tip=mission_tip,
+            lane_tips=lane_tips,
+            rerun=f"spec-kitty orchestrator-api consolidate-mission --mission {mission_slug}",
+        )
+    except (GitProbeError, StoreError, OSError) as exc:
+        raise RuntimeError(f"The landing could not be checked for changes to another Mission's files ({exc}); no lane was merged.") from exc
+    if refusal is not None:
+        raise CodedPreflightRefused(refusal, error_code=OTHER_MISSION_CHANGE_UNAUTHORIZED)
+
+
 def _no_implementation_attestation_note(refusal: str, command: str) -> str:
     """*refusal*, plus a note that this *command* cannot record the no-implementation attestation it names (#6715)."""
     from specify_cli.consolidation.wp_evidence import ATTEST_NO_IMPLEMENTATION_FLAG
@@ -886,6 +931,8 @@ def _execute_lane_merge(
         _refuse_post_approval_lane_content(main_repo_root, mission_dir, mission_slug, lanes_manifest)
         # #7930: the planning-only path lands the Mission branch with no gate either; it has no code lane.
         _refuse_other_mission_status_changes(main_repo_root, mission_dir, mission_slug, lanes_manifest, lane_tips={}, mission_tip=start_tip)
+        # R-7: another Mission's other files change only inside the authorised scope.
+        _refuse_unauthorized_other_mission_changes(main_repo_root, mission_dir, mission_slug, lanes_manifest, lane_tips={}, mission_tip=start_tip)
         _execute_planning_only_merge(
             main_repo_root,
             mission_slug,
@@ -932,6 +979,15 @@ def _execute_lane_merge(
     lane_tips = _lane_tips(main_repo_root, lanes_manifest)
     # #7930: no gate stands behind this path, so another Mission's status files refuse here.
     _refuse_other_mission_status_changes(
+        main_repo_root,
+        mission_dir,
+        mission_slug,
+        lanes_manifest,
+        lane_tips=_consolidated_lane_tips(lanes_manifest, lane_tips, excluded_canceled_wp_ids),
+        mission_tip=start_tip,
+    )
+    # R-7: the same refs, judged for another Mission's other files against the authorised scope.
+    _refuse_unauthorized_other_mission_changes(
         main_repo_root,
         mission_dir,
         mission_slug,

@@ -4,7 +4,7 @@
 whole refusal order lives here, in one place: external dependency refs, unreadable recorded lane heads,
 unmaterializable status surface, unresolvable approved lane branches, unreadable canceled dependency
 lanes, canceled dependency refusal, mixed-lane refusal, approved-bound refusal, evidence refusal,
-unreadable presence range, then the collectors. With it live its compound-refusal helper, the claim-side
+other-Mission change refusal (R-7), unreadable presence range, then the collectors. With it live its compound-refusal helper, the claim-side
 refusal builders and collectors only it calls, and the terminus vocabulary (the NFR-005 entry-point
 allowlist and the FR-012 post-fix marker). Moved verbatim out of ``reconciliation.py``; no verdict changed.
 That module re-exports every name, so no caller changes (C-005).
@@ -18,6 +18,7 @@ from collections.abc import Callable, Iterable, Mapping, Sequence
 from pathlib import Path
 from typing import Any
 
+from specify_cli.consolidation.cross_mission_scope import InheritedHistory, landing_refusal
 from specify_cli.consolidation.git_probes import GitProbeError
 from specify_cli.consolidation.mission_base import MissionBase, resolve_mission_base
 from specify_cli.consolidation.planning_lane_scope import planning_lane_notes
@@ -357,6 +358,27 @@ def _build_claim(
     if evidence.refusal is not None:
         return refuse(evidence.refusal)
 
+    # R-7 (operator decision 2026-12-10, isolation option A): another Mission's files change only
+    # inside the authorised scope (today: the approved work packages' owned_files). After the
+    # evidence axis, so every approved work package's ownership has resolved; before the collectors,
+    # so nothing is rolled back. The single authority is ``consolidation.cross_mission_scope``.
+    cross_mission = _cross_mission_refusal(
+        repo_root,
+        feature_dir,
+        lanes_manifest,
+        work_packages,
+        excluded_ids,
+        planning_prefix=planning_prefix,
+        window_base=excluded_window_base,
+        mission_branch_tip=mission_branch_tip,
+        inherited=InheritedHistory(
+            blobs=frozenset(pre_mission.blobs) | frozenset(external_dependency.blobs),
+            deletions=frozenset(pre_mission.deletions) | frozenset(external_dependency.deletions),
+        ),
+    )
+    if cross_mission is not None:
+        return refuse(cross_mission)
+
     approved = _collect_approved_shas(repo_root, lanes_manifest, work_packages, coord_base_ref, sb_window)
     presence = _presence_scope(
         repo_root,
@@ -438,6 +460,60 @@ def _build_claim(
         pre_mission_deletions=pre_mission.deletions,
         unreviewed_merges=tuple(unreviewed),
     )
+
+
+def _cross_mission_refusal(
+    repo_root: Path,
+    feature_dir: Path,
+    lanes_manifest: LanesManifest,
+    work_packages: Mapping[str, Any],
+    excluded_ids: frozenset[str],
+    *,
+    planning_prefix: str | None,
+    window_base: str | None,
+    mission_branch_tip: str | None,
+    inherited: InheritedHistory,
+) -> str | None:
+    """R-7: :func:`~specify_cli.consolidation.cross_mission_scope.landing_refusal` over the claim's refs.
+
+    Judged only with a window base (the target's pre-run tip), like the #7930 status check. The
+    Mission branch is the run's frozen tip when given, else its live tip; a lane is its live tip
+    (the approved bound above already tied it to its approval stamp). A ref that does not resolve
+    is not a carrier: an approved lane branch that is missing already refused above.
+    """
+    if window_base is None:
+        return None
+    from specify_cli.consolidation.git_probes import resolve_commit
+
+    def _tip(ref: str) -> str | None:
+        try:
+            sha: str = resolve_commit(repo_root, ref)
+        except GitProbeError:
+            return None
+        return sha
+
+    mission_tip = mission_branch_tip or _tip(lanes_manifest.mission_branch)
+    lane_tips: dict[str, str] = {}
+    for lane in lanes_manifest.lanes:
+        if is_planning_lane(lane) or lane_fully_canceled(lane, excluded_ids):
+            continue
+        branch = _lane_branch_for(lanes_manifest, lane.lane_id)
+        tip = _tip(branch)
+        if tip:
+            lane_tips[branch] = tip
+    refusal: str | None = landing_refusal(
+        repo_root,
+        feature_dir,
+        lanes_manifest,
+        work_packages,
+        excluded_ids,
+        planning_prefix=planning_prefix,
+        target_tip=window_base,
+        mission_tip=mission_tip,
+        lane_tips=lane_tips,
+        inherited=inherited,
+    )
+    return refusal
 
 
 def _compound_refusal(first: str, bound_verdict: Callable[[], _BoundVerdict], event_log: _ClaimEventLog) -> str:
