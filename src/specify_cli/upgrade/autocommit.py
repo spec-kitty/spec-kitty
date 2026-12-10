@@ -3,7 +3,7 @@
 One routine, applied uniformly to every checkout an upgrade run touches —
 the main checkout and each ``.worktrees/*`` checkout the run still visits —
 so upgrade/migration churn always lands as a commit instead of dirtying the
-tree and tripping the ``spec-kitty merge`` worktree-dirty guard
+tree and tripping the ``spec-kitty consolidate`` worktree-dirty guard
 (#1826/NFR-002) later. Integrating worktrees (a ``kitty/mission-…`` mission,
 lane or coordination branch, or an unreadable branch) are skipped entirely
 since #5457: upgrade writes and commits project-global state once, in the
@@ -324,7 +324,7 @@ def is_upgrade_commit_eligible(path: str, checkout: Path) -> bool:
     rule ("no ``/`` in the path → operator-owned, skip") plus a hand-kept
     allowlist of exceptions drifted four times in six months and left those
     files dirty after every upgrade — and, for ``.gitattributes`` in
-    worktrees, tripped the ``spec-kitty merge`` dirty guard (#2492
+    worktrees, tripped the ``spec-kitty consolidate`` dirty guard (#2492
     follow-up). The baseline is the only ownership signal that is not a
     hardcoded file list (#2105), so it is the one we rely on.
 

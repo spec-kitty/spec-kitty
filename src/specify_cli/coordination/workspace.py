@@ -343,7 +343,7 @@ class CoordinationWorkspace:
         """Remove the coordination worktree. Idempotent.
 
         Does NOT delete the coordination branch — branch deletion is the
-        responsibility of ``spec-kitty merge`` (FR-016) once the merge
+        responsibility of ``spec-kitty consolidate`` (FR-016) once the merge
         has succeeded.
 
         Routes the live force-remove through the shared

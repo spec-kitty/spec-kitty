@@ -256,7 +256,7 @@ STATE_SURFACES: tuple[StateSurface, ...] = (
         authority=AuthorityClass.LOCAL_RUNTIME,
         git_class=GitClass.IGNORED,
         owner_module="merge/state",
-        creation_trigger="spec-kitty merge",
+        creation_trigger="historical",
         cleanup_policy=CleanupPolicy(RetentionRule.OWNER_LIFECYCLE, "spec-kitty consolidate --abort"),
     ),
     StateSurface(

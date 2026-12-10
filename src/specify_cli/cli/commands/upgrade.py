@@ -888,7 +888,7 @@ def _run_no_migrations_worktree_stamp(
     from specify_cli.upgrade.runner import MigrationRunner
 
     # auto_commit: each worktree's upgrade churn lands on its own branch
-    # (#2385) so a later `spec-kitty merge` isn't blocked by dirty coord/lane
+    # (#2385) so a later `spec-kitty consolidate` isn't blocked by dirty coord/lane
     # worktrees. D-10: the worktree-scope decision, not a bare `not dry_run`.
     worktrees_result = MigrationRunner(project_path, console).upgrade_worktrees_only(
         target_version,
@@ -2562,7 +2562,7 @@ def upgrade(
             )
 
             # auto_commit: the runner commits each worktree's upgrade churn on its
-            # own branch (#2385) so a later `spec-kitty merge` isn't blocked by
+            # own branch (#2385) so a later `spec-kitty consolidate` isn't blocked by
             # dirty coord/lane worktrees. D-10: the worktree-scope decision, not a
             # bare `not dry_run`. The main checkout is committed by the finalizer
             # below.

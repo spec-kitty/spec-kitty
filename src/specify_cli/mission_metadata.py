@@ -1276,7 +1276,7 @@ def clear_merge_metadata(feature_dir: Path) -> dict[str, Any]:
     """Remove the ``merged_*`` fields from ``meta.json`` and return a snapshot.
 
     Used by ``spec-kitty mission reopen`` (WP02 / FR-002): a re-open clears the
-    top-level merge markers so a later ``spec-kitty merge`` can re-stamp them.
+    top-level merge markers so a later ``spec-kitty consolidate`` can re-stamp them.
     The returned dict is the snapshot of the cleared fields (empty when none were
     present), retained by the caller for audit / reversibility in the
     ``MissionReopened`` event's ``cleared_merge`` payload.
