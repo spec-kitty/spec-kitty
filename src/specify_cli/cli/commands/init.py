@@ -28,6 +28,7 @@ from specify_cli.core.env import is_interactive
 from kernel.clock import now_utc_iso
 from kernel.tree_removal import ToolOwnedPathUnproven, remove_tool_owned_tree
 from specify_cli.core.constants import OCCURRENCE_MAP_FILENAME
+from specify_cli.core.config import configured_slash_agents
 from specify_cli.core.utils import safe_is_dir
 from specify_cli.core.vcs import (
     is_git_available,
@@ -98,6 +99,25 @@ def _pending_command_skills(project: Path) -> tuple[str, ...] | None:
     if agents != sorted(set(agents)):
         raise ValueError(f"Noncanonical pending command-delivery agents: {path}")
     return tuple(agents)
+
+
+def _install_global_commands(agent_keys: tuple[str, ...]) -> None:
+    """Write the selected slash-command agents' global command files (DL6).
+
+    A failure is a warning, as for ``agent config add``: the project is
+    configured, and ``spec-kitty agent config sync --create-missing`` retries.
+    """
+    if not agent_keys:
+        return
+    from specify_cli.runtime.agent_commands import ensure_global_agent_commands
+
+    try:
+        ensure_global_agent_commands(agent_keys=list(agent_keys))
+    except Exception as exc:  # reported, never swallowed: the project is still initialized
+        _console.print(
+            f"[yellow]Warning:[/yellow] could not write global commands for {', '.join(agent_keys)}: {exc}. "
+            "Run `spec-kitty agent config sync --create-missing` to retry."
+        )
 
 
 def _start_command_delivery(project: Path, agents: list[str]) -> None:
@@ -1357,13 +1377,12 @@ def init(  # noqa: C901
                 _console.print(f"[red]Error:[/red] Failed to bootstrap global runtime: {exc}")
                 raise typer.Exit(1) from exc
 
-            # Global canonical skills are NOT installed here: the CLI root
-            # callback already dispatched the retained global owner
-            # (``ensure_global_agent_skills()`` in ``specify_cli/__init__.py``)
-            # before this command body ran, and the per-agent loop below
-            # installs each selected agent's project skills through the
-            # current installer contract (``install_skills_for_agent`` /
-            # command delivery). The former standalone phase here imported
+            # Global canonical skills are NOT installed by a phase of their
+            # own: the per-agent loop below (``install_skills_for_agent``) and
+            # the later tool-surface repair install each selected agent's
+            # project skills and, in the same coordinated batch, that agent's
+            # user-global skills. The CLI root callback no longer installs
+            # them for every agent (DL6). The former standalone phase here imported
             # the removed private ``_sync_global_skill`` writer and failed
             # with an ImportError on every first run (#4166).
             # Skill pack installation state
@@ -1514,6 +1533,10 @@ def init(  # noqa: C901
                 _console.print(f"[red]❌ {error}[/red]")
             if not result.success:
                 raise typer.Exit(1)
+
+            # DL6: startup only refreshes global commands it already installed,
+            # so init (an explicit install) writes the selected agents' own.
+            _install_global_commands(configured_slash_agents(agent_config.available))
 
             # Config existence alone must not hide a newly interrupted command
             # delivery. Authored pre-existing config never reaches this boundary.

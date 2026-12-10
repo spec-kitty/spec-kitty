@@ -5,10 +5,11 @@ status: Accepted
 doc_status: active
 kind: ADR
 date: '2026-10-20'
-updated: '2026-10-21T00:00:00Z'
+updated: '2026-12-10T00:00:00Z'
 ---
 
-**Status:** Accepted (2026-10-20).
+**Status:** Accepted (2026-10-20). Amended 2026-12-10 (section 8: startup refreshes, never
+first-installs; DL6).
 
 **Date:** 2026-10-20
 
@@ -199,6 +200,32 @@ The freshness stamp is per key (schema 2: `cli_version`, `template_source_signat
 healthy at this version and signature, so the warm startup path checks only the configured
 agents. A stamp without schema 2 reads as absent, so the first run on new code builds once and
 runs the `~/.agent/workflows` cleanup.
+
+#### Amendment 2026-12-10: startup refreshes, it never first-installs (DL6)
+
+Ordinary CLI use must not configure an agent environment the user did not choose (DL6). Before
+this amendment the root callback also ran `ensure_global_agent_skills()` on every command, which
+wrote the canonical skills into the user-global root of **every** skill-capable agent
+(`~/.claude/skills`, `~/.agents/skills`, `~/.qwen/skills`, `~/.kilocode/skills`, ...), outside
+any repository too, and the command writer first-installed the configured agents' commands on
+the first command after `init`.
+
+- **Startup refreshes only.** Both startup owners write only for the agents the project at the
+  working directory configures, and of those only an agent whose user-global root already holds
+  Spec Kitty's files (a directory named after a shipped or retired skill; a `spec-kitty.*`
+  command file). Outside a project nothing is written. The `pipx upgrade` promise of ADR
+  2026-04-07-1 therefore still holds where the user installed. Owner:
+  `agent_skills.refresh_installed_global_agent_skills`, `agent_commands._project_slash_agent_scope`.
+- **A first install is explicit**, and writes exactly the named or configured agents: `init`
+  (the selected agents' skills and commands), `agent config add`, `agent config sync
+  --create-missing` (the configured agents' commands and skills), `upgrade` and the doctor
+  repairs. A committed `.kittify/config.yaml` naming an agent is not consent to write that
+  agent's home folder.
+- **One-time notice.** A home folder whose `~/.kittify/cache/agent-skills.lock` exists (only the
+  former every-agent install wrote it) gets one warning naming `agent config sync
+  --create-missing`; the stamp is then removed. Files installed earlier are left in place.
+- **Spec Kitty's own state is unchanged:** `ensure_runtime` (`~/.kittify`) and the #6488
+  legacy-directory cleanup still run on every command.
 
 ### 9. Frontmatter is projected per root
 

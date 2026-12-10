@@ -305,6 +305,35 @@ def _write_global_commands(agent_keys: list[str]) -> None:
         console.print(f"[yellow]Warning:[/yellow] could not write global commands for {', '.join(agent_keys)}: {exc}")
 
 
+def _install_global_agent_assets(command_agents: list[str], skill_agents: list[str]) -> bool:
+    """Install the configured agents' user-global commands and skills; the explicit step DL6 requires.
+
+    Startup only refreshes what is already installed, so this is where a
+    configured agent's home folder is first written. Exactly the named agents
+    are written. Returns False when a write failed (reported, never swallowed).
+    """
+    from specify_cli.runtime.agent_commands import ensure_global_agent_commands
+    from specify_cli.runtime.agent_skills import ensure_global_agent_skills
+
+    ok = True
+    if command_agents:
+        try:
+            ensure_global_agent_commands(agent_keys=command_agents)
+        except Exception as exc:  # reported as a sync failure below
+            console.print(f"  [red]✗[/red] Could not write global commands for {', '.join(command_agents)}: {exc}")
+            ok = False
+        else:
+            for agent_key in command_agents:
+                console.print(f"  [green]✓[/green] Global commands installed for {agent_key} at {_display_path(get_global_command_dir(agent_key))}")
+    if skill_agents:
+        try:
+            ensure_global_agent_skills(agent_keys=skill_agents)
+        except Exception as exc:  # reported as a sync failure below
+            console.print(f"  [red]✗[/red] Could not write global skills for {', '.join(skill_agents)}: {exc}")
+            ok = False
+    return ok
+
+
 def _create_project_agent_dir(repo_root: Path, config: AgentConfig, agent_key: str) -> tuple[bool, str | None]:
     """Fallback for legacy project-local command agents."""
     agent_dir_info = KEY_TO_AGENT_DIR.get(agent_key)
@@ -423,20 +452,13 @@ def _check_or_create_configured_agent_dirs(
     """
     console.print("\n[cyan]Checking for missing directories...[/cyan]")
     changes_made = False
-    errors_found = False
     missions_dir = repo_root / ".kittify" / "missions" / "software-dev" / "command-templates"
+
+    global_command_agents = [agent_key for agent_key in config.available if agent_key in GLOBAL_COMMAND_AGENTS]
+    errors_found = not _install_global_agent_assets(global_command_agents, list(config.available))
 
     for agent_key in config.available:
         if agent_key in GLOBAL_COMMAND_AGENTS:
-            global_dir = get_global_command_dir(agent_key)
-            if global_dir.exists():
-                console.print(
-                    f"  [green]✓[/green] Global commands present for {agent_key} at {_display_path(global_dir)}"
-                )
-            else:
-                console.print(
-                    f"  [yellow]⚠[/yellow] Global commands missing for {agent_key} at {_display_path(global_dir)}"
-                )
             continue
 
         if agent_key in SKILL_ONLY_AGENTS:
@@ -852,7 +874,7 @@ def sync_agents(
     create_missing: bool = typer.Option(
         False,
         "--create-missing",
-        help="Create directories for configured agents that are missing",
+        help="Create directories for configured agents that are missing, and install or refresh their user-global commands and skills",
     ),
     remove_orphaned: bool = typer.Option(
         True,
@@ -873,7 +895,9 @@ def sync_agents(
     """Sync filesystem with config.yaml.
 
     By default, removes orphaned directories (present but not configured).
-    Use --create-missing to also create directories for configured agents.
+    Use --create-missing to also create directories for configured agents and
+    install their user-global commands and skills (exactly the configured
+    agents; ordinary commands never first-install into an agent's home folder).
     Use --sync-hooks to update harness-specific post-edit hooks.
     """
     try:
