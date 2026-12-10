@@ -1717,6 +1717,7 @@ def collect_feature_summary(
         git_dirty=git_dirty,
         path_violations=path_violations,
         blocked_checks=blocked_checks,
+        all_packages_acceptable=gathered.all_packages_acceptable,
     )
 
     return AcceptanceSummary(

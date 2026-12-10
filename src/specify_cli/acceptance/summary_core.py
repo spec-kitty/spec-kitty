@@ -443,6 +443,14 @@ def _has_non_terminal_lane(lanes: dict[str, list[str]]) -> bool:
     return any(wp_ids for lane, wp_ids in lanes.items() if not is_acceptable_ending(lane, has_provenance=False))
 
 
+def _lanes_need_moving(lanes: dict[str, list[str]], all_packages_acceptable: bool | None) -> bool:
+    """Whether the "move all work packages" step applies: provenance-aware when the caller knows provenance."""
+    if all_packages_acceptable is None:
+        return _has_non_terminal_lane(lanes)
+    delivered = any(wp_ids for lane, wp_ids in lanes.items() if is_acceptable_ending(lane, has_provenance=False))
+    return not (all_packages_acceptable and delivered)
+
+
 def _has_issue_containing(issues: list[str], needle: str) -> bool:
     return any(needle in issue for issue in issues)
 
@@ -458,9 +466,18 @@ def _build_recommended_fix_order(
     git_dirty: list[str],
     path_violations: list[str],
     blocked_checks: list[AcceptanceCheckDiagnostic],
+    all_packages_acceptable: bool | None = None,
 ) -> list[str]:
     """Pure: each independent trigger contributes exactly one message, in this
-    fixed order, regardless of which inputs the caller happened to populate."""
+    fixed order, regardless of which inputs the caller happened to populate.
+
+    ``all_packages_acceptable`` is the provenance-aware lane decision ``collect_feature_summary``
+    holds (the same override :func:`~specify_cli.acceptance.gates_core._normalized_unchecked_tasks`
+    takes). With it, an operator-canceled work package no longer asks the operator to "move all
+    work packages to approved or done" (#7881): that step would undo a cancellation acceptance
+    accepts. The step still fires when no work package was delivered. ``None`` keeps the
+    provenance-blind lane view.
+    """
     checks: list[tuple[bool, str]] = [
         (bool(git_dirty), "Commit, stash, or discard working tree changes before acceptance."),
         (
@@ -469,7 +486,7 @@ def _build_recommended_fix_order(
         ),
         (bool(missing_artifacts), "Restore required mission artifacts before acceptance."),
         (bool(metadata_issues), "Fix work-package metadata issues."),
-        (_has_non_terminal_lane(lanes), "Move all work packages to approved or done."),
+        (_lanes_need_moving(lanes, all_packages_acceptable), "Move all work packages to approved or done."),
         (bool(unchecked_tasks), "Complete unchecked items in tasks.md."),
         (bool(needs_clarification), "Resolve open NEEDS CLARIFICATION markers."),
         (
