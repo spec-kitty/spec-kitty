@@ -281,6 +281,13 @@ AUTHORIZED_PER_CHANGE_SUITE_JOBS: dict[JobKey, str] = {
         "marker. tests/ci/test_orchestrator_api_contract_routing.py pins the group, the job and its negative "
         "controls; #7874 widens the list to the other non-corpus contract modules."
     ),
+    ("ci-router.yml", "tests-consolidate-spawn-budget"): (
+        "Path-routed lane: the consolidate git-spawn budget test "
+        "(tests/integration/test_7689_consolidate_git_spawn_ceiling.py), on the `consolidate_spawn_budget` "
+        "group (#7689, #8003). One invocation of exactly one file, so no other per-change lane can host it: "
+        "tests/integration is out_of_matrix_test_dirs and runs only in the nightly. "
+        "tests/ci/test_consolidate_spawn_budget_routing.py pins the group, the job and its negative controls."
+    ),
     ("ci-windows.yml", "windows-critical"): ("Platform lane: the windows_ci marker family, which no Linux gate can run."),
     ("packs.yml", "built-in-pack-manifest"): "Packs lane: the pack-manifest guard.",
     ("packs.yml", "built-in-corpus-suite"): "Packs lane: corpus suite, sole owner bar the blocking node-ids; advisory (continue-on-error), FR-009.",

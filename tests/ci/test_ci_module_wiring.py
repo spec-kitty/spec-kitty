@@ -186,7 +186,8 @@ def test_ci_group_gates_no_router_job_and_stays_out_of_the_catch_all(router: Rou
 def test_ci_infra_diff_alongside_src_change_keeps_the_src_routing(router: Router) -> None:
     """A mixed CI-infra + src diff selects both families' routing unchanged."""
     selection = select_gates(["scripts/ci/gate_selection.py", "src/specify_cli/consolidation/executor.py"], router=router)
-    assert selection.matched_groups == frozenset({"ci", "ci_config", "consolidation", "arch_scan_scope"})
+    assert selection.matched_groups & router.src_backed_groups == frozenset({"consolidation"})
+    assert {"ci", "ci_config", "arch_scan_scope"} <= selection.matched_groups
     assert "architectural-heavy" in selection.selected_code_shards
     assert not selection.unmatched_src
 
