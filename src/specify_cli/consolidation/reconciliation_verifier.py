@@ -36,6 +36,7 @@ from specify_cli.consolidation.reconciliation_kernel import _is_bookkeeping
 from specify_cli.consolidation.reconciliation_other_mission import (
     _inherited_blob,
     _inherited_deletion,
+    OtherMissionStatusChange,
     forecast_other_mission_status,
     other_mission_status_divergence,
 )
@@ -143,9 +144,9 @@ class Divergence:
     #: lane carries and that is on the target. Never attest-liftable.
     canceled_reachable_via_dependency: tuple[CanceledDependencyContent, ...] = ()
 
-    #: #7930: repo-relative paths of ANOTHER Mission's status files
-    #: (``status.json`` / ``status.events.jsonl``) that this landing changed.
-    other_mission_status: tuple[str, ...] = ()
+    #: #7930: ANOTHER Mission's status files (``status.json`` / ``status.events.jsonl``) that this
+    #: landing changed, each with what its recovery needs (#7887 G4).
+    other_mission_status: tuple[OtherMissionStatusChange, ...] = ()
 
     def describe(self) -> str:
         """Operator-facing, one-line-per-divergence explanation."""
@@ -178,8 +179,8 @@ class Divergence:
             parts.append(_describe_approved_content_missing(missing))
         for carried in self.canceled_reachable_via_dependency:
             parts.append(_describe_canceled_reachable(carried))
-        for path in self.other_mission_status:
-            parts.append(_describe_other_mission_status(path))
+        for change in self.other_mission_status:
+            parts.append(_describe_other_mission_status(change))
         return "; ".join(parts) if parts else "no divergence"
 
 
@@ -652,13 +653,15 @@ class MergeOutcomeVerifier:
             return [], f"a git probe failed while verifying canceled dependency content: {exc}"
         return hits, None
 
-    def _other_mission_status_divergence(self, target_ref: str, claim: ApprovedWpCommitSet) -> tuple[list[str], str | None]:
+    def _other_mission_status_divergence(self, target_ref: str, claim: ApprovedWpCommitSet) -> tuple[list[OtherMissionStatusChange], str | None]:
         """#7930: :func:`~specify_cli.consolidation.reconciliation_other_mission.other_mission_status_divergence`."""
         return other_mission_status_divergence(self._repo, target_ref, claim)
 
-    def _forecast_other_mission_status(self, landing_refs: Sequence[str], claim: ApprovedWpCommitSet, squashed_tree: str | None) -> tuple[list[str], str | None]:
+    def _forecast_other_mission_status(
+        self, landing_refs: Sequence[str], claim: ApprovedWpCommitSet, squashed_tree: str | None, target: str | None = None
+    ) -> tuple[list[OtherMissionStatusChange], str | None]:
         """#7930 for ``--dry-run``: :func:`~specify_cli.consolidation.reconciliation_other_mission.forecast_other_mission_status`."""
-        return forecast_other_mission_status(self._repo, landing_refs, claim, squashed_tree)
+        return forecast_other_mission_status(self._repo, landing_refs, claim, squashed_tree, target=target)
 
     @staticmethod
     def _refusal_reason(claim: ApprovedWpCommitSet) -> str | None:
@@ -831,7 +834,9 @@ class MergeOutcomeVerifier:
             return None  # a copy of an approved WP's own change
         return pid
 
-    def forecast_content_verdict(self, landing_refs: Sequence[str], claim: ApprovedWpCommitSet, *, squashed_tree: str | None) -> VerifyResult:
+    def forecast_content_verdict(
+        self, landing_refs: Sequence[str], claim: ApprovedWpCommitSet, *, squashed_tree: str | None, target: str | None = None
+    ) -> VerifyResult:
         """The content verdict the real run's strategy would reach, judged before the landing (#7244).
 
         The ``--dry-run`` forecast's ONE entry into this verifier, so the preview runs the
@@ -849,7 +854,7 @@ class MergeOutcomeVerifier:
         A git probe error during the per-commit scan propagates as :class:`GitProbeError`
         (the forecast renders it); the squash check REFUSEs on one itself.
         """
-        other_status, other_status_refuse = self._forecast_other_mission_status(landing_refs, claim, squashed_tree)
+        other_status, other_status_refuse = self._forecast_other_mission_status(landing_refs, claim, squashed_tree, target)
         if other_status_refuse is not None:
             return VerifyResult.refused(other_status_refuse)
         return _fold_divergence(self._forecast_strategy_verdict(landing_refs, claim, squashed_tree), "other_mission_status", other_status)

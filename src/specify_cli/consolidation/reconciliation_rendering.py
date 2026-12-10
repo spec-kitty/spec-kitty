@@ -11,6 +11,7 @@ from collections.abc import Sequence
 
 from specify_cli.consolidation.canceled_attestation import ATTEST_FLAG, ATTEST_REASON_FLAG
 from specify_cli.consolidation.reconciliation_claim_types import _GAP_ABSENT, CanceledDependencyContent, MissingApprovedContent
+from specify_cli.consolidation.reconciliation_other_mission import OtherMissionStatusChange
 from specify_cli.consolidation.wp_attribution import CanceledPathState
 
 
@@ -53,14 +54,68 @@ CANCELED_REACHABLE_VIA_DEPENDENCY = "CANCELED_REACHABLE_VIA_DEPENDENCY"
 OTHER_MISSION_STATUS_CHANGED = "OTHER_MISSION_STATUS_CHANGED"
 
 
-def _describe_other_mission_status(path: str) -> str:
+#: The commit message the #7887 G4 recoveries print (no ``;``: the clause contract splits on it).
+_UNDO_COMMIT = 'git commit -qm "Undo the change to another Mission\'s status file"'
+
+
+def _undo_commands(change: OtherMissionStatusChange) -> str:
+    """The commands that put *change*'s path back to the target's state in the current checkout, as printed text.
+
+    A path the target held is restored from it, one it lacked is removed (``git checkout`` cannot
+    restore a path its source does not have).
+    """
+    target = change.target or "<target>"
+    undo = f"git checkout {target} -- {change.path}" if change.target_has_path else f"git rm -q -- {change.path}"
+    return f"`{undo}` then `{_UNDO_COMMIT}`"
+
+
+def _clear_record(change: OtherMissionStatusChange) -> str:
+    """The abort that clears a rolled-back attempt's record before the re-run (the gate already restored every branch)."""
+    return f"spec-kitty consolidate --abort --mission {change.mission_slug or '<mission>'}"
+
+
+def other_mission_status_recovery(change: OtherMissionStatusChange, rerun: str, *, clear_record: bool = True) -> str:
+    """The recovery for one ``OTHER_MISSION_STATUS_CHANGED`` finding, as numbered steps that run as printed (#7887 G4).
+
+    * A change an approved lane carries comes back with that lane on every re-run, so it is undone
+      on the lane and the work package is reviewed again: a lane commit made after its approval is
+      refused (``LANE_MOVED_AFTER_APPROVAL``) until a new approval reaches it.
+    * Otherwise the change sits on the Mission branch, and is undone there.
+
+    *rerun* is the command that re-runs the landing. With *clear_record* (the ``consolidate`` gate, which rolled
+    back and kept its record) the recovery aborts that record first: resumed, its stale coordination anchor makes
+    the re-run's teardown judge commits the recovery itself made. No ``;``: the clause contract splits on it.
+    """
+    mission = change.mission_slug or "<mission>"
+    if not change.carriers:
+        clear = f"(2) `{_clear_record(change)}` (clears this rolled-back attempt's record), (3)" if clear_record else "(2)"
+        return (
+            f"the Mission branch carries this change, so undo it there: (1) in the checkout that holds the Mission branch "
+            f"(`git worktree list` shows it) run {_undo_commands(change)}, {clear} `{rerun}`"
+        )
+    lane_id, wp_ids = change.carriers[0]
+    others = "".join(f", then the same for lane {lane} ({', '.join(wps)})" for lane, wps in change.carriers[1:])
+    wp = wp_ids[-1] if wp_ids else "<WP>"
+    return (
+        f"approved lane {lane_id} ({', '.join(wp_ids)}) carries this change, so it comes back with the lane on every re-run: "
+        f"undo it on the lane and have {wp} reviewed again: (1) `spec-kitty agent tasks move-task {wp} --to in_progress --mission {mission}`, "
+        f'(2) `spec-kitty agent action implement {wp} --mission {mission} --agent <agent>` (its "Workspace:" line names the lane checkout), '
+        f"(3) in that checkout run {_undo_commands(change)}, "
+        f"(4) `spec-kitty agent tasks move-task {wp} --to for_review --mission {mission} --agent <agent>` "
+        f"and have an independent reviewer approve {wp} again{others}, "
+        + (f"(5) `{_clear_record(change)}` (clears this rolled-back attempt's record, so the re-run starts fresh), (6) " if clear_record else "(5) ")
+        + f"`{rerun}`"
+    )
+
+
+def _describe_other_mission_status(change: OtherMissionStatusChange) -> str:
     """Render one #7930 clause: the other Mission's status path, then its recovery (one ``;``)."""
     situation = (
-        f"{OTHER_MISSION_STATUS_CHANGED}: file '{path}' is another Mission's status record and this landing changed it "
+        f"{OTHER_MISSION_STATUS_CHANGED}: file '{change.path}' is another Mission's status record and this landing changed it "
         "— a landing writes only its own Mission's status"
     )
-    recovery = f"restore '{path}' on the mission branch from the target branch (git checkout <target> -- {path}) and commit, {_RECOVERY_TAIL}"
-    return f"{situation}; {recovery}"
+    rerun = f"spec-kitty consolidate --mission {change.mission_slug}" if change.mission_slug else "spec-kitty consolidate"
+    return f"{situation}; {other_mission_status_recovery(change, rerun)}"
 
 
 def _describe_canceled_content(entry: CanceledPathState) -> str:
@@ -167,4 +222,5 @@ __all__ = [
     "_describe_other_mission_status",
     "_join_refusals",
     "_renamed_note",
+    "other_mission_status_recovery",
 ]

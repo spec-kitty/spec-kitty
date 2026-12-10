@@ -126,7 +126,7 @@ def test_forecast_renders_a_content_refuse_as_a_claim_refusal(monkeypatch: pytes
     claim = ApprovedWpCommitSet(approved={"WP01": ("a" * 40,)}, manifest_wp_ids=frozenset({"WP01"}), surface_resolved=True)
     seen: dict[str, object] = {}
 
-    def _verdict(_self: MergeOutcomeVerifier, refs: tuple[str, ...], _claim: ApprovedWpCommitSet, *, squashed_tree: str | None) -> VerifyResult:
+    def _verdict(_self: MergeOutcomeVerifier, refs: tuple[str, ...], _claim: ApprovedWpCommitSet, *, squashed_tree: str | None, target: str | None = None) -> VerifyResult:
         seen["squashed_tree"] = squashed_tree
         return VerifyResult.refused("authorship could not be built.")
 
