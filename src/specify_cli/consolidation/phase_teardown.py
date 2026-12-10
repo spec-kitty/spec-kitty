@@ -836,8 +836,8 @@ def _release_sequence(run: _MergeRunState, *, branch: str, target: str, base: st
         f"`git diff {base[:_SHORT]} {tip[:_SHORT]} -- {shown_paths} | git apply --3way` "
         f'(resolve a conflict by hand, keeping {target!r}\'s own fields) then `git commit -qm "Land the late coordination change by hand"`. '
         "Skip this step to drop the change (then see the end of step 4). "
-        f"(2) In the checkout that holds {branch!r} (`git worktree list` shows it, or `git worktree add <dir> {branch}` "
-        f"when none does), run `{revert}`. "
+        f"(2) In the checkout that holds {branch!r} (`git worktree list` shows it; when none does, "
+        f"`spec-kitty doctor coordination --mission {slug} --fix` recreates it), run `{revert}`. "
         f"If `git log --oneline {tip[:_SHORT]}..{branch}` lists commits made after this refusal, land each on {target!r} "
         "the same way (`git show <sha> | git apply --3way`, then commit) or drop it, and revert it there too: "
         "step 4 refuses content no approved work package authored. "

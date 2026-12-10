@@ -102,7 +102,9 @@ def test_printed_release_sequence_recovers_a_late_coordination_commit(tmp_path: 
 
     steps = _steps(text)
     assert sorted(steps) == [1, 2, 3, 4], steps
-    assert steps[2][:3] == ["git worktree list", f"git worktree add <dir> {mission.coord_branch}", f"git revert --no-edit {injected[:12]}"], steps[2]
+    assert steps[2][:3] == ["git worktree list", f"spec-kitty doctor coordination --mission {mission.slug} --fix", f"git revert --no-edit {injected[:12]}"], steps[
+        2
+    ]
     if keep:
         for command in steps[1]:
             _exec(mission, command, _holder(mission.repo, mission.target_branch))
@@ -192,10 +194,9 @@ def test_8028_foreign_commits_after_the_refusal_survive_abort_and_land(tmp_path:
     # Land F the way step 2 says, then revert it and the late commit on the coordination branch.
     _exec(mission, f"git show {foreign} | git apply --3way", _holder(mission.repo, mission.target_branch))
     _exec(mission, 'git commit -qm "Land the foreign commit by hand"', _holder(mission.repo, mission.target_branch))
-    coord_dir = tmp_path / "coord-checkout"
     holders = _git(mission.repo, "worktree", "list", "--porcelain")
-    if f"branch refs/heads/{mission.coord_branch}" not in holders:
-        _exec(mission, f"git worktree add {coord_dir} {mission.coord_branch}", mission.repo)
+    if f"branch refs/heads/{mission.coord_branch}" not in holders:  # the abort removed it: the printed step recreates it
+        _exec(mission, steps[2][1], mission.repo)
     _exec(mission, f"git revert --no-edit {foreign[:12]} {late[:12]}", _holder(mission.repo, mission.coord_branch))
     landed = _exec(mission, steps[4][0], mission.repo)
 
