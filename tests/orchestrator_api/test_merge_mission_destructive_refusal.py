@@ -28,7 +28,7 @@ import typer
 from specify_cli.git.destructive_guard import DestructiveOpRefused
 from specify_cli.orchestrator_api.consolidation import _MergePreflightResult, consolidate_mission
 
-pytestmark = pytest.mark.git_repo
+pytestmark = [pytest.mark.git_repo, pytest.mark.usefixtures("orchestrator_experimental_opt_in")]
 
 
 def _refusal(worktree_path: Path) -> DestructiveOpRefused:

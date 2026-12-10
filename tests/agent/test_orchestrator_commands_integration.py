@@ -1685,6 +1685,7 @@ class TestAcceptMission:
 # ── merge-mission ─────────────────────────────────────────────────
 
 
+@pytest.mark.usefixtures("orchestrator_experimental_opt_in")
 class TestMergeMission:
     def test_preflight_fails_returns_error(self, tmp_path):
         repo_root, mission_dir = _make_mission(tmp_path, "099-test-mission")

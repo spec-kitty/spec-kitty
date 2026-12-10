@@ -46,7 +46,7 @@ from tests.specify_cli.cli.commands.agent.test_finalize_topology_settlement impo
     run_finalize,
 )
 
-pytestmark = [pytest.mark.integration, pytest.mark.git_repo, pytest.mark.non_sandbox, pytest.mark.slow]
+pytestmark = [pytest.mark.integration, pytest.mark.git_repo, pytest.mark.non_sandbox, pytest.mark.slow, pytest.mark.usefixtures("orchestrator_experimental_opt_in")]
 
 _SRC = str(Path(__file__).resolve().parents[2] / "src")
 _TARGET = "work"

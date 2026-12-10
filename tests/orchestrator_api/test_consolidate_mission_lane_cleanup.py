@@ -26,7 +26,7 @@ from tests.consolidation.test_lane_cleanup_kept_report import (
 )
 from tests.terminus.conftest import CoordMission, build_coord_mission, run_terminus
 
-pytestmark = [pytest.mark.integration, pytest.mark.git_repo]
+pytestmark = [pytest.mark.integration, pytest.mark.git_repo, pytest.mark.usefixtures("orchestrator_experimental_opt_in")]
 
 _OUTCOME_WORDS = {"Removed": "removed", "Kept": "kept", "Retained": "retained_by_policy"}
 

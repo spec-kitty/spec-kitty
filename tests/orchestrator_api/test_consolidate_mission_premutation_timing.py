@@ -41,7 +41,7 @@ from specify_cli.status import read_events, reduce
 from tests.consolidation.approval_stamps import restamp_log_at_lane_tips
 from tests.integration.test_merge_lane_planning_data_loss import _seed_wp_approved, _write_wp_file
 
-pytestmark = [pytest.mark.git_repo, pytest.mark.non_sandbox, pytest.mark.regression]
+pytestmark = [pytest.mark.git_repo, pytest.mark.non_sandbox, pytest.mark.regression, pytest.mark.usefixtures("orchestrator_experimental_opt_in")]
 
 _SLUG = "premutation-timing-4796"
 _MISSION_BRANCH = f"kitty/mission-{_SLUG}"
