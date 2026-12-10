@@ -38,6 +38,31 @@ Use this checklist for releases from `main`.
   **without this secret the release gate fails closed and nothing publishes**
   (intentional). Confirm the secret is present before tagging a release.
   - [ ] Confirm the `RELEASE_NIGHTLY_DISPATCH_TOKEN` repo secret exists and is valid.
+  - [ ] Confirm it can **write** to Actions, not only read (#5043). The gate
+    reads runs with any token, then dispatches with `POST
+    .../actions/workflows/ci-nightly.yml/dispatches`; a read-only token passes
+    the reads and gets HTTP 403 there. That is why no 4.0 tag push ever passed
+    the gate. What the token needs:
+    - fine-grained PAT: resource owner `spec-kitty`, repository access limited to
+      `spec-kitty/spec-kitty`, repository permission **Actions: Read and write**
+      (Metadata: Read is implied), approved by the organization if it requires
+      approval of fine-grained tokens (a pending token gets the same 403);
+    - or a classic PAT: `repo` scope, issued by an account with write access to
+      the repository, and SSO-authorized for the organization if SSO is enforced.
+
+    Verify it with the token itself (this starts one real `ci-nightly` run on
+    `main`, which also refreshes the weekly performance verdict; expect HTTP 204):
+    ```bash
+    GH_TOKEN=<the token> gh api -X POST \
+      repos/spec-kitty/spec-kitty/actions/workflows/ci-nightly.yml/dispatches \
+      -f ref=main -f 'inputs[mode]=full' -i | head -1
+    ```
+    A 403 here prints GitHub's reason; the gate now prints it too.
+- **No `skip_nightly` waiver.** A release publishes only through a passing
+  nightly gate. `skip_nightly` stays in the workflow as an emergency control,
+  but using it is not a release route: if the gate fails, fix the cause (the
+  token, a red nightly) and re-run. Every 4.0 release candidate up to rc8 was
+  published with the waiver because of the token defect above; that ends here.
 - [ ] Confirm the default branch is `main`.
 - [ ] Confirm `1.x-maintenance` exists and is marked maintenance-only.
 - [ ] Confirm open PRs are targeted intentionally:
@@ -232,6 +257,22 @@ git push origin vX.Y.ZaN
 If this release depends on a newly pinned shared package, release that upstream
 package first, verify it is installable from PyPI, and only then tag the CLI.
 
+The tag push starts `Publish Release`. If that run never started, or its nightly
+gate failed and you have fixed the cause (see Release-Line Sanity), start it
+**from the tag**, so the workflow definition is the one at the release commit:
+
+```bash
+gh workflow run release.yml --ref vX.Y.Z -f tag=vX.Y.Z
+```
+
+Do not pass `-f skip_nightly=true` (see "No `skip_nightly` waiver" above). Do not
+dispatch with `--ref main`, as rc5 to rc7 were: that runs `main`'s workflow file
+against the tag. Only
+one run per tag executes at a time (the workflow's concurrency group); a second
+one waits. Before dispatching, confirm no earlier run for this tag published
+anything (`gh run list --workflow release.yml`); if one did, follow the
+partial-failure runbook below instead.
+
 ### 7. Monitor Automated Publishing
 
 - [ ] Watch `.github/workflows/release.yml`:
@@ -239,6 +280,7 @@ package first, verify it is installable from PyPI, and only then tag the CLI.
   gh run watch
   ```
 - [ ] Verify the workflow:
+  - passes the nightly gate (not waived)
   - runs tests
   - validates release metadata
   - checks shared-package drift
@@ -246,10 +288,12 @@ package first, verify it is installable from PyPI, and only then tag the CLI.
   - fetches and digest-verifies the pinned services (`sync_services.py --service all`, then `--check`)
   - builds distributions
   - builds and verifies the companion wheels (`build-companion-wheels`)
-  - publishes the companion `spec-kitty-services` to PyPI first (`publish-companion-pypi`, environment `pypi-services`)
+  - publishes the companion `spec-kitty-services` to PyPI first (`publish-companion-pypi`, environment `pypi-services`),
+    then verifies it: PyPI's files for the version equal `SHA256SUMS-services.txt` and each carries a provenance
+    bundle from `release.yml`
   - publishes after tag-time release checks pass
-  - creates the GitHub release
-  - publishes to PyPI
+  - publishes the CLI to PyPI and verifies it the same way against `SHA256SUMS.txt`
+  - creates the GitHub release only after that verification
   - verifies exact installability from PyPI with no local wheel
 - [ ] Confirm the full CLI test-suite result was recorded before the tag.
 - [ ] If this is a prerelease, confirm GitHub marks the release as `Pre-release`.
@@ -267,6 +311,48 @@ package first, verify it is installable from PyPI, and only then tag the CLI.
   gh release view vX.Y.Z
   gh release download vX.Y.Z --dir /tmp/spec-kitty-release-check
   ```
+
+### Partial-failure runbook
+
+A publication is partial when some job after the first PyPI upload failed or was
+cancelled: the companion is on PyPI but the CLI is not, the CLI is on PyPI but
+the GitHub release is missing, or a verification step failed.
+
+1. **Re-run the failed jobs of the same run; never re-dispatch first.**
+   ```bash
+   gh run rerun <run-id> --failed
+   ```
+   A re-run reuses the artifacts this run already built and uploaded, so the
+   bytes are the ones PyPI may already hold. A new dispatch rebuilds them, and
+   a rebuilt sdist or wheel need not be byte-identical: PyPI never replaces a
+   filename, so the mismatch is permanent. Each publish job stages only the
+   files PyPI does not have yet and refuses a file PyPI holds with different
+   bytes; that refusal is the signal to stop, not to retry.
+2. **Check the hashes by hand** before and after the re-run, for each package
+   (`spec-kitty-services` against `SHA256SUMS-services.txt`, `spec-kitty-cli`
+   against `SHA256SUMS.txt`, both from the run's artifacts):
+   ```bash
+   gh run download <run-id> -n release-distributions -D /tmp/rel-cli
+   gh run download <run-id> -n companion-distributions -D /tmp/rel-svc
+   curl -fsS https://pypi.org/pypi/spec-kitty-cli/X.Y.Z/json \
+     | python3 -c 'import json,sys; [print(u["digests"]["sha256"]+"  dist/"+u["filename"]) for u in json.load(sys.stdin)["urls"]]' \
+     | sort | diff - <(sort /tmp/rel-cli/SHA256SUMS.txt) && echo "CLI: PyPI equals the build"
+   python3 scripts/release/pypi_publication.py verify --package spec-kitty-cli --version X.Y.Z \
+     --sums /tmp/rel-cli/SHA256SUMS.txt --repository spec-kitty/spec-kitty --attempts 1
+   python3 scripts/release/pypi_publication.py verify --package spec-kitty-services --version X.Y.Z \
+     --sums /tmp/rel-svc/SHA256SUMS-services.txt --repository spec-kitty/spec-kitty --attempts 1
+   ```
+   (The `curl | diff` line is the same for the companion with
+   `spec-kitty-services`, `dist-services/` and `/tmp/rel-svc/SHA256SUMS-services.txt`.)
+   An empty `diff` and exit 0 from `verify` are the pass. A file PyPI lacks is
+   fine before the re-run; a file PyPI holds with a different digest is not.
+3. **If PyPI holds different bytes for a filename**, stop: this build cannot
+   complete the version. Record the mismatch on the release issue and hand the
+   decision to the operator (usually: yank the version, see the Rollback
+   Procedure, and cut the next one). Do not publish over it with
+   `skip_companion` or a re-dispatch.
+4. Re-dispatch (from the tag, as in step 6) only when the run's artifacts have
+   expired (30 days) and nothing of the version is on PyPI.
 
 ### 8. Open the Next Development Cycle
 
@@ -395,4 +481,4 @@ sources — leave them.
 
 ---
 
-**Last Updated**: 2026-09-20
+**Last Updated**: 2026-12-10

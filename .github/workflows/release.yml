@@ -21,6 +21,13 @@ on:
         default: false
         type: boolean
 
+# One publication per tag at a time. A second run for the same tag (a tag push racing a
+# dispatch, or a dispatch issued while a re-run is still going) queues behind the first and
+# never cancels it: a publish cancelled midway is the partial-failure case the runbook covers.
+concurrency:
+  group: release-${{ github.event_name == 'workflow_dispatch' && inputs.tag || github.ref_name }}
+  cancel-in-progress: false
+
 env:
   RELEASE_TAG: ${{ github.event_name == 'workflow_dispatch' && inputs.tag || github.ref_name }}
   RELEASE_REF: ${{ github.event_name == 'workflow_dispatch' && inputs.tag || github.ref_name }}
@@ -48,7 +55,11 @@ jobs:
   # uses a DEDICATED token (secret RELEASE_NIGHTLY_DISPATCH_TOKEN, a PAT or
   # GitHub App token): a workflow_dispatch issued with the default GITHUB_TOKEN
   # does NOT start a new run (documented recursion guard), so the gate would hang
-  # then fail. Operator prerequisite: create that secret.
+  # then fail. Operator prerequisite: create that secret WITH write access to
+  # Actions on this repository (fine-grained PAT: "Actions: Read and write";
+  # classic PAT: `repo` scope, owner has write access). A read-only token passes
+  # every GET and then gets HTTP 403 on the dispatch POST: that is why no 4.0 tag
+  # push ever passed this gate (#5043). See RELEASE_CHECKLIST.md.
   #
   # MAINTAINER WAIVER: a manually-dispatched run with skip_nightly=true skips this
   # job entirely (so the RELEASE_NIGHTLY_DISPATCH_TOKEN secret is not even needed)
@@ -459,6 +470,12 @@ jobs:
       name: pypi-services
       url: https://pypi.org/project/spec-kitty-services/
     steps:
+      - name: Check out repository
+        uses: actions/checkout@v6
+        with:
+          ref: ${{ env.RELEASE_REF }}
+          persist-credentials: false
+
       - name: Download companion artifacts
         uses: actions/download-artifact@v8
         with:
@@ -468,13 +485,21 @@ jobs:
       - name: Verify the downloaded companion wheels equal the built ones
         run: sha256sum -c SHA256SUMS-services.txt
 
-      # skip-existing: the wheels are byte-deterministic, so a re-run after a partial upload
-      # skips the files already on PyPI instead of blocking the CLI release.
+      # No skip-existing: rc8's re-run "skipped" a wheel PyPI already held with different bytes
+      # and reported success. Staging leaves out only files PyPI holds with the SAME sha256 (a
+      # re-run after a partial upload) and refuses a mismatch before anything is uploaded.
+      - name: Stage the companion files PyPI does not have yet (refuse a digest mismatch)
+        id: stage
+        run: python3 scripts/release/pypi_publication.py stage --package spec-kitty-services --version "${RELEASE_TAG#v}" --sums SHA256SUMS-services.txt --out pypi-upload-services
+
       - name: Publish the companion to PyPI
+        if: ${{ steps.stage.outputs.remaining != '0' }}
         uses: pypa/gh-action-pypi-publish@dc37677b2e1c63e2034f94d8a5b11f265b73ba33 # v1.14.2 (release/v1 branch tip; OIDC trusted publishing)
         with:
-          packages-dir: dist-services/
-          skip-existing: true
+          packages-dir: pypi-upload-services/
+
+      - name: Verify the companion on PyPI equals this build and carries its provenance
+        run: python3 scripts/release/pypi_publication.py verify --package spec-kitty-services --version "${RELEASE_TAG#v}" --sums SHA256SUMS-services.txt --repository "${GITHUB_REPOSITORY}" --workflow release.yml
 
   publish-pypi:
     name: Publish to PyPI
@@ -524,9 +549,9 @@ jobs:
             python scripts/release/extract_changelog.py "${VERSION}" > release-notes.md
           fi
           cat release-notes.md
-          # GitHub rejects a release body over 125000 characters. This job publishes
-          # the CLI only after the GitHub release is created, and the companion is
-          # already on PyPI by then, so refuse here rather than half-publish.
+          # GitHub rejects a release body over 125000 characters. The GitHub release is
+          # created after the PyPI upload, so refuse here, before the upload, rather than
+          # leave a published CLI without its release.
           CHARS=$(python3 -c 'import sys; print(len(open(sys.argv[1], encoding="utf-8").read()))' release-notes.md)
           if (( CHARS > 125000 )); then
             echo "::error::release body is ${CHARS} characters (GitHub limit 125000); commit a shorter ${CURATED}"
@@ -545,6 +570,23 @@ jobs:
           fi
         shell: bash
 
+      # Same staging as the companion: a re-run uploads only what PyPI lacks and refuses a
+      # file PyPI holds with different bytes.
+      - name: Stage the CLI files PyPI does not have yet (refuse a digest mismatch)
+        id: stage
+        run: python3 scripts/release/pypi_publication.py stage --package spec-kitty-cli --version "${RELEASE_TAG#v}" --sums SHA256SUMS.txt --out pypi-upload
+
+      - name: Publish distributions to PyPI
+        if: ${{ steps.stage.outputs.remaining != '0' }}
+        uses: pypa/gh-action-pypi-publish@dc37677b2e1c63e2034f94d8a5b11f265b73ba33 # v1.14.2 (release/v1 branch tip; OIDC trusted publishing)
+        with:
+          packages-dir: pypi-upload/
+
+      - name: Verify the CLI on PyPI equals this build and carries its provenance
+        run: python3 scripts/release/pypi_publication.py verify --package spec-kitty-cli --version "${RELEASE_TAG#v}" --sums SHA256SUMS.txt --repository "${GITHUB_REPOSITORY}" --workflow release.yml
+
+      # Created only after PyPI holds this build's exact bytes, so a published GitHub release
+      # never announces a version PyPI does not serve (it used to be created before the upload).
       - name: Create GitHub Release
         uses: softprops/action-gh-release@b4309332981a82ec1c5618f44dd2e27cc8bfbfda # v3.0.0
         with:
@@ -557,11 +599,6 @@ jobs:
             sbom.cdx.json
           draft: false
           prerelease: ${{ steps.release_channel.outputs.is_prerelease }}
-
-      - name: Publish distributions to PyPI
-        uses: pypa/gh-action-pypi-publish@dc37677b2e1c63e2034f94d8a5b11f265b73ba33 # v1.14.2 (release/v1 branch tip; OIDC trusted publishing)
-        with:
-          packages-dir: dist/
 
   verify-pypi-installability:
     name: Verify PyPI exact install
@@ -581,15 +618,23 @@ jobs:
         with:
           python-version: '3.12'
 
+      # PyPI's simple index can lag the upload by a minute or two: retry briefly, never forever.
       - name: Verify exact install from PyPI
         run: |
           VERSION="${RELEASE_TAG#v}"
-          python scripts/release/check_exact_install.py \
-            --package spec-kitty-cli \
-            --version "$VERSION" \
-            --from-index \
-            --console-script spec-kitty \
-            --console-arg=--version
+          for attempt in 1 2 3 4 5; do
+            if python scripts/release/check_exact_install.py \
+              --package spec-kitty-cli \
+              --version "$VERSION" \
+              --from-index \
+              --console-script spec-kitty \
+              --console-arg=--version; then
+              exit 0
+            fi
+            echo "::warning::exact install of spec-kitty-cli==${VERSION} failed (attempt ${attempt}/5)"
+            if (( attempt < 5 )); then sleep 30; fi
+          done
+          exit 1
 
       - name: Verify the services extra resolves the companion of this version
         run: |

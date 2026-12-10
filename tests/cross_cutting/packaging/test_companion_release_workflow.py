@@ -17,6 +17,8 @@ _WORKFLOW = Path(__file__).resolve().parents[3] / ".github" / "workflows" / "rel
 _PUBLISH_ACTION = "pypa/gh-action-pypi-publish@"
 _COMPANION_PUBLISH = "publish-companion-pypi"
 _COMPANION_DIST = "dist-services/"
+# The publish step uploads the staged subset of dist-services/ (files PyPI does not hold yet, R-4).
+_COMPANION_UPLOAD = "pypi-upload-services/"
 
 
 @pytest.fixture(scope="module")
@@ -57,9 +59,9 @@ def test_publishing_is_gated_on_the_companion_and_confined_to_environments(jobs:
 
 
 def test_companion_wheels_never_land_in_the_cli_dist(jobs: dict[str, Any]) -> None:
-    assert [step["with"]["packages-dir"] for step in _publish_steps(jobs[_COMPANION_PUBLISH])] == [_COMPANION_DIST]
+    assert [step["with"]["packages-dir"] for step in _publish_steps(jobs[_COMPANION_PUBLISH])] == [_COMPANION_UPLOAD]
     for name, job in jobs.items():
         if name == _COMPANION_PUBLISH:
             continue
         for step in _publish_steps(job):
-            assert step["with"]["packages-dir"] != _COMPANION_DIST, name
+            assert step["with"]["packages-dir"] not in (_COMPANION_DIST, _COMPANION_UPLOAD), name

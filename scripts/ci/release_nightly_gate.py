@@ -440,6 +440,16 @@ def _redact(text: str, token: str) -> str:
     return text.replace(token, "[redacted]") if token else text
 
 
+def _error_message(error: urllib.error.HTTPError) -> str:
+    """Return the ``message`` of a GitHub error body, single-line and bounded, or ``""``."""
+    try:
+        payload = json.loads(error.read() or b"{}")
+    except (OSError, ValueError):
+        return ""
+    message = payload.get("message") if isinstance(payload, dict) else None
+    return " ".join(str(message).split())[:200] if message else ""
+
+
 class GitHubActionsClient:
     """Minimal authenticated GitHub Actions REST client; never leaks the token."""
 
@@ -467,7 +477,11 @@ class GitHubActionsClient:
             with urllib.request.urlopen(request, timeout=30) as response:
                 body = response.read()
         except urllib.error.HTTPError as error:
-            raise ReleaseGateError(f"GitHub API HTTP {error.code} for {method} {_redact(url, self._token)}") from None
+            # GitHub's own message names the cause (#5043: a read-only token reads every run,
+            # then gets 403 "Resource not accessible by personal access token" on the dispatch).
+            detail = _error_message(error)
+            suffix = f": {_redact(detail, self._token)}" if detail else ""
+            raise ReleaseGateError(f"GitHub API HTTP {error.code} for {method} {_redact(url, self._token)}{suffix}") from None
         except (urllib.error.URLError, TimeoutError, OSError) as error:
             raise ReleaseGateError(f"GitHub API request failed: {_redact(str(error), self._token)}") from None
         if not body:
