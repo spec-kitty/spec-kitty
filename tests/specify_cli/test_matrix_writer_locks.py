@@ -22,6 +22,7 @@ import pytest
 import specify_cli.cli.commands.agent.issue_verdict as issue_verdict
 import specify_cli.tasks.issue_matrix as issue_matrix
 from specify_cli.acceptance import matrix as acceptance_matrix
+from specify_cli.coordination.write_seam import WriteSeamResult
 from specify_cli.status import FeatureStatusLockTimeoutError, mission_lock_key
 from specify_cli.status.locking import feature_status_lock_path, holds_status_lock
 from specify_cli.tasks.issue_matrix import ISSUE_MATRIX_JSON_FILENAME, IssueMatrixEntry
@@ -92,10 +93,11 @@ def flat_mission(tmp_path: Path) -> tuple[Path, Path]:
     return repo, feature_dir
 
 
-def _fake_write_issue_matrix(**kwargs: Any) -> None:
+def _fake_write_issue_matrix(**kwargs: Any) -> WriteSeamResult:
     """The write step of the issue-verdict splice without the git commit, so the lock is the only variable."""
     matrix_dir: Path = kwargs["matrix_dir"]
     issue_matrix._atomic_write_issue_matrix(matrix_dir / ISSUE_MATRIX_JSON_FILENAME, kwargs["rows"])
+    return WriteSeamResult(status="committed", entry_id=str(kwargs["actor"]), destination_surface="main")
 
 
 # ---------------------------------------------------------------------------
@@ -171,9 +173,9 @@ def _acceptance_splice(repo: Path, matrix_dir: Path, hold: Callable[[], None]) -
 
 
 def _issue_row_splice(repo: Path, matrix_dir: Path, hold: Callable[[], None]) -> None:
-    def write(**kwargs: Any) -> None:
+    def write(**kwargs: Any) -> WriteSeamResult:
         hold()
-        _fake_write_issue_matrix(**kwargs)
+        return _fake_write_issue_matrix(**kwargs)
 
     patcher = pytest.MonkeyPatch()
     patcher.setattr(issue_verdict, "write_issue_matrix", write)

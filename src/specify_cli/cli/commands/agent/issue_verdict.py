@@ -40,7 +40,9 @@ hand-roll its own idempotence check.
 from __future__ import annotations
 
 import json
-from dataclasses import replace
+import shlex
+import subprocess
+from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import TYPE_CHECKING, Annotated, Any
 
@@ -81,6 +83,43 @@ if TYPE_CHECKING:
 _ZERO_WRITE_REFUSAL_DEFERRED_TO = "#3033"
 
 _WRITE_SUCCESS_STATUSES = frozenset({"committed", "unchanged"})
+
+#: #7990: the payload status of a write that committed to a branch the consolidated Mission never lands again.
+_STATUS_STRANDED = "stranded"
+
+
+@dataclass(frozen=True)
+class _MatrixWrite:
+    """What the locked write did: the seam's result, and whether an uncommitted working copy was put back (#7971)."""
+
+    result: WriteSeamResult
+    restored: bool
+
+
+def _git_text(cwd: Path, *args: str) -> str | None:
+    """``git <args>`` in *cwd*, stripped stdout, or ``None`` when git fails (a probe for a message, never a verdict)."""
+    proc = subprocess.run(["git", *args], cwd=cwd, capture_output=True, text=True, check=False)
+    return proc.stdout.strip() if proc.returncode == 0 else None
+
+
+def _restore_uncommitted(path: Path, prior: bytes | None) -> bool:
+    """#7971: put *path* back to *prior* when a write left it changed and uncommitted; True when it did.
+
+    A write the seam did not commit must not leave the matrix silently modified. The file is
+    restored only while git reports it changed against its checkout's ``HEAD`` (an uncommitted
+    copy), so a write that did commit is never undone. *prior* ``None``: the file did not exist.
+    """
+    if not path.exists() and prior is None:
+        return False
+    if path.exists() and prior is not None and path.read_bytes() == prior:
+        return False
+    if not _git_text(path.parent, "status", "--porcelain", "--", path.name):
+        return False
+    if prior is None:
+        path.unlink()
+    else:
+        path.write_bytes(prior)
+    return True
 
 
 class IssueVerdictError(Exception):
@@ -285,7 +324,7 @@ def _locked_reread_splice_and_write(
     policy: ProtectionPolicyLike,
     actor: str,
     owned: OwnedCheckout | None = None,
-) -> WriteSeamResult:
+) -> _MatrixWrite:
     """#4884 -- the locked re-read + single-row splice + write+commit critical section.
 
     Mirrors ``acceptance_verdict._locked_reread_splice_and_write`` (#4858):
@@ -323,7 +362,9 @@ def _locked_reread_splice_and_write(
         # second time inside this lock -- the literal reading of the binding
         # correction ("never resolve write_dir lazily inside _stage, within
         # the locked splice").
-        return write_issue_matrix(
+        matrix_path = matrix_dir / ISSUE_MATRIX_JSON_FILENAME
+        prior = matrix_path.read_bytes() if matrix_path.exists() else None
+        result = write_issue_matrix(
             repo_root=repo_root,
             mission_slug=mission_slug,
             rows=fresh_rows,
@@ -332,6 +373,8 @@ def _locked_reread_splice_and_write(
             matrix_dir=matrix_dir,
             owned=owned,
         )
+        restored = result.status not in _WRITE_SUCCESS_STATUSES and _restore_uncommitted(matrix_path, prior)
+        return _MatrixWrite(result=result, restored=restored)
 
 
 def do_issue_verdict(
@@ -442,7 +485,7 @@ def do_issue_verdict(
 
     policy = ProtectionPolicy.resolve(root)
     try:
-        result = _locked_reread_splice_and_write(
+        written = _locked_reread_splice_and_write(
             repo_root=root,
             mission_slug=mission_slug,
             matrix_dir=matrix_dir,
@@ -462,6 +505,7 @@ def do_issue_verdict(
             code="lock_timeout",
         ) from exc
 
+    result = written.result
     payload: dict[str, object] = {
         "ok": result.status in _WRITE_SUCCESS_STATUSES,
         "kind": "ISSUE_MATRIX",
@@ -475,7 +519,73 @@ def do_issue_verdict(
             "reason": result.diagnostic,
             "deferred_to": _ZERO_WRITE_REFUSAL_DEFERRED_TO,
         }
+    if not payload["ok"]:
+        payload["working_copy"] = _working_copy_note(matrix_dir, restored=written.restored)
+        payload["recovery"] = _not_committed_recovery(root, result.destination_surface)
+    stranded = _stranded_on_retained_branch(root, mission_slug, feature_dir, matrix_dir, result)
+    if stranded is not None:
+        payload["ok"] = False
+        payload["status"] = _STATUS_STRANDED
+        payload["stranded"] = stranded
     return payload
+
+
+def _working_copy_note(matrix_dir: Path, *, restored: bool) -> str:
+    """#7971: what the failed write left in the working tree, said plainly."""
+    path = matrix_dir / ISSUE_MATRIX_JSON_FILENAME
+    if restored:
+        return f"{path} was put back to its previous content: nothing was changed."
+    if _git_text(matrix_dir, "status", "--porcelain", "--", ISSUE_MATRIX_JSON_FILENAME):
+        return f"{path} is modified and not committed."
+    return f"{path} is unchanged."
+
+
+def _not_committed_recovery(root: Path, destination: str | None) -> str:
+    """#7971: the route for a write the seam resolved to *destination* but did not commit.
+
+    The observed cause is a destination branch that is not the branch checked out here (the
+    commit refuses on the HEAD mismatch), so that case names the branch to check out first.
+    """
+    current = _git_text(root, "branch", "--show-current")
+    if destination and current and destination != current:
+        return (
+            f"This write commits to {destination!r}, but this checkout is on {current!r}. "
+            f"Run the same issue-verdict command from the checkout that holds {destination!r} "
+            f"(`git worktree list` shows it), or switch this checkout first: `git checkout {shlex.quote(destination)}`."
+        )
+    return "Fix the cause named above, then run the same issue-verdict command again."
+
+
+def _stranded_on_retained_branch(root: Path, mission_slug: str, feature_dir: Path, matrix_dir: Path, result: WriteSeamResult) -> dict[str, str] | None:
+    """#7990: a commit on a branch that a landed Mission never brings to its target again, with how to land it.
+
+    After ``consolidate --keep-branch --keep-worktree`` the coordination branch stays the write
+    surface (the resolver leaves the consolidated phase's routing unchanged), but no later run
+    lands it: the commit sits there while the target keeps the old row. ``None`` when the write
+    reached the target, or did not commit, or the Mission has not landed.
+    """
+    from mission_runtime import mission_has_landed
+
+    from specify_cli.core.paths import get_feature_target_branch
+
+    if result.status != "committed" or not result.commit_hash or not result.destination_surface:
+        return None
+    if not mission_has_landed(feature_dir):
+        return None
+    target = get_feature_target_branch(root, mission_slug)
+    if not target or result.destination_surface == target:
+        return None
+    prefix = _git_text(matrix_dir, "rev-parse", "--show-prefix") or ""
+    rel = f"{prefix}{ISSUE_MATRIX_JSON_FILENAME}"
+    sha = result.commit_hash[:12]
+    return {
+        "branch": result.destination_surface,
+        "commit": result.commit_hash,
+        "target": target,
+        "path": rel,
+        "land": f"git diff {sha}^ {sha} -- {shlex.quote(rel)} | git apply --3way",
+        "commit_on_target": 'git commit -qm "Land the issue-matrix verdict on the target"',
+    }
 
 
 # ---------------------------------------------------------------------------
@@ -541,11 +651,38 @@ def issue_verdict_command(
 
     if json_output:
         console.emit_json(payload, indent=None, sort_keys=True)
-    else:
+    elif payload["ok"]:
         console.print(f"[green]OK[/green] {payload['row_or_entry_ref']} -> {verdict} ({payload['status']}, surface={payload['destination_surface']})")
+    else:
+        _print_not_recorded(payload, verdict)
 
     if not payload["ok"]:
         raise typer.Exit(1)
+
+
+def _print_not_recorded(payload: dict[str, object], verdict: str) -> None:
+    """#7971 / #7990: a write that did not reach its destination never prints ``OK``; it says where the change is."""
+    ref = payload["row_or_entry_ref"]
+    stranded = payload.get("stranded")
+    if isinstance(stranded, dict):
+        console.print(
+            f"[red]Not landed:[/red] {ref} -> {verdict} was committed to {stranded['branch']!r} "
+            f"(commit {str(stranded['commit'])[:12]}) only. The Mission is already consolidated into {stranded['target']!r}, "
+            f"and no later run lands {stranded['branch']!r}, so {stranded['target']!r} still holds the previous row."
+        )
+        console.print(f"To land it, in the checkout that holds {stranded['target']!r} (`git worktree list` shows it), run:", markup=False, soft_wrap=True)
+        console.print(f"  {stranded['land']}", markup=False, soft_wrap=True)
+        console.print(f"  {stranded['commit_on_target']}", markup=False, soft_wrap=True)
+        return
+    reason = ""
+    refusal = payload.get("refusal")
+    if isinstance(refusal, dict) and refusal.get("reason"):
+        reason = f" ({refusal['reason']})"
+    console.print(
+        f"[red]Not recorded:[/red] {ref} -> {verdict} was not committed{reason} (status={payload['status']}, surface={payload['destination_surface']}).",
+    )
+    console.print(str(payload.get("working_copy", "")), markup=False, soft_wrap=True)
+    console.print(str(payload.get("recovery", "")), markup=False, soft_wrap=True)
 
 
 __all__ = ["issue_verdict_command"]
