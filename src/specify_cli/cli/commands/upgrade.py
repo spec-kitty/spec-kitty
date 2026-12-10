@@ -90,6 +90,7 @@ from specify_cli.upgrade.outcome import (
     UpgradeOutcome,
     UpgradeOutcomeKind,
 )
+from specify_cli.upgrade.checkout_guard import upgrade_checkout_refusal
 from specify_cli.upgrade.ledger import MigrationLedgerLockTimeoutError
 from specify_cli.upgrade.runner import RepositoryProbe, UpgradeResult, migration_skipped_outside_repository, sequenced_predecessors
 from specify_cli.upgrade.version_stamp_boundary import version_stamp_boundary
@@ -1070,6 +1071,39 @@ def _refuse_worktree_selection(
     else:
         console.print(f"Error: {message}", markup=False, highlight=False, soft_wrap=True)
     raise typer.Exit(2)
+
+
+def _refuse_upgrade_outside_root_checkout(
+    project_path: Path,
+    *,
+    plan_json: bool,
+    json_output: bool,
+    target: str | None,
+    project: bool,
+    no_worktrees: bool,
+) -> None:
+    """Refuse, before any write, an upgrade in a Mission checkout or under ``.worktrees/`` (R-3): exit 1."""
+    refusal = upgrade_checkout_refusal(project_path)
+    if refusal is None:
+        return
+    if plan_json:
+        _emit_blocked_full_plan(
+            project_path=project_path,
+            target=target,
+            project=project,
+            no_worktrees=no_worktrees,
+            confirm=False,
+            code=1,
+            diagnostic_code=refusal.code,
+            message=" ".join((refusal.message, *refusal.remedy)),
+        )
+    if json_output:
+        print(json.dumps({"success": False, "error_code": refusal.code, "message": refusal.message, "remedy": list(refusal.remedy)}))
+    else:
+        console.print(f"Error [{refusal.code}]: {refusal.message}", markup=False, highlight=False, soft_wrap=True)
+        for step in refusal.remedy:
+            console.print(f"  {step}", markup=False, highlight=False, soft_wrap=True)
+    raise typer.Exit(1)
 
 
 def _check_worktree_flag_conflicts(
@@ -2355,7 +2389,9 @@ def upgrade(
       4  Project migration required (BLOCK_PROJECT_MIGRATION)
       5  Project is too new for this CLI (BLOCK_CLI_UPGRADE) — not bypassable
       6  Project metadata corrupt (BLOCK_PROJECT_CORRUPT)
-      1  General error, a managed file left for your review, or a ``--dry-run``
+      1  General error; a run in a worktree under ``.worktrees/`` or on a Mission
+         branch (UPGRADE_IN_WORKTREE / UPGRADE_ON_MISSION_BRANCH); a managed file
+         left for your review, or a ``--dry-run``
          preview that could not be completed
 
     See also: ``docs/guides/how-to/installation/install-and-upgrade.md``
@@ -2437,6 +2473,16 @@ def upgrade(
         json_output=json_output,
         dry_run=dry_run,
         no_nag=no_nag,
+    )
+
+    # R-3: upgrade commits onto the checked-out branch; never onto Mission work.
+    _refuse_upgrade_outside_root_checkout(
+        project_path,
+        plan_json=plan_json,
+        json_output=json_output,
+        target=target,
+        project=project,
+        no_worktrees=no_worktrees,
     )
 
     # #7173 (FR-007/FR-008): non-Mission worktrees are written only when opted in;
