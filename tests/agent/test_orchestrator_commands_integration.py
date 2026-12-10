@@ -1864,6 +1864,11 @@ class TestMergeMission:
             patch(
                 "specify_cli.orchestrator_api.consolidation._refuse_other_mission_status_changes",
             ),
+            # R-7: and the other-Mission change check, which reads git as well; its refusals are
+            # pinned in tests/terminus/test_other_mission_change_scope.py.
+            patch(
+                "specify_cli.orchestrator_api.consolidation._refuse_unauthorized_other_mission_changes",
+            ),
             patch(
                 "specify_cli.cli.commands.consolidate._run_lane_based_consolidation",
                 side_effect=noisy_hardened_merge,
