@@ -357,7 +357,7 @@ def _apply_root_app_command_mutation(repo_root: Path) -> None:
         patch.object(specify_cli, "root_callback", _noop),
         patch.object(specify_cli, "_run_startup_project_gates", _noop),
         patch("specify_cli.runtime.bootstrap.ensure_runtime", _noop),
-        patch("specify_cli.runtime.agent_skills.ensure_global_agent_skills", _noop),
+        patch("specify_cli.runtime.agent_skills.refresh_installed_global_agent_skills", _noop),
         patch("specify_cli.runtime.agent_commands.ensure_global_agent_commands", _noop),
     ):
         CliRunner().invoke(specify_cli.app, ["doctor", *_doctor_audit_argv()])

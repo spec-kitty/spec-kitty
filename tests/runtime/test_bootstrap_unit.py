@@ -770,7 +770,7 @@ class TestVersionPinWiredIntoCallback:
 
         with (
             patch("specify_cli.runtime.bootstrap.ensure_runtime", ensure_runtime_mock),
-            patch("specify_cli.runtime.agent_skills.ensure_global_agent_skills", ensure_skills_mock),
+            patch("specify_cli.runtime.agent_skills.refresh_installed_global_agent_skills", ensure_skills_mock),
             patch("specify_cli.runtime.agent_commands.ensure_global_agent_commands", ensure_commands_mock),
             patch("specify_cli.runtime.bootstrap.check_version_pin", check_pin_mock),
             patch("specify_cli.migration.gate.check_schema_version", check_schema_mock),

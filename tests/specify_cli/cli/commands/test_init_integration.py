@@ -643,10 +643,10 @@ def test_init_source_has_no_removed_private_installer_import() -> None:
 
     The candidate installer no longer exports that function; the old
     standalone global-skill phase imported it and failed with an ImportError
-    on every first run while still reporting ``Project ready``. Global skill
-    installation is owned by the CLI root callback's retained
-    ``ensure_global_agent_skills()`` owner, and selected-agent skills by the
-    per-agent installer seams below — a static guard keeps the removed
+    on every first run while still reporting ``Project ready``. Selected-agent
+    project and global skills are installed by the per-agent installer seams
+    below (the root callback only refreshes installed ones, DL6) — a static
+    guard keeps the removed
     private writer from being reintroduced here.
     """
     source = Path(inspect.getsourcefile(init_module)).read_text(encoding="utf-8")

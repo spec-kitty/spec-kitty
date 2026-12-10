@@ -357,7 +357,7 @@ class TestDoctorSkillsJson:
             lambda: None,
         )
         monkeypatch.setattr(
-            "specify_cli.runtime.agent_skills.ensure_global_agent_skills",
+            "specify_cli.runtime.agent_skills.refresh_installed_global_agent_skills",
             lambda: None,
         )
         monkeypatch.setattr(

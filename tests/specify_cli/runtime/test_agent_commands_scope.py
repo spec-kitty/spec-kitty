@@ -1,8 +1,9 @@
 """WP06 (#6470, #3048 context): the home-folder command writer is scoped and cleans up.
 
-* Startup (``ensure_global_agent_commands()`` with no keys) writes only the
-  slash-command agents configured in the project at the working directory,
-  and none outside a project; an empty key list never means "all".
+* Startup (``ensure_global_agent_commands()`` with no keys) refreshes only the
+  slash-command agents configured in the project at the working directory
+  whose global commands are already installed (DL6), and none outside a
+  project; an empty key list never means "all".
 * The schema-2 freshness stamp records healthy keys, so a scoped call
   short-circuits with no ``AssetPreparation``; a schema-1 stamp forces one
   build.
@@ -107,13 +108,21 @@ def _force_rebuild(kittify_home: Path) -> None:
 # ---------------------------------------------------------------------------
 
 
-def test_project_configured_for_claude_writes_only_claude(env: tuple[Path, Path, Path]) -> None:
+def test_project_configured_for_claude_refreshes_only_installed_claude(env: tuple[Path, Path, Path]) -> None:
+    """Startup refreshes an installed, configured agent and never first-installs one (DL6)."""
     home, _kittify_home, tmp_path = env
-    project = _project(tmp_path / "project", ["claude", "codex"])
+    project = _project(tmp_path / "project", ["claude", "gemini", "codex"])
     with contextlib.chdir(project):
         ac.ensure_global_agent_commands()
+    assert list(home.iterdir()) == [], "no configured agent was installed before: nothing is written"
+
+    ac.ensure_global_agent_commands(agent_keys=["claude"])  # the explicit install
+    removed = home / ".claude" / "commands" / "spec-kitty.specify.md"
+    removed.unlink()
+    with contextlib.chdir(project):
+        ac.ensure_global_agent_commands()
+    assert removed.is_file()
     assert sorted(p.name for p in home.iterdir()) == [".claude"]
-    assert sorted((home / ".claude" / "commands").glob("spec-kitty.*.md"))
 
 
 def test_outside_a_project_nothing_is_written(env: tuple[Path, Path, Path]) -> None:
