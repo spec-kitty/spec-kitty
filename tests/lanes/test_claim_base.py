@@ -680,20 +680,6 @@ def test_allocate_lane_worktree_refuses_planning_lane(tmp_path: Path) -> None:
                 depends_on_lanes=(),
                 parallel_group=0,
             ),
-            *(
-                [
-                    ExecutionLane(
-                        lane_id="lane-b",
-                        wp_ids=(dependent_wp,),
-                        write_scope=("lib/**",),
-                        predicted_surfaces=("core",),
-                        depends_on_lanes=("lane-a",),
-                        parallel_group=1,
-                    )
-                ]
-                if dependent_wp
-                else []
-            ),
         ],
         computed_at="2026-01-01T00:00:00Z",
         computed_from="test",
