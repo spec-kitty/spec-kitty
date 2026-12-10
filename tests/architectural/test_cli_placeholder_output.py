@@ -32,7 +32,7 @@ def isolate_global_io(monkeypatch: pytest.MonkeyPatch) -> None:
     # On Windows migrate performs this before checking the project root.
     monkeypatch.setattr("specify_cli.paths.windows_migrate.migrate_windows_state", lambda **_kwargs: [])
     monkeypatch.setattr("specify_cli.runtime.bootstrap.ensure_runtime", lambda: None)
-    monkeypatch.setattr("specify_cli.runtime.agent_skills.ensure_global_agent_skills", lambda: None)
+    monkeypatch.setattr("specify_cli.runtime.agent_skills.refresh_installed_global_agent_skills", lambda: None)
     monkeypatch.setattr("specify_cli.runtime.agent_commands.ensure_global_agent_commands", lambda: None)
     monkeypatch.setattr("specify_cli.readiness.evaluate_readiness", lambda _ctx: None)
     monkeypatch.setattr("specify_cli.core.version_checker.maybe_emit_no_upgrade_notice", lambda _command: None)

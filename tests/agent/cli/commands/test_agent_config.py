@@ -484,7 +484,7 @@ class TestSyncCommand:
             assert (mock_project / ".claude" / "commands").exists()
 
     def test_sync_create_missing_skips_global_command_dirs(self, mock_project):
-        """Sync should not recreate retired project-local command directories."""
+        """Sync installs the global commands, never a retired project-local command directory (DL6)."""
         # Add gemini to config but don't create directory
         from specify_cli.core.agent_config import load_agent_config
 
@@ -496,7 +496,7 @@ class TestSyncCommand:
             result = runner.invoke(app, ["sync", "--create-missing"])
 
             assert result.exit_code == 0
-            assert "Global commands missing for gemini" in result.stdout
+            assert "Global commands installed for gemini" in result.stdout
             assert not (mock_project / ".gemini").exists()
 
     def test_sync_no_changes_needed(self, tmp_path):

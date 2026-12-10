@@ -188,7 +188,7 @@ def _bypass_global_asset_bootstrap(monkeypatch: pytest.MonkeyPatch) -> None:
     this contract (it is exercised by its own tests), so no-op it here.
     """
     monkeypatch.setattr(agent_commands, "ensure_global_agent_commands", lambda *_a, **_k: None)
-    monkeypatch.setattr(agent_skills, "ensure_global_agent_skills", lambda *_a, **_k: None)
+    monkeypatch.setattr(agent_skills, "refresh_installed_global_agent_skills", lambda *_a, **_k: None)
     monkeypatch.setattr(runtime_bootstrap, "ensure_runtime", lambda *_a, **_k: None)
 
 
