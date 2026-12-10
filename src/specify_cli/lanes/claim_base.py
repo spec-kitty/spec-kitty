@@ -144,9 +144,12 @@ def _clear_lane_tip_if_lane_fully_terminal(repo_root: Path, mission_slug: str, w
     it is attached to; worst case the tip ref simply outlives the lane a
     little longer, which is fail-safe (the guard only ever refuses on it,
     never silently proceeds past stale data it cannot classify).
+
+    #8011: a fully canceled lane that a live lane depends on keeps its tip ref.
     """
     from mission_runtime import MissionArtifactKind, placement_seam
 
+    from specify_cli.consolidation.reconciliation_kernel import canceled_dependency_lane_ids
     from specify_cli.lanes.compute import is_repo_root_lane
     from specify_cli.lanes.lane_tip import clear_tip
     from specify_cli.lanes.persistence import CorruptLanesError, read_lanes_json
@@ -174,6 +177,13 @@ def _clear_lane_tip_if_lane_fully_terminal(repo_root: Path, mission_slug: str, w
     except (StatusReadPathNotFound, StatusSurfaceRefUnreadable, WorktreeRegistryUnavailable):
         return
     if any(not is_terminal(str(lanes.get(sibling_id, {}).get("lane", Lane.UNINITIALIZED))) for sibling_id in lane.wp_ids):
+        return
+    # #8011: a fully canceled lane a live lane depends on keeps its tip. If its branch is lost,
+    # consolidate refuses (``_unreadable_canceled_dependency_lanes``) and names this ref as the one
+    # exact restore source; nothing else reliably holds that tip (a deleted branch takes its reflog).
+    # The landing's lane cleanup clears it with the branch.
+    canceled = frozenset(wp for wp, row in lanes.items() if str(row.get("lane")) == Lane.CANCELED)
+    if lane.lane_id in canceled_dependency_lane_ids(manifest, canceled):
         return
 
     _, branch = predict_lane_worktree(repo_root, mission_slug, lane.lane_id)

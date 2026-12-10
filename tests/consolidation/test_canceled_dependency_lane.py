@@ -303,19 +303,20 @@ def _unreadable(
 
 
 # The #5569 refusal text for a missing or unreadable lane-a (byte-identity pin). Unchanged by spec-kitty#5937; its
-# recovery was rewritten by #8011 (operator ruling 2026-12-06): the lane-tip ref it named is usually cleared at cancel
-# time, and a restore at a guessed (older) tip would let canceled work count as approved.
+# recovery was rewritten by #8011 (operator ruling 2026-12-06: a restore at a guessed, older tip would let canceled work
+# count as approved), and the cancel hook now keeps the lane-tip ref while a live lane depends on the canceled lane, so the
+# recovery prints the restore from that ref as a command.
 _LANE_A_REFUSAL_TEXT = (
     "fully-canceled lane lane-a (branch 'kitty/mission-canceled-dep-lane-a') is a dependency of a live lane but its commits "
     "cannot be read (the branch is missing or its history is unreadable): its canceled content, which the dependent lane "
     "inherited, cannot be told apart from approved work. Recovery: restore 'kitty/mission-canceled-dep-lane-a' at its exact "
-    "last tip with `git branch kitty/mission-canceled-dep-lane-a <sha>`, then re-run `spec-kitty consolidate`; if the branch "
-    "was rebuilt, run `spec-kitty consolidate --abort` before re-running. The exact tip is the lane-tip ref "
-    "`refs/spec-kitty/lane-tip/kitty/mission-canceled-dep-lane-a` if it still exists (it is usually cleared when the lane's "
-    "last work package is canceled), or the sha a lane cleanup printed in its `recreate: git branch ...` line when it "
-    "removed the lane. Do not recreate the branch at a guessed commit: a tip older than the one the dependent lane "
-    "inherited lets the canceled work count as approved. With neither source, the canceled work cannot be told apart "
-    "safely: leave the Mission unconsolidated and report it"
+    "last tip from its lane-tip ref with `git branch kitty/mission-canceled-dep-lane-a "
+    "refs/spec-kitty/lane-tip/kitty/mission-canceled-dep-lane-a`, then re-run `spec-kitty consolidate`; if the branch "
+    "was rebuilt, run `spec-kitty consolidate --abort` before re-running. That ref is kept while a live lane depends on the "
+    "canceled lane (#8011); a lane canceled with an older spec-kitty may have lost it, and then the exact tip is the sha a "
+    "lane cleanup printed in its `recreate: git branch ...` line when it removed the lane. Do not recreate the branch at a "
+    "guessed commit: a tip older than the one the dependent lane inherited lets the canceled work count as approved. With "
+    "neither source, the canceled work cannot be told apart safely: leave the Mission unconsolidated and report it"
 )
 
 
@@ -563,7 +564,7 @@ def test_restore_remedy_names_only_exact_tip_sources(dep: Dep) -> None:
     _git(dep.repo, "branch", "-D", _branch("lane-a"))
     refusal = _unreadable_canceled_dependency_refusal_text(_unreadable(dep, _started_then_canceled("WP01")))
 
-    assert f"`refs/spec-kitty/lane-tip/{_branch('lane-a')}`" in refusal
+    assert f"`git branch {_branch('lane-a')} refs/spec-kitty/lane-tip/{_branch('lane-a')}`" in refusal
     assert "`recreate: git branch ...`" in refusal
     assert "Do not recreate the branch at a guessed commit" in refusal
     # Routes that cannot name the exact tip (#8011 review): never offered.
