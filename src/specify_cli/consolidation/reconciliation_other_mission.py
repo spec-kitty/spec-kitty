@@ -15,15 +15,61 @@ this Mission's change.
 
 from __future__ import annotations
 
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
+from dataclasses import dataclass
 from pathlib import Path, PurePosixPath
 
-from specify_cli.consolidation.git_probes import GitProbeError, blob_id_at, changed_paths_between
+from specify_cli.consolidation.git_probes import GitProbeError, blob_id_at, changed_paths_between, path_state_at
 from specify_cli.consolidation.reconciliation_claim_types import ApprovedWpCommitSet
 from specify_cli.consolidation.reconciliation_kernel import _is_bookkeeping
 
 #: The two status files a Mission directory holds; another Mission's copy is never a landing's to change.
 _STATUS_FILENAMES = frozenset({"status.json", "status.events.jsonl"})
+
+
+@dataclass(frozen=True)
+class OtherMissionStatusChange:
+    """One ``OTHER_MISSION_STATUS_CHANGED`` finding with what its recovery needs (#7887 G4).
+
+    ``path`` is the other Mission's status file. ``target_has_path`` says whether the target
+    held it before this landing (its pre-run tip), so the recovery restores it from the target
+    (``git checkout``) or removes it (``git rm``). ``carriers`` are the approved code lanes whose
+    own final state changes the path, as ``(lane id, work package ids)``: such a change comes back
+    with the lane on every re-run, so it is undone on the lane and the work package is reviewed
+    again. With no carrier the change sits on the Mission branch itself. ``mission_slug`` and
+    ``target`` (the target branch, ``None`` when the caller does not know it) make the printed
+    commands run as printed.
+    """
+
+    path: str
+    target_has_path: bool
+    carriers: tuple[tuple[str, tuple[str, ...]], ...] = ()
+    mission_slug: str | None = None
+    target: str | None = None
+
+
+def _path_at(repo_root: Path, rev: str, path: str) -> bool:
+    """Whether *path* exists at commit *rev* (raises :class:`GitProbeError` on a git error other than absence)."""
+    return path_state_at(repo_root, rev, path) is not None
+
+
+def _claim_carriers(path: str, claim: ApprovedWpCommitSet) -> tuple[tuple[str, tuple[str, ...]], ...]:
+    """The approved code lanes whose own final state changes *path*: its authored blob (``path_contributions``) or a deletion."""
+    blob_lanes = {contribution.lane_id for contribution in claim.path_contributions.get(path, ())}
+    return tuple(
+        (content.lane_id, content.wp_ids)
+        for content in claim.approved_lane_content
+        if content.lane_id in blob_lanes or (path in content.final_state and content.final_state[path] is None)
+    )
+
+
+def _changes(repo_root: Path, paths: Sequence[str], claim: ApprovedWpCommitSet, target: str | None) -> list[OtherMissionStatusChange]:
+    """One :class:`OtherMissionStatusChange` per path, judged against the claim's window base (the target's pre-run tip)."""
+    base = str(claim.excluded_window_base)
+    return [
+        OtherMissionStatusChange(path, _path_at(repo_root, base, path), _claim_carriers(path, claim), claim.mission_slug, target)
+        for path in paths
+    ]
 
 
 def _is_status_file(path: str) -> bool:
@@ -76,6 +122,9 @@ def _is_other_mission_status_change(
     return not _inherited_blob(path, blob_id_at(repo_root, content_ref, path), claim)
 
 
+_PROBE_REFUSAL = "a git probe failed while checking the landing for another Mission's status files: "
+
+
 def _other_mission_status_in(repo_root: Path, claim: ApprovedWpCommitSet, diff_revs: tuple[str, ...], content_ref: str) -> tuple[list[str], str | None]:
     """``(paths, refusal)`` over the diff *diff_revs*, whose landed content is at *content_ref*; a probe error refuses."""
     from specify_cli.lanes.consolidation import own_mission_dir_names
@@ -85,15 +134,29 @@ def _other_mission_status_in(repo_root: Path, claim: ApprovedWpCommitSet, diff_r
         changed = changed_paths_between(repo_root, *diff_revs)
         paths = {path for status, path in changed if _is_other_mission_status_change(repo_root, status, path, content_ref, claim, own_dir_names)}
     except GitProbeError as exc:
-        return [], f"a git probe failed while checking the landing for another Mission's status files: {exc}"
+        return [], f"{_PROBE_REFUSAL}{exc}"
     return sorted(paths), None
 
 
-def other_mission_status_divergence(repo_root: Path, target_ref: str, claim: ApprovedWpCommitSet) -> tuple[list[str], str | None]:
-    """``(paths, refusal)``: ANOTHER Mission's status files the landing window ``excluded_window_base..target`` changed."""
+def _with_recovery(
+    repo_root: Path, found: tuple[list[str], str | None], claim: ApprovedWpCommitSet, target: str | None
+) -> tuple[list[OtherMissionStatusChange], str | None]:
+    """Turn ``(paths, refusal)`` into ``(changes, refusal)``: each path with what its recovery needs; a probe error refuses."""
+    paths, refusal = found
+    if refusal is not None or not paths:
+        return [], refusal
+    try:
+        return _changes(repo_root, paths, claim, target), None
+    except GitProbeError as exc:
+        return [], f"{_PROBE_REFUSAL}{exc}"
+
+
+def other_mission_status_divergence(repo_root: Path, target_ref: str, claim: ApprovedWpCommitSet) -> tuple[list[OtherMissionStatusChange], str | None]:
+    """``(changes, refusal)``: ANOTHER Mission's status files the landing window ``excluded_window_base..target`` changed."""
     if not _judged(claim):
         return [], None
-    return _other_mission_status_in(repo_root, claim, (f"{claim.excluded_window_base}..{target_ref}",), target_ref)
+    found = _other_mission_status_in(repo_root, claim, (f"{claim.excluded_window_base}..{target_ref}",), target_ref)
+    return _with_recovery(repo_root, found, claim, target_ref)
 
 
 def forecast_other_mission_status(
@@ -101,7 +164,9 @@ def forecast_other_mission_status(
     landing_refs: Sequence[str],
     claim: ApprovedWpCommitSet,
     squashed_tree: str | None,
-) -> tuple[list[str], str | None]:
+    *,
+    target: str | None = None,
+) -> tuple[list[OtherMissionStatusChange], str | None]:
     """The check as the ``--dry-run`` forecast sees the landing (#7244 parity).
 
     A squash judges the staged squash tree against the window base; otherwise each landing ref's
@@ -117,14 +182,44 @@ def forecast_other_mission_status(
         return [], None
     window_base = str(claim.excluded_window_base)
     if squashed_tree is not None:
-        return _other_mission_status_in(repo_root, claim, (window_base, squashed_tree), squashed_tree)
+        return _with_recovery(repo_root, _other_mission_status_in(repo_root, claim, (window_base, squashed_tree), squashed_tree), claim, target)
     paths: set[str] = set()
     for ref in landing_refs:
         found, refuse = _other_mission_status_in(repo_root, claim, (f"{window_base}...{ref}",), ref)
         if refuse is not None:
             return [], refuse
         paths.update(found)
-    return sorted(paths), None
+    return _with_recovery(repo_root, (sorted(paths), None), claim, target)
+
+
+def other_mission_status_changes_by_carrier(
+    repo_root: Path,
+    mission_slug: str,
+    planning_prefix: str | None,
+    target_tip: str,
+    *,
+    mission_tip: str | None,
+    lane_tips: Mapping[str, str],
+    lane_wp_ids: Mapping[str, tuple[str, ...]],
+    target: str | None = None,
+) -> list[OtherMissionStatusChange]:
+    """:func:`other_mission_status_changes_on_refs` with each path's carriers, for the claim-free refusal (#7887 G4).
+
+    A path a lane tip changes is carried by that lane (``lane_wp_ids`` names its work packages);
+    a path only the Mission branch changes has no carrier. Raises
+    :class:`~specify_cli.consolidation.git_probes.GitProbeError` on any git error.
+    """
+    refs = [*([mission_tip] if mission_tip else []), *lane_tips.values()]
+    paths = other_mission_status_changes_on_refs(repo_root, mission_slug, planning_prefix, target_tip, refs)
+    changes: list[OtherMissionStatusChange] = []
+    for path in paths:
+        carriers = tuple(
+            (lane_id, lane_wp_ids.get(lane_id, ()))
+            for lane_id, tip in lane_tips.items()
+            if path in other_mission_status_changes_on_refs(repo_root, mission_slug, planning_prefix, target_tip, [tip])
+        )
+        changes.append(OtherMissionStatusChange(path, _path_at(repo_root, target_tip, path), carriers, mission_slug, target))
+    return changes
 
 
 def other_mission_status_changes_on_refs(
@@ -155,7 +250,9 @@ def other_mission_status_changes_on_refs(
 
 
 __all__ = [
+    "OtherMissionStatusChange",
     "forecast_other_mission_status",
+    "other_mission_status_changes_by_carrier",
     "other_mission_status_changes_on_refs",
     "other_mission_status_divergence",
 ]
