@@ -184,9 +184,9 @@ def test_lane_carried_change_recovers_as_printed(tmp_path: Path, stray_path: str
     assert rc != 0 and _CODE in output and _BANNER not in output, output[-4000:]
     commands = _recovery_commands(output, stray_path)
     assert f"{undo}{stray_path}" in commands, commands
-    assert len(commands) == 6, commands  # move back, implement, undo, commit, submit, re-run
+    assert len(commands) == 7, commands  # move back, implement, undo, commit, submit, clear the record, re-run
 
-    move_back, implement, undo_cmd, commit, submit, rerun = commands
+    move_back, implement, undo_cmd, commit, submit, clear, rerun = commands
     _run(mission, move_back, mission.repo, "operator")
     lane_checkout = _checkout_named_in(_run(mission, implement, mission.repo, "alice").stdout)
     assert lane_checkout.is_dir() and lane_checkout.name.endswith("-lane-a"), lane_checkout
@@ -195,6 +195,7 @@ def test_lane_carried_change_recovers_as_printed(tmp_path: Path, stray_path: str
     _commit_specs(mission.repo)
     _run(mission, submit, mission.repo, "alice")
     _approve(mission)  # the independent reviewer approves again (a person's step, not a printed command)
+    _run(mission, clear, mission.repo, "alice")
 
     landed = _run(mission, rerun, mission.repo, "alice")
     assert _BANNER in landed.stdout + landed.stderr, (landed.stdout + landed.stderr)[-4000:]
@@ -222,11 +223,12 @@ def test_mission_branch_change_recovers_as_printed(tmp_path: Path, stray_path: s
     assert rc != 0 and _CODE in output and _BANNER not in output, output[-4000:]
     commands = _recovery_commands(output, stray_path)
     assert commands[0] == "git worktree list" and f"{undo}{stray_path}" in commands, commands
-    listed, undo_cmd, commit, rerun = commands
+    listed, undo_cmd, commit, clear, rerun = commands
     shown = _run(mission, listed, mission.repo, "alice").stdout
     assert f"[{mission_branch}]" in shown, shown
     _run(mission, undo_cmd, holder, "alice")
     _run(mission, commit, holder, "alice")
+    _run(mission, clear, mission.repo, "alice")
 
     landed = _run(mission, rerun, mission.repo, "alice")
     assert _BANNER in landed.stdout + landed.stderr, (landed.stdout + landed.stderr)[-4000:]

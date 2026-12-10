@@ -807,11 +807,13 @@ _SHORT = 12
 
 
 def _late_commits_touching(run: _MergeRunState, base: str, tip: str, paths: list[str]) -> list[str]:
-    """The commits in ``base..tip`` that change any of *paths*, newest first (the order ``git revert`` takes them in).
+    """The commits in ``base..tip`` the target lacks that change any of *paths*, newest first (``git revert``'s order).
 
-    Empty when they cannot be read: the caller then prints the range instead of guessing a SHA.
+    A commit the target already has (the planning commit a lane brought into the window, for one) is never named:
+    reverting it would undo landed work. Empty when there is none or they cannot be read.
     """
-    code, out, _err = run_command(["git", "rev-list", f"{base}..{tip}", "--", *paths], capture=True, check_return=False, cwd=run.main_repo)
+    target = run.lanes_manifest.target_branch
+    code, out, _err = run_command(["git", "rev-list", f"{base}..{tip}", "--not", target, "--", *paths], capture=True, check_return=False, cwd=run.main_repo)
     return [line.strip() for line in (out or "").splitlines() if line.strip()] if code == 0 else []
 
 
@@ -828,7 +830,13 @@ def _release_sequence(run: _MergeRunState, *, branch: str, target: str, base: st
     slug = run.mission_slug
     shown_paths = " ".join(paths)
     shas = _late_commits_touching(run, base, tip, paths)
-    revert = f"git revert --no-edit {' '.join(sha[:_SHORT] for sha in shas)}" if shas else f"git revert --no-edit {base[:_SHORT]}..{tip[:_SHORT]}"
+    if not shas:
+        return (
+            f"No commit in {base[:_SHORT]}..{tip[:_SHORT]} that {target!r} lacks changes {shown_paths}, so no late commit explains this "
+            "refusal and there is nothing safe to revert: this is a spec-kitty defect, report it with this output. The landing is verified "
+            f"and {branch!r} is kept, so nothing is lost meanwhile."
+        )
+    revert = f"git revert --no-edit {' '.join(sha[:_SHORT] for sha in shas)}"
     return (
         f"To clear it, run these steps in order. While the late commit stands, `spec-kitty consolidate --resume` refuses with "
         f"UNEXPLAINED_BRANCH_MOVE, because it moved {branch!r} after the merge recorded it. "

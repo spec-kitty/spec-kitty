@@ -69,7 +69,12 @@ def _undo_commands(change: OtherMissionStatusChange) -> str:
     return f"`{undo}` then `{_UNDO_COMMIT}`"
 
 
-def other_mission_status_recovery(change: OtherMissionStatusChange, rerun: str) -> str:
+def _clear_record(change: OtherMissionStatusChange) -> str:
+    """The abort that clears a rolled-back attempt's record before the re-run (the gate already restored every branch)."""
+    return f"spec-kitty consolidate --abort --mission {change.mission_slug or '<mission>'}"
+
+
+def other_mission_status_recovery(change: OtherMissionStatusChange, rerun: str, *, clear_record: bool = True) -> str:
     """The recovery for one ``OTHER_MISSION_STATUS_CHANGED`` finding, as numbered steps that run as printed (#7887 G4).
 
     * A change an approved lane carries comes back with that lane on every re-run, so it is undone
@@ -77,13 +82,16 @@ def other_mission_status_recovery(change: OtherMissionStatusChange, rerun: str) 
       refused (``LANE_MOVED_AFTER_APPROVAL``) until a new approval reaches it.
     * Otherwise the change sits on the Mission branch, and is undone there.
 
-    *rerun* is the command that re-runs the landing. No ``;``: the clause contract splits on it.
+    *rerun* is the command that re-runs the landing. With *clear_record* (the ``consolidate`` gate, which rolled
+    back and kept its record) the recovery aborts that record first: resumed, its stale coordination anchor makes
+    the re-run's teardown judge commits the recovery itself made. No ``;``: the clause contract splits on it.
     """
     mission = change.mission_slug or "<mission>"
     if not change.carriers:
+        clear = f"(2) `{_clear_record(change)}` (clears this rolled-back attempt's record), (3)" if clear_record else "(2)"
         return (
             f"the Mission branch carries this change, so undo it there: (1) in the checkout that holds the Mission branch "
-            f"(`git worktree list` shows it) run {_undo_commands(change)}, (2) `{rerun}`"
+            f"(`git worktree list` shows it) run {_undo_commands(change)}, {clear} `{rerun}`"
         )
     lane_id, wp_ids = change.carriers[0]
     others = "".join(f", then the same for lane {lane} ({', '.join(wps)})" for lane, wps in change.carriers[1:])
@@ -91,10 +99,12 @@ def other_mission_status_recovery(change: OtherMissionStatusChange, rerun: str) 
     return (
         f"approved lane {lane_id} ({', '.join(wp_ids)}) carries this change, so it comes back with the lane on every re-run: "
         f"undo it on the lane and have {wp} reviewed again: (1) `spec-kitty agent tasks move-task {wp} --to in_progress --mission {mission}`, "
-        f"(2) `spec-kitty agent action implement {wp} --mission {mission} --agent <agent>` (its \"Workspace:\" line names the lane checkout), "
+        f'(2) `spec-kitty agent action implement {wp} --mission {mission} --agent <agent>` (its "Workspace:" line names the lane checkout), '
         f"(3) in that checkout run {_undo_commands(change)}, "
         f"(4) `spec-kitty agent tasks move-task {wp} --to for_review --mission {mission} --agent <agent>` "
-        f"and have an independent reviewer approve {wp} again{others}, (5) `{rerun}`"
+        f"and have an independent reviewer approve {wp} again{others}, "
+        + (f"(5) `{_clear_record(change)}` (clears this rolled-back attempt's record, so the re-run starts fresh), (6) " if clear_record else "(5) ")
+        + f"`{rerun}`"
     )
 
 

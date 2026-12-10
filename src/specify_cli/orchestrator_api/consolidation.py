@@ -761,7 +761,7 @@ def _refuse_other_mission_status_changes(
     if changes:
         listed = ", ".join(f"'{change.path}'" for change in changes)
         rerun = f"spec-kitty orchestrator-api consolidate-mission --mission {mission_slug}"
-        recoveries = " ".join(f"For '{change.path}': {other_mission_status_recovery(change, rerun)}." for change in changes)
+        recoveries = " ".join(f"For '{change.path}': {other_mission_status_recovery(change, rerun, clear_record=False)}." for change in changes)
         raise CodedPreflightRefused(
             f"{OTHER_MISSION_STATUS_CHANGED}: this landing changes another Mission's status record ({listed}); "
             f"a landing writes only its own Mission's status, and no lane was merged. {recoveries}",

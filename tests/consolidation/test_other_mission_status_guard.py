@@ -269,6 +269,7 @@ def test_recovery_for_a_lane_carried_change_undoes_it_on_the_lane_and_reviews_ag
         f"git checkout main -- {rel}",
         'git commit -qm "Undo the change to another Mission\'s status file"',
         f"spec-kitty agent tasks move-task WP01 --to for_review --mission {OWN} --agent <agent>",
+        f"spec-kitty consolidate --abort --mission {OWN}",
         f"spec-kitty consolidate --mission {OWN}",
     ]
 
