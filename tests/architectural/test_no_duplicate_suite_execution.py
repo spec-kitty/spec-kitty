@@ -286,6 +286,7 @@ AUTHORIZED_PER_CHANGE_SUITE_JOBS: dict[JobKey, str] = {
         "(tests/integration/test_7689_consolidate_git_spawn_ceiling.py), on the `consolidate_spawn_budget` "
         "group (#7689, #8003). One invocation of exactly one file, so no other per-change lane can host it: "
         "tests/integration is out_of_matrix_test_dirs and runs only in the nightly. "
+        "Report only; the nightly enforces. "
         "tests/ci/test_consolidate_spawn_budget_routing.py pins the group, the job and its negative controls."
     ),
     ("ci-windows.yml", "windows-critical"): ("Platform lane: the windows_ci marker family, which no Linux gate can run."),

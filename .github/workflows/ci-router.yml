@@ -2059,12 +2059,16 @@ jobs:
   # scenario with the real CLI and counts the git processes one `consolidate` run starts (about 70 s).
   # It lives in tests/integration, which only the nightly runs, so a change that added a repeated read
   # passed its PR and turned the nightly red. One invocation naming exactly that file and no `-m`/`-k`
-  # narrowing. Pinned by tests/ci/test_consolidate_spawn_budget_routing.py and declared in
-  # tests/architectural/test_no_duplicate_suite_execution.AUTHORIZED_PER_CHANGE_SUITE_JOBS.
+  # narrowing. Report only (operator ruling 2026-12-10): continue-on-error and not in router-gate.needs,
+  # so a breach shows red on the PR and does not block it; the nightly stays the enforcing run. The count
+  # sits close to the budget, and the group selects most code PRs, so a required job could stall the PR
+  # flow on a breach that landed on main. Pinned by tests/ci/test_consolidate_spawn_budget_routing.py and
+  # declared in tests/architectural/test_no_duplicate_suite_execution.AUTHORIZED_PER_CHANGE_SUITE_JOBS.
   tests-consolidate-spawn-budget:
     name: tests (consolidate git-spawn budget)
     runs-on: ubuntu-24.04
     timeout-minutes: 10
+    continue-on-error: true
     needs: [changes]
     if: ${{ needs.changes.outputs.consolidate_spawn_budget == 'true' }}
     steps:
@@ -2238,7 +2242,6 @@ jobs:
       - tests-events-consumers
       - tests-path-literal-audit
       - tests-orchestrator-api-contract
-      - tests-consolidate-spawn-budget
       - mission-state-audit
       - pip-audit
       - docs-site

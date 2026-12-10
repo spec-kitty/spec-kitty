@@ -336,7 +336,7 @@ def test_a_missing_misplaced_or_inline_diagram_bin_is_caught() -> None:
 # job out of `needs:` while it is not exempted would still block the gate on failure, and could be
 # read as incomplete while it runs. #6937 makes it required on both halves: it is in `needs:` (so
 # the classify-all == classify-needs invariant covers it) and its display name is not in
-# router_gate.ADVISORY_JOB_NAMES (which is empty), so its row is classified like any other.
+# router_gate.ADVISORY_JOB_NAMES, so its row is classified like any other.
 
 
 def _gate_verdict(rows: str, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]) -> str:
@@ -356,9 +356,9 @@ def test_the_job_is_required_by_the_terminal_gate() -> None:
     assert JOB not in router_gate.ADVISORY_JOB_NAMES, "a required job is never advisory"
 
 
-def test_the_advisory_set_is_empty() -> None:
-    """#6937 drained its last entry; an advisory job is priced debt (Standing Order #5)."""
-    assert not router_gate.ADVISORY_JOB_NAMES
+def test_the_advisory_set_is_the_one_ruled_entry() -> None:
+    """An advisory job is priced debt (Standing Order #5); the spawn-budget lane is one by operator ruling (#8003)."""
+    assert frozenset({"tests (consolidate git-spawn budget)"}) == router_gate.ADVISORY_JOB_NAMES
 
 
 CALLER_ROW = "docs site (doc-kitty build)"  # a called job's rows are reported as `<caller> / <callee>`

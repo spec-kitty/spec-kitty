@@ -58,11 +58,12 @@ ROUTER_GATE_JOB_NAME = "router gate"
 # ``continue-on-error`` to be named here (the run-conclusion half of "non-blocking": the fleet
 # verdict, the main P0 intake and skip-if-green read the run conclusion).
 #
-# EMPTY on purpose (charter Standing Order #5, ADR 2026-09-30-1): the doc-kitty docsite build was
-# the only entry, and #6937 added it to ``router-gate.needs:`` without ``continue-on-error``. Keep
-# the set empty — an advisory job is priced debt (it needs an issue, an owner and an exit), and a
-# new entry must be added together with the job's ``continue-on-error``.
-ADVISORY_JOB_NAMES: frozenset[str] = frozenset()
+# One entry (operator ruling 2026-12-10, #8003): the consolidate git-spawn budget lane reports a
+# breach on the pull request and does not block it; the nightly run of the same test enforces the
+# budget. An advisory job is priced debt (charter Standing Order #5, ADR 2026-09-30-1): the docsite
+# build was drained by #6937, and a new entry must be added together with the job's
+# ``continue-on-error``.
+ADVISORY_JOB_NAMES: frozenset[str] = frozenset({"tests (consolidate git-spawn budget)"})
 
 # The conclusion recorded for a job the jobs API reports without one (still in
 # progress or missing). It is not in NON_BLOCKING_CONCLUSIONS, so it blocks.
@@ -112,7 +113,7 @@ def _parse_conclusions(raw: str) -> dict[str, str]:
 
     The terminal gate's own job is dropped (its conclusion is null while it
     runs), and so is every :data:`ADVISORY_JOB_NAMES` row (an advisory job is reported
-    but never gates; the set is currently empty, so no row is skipped this way);
+    but never gates);
     a row without a conclusion is recorded as incomplete, which blocks.
     """
     conclusions: dict[str, str] = {}

@@ -93,7 +93,6 @@ def test_static_checks_have_one_owner_and_required_router_waits() -> None:
         "tests-events-consumers",
         "tests-path-literal-audit",
         "tests-orchestrator-api-contract",
-        "tests-consolidate-spawn-budget",
         "mission-state-audit",
         "pip-audit",
         "docs-site",  # required since #6937 (QW11)

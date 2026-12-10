@@ -5,6 +5,7 @@
 nightly ran ``tests/integration``, so a change that added a repeated read passed its pull request
 and was found a day later (#7954, #8003). The router job ``tests (consolidate git-spawn budget)``
 now runs that one file when a path in the ``consolidate_spawn_budget`` group changes.
+The job reports and does not block the merge; the nightly stays the enforcing run.
 
 Every assertion reads the parsed router (``scripts/ci/gate_selection.py``), the workflow on disk
 or the scrub artefact; none restates the routing.
@@ -22,6 +23,7 @@ import pytest
 import yaml
 
 from scripts.ci.gate_selection import load_router, select_gates
+from scripts.ci.router_gate import ADVISORY_JOB_NAMES
 from tests.ci._gh_if import BASE_CONTEXT_ALL_FALSE, eval_gh_if
 
 pytestmark = pytest.mark.fast
@@ -88,7 +90,7 @@ def test_an_unrelated_diff_does_not_select_the_lane(path: str) -> None:
     assert JOB not in selection.selected_jobs
 
 
-def test_the_lane_runs_exactly_the_budget_test_and_blocks_the_merge() -> None:
+def test_the_lane_runs_exactly_the_budget_test_and_only_reports() -> None:
     jobs = _jobs()
     job = jobs[JOB]
     logical = "\n".join(str(step.get("run", "")) for step in job["steps"]).replace("\\\n", " ")
@@ -105,8 +107,10 @@ def test_the_lane_runs_exactly_the_budget_test_and_blocks_the_merge() -> None:
     context[f"changes.{GROUP}"] = True
     assert eval_gh_if(job["if"], context) is True
     assert eval_gh_if(job["if"], {**context, f"changes.{GROUP}": False}) is False
-    assert "continue-on-error" not in job
-    assert JOB in jobs["router-gate"]["needs"]
+    # Report only (operator ruling 2026-12-10): a breach shows on the PR, the nightly enforces it.
+    assert job["continue-on-error"] is True
+    assert JOB not in jobs["router-gate"]["needs"]
+    assert job["name"] in ADVISORY_JOB_NAMES, "the gate reads every row; only a named advisory row is skipped"
 
 
 def test_the_group_is_a_lane_trigger_and_not_a_code_shard_group() -> None:
