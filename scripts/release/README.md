@@ -99,6 +99,22 @@ python scripts/release/check_exact_install.py \
   --console-arg=--version
 ```
 
+### `pypi_publication.py`
+
+Stages and verifies a PyPI publication against the build's `SHA256SUMS` file
+(standard library only). `stage` copies into `--out` the files PyPI does not
+hold yet and refuses a filename PyPI holds with a different sha256 (PyPI never
+replaces a file). `verify` requires PyPI's files for the version to equal the
+checksum file and each to carry a provenance bundle from `--repository` /
+`--workflow`; it retries while PyPI does not show the upload yet.
+
+```bash
+python scripts/release/pypi_publication.py stage --package spec-kitty-cli --version X.Y.Z \
+  --sums SHA256SUMS.txt --out pypi-upload
+python scripts/release/pypi_publication.py verify --package spec-kitty-cli --version X.Y.Z \
+  --sums SHA256SUMS.txt --repository spec-kitty/spec-kitty --attempts 1
+```
+
 ## Workflow Integration
 
 - PR release metadata validation: `.github/workflows/release-readiness.yml`
@@ -118,15 +134,17 @@ pipeline (#7468).
 
 Tag-time publish workflow sequence:
 
-1. run tests
-2. validate release metadata
-3. build the wheel candidate
-4. verify shared-package drift
-5. verify exact installability from the built wheel
-6. verify artifacts and extract changelog notes
-7. create GitHub Release
-8. publish to PyPI
-9. verify exact installability from PyPI with `pip install spec-kitty-cli==X.Y.Z`
+1. require a green nightly for the release SHA
+2. run tests
+3. validate release metadata
+4. build the wheel candidate
+5. verify shared-package drift
+6. verify exact installability from the built wheel
+7. build, stage, publish and verify the `spec-kitty-services` companion
+8. verify artifacts and extract changelog notes
+9. stage and publish the CLI to PyPI, then verify PyPI's files against `SHA256SUMS.txt` and their provenance
+10. create the GitHub Release
+11. verify exact installability from PyPI with `pip install spec-kitty-cli==X.Y.Z`
 
 ## Local Release Workflow
 

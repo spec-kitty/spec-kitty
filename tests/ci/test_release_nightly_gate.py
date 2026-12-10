@@ -22,7 +22,9 @@ from __future__ import annotations
 
 import functools
 import importlib.util
+import io
 import sys
+import urllib.error
 from collections.abc import Iterator
 from pathlib import Path
 from collections.abc import Sequence
@@ -913,3 +915,22 @@ def test_real_client_reaching_the_page_cap_on_recent_runs_is_an_explicit_error(m
     with pytest.raises(mod.ReleaseGateError, match="page cap reached: 10 full pages"):
         client.list_recent_nightly_runs(_NOW - timedelta(days=7))
     assert pages == [str(n) for n in range(1, mod._MAX_PAGES + 1)]
+
+
+def test_a_refused_dispatch_names_githubs_reason_without_the_token(monkeypatch: pytest.MonkeyPatch) -> None:
+    """#5043: every tag push failed with a bare "HTTP 403". The refusal now carries
+    GitHub's own message, so a read-only token is recognisable from the log."""
+    body = b'{"message": "Resource not accessible by personal access token ' + _FAKE_TOKEN.encode() + b'"}'
+
+    def _forbidden(request: Any, timeout: int) -> Any:
+        raise urllib.error.HTTPError(request.full_url, 403, "Forbidden", {}, io.BytesIO(body))  # type: ignore[arg-type]  # urllib types hdrs as Message; {} is what the stub needs
+
+    monkeypatch.setattr(mod.urllib.request, "urlopen", _forbidden)
+    client = mod.GitHubActionsClient("spec-kitty/spec-kitty", _FAKE_TOKEN)
+    with pytest.raises(mod.ReleaseGateError) as refused:
+        client.dispatch_nightly(ref=_TAG, mode="full")
+
+    message = str(refused.value)
+    assert "HTTP 403 for POST" in message
+    assert "Resource not accessible by personal access token" in message
+    assert _FAKE_TOKEN not in message
