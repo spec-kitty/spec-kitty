@@ -98,6 +98,14 @@ _ALLOWED_GIT_COMMIT_HITS: dict[tuple[str, str], str] = {
         "file paths to pass, so safe-commit's file-set/branch model cannot "
         "express it -- structurally out of scope, not an oversight."
     ),
+    (
+        "cli/commands/agent/issue_verdict.py",
+        "Land the issue-matrix verdict on the target",
+    ): (
+        "#7990 landing step for a verdict stranded on a retained Mission branch: it commits ON the consolidated "
+        "Mission's target, typically the protected primary branch, which safe-commit refuses by design; executed "
+        "as printed in tests/integration/test_issue_verdict_fail_closed_7971_7990.py."
+    ),
 }
 
 
