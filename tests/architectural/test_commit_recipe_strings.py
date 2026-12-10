@@ -80,6 +80,15 @@ _MIN_DISTINCTIVE_LEN = 16
 # never contains "git commit").
 _ALLOWED_GIT_COMMIT_HITS: dict[tuple[str, str], str] = {
     (
+        "consolidation/phase_teardown.py",
+        "Land the late coordination change by hand",
+    ): (
+        "#7300 containment recovery, step 1: the operator lands a late coordination change on the TARGET branch "
+        "by hand after a verified landing. The target is normally a protected primary branch, and safe-commit "
+        "refuses a protected destination by design (PROTECTED_PRIMARY_HINT), so it structurally cannot serve this "
+        "step; the executed sequence is pinned in tests/terminus/test_7300_release_sequence_recovery.py."
+    ),
+    (
         "coordination/planning_commit.py",
         "silently demotes",
     ): (
