@@ -56,7 +56,9 @@ OTHER_FILES = {
     f"{OTHER_DIR}/meta.json": json.dumps({"mission_slug": OTHER, "mission_id": "01BBBBBB" + "0" * 18}) + "\n",
     OTHER_SPEC: "# Other Mission\n\nThe widget is a gadget.\n",
     f"{OTHER_DIR}/plan.md": "# Plan\n",
+    f"{OTHER_DIR}/status.json": '{"mission_number": 1}\n',
 }
+OTHER_STATUS = f"{OTHER_DIR}/status.json"
 REWRITTEN_SPEC = "# Other Mission\n\nThe widget is a doohickey.\n"
 OWN_CODE = "src/pkg/widget.py"
 
@@ -76,7 +78,9 @@ def _declare(feature_dir: Path, wp: str, extra: str) -> None:
     task.write_text(task.read_text(encoding="utf-8").replace("  - src/**\n", f"  - src/**\n  - {extra}\n"), encoding="utf-8")
 
 
-def _implement_with_cross_mission_edit(route_mission: object, manifest: LanesManifest) -> tuple[Path, str]:
+def _implement_with_cross_mission_edit(
+    route_mission: object, manifest: LanesManifest, edit_path: str = OTHER_SPEC, edit_text: str = REWRITTEN_SPEC
+) -> tuple[Path, str]:
     """WP01: its own code, then a rewrite of another Mission's spec (an agent's repo-wide term rename)."""
     mission = route_mission
     for lane in ("planned", "claimed"):
@@ -84,20 +88,20 @@ def _implement_with_cross_mission_edit(route_mission: object, manifest: LanesMan
     checkout, branch = allocate_lane_worktree(mission.repo, mission.slug, "WP01", manifest)  # type: ignore[attr-defined]
     transition(mission, "WP01", "in_progress", actor=IMPLEMENTER)  # type: ignore[arg-type]
     _commit_file(checkout, OWN_CODE, "WIDGET = 'doohickey'\n", "feat: WP01 renames the widget")
-    _commit_file(checkout, OTHER_SPEC, REWRITTEN_SPEC, "docs: rename the widget everywhere")
+    _commit_file(checkout, edit_path, edit_text, "docs: rename the widget everywhere")
     approve_through_shell(mission, "WP01", reference="review-WP01")  # type: ignore[arg-type]
     mission.lane_branches["WP01"] = branch  # type: ignore[attr-defined]
     return checkout, branch
 
 
-def build(tmp_path: Path, *, declare: bool, mid8: str) -> RouteMission:
+def build(tmp_path: Path, *, declare: bool, mid8: str, edit_path: str = OTHER_SPEC, edit_text: str = REWRITTEN_SPEC) -> RouteMission:
     mission, manifest = _bootstrap(tmp_path, "lanes", mid8)
     if declare:
-        _declare(mission.feature_dir, "WP01", OTHER_SPEC)
+        _declare(mission.feature_dir, "WP01", edit_path)
         git(mission.repo, "add", f"kitty-specs/{mission.slug}")
         git(mission.repo, "commit", "-qm", "chore: WP01 declares the other Mission's spec")
     _seed_other_mission(mission.repo, mission.coord_branch, mission.target_branch)
-    checkout_a, branch_a = _implement_with_cross_mission_edit(mission, manifest)
+    checkout_a, branch_a = _implement_with_cross_mission_edit(mission, manifest, edit_path, edit_text)
     checkout_b, branch_b = _implement_and_approve(mission, manifest, "WP02", "src/pkg/two.py", "TWO = 2\n")
     _record_analysis(mission)
     route = RouteMission(
@@ -110,7 +114,7 @@ def build(tmp_path: Path, *, declare: bool, mid8: str) -> RouteMission:
         wp_of_lane={LANE_A: "WP01", LANE_B: "WP02"},
     )
     changed = git(route.repo, "diff", "--name-only", f"{mission.coord_branch}...{branch_a}").split()
-    assert OTHER_SPEC in changed and OWN_CODE in changed, f"fixture: lane-a must change both paths: {changed}"
+    assert edit_path in changed and OWN_CODE in changed, f"fixture: lane-a must change both paths: {changed}"
     return route
 
 
@@ -192,4 +196,20 @@ def test_orchestrator_consolidate_mission_refuses_before_its_first_merge(tmp_pat
     assert envelope["data"]["preflight_error_code"] == OTHER_MISSION_CHANGE_UNAUTHORIZED, envelope
     assert OTHER_SPEC in json.dumps(envelope["data"]), envelope
     assert_no_branch_moved(route, reflogs)
+    assert _other_tree(route) == other_before
+
+
+def test_a_declaration_does_not_lift_the_status_check(tmp_path: Path) -> None:
+    """No bypass (operator check, 2026-12-10): declaring another Mission's status file in owned_files lands nothing.
+
+    R-7 leaves the status pair to ``OTHER_MISSION_STATUS_CHANGED``, which reads no owned_files, so the
+    landing still FAILs at the gate and rolls back, exactly as on main.
+    """
+    route = build(tmp_path, declare=True, mid8="01R7EEEE", edit_path=OTHER_STATUS, edit_text='{"mission_number": 263}\n')
+    other_before = _other_tree(route)
+
+    result = cli(route, "consolidate", "--mission", route.slug, "--yes", "--strategy", "squash")
+
+    assert result.returncode != 0, output(result)
+    assert "OTHER_MISSION_STATUS_CHANGED" in collapse(output(result)), output(result)
     assert _other_tree(route) == other_before

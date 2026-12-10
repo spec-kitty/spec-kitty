@@ -197,3 +197,31 @@ def test_printed_undo_restores_the_fork_point_content(repo: Path) -> None:
     _git(repo, "checkout", "-q", "main")
 
     assert _judge(repo, manifest, {"WP01": ("src/**",)}, {branch: _git(repo, "rev-parse", branch)}) == []
+
+
+def test_a_declaration_never_reaches_another_missions_status_pair(repo: Path) -> None:
+    """Declaring another Mission's status file lifts nothing: this check leaves it to OTHER_MISSION_STATUS_CHANGED,
+    which reads no owned_files (``tests/consolidation/test_other_mission_status_guard.py``)."""
+    manifest = _manifest()
+    status = f"kitty-specs/{OTHER}/status.json"
+    _on(repo, MISSION_BRANCH, MISSION_BRANCH, {status: '{"x": 1}\n'})
+    assert _judge(repo, manifest, {"WP01": (status,)}, {}) == []
+
+
+def test_route_b_goes_through_a_new_approval(repo: Path) -> None:
+    """The printed alternative never reads as 'widen owned_files instead of a review' (operator check, 2026-12-10)."""
+    manifest = _manifest(_lane("lane-a", "WP01"))
+    branch = lane_created_branch(manifest, "lane-a")
+    tip = _on(repo, branch, MISSION_BRANCH, {OTHER_SPEC: "# rewritten\n"})
+    carriers = landing_carriers(
+        manifest,
+        ["WP01"],
+        {"WP01": ("src/**",)},
+        target_tip=_git(repo, "rev-parse", "main"),
+        mission_tip=_git(repo, "rev-parse", MISSION_BRANCH),
+        lane_tips={branch: tip},
+    )
+    text = refusal_text(unauthorized_changes(repo, OWN, f"kitty-specs/{OWN}", carriers), OWN)
+    route_b = next(line for line in text.splitlines() if line.startswith("(b)"))
+    assert "send WP01 back" in route_b and "approved again by an independent reviewer" in route_b
+    assert "without a new approval is not a review" in route_b
