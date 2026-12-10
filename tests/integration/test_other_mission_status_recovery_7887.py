@@ -87,9 +87,7 @@ def _setup(tmp_path: Path) -> _Mission:
     (fd / "spec.md").write_text("# Spec\n\n## Requirements\n\n- **FR-001**: things work.\n", encoding="utf-8")
     (fd / "plan.md").write_text("# Plan\n\nModules.\n", encoding="utf-8")
     (fd / "tasks").mkdir(exist_ok=True)
-    (fd / "tasks.md").write_text(
-        "# Tasks\n\n## Work Package WP01: WP01\n\n**Dependencies**: None\n\nRequirement refs: FR-001\n\n- [ ] T1 do\n\n", encoding="utf-8"
-    )
+    (fd / "tasks.md").write_text("# Tasks\n\n## Work Package WP01: WP01\n\n**Dependencies**: None\n\nRequirement refs: FR-001\n\n- [ ] T1 do\n\n", encoding="utf-8")
     (fd / "tasks" / "WP01-m1.md").write_text(_wp_file("WP01", "T1", "src/m1/**", []), encoding="utf-8")
     _git(repo, "add", "-A")
     _git(repo, "commit", "-qm", "planning")
@@ -214,11 +212,7 @@ def test_mission_branch_change_recovers_as_printed(tmp_path: Path, stray_path: s
     # A commit on the Mission branch outside every lane, in the checkout that holds it.
     worktrees = _git(mission.repo, "worktree", "list", "--porcelain")
     mission_branch = json.loads((mission.feature_dir / "lanes.json").read_text(encoding="utf-8"))["mission_branch"]
-    holder = next(
-        Path(block.split("\n")[0].removeprefix("worktree "))
-        for block in worktrees.split("\n\n")
-        if f"branch refs/heads/{mission_branch}" in block
-    )
+    holder = next(Path(block.split("\n")[0].removeprefix("worktree ")) for block in worktrees.split("\n\n") if f"branch refs/heads/{mission_branch}" in block)
     (holder / stray_path).parent.mkdir(parents=True, exist_ok=True)
     (holder / stray_path).write_text('{"rewritten": true}\n', encoding="utf-8")
     _git(holder, "add", "--", stray_path)

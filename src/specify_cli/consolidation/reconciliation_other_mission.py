@@ -66,10 +66,7 @@ def _claim_carriers(path: str, claim: ApprovedWpCommitSet) -> tuple[tuple[str, t
 def _changes(repo_root: Path, paths: Sequence[str], claim: ApprovedWpCommitSet, target: str | None) -> list[OtherMissionStatusChange]:
     """One :class:`OtherMissionStatusChange` per path, judged against the claim's window base (the target's pre-run tip)."""
     base = str(claim.excluded_window_base)
-    return [
-        OtherMissionStatusChange(path, _path_at(repo_root, base, path), _claim_carriers(path, claim), claim.mission_slug, target)
-        for path in paths
-    ]
+    return [OtherMissionStatusChange(path, _path_at(repo_root, base, path), _claim_carriers(path, claim), claim.mission_slug, target) for path in paths]
 
 
 def _is_status_file(path: str) -> bool:

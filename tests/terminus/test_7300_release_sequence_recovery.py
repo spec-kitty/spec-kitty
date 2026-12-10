@@ -44,7 +44,7 @@ def _steps(text: str) -> dict[int, list[str]]:
     body = text[start:]
     parts = re.split(r"\((\d)\) ", body)
     steps: dict[int, list[str]] = {}
-    for number, chunk in zip(parts[1::2], parts[2::2]):
+    for number, chunk in zip(parts[1::2], parts[2::2], strict=True):
         steps[int(number)] = re.findall(r"`([^`]+)`", chunk)
     return steps
 
@@ -100,11 +100,11 @@ def test_printed_release_sequence_recovers_a_late_coordination_commit(tmp_path: 
 
     steps = _steps(text)
     assert sorted(steps) == [1, 2, 3, 4], steps
-    assert steps[2] == ["git worktree list", f"git revert --no-edit {injected[:12]}"], steps[2]
+    assert steps[2][:3] == ["git worktree list", f"git worktree add <dir> {mission.coord_branch}", f"git revert --no-edit {injected[:12]}"], steps[2]
     if keep:
         for command in steps[1]:
             _exec(mission, command, _holder(mission.repo, mission.target_branch))
-    _exec(mission, steps[2][1], _holder(mission.repo, mission.coord_branch))
+    _exec(mission, steps[2][2], _holder(mission.repo, mission.coord_branch))
     (abort,) = steps[3]
     _exec(mission, abort, mission.repo)
     (rerun,) = steps[4]
@@ -126,5 +126,72 @@ def test_resume_alone_still_refuses(tmp_path: Path) -> None:
     assert refused.returncode != 0, _flat(refused)[-3000:]
     for command in _steps(_flat(refused))[1]:
         _exec(mission, command, _holder(mission.repo, mission.target_branch))
-    resumed = subprocess.run([*_CLI, "consolidate", "--resume", "--mission", mission.slug], cwd=mission.repo, env=cli_env(mission.home), capture_output=True, text=True, timeout=300)
+    resumed = subprocess.run(
+        [*_CLI, "consolidate", "--resume", "--mission", mission.slug], cwd=mission.repo, env=cli_env(mission.home), capture_output=True, text=True, timeout=300
+    )
     assert "UNEXPLAINED_BRANCH_MOVE" in _flat(resumed), _flat(resumed)[-3000:]
+
+
+def _git(repo: Path, *args: str) -> str:
+    return subprocess.run(["git", *args], cwd=repo, check=True, capture_output=True, text=True).stdout.strip()
+
+
+def test_8028_foreign_commits_after_the_refusal_survive_abort_and_land(tmp_path: Path) -> None:
+    """#8028 on the containment refusal: a foreign commit on the coordination branch and an unrelated one on the target.
+
+    Order: containment refusal, then a foreign commit F on the coordination branch, then an unrelated
+    commit U on the target, then a plain ``--abort``. The abort must restore over neither: it names F
+    and prints a release step per branch. Executing those steps as printed clears the record with F
+    still on a named ref; the containment sequence (with its "commits made after this refusal" step)
+    then lands the Mission with the late change, F and U all on the target.
+    """
+    mission = build_coord_mission(tmp_path, wps=("WP01",), mid8="01M8028B")
+    rel = f"kitty-specs/{mission.slug}/notes/concurrent-7300.md"
+    refused = _run(mission, rel=rel, payload="concurrent note 7300\n", mode="worktree")
+    text = _flat(refused)
+    assert refused.returncode != 0 and "COORD_LATE_PROJECTION_REFUSED" in text, text[-3000:]
+    late = (mission.repo / _INJECTED_SHA_FILE).read_text(encoding="utf-8").strip()
+
+    coord_checkout = _holder(mission.repo, mission.coord_branch)
+    (coord_checkout / "docs").mkdir(exist_ok=True)
+    (coord_checkout / "docs" / "foreign.md").write_text("foreign 8028\n", encoding="utf-8")
+    _git(coord_checkout, "add", "docs/foreign.md")
+    _git(coord_checkout, "-c", "user.name=Foreign", "-c", "user.email=foreign@example.com", "commit", "-qm", "foreign commit")
+    foreign = _git(coord_checkout, "rev-parse", "HEAD")
+    target_checkout = _holder(mission.repo, mission.target_branch)
+    (target_checkout / "unrelated.txt").write_text("teammate 8028\n", encoding="utf-8")
+    _git(target_checkout, "add", "unrelated.txt")
+    _git(target_checkout, "-c", "user.name=Teammate", "-c", "user.email=t@example.com", "commit", "-qm", "unrelated commit")
+    unrelated = _git(target_checkout, "rev-parse", "HEAD")
+
+    env = cli_env(mission.home)
+    aborted = subprocess.run([*_CLI, "consolidate", "--abort", "--mission", mission.slug], cwd=mission.repo, env=env, capture_output=True, text=True, timeout=300)
+    abort_text = _flat(aborted)
+    assert aborted.returncode != 0, abort_text
+    assert f"observed {foreign[:7]}" in abort_text and f"observed {unrelated[:7]}" in abort_text, abort_text
+    releases = re.findall(r"`(spec-kitty consolidate --abort --release-branch [^`]+)`", abort_text)
+    assert len(releases) == 2, abort_text
+    for command in releases:
+        _exec(mission, command, mission.repo)
+    for sha, branch in ((foreign, mission.coord_branch), (unrelated, mission.target_branch)):
+        assert sha in _git(mission.repo, "rev-list", f"refs/heads/{branch}"), f"{sha[:12]} must stay on {branch}"
+
+    steps = _steps(text)
+    for command in steps[1]:
+        _exec(mission, command, _holder(mission.repo, mission.target_branch))
+    log_cmd = next(command for command in steps[2] if command.startswith("git log --oneline"))
+    after = _exec(mission, log_cmd, mission.repo).stdout
+    assert foreign[:7] in after, after
+    # Land F the way step 2 says, then revert it and the late commit on the coordination branch.
+    _exec(mission, f"git show {foreign} | git apply --3way", _holder(mission.repo, mission.target_branch))
+    _exec(mission, 'git commit -qm "Land the foreign commit by hand"', _holder(mission.repo, mission.target_branch))
+    coord_dir = tmp_path / "coord-checkout"
+    holders = _git(mission.repo, "worktree", "list", "--porcelain")
+    if f"branch refs/heads/{mission.coord_branch}" not in holders:
+        _exec(mission, f"git worktree add {coord_dir} {mission.coord_branch}", mission.repo)
+    _exec(mission, f"git revert --no-edit {foreign[:12]} {late[:12]}", _holder(mission.repo, mission.coord_branch))
+    landed = _exec(mission, steps[4][0], mission.repo)
+
+    assert _BANNER in _flat(landed), _flat(landed)[-4000:]
+    for path, marker in ((rel, "concurrent note 7300"), ("docs/foreign.md", "foreign 8028"), ("unrelated.txt", "teammate 8028")):
+        assert _on_target(mission, path, marker), f"{path} must be on the target"
