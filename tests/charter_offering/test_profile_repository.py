@@ -713,20 +713,6 @@ class TestAgentProfileRepositoryHierarchy:
         repo = AgentProfileRepository(built_in_dir=shipped_profiles_dir, project_dir=None)
         assert repo.get_ancestors("generic-implementer") == []
 
-    def test_get_hierarchy_tree(self, shipped_profiles_dir: Path):
-        """Get hierarchy tree returns nested structure."""
-        repo = AgentProfileRepository(
-            built_in_dir=shipped_profiles_dir, project_dir=None, drg=_shipped_drg()
-        )
-        tree = repo.get_hierarchy_tree()
-
-        # Should have 2 roots: architect-alphonso and generic-implementer
-        assert "architect-alphonso" in tree
-        assert "generic-implementer" in tree
-
-        # generic-implementer should have python-pedro as child
-        assert "python-pedro" in tree["generic-implementer"]["children"]
-
 
 class TestAgentProfileRepositoryMatching:
     """Test context-based profile matching."""

@@ -87,22 +87,6 @@ ALLOWLIST: tuple[ContentDescriptor, ...] = (
     # ceiling dropped again, from 8 to 6. `_commit_analysis_report` was
     # kept clean the same way, by resolving the policy outside its commit
     # `try:`.)
-    #
-    # The `os.readlink` fallback in `get_active_mission` is only reached
-    # after `active_mission_link.exists()` returned True, and `exists()`
-    # reports a symlink loop as absent on every interpreter. A looping
-    # active-mission link therefore takes the software-dev default before
-    # this try runs, so its `RuntimeError` arm never sees a loop.
-    # `get_active_mission` has two `try:` statements; `occurrence=1` (source
-    # order) selects this one.
-    ContentDescriptor(
-        "src/specify_cli/mission.py",
-        "get_active_mission",
-        "try :",
-        1,
-        "Unreachable for a loop: the enclosing `active_mission_link.exists()` check reports a "
-        "looping link as absent on every interpreter, so the software-dev default is chosen first.",
-    ),
     # `detect()`'s two symlink-health probes (`.kittify/memory`, then
     # `.kittify/AGENTS.md`) treat any `(OSError, RuntimeError)` from
     # `.resolve()` as "broken symlink, migration needed". On 3.11/3.12 a loop
@@ -170,7 +154,7 @@ MIN_RESOLUTION_CALL_SITES = 452
 MIN_RESOLVE_REJECTING_LOOPS_CALL_SITES = 13
 
 #: Lower this when an entry is migrated; never raise it without an ownership decision.
-_ALLOWLIST_CEILING = 6
+_ALLOWLIST_CEILING = 4
 
 
 def _parse(path: Path) -> ast.AST:
@@ -283,7 +267,7 @@ def test_every_allowlist_entry_is_a_real_violation() -> None:
 
 
 def test_allowlist_never_grows_past_its_landing_size() -> None:
-    """T018.3 (shrink-only): the allowlist holds at most the 6 hits this fold left behind.
+    """T018.3 (shrink-only): the allowlist holds at most ``_ALLOWLIST_CEILING`` hits.
 
     This is a floor on the allowlist itself, distinct from the zero-offender
     assertion above: the allowlist may only ever SHRINK (a future WP
@@ -332,7 +316,7 @@ def test_resolution_call_site_floor_is_met() -> None:
 _DRIFT_FILES: tuple[str, ...] = tuple(sorted({descriptor.rel_path for descriptor in ALLOWLIST}))
 
 #: Floor on ``_DRIFT_FILES`` so the drift proof cannot pass over a shrunken set.
-_DRIFT_FILES_FLOOR = 2
+_DRIFT_FILES_FLOOR = 1
 
 
 def _exemption_count_for(relpath: str) -> int:

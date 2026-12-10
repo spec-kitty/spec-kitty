@@ -25,7 +25,6 @@ import pytest
 
 from specify_cli.coordination.surface_resolver import CoordinationBranchDeleted
 from specify_cli.core.git_ops import get_current_branch
-from specify_cli.core.version_checker import get_project_version
 from specify_cli.migration import schema_version as schema
 from specify_cli.status import reducer
 from specify_cli.status.store import StoreError
@@ -799,7 +798,15 @@ def test_every_built_project_validates_against_the_contract_and_leaks_nothing(en
 
 
 def _wrap_cli_version(patch: pytest.MonkeyPatch) -> None:
-    patch.setattr(project, "project_version", lambda repo_root, leak: get_project_version(repo_root))
+    def defective(repo_root: Path, leak: ModuleType) -> str | None:
+        # The recorded version served as stored: no sentinel filter, no leak check.
+        kittify = repo_root / ".kittify"
+        if not kittify.exists():
+            return None
+        metadata = ProjectMetadata.load(kittify)
+        return None if metadata is None else metadata.version
+
+    patch.setattr(project, "project_version", defective)
 
 
 def _unguarded_load(patch: pytest.MonkeyPatch) -> None:

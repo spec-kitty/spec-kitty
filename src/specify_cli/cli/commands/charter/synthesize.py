@@ -20,7 +20,6 @@ from charter.bundle import CHARTER_YAML
 from kernel.errors import KittyInternalConsistencyError
 from specify_cli.cli.console import err_console
 
-from specify_cli.diagnostics import mark_invocation_succeeded
 from specify_cli.task_utils import TaskCliError
 
 from specify_cli.cli.commands.charter._app import charter_app, console
@@ -281,7 +280,6 @@ def charter_synthesize(  # noqa: C901
                     console.print(f"[green]Charter synthesis[/green]: {operation} project doctrine and provenance.")
                     for warning in project_result["warnings"]:
                         console.print(f"[yellow]Warning[/yellow]: {warning}")
-                mark_invocation_succeeded()
                 return
 
             # #4785 Finding 2-core: no registered direct-write project
@@ -343,7 +341,6 @@ def charter_synthesize(  # noqa: C901
                                 sort_keys=True,
                             )
                         )
-                        mark_invocation_succeeded()
                         return
                     console.print(
                         "[yellow]Charter synthesis (fresh project, dry-run)[/yellow]: would materialize minimal .kittify/charter-packs/ (no files written)."
@@ -389,7 +386,6 @@ def charter_synthesize(  # noqa: C901
                             sort_keys=True,
                         )
                     )
-                    mark_invocation_succeeded()
                     return
 
                 console.print("[green]Charter synthesis (fresh project)[/green]: minimal .kittify/charter-packs/ materialized.")
@@ -458,7 +454,6 @@ def charter_synthesize(  # noqa: C901
                         sort_keys=True,
                     )
                 )
-                mark_invocation_succeeded()
                 raise typer.Exit(0)
 
             console.print("[bold]Evidence dry-run summary:[/bold]")

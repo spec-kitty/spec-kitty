@@ -38,7 +38,6 @@ Recovery semantics (WP01 / 067):
 #                            review-artifact / hollow-review preflights
 #   push_preflight.py        publish-layer push/target-sync preflight (#1706)
 #   forecast.py              ``--dry-run`` preview + JSON/human payload build
-#   ordering.py              dependency merge ordering
 #   mission_number/          stdlib-only ``is_assigned_mission_number`` leaf (__init__)
 #                            + the mission-number bake cluster (bake.py, #2600)
 #   done_bookkeeping.py      done/approved emission + done asserts + reconcile

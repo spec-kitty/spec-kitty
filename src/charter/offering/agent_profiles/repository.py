@@ -5,7 +5,7 @@ Provides:
 - Two-source YAML loading (built-in package data + project filesystem)
 - Field-level merge semantics for project overrides
 - Query methods (list_all, get, find_by_role)
-- Hierarchy traversal (get_children, get_ancestors, get_hierarchy_tree)
+- Hierarchy traversal (get_children, get_ancestors)
 - Hierarchy validation (cycle detection, orphaned references)
 - Context-based matching with weighted scoring
 - Save/delete for project profiles
@@ -817,34 +817,6 @@ class AgentProfileRepository:
             current_id = parent_id
 
         return ancestors
-
-    def get_hierarchy_tree(self) -> dict[str, Any]:
-        """Get hierarchy as nested dict suitable for Rich Tree rendering.
-
-        Returns:
-            Nested dict: {root_id: {"children": {child_id: {...}}}}
-        """
-        self._build_hierarchy_index()
-
-        # Find roots (profiles with no lineage parent in the DRG)
-        roots = [
-            profile_id
-            for profile_id in self._profiles
-            if not self._lineage_parent(profile_id)
-        ]
-
-        def build_subtree(profile_id: str) -> dict[str, Any]:
-            """Recursively build subtree for a profile."""
-            children_dict = {}
-            for child in self.get_children(profile_id):
-                children_dict[child.profile_id] = build_subtree(child.profile_id)
-            return {"children": children_dict}
-
-        tree = {}
-        for root_id in roots:
-            tree[root_id] = build_subtree(root_id)
-
-        return tree
 
     def validate_hierarchy(self) -> list[str]:
         """Validate hierarchy for cycles, orphans, duplicates.

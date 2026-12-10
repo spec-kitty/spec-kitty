@@ -147,9 +147,8 @@ class TestBuiltinNamePinnedToPackageView:
     through the org-aware resolver chain below it. Without this guard, a
     populated ``~/.kittify/missions/<name>/`` (GLOBAL_MISSION, resolver tier
     4) would silently shadow the packaged built-in and split-brain
-    ``get_mission_by_name`` away from ``discover_missions``/
-    ``get_active_mission`` (which both read ``_packaged_missions_dir()``
-    directly), breaking the PR's own NFR-001 "built-ins byte-unchanged"
+    ``get_mission_by_name`` away from ``discover_missions`` (which reads
+    ``_packaged_missions_dir()`` directly), breaking the PR's own NFR-001 "built-ins byte-unchanged"
     claim.
     """
 

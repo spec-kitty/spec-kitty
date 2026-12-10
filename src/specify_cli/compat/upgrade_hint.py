@@ -224,8 +224,7 @@ def current_upgrade_command(fallback: str = "pipx upgrade spec-kitty-cli") -> st
     Convenience wrapper (does I/O via ``detect_runtime``) for callers that only
     need a copy-pasteable upgrade string. Routes through the single planner so
     every remediation surface shares one source of truth (issue #1358 "use one
-    planner"); collapses the previously duplicated detect→plan→render→fallback
-    block in ``core/version_checker.py`` and ``migration/schema_version.py``.
+    planner"); ``migration/schema_version.py`` uses it.
     """
     from specify_cli.compat._detect.runtime import detect_runtime  # deferred
     from specify_cli.compat.remediation import (  # deferred

@@ -206,7 +206,6 @@ ACCOUNTED_SITES: dict[tuple[str, str], tuple[int, str]] = {
     # D4 import-shape guard, so the delegation — and this "authority" row — are
     # restored to match ``main``.)
     ("src/specify_cli/core/paths.py", "load_meta_fail_closed"): (1, "authority"),
-    ("src/specify_cli/core/vcs/detection.py", "_get_locked_vcs_from_feature"): (2, "silent-by-contract"),
     ("src/specify_cli/git/sparse_checkout.py", "_load_managed_lane_policies"): (1, "silent-by-contract"),
     # #6844: the lane-local policy source reads the lane worktree's own
     # `kitty-specs/<mission-dir>/meta.json` with `on_malformed="none"`. A

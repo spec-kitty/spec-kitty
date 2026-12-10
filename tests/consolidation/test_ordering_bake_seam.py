@@ -19,7 +19,7 @@ from unittest.mock import patch
 
 import pytest
 
-from specify_cli.consolidation import meta_write, ordering
+from specify_cli.consolidation import meta_write
 from specify_cli.consolidation.mission_number import bake
 from specify_cli.consolidation.state import ConsolidationState
 
@@ -45,14 +45,12 @@ def test_lazy_imports_stay_lazy() -> None:
     import ast
     import inspect
 
-    # #2600: the cluster (and its lazy imports) moved to ``mission_number.bake``;
-    # ``ordering`` is still held to the same rule.
-    for module in (bake, ordering):
-        tree = ast.parse(inspect.getsource(module))
-        top_level_modules = {node.module for node in tree.body if isinstance(node, ast.ImportFrom) and node.module}
-        # These must NOT be hoisted to module top (would risk import cycles).
-        assert "specify_cli.missions._read_path_resolver" not in top_level_modules
-        assert not any(m.startswith("specify_cli.lanes") for m in top_level_modules)
+    # #2600: the cluster (and its lazy imports) moved to ``mission_number.bake``.
+    tree = ast.parse(inspect.getsource(bake))
+    top_level_modules = {node.module for node in tree.body if isinstance(node, ast.ImportFrom) and node.module}
+    # These must NOT be hoisted to module top (would risk import cycles).
+    assert "specify_cli.missions._read_path_resolver" not in top_level_modules
+    assert not any(m.startswith("specify_cli.lanes") for m in top_level_modules)
     lazy = {node.module for node in ast.walk(ast.parse(inspect.getsource(bake))) if isinstance(node, ast.ImportFrom) and node.module}
     assert "specify_cli.missions._read_path_resolver" in lazy, "non-vacuity: the guarded lazy import lives in mission_number.bake"
 
@@ -256,61 +254,6 @@ def test_planning_only_assignment_missing_meta_is_not_fabricated(tmp_path: Path)
     ):
         bake._assign_planning_only_mission_number_if_needed(tmp_path, feature_dir)
     assert not (feature_dir / "meta.json").exists()
-
-
-# --- has_dependency_info ----------------------------------------------------
-
-
-def test_has_dependency_info() -> None:
-    assert ordering.has_dependency_info({"WP01": ["WP02"], "WP02": []}) is True
-    assert ordering.has_dependency_info({"WP01": [], "WP02": []}) is False
-    assert ordering.has_dependency_info({}) is False
-
-
-# --- get_merge_order --------------------------------------------------------
-
-
-def _ws(wp_id: str) -> tuple[Path, str, str]:
-    return (Path(f"/wt/{wp_id}"), wp_id, f"kitty/{wp_id}")
-
-
-def test_get_merge_order_empty_returns_empty(tmp_path: Path) -> None:
-    assert ordering.get_merge_order([], tmp_path) == []
-
-
-def test_get_merge_order_no_deps_falls_back_to_numeric(tmp_path: Path) -> None:
-    workspaces = [_ws("WP02"), _ws("WP01")]
-    with patch.object(ordering, "build_dependency_graph", return_value={"WP01": [], "WP02": []}):
-        result = ordering.get_merge_order(workspaces, tmp_path)
-    assert [wp for _, wp, _ in result] == ["WP01", "WP02"]
-
-
-def test_get_merge_order_topo_sorts_dependencies_first(tmp_path: Path) -> None:
-    workspaces = [_ws("WP02"), _ws("WP01")]
-    # WP02 depends on WP01 -> WP01 must come first.
-    with patch.object(ordering, "build_dependency_graph", return_value={"WP01": [], "WP02": ["WP01"]}):
-        result = ordering.get_merge_order(workspaces, tmp_path)
-    assert [wp for _, wp, _ in result] == ["WP01", "WP02"]
-
-
-def test_get_merge_order_raises_on_cycle(tmp_path: Path) -> None:
-    workspaces = [_ws("WP01"), _ws("WP02")]
-    with (
-        patch.object(ordering, "build_dependency_graph", return_value={"WP01": ["WP02"], "WP02": ["WP01"]}),
-        pytest.raises(ordering.MergeOrderError, match="Circular dependency"),
-    ):
-        ordering.get_merge_order(workspaces, tmp_path)
-
-
-def test_get_merge_order_wraps_topological_value_error(tmp_path: Path) -> None:
-    workspaces = [_ws("WP01")]
-    with (
-        patch.object(ordering, "build_dependency_graph", return_value={"WP01": ["WP02"]}),
-        patch.object(ordering, "detect_cycles", return_value=[]),
-        patch.object(ordering, "topological_sort", side_effect=ValueError("bad graph")),
-        pytest.raises(ordering.MergeOrderError, match="bad graph"),
-    ):
-        ordering.get_merge_order(workspaces, tmp_path)
 
 
 # --- _compute_next_mission_number_or_none -----------------------------------

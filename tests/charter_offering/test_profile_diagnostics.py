@@ -215,12 +215,6 @@ class TestLineageViaDRG:
         assert kids == ["child", "sibling"]
         assert repo.get_children("grandchild") == []
 
-    def test_hierarchy_tree_roots(self, repo: AgentProfileRepository) -> None:
-        tree = repo.get_hierarchy_tree()
-        assert "base" in tree
-        assert "child" in tree["base"]["children"]
-        assert "grandchild" in tree["base"]["children"]["child"]["children"]
-
     def test_resolve_profile_inherits_via_drg(self, repo: AgentProfileRepository) -> None:
         # grandchild overrides its own focus, but the chain resolves cleanly.
         resolved = repo.resolve_profile("grandchild")

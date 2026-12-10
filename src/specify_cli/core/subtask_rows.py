@@ -189,50 +189,6 @@ def iter_wp_section_subtask_rows(tasks_md_text: str, wp_id: str) -> Iterator[tup
             yield match.group(1), checked
 
 
-def count_wp_section_subtask_rows(tasks_md_text: str, wp_id: str) -> tuple[int, int]:
-    """Return ``(done, total)`` canonical rows in *wp_id*'s tasks.md section."""
-    done = 0
-    total = 0
-    for _task_id, checked in iter_wp_section_subtask_rows(tasks_md_text, wp_id):
-        total += 1
-        if checked:
-            done += 1
-    return done, total
-
-
-def uncheck_wp_section_subtask_rows(tasks_md_text: str, wp_id: str) -> str:
-    """Return *tasks_md_text* with all checked T### rows in *wp_id*'s section unchecked.
-
-    Applies the same section and fence semantics as the lane-transition guard
-    and the dashboard counter, via ``_walk_wp_section`` — including the
-    break-on-section-exit rule: a re-appearing ``## wp_id`` heading later in
-    the document is NOT re-entered, so only the *first* section's checked
-    rows are ever flipped (NFR-005 correction — the writer previously
-    re-entered such a heading; the guard/dashboard never did).
-
-    Returns the original text unchanged when the section has no checked rows
-    (no allocation, no write). Used by ``move-task --to planned`` to reset
-    subtask state on WP rollback (#2513): a rolled-back WP must be
-    re-implemented, so leaving its subtasks checked would be a lie.
-    """
-    lines = tasks_md_text.split("\n")
-    flip_indices = {index for index, _line, checked in _walk_wp_section(lines, wp_id) if checked}
-    if not flip_indices:
-        return tasks_md_text
-
-    changed = False
-    result: list[str] = []
-    for index, line in enumerate(lines):
-        if index not in flip_indices:
-            result.append(line)
-            continue
-        new_line = re.sub(r"\[[xX]\]", "[ ]", line, count=1)
-        if new_line != line:
-            changed = True
-        result.append(new_line)
-    return "\n".join(result) if changed else tasks_md_text
-
-
 # ---------------------------------------------------------------------------
 # Snapshot-backed guard resolver (#2816 IC-10 / FR-016 / SC-010)
 # ---------------------------------------------------------------------------

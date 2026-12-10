@@ -15,7 +15,7 @@ from unittest.mock import patch
 
 import pytest
 
-from specify_cli.cli.commands.agent.workflow import _render_charter_context
+from specify_cli.cli.commands.agent.workflow_executor import render_charter_context_text
 from charter.activation.context import build_charter_context
 from runtime.next.prompt_builder import _build_wp_prompt, _governance_context
 
@@ -109,22 +109,23 @@ class TestCharterContextResultTextField:
 
 
 # ---------------------------------------------------------------------------
-# workflow._render_charter_context
+# workflow_executor.render_charter_context_text
 # ---------------------------------------------------------------------------
 
 
 class TestWorkflowRenderCharterContext:
-    """_render_charter_context handles all artifact states gracefully."""
+    """render_charter_context_text handles all artifact states gracefully."""
 
     def test_returns_context_text_when_charter_present(self, tmp_path: Path) -> None:
         _make_charter_bundle(tmp_path)
-        text = _render_charter_context(tmp_path, "implement")
+        text = render_charter_context_text(tmp_path, "implement")
         assert text.strip(), "Must return non-empty text when charter is present"
+        assert not text.startswith("Governance: unavailable"), text
 
     def test_returns_text_even_when_charter_missing(self, tmp_path: Path) -> None:
         """Missing charter returns the 'missing' mode text rather than crashing."""
         (tmp_path / ".kittify" / "charter").mkdir(parents=True)
-        text = _render_charter_context(tmp_path, "implement")
+        text = render_charter_context_text(tmp_path, "implement")
         assert isinstance(text, str)
         assert text.strip(), "Must return non-empty text even when charter is missing"
 
@@ -134,7 +135,7 @@ class TestWorkflowRenderCharterContext:
             "specify_cli.cli.commands.agent.workflow.build_charter_context",
             side_effect=RuntimeError("service unavailable"),
         ):
-            text = _render_charter_context(tmp_path, "review")
+            text = render_charter_context_text(tmp_path, "review")
         assert "unavailable" in text.lower() or "governance" in text.lower()
 
     def test_does_not_require_library_directory(self, tmp_path: Path) -> None:
@@ -143,7 +144,7 @@ class TestWorkflowRenderCharterContext:
         # Explicitly confirm library/ does not exist
         assert not (tmp_path / ".kittify" / "charter" / "library").exists()
         # Should still return valid text
-        text = _render_charter_context(tmp_path, "implement")
+        text = render_charter_context_text(tmp_path, "implement")
         assert text.strip()
 
     def test_partial_bundle_no_references_yaml(self, tmp_path: Path) -> None:
@@ -155,7 +156,7 @@ class TestWorkflowRenderCharterContext:
             encoding="utf-8",
         )
         # No references.yaml — partial bundle
-        text = _render_charter_context(tmp_path, "specify")
+        text = render_charter_context_text(tmp_path, "specify")
         assert text.strip()
 
 

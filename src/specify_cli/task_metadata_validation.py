@@ -6,13 +6,11 @@ and their frontmatter metadata.
 
 from __future__ import annotations
 
-import re
 from kernel.clock import now_utc_stamp
 from pathlib import Path
 
 import yaml
 
-from specify_cli.status_lanes import CANONICAL_LANES
 from specify_cli.template import parse_frontmatter
 from specify_cli.task_utils import build_document
 
@@ -20,7 +18,6 @@ __all__ = [
     "TaskMetadataError",
     "detect_lane_mismatch",
     "repair_lane_mismatch",
-    "validate_task_metadata",
     "scan_all_tasks_for_mismatches",
 ]
 
@@ -218,71 +215,6 @@ def _rewrite_lane_metadata(
         return True, None
     except Exception as exc:
         return False, f"Failed to write file: {exc}"
-
-
-def validate_task_metadata(task_file: Path) -> list[str]:  # MIGRATION-ONLY: raw dict access is intentional — diagnostic validator
-    """Validate task metadata and return list of issues.
-
-    Args:
-        task_file: Path to the work package prompt file
-
-    Returns:
-        List of validation issues (empty if valid)
-
-    Issues checked:
-    - Lane mismatch between directory and frontmatter
-    - Missing required frontmatter fields
-    - Invalid lane values
-    - Malformed activity log
-
-    Examples:
-        >>> issues = validate_task_metadata(Path("tasks/doing/WP01.md"))
-        >>> if issues:
-        ...     for issue in issues:
-        ...         print(f"⚠️ {issue}")
-    """
-    issues = []
-
-    if not task_file.exists():
-        issues.append(f"File not found: {task_file}")
-        return issues
-
-    # Check lane mismatch
-    has_mismatch, expected_lane, actual_lane = detect_lane_mismatch(task_file)
-    if has_mismatch:
-        issues.append(f"Lane mismatch: file in '{expected_lane}/' but metadata says '{actual_lane}'")
-
-    # Parse frontmatter
-    try:
-        content = task_file.read_text(encoding="utf-8-sig")
-        frontmatter, _, _ = parse_frontmatter(content)
-    except Exception as exc:
-        issues.append(f"Failed to parse frontmatter: {exc}")
-        return issues
-
-    # Check required fields
-    required_fields = ["work_package_id", "lane"]
-    for field in required_fields:
-        if field not in frontmatter or not frontmatter[field]:
-            issues.append(f"Missing required field: {field}")
-
-    # Validate lane value against the 9 active/display lanes (CANONICAL_LANES).
-    # "genesis" is intentionally excluded — it is a non-display/non-authorable
-    # lane that no WP file should carry in its frontmatter.
-    # "doing" is retained as a recognised alias for "in_progress" so that
-    # legacy WP files written before the Lane enum migration don't report
-    # false positives during the transition period.
-    lane = frontmatter.get("lane", "")
-    valid_lanes = frozenset(CANONICAL_LANES) | {"doing"}
-    if lane and lane not in valid_lanes:
-        issues.append(f"Invalid lane value: '{lane}' (must be one of {sorted(valid_lanes)})")
-
-    # Check work_package_id format
-    wp_id = frontmatter.get("work_package_id", "")
-    if wp_id and not re.match(r"^WP\d+$", wp_id):
-        issues.append(f"Invalid work_package_id format: '{wp_id}' (should be WP##)")
-
-    return issues
 
 
 def scan_all_tasks_for_mismatches(

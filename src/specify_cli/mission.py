@@ -10,7 +10,6 @@ from specify_cli.core.constants import (
     MISSION_TYPE_RESEARCH,
     MISSION_TYPE_SOFTWARE_DEV,
 )
-import os
 import re
 import warnings
 from pathlib import Path
@@ -425,66 +424,6 @@ class Mission:
         return f"Mission(name='{self.name}', domain='{self.domain}', version='{self.version}')"
 
 
-def get_active_mission(project_root: Path | None = None) -> Mission:
-    """Get the currently active mission for a project.
-
-    Args:
-        project_root: Path to project root (defaults to current directory)
-
-    Returns:
-        Mission object for the active mission
-
-    Raises:
-        MissionNotFoundError: If no active mission is configured
-    """
-    if project_root is None:
-        project_root = Path.cwd()
-
-    kittify_dir = project_root / ".kittify"
-
-    if not kittify_dir.exists():
-        raise MissionNotFoundError(f"No .kittify directory found in {project_root}\nIs this a Spec Kitty project? Run 'spec-kitty init' to create one.")
-
-    # Check for active-mission symlink
-    active_mission_link = kittify_dir / "active-mission"
-
-    if active_mission_link.exists():
-        mission_path: Path | None = None
-        if active_mission_link.is_symlink():
-            # Resolve symlink to actual mission directory (supports relative targets)
-            mission_path = active_mission_link.resolve()
-        elif active_mission_link.is_file():
-            try:
-                mission_name = active_mission_link.read_text(encoding="utf-8-sig").strip()
-            except OSError:
-                mission_name = ""
-            if mission_name:
-                mission_path = kittify_dir / "missions" / mission_name
-        if mission_path is None:
-            # Fallback to interpreting the target path directly
-            try:
-                target = Path(os.readlink(active_mission_link))
-                mission_path = (active_mission_link.parent / target).resolve()
-            except (OSError, RuntimeError):
-                mission_path = None
-
-        if mission_path is None:
-            mission_path = kittify_dir / "missions" / "software-dev"
-    else:
-        # Default to software-dev if no active mission set
-        mission_path = kittify_dir / "missions" / "software-dev"
-
-    if not mission_path.exists():
-        packaged_path = _mission_path_by_name(mission_path.name, kittify_dir)
-        if packaged_path is not None:
-            mission_path = packaged_path
-
-    if not mission_path.exists():
-        raise MissionNotFoundError(f"Active mission directory not found: {mission_path}\nAvailable missions: {list_available_missions(kittify_dir)}")
-
-    return Mission(mission_path)
-
-
 def list_available_missions(kittify_dir: Path | None = None) -> list[str]:
     """List all available missions in a project.
 
@@ -653,7 +592,7 @@ def get_mission_by_name(mission_name: str, kittify_dir: Path | None = None) -> M
         # LEGACY project mission (tier 2, .kittify/missions/<name>/) is. Left
         # unguarded, a populated global runtime would silently shadow the
         # packaged built-in and split-brain against discover_missions /
-        # list_available_missions / get_active_mission, which never consult
+        # list_available_missions, which never consult
         # ~/.kittify and read _packaged_missions_dir() directly (NFR-001).
         # Pin a GLOBAL_MISSION hit for a built-in name back to the historical
         # project -> package view instead. OVERRIDE/LEGACY/ORG tiers are left
@@ -671,8 +610,7 @@ def get_mission_by_name(mission_name: str, kittify_dir: Path | None = None) -> M
             # ``specify_cli/missions/`` source rather than the resolver's
             # ``packs/built-in/missions/`` package tier. This holds built-in
             # behaviour byte-unchanged (NFR-001) and avoids a split-brain with
-            # ``discover_missions``/``list_available_missions``/
-            # ``get_active_mission``, which read ``_packaged_missions_dir()``.
+            # ``discover_missions``/``list_available_missions``, which read ``_packaged_missions_dir()``.
             # Unifying the two package roots (and deleting the ``specify_cli``
             # copy) is the #2652 convergence, not this targeted slice.
             legacy_pkg = _mission_dir_if_valid(_packaged_missions_dir() / mission_name)

@@ -101,7 +101,6 @@ def test_create_prints_notice_for_experimental_type(tmp_path: Path, capsys: pyte
 @pytest.mark.parametrize("chosen", [MISSION_TYPE_RESEARCH, MISSION_TYPE_DOCUMENTATION])
 def test_create_json_carries_notice_in_payload_only(monkeypatch: pytest.MonkeyPatch, tmp_path: Path, capsys: pytest.CaptureFixture[str], chosen: str) -> None:
     emitted: dict[str, Any] = {}
-    monkeypatch.setattr(mission_create, "mark_invocation_succeeded", lambda: None)
     monkeypatch.setattr(mission_create, "_emit_json", lambda payload: emitted.update(payload))
     mission_create._emit_create_result_phase(_mk_create_result(tmp_path, chosen), resolved_mission_type=chosen, json_output=True)
     captured = capsys.readouterr()

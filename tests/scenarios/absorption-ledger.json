@@ -542,10 +542,10 @@
     {
       "retired": "tests/e2e/test_mission_create_clean_output.py",
       "replaced_by": [
-        "tests/specify_cli/cli/commands/agent/test_mission_create_clean_output.py"
+        "tests/specify_cli/cli/commands/agent/test_mission_create_phases.py::test_emit_create_result_json_emits_success_payload"
       ],
       "issue": 6101,
-      "note": "Moved, not absorbed: three in-process diagnostics checks and a source scan, now in the unit tier. Its fourth test (test_no_red_ansi_after_success_marker) could not fail: it wrote red output only when a flag it had just set was false, so it was deleted rather than moved."
+      "note": "First moved to the unit tier as tests/specify_cli/cli/commands/agent/test_mission_create_clean_output.py. That file checked only the specify_cli.diagnostics dedup helpers (the success flag, report_once) and a source scan for the flag's call site; the helpers had no reader and were deleted, and the file with them. What remains of the create --json success path is the emitted payload, which the replacing test checks. Its fourth test (test_no_red_ansi_after_success_marker) could not fail: it wrote red output only when a flag it had just set was false, so it was deleted rather than moved."
     },
     {
       "retired": "tests/e2e/test_cli_smoke.py::TestFullCLIWorkflow::test_setup_plan",

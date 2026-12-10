@@ -138,20 +138,6 @@ def _raise_base_ref_unresolved(base_ref: str) -> NoReturn:
     raise typer.Exit(1)
 
 
-def _validate_base_ref(repo_root: Path, base_ref: str) -> str:
-    """Validate ``--base`` and return the effective (origin-preferred) base SHA.
-
-    #4969: consults ``origin/<base_ref>`` and prefers it over a local cut that is
-    absent or behind it, so a teammate's pushed approved lane is not shadowed (see
-    :func:`implement_support.resolve_base_ref`). Raises typer.Exit(1) with a clear error message
-    when the ref resolves neither locally nor on ``origin``.
-    """
-    resolved: tuple[str, str] | None = implement_support.resolve_base_ref(repo_root, base_ref)
-    if resolved is None:
-        _raise_base_ref_unresolved(base_ref)
-    return resolved[1]
-
-
 def _ensure_vcs_in_meta(feature_dir: Path, repo_root: Path | None = None) -> tuple[VCSBackend, bool]:
     """Ensure VCS is selected and locked in meta.json (printing adapter over the seam's decision).
 

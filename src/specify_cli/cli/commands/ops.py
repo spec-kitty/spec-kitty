@@ -15,7 +15,7 @@ from rich.table import Table
 
 from specify_cli.core.vcs import (
     OperationInfo,
-    get_vcs,
+    is_git_available,
 )
 
 app = typer.Typer(
@@ -89,11 +89,8 @@ def log(
     """
     workspace_path = Path.cwd()
 
-    # Get VCS implementation
-    try:
-        get_vcs(workspace_path)
-    except Exception as e:
-        console.print(f"[red]Error:[/red] Failed to detect VCS: {e}")
+    if not is_git_available():
+        console.print("[red]Error:[/red] Failed to detect VCS: git is not available. Please install git: https://git-scm.com/downloads")
         raise typer.Exit(1)
 
     console.print("\n[cyan]Backend:[/cyan] git")

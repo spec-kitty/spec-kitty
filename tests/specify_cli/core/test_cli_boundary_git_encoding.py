@@ -1,4 +1,4 @@
-"""UTF-8 git metadata retains non-ASCII worktree paths and exclusion patterns."""
+"""UTF-8 git metadata retains non-ASCII exclusion patterns."""
 
 from __future__ import annotations
 
@@ -7,18 +7,8 @@ from pathlib import Path
 import pytest
 
 from specify_cli.core.git_ops import exclude_from_git_index
-from specify_cli.core.vcs.git import GitVCS
 
 pytestmark = [pytest.mark.unit, pytest.mark.fast]
-
-
-def test_non_ascii_worktree_pointer_and_exclusions(tmp_path: Path) -> None:
-    worktree = tmp_path / "worktree"
-    worktree.mkdir()
-    git_dir = tmp_path / "données"
-    (git_dir / "info").mkdir(parents=True)
-    (worktree / ".git").write_text(f"gitdir: {git_dir}\n", encoding="utf-8")
-    assert GitVCS()._get_git_dir(worktree) == git_dir
 
 
 def test_non_ascii_repository_exclusions(tmp_path: Path) -> None:

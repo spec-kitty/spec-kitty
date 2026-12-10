@@ -6,7 +6,6 @@ No heuristic detection is triggered at any point.
 Covers:
 - Context resolution from explicit --wp and --feature args
 - Token persistence and round-trip load
-- resolve_or_load: load from token vs. resolve from args
 - No detect_feature() calls anywhere in the callstack
 - Error paths: missing wp, missing feature, missing config
 """
@@ -23,7 +22,6 @@ from tests.lane_test_utils import write_single_lane_manifest
 from specify_cli.context import (
     MissionContext,
     resolve_context,
-    resolve_or_load,
     load_context,
     MissingArgumentError,
     FeatureNotFoundError,
@@ -210,87 +208,6 @@ class TestContextTokenRoundTrip:
         ctx1 = resolve_context("WP01", "047-lifecycle-test", "claude", repo)
         ctx2 = resolve_context("WP01", "047-lifecycle-test", "claude", repo)
         assert ctx1.token != ctx2.token
-
-
-# ---------------------------------------------------------------------------
-# T070: resolve_or_load — token path vs. fresh resolve
-# ---------------------------------------------------------------------------
-
-class TestResolveOrLoad:
-    """resolve_or_load dispatches to load or resolve depending on inputs."""
-
-    def test_load_from_token(self, tmp_path: Path) -> None:
-        repo = _setup_project(tmp_path)
-        ctx = resolve_context("WP01", "047-lifecycle-test", "claude", repo)
-
-        loaded = resolve_or_load(
-            token=ctx.token,
-            wp_code=None,
-            mission_slug=None,
-            agent="claude",
-            repo_root=repo,
-        )
-        assert loaded.token == ctx.token
-
-    def test_resolve_from_args(self, tmp_path: Path) -> None:
-        repo = _setup_project(tmp_path)
-        ctx = resolve_or_load(
-            token=None,
-            wp_code="WP01",
-            mission_slug="047-lifecycle-test",
-            agent="claude",
-            repo_root=repo,
-        )
-        assert isinstance(ctx, MissionContext)
-        assert ctx.wp_code == "WP01"
-
-    def test_raises_when_neither_token_nor_args(self, tmp_path: Path) -> None:
-        _setup_project(tmp_path)
-        with pytest.raises(MissingArgumentError, match="Missing required argument"):
-            resolve_or_load(
-                token=None,
-                wp_code=None,
-                mission_slug=None,
-                agent="claude",
-                repo_root=tmp_path,
-            )
-
-    def test_raises_when_only_wp_code_missing(self, tmp_path: Path) -> None:
-        _setup_project(tmp_path)
-        with pytest.raises(MissingArgumentError, match="--wp"):
-            resolve_or_load(
-                token=None,
-                wp_code=None,
-                mission_slug="047-lifecycle-test",
-                agent="claude",
-                repo_root=tmp_path,
-            )
-
-    def test_raises_when_only_mission_slug_missing(self, tmp_path: Path) -> None:
-        _setup_project(tmp_path)
-        with pytest.raises(MissingArgumentError, match="--mission"):
-            resolve_or_load(
-                token=None,
-                wp_code="WP01",
-                mission_slug=None,
-                agent="claude",
-                repo_root=tmp_path,
-            )
-
-    def test_token_takes_precedence_over_args(self, tmp_path: Path) -> None:
-        """When token is provided, wp_code/mission_slug args are ignored."""
-        repo = _setup_project(tmp_path)
-        ctx = resolve_context("WP01", "047-lifecycle-test", "claude", repo)
-
-        # Pass mismatching wp_code — should load by token, not re-resolve
-        loaded = resolve_or_load(
-            token=ctx.token,
-            wp_code="WP99",  # wrong — should be ignored
-            mission_slug="999-wrong-feature",  # wrong — should be ignored
-            agent="claude",
-            repo_root=repo,
-        )
-        assert loaded.wp_code == "WP01"
 
 
 # ---------------------------------------------------------------------------

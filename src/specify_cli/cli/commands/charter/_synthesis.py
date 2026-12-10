@@ -1077,10 +1077,8 @@ def _emit_dry_run_report(
     path parity with the real-run branch, FR-004); ``planned_deletes`` /
     ``conflicts`` are the NEW reconciliation-delta fields this WP adds to
     the same envelope (T013). Handles both ``--json`` and human console
-    output, including the ``mark_invocation_succeeded()`` side effect, so
-    the caller only needs to call this once and return.
+    output, so the caller only needs to call this once and return.
     """
-    from specify_cli.diagnostics import mark_invocation_succeeded  # noqa: PLC0415
 
     planned_deletes = [_ref_to_dict(ref) for ref in delta.removable]
     conflict_dicts = [_conflict_to_dict(c) for c in delta.conflicts]
@@ -1110,7 +1108,6 @@ def _emit_dry_run_report(
                 sort_keys=True,
             )
         )
-        mark_invocation_succeeded()
         return
 
     console.print("[yellow]Dry-run:[/yellow] synthesis staged and validated (not promoted)")
@@ -1200,7 +1197,6 @@ def _emit_real_run_report(
     fully-mocked ``SynthesisResult``), the reconciliation section of the
     report is simply omitted -- there is nothing genuine to report.
     """
-    from specify_cli.diagnostics import mark_invocation_succeeded  # noqa: PLC0415
     from charter.activation.synthesizer.reconcile import ReconciliationDelta as _ReconciliationDelta  # noqa: PLC0415
 
     reconciliation = getattr(result, "reconciliation", None)
@@ -1232,7 +1228,6 @@ def _emit_real_run_report(
                 payload["conflicts"] = [_conflict_to_dict(c) for c in reconciliation.conflicts]
                 payload["stripped_legacy_edges"] = [_ref_to_dict(ref) for ref in _stripped_legacy_edges(reconciliation)]
         print(json.dumps(payload, indent=2, sort_keys=True))
-        mark_invocation_succeeded()
         return
 
     console.print("[green]Charter synthesis complete[/green]")

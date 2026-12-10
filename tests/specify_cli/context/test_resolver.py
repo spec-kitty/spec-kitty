@@ -14,7 +14,7 @@ from specify_cli.context.errors import (
     WorkPackageNotFoundError,
 )
 from specify_cli.context.models import MissionContext
-from specify_cli.context.resolver import resolve_context, resolve_or_load
+from specify_cli.context.resolver import resolve_context
 from specify_cli.context.store import save_context
 from specify_cli.lanes.models import ExecutionLane, LanesManifest
 from specify_cli.lanes.persistence import write_lanes_json
@@ -269,85 +269,6 @@ class TestResolveContextErrors:
 
         with pytest.raises(WorkPackageNotFoundError, match="tasks/ directory not found"):
             resolve_context("WP01", "057-test-feature", "claude", repo)
-
-
-class TestResolveOrLoad:
-    """resolve_or_load dispatches to load or resolve."""
-
-    def test_load_from_token(self, tmp_path: Path) -> None:
-        """When token is provided, load from store directly."""
-        repo = _setup_project(tmp_path)
-        original = resolve_context("WP01", "057-test-feature", "claude", repo)
-
-        loaded = resolve_or_load(
-            token=original.token,
-            wp_code=None,
-            mission_slug=None,
-            agent="claude",
-            repo_root=repo,
-        )
-        assert loaded == original
-
-    def test_resolve_from_args(self, tmp_path: Path) -> None:
-        """When no token, resolve from wp_code + mission_slug."""
-        repo = _setup_project(tmp_path)
-        ctx = resolve_or_load(
-            token=None,
-            wp_code="WP01",
-            mission_slug="057-test-feature",
-            agent="claude",
-            repo_root=repo,
-        )
-        assert isinstance(ctx, MissionContext)
-        assert ctx.wp_code == "WP01"
-
-    def test_missing_wp_code_raises(self, tmp_path: Path) -> None:
-        repo = _setup_project(tmp_path)
-        with pytest.raises(MissingArgumentError, match="--wp"):
-            resolve_or_load(
-                token=None,
-                wp_code=None,
-                mission_slug="057-test-feature",
-                agent="claude",
-                repo_root=repo,
-            )
-
-    def test_missing_mission_slug_raises(self, tmp_path: Path) -> None:
-        repo = _setup_project(tmp_path)
-        with pytest.raises(MissingArgumentError, match="--mission"):
-            resolve_or_load(
-                token=None,
-                wp_code="WP01",
-                mission_slug=None,
-                agent="claude",
-                repo_root=repo,
-            )
-
-    def test_both_missing_raises(self, tmp_path: Path) -> None:
-        repo = _setup_project(tmp_path)
-        with pytest.raises(MissingArgumentError, match="--wp.*--mission"):
-            resolve_or_load(
-                token=None,
-                wp_code=None,
-                mission_slug=None,
-                agent="claude",
-                repo_root=repo,
-            )
-
-    def test_token_takes_precedence(self, tmp_path: Path) -> None:
-        """If token is provided, wp_code/mission_slug are ignored."""
-        repo = _setup_project(tmp_path)
-        original = resolve_context("WP01", "057-test-feature", "claude", repo)
-
-        # Provide both token and args -- token wins
-        loaded = resolve_or_load(
-            token=original.token,
-            wp_code="WP99",  # This would fail if used
-            mission_slug="999-nonexistent",  # This would fail if used
-            agent="claude",
-            repo_root=repo,
-        )
-        assert loaded == original
 
 
 class TestTypedFrontmatterResolution:

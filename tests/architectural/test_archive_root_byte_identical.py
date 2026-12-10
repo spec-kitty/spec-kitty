@@ -876,30 +876,11 @@ logger = logging.getLogger(__name__)
 
 _CONFLICT_MARKER_PATTERN = re.compile(r"^(<<<<<<<|>>>>>>>) ")
 
-# The one legitimate exemption: `test_conflict_marker_parsing`
-# (tests/git_ops/test_git.py:452-457) commits a literal conflict-marker
-# fixture on purpose, to exercise GitVCS's own marker parsing -- not real
-# corruption.
-#
-# PR-FRESH-003 (accept-with-reason, not narrowed to that fixture's own line
-# range): this is a whole-file exemption, not a line-scoped one, so a
-# hypothetical future real corruption landing elsewhere in this same file
-# would also be invisible to the guard. This mirrors the pre-existing
-# `_APPEND_ONLY_SPINE_EXCEPTIONS` shape a few lines below (also a whole-path
-# carve-out), so it is a consistent, documented precedent rather than an
-# oversight, and the risk is bounded to one contributor-owned test file.
-# Narrowing to the fixture's own line range would require locating it
-# programmatically (e.g. an `ast` walk for the `conflict_content` literal) to
-# avoid a second, drift-prone hardcoded-line-number surface -- disproportionate
-# cost for marginal risk reduction on a file whose only content is
-# git-behavior test fixtures. Left as a known, accepted residual risk.
-#
 # The merge-driver goldens (#3080) are the expected output of a lane-merge
 # driver that deliberately emits conflict markers on a real collision, so
 # their markers are the asserted behaviour, not corruption.
 _CONFLICT_MARKER_SCAN_EXEMPTIONS: frozenset[str] = frozenset(
     {
-        "tests/git_ops/test_git.py",
         "tests/consolidation/merge_driver_goldens/merge-driver-review-cycle/collision-conflict-markers/expected_A",
         "tests/consolidation/merge_driver_goldens/merge-driver-review-cycle/ours-absent-embeds-theirs/expected_A",
     }
@@ -1422,9 +1403,9 @@ def test_conflict_marker_exemption_allowlist_is_shrink_only() -> None:
     Subset-only, per FR-005's own text ("the exemption set can shrink over
     time but never silently grow") and NFR-003's cited Burn-down Policy
     analogy ("growth ... FAILS CI, shrinkage WARNS"): an exact-equality
-    assertion here would false-red a legitimate future shrink -- e.g.
-    removing ``tests/git_ops/test_git.py`` once its fixture no longer needs
-    the exemption. See ``test_conflict_marker_exemption_allowlist_permits_a_shrink``
+    assertion here would false-red a legitimate shrink -- e.g. the removal
+    of ``tests/git_ops/test_git.py`` once its conflict-marker fixture was
+    deleted. See ``test_conflict_marker_exemption_allowlist_permits_a_shrink``
     below for the shrink direction's own positive control (PR-TESTS-003)."""
     baseline = _require_conflict_marker_exemption_baseline()
     _assert_exemption_set_is_shrink_only(_CONFLICT_MARKER_SCAN_EXEMPTIONS, baseline)
@@ -1449,7 +1430,7 @@ def test_conflict_marker_exemption_allowlist_permits_a_shrink() -> None:
     alongside the growth-detection test above. A mutation that tightens
     ``_assert_exemption_set_is_shrink_only`` back to a strict-equality check
     (the exact defect PR-CONTRACT-001 found) makes this test fail."""
-    shrunk = _CONFLICT_MARKER_SCAN_EXEMPTIONS - {"tests/git_ops/test_git.py"}
+    shrunk = _CONFLICT_MARKER_SCAN_EXEMPTIONS - {min(_CONFLICT_MARKER_SCAN_EXEMPTIONS)}
     assert shrunk != _CONFLICT_MARKER_SCAN_EXEMPTIONS, "fixture must be a genuine strict subset, not the baseline itself"
     _assert_exemption_set_is_shrink_only(shrunk, _CONFLICT_MARKER_SCAN_EXEMPTIONS)
     _assert_exemption_set_is_shrink_only(frozenset(), _CONFLICT_MARKER_SCAN_EXEMPTIONS)

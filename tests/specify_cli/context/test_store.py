@@ -10,8 +10,6 @@ import pytest
 from specify_cli.context.errors import ContextCorruptedError, ContextNotFoundError
 from specify_cli.context.models import ContextToken, MissionContext
 from specify_cli.context.store import (
-    delete_context,
-    list_contexts,
     load_context,
     save_context,
 )
@@ -149,68 +147,3 @@ class TestMissionFlagInErrorMessage:
 
         error_msg = str(exc_info.value)
         assert "context resolve" in error_msg
-
-
-class TestListContexts:
-    """list_contexts enumerates persisted tokens."""
-
-    def test_empty_directory(self, tmp_path: Path) -> None:
-        result = list_contexts(tmp_path)
-        assert result == []
-
-    def test_lists_saved_contexts(self, tmp_path: Path) -> None:
-        ctx1 = _make_context(token="ctx-01AAAA")
-        ctx2 = _make_context(token="ctx-01BBBB")
-        save_context(ctx1, tmp_path)
-        save_context(ctx2, tmp_path)
-
-        tokens = list_contexts(tmp_path)
-        assert len(tokens) == 2
-        token_ids = {t.token for t in tokens}
-        assert token_ids == {"ctx-01AAAA", "ctx-01BBBB"}
-
-    def test_returns_context_token_objects(self, tmp_path: Path) -> None:
-        ctx = _make_context(token="ctx-01CHECK")
-        save_context(ctx, tmp_path)
-
-        tokens = list_contexts(tmp_path)
-        assert len(tokens) == 1
-        assert isinstance(tokens[0], ContextToken)
-        assert tokens[0].token == "ctx-01CHECK"
-        assert tokens[0].context_path.exists()
-
-    def test_non_json_files_ignored(self, tmp_path: Path) -> None:
-        contexts_dir = tmp_path / ".kittify" / "runtime" / "contexts"
-        contexts_dir.mkdir(parents=True)
-        (contexts_dir / "README.md").write_text("ignore me", encoding="utf-8")
-
-        ctx = _make_context(token="ctx-01ONLY")
-        save_context(ctx, tmp_path)
-
-        tokens = list_contexts(tmp_path)
-        assert len(tokens) == 1
-        assert tokens[0].token == "ctx-01ONLY"
-
-
-class TestDeleteContext:
-    """delete_context removes the persisted file."""
-
-    def test_delete_existing(self, tmp_path: Path) -> None:
-        ctx = _make_context(token="ctx-01DELETE")
-        ct = save_context(ctx, tmp_path)
-        assert ct.context_path.exists()
-
-        delete_context("ctx-01DELETE", tmp_path)
-        assert not ct.context_path.exists()
-
-    def test_delete_nonexistent_is_noop(self, tmp_path: Path) -> None:
-        # Should not raise
-        delete_context("ctx-GONE", tmp_path)
-
-    def test_save_delete_list_cycle(self, tmp_path: Path) -> None:
-        ctx = _make_context(token="ctx-01CYCLE")
-        save_context(ctx, tmp_path)
-        assert len(list_contexts(tmp_path)) == 1
-
-        delete_context("ctx-01CYCLE", tmp_path)
-        assert len(list_contexts(tmp_path)) == 0

@@ -1,9 +1,6 @@
 """FR-021: Behavior-preservation tests for plan_remediation routing.
 
 Verifies that:
-- format_version_error("project_newer") renders the planner upgrade command.
-- For a PIPX runtime the rendered output is "pipx upgrade spec-kitty-cli".
-- When render() raises ValueError the fallback "pipx upgrade spec-kitty-cli" is used.
 - check_compatibility CLI_OUTDATED message uses the planner upgrade command.
 - For a PIPX runtime check_compatibility still contains "pipx upgrade spec-kitty-cli".
 
@@ -17,7 +14,6 @@ from unittest.mock import patch
 
 import pytest
 
-from specify_cli.core.version_checker import format_version_error
 from specify_cli.migration.schema_version import check_compatibility, CompatibilityStatus
 
 pytestmark = [pytest.mark.fast]
@@ -75,45 +71,6 @@ def _make_render_raising_runtime() -> object:
         platform="posix",
         safe_for_auto_upgrade=False,
     )
-
-
-# ---------------------------------------------------------------------------
-# format_version_error — project_newer branch
-# ---------------------------------------------------------------------------
-
-
-def test_format_version_error_project_newer_pipx_render():
-    """PIPX runtime → planner renders 'pipx upgrade spec-kitty-cli' in message."""
-    with patch(_DETECT_RUNTIME_PATH, return_value=_make_pipx_runtime()):
-        msg = format_version_error("0.9.0", "1.0.0", "project_newer")
-
-    assert _PIPX_CMD in msg, f"Expected '{_PIPX_CMD}' in:\n{msg}"
-
-
-def test_format_version_error_project_newer_unknown_fallback():
-    """UNKNOWN runtime → render() raises ValueError → fallback string used."""
-    with patch(_DETECT_RUNTIME_PATH, return_value=_make_render_raising_runtime()):
-        msg = format_version_error("0.9.0", "1.0.0", "project_newer")
-
-    # The fallback must still appear — message must be non-empty and usable.
-    assert _FALLBACK_CMD in msg, f"Expected fallback '{_FALLBACK_CMD}' in:\n{msg}"
-
-
-def test_format_version_error_project_newer_pipx_output_unchanged():
-    """End-to-end snapshot: PIPX rendered output equals old hardcoded value exactly."""
-    with patch(_DETECT_RUNTIME_PATH, return_value=_make_pipx_runtime()):
-        msg = format_version_error("0.9.0", "1.0.0", "project_newer")
-
-    assert _PIPX_CMD in msg, f"Snapshot mismatch. Expected '{_PIPX_CMD}' in:\n{msg}"
-
-
-def test_format_version_error_other_branches_unaffected():
-    """cli_newer and unknown branches are not affected by FR-021 changes."""
-    cli_newer_msg = format_version_error("1.0.0", "0.9.0", "cli_newer")
-    assert "spec-kitty upgrade" in cli_newer_msg
-
-    unknown_msg = format_version_error("1.0.0", "0.9.0", "unknown")
-    assert "Version mismatch" in unknown_msg
 
 
 # ---------------------------------------------------------------------------

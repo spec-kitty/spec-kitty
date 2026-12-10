@@ -17,12 +17,10 @@ import shutil
 from pathlib import Path
 
 import pytest
-import typer
 
 from kernel.git_anchor import AnchorKind, find_git_anchor
 
 from specify_cli.bootstrap.env_file import _find_repo_root as env_file_repo_root
-from specify_cli.context import middleware as context_middleware
 from specify_cli.coordination import legacy_resolution
 from specify_cli.core.checkout_identity import Intent, resolve_checkout_identity
 from specify_cli.core.ledger_posture import _walk_up_to_kittify_marker
@@ -239,22 +237,6 @@ def test_ledger_posture_still_finds_a_project_below_the_ceiling(ambient_repo: tu
     (work / ".kittify").mkdir()
 
     assert _walk_up_to_kittify_marker(work) == work
-
-
-def test_context_middleware_does_not_adopt_a_project_above_the_ceiling(ambient_repo: tuple[Path, Path], monkeypatch: pytest.MonkeyPatch) -> None:
-    _outer, work = ambient_repo
-    monkeypatch.chdir(work)
-
-    with pytest.raises(typer.BadParameter, match=r"no \.kittify/"):
-        context_middleware._find_repo_root()
-
-
-def test_context_middleware_still_finds_a_project_below_the_ceiling(ambient_repo: tuple[Path, Path], monkeypatch: pytest.MonkeyPatch) -> None:
-    _outer, work = ambient_repo
-    (work / ".kittify").mkdir()
-    monkeypatch.chdir(work)
-
-    assert context_middleware._find_repo_root() == work
 
 
 def test_org_layer_does_not_adopt_a_project_above_the_ceiling(ambient_repo: tuple[Path, Path], monkeypatch: pytest.MonkeyPatch) -> None:

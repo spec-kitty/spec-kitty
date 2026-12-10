@@ -39,7 +39,6 @@ import typer
 from specify_cli.cli.commands._owned_checkout import OwnedCheckoutOption, owned_refusal_payload
 from specify_cli.cli.selector_resolution import resolve_selector
 from specify_cli.core.constants import MISSION_TYPE_DOCUMENTATION
-from specify_cli.diagnostics import mark_invocation_succeeded
 from specify_cli.meta_keys import TOPOLOGY_HELP, TOPOLOGY_SETTLED_KEY, TOPOLOGY_SOURCE_KEY, TopologySource
 from specify_cli.git.destructive_guard import DestructiveOpRefused, guarded_branch_delete
 from specify_cli.git.ref_advance import RefRestoreError, restore_branch_ref
@@ -867,12 +866,6 @@ def _emit_create_result_phase(
                 expected_checkout_branch=mission_branch,
             )
         )
-        # FR-008: signal atexit handlers that this invocation succeeded so
-        # post-success shutdown warnings (sync/runtime stop) are silenced.
-        # Scoped intentionally to the JSON success path of `agent mission
-        # create`; auditing other JSON-emitting commands is OUT OF SCOPE
-        # for WP06 (see contracts/mission_create_clean_output.contract.md).
-        mark_invocation_succeeded()
     else:
         console.print(f"[green]✓[/green] Mission created: {result.mission_slug}")
         console.print(f"   Title: {result.meta.get('friendly_name', '')}")
