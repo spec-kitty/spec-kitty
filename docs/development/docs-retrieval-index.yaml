@@ -3178,6 +3178,7 @@ pages:
     - {slug: "follow-up-2026-10-31-the-branch-integration-target-is-judged-too-6464", text: "Follow-up 2026-10-31 — the branch-integration target is judged too (#6464)", level: 3}
     - {slug: "amendment-2026-11-17-a-retarget-is-a-recorded-run-mutation-inside-the-one-door-7692", text: "Amendment 2026-11-17 — a retarget is a recorded run mutation inside the one door (#7692)", level: 3}
     - {slug: "amendment-2026-11-26-the-rollback-restores-the-run-s-own-auto-rebase-lane-moves-7767", text: "Amendment 2026-11-26 — the rollback restores the run's own auto-rebase lane moves (#7767)", level: 3}
+    - {slug: "amendment-2026-12-08-a-rollback-restores-only-what-this-run-proved-it-wrote-8030", text: "Amendment 2026-12-08 — a rollback restores only what this run proved it wrote (#8030)", level: 3}
     - {slug: "alternatives-considered", text: "Alternatives Considered", level: 2}
     - {slug: "references", text: "References", level: 2}
   - path: "docs/adr/3.x/2026-09-20-1-canonical-mission-type-source.md"
@@ -3571,6 +3572,7 @@ pages:
     - {slug: "amendment-2026-11-25-accepted-a-default-mission-s-planning-evidence-window-runs-on-its-mission-branch-7860", text: "Amendment 2026-11-25 (Accepted): a default Mission's planning evidence window runs on its Mission branch (#7860)", level: 2}
     - {slug: "the-reconciliation-claim-before-landing-fr-012", text: "The reconciliation claim before landing (FR-012)", level: 3}
     - {slug: "amendment-2026-11-26-an-unreviewed-resolution-merge-is-refused-at-claim-time-re-review-is-the-exit-5604-5721", text: "Amendment 2026-11-26: an unreviewed resolution merge is refused at claim time; re-review is the exit (#5604, #5721)", level: 2}
+    - {slug: "amendment-2026-12-07-pr-mode-acceptance-does-not-run-consolidate-and-does-not-rule-it-out-8009", text: "Amendment 2026-12-07: pr-mode acceptance does not run `consolidate`, and does not rule it out (#8009)", level: 2}
   - path: "docs/adr/4.x/2026-10-05-1-bare-slug-coordination-directory-alias.md"
     title: "ADR: a bare-slug coordination Mission has one exact directory alias set, and one directory on the target"
     divio_type: "none"
@@ -4168,6 +4170,7 @@ pages:
     - {slug: "consequences", text: "Consequences", level: 2}
     - {slug: "amendment-2026-11-23-mission-bookkeeping-in-the-o3-absorption-proof", text: "Amendment 2026-11-23: Mission bookkeeping in the O3 absorption proof", level: 2}
     - {slug: "amendment-2026-11-24-the-lane-s-own-changes-only-the-snapshot-as-a-projection-and-the-mission-branch-proof", text: "Amendment 2026-11-24: the lane's own changes only, the snapshot as a projection, and the Mission-branch proof", level: 2}
+    - {slug: "amendment-2026-12-07-pr-mode-lane-cleanup-and-the-prune-defer-to-consolidate-on-a-mission-that-lands-through-it-8009", text: "Amendment 2026-12-07: pr-mode lane cleanup and the prune defer to `consolidate` on a Mission that lands through it (#8009)", level: 2}
   - path: "docs/adr/4.x/2026-11-06-2-one-status-read-contract.md"
     title: "ADR: One status read contract"
     divio_type: "none"
@@ -4230,6 +4233,7 @@ pages:
     - {slug: "amendment-2026-11-13-accepted-an-explicit-lanes-create-on-a-protected-target-is-refused", text: "Amendment 2026-11-13 (Accepted): an explicit `lanes` create on a protected target is refused", level: 2}
     - {slug: "amendment-2026-11-22-accepted-a-docs-work-package-gets-its-own-lane-in-a-lane-topology", text: "Amendment 2026-11-22 (Accepted): a docs work package gets its own lane in a lane topology", level: 2}
     - {slug: "amendment-2026-11-25-accepted-a-default-mission-s-planning-lane-writes-to-its-mission-branch-until-it-lands-7860", text: "Amendment 2026-11-25 (Accepted): a default Mission's planning lane writes to its Mission branch until it lands (#7860)", level: 2}
+    - {slug: "amendment-2026-12-03-accepted-an-explicit-topology-mission-is-created-on-its-planning-branch-and-an-explicit-lanes-with-coord-mission-is-read-from-it-7979-7980", text: "Amendment 2026-12-03 (Accepted): an explicit-topology Mission is created on its planning branch, and an explicit `lanes_with_coord` Mission is read from it (#7979, #7980)", level: 2}
   - path: "docs/adr/4.x/2026-11-06-4-coordination-branch-written-by-commit.md"
     title: "ADR: a coordination branch is written by commit, not through a coordination worktree"
     divio_type: "none"
