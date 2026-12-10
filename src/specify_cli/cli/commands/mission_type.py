@@ -591,7 +591,7 @@ def close_cmd(
 
             # Teardown the coordination worktree. Routes through the shared
             # ``coordination/teardown.py`` seam (persist-before-destroy), the same
-            # seam the ``spec-kitty merge`` cleanup + ``--abort`` paths use.
+            # seam the ``spec-kitty consolidate`` cleanup + ``--abort`` paths use.
             # Idempotent: no-ops on legacy missions / when already torn down.
             # Tolerates an orphaned ``coordination_branch`` marker (FR-013):
             # the seam's destroy leg is itself idempotent on a missing

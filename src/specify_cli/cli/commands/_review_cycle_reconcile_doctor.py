@@ -22,7 +22,7 @@ transcription of WP08's reviewed rows.
 "Migration: exception absorption, not empty-directory fallback"). Measured:
 102 missions in this repository carry review cycles; 45 declare a
 ``coordination_branch`` in ``meta.json``; zero of those 45 branches still
-exist in git (``spec-kitty merge`` deletes the mission branch -- the
+exist in git (``spec-kitty consolidate`` deletes the mission branch -- the
 coordination branch *is* the mission branch -- and nothing clears the stale
 ``meta.json`` key). Resolving ``MissionArtifactKind.REVIEW_CYCLE`` for one of
 those 45 therefore raises :class:`~specify_cli.coordination.surface_resolver

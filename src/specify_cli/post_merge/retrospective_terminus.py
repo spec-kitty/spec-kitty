@@ -1,6 +1,6 @@
 """Post-merge retrospective postcondition check (WP07 — FR-007, Issue #1888).
 
-Ensures the retrospective learning-capture fires on the ``spec-kitty merge``
+Ensures the retrospective learning-capture fires on the ``spec-kitty consolidate``
 completion path, not only on the ``spec-kitty next`` terminal-decision branch.
 
 Public API:
@@ -132,7 +132,7 @@ def run_retrospective_postcondition(
         mission_id = _resolve_mission_id(feature_dir)
 
         # fsm-write-path-integrity WP01 (FR-003 b / NFR-003): this runs on the
-        # ``spec-kitty merge`` completion path, under the merge-global sentinel
+        # ``spec-kitty consolidate`` completion path, under the merge-global sentinel
         # (L5). Every mission status-lock (L1) take the retrospective appenders
         # make from here -- ``emit_captured`` reached through the runtime
         # bridge, and ``emit_capture_failed`` below -- is bounded by the scoped

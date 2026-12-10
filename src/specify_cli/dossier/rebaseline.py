@@ -72,7 +72,7 @@ around it) directly:
 ``implement``/claim path), ``mission_finalize.py``,
 ``mission_setup_plan.py``, ``mission_record_analysis.py``, ``research.py``,
 ``merge/executor.py:1300`` (``_phase_dossier_and_stale``, the
-``spec-kitty merge`` post-merge phase — passes ``run.main_repo``, a field
+``spec-kitty consolidate`` post-merge phase — passes ``run.main_repo``, a field
 explicitly named/typed as the main checkout), and two migration flows —
 ``migration/backfill_identity.py:265-277`` (``_rehash_modified_missions``,
 the ``migrate backfill-identity`` flow) and

@@ -1129,7 +1129,7 @@ def enforce_negative_invariants(
     judgement stays immutable. This matters because the gate runs both during per-WP
     review (from the integrated lane worktree, where mission-added files exist) and
     again at ``accept`` (from the pre-merge primary root, where they do not — they
-    land only via ``spec-kitty merge``); re-running a recorded invariant against the
+    land only via ``spec-kitty consolidate``); re-running a recorded invariant against the
     pre-merge tree would clobber an honest ``confirmed_absent`` with a false
     ``still_present`` (#1834).
 

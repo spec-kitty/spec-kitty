@@ -11,12 +11,12 @@
 
 **Code**: `MISSION_REVIEW_MODE_MISMATCH`
 
-**When it fires**: `--mode post-merge` was requested but `meta.json.baseline_merge_commit` is absent, meaning no merge has been recorded for this mission — neither via `spec-kitty merge` nor from a GitHub PR acceptance.
+**When it fires**: `--mode post-merge` was requested but `meta.json.baseline_merge_commit` is absent, meaning no merge has been recorded for this mission — neither via `spec-kitty consolidate` nor from a GitHub PR acceptance.
 
 **JSON stability**: this code string is stable across minor releases; consumers may match it as an opaque identifier.
 
 **Remediation**:
-1. Run `spec-kitty merge` to merge the mission and record the baseline commit, then retry `spec-kitty review --mode post-merge`.
+1. Run `spec-kitty consolidate` to consolidate the mission and record the baseline commit, then retry `spec-kitty review --mode post-merge`.
 2. If this mission landed through a GitHub PR (`acceptance_mode: pr`), record the PR's real merge commit instead: `spec-kitty accept --mode pr --merge-commit <sha>` before the PR merges, or `spec-kitty migrate backfill-merge-commit --mission <slug> --merge-commit <sha>` afterwards (#4231).
 3. Re-run with `--mode lightweight` to perform a consistency check without the full post-merge gate requirements.
 4. For pre-083 missions already merged but lacking `baseline_merge_commit`, run `spec-kitty migrate backfill-identity` to backfill missing identity fields, which will also record the baseline merge commit if available.
@@ -252,14 +252,14 @@ MISSION_REVIEW_TEST_EXTRA_MISSING: pytest is not importable from the active Pyth
 **Reason field** (#4231): the finding carries a `reason` distinguishing the two states that previously produced this identical verdict — `never_merged_via_spec_kitty_merge` (the mission has not been merged), and `pr_accepted_merge_unrecorded` (the mission was accepted via a GitHub PR, `acceptance_mode: pr`, so the merge likely happened and was never recorded). The verdict is a hard fail either way; only the remediation differs.
 
 **Remediation**:
-1. Run `spec-kitty merge` to bake `baseline_merge_commit` into `meta.json`, then re-run `spec-kitty review --mode lightweight`.
+1. Run `spec-kitty consolidate` to bake `baseline_merge_commit` into `meta.json`, then re-run `spec-kitty review --mode lightweight`.
 2. Or, if the mission is already merged, run `spec-kitty review --mode post-merge` instead.
 3. For a `pr_accepted_merge_unrecorded` mission, record the PR's real merge commit: `spec-kitty migrate backfill-merge-commit --mission <slug> --merge-commit <sha>` (or `spec-kitty accept --mode pr --merge-commit <sha>` before the PR merges).
 
 **Body example**:
 
 ```text
-LIGHTWEIGHT_REVIEW_MISSING_BASELINE: dead-code scan cannot run without baseline_merge_commit on a modern mission. Run `spec-kitty merge` to bake one, or use `--mode post-merge` after merge.
+LIGHTWEIGHT_REVIEW_MISSING_BASELINE: dead-code scan cannot run without baseline_merge_commit on a modern mission. Run `spec-kitty consolidate` to bake one, or use `--mode post-merge` after merge.
 ```
 
 ---
@@ -336,7 +336,7 @@ MISSION_REVIEW_DEAD_CODE_NOT_APPLICABLE: no changed file is one the dead-code sc
 
 **Code**: `MISSION_REVIEW_DEAD_CODE_EVIDENCE_INCOMPLETE`
 
-**When it fires**: the mission's `meta.json` carries a `baseline_merge_commit` whose recorded `pr_merge_evidence` value is not one the dead-code gate recognizes as a complete anchor (`merge-commit-parent-attested` — a two-parent merge landing — or `corpus-parent-attested` — a single-parent landing, each recorded under the operator's explicit `--attest-first-landing-commit` attestation; neither is a git proof, because post-landing git history cannot show which side of a landing the target branch stood on). A `baseline_merge_commit` recorded by `spec-kitty merge` (no `pr_merge_evidence` field) is the local-recording lane and never fires this code. The PR-recording seam never writes an unrecognized value, so this code means the field was hand-edited or written by a future/unknown tool — and the anchor may not cover the whole mission (the impl-before-corpus rebase landing records an earlier same-PR commit as the anchor, and the internal-merge landing — the corpus branch merged into the implementation branch, the target then fast-forwarded — records an implementation commit, each silently truncating the scan). The gate surfaces this state instead of reporting a green scan over a possibly truncated diff (#4231).
+**When it fires**: the mission's `meta.json` carries a `baseline_merge_commit` whose recorded `pr_merge_evidence` value is not one the dead-code gate recognizes as a complete anchor (`merge-commit-parent-attested` — a two-parent merge landing — or `corpus-parent-attested` — a single-parent landing, each recorded under the operator's explicit `--attest-first-landing-commit` attestation; neither is a git proof, because post-landing git history cannot show which side of a landing the target branch stood on). A `baseline_merge_commit` recorded by `spec-kitty consolidate` (no `pr_merge_evidence` field) is the local-recording lane and never fires this code. The PR-recording seam never writes an unrecognized value, so this code means the field was hand-edited or written by a future/unknown tool — and the anchor may not cover the whole mission (the impl-before-corpus rebase landing records an earlier same-PR commit as the anchor, and the internal-merge landing — the corpus branch merged into the implementation branch, the target then fast-forwarded — records an implementation commit, each silently truncating the scan). The gate surfaces this state instead of reporting a green scan over a possibly truncated diff (#4231).
 
 **JSON stability**: this code string is stable across minor releases; consumers may match it as an opaque identifier.
 
