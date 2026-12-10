@@ -225,16 +225,14 @@ def test_ci_aggregate_empty_selection_skips_coverage_consumers() -> None:
     assert "needs.collect.outputs.coverage == 'true'" in sonar_if
 
 
-def test_ci_aggregate_diffcover_gate_fails_under_90_excluding_census_dead() -> None:
+def test_ci_aggregate_diffcover_gate_fails_under_90() -> None:
     """T053: the real PR-blocking diff-cover gate, ``--fail-under=90`` on changed
-    critical-path lines, excluding census-``dead`` surfaces from the denominator
-    (E3, via the WP02 census oracle) -- distinct from Sonar's informational
-    whole-repo new-code gate."""
+    critical-path lines, with nothing excluded from the denominator -- distinct from
+    Sonar's informational whole-repo new-code gate."""
     text = _aggregate_text()
     assert "diff-cover" in text, "ci-aggregate.yml must invoke diff-cover"
     assert re.search(r"--fail-under[= ]90", text), "diff-cover must be wired at --fail-under=90 (NFR-003)"
-    has_census_wiring = "denominator_excluded_surfaces" in text
-    assert has_census_wiring, "census-dead exclusion must be wired from the WP02 oracle (_p1_census_oracle), never a hand-rolled list"
+    assert "--exclude" not in text, "the diff-cover gate must not exclude source paths from its denominator"
 
 
 def test_ci_aggregate_never_produces_single_merged_coverage_xml() -> None:

@@ -170,7 +170,7 @@ _SRC_ROOT = _REPO_ROOT / "src"
 
 # Compatibility aliases (G8). The data lives in ``dead_symbol_allowlist.yaml``;
 # both names are views of the loader's single parse (``ALLOWLIST``), never a
-# second read. ``test_p1_planted_regression.py`` and ``len()`` consumers read them.
+# second read. ``len()`` consumers read them.
 _SYMBOL_ALLOWLIST: frozenset[DeadSymbolKey] = SYMBOL_ALLOWLIST
 _WIDENED_SCOPE_GRANDFATHERED_470: frozenset[str] = WIDENED_SCOPE_GRANDFATHERED_470
 

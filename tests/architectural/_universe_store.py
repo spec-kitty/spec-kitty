@@ -82,9 +82,9 @@ ENV_EXCLUDED_NAMES: frozenset[str] = frozenset(
         "SPEC_KITTY_ENABLE_SAAS_SYNC",
         # tests/conftest.py session fixture that builds the isolated test venv.
         "SPEC_KITTY_TEST_VENV",
-        # ``scripts/docs/*.py`` do ``os.environ.setdefault`` on import; two architectural modules
-        # (``test_no_retired_subsystems.py``, ``test_p1_planted_regression.py``) import them, so
-        # every worker that collects those modules has it, and a plain pre-step process does not.
+        # ``scripts/docs/*.py`` do ``os.environ.setdefault`` on import; an architectural module
+        # (``test_no_retired_subsystems.py``) imports them, so every worker that collects it has
+        # the variable, and a plain pre-step process does not.
         "SPEC_KITTY_NO_UPGRADE_CHECK",
     },
 )

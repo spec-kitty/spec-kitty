@@ -384,15 +384,10 @@ jobs:
       - name: Restore packs before the editable build hook
         uses: ./.github/actions/restore-open-packs
 
-      - name: Build the census environment
+      - name: Build the gate environment
         shell: bash
-        # The census oracle (below) is a test-suite citizen: importing it pulls
-        # in specify_cli (typer), pytest, and scripts.docs — so the census step
-        # needs the real editable environment, not a bare interpreter. Without
-        # it the step dies under `set -euo pipefail` and the diff-cover gate can
-        # never go green. `--frozen --all-extras` is deterministic (uv.lock) and
-        # mode-independent: the census only needs the env to import, it does not
-        # exercise upstream event drift.
+        # The diff-cover install and scripts/ci/validate_diff_coverage.py below
+        # run from this .venv. `--frozen --all-extras` is deterministic (uv.lock).
         run: uv sync --frozen --all-extras
 
       - name: Download reconciled coverage set
@@ -405,25 +400,6 @@ jobs:
         shell: bash
         run: |
           uv pip install --python .venv/bin/python --only-binary :all: "diff-cover==10.3.0" "defusedxml==0.7.1"
-
-      - name: Compute the census-dead denominator exclusion (WP02 oracle)
-        id: census
-        shell: bash
-        run: |
-          set -euo pipefail
-          .venv/bin/python - <<'PY'
-          import os
-          import sys
-
-          sys.path.insert(0, os.getcwd())
-          from tests.architectural._p1_census_oracle import denominator_excluded_surfaces
-
-          surfaces = denominator_excluded_surfaces()
-          excludes = "--exclude " + " ".join(f"'*/src/{surface.replace('.', '/')}*'" for surface in sorted(surfaces)) if surfaces else ""
-          with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as fh:
-              fh.write(f"exclude-flags={excludes}\n")
-          print(f"ci-aggregate: excluding {len(surfaces)} census-dead surface(s) from the diff-cover denominator: {sorted(surfaces)}")
-          PY
 
       - name: Download exact source diff
         uses: actions/download-artifact@fa0a91b85d4f404e444e00e005971372dc801d16 # v4.1.8
@@ -445,12 +421,10 @@ jobs:
             --diff-file=out/aggregate/source/critical.diff.patch \
             --sources=out/aggregate/source/critical-sources.json \
             --output=out/aggregate/source/statement.diff.patch \
-            "${coverage_files[@]}" \
-            ${{ steps.census.outputs.exclude-flags }}
+            "${coverage_files[@]}"
           .venv/bin/diff-cover "${coverage_files[@]}" \
             --diff-file=out/aggregate/source/statement.diff.patch \
-            --fail-under=90 \
-            ${{ steps.census.outputs.exclude-flags }}
+            --fail-under=90
 
   # ---------------------------------------------------------------------------
   # sonar-pr: the per-change SonarCloud report (spec-kitty#4334, FR-002/FR-004).
