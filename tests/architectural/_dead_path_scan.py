@@ -78,8 +78,7 @@ def _text_files(root: Path) -> tuple[tuple[Path, tuple[str, ...]], ...]:
     """Read every scannable text file under *root* once per root.
 
     **Caveat for future consumers: the cache is keyed on the root PATH, not on its contents**
-    (same boundary as ``tests/architectural/_home_pin_scan.py::_corpus``, which documents the
-    live incident this sweep addressed, planning#88). A caller that materialises a synthetic
+    (the live incident behind this caveat is planning#88). A caller that materialises a synthetic
     tree, scans it, then rewrites files under the **same** root within one process gets the
     first read back. This bites hardest under ``tmp_path_retention_policy = failed``:
     ``_pytest.tmpdir._mk_tmp`` truncates node names at ``MAXVAL = 30`` chars, so parametrizations

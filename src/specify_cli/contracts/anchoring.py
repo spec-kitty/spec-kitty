@@ -22,7 +22,7 @@ the site and the lookup shift together. Content inserted *above* a pinned,
 pre-recorded ``lineno`` makes the lookup read a different line (a blank or
 comment line yields the token line ``''``), so the key changes for a site that
 did not semantically change — the exact failure that forced #3351's
-frozen-at-authoring-SHA workaround (``tests/architectural/_home_pin_anchor.py``).
+frozen-at-authoring-SHA workaround (since retired with the home-pin census).
 This is still the anchoring discipline DIR-041 mandates — contracts are anchored
 on **content**, never on a positional ``file.py:NNN`` key — but a recorded
 ``lineno`` is only meaningful in the tree it was read from.
@@ -256,9 +256,9 @@ def composite_key(source: str, lineno: int) -> tuple[str, str]:
     lookup read a different line: a blank or comment line yields
     ``token_line == ""``, and the enclosing scope may resolve outward. The key
     then changes for a site that did not semantically change — the failure
-    #3351 hit (a recorded line resolving to a comment), which is why the
+    #3351 hit (a recorded line resolving to a comment), which is why a
     frozen-anchor artefact resolves once at its authoring SHA rather than
-    re-deriving against the live tree (``tests/architectural/_home_pin_anchor.py``).
+    re-deriving against the live tree.
     A ``lineno`` recorded against one tree is only meaningful in that tree.
     """
     qn = enclosing_qualname(source, lineno)

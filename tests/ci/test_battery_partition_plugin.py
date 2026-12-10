@@ -5,8 +5,8 @@ The plugin makes ONE pytest invocation execute exactly one part of the
 architectural battery (``--battery-part fast|i/n``). Two layers are pinned:
 
 * **Production path** -- pytest is driven in a *subprocess* over a synthetic
-  ``tests/architectural`` tree (``pytester`` is not enabled in this repository,
-  see ``tests/architectural/test_home_owner_behaviour.py``). The subprocess runs
+  ``tests/architectural`` tree (``pytester`` is not enabled in this repository).
+  The subprocess runs
   with ``cwd = REPO_ROOT`` and **no** ``PYTHONPATH`` -- the CI condition -- so
   ``-p scripts.ci.battery_partition_plugin`` must import exactly as it does on a
   runner, in the controller *and* in every xdist worker (``-n 2`` really

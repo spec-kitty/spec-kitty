@@ -20,12 +20,9 @@ banned sub-class, owned and enforced by
 detector.
 
 This module reproduces a hand-verified classification of every manual
-global-state mutation site under ``tests/``. See
-``tests/architectural/test_home_pin_seam_no_second_copy.py``: any module
-importing ``_home_pin_scan`` must hold zero ``ast.parse`` calls and zero
-``ast.NodeVisitor``/``NodeTransformer`` subclasses — hence parsing always
-routes through ``_home_pin_scan.parse_module`` and the walk is a plain
-``ast.walk`` over a list, never a visitor class.
+global-state mutation site under ``tests/``. Parsing always routes through
+``_home_pin_scan.parse_module`` (it fails closed on a file it cannot parse)
+and the walk is a plain ``ast.walk`` over a list.
 """
 
 from __future__ import annotations
@@ -150,9 +147,7 @@ class _Bindings:
     """Per-file alias resolution: local names bound to ``os``/``sys``, to a
     target object (``os.environ``, ...), or to a mutating free function.
 
-    Deliberately not an ``ast.NodeVisitor`` subclass (banned in any module
-    importing ``_home_pin_scan`` — see the module docstring): built from a
-    single ``ast.walk`` node list the caller already collected.
+    Built from a single ``ast.walk`` node list the caller already collected.
     """
 
     def __init__(self, nodes: list[_ast.AST]) -> None:

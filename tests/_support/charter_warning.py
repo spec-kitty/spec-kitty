@@ -8,8 +8,8 @@ warning every later test in the same worker would see, and the outcome depends o
 
 The suites that drive commands in-process (``tests/specify_cli``, ``tests/agent``,
 ``tests/integration``) each wire :func:`rearmed_charter_warning` into an autouse fixture
-in their own ``conftest.py``. The root ``tests/conftest.py`` is deliberately not used:
-its definition set is pinned (``tests/architectural/test_home_owner_behaviour.py``).
+in their own ``conftest.py``, not in the root ``tests/conftest.py``: only those suites
+need it.
 """
 
 from __future__ import annotations
