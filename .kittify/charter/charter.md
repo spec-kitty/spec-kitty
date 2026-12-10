@@ -1,7 +1,18 @@
 # Spec Kitty Charter
 
 > Created: 2026-01-27
-> Version: 1.9.0
+> Version: 1.10.0
+> Updated: 2026-12-10 — the GA scope is reconciled with the Legacy closure objective (operator
+> direction 2026-12-09; decisions DL7, DL8 and DL14 of 2026-12-10, pending Architect
+> ratification). The Legacy line (rc9 → 4.0.0) gates on local CLI integrity and the
+> release-process controls only; nothing that requires integrating the Charter service or the
+> Events services into Legacy gates 4.0.0. The charter-seam and mission-status-API legs the
+> 2026-10-12 and 2026-10-25 notes added to the GA gate, and the 2026-11-25 "4.0 deliverable"
+> status of the activation switch, become successor-architecture work after 4.0.0; core adapts
+> to the intended upstream contracts and adds no service integration merely to satisfy the
+> earlier criteria. The stale rc5/rc6 release-stage line is removed. Those earlier notes stay as
+> history and are superseded on these points. Version 1.10.0: a substantive governance change.
+> Proposed amendment: the operator accepts it by merging this change.
 > Updated: 2026-12-08 — the engineering directive "Purpose before proxy" is binding (operator
 > instruction 2026-12-08, #8032; text in `AGENTS.md` until its single home in the
 > `spec-kitty-open-packs` built-in foundation pack is pinned). Operator ruling 2026-12-08: where
@@ -435,16 +446,17 @@ EventBridge to the launcher (#6195).
 
 `spec-kitty-tracker` owns tracker provider abstractions, hosted discovery/sync primitives, normalized tracker models, and tracker authority policy behavior.
 
-**Charter (direction; a 4.0.0 GA-gating precondition).** The charter is **not** a third
+**Charter (direction; successor-architecture work, not a Legacy 4.0.0 gate — see Release Versioning).** The charter is **not** a third
 external contract package, and nothing Python moves to `spec-kitty-charter`. The Python
 charter stays in core until it is retired: the offering's reads cut over to the
 `spec-kitty-charter` service through `charter.offering.api` (core's frozen seam), and the
 Python offering is replaced in place, not extracted; `charter.activation` stays in core, and
-its switch to the charter surface is a 4.0 deliverable, no longer post-GA: after the charter
-contract's 1.0.0 remote cutover the charter service is authoritative for activation and the
-activation ledger is its mapped local copy (ADR `2026-10-16-1`, Amendments 2026-10-19 and
-2026-10-20). The 4.0.0 GA leg is that frozen
-seam plus a green conformance corpus (epic #6099, re-scoped); the move of the
+its switch to the charter surface is successor-architecture work, not a Legacy 4.0.0 gate
+(update note 2026-12-10, which supersedes the 2026-11-25 "4.0 deliverable" wording): after the
+charter contract's 1.0.0 remote cutover the charter service is authoritative for activation and
+the activation ledger is its mapped local copy (ADR `2026-10-16-1`, Amendments 2026-10-19 and
+2026-10-20). The frozen seam plus a green conformance corpus (epic #6099, re-scoped) is likewise
+successor-architecture work after 4.0.0; the move of the
 `specify_cli → charter` imports onto the seam is done (#645, closed via #6188). ADR
 `2026-10-03-1` (Amendment 2026-10-19) governs the seam routing. ADR `2026-10-12-2` (extraction
 to its own repository) is **Superseded** by `spec-kitty-charter` ADR-0008 and ADR-0010.
@@ -518,7 +530,7 @@ For external package contract changes:
 ### Current Branch Strategy (4.x)
 
 **Active development** happens on `main`. The current line is **4.x**: the 4.0.0 cycle is at
-release-candidate stage (`4.0.0rc5` was published on 2026-10-02 and `4.0.0rc6` is open on `main`). The cycle's intent is declared in
+release-candidate stage; the release line from rc9 to 4.0.0 is the **Legacy** closure (see Release Versioning below). The cycle's intent is declared in
 [`docs/changelog/4.0.0.md`](../../docs/changelog/4.0.0.md) and executed against the
 [4.0.0 milestone roadmap](../../docs/plans/4-0-0-milestone-roadmap.md); work deferred past
 4.0.0 goes to the **CLI 4.x stable** milestone.
@@ -531,7 +543,7 @@ The former `2.x` branch was merged into `main` when the SaaS transformation reac
 
 ### Release Versioning
 
-- **4.x** — Current active line: governed delivery from agreed intent to a verified result. **4.0.0 GA ships "done when done" — it is not date-gated.** Release candidates keep shipping to early adopters off `main` in the meantime, and red-CI-no-release (Standing Order #9) still holds per release candidate. The GA gate is no longer local-integrity-only: it is (a) **local CLI integrity** (the CLI never reports success while it loses, overwrites or strands local work), (b) **the charter seam** — `charter.offering.api` frozen and its conformance corpus green (epic #6099; the `specify_cli → charter` import move is done, #645 via #6188; the charter stays in core and is replaced in place, not extracted — see Shared Package Boundaries) — and (c) the **mission-status API backend**, the open-core producer surface (ADR `2026-10-01-2`). The remaining open-core structural finish continues on 4.x after GA. Team Kitty is re-framed as **"Multiplayer Mode"**, the **consumer** side of that open-core producer API (UI/multiplayer surfaces consume it across its public contract); the standing "do not build toward Team Kitty" rule is **scoped-lifted** for (i) consumer-side UI/multiplayer built on the Mission Status Read API and (ii) the event-dispatch / produce-drain adapter seam (`status/adapters.py`), while everything else hosted (zeitgeist auth, the hosted backend, the SaaS surface) stays frozen unless the operator asks (ADR `2026-10-06-1`, Amendment 2026-10-12). The hosted CLI entries, their clients and the drain posture were removed from open-core in #6164 (code preserved in `spec-kitty/event-router`); nothing hosted ships. The sync transport was retired in August 2026.
+- **4.x** — Current active line: governed delivery from agreed intent to a verified result. **4.0.0 GA ships "done when done" — it is not date-gated.** Release candidates keep shipping to early adopters off `main` in the meantime, and red-CI-no-release (Standing Order #9) still holds per release candidate. **The Legacy line (rc9 → 4.0.0) gates on two things only:** (a) **local CLI integrity** — the CLI never reports success while it loses, overwrites or strands local work; and (b) **the release-process controls** — red-CI-no-release (Standing Order #9), the required checks, and the owner-and-controller-executed publication steps of `RELEASE_CHECKLIST.md`. **Nothing that requires integrating the Charter service or the Events services into Legacy gates 4.0.0.** The service legs that the October direction added to the GA gate — the charter seam (`charter.offering.api` frozen with a green conformance corpus against the `spec-kitty-charter` service, epic #6099, and the activation switch to the charter surface) and the mission-status API backend (ADR `2026-10-01-2`) — are **successor-architecture work**: they continue after 4.0.0 and are not built into Legacy merely to satisfy those earlier criteria. Work already landed stays (the `specify_cli → charter` import move onto the seam, #645 via #6188; the pinned read service for CI conformance, #6915). The remaining open-core structural finish continues on 4.x after GA. Team Kitty is re-framed as **"Multiplayer Mode"**, the **consumer** side of that open-core producer API (UI/multiplayer surfaces consume it across its public contract); the standing "do not build toward Team Kitty" rule is **scoped-lifted** for (i) consumer-side UI/multiplayer built on the Mission Status Read API and (ii) the event-dispatch / produce-drain adapter seam (`status/adapters.py`), while everything else hosted (zeitgeist auth, the hosted backend, the SaaS surface) stays frozen unless the operator asks (ADR `2026-10-06-1`, Amendment 2026-10-12). The hosted CLI entries, their clients and the drain posture were removed from open-core in #6164 (code preserved in `spec-kitty/event-router`); nothing hosted ships. The sync transport was retired in August 2026.
 - **3.x** — Closed. The last release was **3.2.7** (2026-09-10). The planned 3.3.x cycle was retired on 2026-08-23 without shipping; its open work was re-triaged into 4.0.0 or CLI 4.x stable. Documents scoped to 3.2.x/3.3.x are historical records.
 - **1.x** — Historical maintenance branch. YAML activity logs, local-only operation, no spec-kitty-events dependency.
 
