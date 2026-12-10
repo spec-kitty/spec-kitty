@@ -1178,7 +1178,10 @@ class TestCollectFeatureSummaryWiring:
             "git_dirty",
             "path_violations",
             "blocked_checks",
+            "all_packages_acceptable",
         }
+        # #7881: the provenance-aware lane decision rides along; with no tracked WP it is False.
+        assert captured["all_packages_acceptable"] is False
 
     def test_lane_gates_read_from_coord_dir_not_primary(self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
         """T028 / WP04-#2107: the lane-gate check must read from the
