@@ -351,6 +351,7 @@ def next_step(
         # FR-010: a bare ``next`` that auto-selected a sole *legacy* mission
         # (no ``mission_id``) still proceeds, with an advisory backfill nudge.
         _maybe_emit_backfill_nudge(mission_slug, repo_root, owned=owned)
+    _maybe_emit_experimental_notice(mission_slug, repo_root, json_output, owned=owned)
     _validate_result_and_answer(result, answer, json_output)
     # #5879: for an API-authored Mission, a ``--result success`` completion first
     # proves the issued stage's content (stale/unfinished refusal) and holds the
@@ -1024,6 +1025,26 @@ def _emit_no_missions(json_output: bool) -> None:
         print(json.dumps(payload, indent=2))
         return
     print(_NO_MISSIONS_NUDGE, file=sys.stderr)
+
+
+def _maybe_emit_experimental_notice(mission_slug: str, repo_root: Path, json_output: bool, *, owned: OwnedCheckout | None = None) -> None:
+    """Print the experimental Mission type notice (R3, B8) for human output only.
+
+    ``--json`` stays one JSON document. The type is read from the PRIMARY
+    metadata, as ``--answer`` reads it; the notice is advisory, so a Mission
+    whose metadata cannot be located here prints none and the decision path
+    below reports the real problem.
+    """
+    if json_output:
+        return
+    from specify_cli.cli.experimental_notice import print_experimental_notice
+    from specify_cli.mission import get_mission_type
+
+    try:
+        feature_dir = owned.mission_dir if owned is not None else placement_seam(repo_root, mission_slug).read_dir(MissionArtifactKind.PRIMARY_METADATA)
+    except (OSError, RuntimeError, ValueError):
+        return
+    print_experimental_notice([get_mission_type(feature_dir)])
 
 
 def _maybe_emit_backfill_nudge(mission_slug: str, repo_root: Path, *, owned: OwnedCheckout | None = None) -> None:

@@ -280,7 +280,15 @@ from kernel.clock import now_utc_iso
 # ``PREFLIGHT_FAILED`` with ``data.preflight_error_code`` = ``OTHER_MISSION_CHANGE_UNAUTHORIZED``
 # (a new code). A call that could answer ``success: true`` now refuses, so a minor bump; no field or
 # ``error_code`` is removed or renamed.
-CONTRACT_VERSION = "1.36.0"
+# 1.37.0 (DL10, B6'): experimental verbs are explicit and contained. ``consolidate-mission``
+# refuses ``UNSUPPORTED_CAPABILITY`` before any repository read unless
+# ``SPEC_KITTY_ORCHESTRATOR_EXPERIMENTAL`` is truthy (``data``: ``capability``, ``experimental``,
+# ``opt_in_env``, ``host_command``). ``delivery_profile.supported`` omits it unless opted in, and
+# ``--require-capability consolidate-mission`` refuses likewise; ``delivery_profile`` gains
+# ``experimental`` (``opt_in_env``, ``opted_in``, ``refused``, ``labelled``). ``accept-mission``
+# is labelled experimental and still runs. A call that ran can now refuse, so a minor bump; no
+# field or ``error_code`` is removed or renamed.
+CONTRACT_VERSION = "1.37.0"
 MIN_PROVIDER_VERSION = "0.1.0"
 
 # Banned flags: enforced by parse_and_validate_policy() below (a policy whose

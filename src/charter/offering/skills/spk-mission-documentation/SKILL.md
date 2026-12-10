@@ -8,6 +8,8 @@ description: "Operate documentation-oriented Spec Kitty missions and ensure docs
 Use this skill when the mission is primarily documentation, release notes,
 guides, or user-facing explanation.
 
+> **Experimental Mission type:** the `documentation` Mission type is experimental; known workflow gaps are tracked in #4221, #4034 and #4906; prefer `software-dev` for work you need to accept.
+
 ## Flow
 
 1. Confirm whether this is a documentation mission or a software mission with

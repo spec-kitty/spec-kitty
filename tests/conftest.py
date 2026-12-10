@@ -738,6 +738,22 @@ def clean_spec_kitty_queue():
     reset_spec_kitty_queue_state()
 
 
+@pytest.fixture
+def orchestrator_experimental_opt_in(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Opt in to the gated experimental orchestrator-api verbs (B6', DL10).
+
+    ``orchestrator-api consolidate-mission`` refuses before any repository read
+    unless ``SPEC_KITTY_ORCHESTRATOR_EXPERIMENTAL`` is truthy. A suite that tests
+    the verb's own behaviour declares this fixture (``pytestmark =
+    pytest.mark.usefixtures("orchestrator_experimental_opt_in")``); the set
+    variable reaches subprocesses too. The gate itself is tested without it
+    (``tests/specify_cli/orchestrator_api/test_experimental_gate.py``).
+    """
+    from specify_cli.orchestrator_api.experimental import OPT_IN_ENV
+
+    monkeypatch.setenv(OPT_IN_ENV, "1")
+
+
 @pytest.fixture(autouse=True)
 def _neutralize_worktree_detection(request, monkeypatch: pytest.MonkeyPatch) -> None:
     """Prevent worktree detection from failing tests run inside a worktree.
