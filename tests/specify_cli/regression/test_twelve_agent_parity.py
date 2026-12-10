@@ -30,13 +30,9 @@ primary-merge-vocabulary-01KXP11C T009) and addressed by mission
 ``CANONICAL_BASELINES`` below): the full 12-agent byte grid was replaced by
 exactly two per-render-branch canonical snapshots plus a structural invariant
 over every (agent, command) pair, so an intended one-line prompt edit no
-longer fans out to ~12-20 baseline-file diffs. Mission
-``ci-pipeline-reinstatement-01M1X35E`` WP16 (P2 shape-guard demotion,
-FR-014/C-007/NFR-007, #3458) classifies this suite ``behavioral`` — not
-``shape-guard`` — in ``tests/architectural/shape_guard_membership.yaml``: it
-is a real content/structural check derived from the ``AGENT_COMMAND_CONFIG``
-src SSOT, not the low-ROI byte-frozen grid NFR-007 targets, so no further
-demotion is needed here.
+longer fans out to ~12-20 baseline-file diffs. It is a real content and
+structural check derived from the ``AGENT_COMMAND_CONFIG`` src SSOT, not a
+byte-frozen grid.
 """
 
 from __future__ import annotations

@@ -1,10 +1,9 @@
 {
   "schema_version": "1.0",
-  "description": "P1 retirement scrub (FR-013). The CI test-selection basis (dorny filter groups + --cov targets) re-derived against the LIVE post-#3921 src/** tree. The WP02 census oracle (tests/architectural/_p1_census_oracle.py) is the authority: no kept group maps a filter group or a --cov target onto a retired subsystem (sync/saas/delivery/event_journal/egress/websockets) or any census-dead surface, and every excluded surface cites the oracle's independent evidence. This is the single data source WP07 (router groups) and WP08 (module registry / shard-freeze) consume -- they derive from it, they do not re-scrub. It lands BEFORE the --durations shard-freeze so shard boundaries are measured on the scrubbed live basis. Enforced by tests/architectural/test_retirement_scrub.py.",
+  "description": "Retirement scrub (FR-013). The CI test-selection basis (dorny filter groups + --cov targets) re-derived against the live src/** tree: every filter-group root and every --cov target names a path that exists, so none maps onto a retired subsystem (sync/saas/delivery/event_journal/egress/websockets). This is the single data source WP07 (router groups) and WP08 (module registry / shard-freeze) consume -- they derive from it, they do not re-scrub. It lands BEFORE the --durations shard-freeze so shard boundaries are measured on the scrubbed live basis. Enforced by tests/architectural/test_retirement_scrub.py.",
   "notes": [
     "Coverage form (C-005): --cov targets are kept in dotted module form (never path form) and pyproject [tool.coverage.run].relative_files=true is preserved -- both are required for multi-<source> coverage resolution by the downstream aggregators.",
-    "Re-derivation (moves, NOT census exclusions): the historical standalone 'doctrine' group (src/doctrine/**) and the --cov=doctrine.missions target were re-mapped to their live successor src/charter/offering/** (doctrine absorbed into charter/offering post-convergence); doctrine is a MOVE, not a retirement, so it is not in excluded_surfaces. The stale core_misc root src/specify_cli/render/** was dropped -- the render package no longer exists (oracle: importer-count:0), so it is not carried by any kept group.",
-    "The enforcement allowlists (test_no_dead_symbols / test_no_dead_modules / test_no_retired_subsystems) that QUOTE dead surfaces as banned strings are out of scope of exclusion (C-006): they stay always-on blocking gates and never appear in excluded_surfaces.",
+    "Re-derivation (moves): the historical standalone 'doctrine' group (src/doctrine/**) and the --cov=doctrine.missions target were re-mapped to their live successor src/charter/offering/** (doctrine absorbed into charter/offering post-convergence); doctrine is a MOVE, not a retirement. The stale core_misc root src/specify_cli/render/** was dropped -- the render package no longer exists (oracle: importer-count:0), so it is not carried by any kept group.",
     "Test-inventory groups (mission sonar-per-pr-coverage-reuse-01M2FR32, WP02): `unit` and `specify_cli_runtime` are rows for live test directories that had no declared home. Their roots are deliberately a SUBSET of globs other kept groups already own (never a new src/** claim), so adding them changes no path's group match and leaves the FR-004 fail-closed `unmatched` union semantics intact. Rationale and the rejected alternative are recorded in kitty-specs/sonar-per-pr-coverage-reuse-01M2FR32/traces/design-decisions.md.",
     "CI-infrastructure group (spec-kitty#4386): `ci` is the first NON-src row in `groups`. It stays in `groups` (not non_src_router_groups) because the module registry consumes `groups` rows verbatim and tests/ci needs a registry row to gain per-PR execution via the ci-modules.yml matrix, which runs on every PR. Its roots claim CI-infrastructure paths (scripts/ci/**, .github/workflows/**) that no group owned before, so no path's existing match changes; being non-src it is excluded from the FR-004 `unmatched` union exactly like docs/corpus/e2e, by the same contract rule (router-two-authority.md Invariant 2), and no ci-router.yml job gates on it -- the per-PR executor is the module matrix, and a router tests (ci) job would double-run the suite per PR."
   ],
@@ -767,44 +766,6 @@
       ],
       "census_evidence": "known-live",
       "note": "#8022: pip-audit ran only in the nightly security-scans job, so a PR that changed the locked dependency set merged unaudited and the 30 filelock advisories of #7999 reached main. Gates only pip-audit (locked dependencies), which runs scripts/ci/pip_audit_gate.sh, the nightly's own gate. The roots are the gate's inputs: the lockfile, the manifest uv export reads, the gate script, its ignore list and the router workflow that defines the job (the mission_state precedent). NON-src, so it never masks an unmapped src change; like every non-src group it is forced true in full mode and on the fail-closed run-all (accepted, the mission_state precedent); no --cov subject."
-    }
-  ],
-  "excluded_surfaces": [
-    {
-      "surface": "specify_cli.sync",
-      "reason": "retired-subsystem",
-      "census_evidence": "retirement-gate:test_no_retired_subsystems",
-      "note": "Sync transport retired in The Convergence (#115). No filter group or --cov target may map to it."
-    },
-    {
-      "surface": "specify_cli.delivery",
-      "reason": "retired-subsystem",
-      "census_evidence": "retirement-gate:test_no_retired_subsystems",
-      "note": "Delivery subsystem retired with the sync transport."
-    },
-    {
-      "surface": "specify_cli.event_journal",
-      "reason": "retired-subsystem",
-      "census_evidence": "retirement-gate:test_no_retired_subsystems",
-      "note": "Event-journal subsystem retired with the sync transport."
-    },
-    {
-      "surface": "specify_cli.saas",
-      "reason": "retired-subsystem",
-      "census_evidence": "retirement-gate:test_no_retired_subsystems",
-      "note": "In-repo saas subsystem retired; SaaS is now an upstream client repo (saas_client is the live consumer, not this surface)."
-    },
-    {
-      "surface": "specify_cli.egress",
-      "reason": "retired-subsystem",
-      "census_evidence": "retirement-gate:test_no_retired_subsystems",
-      "note": "Egress + egress_consent modules retired."
-    },
-    {
-      "surface": "websockets",
-      "reason": "retired-dependency",
-      "census_evidence": "retirement-gate:test_no_retired_subsystems",
-      "note": "The websockets transport dependency was retired; excluded from every group and from the coverage denominator (E3 invariant)."
     }
   ]
 }

@@ -378,6 +378,7 @@ def test_import_guard_rejects_planted_fixture_including_saas_client(tmp_path: Pa
     retired_delivery = _SPECIFY_CLI + "delivery"
     retired_saas = _SPECIFY_CLI + "saas.core"
     retired_egress = _SPECIFY_CLI + "egress.consent"
+    retired_event_journal = _SPECIFY_CLI + "event_journal"
     fixture.write_text(
         "\n".join(
             [
@@ -389,6 +390,7 @@ def test_import_guard_rejects_planted_fixture_including_saas_client(tmp_path: Pa
                 f'monkeypatch.setattr("{retired_egress}.consent", None)',
                 'patch("websockets.client")',
                 "from specify_cli import saas_client",
+                f"import {retired_event_journal}",
             ]
         )
         + "\n",
@@ -400,6 +402,7 @@ def test_import_guard_rejects_planted_fixture_including_saas_client(tmp_path: Pa
         retired_commands_sync,
         retired_delivery,
         retired_egress + ".consent",
+        retired_event_journal,
         retired_saas,
         retired_sync,
         "websockets.client",

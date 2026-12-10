@@ -271,7 +271,6 @@ def test_shipped_diff_cover_rejects_uncovered_pr_line_on_trusted_checkout(tmp_pa
     )
     workflow = yaml.safe_load((ROOT / ".github/workflows/ci-aggregate.yml").read_text())
     gate = next(s["run"] for s in workflow["jobs"]["diff-cover"]["steps"] if s.get("name", "").startswith("diff-cover —"))
-    gate = gate.replace("${{ steps.census.outputs.exclude-flags }}", "")
     gate = gate.replace("scripts/ci/validate_diff_coverage.py", str(ROOT / "scripts/ci/validate_diff_coverage.py"))
     (repo / ".venv").symlink_to(Path(sys.executable).parent.parent)
     env = dict(os.environ, PATH=str(Path(sys.executable).parent) + os.pathsep + os.environ["PATH"])
@@ -378,7 +377,6 @@ def score_source_change(
     omit_statement: bool = False,
     omit_file: bool = False,
     bad_manifest: str = "",
-    excluded: bool = False,
     pragma: bool = False,
     deletion: bool = False,
     multiline: str = "",
@@ -447,18 +445,6 @@ def score_source_change(
     gate = next(s["run"] for s in workflow["jobs"]["diff-cover"]["steps"] if s.get("name", "").startswith("diff-cover —"))
     (repo / ".venv").symlink_to(Path(sys.executable).parent.parent)
     env = dict(os.environ, PATH=str(Path(sys.executable).parent) + os.pathsep + os.environ["PATH"])
-    exclude_flags = ""
-    if excluded:
-        census = next(step["run"] for step in workflow["jobs"]["diff-cover"]["steps"] if step.get("id") == "census")
-        census = census.replace(
-            "from tests.architectural._p1_census_oracle import denominator_excluded_surfaces",
-            "def denominator_excluded_surfaces(): return {'charter.activation'}",
-        )
-        output = repo / "census-output"
-        result = subprocess.run(["bash", "-c", census], cwd=repo, env=dict(env, GITHUB_OUTPUT=str(output)), capture_output=True, text=True)
-        assert result.returncode == 0, result.stdout + result.stderr
-        exclude_flags = output.read_text().strip().removeprefix("exclude-flags=")
-    gate = gate.replace("${{ steps.census.outputs.exclude-flags }}", exclude_flags)
     gate = gate.replace("scripts/ci/validate_diff_coverage.py", str(ROOT / "scripts/ci/validate_diff_coverage.py"))
     result = subprocess.run(["bash", "-c", gate], cwd=repo, env=env, capture_output=True, text=True)
     assert git(repo, "rev-parse", "HEAD") == base
@@ -516,15 +502,14 @@ def test_shipped_gate_refuses_incomplete_source_or_report_evidence(tmp_path: Pat
 
 
 @pytest.mark.git_repo
-@pytest.mark.parametrize("control", ["pragma", "deletion", "census-exclusion"])
-def test_shipped_gate_preserves_statement_and_census_exclusions(tmp_path: Path, control: str) -> None:
+@pytest.mark.parametrize("control", ["pragma", "deletion"])
+def test_shipped_gate_preserves_statement_exclusions(tmp_path: Path, control: str) -> None:
     result = score_source_change(
         tmp_path,
         "src/charter/activation/example.py",
         new_file=False,
         pragma=control == "pragma",
         deletion=control == "deletion",
-        excluded=control == "census-exclusion",
     )
     assert result.returncode == 0, result.stdout + result.stderr
     assert "No lines with coverage information in this diff." in result.stdout
