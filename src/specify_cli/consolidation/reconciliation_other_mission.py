@@ -46,6 +46,8 @@ class OtherMissionStatusChange:
     carriers: tuple[tuple[str, tuple[str, ...]], ...] = ()
     mission_slug: str | None = None
     target: str | None = None
+    #: The Mission branch, when the caller read it (``lanes.json``); ``None`` lets the recovery name it from the slug.
+    mission_branch: str | None = None
 
 
 def _path_at(repo_root: Path, rev: str, path: str) -> bool:
@@ -199,6 +201,7 @@ def other_mission_status_changes_by_carrier(
     lane_tips: Mapping[str, str],
     lane_wp_ids: Mapping[str, tuple[str, ...]],
     target: str | None = None,
+    mission_branch: str | None = None,
 ) -> list[OtherMissionStatusChange]:
     """:func:`_other_mission_status_changes_on_refs` with each path's carriers, for the claim-free refusal (#7887 G4).
 
@@ -215,7 +218,7 @@ def other_mission_status_changes_by_carrier(
             for lane_id, tip in lane_tips.items()
             if path in _other_mission_status_changes_on_refs(repo_root, mission_slug, planning_prefix, target_tip, [tip])
         )
-        changes.append(OtherMissionStatusChange(path, _path_at(repo_root, target_tip, path), carriers, mission_slug, target))
+        changes.append(OtherMissionStatusChange(path, _path_at(repo_root, target_tip, path), carriers, mission_slug, target, mission_branch))
     return changes
 
 
