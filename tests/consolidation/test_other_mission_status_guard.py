@@ -10,6 +10,7 @@ files only).
 
 from __future__ import annotations
 
+import re
 import subprocess
 from dataclasses import replace
 from pathlib import Path
@@ -18,7 +19,10 @@ import pytest
 
 from specify_cli.consolidation.reconciliation import (
     OTHER_MISSION_STATUS_CHANGED,
+    ApprovedLaneContent,
     ApprovedWpCommitSet,
+    Divergence,
+    LaneContribution,
     MergeOutcomeVerifier,
     VerifyStatus,
 )
@@ -66,6 +70,10 @@ def repo(tmp_path: Path) -> Path:
     return root
 
 
+def _paths(divergence: Divergence) -> tuple[str, ...]:
+    return tuple(change.path for change in divergence.other_mission_status)
+
+
 def _claim(repo: Path, base: str, target: str) -> ApprovedWpCommitSet:
     """A production-shaped squash claim whose approved lane authored every landed blob."""
     changed = _git(repo, "diff", "--name-only", "--no-renames", "--diff-filter=AM", f"{base}..{target}").splitlines()
@@ -92,7 +100,7 @@ def test_landing_that_changes_another_missions_status_file_fails(repo: Path, fil
 
     assert result.status is VerifyStatus.FAIL
     assert result.divergence is not None
-    assert result.divergence.other_mission_status == (rel,)
+    assert _paths(result.divergence) == (rel,)
     assert OTHER_MISSION_STATUS_CHANGED in result.divergence.describe()
     assert rel in result.divergence.describe()
 
@@ -106,7 +114,7 @@ def test_landing_that_deletes_another_missions_status_file_fails(repo: Path) -> 
     result = MergeOutcomeVerifier(repo).verify(target, claim)
 
     assert result.status is VerifyStatus.FAIL
-    assert result.divergence is not None and result.divergence.other_mission_status == (rel,)
+    assert result.divergence is not None and _paths(result.divergence) == (rel,)
 
 
 def test_own_status_and_another_missions_planning_files_still_land(repo: Path) -> None:
@@ -185,8 +193,9 @@ def test_dry_run_forecast_reports_the_same_verdict(repo: Path) -> None:
 
     squash = verifier.forecast_content_verdict(["mission"], claim, squashed_tree=tree)
     assert squash.status is VerifyStatus.FAIL
-    assert squash.divergence is not None and squash.divergence.other_mission_status == (rel,)
-    assert verifier._forecast_other_mission_status(["mission"], claim, None) == ([rel], None)
+    assert squash.divergence is not None and _paths(squash.divergence) == (rel,)
+    changes, refuse = verifier._forecast_other_mission_status(["mission"], claim, None)
+    assert refuse is None and [change.path for change in changes] == [rel]
 
 
 def test_forecast_of_a_ref_ignores_target_side_changes_it_lacks(repo: Path) -> None:
@@ -199,3 +208,84 @@ def test_forecast_of_a_ref_ignores_target_side_changes_it_lacks(repo: Path) -> N
     claim = replace(_claim(repo, fork, target), excluded_window_base=target)
 
     assert MergeOutcomeVerifier(repo)._forecast_other_mission_status(["mission"], claim, None) == ([], None)
+
+
+# --- #7887 G4: the printed recovery depends on where the change sits and whether the target has the path.
+# The executed proof is tests/integration/test_other_mission_status_recovery_7887.py; these pin the text.
+
+
+def _recovery(divergence: Divergence) -> str:
+    return divergence.describe().split("; ", 1)[1]
+
+
+def test_recovery_for_an_added_file_removes_it_instead_of_restoring_it(repo: Path) -> None:
+    base = _git(repo, "rev-parse", "HEAD")
+    rel = "kitty-specs/third-mission/status.json"
+    target = _commit(repo, {"feature.py": "v1\n", rel: "{}\n"}, "landing adds a third Mission's snapshot")
+
+    result = MergeOutcomeVerifier(repo).verify("main", _claim(repo, base, target))
+
+    assert result.divergence is not None
+    recovery = _recovery(result.divergence)
+    assert f"`git rm -q -- {rel}`" in recovery
+    assert "git checkout" not in recovery, "the target has no such path to restore"
+    assert f"`spec-kitty consolidate --mission {OWN}`" in recovery
+
+
+def test_recovery_for_a_mission_branch_change_restores_from_the_named_target(repo: Path) -> None:
+    base = _git(repo, "rev-parse", "HEAD")
+    rel = f"kitty-specs/{OTHER}/status.json"
+    target = _commit(repo, {"feature.py": "v1\n", rel: '{"mission_number": "263"}\n'}, "landing rewrites another Mission")
+
+    result = MergeOutcomeVerifier(repo).verify("main", _claim(repo, base, target))
+
+    assert result.divergence is not None
+    recovery = _recovery(result.divergence)
+    assert recovery.startswith("the Mission branch carries this change")
+    assert f"`git checkout main -- {rel}`" in recovery and "<target>" not in recovery
+
+
+def test_recovery_for_a_lane_carried_change_undoes_it_on_the_lane_and_reviews_again(repo: Path) -> None:
+    """Restoring on the Mission branch cannot clear a change an approved lane carries: the lane brings it back."""
+    base = _git(repo, "rev-parse", "HEAD")
+    rel = f"kitty-specs/{OTHER}/status.events.jsonl"
+    target = _commit(repo, {"feature.py": "v1\n", rel: '{"rewritten": true}\n'}, "lane-a rewrites another Mission's log")
+    blob = _git(repo, "rev-parse", f"{target}:{rel}")
+    claim = replace(
+        _claim(repo, base, target),
+        path_contributions={rel: (LaneContribution(lane_id="lane-a", lane_commit=target, authored_blob=blob),)},
+        approved_lane_content=(ApprovedLaneContent(lane_id="lane-a", wp_ids=("WP01",), ancestors=frozenset(), final_state={rel: blob}),),
+    )
+
+    result = MergeOutcomeVerifier(repo).verify("main", claim)
+
+    assert result.divergence is not None
+    recovery = _recovery(result.divergence)
+    assert recovery.startswith("approved lane lane-a (WP01) carries this change")
+    steps = re.findall(r"`([^`]+)`", recovery)
+    assert steps == [
+        f"spec-kitty agent tasks move-task WP01 --to in_progress --mission {OWN}",
+        f"spec-kitty agent action implement WP01 --mission {OWN} --agent <agent>",
+        f"git checkout main -- {rel}",
+        'git commit -qm "Undo the change to another Mission\'s status file"',
+        f"spec-kitty agent tasks move-task WP01 --to for_review --mission {OWN} --agent <agent>",
+        f"spec-kitty consolidate --abort --mission {OWN}",
+        f"spec-kitty consolidate --mission {OWN}",
+    ]
+
+
+def test_a_lane_deletion_counts_as_carried(repo: Path) -> None:
+    base = _git(repo, "rev-parse", "HEAD")
+    rel = f"kitty-specs/{OTHER}/status.json"
+    target = _commit(repo, {"feature.py": "v1\n", rel: None}, "lane-a deletes another Mission's snapshot")
+    claim = replace(
+        _claim(repo, base, target),
+        authored_deletions=frozenset({rel}),
+        approved_lane_content=(ApprovedLaneContent(lane_id="lane-a", wp_ids=("WP01",), ancestors=frozenset(), final_state={rel: None}),),
+    )
+
+    result = MergeOutcomeVerifier(repo).verify("main", claim)
+
+    assert result.divergence is not None
+    recovery = _recovery(result.divergence)
+    assert "approved lane lane-a (WP01)" in recovery and f"`git checkout main -- {rel}`" in recovery

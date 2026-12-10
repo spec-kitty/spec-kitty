@@ -740,20 +740,31 @@ def _refuse_other_mission_status_changes(
     """
     from specify_cli.consolidation.git_probes import GitProbeError, resolve_commit
     from specify_cli.consolidation.reconciliation import _planning_prefix
-    from specify_cli.consolidation.reconciliation_other_mission import other_mission_status_changes_on_refs
+    from specify_cli.consolidation.reconciliation_other_mission import other_mission_status_changes_by_carrier
+    from specify_cli.consolidation.reconciliation_rendering import other_mission_status_recovery
 
-    refs = [*([mission_tip] if mission_tip else []), *lane_tips.values()]
+    lane_wp_ids = {lane.lane_id: tuple(lane.wp_ids) for lane in lanes_manifest.lanes}
     try:
         target_tip = resolve_commit(main_repo_root, lanes_manifest.target_branch)
-        paths = other_mission_status_changes_on_refs(main_repo_root, mission_slug, _planning_prefix(main_repo_root, mission_dir), target_tip, refs)
+        changes = other_mission_status_changes_by_carrier(
+            main_repo_root,
+            mission_slug,
+            _planning_prefix(main_repo_root, mission_dir),
+            target_tip,
+            mission_tip=mission_tip,
+            lane_tips=lane_tips,
+            lane_wp_ids=lane_wp_ids,
+            target=lanes_manifest.target_branch,
+        )
     except GitProbeError as exc:
         raise RuntimeError(f"The landing could not be checked for another Mission's status files ({exc}); no lane was merged.") from exc
-    if paths:
-        listed = ", ".join(f"'{path}'" for path in paths)
+    if changes:
+        listed = ", ".join(f"'{change.path}'" for change in changes)
+        rerun = f"spec-kitty orchestrator-api consolidate-mission --mission {mission_slug}"
+        recoveries = " ".join(f"For '{change.path}': {other_mission_status_recovery(change, rerun, clear_record=False)}." for change in changes)
         raise CodedPreflightRefused(
             f"{OTHER_MISSION_STATUS_CHANGED}: this landing changes another Mission's status record ({listed}); "
-            "a landing writes only its own Mission's status. Restore each file on the mission branch or lane from the target branch "
-            "(git checkout <target> -- <path>), commit, and re-run; no lane was merged.",
+            f"a landing writes only its own Mission's status, and no lane was merged. {recoveries}",
             error_code=OTHER_MISSION_STATUS_CHANGED,
         )
 

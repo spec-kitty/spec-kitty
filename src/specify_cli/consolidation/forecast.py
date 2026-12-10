@@ -500,7 +500,7 @@ def _refuse_unattributable_in_forecast(
             )
             raise typer.Exit(1)
         landing_refs = _forecast_landing_refs(lanes_manifest, resolved_target_branch, inputs.excluded_canceled_wp_ids)
-        result = MergeOutcomeVerifier(main_repo).forecast_content_verdict(landing_refs, claim, squashed_tree=squashed_tree)
+        result = MergeOutcomeVerifier(main_repo).forecast_content_verdict(landing_refs, claim, squashed_tree=squashed_tree, target=resolved_target_branch)
     except GitProbeError as exc:
         _emit_dry_run_error(
             error_msg=f"the closed-world reconciliation window could not be read ({exc}); the forecast cannot prove the landing is attributable (fail-closed).",
