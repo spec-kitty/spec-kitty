@@ -487,10 +487,22 @@ class TestLockManagement:
         lock_path = tmp_path / ".kittify" / "runtime" / "merge" / MISSION_ID / "lock"
         assert lock_path.exists()
 
-    def test_acquire_lock_fails_if_already_locked(self, tmp_path):
-        acquire_merge_lock(MISSION_ID, tmp_path)
-        result = acquire_merge_lock(MISSION_ID, tmp_path)
-        assert result is False
+    def test_acquire_lock_fails_while_another_process_holds_it(self, tmp_path):
+        from tests.consolidation.merge_lock_support import held_by_another_process
+
+        with held_by_another_process(MISSION_ID, tmp_path, owner_token="live"):
+            assert acquire_merge_lock(MISSION_ID, tmp_path) is False
+
+    def test_acquire_lock_again_in_the_holding_process_keeps_it(self, tmp_path):
+        assert acquire_merge_lock(MISSION_ID, tmp_path)
+        assert acquire_merge_lock(MISSION_ID, tmp_path) is True
+
+    def test_a_killed_runs_record_does_not_block_acquire(self, tmp_path):
+        """#8097: the record a SIGKILLed run leaves proves nothing; only a live OS lock excludes."""
+        from tests.consolidation.merge_lock_support import leave_killed_run_record
+
+        leave_killed_run_record(MISSION_ID, tmp_path, owner_token=MISSION_ID)
+        assert acquire_merge_lock(MISSION_ID, tmp_path) is True
 
     def test_release_lock_removes_file(self, tmp_path):
         acquire_merge_lock(MISSION_ID, tmp_path)

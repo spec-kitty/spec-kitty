@@ -28,6 +28,7 @@ import pytest
 from specify_cli.cli.commands.consolidate import _dispatch_abort
 from specify_cli.core.paths import resolve_merge_target_branch
 from specify_cli.consolidation.resolve import _resolve_target_branch
+from tests.consolidation.merge_lock_support import held_by_another_process, leave_killed_run_record
 from specify_cli.consolidation.state import (
     ConsolidationState,
     acquire_merge_lock,
@@ -239,17 +240,16 @@ class TestOwnedMergeLock:
         # Mission A's --abort must NOT free B's live merge lock.
         b_id = "01MMISSIONB" + "0" * 15
         _persist_state(tmp_path, slug="b", mission_id=b_id, target_branch="main", remaining=True)
-        acquire_merge_lock(_GLOBAL_LOCK_ID, tmp_path, owner_token=b_id)
+        with held_by_another_process(_GLOBAL_LOCK_ID, tmp_path, owner_token=b_id):
+            outcome = release_merge_lock_if_owned(_GLOBAL_LOCK_ID, tmp_path, owner_token="01MMISSIONA" + "0" * 15)
 
-        outcome = release_merge_lock_if_owned(_GLOBAL_LOCK_ID, tmp_path, owner_token="01MMISSIONA" + "0" * 15)
-
-        assert outcome == "left_live", "a DIFFERENT mission's live lock must be untouched (#4996)"
-        assert is_merge_locked(_GLOBAL_LOCK_ID, tmp_path)
-        assert read_merge_lock_owner(_GLOBAL_LOCK_ID, tmp_path) == b_id
+            assert outcome == "left_live", "a DIFFERENT mission's live lock must be untouched (#4996)"
+            assert is_merge_locked(_GLOBAL_LOCK_ID, tmp_path)
+            assert read_merge_lock_owner(_GLOBAL_LOCK_ID, tmp_path) == b_id
 
     def test_release_if_owned_reclaims_dead_owner(self, tmp_path: Path) -> None:
-        # Owner mission has no active merge state (dead) — reclaimable via liveness.
-        acquire_merge_lock(_GLOBAL_LOCK_ID, tmp_path, owner_token="01MDEADOWNER")
+        # #8097: the owner's run was killed: its record is left and no process holds the lock.
+        leave_killed_run_record(_GLOBAL_LOCK_ID, tmp_path, owner_token="01MDEADOWNER")
         outcome = release_merge_lock_if_owned(_GLOBAL_LOCK_ID, tmp_path, owner_token="01MABORTER" + "0" * 16)
         assert outcome == "released_stale"
         assert not is_merge_locked(_GLOBAL_LOCK_ID, tmp_path)
@@ -258,18 +258,21 @@ class TestOwnedMergeLock:
         outcome = release_merge_lock_if_owned(_GLOBAL_LOCK_ID, tmp_path, owner_token="mission-A")
         assert outcome == "absent"
 
-    def test_release_if_owned_leaves_legacy_lock_when_a_merge_is_live(self, tmp_path: Path) -> None:
-        # A no-owner legacy lock is only reclaimed when no merge is active.
+    def test_release_if_owned_leaves_a_legacy_record_while_a_live_process_holds_the_lock(self, tmp_path: Path) -> None:
+        with held_by_another_process(_GLOBAL_LOCK_ID, tmp_path, body="legacy-timestamp"):
+            outcome = release_merge_lock_if_owned(_GLOBAL_LOCK_ID, tmp_path, owner_token="01MABORTER")
+
+            assert outcome == "left_live"
+            assert is_merge_locked(_GLOBAL_LOCK_ID, tmp_path)
+
+    def test_release_if_owned_reclaims_a_killed_runs_record_even_while_its_mission_has_state(self, tmp_path: Path) -> None:
+        # #8097: an active merge record is exactly what a SIGKILLed run leaves; it never proves the run alive.
         b_id = "01MMISSIONB" + "0" * 15
         _persist_state(tmp_path, slug="b", mission_id=b_id, target_branch="main", remaining=True)
-        lock_path = get_merge_runtime_dir(_GLOBAL_LOCK_ID, tmp_path) / "lock"
-        lock_path.parent.mkdir(parents=True, exist_ok=True)
-        lock_path.write_text("legacy-timestamp", encoding="utf-8")
+        leave_killed_run_record(_GLOBAL_LOCK_ID, tmp_path, owner_token=b_id)
 
-        outcome = release_merge_lock_if_owned(_GLOBAL_LOCK_ID, tmp_path, owner_token="01MABORTER")
-
-        assert outcome == "left_live"
-        assert is_merge_locked(_GLOBAL_LOCK_ID, tmp_path)
+        assert release_merge_lock_if_owned(_GLOBAL_LOCK_ID, tmp_path, owner_token="01MABORTER") == "released_stale"
+        assert not is_merge_locked(_GLOBAL_LOCK_ID, tmp_path)
 
 
 class TestAbortHonorsLockOwnership:
@@ -285,12 +288,11 @@ class TestAbortHonorsLockOwnership:
         # holding the global lock.
         _persist_state(repo, slug="mission-a", mission_id=a_id, target_branch="main", remaining=True)
         _persist_state(repo, slug="mission-b", mission_id=b_id, target_branch="main", remaining=True)
-        acquire_merge_lock(_GLOBAL_LOCK_ID, repo, owner_token=b_id)
+        with held_by_another_process(_GLOBAL_LOCK_ID, repo, owner_token=b_id):
+            _dispatch_abort(repo, "mission-a")
 
-        _dispatch_abort(repo, "mission-a")
-
-        assert is_merge_locked(_GLOBAL_LOCK_ID, repo), "abort of mission A must not free mission B's live global lock (#4996)"
-        assert read_merge_lock_owner(_GLOBAL_LOCK_ID, repo) == b_id
+            assert is_merge_locked(_GLOBAL_LOCK_ID, repo), "abort of mission A must not free mission B's live global lock (#4996)"
+            assert read_merge_lock_owner(_GLOBAL_LOCK_ID, repo) == b_id
 
     def test_abort_of_owning_mission_frees_global_lock(self, tmp_path: Path) -> None:
         repo = _init_repo(tmp_path / "repo")

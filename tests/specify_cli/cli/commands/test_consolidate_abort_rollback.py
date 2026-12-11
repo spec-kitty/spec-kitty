@@ -10,12 +10,14 @@ from __future__ import annotations
 import dataclasses
 import json
 import subprocess
+from collections.abc import Iterator
 from pathlib import Path
 
 import pytest
 import typer
 
 from specify_cli.cli.commands import consolidate
+from tests.consolidation.merge_lock_support import held_by_another_process
 from specify_cli.consolidation.rollback import begin_attempt, record_post_mutation_tips
 from specify_cli.consolidation.state import (
     ConsolidationState,
@@ -155,9 +157,12 @@ def test_a_verified_landing_is_kept(repo: Path) -> None:
     assert _git(repo, "rev-parse", "main") == landed
 
 
-def _plant_live_other_mission(repo: Path) -> None:
+@pytest.fixture
+def live_other_mission(repo: Path) -> Iterator[None]:
+    """Another Mission's consolidation, running: its record, and the merge lock held by a live process (#8097)."""
     save_state(ConsolidationState(mission_id=_OTHER_ID, mission_slug="other", target_branch="main", wp_order=["WP01"]), repo)
-    assert acquire_merge_lock(_LOCK, repo, owner_token=_OTHER_ID)
+    with held_by_another_process(_LOCK, repo, owner_token=_OTHER_ID):
+        yield
 
 
 def test_lock_is_taken_for_the_abort_when_free(repo: Path) -> None:
@@ -177,9 +182,9 @@ def test_lock_already_owned_by_this_mission_does_not_block(repo: Path) -> None:
     assert read_merge_lock_owner(_LOCK, repo) == _MISSION_ID
 
 
+@pytest.mark.usefixtures("live_other_mission")
 def test_lock_held_by_a_live_other_mission_refuses_and_leaves_it_alone(repo: Path) -> None:
     state = _state(repo)
-    _plant_live_other_mission(repo)
 
     with pytest.raises(typer.Exit) as excinfo:
         consolidate._abort_hold_global_lock_or_exit(repo, state)
@@ -236,11 +241,11 @@ def test_merge_workspace_abort_is_a_noop_without_an_active_record_or_workspace(r
     assert consolidate._abort_merge_workspace(repo, _state(repo)) is False  # active record, no workspace dir
 
 
+@pytest.mark.usefixtures("live_other_mission")
 def test_no_snapshot_with_a_live_foreign_lock_proceeds_and_leaves_that_lock(repo: Path) -> None:
     """FR-005: a pre-fix record (no snapshot) moves no refs, so it neither needs nor is refused by the lock."""
     state = _state(repo, snapshot=False)
     save_state(state, repo)
-    _plant_live_other_mission(repo)
 
     with consolidate.console.capture() as capture:
         git_merge_aborted, cleared, _report = consolidate._abort_lock_restore_clear(repo, "abort-unit", (None, state))
@@ -283,6 +288,7 @@ def test_abort_success_line_names_the_record_restore_targets_when_a_restore_left
     assert "Branches restored to their pre-consolidation commits" in consolidate._abort_success_line("m", restored=True, report=RollbackReport(outcomes=(on,)))
 
 
+@pytest.mark.usefixtures("live_other_mission")
 def test_abort_with_a_snapshot_refuses_while_a_live_foreign_merge_holds_the_lock(repo: Path) -> None:
     """Wiring guard: ``_abort_lock_restore_clear`` must take the global lock BEFORE it restores anything.
 
@@ -293,7 +299,6 @@ def test_abort_with_a_snapshot_refuses_while_a_live_foreign_merge_holds_the_lock
     _advance_both(repo)
     record_post_mutation_tips(repo, state)
     advanced = {b: _git(repo, "rev-parse", b) for b in state.pre_mutation_refs}
-    _plant_live_other_mission(repo)
 
     with pytest.raises(typer.Exit) as excinfo:
         consolidate._abort_lock_restore_clear(repo, "abort-unit", (None, state))
