@@ -143,15 +143,7 @@ UNRESOLVABLE_BASELINE = 1
 #: ``(repo-relative test path, module, name)`` -> reason. Legitimately
 #: non-intercepting patches only (e.g. identity assertion on a re-export).
 #: Each entry needs a TODO pointing at #2561.
-_REVIEW_PTR = "tests/agent/test_review_feedback_pointer_2x_unit.py"
-_REVIEW_PTR_REASON = (
-    "TODO(#2561): the whole file is skipped (IS_2X_BRANCH is false), so the dead patch cannot be "
-    "re-pointed and verified; re-point or delete when the 2.x review-pointer contract is revived"
-)
-ALLOWLIST: dict[tuple[str, str, str], str] = {
-    (_REVIEW_PTR, "tasks", "read_events"): _REVIEW_PTR_REASON,
-    (_REVIEW_PTR, "tasks", "safe_commit"): _REVIEW_PTR_REASON,
-}
+ALLOWLIST: dict[tuple[str, str, str], str] = {}
 
 Hit = tuple[str, int, str, str]  # (file, line, module, name)
 
