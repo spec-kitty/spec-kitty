@@ -1293,9 +1293,9 @@ a different namespace: they ride inside `data`, they are not
 [Experimental verbs](#experimental-verbs)). It is not a replacement for the host command, and it
 gives weaker guarantees (#5722):
 
-- **No reconciliation gate.** It merges the code lanes directly and never runs the gate that
+- **No reconciliation gate.** It consolidates the code lanes directly and never runs the gate that
   `spec-kitty consolidate` runs against the landed result.
-- **No rollback.** A refusal or failure after its first lane merge restores nothing. Lanes it
+- **No rollback.** A refusal or failure after it consolidates its first lane restores nothing. Lanes it
   consolidated before a later refusal stay on the Mission branch.
 - **Different default strategy.** It defaults to `--strategy merge`; `spec-kitty consolidate`
   defaults to `squash`.
