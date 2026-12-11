@@ -2203,3 +2203,5 @@ def _remove_lane_worktree(repo_root: Path, worktree_path: Path, mission_slug: st
         return
     if result.outcome is RemoveOutcome.RETAINED_DIRTY:
         print(f"Warning: kept leftover lane worktree {worktree_path} after a planning-commit merge conflict: it holds local changes that exist nowhere else.")
+    for kept in result.kept_worktree_refs:  # #7302 item 2
+        print(kept.line())

@@ -119,6 +119,8 @@ class LaneCleanupResult:
     recreate: str | None = None  # e.g. "git branch <b> <sha>"
     detail: str | None = None  # e.g. the retention key that kept the lane
     recoverable: str | None = None  # the lane-tip ref kept for a lane removed on the Mission-branch proof
+    #: #7302 item 2: one printed line per commit only the removed worktree's own refs held, kept first.
+    kept_worktree_refs: tuple[str, ...] = ()
 
     def to_json(self, repo_root: Path | None = None) -> dict[str, str | None]:
         """The contract object (``contracts/consolidate-cleanup-report.md``)."""
@@ -159,6 +161,14 @@ class LaneCleanupReport:
 
 
 def _render_result(result: LaneCleanupResult) -> list[str]:
+    return [*_render_outcome(result), *(f"            {line}" for line in result.kept_worktree_refs)]
+
+
+def _with_kept_worktree_refs(result: LaneCleanupResult, lines: tuple[str, ...]) -> LaneCleanupResult:
+    return replace(result, kept_worktree_refs=(*result.kept_worktree_refs, *lines)) if lines else result
+
+
+def _render_outcome(result: LaneCleanupResult) -> list[str]:
     lane = result.item.lane_id
     if result.outcome is LaneCleanupOutcome.RETAINED_BY_POLICY:
         return [f"  Retained  {lane}  retained by policy ({result.detail})"]
@@ -529,13 +539,14 @@ class MainTodayRemover:
     def remove(self, item: LaneCleanupItem, *, landing: LandingProof | None) -> LaneCleanupResult:
         # ``safe_is_dir`` (#3194): an unstattable worktree raises on every interpreter, so it
         # is never silently read as absent; ``apply`` turns the raise into a kept lane.
+        kept: tuple[str, ...] = ()
         if item.worktree is not None and safe_is_dir(item.worktree):
-            refused = self._remove_worktree(item, item.worktree, landing)
+            refused, kept = self._remove_worktree(item, item.worktree, landing)
             if refused is not None:
                 return refused
         if item.branch is None:
-            return LaneCleanupResult(item=item, outcome=LaneCleanupOutcome.REMOVED)
-        return self._delete_branch(item, item.branch)
+            return _with_kept_worktree_refs(LaneCleanupResult(item=item, outcome=LaneCleanupOutcome.REMOVED), kept)
+        return _with_kept_worktree_refs(self._delete_branch(item, item.branch), kept)
 
     def _process_refusal(self, item: LaneCleanupItem, worktree: Path) -> LaneCleanupResult | None:
         probe = self._probe([worktree])
@@ -546,24 +557,24 @@ class MainTodayRemover:
             return _kept(item, PROCESS_IN_WORKTREE, f"close the shell, editor or process standing in {worktree}", detail=f"{worktree} is in use.")
         return None
 
-    def _remove_worktree(self, item: LaneCleanupItem, worktree: Path, landing: LandingProof | None) -> LaneCleanupResult | None:
-        """Remove the worktree; a result only when the lane is kept."""
+    def _remove_worktree(self, item: LaneCleanupItem, worktree: Path, landing: LandingProof | None) -> tuple[LaneCleanupResult | None, tuple[str, ...]]:
+        """Remove the worktree: ``(result when the lane is kept, else None; the lines of commits kept first)``."""
         if landing is not None:
             refused = self._process_refusal(item, worktree)
             if refused is not None:
-                return refused
+                return refused, ()
         try:
-            guarded_worktree_remove(worktree, retain=False, context=self._context)
+            removed = guarded_worktree_remove(worktree, retain=False, context=self._context)
         except DestructiveOpRefused as refusal:
-            return _kept(item, refusal.error_code, refusal.remediation, detail=_refusal_detail(refusal, worktree))
+            return _kept(item, refusal.error_code, refusal.remediation, detail=_refusal_detail(refusal, worktree)), ()
         except RuntimeError as exc:
             if _registered(self._repo_root, worktree):
-                return _kept(item, _WORKTREE_REMOVE_REFUSED_BY_GIT, f"git refused to remove {worktree} ({exc})", detail=None)
+                return _kept(item, _WORKTREE_REMOVE_REFUSED_BY_GIT, f"git refused to remove {worktree} ({exc})", detail=None), ()
             # Not a registered worktree: nothing the guard can prove, nothing removed (the old contract).
-            return None
+            return None, ()
         if self._after_worktree_removed is not None:
             self._after_worktree_removed()  # e.g. let Windows release file handles before the next removal
-        return None
+        return None, tuple(kept.line() for kept in removed.kept_worktree_refs)
 
     def _delete_branch(self, item: LaneCleanupItem, branch: str) -> LaneCleanupResult:
         from specify_cli.lanes import lane_tip
@@ -669,11 +680,13 @@ class GuardedLaneRemover:
             self._after_worktree_removed()
         if not result.branch_deleted:
             self._restore_tip(item.branch, prior_tip)
+        kept = tuple(kept_ref.line() for kept_ref in result.kept_worktree_refs)
         if result.refusal is not None:
-            return replace(_kept(item, result.refusal, f"the worktree was removed but {item.branch} was kept", detail=None), recreate=result.recreate)
+            kept_lane = replace(_kept(item, result.refusal, f"the worktree was removed but {item.branch} was kept", detail=None), recreate=result.recreate)
+            return _with_kept_worktree_refs(kept_lane, kept)
         if result.branch_deleted:
-            return self._after_branch_deleted(item, item.branch, removal.tip, recreate=result.recreate)
-        return LaneCleanupResult(item=item, outcome=LaneCleanupOutcome.REMOVED, recreate=result.recreate)
+            return _with_kept_worktree_refs(self._after_branch_deleted(item, item.branch, removal.tip, recreate=result.recreate), kept)
+        return _with_kept_worktree_refs(LaneCleanupResult(item=item, outcome=LaneCleanupOutcome.REMOVED, recreate=result.recreate), kept)
 
     def _name_tip_before_removal(self, branch: str, tip: str) -> str | None:
         """Write the lane-tip ref at ``tip`` before the guard may delete the branch; return the ref's earlier value.

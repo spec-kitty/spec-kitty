@@ -280,6 +280,8 @@ class PruneOutcome:
     recreate: str
     refusal: str | None
     kept_commits: tuple[str, ...] = ()
+    #: #7302 item 2: commits only the removed worktree's own refs held, kept before it went (one printed line each).
+    kept_worktree_refs: tuple[str, ...] = ()
 
     def to_json(self) -> dict[str, Any]:
         return {
@@ -292,6 +294,7 @@ class PruneOutcome:
             "recreate": self.recreate,
             "refusal": self.refusal,
             "kept_commits": list(self.kept_commits),
+            "kept_worktree_refs": list(self.kept_worktree_refs),
         }
 
 
@@ -960,6 +963,7 @@ def _removed(verdict: WorktreeVerdict, result: LandedRemovalResult) -> PruneOutc
         recreate=result.recreate,
         refusal=refusal,
         kept_commits=result.kept_commits,
+        kept_worktree_refs=tuple(kept.line() for kept in result.kept_worktree_refs),
     )
 
 
