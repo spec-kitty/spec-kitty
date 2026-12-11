@@ -1670,22 +1670,21 @@ def _kind_singular(plural: str) -> str:
     return singular
 
 
-def _load_built_in_ids_per_kind() -> dict[str, set[str]]:
-    """Return the set of built-in artifact IDs per plural directory.
+# One entry: the built-in artifact ids of the last scanned file set. A pack validation needs the
+# ids of every built-in artifact, and parsing the whole shipped catalog on each call made every
+# ``validate_pack`` pay for it. The key is the set of files with their size and mtime, so a changed,
+# added or removed built-in file is read again.
+_BUILT_IN_IDS_MEMO: dict[tuple[object, ...], dict[str, frozenset[str]]] = {}
 
-    Best-effort: when the built-in doctrine root cannot be located (stripped
-    test environment), returns an empty mapping. Callers must treat absent
-    entries as "no known built-ins for this kind", which downgrades the
-    intent-aware pass to a no-op for that kind.
-    """
-    ids_per_kind: dict[str, set[str]] = {}
+
+def _built_in_artifact_files() -> dict[str, list[Path]]:
+    """Return the built-in artifact files per plural directory (no file is opened)."""
     # Built-in content flattened to packs/built-in/<kind>/ (relocation mission);
     # resolve via the shared built_in_dir(kind) seam rather than a locally
     # bound "built-in" root joined per-plural (the variable-indirected drift
     # class this seam exists to close).
-    registry = artifact_schema_registry()
-    parser = _yaml_parser()
-    for plural, (glob, _schema) in registry.items():
+    files_per_kind: dict[str, list[Path]] = {}
+    for plural, (glob, _schema) in artifact_schema_registry().items():
         try:
             kind_dir = built_in_dir(ArtifactKind.from_plural(plural))
         except (
@@ -1693,10 +1692,27 @@ def _load_built_in_ids_per_kind() -> dict[str, set[str]]:
             BuiltInContentDirNotAvailable,  # carve-out kind (e.g. mission_step_contracts)
         ):
             continue
-        if not kind_dir.is_dir():
-            continue
+        if kind_dir.is_dir():
+            files_per_kind[plural] = sorted(kind_dir.rglob(glob))
+    return files_per_kind
+
+
+def _built_in_files_fingerprint(files_per_kind: dict[str, list[Path]]) -> tuple[object, ...]:
+    """Identify *files_per_kind* by path, size and mtime; raises ``OSError`` for a vanished file."""
+    stats: list[tuple[str, str, int, int]] = []
+    for plural, files in files_per_kind.items():
+        for path in files:
+            stat = path.stat()
+            stats.append((plural, str(path), stat.st_size, stat.st_mtime_ns))
+    return tuple(stats)
+
+
+def _parse_built_in_ids(files_per_kind: dict[str, list[Path]]) -> dict[str, frozenset[str]]:
+    parser = _yaml_parser()
+    ids_per_kind: dict[str, frozenset[str]] = {}
+    for plural, files in files_per_kind.items():
         collected: set[str] = set()
-        for built_in_file in kind_dir.rglob(glob):
+        for built_in_file in files:
             try:
                 data = parser.load(built_in_file)
             except (YAMLError, OSError):
@@ -1704,8 +1720,34 @@ def _load_built_in_ids_per_kind() -> dict[str, set[str]]:
             if isinstance(data, dict) and isinstance(data.get("id"), str):
                 collected.add(data["id"])
         if collected:
-            ids_per_kind[plural] = collected
+            ids_per_kind[plural] = frozenset(collected)
     return ids_per_kind
+
+
+def _load_built_in_ids_per_kind() -> dict[str, set[str]]:
+    """Return the set of built-in artifact IDs per plural directory.
+
+    Best-effort: when the built-in doctrine root cannot be located (stripped
+    test environment), returns an empty mapping. Callers must treat absent
+    entries as "no known built-ins for this kind", which downgrades the
+    intent-aware pass to a no-op for that kind.
+
+    The parsed ids are kept for the process while the built-in files are
+    unchanged (see ``_BUILT_IN_IDS_MEMO``). Every call returns fresh sets.
+    """
+    files_per_kind = _built_in_artifact_files()
+    try:
+        key = _built_in_files_fingerprint(files_per_kind)
+    except OSError:
+        parsed = _parse_built_in_ids(files_per_kind)
+    else:
+        cached = _BUILT_IN_IDS_MEMO.get(key)
+        if cached is None:
+            cached = _parse_built_in_ids(files_per_kind)
+            _BUILT_IN_IDS_MEMO.clear()
+            _BUILT_IN_IDS_MEMO[key] = cached
+        parsed = cached
+    return {plural: set(ids) for plural, ids in parsed.items()}
 
 
 # ---------------------------------------------------------------------------
