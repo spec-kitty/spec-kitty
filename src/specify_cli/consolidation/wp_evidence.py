@@ -77,6 +77,7 @@ from specify_cli.lanes.for_review_gate import status_only_excluded_prefixes
 from specify_cli.lanes.models import ExecutionLane, LanesManifest
 from specify_cli.ownership.matching import matches_owned, owned_patterns
 from specify_cli.status import is_migration_actor
+from specify_cli.status_lanes import REVIEWED_LANES
 
 if TYPE_CHECKING:
     from mission_runtime import ClaimCommitUnresolved, OwnedCheckout
@@ -119,7 +120,7 @@ NO_IMPLEMENTATION = "no_implementation"
 #: The CLI flag (on ``accept`` and ``consolidate``) that records that attestation.
 ATTEST_NO_IMPLEMENTATION_FLAG = "--attest-no-implementation"
 
-_APPROVED_MEMBERSHIP_LANES: frozenset[str] = frozenset({"approved", "done"})
+_APPROVED_MEMBERSHIP_LANES: frozenset[str] = REVIEWED_LANES
 _ALL_CODES: tuple[str, ...] = (*_NEUTRAL_CODES, *_SINGLE_BRANCH_ALIASES)
 
 _CANNOT_VERIFY = "so implementation evidence cannot be verified."
@@ -479,7 +480,7 @@ def _is_no_implementation_attestation(event: Any) -> bool:
 
 
 #: Lanes a work package may sit in without voiding its no-implementation attestation.
-_ATTESTATION_KEEPING_LANES = frozenset({"approved", "done"})
+_ATTESTATION_KEEPING_LANES = REVIEWED_LANES
 
 
 def _in_force_attestations(events: Iterable[Any]) -> dict[str, Any]:

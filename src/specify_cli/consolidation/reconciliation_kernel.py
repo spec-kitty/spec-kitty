@@ -19,13 +19,14 @@ from specify_cli.core.constants import KITTIFY_DIR, KITTY_SPECS_DIR
 from specify_cli.invocation.op_commit_policy import ROOT_KITTY_OPS_RECORD_RE
 from specify_cli.lanes.compute import is_planning_lane, lane_created_branch, lane_fully_canceled
 from specify_cli.lanes.models import ExecutionLane, LanesManifest
+from specify_cli.status_lanes import REVIEWED_LANES
 
 
 # Lanes that count as "approved" (an acceptable, merge-ready ending) for claim
 # membership. ``done`` is included so a resume that already baked ``done`` for a
 # WP still recognizes it as claimed (never re-derived here — the strings mirror
 # ``status.models.Lane`` values, the single lane vocabulary).
-_APPROVED_MEMBERSHIP_LANES: frozenset[str] = frozenset({"approved", "done"})
+_APPROVED_MEMBERSHIP_LANES: frozenset[str] = REVIEWED_LANES
 
 
 # A repo-ROOT ``kitty-ops/<ULID>.jsonl`` Op-record orphan (#2251) — anchored to the

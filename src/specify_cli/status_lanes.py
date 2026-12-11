@@ -34,13 +34,14 @@ LANE_ALIASES: dict[str, str] = {
 
 TERMINAL_LANES: frozenset[str] = frozenset({"done", "canceled"})
 
-#: Lanes that are an acceptable mission ending *unconditionally* — approved and
-#: done are always a valid ending regardless of provenance. ``canceled`` is a
-#: TERMINAL lane (see :data:`TERMINAL_LANES`) but is deliberately NOT here:
-#: acceptability, terminality, and provenance are three separable decisions
-#: (post-spec squad F2). ``canceled`` is acceptable only with operator-authored
-#: provenance, decided in :func:`is_acceptable_ending`.
-_UNCONDITIONALLY_ACCEPTABLE_LANES: frozenset[str] = frozenset({"approved", "done"})
+#: Lanes a work package reaches only through a passed review: ``approved`` and
+#: ``done``. They are an acceptable mission ending *unconditionally*, regardless
+#: of provenance. ``canceled`` is a TERMINAL lane (see :data:`TERMINAL_LANES`)
+#: but is deliberately NOT here: acceptability, terminality, and provenance are
+#: three separable decisions (post-spec squad F2). ``canceled`` is acceptable
+#: only with operator-authored provenance, decided in :func:`is_acceptable_ending`.
+#: The one definition of this set: import it, do not retype it.
+REVIEWED_LANES: frozenset[str] = frozenset({"approved", "done"})
 
 #: The ``reason_source`` discriminator value that marks a canceled event's
 #: reason as operator-authored (as opposed to the CLI's auto-synthesized
@@ -68,7 +69,7 @@ def is_acceptable_ending(lane: str, *, has_provenance: bool) -> bool:
     snapshot via :func:`has_operator_provenance` (C-002). References the
     canonical :data:`TERMINAL_LANES` set only to classify ``canceled``.
     """
-    if lane in _UNCONDITIONALLY_ACCEPTABLE_LANES:
+    if lane in REVIEWED_LANES:
         return True
     # ``done`` already returned above, so the only remaining TERMINAL lane is
     # ``canceled`` — the sole lane whose acceptability turns on provenance.

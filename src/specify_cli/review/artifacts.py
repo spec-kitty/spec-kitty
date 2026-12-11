@@ -23,8 +23,9 @@ from ruamel.yaml import YAML
 from kernel.errors import GuardedReadError
 from kernel.guarded_read import read_guarded
 from kernel.yaml_io import serialize_mapping
+from specify_cli.status_lanes import REVIEWED_LANES
 
-TERMINAL_REVIEW_LANES = frozenset({"approved", "done"})
+TERMINAL_REVIEW_LANES = REVIEWED_LANES
 
 
 class ReviewArtifactReadError(GuardedReadError, ValueError):

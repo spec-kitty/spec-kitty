@@ -28,6 +28,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
 from kernel.clock import UTC, parse_iso
+from specify_cli.status_lanes import TERMINAL_LANES
 
 if TYPE_CHECKING:
     from specify_cli.status.models import StatusEvent
@@ -41,7 +42,6 @@ __all__ = [
 ]
 
 _DONE = "done"
-_TERMINAL_LANES = frozenset({_DONE, "canceled"})
 
 
 class LandingVerdict(StrEnum):
@@ -128,7 +128,7 @@ def _latest_done_at(transitions: Iterable[StatusEvent]) -> str | None:
 
 def _unfinished(work_packages: Mapping[str, Any]) -> list[str]:
     lanes = {wp_id: str(state.get("lane", "")) if isinstance(state, Mapping) else "" for wp_id, state in work_packages.items()}
-    return [f"{wp_id} {lane or 'unknown'}" for wp_id, lane in sorted(lanes.items()) if lane not in _TERMINAL_LANES]
+    return [f"{wp_id} {lane or 'unknown'}" for wp_id, lane in sorted(lanes.items()) if lane not in TERMINAL_LANES]
 
 
 def _has_done(work_packages: Mapping[str, Any]) -> bool:
