@@ -16,7 +16,7 @@ replace and re-applies its mode afterward, mirroring the sibling writers
 This Windows-only I/O check is the OS-specific gate (``windows_ci``, runs on the per-PR
 Windows job and auto-skips off-win32 via ``tests/conftest.py``). The cross-platform
 assertion of the write-bit-restore path -- observable on POSIX via the final mode -- lives
-in ``tests/specify_cli/test_atomic_write.py`` and ``tests/kernel/test_atomic.py`` and gates
+in ``tests/kernel/test_atomic.py`` and gates
 every PR on every platform.
 """
 

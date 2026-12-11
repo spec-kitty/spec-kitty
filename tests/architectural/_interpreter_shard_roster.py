@@ -290,7 +290,6 @@ INTERPRETER_SHARDS: tuple[InterpreterShard, ...] = (
             "tests/specify_cli/services",  # pinned-service launcher (#6590)
             "tests/specify_cli/test_1716_closeout_regression.py",
             "tests/specify_cli/test_analysis_report_symlink_loops.py",
-            "tests/specify_cli/test_atomic_write.py",
             "tests/specify_cli/test_audit_tail_readers.py",
             "tests/specify_cli/test_charter_activate_vendored_click.py",
             "tests/specify_cli/test_charter_lifecycle_gates.py",

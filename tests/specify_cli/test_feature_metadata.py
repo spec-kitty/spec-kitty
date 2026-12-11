@@ -9,7 +9,6 @@ from unittest.mock import patch
 
 import pytest
 
-from specify_cli.core.atomic import atomic_write
 from specify_cli.core.paths import MissionMetaReadError
 from specify_cli.mission_metadata import (
     HISTORY_CAP,
@@ -238,7 +237,7 @@ class TestWriteMeta:
         _write_meta_file(tmp_path, _minimal_meta())
 
         with (
-            patch("specify_cli.core.atomic.os.replace", side_effect=OSError("boom")),
+            patch("os.replace", side_effect=OSError("boom")),
             pytest.raises(OSError, match="boom"),
         ):
             write_meta(tmp_path, _minimal_meta())
@@ -250,74 +249,6 @@ class TestWriteMeta:
         # No temp files left
         temp_files = list(tmp_path.glob(".atomic-*.tmp"))
         assert temp_files == []
-
-
-# ===================================================================
-# atomic_write tests (shared utility, imported from specify_cli.core.atomic)
-# ===================================================================
-
-
-class TestAtomicWrite:
-    """Tests for atomic_write()."""
-
-    def test_creates_file(self, tmp_path: Path) -> None:
-        target = tmp_path / "test.json"
-        atomic_write(target, '{"key": "value"}\n')
-        assert target.read_text(encoding="utf-8") == '{"key": "value"}\n'
-
-    def test_replaces_existing_file(self, tmp_path: Path) -> None:
-        target = tmp_path / "test.json"
-        target.write_text("old content", encoding="utf-8")
-        atomic_write(target, "new content")
-        assert target.read_text(encoding="utf-8") == "new content"
-
-    def test_no_temp_file_on_success(self, tmp_path: Path) -> None:
-        target = tmp_path / "test.json"
-        atomic_write(target, "content")
-        temp_files = list(tmp_path.glob(".atomic-*.tmp"))
-        assert temp_files == []
-
-    def test_cleanup_on_write_failure(self, tmp_path: Path) -> None:
-        target = tmp_path / "test.json"
-        target.write_text("original", encoding="utf-8")
-
-        with (
-            patch("specify_cli.core.atomic.os.replace", side_effect=OSError("disk full")),
-            pytest.raises(OSError),
-        ):
-            atomic_write(target, "new content")
-
-        assert target.read_text(encoding="utf-8") == "original"
-        temp_files = list(tmp_path.glob(".atomic-*.tmp"))
-        assert temp_files == []
-
-    def test_write_is_complete_not_truncated(self, tmp_path: Path) -> None:
-        """Verify the output file byte length matches the encoded input.
-
-        This guards against short-write bugs where os.write() returns fewer
-        bytes than requested and the caller ignores the return value.
-        """
-        # Use a payload large enough that a short write would be detectable
-        content = '{"data": "' + "x" * 100_000 + '"}\n'
-        target = tmp_path / "big.json"
-        atomic_write(target, content)
-
-        expected_bytes = content.encode("utf-8")
-        actual_bytes = target.read_bytes()
-        assert len(actual_bytes) == len(expected_bytes)
-        assert actual_bytes == expected_bytes
-
-    def test_write_complete_with_unicode(self, tmp_path: Path) -> None:
-        """Verify multi-byte Unicode content is fully written (not truncated)."""
-        # Multi-byte characters: each is 3+ bytes in UTF-8
-        content = '{"name": "' + "\u00fc\u00e4\u00f6\u00df" * 5000 + '"}\n'
-        target = tmp_path / "unicode.json"
-        atomic_write(target, content)
-
-        expected_bytes = content.encode("utf-8")
-        actual_bytes = target.read_bytes()
-        assert len(actual_bytes) == len(expected_bytes)
-        assert actual_bytes == expected_bytes
 
 
 # ===================================================================

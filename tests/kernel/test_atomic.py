@@ -11,6 +11,7 @@ Coverage:
 
 from __future__ import annotations
 
+import os
 import stat
 import tempfile
 from pathlib import Path
@@ -479,3 +480,39 @@ def test_atomic_write_restores_read_only_mode_when_replace_fails(tmp_path: Path)
 
     assert target.read_text(encoding="utf-8") == "old"
     assert stat.S_IMODE(target.stat().st_mode) == stat.S_IREAD
+
+
+def test_a_failed_replace_leaves_the_original_content_and_no_temp_file(tmp_path: Path) -> None:
+    target = tmp_path / "data.txt"
+    target.write_text("original", encoding="utf-8")
+
+    with patch("os.replace", side_effect=OSError("disk error")), pytest.raises(OSError, match="disk error"):
+        atomic_write(target, "replacement")
+
+    assert target.read_text(encoding="utf-8") == "original"
+    assert list(tmp_path.glob(".atomic-*.tmp")) == []
+
+
+def test_an_interrupt_during_replace_leaves_no_target_and_no_temp_file(tmp_path: Path) -> None:
+    """The cleanup catches ``BaseException``, so Ctrl-C mid-write leaves nothing behind."""
+    target = tmp_path / "data.txt"
+
+    with patch("os.replace", side_effect=KeyboardInterrupt), pytest.raises(KeyboardInterrupt):
+        atomic_write(target, "interrupted")
+
+    assert not target.exists()
+    assert list(tmp_path.glob(".atomic-*.tmp")) == []
+
+
+def test_a_writable_destination_is_replaced_and_stays_writable(tmp_path: Path) -> None:
+    """The read-only handling (#6228) leaves an ordinary writable destination alone."""
+    target = tmp_path / "data.txt"
+    target.write_text("old", encoding="utf-8")
+    target.chmod(0o644)
+
+    atomic_write(target, "new")
+
+    assert target.read_text(encoding="utf-8") == "new"
+    assert stat.S_IMODE(target.stat().st_mode) & stat.S_IWRITE
+    assert os.access(target, os.W_OK)
+

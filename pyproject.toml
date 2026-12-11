@@ -2048,7 +2048,6 @@ exclude = [
     "tests/specify_cli/test_acceptance_needs_clarification.py",
     "tests/specify_cli/test_active_mission_removal.py",
     "tests/specify_cli/test_analysis_report.py",
-    "tests/specify_cli/test_atomic_write.py",
     "tests/specify_cli/test_bare_prose_false_negative_sample.py",
     "tests/specify_cli/test_brief_pair_atomicity.py",
     "tests/specify_cli/test_canonical_acceptance.py",
