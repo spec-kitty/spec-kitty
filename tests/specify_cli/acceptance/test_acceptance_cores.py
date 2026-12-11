@@ -536,6 +536,10 @@ class TestFixOrderMoveAllStep:
     def test_without_provenance_the_lane_view_is_unchanged(self) -> None:
         assert _MOVE_ALL in _fix_order({"approved": ["WP01"], "canceled": ["WP02"]}, all_packages_acceptable=None)
 
+    def test_a_mission_with_no_work_packages_has_nothing_to_move(self) -> None:
+        assert _MOVE_ALL not in _fix_order({}, all_packages_acceptable=False)
+        assert _MOVE_ALL not in _fix_order({"approved": [], "planned": []}, all_packages_acceptable=False)
+
 
 # ===========================================================================
 # gates_core guard-clause stages

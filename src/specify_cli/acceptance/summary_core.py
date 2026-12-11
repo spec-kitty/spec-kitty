@@ -447,6 +447,8 @@ def _lanes_need_moving(lanes: dict[str, list[str]], all_packages_acceptable: boo
     """Whether the "move all work packages" step applies: provenance-aware when the caller knows provenance."""
     if all_packages_acceptable is None:
         return _has_non_terminal_lane(lanes)
+    if not any(lanes.values()):
+        return False  # no tracked work packages: there is nothing to move
     delivered = any(wp_ids for lane, wp_ids in lanes.items() if is_acceptable_ending(lane, has_provenance=False))
     return not (all_packages_acceptable and delivered)
 
