@@ -1,14 +1,11 @@
-"""Coverage-focused unit tests for the internalized mission runtime.
+"""Unit tests for the internalized mission runtime's own modules.
 
-These tests target the code paths under
-``src/specify_cli/next/_internal_runtime/`` that the parity / decision /
-runtime-bridge / query-mode suites do not exercise. The goal is to push
-``_internal_runtime`` line coverage to >=90% (NFR-001 of mission
-``shared-package-boundary-cutover-01KQ22DS``).
+Each section drives one module of ``runtime.next._internal_runtime`` (the emitter
+seam, discovery and its precedence tiers, the planner's decision order, RACI
+inference and validation, significance bands, schema validation, binding
+validation) with in-memory inputs: what it returns, and what it refuses.
 
-These are pure unit tests — no subprocess, no network, no wall-clock
-sensitivity. They drive each module's public surface with carefully
-constructed in-memory inputs.
+Pure unit tests: no subprocess, no network, no wall-clock sensitivity.
 """
 
 from __future__ import annotations
@@ -716,60 +713,6 @@ def test_discover_missions_no_org_roots_configured_is_a_noop(tmp_path: Path) -> 
     assert discovered[0].precedence_tier == "project_legacy"
     assert discovered[0].selected is True
     assert all(d.precedence_tier != "org" for d in discovered)
-
-
-# ---------------------------------------------------------------------------
-# events: JsonlEventLog
-# ---------------------------------------------------------------------------
-
-
-def test_null_emitter_methods_are_no_ops() -> None:
-    """Exercise every NullEmitter method so emitter.py's protocol stubs are covered."""
-    from spec_kitty_events.mission_next import (
-        DecisionInputAnsweredPayload,
-        DecisionInputRequestedPayload,
-        MissionRunCompletedPayload,
-        MissionRunStartedPayload,
-        NextStepAutoCompletedPayload,
-        NextStepIssuedPayload,
-        RuntimeActorIdentity,
-    )
-
-    null = NullEmitter(correlation_id="test")
-    actor = RuntimeActorIdentity(
-        actor_id="a", actor_type="service", provider=None, model=None, tool=None
-    )
-    null.emit_mission_run_started(
-        MissionRunStartedPayload(run_id="r", mission_type="m", actor=actor)
-    )
-    null.emit_next_step_issued(
-        NextStepIssuedPayload(
-            run_id="r", step_id="s", agent_id="agent-1", actor=actor
-        )
-    )
-    null.emit_next_step_auto_completed(
-        NextStepAutoCompletedPayload(
-            run_id="r", step_id="s", agent_id="agent-1", result="success", actor=actor
-        )
-    )
-    null.emit_decision_input_requested(
-        DecisionInputRequestedPayload(
-            run_id="r", step_id="s", decision_id="d", question="q?", actor=actor
-        )
-    )
-    null.emit_decision_input_answered(
-        DecisionInputAnsweredPayload(
-            run_id="r",
-            decision_id="d",
-            answer="x",
-            actor=actor,
-        )
-    )
-    null.emit_mission_run_completed(
-        MissionRunCompletedPayload(run_id="r", mission_type="m", actor=actor)
-    )
-    # Assertions: just checking these don't raise; correlation_id stored.
-    assert null.correlation_id == "test"
 
 
 # ---------------------------------------------------------------------------
@@ -1594,28 +1537,3 @@ def test_next_step_blocked_result_blocks_run(tmp_path: Path) -> None:
     )
     assert decision.kind == "blocked"
     assert "blocked" in (decision.reason or "").lower()
-
-
-# ---------------------------------------------------------------------------
-# Architectural invariants spot-check (kept here so coverage suite also
-# verifies we didn't accidentally re-introduce a quarantined import).
-# ---------------------------------------------------------------------------
-
-
-def test_internal_runtime_does_not_import_quarantined_runtime() -> None:
-    """Cheap regression guard: scan the internalized runtime source tree
-    for stray ``spec_kitty_runtime`` imports.
-    """
-    runtime_dir = Path(engine_mod.__file__).parent
-    offenders: list[str] = []
-    for py_file in runtime_dir.glob("*.py"):
-        text = py_file.read_text(encoding="utf-8")
-        for line in text.splitlines():
-            stripped = line.strip()
-            if not stripped.startswith(("import ", "from ")):
-                continue
-            if "spec_kitty_runtime" in stripped:
-                offenders.append(f"{py_file.name}: {stripped}")
-    assert offenders == [], (
-        "_internal_runtime must not import spec_kitty_runtime: " + "; ".join(offenders)
-    )

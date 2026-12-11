@@ -1,18 +1,16 @@
-"""Targeted diff-coverage tests for #2684 runtime-state-eviction critical-path
-lines (status/*). Each test pins one otherwise-uncovered new branch surfaced by
-``diff-cover`` against ``origin/main``:
+"""Inner-state annotations on the status event log (#2684): what is accepted and what fails loud.
 
-* ``emit._infer_subtasks_complete`` frontmatter-roster + event-sourced snapshot
-  completion (authored ``subtasks:`` roster, fail-closed silent snapshot);
-* ``store.append_annotations_atomic_verified`` success round-trip, append-failure
+* ``emit._infer_subtasks_complete``: an authored ``subtasks:`` roster against the
+  event-sourced snapshot, fail-closed when the snapshot is silent;
+* ``store.append_annotations_atomic_verified``: success round-trip, append-failure
   wrapping, and readback-miss fail-loud;
-* ``store.is_non_lane_event`` annotation discriminator;
-* ``store.read_event_stream`` malformed-annotation and unknown-kind fail-loud;
-* ``wp_state.annotate`` malformed-wp_id and empty-delta refusals;
-* model serialization/validation edges (``WPInnerStateDelta.to_dict`` replace
-  channel, ``InnerStateChanged.from_dict`` ULID/kind validation).
+* ``store.is_non_lane_event``: an annotation is never skipped;
+* ``store.read_event_stream``: a malformed annotation and an unknown kind fail loud;
+* ``wp_state.annotate``: malformed ``wp_id`` and empty delta are refused;
+* model edges: ``WPInnerStateDelta.to_dict`` replace channel, ``InnerStateChanged.from_dict``
+  ULID and kind validation.
 
-These are pure-unit proofs; no CLI, git, or SaaS surface is exercised.
+Pure unit tests; no CLI or git surface is exercised.
 """
 
 from __future__ import annotations
@@ -42,7 +40,7 @@ from tests._support.status_seed import seed_status_event
 
 pytestmark = [pytest.mark.unit, pytest.mark.fast]
 
-_MISSION_SLUG = "diffcov-2684-gaps"
+_MISSION_SLUG = "inner-state-annotations-2684"
 
 
 def _ulid(suffix: str) -> str:

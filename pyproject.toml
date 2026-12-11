@@ -1525,7 +1525,7 @@ exclude = [
     "tests/missions/test_write_surface_coherence.py",
     "tests/mocked_env.py",
     "tests/next/test_composition_gate_widening.py",
-    "tests/next/test_internal_runtime_coverage.py",
+    "tests/next/test_internal_runtime_units.py",
     "tests/next/test_mission_run_back_reference.py",
     "tests/next/test_next_command_integration.py",
     "tests/next/test_next_replay_parity_integration.py",
