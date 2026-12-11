@@ -156,46 +156,6 @@ def test_workflow_coord_meta_mid8_truncation_and_none(tmp_path: Path) -> None:
 
 
 # ---------------------------------------------------------------------------
-# generator.py — _find_mission_dir (M5, SELECTOR comparison, semantics preserved).
-# ---------------------------------------------------------------------------
-
-
-def _seed_mission(repo_root: Path, slug: str, mission_id: str) -> Path:
-    feature_dir = repo_root / "kitty-specs" / slug
-    feature_dir.mkdir(parents=True, exist_ok=True)
-    (feature_dir / "meta.json").write_text(
-        json.dumps({"mission_id": mission_id, "mission_slug": slug}), encoding="utf-8"
-    )
-    return feature_dir
-
-
-def test_generator_find_mission_dir_matches_by_mid8(tmp_path: Path) -> None:
-    """A mid8 handle resolves to the mission whose ``mission_id`` truncates to it."""
-    from specify_cli.retrospective.generator import _resolve_mission_dir
-
-    feature_dir = _seed_mission(tmp_path, "rider-mission", _FULL_MISSION_ID)
-    assert _resolve_mission_dir(_GOLDEN_MID8, tmp_path) == feature_dir
-
-
-def test_generator_find_mission_dir_matches_by_full_id_and_slug(tmp_path: Path) -> None:
-    from specify_cli.retrospective.generator import _resolve_mission_dir
-
-    feature_dir = _seed_mission(tmp_path, "rider-mission", _FULL_MISSION_ID)
-    assert _resolve_mission_dir(_FULL_MISSION_ID, tmp_path) == feature_dir
-    assert _resolve_mission_dir("rider-mission", tmp_path) == feature_dir
-
-
-def test_generator_find_mission_dir_no_false_match_on_empty_id(tmp_path: Path) -> None:
-    """A meta with no ``mission_id`` must not match a non-empty handle (selector)."""
-    from specify_cli.retrospective.generator import _resolve_mission_dir
-
-    feature_dir = tmp_path / "kitty-specs" / "legacy"
-    feature_dir.mkdir(parents=True)
-    (feature_dir / "meta.json").write_text(json.dumps({"mission_slug": "legacy"}), encoding="utf-8")
-    assert _resolve_mission_dir(_GOLDEN_MID8, tmp_path) is None
-
-
-# ---------------------------------------------------------------------------
 # FR-002 — no MissionExecutionContext-held identity re-derivation (T013).
 # Construct a REAL MissionExecutionContext + IdentityFragment and assert the carried
 # mid8 is consumed as-is (single-derivation invariant), never recomputed.

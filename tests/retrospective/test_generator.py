@@ -1141,40 +1141,25 @@ class TestRiskClass:
 
 
 class TestMissionResolution:
-    """Coverage for _resolve_mission_dir paths and mission identity edge cases."""
+    """Mission resolution and mission identity edge cases."""
 
-    def test_resolve_by_mission_id(self, tmp_path: Path) -> None:
-        """Mission can be resolved by full mission_id from meta.json."""
-        from specify_cli.retrospective.generator import _resolve_mission_dir
+    def test_a_mission_id_handle_reads_the_same_mission_as_its_slug(self, tmp_path: Path) -> None:
+        """The generator resolves a handle the way the record writer does."""
+        mission_id = "01AAAAAAAAAAAAAAAAAAAAAAA1"
+        feature_dir = tmp_path / "kitty-specs" / "my-mission"
+        feature_dir.mkdir(parents=True)
+        meta = {"mission_id": mission_id, "mission_slug": "my-mission", "mission_type": "software-dev"}
+        (feature_dir / "meta.json").write_text(json.dumps(meta), encoding="utf-8")
+        (feature_dir / "spec.md").write_text("# Spec\n", encoding="utf-8")
 
-        (tmp_path / "kitty-specs" / "my-mission").mkdir(parents=True)
-        meta = {"mission_id": "01AAAAAAAAAAAAAAAAAAAAAAA1", "mission_slug": "my-mission"}
-        (tmp_path / "kitty-specs" / "my-mission" / "meta.json").write_text(
-            json.dumps(meta), encoding="utf-8"
-        )
-        result = _resolve_mission_dir("01AAAAAAAAAAAAAAAAAAAAAAA1", tmp_path)
-        assert result is not None
-        assert result.name == "my-mission"
+        by_id = generate_retrospective(mission_id, make_policy(), tmp_path)
+        by_slug = generate_retrospective("my-mission", make_policy(), tmp_path)
 
-    def test_resolve_by_slug_via_meta(self, tmp_path: Path) -> None:
-        """Mission can be resolved by mission_slug from meta.json."""
-        from specify_cli.retrospective.generator import _resolve_mission_dir
+        assert by_id.mission_id == by_slug.mission_id == mission_id
 
-        (tmp_path / "kitty-specs" / "001-my-mission").mkdir(parents=True)
-        meta = {"mission_id": "01BBBBBBBBBBBBBBBBBBBBBBB2", "mission_slug": "my-mission"}
-        (tmp_path / "kitty-specs" / "001-my-mission" / "meta.json").write_text(
-            json.dumps(meta), encoding="utf-8"
-        )
-        result = _resolve_mission_dir("my-mission", tmp_path)
-        assert result is not None
-        assert result.name == "001-my-mission"
-
-    def test_resolve_returns_none_when_no_kitty_specs(self, tmp_path: Path) -> None:
-        """Returns None when kitty-specs/ directory does not exist."""
-        from specify_cli.retrospective.generator import _resolve_mission_dir
-
-        result = _resolve_mission_dir("anything", tmp_path)
-        assert result is None
+    def test_an_unknown_handle_is_reported_as_not_found(self, tmp_path: Path) -> None:
+        with pytest.raises(FileNotFoundError):
+            generate_retrospective("anything", make_policy(), tmp_path)
 
     def test_mission_number_as_int(self, tmp_path: Path) -> None:
         """meta.json mission_number as int is preserved in the record."""

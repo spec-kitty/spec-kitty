@@ -22,7 +22,6 @@ from specify_cli.core.constants import KITTY_SPECS_DIR
 from specify_cli.core.git_ops import resolve_primary_branch
 from specify_cli.core.paths import read_target_branch_from_meta
 from kernel.clock import now_utc_iso
-from specify_cli.lanes.branch_naming import resolve_mid8
 import contextlib
 import json
 import logging
@@ -36,6 +35,7 @@ from ruamel.yaml.error import YAMLError as _YAMLError
 from specify_cli.analysis_report import VERDICT_UNKNOWN as _ANALYSIS_VERDICT_UNKNOWN
 from specify_cli.mission_metadata import load_meta_or_empty
 from specify_cli.requirement_mapping import grammar, parse_requirement_ids_from_spec_md
+from specify_cli.retrospective.writer import resolve_retrospective_home
 from specify_cli.retrospective.schema import (
     FindingsStatus,
     GenActor,
@@ -133,53 +133,8 @@ def _spec_declares_domain_entities(spec_text: str) -> bool:
 
 
 # ---------------------------------------------------------------------------
-# Mission resolution helpers
+# Artifact readers
 # ---------------------------------------------------------------------------
-
-
-def _resolve_mission_dir(mission_handle: str, repo_root: Path) -> Path | None:
-    """Resolve a mission handle to its kitty-specs directory.
-
-    Resolution order:
-    1. Exact match of handle to directory name under kitty-specs/.
-    2. Partial match: handle is a prefix (e.g. slug without mission_number prefix).
-    3. Match against mission_id / mid8 in meta.json.
-
-    Returns the feature_dir Path on success, or None if not found.
-    """
-    specs_root = repo_root / KITTY_SPECS_DIR
-    if not specs_root.exists():
-        return None
-
-    # Direct match
-    candidate: Path = specs_root / mission_handle
-    if candidate.exists() and candidate.is_dir():
-        return candidate
-
-    # Partial match: scan all dirs, match by slug or mission_id
-    for child in sorted(specs_root.iterdir(), key=lambda p: p.name):
-        child_path = Path(child)
-        if not child_path.is_dir():
-            continue
-        # Match directory name prefix
-        if child_path.name == mission_handle or child_path.name.endswith(f"-{mission_handle}"):
-            return child_path
-        # Match via meta.json mission_id or mission_slug.
-        # load_meta_or_empty (post-#2091 silent contract) absorbs a missing or
-        # malformed meta.json to {}, matching the previous try/except-continue.
-        meta = load_meta_or_empty(child_path)
-        if meta:
-            mid = str(meta.get("mission_id", ""))
-            slug = str(meta.get("mission_slug", ""))
-            # SELECTOR prefix-match, not a name compose: compute the canonical
-            # mid8 via the authoritative resolver and compare it to the handle
-            # (FR-001). resolve_mid8 returns "" for an empty/short mission_id,
-            # so an identity-less meta never spuriously matches a mid8 handle.
-            candidate_mid8 = resolve_mid8(slug, mission_id=mid)
-            if mid == mission_handle or candidate_mid8 == mission_handle or slug == mission_handle:
-                return child_path
-
-    return None
 
 
 def _read_optional_text(path: Path) -> str | None:
@@ -1453,8 +1408,9 @@ def generate_retrospective(
     # ------------------------------------------------------------------
     # Step 1: Resolve mission directory
     # ------------------------------------------------------------------
-    feature_dir = _resolve_mission_dir(mission_handle, repo_root)
-    if feature_dir is None:
+    # The same home the writer writes the record to (one resolution, #2119).
+    feature_dir = resolve_retrospective_home(repo_root, mission_handle)
+    if not feature_dir.is_dir():
         raise FileNotFoundError(
             f"Mission {mission_handle!r} not found under {repo_root / KITTY_SPECS_DIR}. "
             "Check the mission handle (slug, mission_id, or directory name)."
