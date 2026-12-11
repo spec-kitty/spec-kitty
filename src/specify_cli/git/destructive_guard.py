@@ -44,7 +44,7 @@ from dataclasses import dataclass
 from enum import StrEnum
 from pathlib import Path
 
-from kernel.git import GitCommandError, GitPath, changed_paths, status_entries
+from kernel.git import GitCommandError, GitPath, changed_paths, ref_names, status_entries
 from kernel.git.remote import configured_remotes, tracking_ref
 from kernel.paths import is_windows
 
@@ -329,19 +329,20 @@ def _per_worktree_refs(worktree: Path, env: dict[str, str] | None, *, git_dir: P
     ``git_dir`` reads them from a worktree's admin directory (``.git/worktrees/<id>``) instead, for a
     registration whose directory is already gone; ``worktree`` is then any directory of the repository.
     """
-    args = ["for-each-ref", "--format=%(refname)%00%(objectname)%00%(*objectname)", *PER_WORKTREE_REF_NAMESPACES]
-    listed = _run_git(worktree, [f"--git-dir={git_dir}", *args] if git_dir is not None else args, env=env)
-    if listed.returncode != 0:
+    read_env = {**(env if env is not None else os.environ), "GIT_DIR": str(git_dir)} if git_dir is not None else env
+    try:
+        names = ref_names(worktree, *PER_WORKTREE_REF_NAMESPACES, env=read_env)
+    except GitCommandError as exc:
         raise DestructiveOpRefused(
             error_code=DESTRUCTIVE_OP_ONLY_COPY,
             worktree_path=worktree,
-            remediation=f"Could not list the worktree's own refs ({listed.stderr.strip()}); nothing was removed.",
-        )
+            remediation=f"Could not list the worktree's own refs ({exc}); nothing was removed.",
+        ) from exc
     refs: list[tuple[str, str]] = []
-    for line in listed.stdout.splitlines():
-        name, obj, peeled = (line.split("\0") + ["", ""])[:3]
-        if name.startswith(PER_WORKTREE_REF_NAMESPACES):
-            refs.append((name, peeled or obj))
+    for name in names:
+        commit = _run_git(worktree, ["rev-parse", "--verify", "--quiet", f"{name}^{{commit}}"], env=read_env)
+        if commit.returncode == 0 and commit.stdout.strip():
+            refs.append((name, commit.stdout.strip()))
     return refs
 
 
@@ -362,9 +363,6 @@ def keep_per_worktree_only_commits(
     repo_root = repo_root if repo_root is not None else _repo_root_for_worktree(worktree, env)
     kept: list[KeptWorktreeRef] = []
     for ref, sha in _per_worktree_refs(worktree if git_dir is None else repo_root, env, git_dir=git_dir):
-        is_commit = _run_git(repo_root, ["cat-file", "-e", f"{sha}^{{commit}}"], env=env).returncode == 0
-        if not is_commit:
-            continue
         held_elsewhere = _run_git(repo_root, ["rev-list", "--max-count=1", sha, "--not", *_LOCAL_KEEPING_REFS], env=env)
         if held_elsewhere.returncode == 0 and not held_elsewhere.stdout.strip():
             continue
