@@ -358,7 +358,7 @@ Experimental verbs are outside the supported release envelope. Use them only on 
 
 | Verb | Treatment | Supported route |
 |---|---|---|
-| `consolidate-mission` | **Gated.** Refuses `UNSUPPORTED_CAPABILITY` before any repository read, for every flag (`--push`, `--target`, `--origin-check`) and every strategy, unless the opt-in is set. | `spec-kitty consolidate --mission <m>` |
+| `consolidate-mission` | **Gated.** Refuses `UNSUPPORTED_CAPABILITY` before any repository read, for every flag (`--push`, `--target`, `--origin-check`) and every strategy, unless the opt-in is set. Once opted in, it has no reconciliation gate and no rollback: see [its limitations](#consolidate-mission-limitations-no-reconciliation-gate-no-rollback). | `spec-kitty consolidate --mission <m>` |
 | `accept-mission` | **Labelled.** Runs; it moves no branch. | `spec-kitty accept --mission <m>` |
 
 The opt-in is the environment variable `SPEC_KITTY_ORCHESTRATOR_EXPERIMENTAL`, read with the
@@ -1286,6 +1286,24 @@ bullets above name the later additions. The `data.preflight_error_code`,
 `data.teardown_error_code` and origin-freshness codes in the subsections below are
 a different namespace: they ride inside `data`, they are not
 `allowed_error_codes` entries, and this enumeration does not cover them.
+
+### `consolidate-mission`: limitations (no reconciliation gate, no rollback)
+
+`consolidate-mission` is experimental and opt-in only (contract >= 1.37.0, see
+[Experimental verbs](#experimental-verbs)). It is not a replacement for the host command, and it
+gives weaker guarantees (#5722):
+
+- **No reconciliation gate.** It merges the code lanes directly and never runs the gate that
+  `spec-kitty consolidate` runs against the landed result.
+- **No rollback.** A refusal or failure after its first lane merge restores nothing. Lanes it
+  consolidated before a later refusal stay on the Mission branch.
+- **Different default strategy.** It defaults to `--strategy merge`; `spec-kitty consolidate`
+  defaults to `squash`.
+- **Manual recovery.** After a partial run, inspect the Mission branch and the lanes, repair them
+  by hand, then re-run. It has no `--resume` and no `--abort`.
+
+The supported path, with the reconciliation gate and rollback, is
+`spec-kitty consolidate --mission <m>`.
 
 ### `consolidate-mission`: `data.preflight_error_code`
 
