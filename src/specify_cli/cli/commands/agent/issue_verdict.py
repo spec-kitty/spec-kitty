@@ -706,6 +706,12 @@ def _print_not_recorded(payload: dict[str, object], verdict: str) -> None:
         console.print(f"To land it, in the checkout that holds {stranded['target']!r} (`git worktree list` shows it), run:", markup=False, soft_wrap=True)
         console.print(f"  {stranded['land']}", markup=False, soft_wrap=True)
         console.print(f"  {stranded['commit_on_target']}", markup=False, soft_wrap=True)
+        console.print(
+            f"The commit lands on {stranded['target']!r} directly: run it only where repository policy and branch protection "
+            "allow that (printing it does not authorise bypassing branch protection).",
+            markup=False,
+            soft_wrap=True,
+        )
         return
     reason = ""
     refusal = payload.get("refusal")

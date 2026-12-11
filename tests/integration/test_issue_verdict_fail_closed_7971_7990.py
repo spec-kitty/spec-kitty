@@ -139,6 +139,8 @@ def test_7990_verdict_on_a_retained_branch_is_reported_not_landed_and_the_printe
     start = next(i for i, line in enumerate(lines) if line.startswith("To land it"))
     commands = [line.strip() for line in lines[start + 1 :] if line.strip().startswith("git ")]
     assert commands[0].startswith("git diff ") and commands[1].startswith("git commit "), commands
+    # Operator ruling 2026-12-11: the printed commit is an operator step, not a licence to bypass protection.
+    assert "does not authorise bypassing branch protection" in " ".join(output.split()), output
     for command in commands:
         _run(mission, command, mission.repo)  # the repository root checkout holds main
 
