@@ -1,4 +1,4 @@
-"""Mission-create decision branches no other test exercises (branch-coverage guard).
+"""Mission-create refusals and rollbacks that no other test exercises, one per row.
 
 Each test pins one decision branch of ``specify_cli.core.mission_creation``
 that no test exercised before the decomposition (research

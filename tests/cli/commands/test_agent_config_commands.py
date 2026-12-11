@@ -1,4 +1,4 @@
-"""Coverage tests for ``specify_cli.cli.commands.agent.config`` (A/B/C split).
+"""``spec-kitty agent config`` commands: list, add, remove, status, sync, and their helpers.
 
 These tests use CliRunner and patch ``find_repo_root`` plus agent-config
 helpers so tests don't require a real project.  Real filesystem I/O uses
