@@ -16,7 +16,7 @@ from typer.testing import CliRunner
 
 from specify_cli.orchestrator_api import _common
 from specify_cli.orchestrator_api.commands import app
-from specify_cli.orchestrator_api.experimental import OPT_IN_ENV
+from tests._support.orchestrator_experimental import OPT_IN_ENV
 
 pytestmark = [pytest.mark.fast]
 
