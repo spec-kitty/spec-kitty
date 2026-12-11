@@ -47,7 +47,7 @@ _log = logging.getLogger(__name__)
 #
 # ``charter.bundle.CHARTER_MD``/``CHARTER_YAML`` are the single-door path
 # authority (FR-001) for the whole retrospective package (FR-005 / WP06 T003).
-# This module, ``mode.py``, and ``gate.py`` all import them directly from
+# This module imports them directly from
 # ``charter.bundle`` rather than redeclaring the literal or reaching into a
 # sibling module's private alias (#3163).  Do not reintroduce a second value.
 

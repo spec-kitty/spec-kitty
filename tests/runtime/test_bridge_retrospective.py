@@ -20,7 +20,6 @@ from __future__ import annotations
 
 import json
 from pathlib import Path
-from types import SimpleNamespace
 from typing import Any
 
 import pytest
@@ -30,39 +29,17 @@ from runtime.next import runtime_bridge_retrospective as retro
 pytestmark = [pytest.mark.unit, pytest.mark.fast]
 
 # ---------------------------------------------------------------------------
-# 1a. RetrospectiveGateRefused / _gate_guard_failures
+# 1a. RetrospectiveGateRefused
 # ---------------------------------------------------------------------------
 
 
-class _Blocked(Exception):
-    """Stands in for ``MissionCompletionBlocked``: carries a ``decision``."""
-
-    def __init__(self, decision: Any) -> None:
-        super().__init__("blocked")
-        self.decision = decision
-
-
-def _reason(**fields: str) -> SimpleNamespace:
-    return SimpleNamespace(reason=SimpleNamespace(**fields))
-
-
-def test_gate_refusal_reads_code_and_detail_from_a_gate_decision() -> None:
-    cause = _Blocked(_reason(code="no_record", detail="no retrospective record"))
+def test_gate_refusal_keeps_its_cause_and_message() -> None:
+    cause = RuntimeError("blocked")
 
     refusal = retro.RetrospectiveGateRefused(cause)
 
     assert refusal.cause is cause
-    assert refusal.guard_failures == ["no_record: no retrospective record"]
     assert str(refusal) == "blocked"
-
-
-@pytest.mark.parametrize("cause", [RuntimeError("no decision attribute"), _Blocked(_reason())])
-def test_gate_refusal_without_a_gate_decision_has_no_guard_failures(cause: Exception) -> None:
-    assert retro.RetrospectiveGateRefused(cause).guard_failures == []
-
-
-def test_gate_refusal_with_a_gate_decision_missing_its_detail_keeps_the_code() -> None:
-    assert retro.RetrospectiveGateRefused(_Blocked(_reason(code="no_record"))).guard_failures == ["no_record: "]
 
 
 # ---------------------------------------------------------------------------

@@ -18,13 +18,11 @@ from pathlib import Path
 import pytest
 
 from specify_cli.retrospective.events import (
-    CompletedPayload,
     ProposalAppliedPayload,
     ProposalRejectedPayload,
-    RequestedPayload,
-    StartedPayload,
     emit_retrospective_event,
 )
+from tests.retrospective.legacy_lifecycle_payloads import CompletedPayload, RequestedPayload, StartedPayload
 from specify_cli.retrospective.schema import ActorRef, Mode, ModeSourceSignal
 from specify_cli.status.models import RetrospectiveSnapshot, StatusSnapshot
 from specify_cli.status.reducer import _reduce_retrospective, materialize

@@ -203,7 +203,6 @@ BASELINE_FUNCTIONAL_ASSERTIONS: dict[str, dict[str, int]] = {
     "tests/next/test_runtime_bridge_unit.py": {"refs == {'WP01': ['FR-001', 'FR-002', 'C-003']}": 1},
     "tests/regressions/test_changelog_regex_redos.py": {"result == 'Real Title'": 1, "result == 'WP99'": 1, "result == 'done'": 1},
     "tests/release/test_release_prep.py": {"'068-big-mission' in payload.mission_slug_list": 1, "payload.proposed_version == '3.1.0a8'": 1},
-    "tests/retrospective/test_gate_decision.py": {"decision.allow_completion is True": 1},
     "tests/retrospective/test_generator.py": {"record.mission_slug == LARGE_WITH_GAPS": 1},
     "tests/retrospective/test_summary_tolerance.py": {"snapshot.completed_count == 200": 1, "snapshot.mission_count == 200": 1},
     "tests/review/test_interpreter_and_scoped_lock.py": {"result.ran is True": 1},
@@ -328,8 +327,9 @@ def test_baseline_covers_every_canonical_mixed_source_file() -> None:
     """Guards the baseline table itself against silent shrinkage (C-005)."""
     # 62 at #4015; the two tests/cross_cutting/dashboard files left with the bundled dashboard (#5530);
     # 11 auth/zeitgeist/charter-widen test files relocated out of open-core with the frozen hosted
-    # surfaces (#6164), leaving 49.
-    assert len(BASELINE_FUNCTIONAL_ASSERTIONS) == 49, "baseline must cover all 49 surviving #4015 MIXED source files"
+    # surfaces (#6164), leaving 49; tests/retrospective/test_gate_decision.py left with the
+    # production-unreachable retrospective gate module it tested, leaving 48.
+    assert len(BASELINE_FUNCTIONAL_ASSERTIONS) == 48, "baseline must cover all 48 surviving #4015 MIXED source files"
     empty = [relpath for relpath, counts in BASELINE_FUNCTIONAL_ASSERTIONS.items() if not counts]
     assert not empty, f"every #4015 MIXED file must record >=1 functional assertion: {empty}"
 

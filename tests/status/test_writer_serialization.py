@@ -37,7 +37,7 @@ from specify_cli.coordination.transaction import (
 from specify_cli.decisions.emit import emit_decision_opened
 from specify_cli.decisions.models import DecisionStatus, IndexEntry, OriginFlow
 from specify_cli.migration.rebuild_state import rebuild_event_log
-from specify_cli.retrospective.events import FailedPayload, emit_retrospective_event
+from specify_cli.retrospective.events import ProposalGeneratedPayload, emit_retrospective_event
 from specify_cli.retrospective.lifecycle_events import Actor, _append_retro_lifecycle_event, emit_capture_failed
 from specify_cli.retrospective.schema import ActorRef
 from specify_cli.review.artifacts import ReviewCycleArtifact
@@ -310,7 +310,7 @@ def _family_4_retro_run_terminus(tmp_path: Path) -> Path:
         mid8=MID8,
         actor=ActorRef(kind="runtime", id="pin"),
         event_name="retrospective.failed",
-        payload=FailedPayload(failure_code="pin", message="pin"),
+        payload=ProposalGeneratedPayload(proposal_id="p1", kind="pin", record_path="r"),
     )
     return fd
 

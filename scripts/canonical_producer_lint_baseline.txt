@@ -17,7 +17,6 @@ tests/integration/test_offline_queue_overflow.py::CP002
 tests/merge/test_merge_bootstrap_history_gate.py::CP001
 tests/migration/test_mission_state_repair.py::CP001
 tests/migration/test_teamspace_migration_rehearsal.py::CP001
-tests/retrospective/test_gate_decision.py::CP002
 tests/specify_cli/audit/test_detectors_row_family.py::CP001
 tests/specify_cli/core/test_contract_gate.py::CP002
 tests/status/test_lifecycle_events.py::CP001

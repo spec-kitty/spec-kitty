@@ -1658,10 +1658,9 @@ def _dn_composition_dispatch(ctx: DecideNextContext) -> Decision | None:
 
 def _retrospective_gate_refused_decision(ctx: DecideNextContext, refusal: _retrospective_seam.RetrospectiveGateRefused) -> Decision:
     """The one ``blocked`` Decision of a refused terminal advance, on the legacy
-    and the composition path alike. ``guard_failures`` is the gate's
-    ``code: detail`` when the refusal carries a gate decision. The engine's
-    ``before_run_completed`` guard raised before anything was written, so the
-    run is exactly as other writers left it."""
+    and the composition path alike. The engine's ``before_run_completed`` guard
+    raised before anything was written, so the run is exactly as other writers
+    left it."""
     return _mapping._materialize_decision(
         _cores.DecisionEnvelope(
             kind=DecisionKind.blocked,
@@ -1674,7 +1673,7 @@ def _retrospective_gate_refused_decision(ctx: DecideNextContext, refusal: _retro
             progress=ctx.progress,
             origin=ctx.origin,
         ),
-        list(refusal.guard_failures),
+        [],
     )
 
 

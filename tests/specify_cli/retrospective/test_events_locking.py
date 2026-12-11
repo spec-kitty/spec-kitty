@@ -18,7 +18,7 @@ import pytest
 
 import specify_cli.retrospective.events as retro_events
 import specify_cli.status.store as status_store
-from specify_cli.retrospective.events import FailedPayload, emit_retrospective_event
+from specify_cli.retrospective.events import ProposalGeneratedPayload, emit_retrospective_event
 from specify_cli.retrospective.schema import ActorRef
 from specify_cli.status.locking import _get_thread_locks, feature_status_lock_path
 from specify_cli.workspace.root_resolver import resolve_status_lock_root
@@ -44,7 +44,7 @@ def _emit(feature_dir: Path) -> str:
         mid8=MISSION_ID[:8],
         actor=ActorRef(kind="runtime", id="spec-kitty-test"),
         event_name="retrospective.failed",
-        payload=FailedPayload(failure_code="test", message="boom"),
+        payload=ProposalGeneratedPayload(proposal_id="p1", kind="test", record_path="r"),
     )
 
 

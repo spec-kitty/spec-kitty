@@ -339,20 +339,6 @@ charter_path_literals:
   clause: "b"
   token: "if not charter_path . exists ( ) :"
   rationale: "NFR-005 DISPLAY-only degrade: the compact-mode action-critical section block reads the optional charter.md companion and returns the empty string when absent, per its own docstring."
-- file: src/specify_cli/retrospective/gate.py
-  qualname: _charter_authorizes_autonomous_skip
-  line: 147
-  literal: "charter.md"
-  clause: "b"
-  token: "if not charter_path . exists ( ) :"
-  rationale: "#3163: now imports charter.bundle.CHARTER_MD directly (previously masked by a second-level private alias, policy._CHARTER_REL). Reads the 'autonomous_allow_skip' frontmatter key, which has no counterpart in charter.yaml's RetrospectiveGovernance schema (FR-005a scope), so this existence check gates readability of that key, not project-level charter presence (C-001)."
-- file: src/specify_cli/retrospective/mode.py
-  qualname: _read_charter_mode
-  line: 136
-  literal: "charter.md"
-  clause: "b"
-  token: "if not charter_path . exists ( ) :"
-  rationale: "#3163: now imports charter.bundle.CHARTER_MD directly (previously masked by a second-level private alias, policy._CHARTER_REL). Reads the top-level 'mode:' frontmatter key, which has no counterpart in charter.yaml's RetrospectiveGovernance schema (FR-005a scope), so this existence check gates readability of that key, not project-level charter presence (C-001)."
 - file: src/specify_cli/retrospective/policy.py
   qualname: _load_charter_retrospective_block
   line: 253

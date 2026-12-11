@@ -4,7 +4,6 @@ Provides:
   - ``tmp_repo``: a function-scoped fixture that copies a named fixture
     mission into ``tmp_path`` with a fresh mission_id, giving each test
     a clean isolated repo.
-  - ``make_completed_record``: factory for minimal completed RetrospectiveRecord.
   - ``make_skipped_record``: factory for minimal skipped RetrospectiveRecord.
 """
 
@@ -13,7 +12,7 @@ from __future__ import annotations
 import json
 import shutil
 from pathlib import Path
-from typing import Any, Literal
+from typing import Any
 
 import pytest
 import ulid as _ulid_mod
@@ -32,7 +31,6 @@ from specify_cli.retrospective.schema import (
 # ---------------------------------------------------------------------------
 
 HUMAN_ACTOR = ActorRef(kind="human", id="test-operator@example.com", profile_id=None)
-AGENT_ACTOR = ActorRef(kind="agent", id="facilitator", profile_id="retrospective-facilitator")
 RUNTIME_ACTOR = ActorRef(kind="runtime", id="next", profile_id=None)
 
 # ---------------------------------------------------------------------------
@@ -45,42 +43,6 @@ _FIXTURES_DIR = Path(__file__).parent / "fixtures"
 # ---------------------------------------------------------------------------
 # Record factories
 # ---------------------------------------------------------------------------
-
-
-def make_completed_record(
-    *,
-    mission_id: str,
-    mission_slug: str,
-    mission_type: str = "software-dev",
-    mode_value: Literal["autonomous", "human_in_command"] = "autonomous",
-) -> RetrospectiveRecord:
-    """Build a minimal valid completed RetrospectiveRecord."""
-    now = "2026-04-27T11:00:00+00:00"
-    return RetrospectiveRecord(
-        schema_version="1",
-        mission=MissionIdentity(
-            mission_id=mission_id,
-            mid8=mission_id[:8],
-            mission_slug=mission_slug,
-            mission_type=mission_type,
-            mission_started_at="2026-04-27T10:00:00+00:00",
-            mission_completed_at=now,
-        ),
-        mode=Mode(
-            value=mode_value,
-            source_signal=ModeSourceSignal(kind="environment", evidence="SPEC_KITTY_MODE"),
-        ),
-        status="completed",
-        started_at="2026-04-27T10:55:00+00:00",
-        completed_at=now,
-        actor=AGENT_ACTOR,
-        provenance=RecordProvenance(
-            authored_by=AGENT_ACTOR,
-            runtime_version="0.0.0-test",
-            written_at=now,
-            schema_version="1",
-        ),
-    )
 
 
 def make_skipped_record(
@@ -187,25 +149,3 @@ class TmpRepoFactory:
             f"Fixture '{fixture_name}' has no kitty-specs/<slug>/meta.json. "
             "Please add a meta.json to the fixture."
         )
-
-
-# ---------------------------------------------------------------------------
-# Convenience event-log readers (used across test modules)
-# ---------------------------------------------------------------------------
-
-
-def read_events(feature_dir: Path) -> list[dict[str, Any]]:
-    """Read all lines from status.events.jsonl."""
-    events_path = feature_dir / "status.events.jsonl"
-    if not events_path.exists():
-        return []
-    return [
-        json.loads(line)
-        for line in events_path.read_text(encoding="utf-8").splitlines()
-        if line.strip()
-    ]
-
-
-def event_names(feature_dir: Path) -> list[str]:
-    """Return the ordered list of event_name values from the event log."""
-    return [e["event_name"] for e in read_events(feature_dir)]

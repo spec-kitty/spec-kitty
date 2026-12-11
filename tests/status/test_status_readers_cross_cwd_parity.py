@@ -293,24 +293,6 @@ def test_empty_coordination_worktree_reads_the_committed_history(tmp_path: Path,
     assert _observe(reader, mission.repo, monkeypatch) == AUTHORITY
 
 
-def test_retrospective_gate_reads_retrospective_events_from_the_coordination_ref(tmp_path: Path) -> None:
-    """The retrospective gate reads ``retrospective.*`` events from the declared source (a ref here)."""
-    from specify_cli.retrospective.gate import _read_status_log_retrospective_events
-
-    mission = build_matrix_mission(tmp_path, LANES_WITH_COORD, MATERIALIZED)
-    line = json.dumps({"event_name": "retrospective.completed", "mission_id": "m", "at": "2026-11-06T00:03:00+00:00"})
-    events_file = mission.coord_mission_dir / "status.events.jsonl"
-    events_file.write_text(events_file.read_text(encoding="utf-8") + line + "\n", encoding="utf-8")
-    assert mission.coord_worktree is not None
-    git(mission.coord_worktree, "add", "-A")
-    git(mission.coord_worktree, "commit", "-q", "-m", "retrospective event")
-    git(mission.repo, "worktree", "remove", "-f", str(mission.coord_worktree))
-
-    events = _read_status_log_retrospective_events(feature_dir=mission.root_mission_dir, repo_root=mission.repo)
-
-    assert [event["event_name"] for event in events] == ["retrospective.completed"]
-
-
 def test_agent_tasks_status_fails_closed_on_an_unreadable_coordination_ref(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     """#7335: the board refuses an unreadable coordination ref; it never renders an empty or PRIMARY board."""
     mission = build_mission(tmp_path, ABSENT)

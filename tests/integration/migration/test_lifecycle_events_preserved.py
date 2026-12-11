@@ -36,7 +36,9 @@ from spec_kitty_events.decisionpoint import DECISION_POINT_OPENED
 from specify_cli.decisions.emit import emit_decision_opened
 from specify_cli.decisions.models import DecisionStatus, IndexEntry, OriginFlow
 from specify_cli.migration.mission_state import _repair_mission
-from specify_cli.retrospective.events import CompletedPayload, emit_retrospective_event
+from pydantic import BaseModel
+
+from specify_cli.retrospective.events import emit_retrospective_event
 from specify_cli.retrospective.schema import ActorRef
 from specify_cli.status.models import InnerStateChanged, WPInnerStateDelta
 from specify_cli.status.store import append_annotations_atomic_verified
@@ -52,6 +54,15 @@ pytestmark = pytest.mark.integration
 
 _MISSION_ID = "01KWN9D0MJ79NK1T90RWYY2Y7R"
 _DECISION_ID = "01KWN9YWCZBHNWQCKSY7EXMQDS"
+
+
+class _LegacyCompletedPayload(BaseModel):
+    """The payload shape of a ``retrospective.completed`` row in older event logs."""
+
+    record_path: str
+    record_hash: str
+    findings_summary: dict[str, int]
+    proposals_count: int
 
 
 def _seed_meta(mission_dir: Path) -> None:
@@ -202,7 +213,7 @@ def _emit_retrospective_completed(mission_dir: Path) -> str:
         mid8=_MISSION_ID[:8],
         actor=ActorRef(kind="agent", id="claude", profile_id="reviewer-renata"),
         event_name="retrospective.completed",
-        payload=CompletedPayload(
+        payload=_LegacyCompletedPayload(
             record_path="kitty-specs/m/retrospective/record.md",
             record_hash="sha256:" + "0" * 64,
             findings_summary={"helped": 3, "not_helpful": 0, "gaps": 1},

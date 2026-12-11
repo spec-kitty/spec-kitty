@@ -32,7 +32,6 @@ import pytest
 import specify_cli.post_merge.retrospective_terminus as post_merge_terminus
 import specify_cli.retrospective.lifecycle_events as lifecycle_events
 import specify_cli.retrospective.writer as writer
-import runtime.next._internal_runtime.retrospective_terminus as runtime_terminus
 
 # AST-based import-boundary / single-authority structural guard. Selected by the
 # `misc` integration shard's `(git_repo or integration or architectural)` marker
@@ -48,7 +47,6 @@ _PLACEMENT_MODULES = (
     writer,
     lifecycle_events,
     post_merge_terminus,
-    runtime_terminus,
 )
 
 # The retired coord-aware resolvers — a placement site that CALLS one of these is
@@ -163,8 +161,7 @@ def test_no_placement_site_calls_a_coord_aware_resolver() -> None:
 def test_no_placement_site_hardcodes_kittify_retrospective_payload() -> None:
     """No placement module hardcodes the ``.kittify/missions/.../retrospective.yaml`` path.
 
-    Reverting site #6 (``runtime ... retrospective_terminus._record_path_str``) to
-    its hardcoded ``.kittify`` payload re-splits the brain (the event reports a path
+    A hardcoded ``.kittify`` payload re-splits the brain (the event reports a path
     the record no longer lives at). This enumerating check FAILS on any such revert.
     """
     offenders: list[str] = []
