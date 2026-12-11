@@ -16,7 +16,11 @@ This runs that journey with every step a real process, executing the printed rec
 3. ``upgrade`` on the Mission branch refuses (``UPGRADE_ON_MISSION_BRANCH``) and prints the recovery;
 4. the recovery runs; the Mission command passes the gate;
 5. the Mission continues: spec, plan, tasks, ``finalize-tasks``, ``record-analysis``, then
-   ``implement WP01`` claims the work package on the Mission branch.
+   ``implement WP01`` claims the work package on the Mission branch;
+6. WP01 is implemented, moved to review, approved by a different identity, and a real
+   ``consolidate`` lands the Mission on ``main``: the ``git merge main`` of the recovery
+   is not refused as unreviewed content (no ``LANE_MOVED_AFTER_APPROVAL``, closed-world
+   or window refusal).
 """
 
 from __future__ import annotations
@@ -188,3 +192,20 @@ def test_the_printed_recovery_gets_a_planning_phase_mission_through_the_gate_to_
     _ok(claimed)
     assert _git(project, "branch", "--show-current") == branch
     assert '"to_lane": "claimed"' in (mission_dir / "status.events.jsonl").read_text(encoding="utf-8")
+
+    (project / "src" / "greeting").mkdir(parents=True)
+    (project / "src" / "greeting" / "hello.py").write_text('def hello() -> str:\n    return "hello"\n', encoding="utf-8")
+    _ok(_cli(project, "safe-commit", "src/greeting/hello.py", "-m", "feat(WP01): greeting", "--to-branch", branch))
+    _ok(_cli(project, "agent", "tasks", "mark-status", "T001", "--wp", "WP01", "--status", "done", "--mission", slug))
+    _ok(_cli(project, "agent", "tasks", "move-task", "WP01", "--to", "for_review", "--mission", slug, "--agent", "claude", "--note", "ready"))
+    _ok(_cli(project, "agent", "action", "review", "WP01", "--mission", slug, "--agent", "codex"))
+    _ok(_cli(project, "agent", "tasks", "move-task", "WP01", "--to", "approved", "--mission", slug, "--agent", "codex", "--note", "Review passed"))
+
+    landed = _cli(project, "consolidate", "--mission", slug)
+
+    output = landed.stdout + landed.stderr
+    assert landed.returncode == 0, output
+    for refusal in ("LANE_MOVED_AFTER_APPROVAL", "RESOLUTION_MERGE_UNREVIEWED", "APPROVED_CONTENT_MISSING"):
+        assert refusal not in output
+    assert "Reconciliation verified" in output
+    assert _git(project, "show", "main:src/greeting/hello.py").strip().endswith('return "hello"')
