@@ -399,3 +399,28 @@ def test_a_mutating_upgrade_on_a_detached_head_is_refused(project: Path) -> None
         preview = CliRunner().invoke(app, ["--dry-run"], catch_exceptions=False)
     assert preview.exit_code == 0, preview.output
     assert _snapshot(project) == before
+
+
+def test_committed_migration_backups_warn_and_do_not_block_the_upgrade(project: Path) -> None:
+    """Backups an earlier commit swept in are advice (untrack them), not a reason to refuse.
+
+    The warning comes from the backfill migration, which only runs when the ``.gitignore`` line is
+    missing: a project from before the entry existed, as built here.
+    """
+    backup = project / ".kittify" / ".migration-backup" / "kittify" / "config.yaml"
+    backup.parent.mkdir(parents=True)
+    backup.write_text("old: true\n", encoding="utf-8")
+    gitignore = project / ".gitignore"
+    gitignore.write_text(
+        "".join(line for line in gitignore.read_text(encoding="utf-8").splitlines(keepends=True) if ".migration-backup" not in line),
+        encoding="utf-8",
+    )
+    _git(project, "add", "-f", ".gitignore", ".kittify/.migration-backup")
+    _git(project, "commit", "-q", "-m", "an earlier run swept the backup in")
+
+    result = _upgrade(project)
+
+    assert result.exit_code == 0, result.output
+    assert _recorded_version(project) != _PREVIOUS
+    assert "git rm -r --cached -- .kittify/.migration-backup" in " ".join(result.output.split()), result.output
+    assert ".kittify/.migration-backup/" in (project / ".gitignore").read_text(encoding="utf-8")
