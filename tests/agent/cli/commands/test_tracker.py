@@ -16,7 +16,6 @@ import pytest
 import typer
 from typer.testing import CliRunner
 
-from specify_cli.tracker.service import TrackerServiceError
 from tests._support.ansi import strip_ansi
 
 pytestmark = pytest.mark.fast
@@ -279,24 +278,6 @@ def test_sync_run_json(mock_service_fn, monkeypatch) -> None:
     assert result.exit_code == 0
     data = json.loads(result.output)
     assert data["provider"] == "beads"
-
-
-# ---------------------------------------------------------------------------
-# sync publish: local providers have no snapshot transport
-# ---------------------------------------------------------------------------
-
-
-@patch("specify_cli.cli.commands.tracker._service")
-def test_sync_publish_local_unsupported(mock_service_fn, monkeypatch) -> None:
-    """A local provider's publish error is rendered cleanly and exits 1."""
-    app = _make_app()
-    mock_svc = MagicMock()
-    mock_svc.sync_publish.side_effect = TrackerServiceError("Snapshot publish is not supported for local providers (beads/fp).")
-    mock_service_fn.return_value = mock_svc
-
-    result = runner.invoke(app, ["sync", "publish"])
-    assert result.exit_code == 1
-    assert "not supported for local providers" in result.output
 
 
 # ---------------------------------------------------------------------------

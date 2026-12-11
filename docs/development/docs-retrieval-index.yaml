@@ -4979,7 +4979,6 @@ pages:
     - {slug: "spec-kitty-tracker-providers", text: "spec-kitty tracker providers", level: 2}
     - {slug: "spec-kitty-tracker-status", text: "spec-kitty tracker status", level: 2}
     - {slug: "spec-kitty-tracker-sync", text: "spec-kitty tracker sync", level: 2}
-    - {slug: "spec-kitty-tracker-sync-publish", text: "spec-kitty tracker sync publish", level: 2}
     - {slug: "spec-kitty-tracker-sync-pull", text: "spec-kitty tracker sync pull", level: 2}
     - {slug: "spec-kitty-tracker-sync-push", text: "spec-kitty tracker sync push", level: 2}
     - {slug: "spec-kitty-tracker-sync-run", text: "spec-kitty tracker sync run", level: 2}

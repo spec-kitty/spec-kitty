@@ -426,36 +426,6 @@ def sync_run_command(
 
 
 # ---------------------------------------------------------------------------
-# sync publish
-# ---------------------------------------------------------------------------
-
-
-@sync_app.command("publish")
-def sync_publish_command(
-    as_json: bool = typer.Option(False, "--json", help="Render publish result as JSON"),
-) -> None:
-    """Publish local tracker snapshot.
-
-    Local providers (beads/fp) have no snapshot-publish transport; the facade
-    raises a clean error directing the operator to ``tracker sync push``.
-    """
-    root = require_repo_root()
-
-    def _run() -> None:
-        payload = _service(root=root).sync_publish()
-        if as_json:
-            _print_json(payload)
-            return
-
-        typer.echo("Snapshot publish complete")
-        typer.echo(f"- endpoint: {payload.get('endpoint')}")
-        typer.echo(f"- status_code: {payload.get('status_code')}")
-        typer.echo(f"- ok: {'yes' if payload.get('ok') else 'no'}")
-
-    _run_or_exit(_run, json_mode=as_json)
-
-
-# ---------------------------------------------------------------------------
 # unbind
 # ---------------------------------------------------------------------------
 

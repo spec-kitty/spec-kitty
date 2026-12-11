@@ -6584,23 +6584,6 @@ _Tracker synchronization commands_
 │          connector.                                                          │
 │ run      Run pull+push synchronization in one operation via the direct       │
 │          connector.                                                          │
-│ publish  Publish local tracker snapshot.                                     │
-╰──────────────────────────────────────────────────────────────────────────────╯
-```
-
-## spec-kitty tracker sync publish
-
-```
- Usage: spec-kitty tracker sync publish [OPTIONS]
-
- Publish local tracker snapshot.
-
- Local providers (beads/fp) have no snapshot-publish transport; the facade
- raises a clean error directing the operator to ``tracker sync push``.
-
-╭─ Options ────────────────────────────────────────────────────────────────────╮
-│ --json            Render publish result as JSON                              │
-│ --help  -h        Show this message and exit.                                │
 ╰──────────────────────────────────────────────────────────────────────────────╯
 ```
 

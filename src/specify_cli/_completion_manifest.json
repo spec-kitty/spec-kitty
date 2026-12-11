@@ -1461,11 +1461,6 @@
        "help": "Run pull+push synchronization in one operation via the direct connector.",
        "hidden": false,
        "deprecated": false
-      },
-      "publish": {
-       "help": "Publish local tracker snapshot.\n\nLocal providers (beads/fp) have no snapshot-publish transport; the facade\nraises a clean error directing the operator to ``tracker sync push``.",
-       "hidden": false,
-       "deprecated": false
       }
      }
     }

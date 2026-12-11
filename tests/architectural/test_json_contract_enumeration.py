@@ -466,11 +466,6 @@ DEFERRED: dict[str, tuple[tuple[str, ...], str, str]] = {
         "outside",
         "tracker.py:930; empty stdout; human diagnostic on stderr; Follow-up: #4664",
     ),
-    "tracker sync publish": (
-        (),
-        "outside",
-        "tracker.py:1347; empty stdout; unhandled TrackerConfigError; Follow-up: #4664",
-    ),
     "tracker sync pull": (
         (),
         "outside",

@@ -100,7 +100,7 @@ _BANNED_IMPORT_PREFIXES = (
 _MANIFEST_PATH = _REPO_ROOT / "src/specify_cli/_completion_manifest.json"
 _RUFF_PATH = _REPO_ROOT / "ruff.toml"
 _REQUIRED_CLI_PATHS = {
-    ("tracker", "sync", "publish"),
+    ("tracker", "sync", "push"),
     ("agent", "config", "sync"),
 }
 _DOCTOR_FAST_PATH_RE = re.compile(rf'\[\s*"doctor"\s*,\s*"{_RESTART_DAEMON}"\s*\]')
@@ -446,7 +446,7 @@ def test_cli_guard_rejects_planted_fixture(tmp_path: Path) -> None:
     assert f"completion manifest path: doctor {_ORPHAN_DAEMONS}" in violations
     assert f"src/specify_cli/__init__.py: {_DOCTOR_FAST_PATH_MARKER}" in violations
     assert f"src/specify_cli/cli/commands/__init__.py: {_DOCTOR_FAST_PATH_MARKER} helper" in violations
-    assert "missing negative-control CLI path: tracker sync publish" in violations
+    assert "missing negative-control CLI path: tracker sync push" in violations
 
 
 def test_shipped_prose_has_no_retired_surface() -> None:

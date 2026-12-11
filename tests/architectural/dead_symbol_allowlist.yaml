@@ -1195,19 +1195,16 @@ widened_grandfathered_470:
     rescued by an intra-module reference.'
   issue: '#633'
   entries:
-  # issue-6164-remove-hosted-from-core (#6164): these three kept-core, non-__all__ public
+  # issue-6164-remove-hosted-from-core (#6164): these kept-core, non-__all__ public
   # seams lost their sole in-core caller when the SaaS-first origin-binding chain
   # (tracker/origin.py + tracker/origin_consumer.py + tracker/saas_service.py) was removed.
   # Each is a test-covered library primitive deliberately retained in its kept module
-  # (resolve_identity is the explicitly-preserved alternative to ensure_identity; StaleBindingError
-  # is still raised/handled intra-module in tracker/service.py; set_origin_ticket has its own
-  # test file). Grandfathered per the #470 policy pending a local-origin re-wire or deletion.
+  # (resolve_identity is the explicitly-preserved alternative to ensure_identity; set_origin_ticket
+  # has its own test file). Grandfathered per the #470 policy pending a local-origin re-wire or deletion.
   - module: specify_cli.identity.project
     name: resolve_identity
   - module: specify_cli.mission_metadata
     name: set_origin_ticket
-  - module: specify_cli.tracker.service
-    name: StaleBindingError
   - module: charter.activation._io
     name: load_charter_bytes
   - module: charter.activation.context_contract
