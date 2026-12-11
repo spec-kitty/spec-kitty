@@ -6672,9 +6672,10 @@ _Tracker synchronization commands_
    4  Project migration required (BLOCK_PROJECT_MIGRATION)
    5  Project is too new for this CLI (BLOCK_CLI_UPGRADE) — not bypassable
    6  Project metadata corrupt (BLOCK_PROJECT_CORRUPT)
-   1  General error; a run in a worktree under ``.worktrees/`` or on a Mission
-      branch (UPGRADE_IN_WORKTREE / UPGRADE_ON_MISSION_BRANCH); a managed file
-      left for your review, or a ``--dry-run``
+   1  General error; a run in a worktree under ``.worktrees/``, on a Mission
+      branch where the upgrade commit would escape review, or a writing run on
+      a detached HEAD (UPGRADE_IN_WORKTREE / UPGRADE_ON_MISSION_BRANCH /
+      UPGRADE_ON_DETACHED_HEAD); a managed file left for your review, or a ``--dry-run``
       preview that could not be completed
 
  See also: ``docs/guides/how-to/installation/install-and-upgrade.md``
