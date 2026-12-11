@@ -9,7 +9,7 @@ sweep them in.
 
 Fresh ``init`` now emits the entry through the ``migration_backup``
 state-contract surface (``get_runtime_gitignore_entries()``); this migration
-heals existing projects. As in ``3.2.6rc3_worktrees_gitignore_backfill``, the
+heals existing projects. As in the earlier ``.worktrees/`` backfill (#3689), the
 entry is hardcoded so the migration's behaviour stays frozen.
 
 Unlike that backfill, backups an earlier run already committed do not fail the

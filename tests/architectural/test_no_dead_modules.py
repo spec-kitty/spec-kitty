@@ -395,6 +395,8 @@ _CATEGORY_1_AUTO_DISCOVERED_MIGRATIONS: frozenset[str] = frozenset(
         # imports the superseded m_4_0_0rc9_report_newly_visible_agent_files, which imports the Codex home
         # exclusion step, so neither needs an entry).
         "specify_cli.upgrade.migrations.m_4_0_0rc9_report_exposed_agent_files",
+        # R-3: auto-discovered .migration-backup/ gitignore backfill, never statically imported.
+        "specify_cli.upgrade.migrations.m_4_0_0rc9_migration_backup_gitignore_backfill",
         "specify_cli.upgrade.migrations.m_4_0_0rc8_retire_stale_mission_template_forks",  # #5280: auto-discovered stale template repair, never statically imported
         "specify_cli.upgrade.migrations.m_4_0_0rc8_stamp_globalize_commands",  # #6954: auto-discovered successor, never statically imported by runtime code
         "specify_cli.upgrade.migrations.m_4_0_0rc8_repair_historical_sweep_overrides",  # #6548: auto-discovered override repair
