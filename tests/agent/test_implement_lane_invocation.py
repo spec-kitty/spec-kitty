@@ -273,7 +273,6 @@ def _review_prompt(repo: Path, workspace: ResolvedWorkspace, monkeypatch: pytest
         review_agent_assignment=None,
         repo_root=repo,
         mission_slug=_REVIEW_SLUG,
-        target_branch="main",
         dependents_warning=[],
         review_ctx={"base_branch": "unknown", "branch_name": "b", "commit_count": 0},
         main_repo_root=repo,

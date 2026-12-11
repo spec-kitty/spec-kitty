@@ -2911,7 +2911,6 @@ def review(
             review_agent_assignment=_review_agent_assignment,
             repo_root=repo_root,
             mission_slug=mission_slug,
-            target_branch=target_branch,
             dependents_warning=dependents_warning,
             review_ctx=review_ctx,
             main_repo_root=main_repo_root,

@@ -236,7 +236,7 @@ def test_phase_merge_lanes_skips_the_repo_root_lane(repo_root_repo: Path, capsys
         ex._phase_merge_lanes(run)
 
     mock_consolidate.assert_not_called()
-    assert "trunk" in capsys.readouterr().out
+    assert "lane-planning" in capsys.readouterr().out
 
 
 def test_phase_merge_lanes_skips_the_repo_root_lane_even_when_not_lane_based_planning_artifact_only(
@@ -257,7 +257,7 @@ def test_phase_merge_lanes_skips_the_repo_root_lane_even_when_not_lane_based_pla
         ex._phase_merge_lanes(run)
 
     mock_consolidate.assert_not_called()
-    assert "trunk" in capsys.readouterr().out
+    assert "lane-planning" in capsys.readouterr().out
 
 
 # ---------------------------------------------------------------------------

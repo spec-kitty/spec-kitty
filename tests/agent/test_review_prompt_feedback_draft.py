@@ -80,7 +80,6 @@ def _render_prompt(repo: Path, monkeypatch: pytest.MonkeyPatch) -> str:
         review_agent_assignment=None,
         repo_root=repo,
         mission_slug=_MISSION_SLUG,
-        target_branch="issue-6632-prompt",
         dependents_warning=[],
         review_ctx={"base_branch": "unknown", "branch_name": "b", "commit_count": 0},
         main_repo_root=repo,

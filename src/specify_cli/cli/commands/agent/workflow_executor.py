@@ -1782,8 +1782,8 @@ def build_implement_prompt_lines(
     lines.extend(shared_artifact_guidance(workspace, repo_root, mission_slug))
     lines.append("")
     lines.append("📋 STATUS TRACKING:")
-    lines.append(f"   kitty-specs/ status is tracked in {target_branch} branch (visible to all agents)")
-    lines.append("   Status changes auto-commit to the coordination branch (visible to all agents)")
+    lines.append(f"   Read status with: spec-kitty agent tasks status --mission {mission_slug}")
+    lines.append("   Status changes are committed for you, to the Mission's coordination branch when it has one")
     lines.append("   ⚠️  You will see commits from other agents - IGNORE THEM")
     lines.append("=" * 80)
     lines.append("")
@@ -2438,7 +2438,6 @@ def build_review_prompt_lines(
     review_agent_assignment: AgentAssignment | None,
     repo_root: Path,
     mission_slug: str,
-    target_branch: str,
     dependents_warning: list[str],
     review_ctx: dict[str, object],
     main_repo_root: Path,
@@ -2535,8 +2534,8 @@ def build_review_prompt_lines(
     lines.extend(shared_artifact_guidance(workspace, repo_root, mission_slug))
     lines.append("")
     lines.append("📋 STATUS TRACKING:")
-    lines.append(f"   kitty-specs/ status is tracked in {target_branch} branch (visible to all agents)")
-    lines.append("   Status changes auto-commit to the coordination branch (visible to all agents)")
+    lines.append(f"   Read status with: spec-kitty agent tasks status --mission {mission_slug}")
+    lines.append("   Status changes are committed for you, to the Mission's coordination branch when it has one")
     lines.append("   ⚠️  You will see commits from other agents - IGNORE THEM")
     lines.append("=" * 80)
     lines.append("")

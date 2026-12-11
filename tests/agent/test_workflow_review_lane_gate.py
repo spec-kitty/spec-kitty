@@ -827,8 +827,9 @@ def test_implement_prompt_points_to_shared_mission_artifacts(workflow_repo: Path
     prompt_file = _prompt_path_from_output(result.stdout)
     content = prompt_file.read_text(encoding="utf-8")
     assert "📚 SHARED MISSION ARTIFACTS:" in content
-    assert f"Spec, plan, and tasks are visible from the primary checkout: {workflow_repo}/kitty-specs/{feature_slug}/" in content
-    assert "Status authority resolves through the coordination worktree for modern missions." in content
+    # The artifact line points at the prompt's own Source file and names no second path (#7942).
+    assert "Spec, plan, and tasks are in the Mission directory of the Source file above" in content
+    assert "primary checkout" not in content
     assert "Use this lane workspace for code/tests; do not expect shared mission artifacts here" in content
 
 
@@ -844,8 +845,9 @@ def test_review_prompt_points_to_shared_mission_artifacts(workflow_repo: Path) -
     prompt_file = _prompt_path_from_output(result.stdout)
     content = prompt_file.read_text(encoding="utf-8")
     assert "📚 SHARED MISSION ARTIFACTS:" in content
-    assert f"Spec, plan, and tasks are visible from the primary checkout: {workflow_repo}/kitty-specs/{feature_slug}/" in content
-    assert "Status authority resolves through the coordination worktree for modern missions." in content
+    # The artifact line points at the prompt's own Source file and names no second path (#7942).
+    assert "Spec, plan, and tasks are in the Mission directory of the Source file above" in content
+    assert "primary checkout" not in content
     assert "Use this lane workspace for code/tests; do not expect shared mission artifacts here" in content
 
 
