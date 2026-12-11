@@ -188,6 +188,32 @@ def clear_tip(repo_root: Path, branch: str) -> None:
     delete_bookkeeping_ref(repo_root, tip_ref(branch))
 
 
+def _pinned_merge_env() -> dict[str, str]:
+    # Function-local: ``consolidation`` imports this module through ``lanes``.
+    from specify_cli.consolidation.merge_attribute_guard import pinned_merge_env
+
+    return pinned_merge_env()
+
+
+def _assert_builtin_merge(repo_root: Path, target: str, tip: str) -> None:
+    """Raise :class:`AbsorptionUnsupported` unless merging ``tip`` into ``target`` runs git's built-in merge.
+
+    A committed ``merge=ours`` with a clone-local ``merge.ours.driver true`` (or any other driver,
+    ``merge.default`` or ``merge.renormalize``) can resolve a lane's edit to the target's bytes, so
+    the merge proves nothing; the guard the consolidation probes run judges every path the lane
+    changed since the merge base, with the target's committed attributes as the trusted source.
+    """
+    from specify_cli.consolidation.git_probes import GitProbeError
+    from specify_cli.consolidation.merge_attribute_guard import assert_registered_merge_of
+
+    try:
+        base = run_git(repo_root, "merge-base", target, tip).stdout.decode("utf-8", "replace").strip()
+        target_sha = _pinned(repo_root, target)
+        assert_registered_merge_of(repo_root, base, tip, attributes_source=target_sha)
+    except (GitProbeError, GitCommandError, OSError) as exc:
+        raise AbsorptionUnsupported(f"cannot prove absorption with git's built-in merge: {exc}") from exc
+
+
 def _merge_tree_no_op(repo_root: Path, target: str, tip: str) -> bool:
     """Return True iff merging ``tip`` into ``target`` is a squash-absorbed no-op.
 
@@ -202,13 +228,18 @@ def _merge_tree_no_op(repo_root: Path, target: str, tip: str) -> bool:
     * any other exit status -> :class:`AbsorptionUnsupported` (an
       unrecognized git behavior, treated the same as an old git rather than
       silently guessing).
+
+    The merge runs with git's built-in merge only (:func:`_assert_builtin_merge`): a driver that
+    resolves a path to the target's bytes would otherwise prove any lane absorbed.
     """
+    _assert_builtin_merge(repo_root, target, tip)
     merge_tree = subprocess.run(
         ["git", "merge-tree", "--write-tree", target, tip],
         cwd=str(repo_root),
         capture_output=True,
         text=True,
         check=False,
+        env=_pinned_merge_env(),
     )
     if merge_tree.returncode == 1:
         return False
@@ -499,9 +530,14 @@ def _product_absorbed(repo_root: Path, tip: str, landing_ref: str) -> bool:
     """Merging ``tip`` into ``landing_ref`` conflicts on and changes nothing outside ``kitty-specs/``.
 
     The merge's result for a ``kitty-specs/`` path is never read: a merge driver can resolve a
-    Mission file to the landing ref's bytes and hide a lane edit (#7302 item 3).
+    Mission file to the landing ref's bytes and hide a lane edit (#7302 item 3). Outside it the merge
+    runs only with git's built-in merge (:func:`_assert_builtin_merge`); anything else is no proof.
     """
-    merged = merge_tree(repo_root, landing_ref, tip)
+    try:
+        _assert_builtin_merge(repo_root, landing_ref, tip)
+    except AbsorptionUnsupported:
+        return False
+    merged = merge_tree(repo_root, landing_ref, tip, env=_pinned_merge_env())
     if not merged.tree or _outside_mission_files(merged.conflicted):
         return False
     return not _outside_mission_files(_diff_paths(repo_root, landing_ref, merged.tree))
