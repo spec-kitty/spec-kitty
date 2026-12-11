@@ -424,3 +424,18 @@ def test_committed_migration_backups_warn_and_do_not_block_the_upgrade(project: 
     assert _recorded_version(project) != _PREVIOUS
     assert "git rm -r --cached -- .kittify/.migration-backup" in " ".join(result.output.split()), result.output
     assert ".kittify/.migration-backup/" in (project / ".gitignore").read_text(encoding="utf-8")
+
+
+def test_committed_migration_backups_warn_even_when_the_gitignore_line_is_present(project: Path) -> None:
+    """The line is there (``init`` writes it) but an earlier commit swept backups in: still the untrack advice."""
+    backup = project / ".kittify" / ".migration-backup" / "kittify" / "config.yaml"
+    backup.parent.mkdir(parents=True)
+    backup.write_text("old: true\n", encoding="utf-8")
+    assert ".kittify/.migration-backup/" in (project / ".gitignore").read_text(encoding="utf-8")
+    _git(project, "add", "-f", ".kittify/.migration-backup")
+    _git(project, "commit", "-q", "-m", "an earlier run swept the backup in")
+
+    result = _upgrade(project)
+
+    assert result.exit_code == 0, result.output
+    assert "git rm -r --cached -- .kittify/.migration-backup" in " ".join(result.output.split()), result.output

@@ -87,6 +87,8 @@ def test_committed_backups_get_the_line_and_an_untrack_warning(repo: Path) -> No
     assert result.success, result.errors
     assert _ENTRY in (repo / ".gitignore").read_text(encoding="utf-8").splitlines()
     assert any("git rm -r --cached -- .kittify/.migration-backup" in warning for warning in result.warnings)
+    assert migration.detect(repo), "tracked backups keep the migration (and its warning) pending until they are untracked"
+    _git(repo, "rm", "-r", "-q", "--cached", "--", ".kittify/.migration-backup")
     assert not migration.detect(repo)
 
 

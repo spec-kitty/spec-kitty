@@ -83,7 +83,8 @@ class MigrationBackupGitignoreBackfillMigration(BaseMigration):
 
     def detect(self, project_path: Path) -> bool:
         try:
-            return _needs_backfill(project_path)
+            # Committed backups need the migration for its warning even when the line is present.
+            return _needs_backfill(project_path) or bool(_tracked_backups(project_path))
         except (GitignorePathError, OSError, UnicodeError):
             # Route unreadable state through can_apply() so the runner records a loud failure.
             return True

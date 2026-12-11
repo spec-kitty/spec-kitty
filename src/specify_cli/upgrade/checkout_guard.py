@@ -61,7 +61,9 @@ class CheckoutRefusal:
 
     @property
     def message(self) -> str:
-        return f"Refusing to upgrade: {self.reason}. Run from the repository root checkout instead:"
+        merges = any(step.startswith("git merge ") for step in self.remedy)
+        keep = " Keep the merge free of edits of its own: resolve any conflict without changing content." if merges else ""
+        return f"Refusing to upgrade: {self.reason}.{keep} Run from the repository root checkout instead:"
 
 
 def _primary_branch(repo_root: Path, current: str | None) -> str:
