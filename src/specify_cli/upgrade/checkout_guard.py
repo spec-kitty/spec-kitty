@@ -26,7 +26,6 @@ location as such:
 
 from __future__ import annotations
 
-import json
 import subprocess
 from collections.abc import Sequence
 from dataclasses import dataclass
@@ -38,6 +37,7 @@ from specify_cli.core.constants import WORKTREES_DIR
 from specify_cli.core.git_ops import get_current_branch, resolve_primary_branch
 from specify_cli.lanes.branch_naming import parse_mission_slug_from_branch
 from specify_cli.migration.backfill_topology import topology_from_meta
+from specify_cli.mission_metadata import load_meta
 
 #: The checkout is a worktree under ``.worktrees/``.
 UPGRADE_IN_WORKTREE = "UPGRADE_IN_WORKTREE"
@@ -89,22 +89,32 @@ def _inside_work_tree(path: Path) -> bool:
 
 
 def _owning_mission(project: Path, branch: str) -> tuple[Path, dict[str, Any]] | None:
-    """The Mission in this checkout whose ``meta.json`` records *branch* as its Mission or coordination branch."""
-    specs = project / "kitty-specs"
-    if not specs.is_dir():
+    """The Mission in this checkout whose ``meta.json`` records *branch* as its Mission or coordination branch.
+
+    Resolved through the Mission resolver by the branch's ``mid8`` (its slug for a legacy branch);
+    a miss, an ambiguous handle or a ``meta.json`` that does not name *branch* is ``None``.
+    """
+    from specify_cli.context.mission_resolver import AmbiguousHandleError, MissionNotFoundError, resolve_mission
+
+    parsed = parse_mission_slug_from_branch(branch)
+    if parsed is None:
         return None
-    for meta_path in sorted(specs.glob("*/meta.json")):
-        try:
-            meta = json.loads(meta_path.read_text(encoding="utf-8"))
-        except (OSError, ValueError):
-            continue
-        if isinstance(meta, dict) and branch in (meta.get("mission_branch"), meta.get("coordination_branch")):
-            return meta_path.parent, meta
-    return None
+    try:
+        resolved = resolve_mission(parsed.mid8_token or parsed.slug, project, discover_root_less=False)
+    except (AmbiguousHandleError, MissionNotFoundError):
+        return None
+    mission_dir = project / "kitty-specs" / resolved.mission_slug
+    try:
+        meta = load_meta(mission_dir, on_malformed="none")
+    except OSError:
+        return None
+    if meta is None or branch not in (meta.get("mission_branch"), meta.get("coordination_branch")):
+        return None
+    return mission_dir, meta
 
 
 def _lanes_by_wp(mission_dir: Path) -> dict[str, str]:
-    from specify_cli.status.reducer import materialize_snapshot
+    from specify_cli.status import materialize_snapshot
 
     snapshot = materialize_snapshot(mission_dir)
     return {wp_id: str(state.get("lane")) for wp_id, state in snapshot.work_packages.items()}
