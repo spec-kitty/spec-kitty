@@ -154,11 +154,11 @@ When adding a `GitClass.IGNORED` surface to `state/contract.py`:
 - Reference implementations:
   - [`src/specify_cli/upgrade/migrations/m_3_2_3_encoding_provenance_gitignore_backfill.py`](../../../src/specify_cli/upgrade/migrations/m_3_2_3_encoding_provenance_gitignore_backfill.py)
   - [`src/specify_cli/upgrade/migrations/m_3_2_4_runtime_dirs_gitignore_backfill.py`](../../../src/specify_cli/upgrade/migrations/m_3_2_4_runtime_dirs_gitignore_backfill.py)
-  - [`src/specify_cli/upgrade/migrations/m_3_2_5_agents_skills_gitignore_backfill.py`](../../../src/specify_cli/upgrade/migrations/m_3_2_5_agents_skills_gitignore_backfill.py)
+  - `src/specify_cli/upgrade/migrations/m_3_2_5_agents_skills_gitignore_backfill.py` (removed once superseded; see git history)
 - Contract tests:
   [`tests/specify_cli/test_gitignore_contract.py`](../../../tests/specify_cli/test_gitignore_contract.py)
 - Migration tests:
-  [`tests/specify_cli/upgrade/migrations/test_m_3_2_5_agents_skills_gitignore.py`](../../../tests/specify_cli/upgrade/migrations/test_m_3_2_5_agents_skills_gitignore.py)
+  `tests/specify_cli/upgrade/migrations/test_m_3_2_5_agents_skills_gitignore.py` (removed with it)
 - PR #2370 (provenance backfill), PR #2388 (runtime-dirs backfill),
   PR #2423 (agents-skills backfill — defect-class trigger for this ADR)
 
