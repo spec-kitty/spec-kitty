@@ -11,9 +11,10 @@ from specify_cli.status import StoreError
 from ..detectors import detect_legacy_keys
 from ..models import MissionFinding, Severity
 from ..shape_registry import check_unknown_keys
+from specify_cli.status_lanes import REVIEWED_LANES
 
 # Terminal lanes that require evidence
-_TERMINAL_LANES = frozenset({"done", "approved"})
+_TERMINAL_LANES = REVIEWED_LANES
 
 # Use the canonical FrontmatterManager (same ruamel.yaml config as production)
 _fm_manager = FrontmatterManager()

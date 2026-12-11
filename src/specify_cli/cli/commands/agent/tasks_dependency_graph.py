@@ -39,6 +39,7 @@ from specify_cli.core.vcs.git import (
     git_rev_list_count,
 )
 from specify_cli.status import Lane, resolve_lane_alias
+from specify_cli.status_lanes import REVIEWED_LANES, TERMINAL_LANES
 from specify_cli.workspace.context import MISSION_BRANCH_CHECKOUT_KIND, ResolvedWorkspace, resolve_workspace_for_wp
 
 __all__ = [
@@ -55,14 +56,18 @@ __all__ = [
 # ledger commits for every mission on the branch.
 _PLANNING_LEDGER_ROOTS = ("kitty-specs/", ".kittify/")
 
+#: A dependent in one of these lanes no longer needs the dependency's newer base.
+_FINISHED_DEPENDENT_LANES = REVIEWED_LANES | TERMINAL_LANES
+
 
 
 def compute_incomplete_dependents(wp_id: str, feature_dir: Path, graph: dict[str, list[str]]) -> list[str]:
     """Return dependents of ``wp_id`` that are not yet complete (pure).
 
     Reads the canonical event log under ``feature_dir`` to resolve each
-    dependent's lane and returns the subset still in ``planned`` /
-    ``in_progress`` / ``claimed``. Extracted from the ``move_task`` for_review
+    dependent's lane and returns the subset that is not yet reviewed
+    (``approved`` / ``done``) or ``canceled``: a dependent still under review
+    or blocked was built on the older base too. Extracted from the ``move_task`` for_review
     dependent-warning path so the gating logic is testable without driving the
     full command flow.
 
@@ -101,7 +106,7 @@ def compute_incomplete_dependents(wp_id: str, feature_dir: Path, graph: dict[str
         with contextlib.suppress(Exception):
             lane = _dw_lanes.get(dep_id, Lane.PLANNED)
 
-            if resolve_lane_alias(lane) in [Lane.PLANNED, Lane.IN_PROGRESS, Lane.CLAIMED]:
+            if resolve_lane_alias(lane) not in _FINISHED_DEPENDENT_LANES:
                 incomplete.append(dep_id)
 
     return incomplete

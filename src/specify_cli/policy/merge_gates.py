@@ -306,7 +306,7 @@ def _evaluate_dependency_gate(
     try:
         from mission_runtime import MissionArtifactKind, placement_seam
 
-        from specify_cli.core.dependency_graph import build_dependency_graph
+        from specify_cli.core.dependency_graph import build_dependency_graph, dependency_readiness_for_wp
         from specify_cli.status import reduce
         from specify_cli.status import read_events
 
@@ -320,15 +320,14 @@ def _evaluate_dependency_gate(
         snapshot = reduce(read_events(feature_dir))
 
         wp_lanes: dict[str, str] = {}
-        wp_provenance: dict[str, bool] = {}
+        wp_states: dict[str, dict[str, Any]] = {}
         if snapshot and hasattr(snapshot, "work_packages"):
             for wp_id_key, wp_data in snapshot.work_packages.items():
                 if isinstance(wp_data, dict):
                     lane_val = wp_data.get("lane")
-                    wp_provenance[wp_id_key] = has_operator_provenance(wp_data)
+                    wp_states[wp_id_key] = wp_data
                 else:
                     lane_val = getattr(wp_data, "lane", None)
-                    wp_provenance[wp_id_key] = False
                 if lane_val:
                     wp_lanes[wp_id_key] = str(lane_val)
 
@@ -336,16 +335,12 @@ def _evaluate_dependency_gate(
         # acceptable ending — ``approved``/``done``, OR a ``canceled`` dependency
         # with operator-authored provenance. Routed through the single
         # ``is_acceptable_ending`` authority so a canceled-with-provenance
-        # dependency does not strand a surviving dependent at merge (the claim
-        # face is owned by the dependency-readiness gate).
+        # dependency does not strand a surviving dependent at merge. The claim
+        # face asks the same ``dependency_readiness_for_wp``.
         incomplete_deps: list[str] = []
         for wp_id in wp_ids:
-            for dep_id in graph.get(wp_id, []):
-                dep_lane = wp_lanes.get(dep_id, "unknown")
-                if not is_acceptable_ending(
-                    dep_lane, has_provenance=wp_provenance.get(dep_id, False)
-                ):
-                    incomplete_deps.append(f"{dep_id} (lane={dep_lane})")
+            readiness = dependency_readiness_for_wp(wp_id, graph.get(wp_id, []), wp_lanes, wp_states)
+            incomplete_deps.extend(f"{dep_id} (lane={wp_lanes.get(dep_id, 'unknown')})" for dep_id in readiness.unsatisfied)
 
         if incomplete_deps:
             return GateResult(

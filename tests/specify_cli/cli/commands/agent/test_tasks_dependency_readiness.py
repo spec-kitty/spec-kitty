@@ -93,6 +93,26 @@ def test_dependent_done_is_not_incomplete(tmp_path: Path) -> None:
     assert incomplete == []
 
 
+def test_dependent_under_review_is_incomplete(tmp_path: Path) -> None:
+    """A dependent waiting for review was built on the older base too: it is still warned about."""
+    graph = {"WP01": [], "WP02": ["WP01"]}
+    _seed(
+        tmp_path,
+        _event("WP02", "planned", "claimed", "01HZCLAIM00000000000000003"),
+        _event("WP02", "claimed", "in_progress", "01HZPROG000000000000000003"),
+        _event("WP02", "in_progress", "for_review", "01HZREVIEW0000000000000003"),
+    )
+
+    assert compute_incomplete_dependents("WP01", tmp_path, graph) == ["WP02"]
+
+
+def test_canceled_dependent_is_not_incomplete(tmp_path: Path) -> None:
+    graph = {"WP01": [], "WP02": ["WP01"]}
+    _seed(tmp_path, _event("WP02", "planned", "canceled", "01HZCANCEL0000000000000004"))
+
+    assert compute_incomplete_dependents("WP01", tmp_path, graph) == []
+
+
 def test_no_dependents_returns_empty(tmp_path: Path) -> None:
     """A WP nobody depends on yields no incomplete dependents (and no event read)."""
     graph = {"WP01": [], "WP02": ["WP01"]}
