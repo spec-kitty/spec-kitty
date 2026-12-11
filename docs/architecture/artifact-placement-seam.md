@@ -56,7 +56,7 @@ names.
 | Layer | Question answered | Owning module:symbol | Aware of |
 |---|---|---|---|
 | **L0 — entry** | *What* artifact am I reading or writing? | The caller names a `MissionArtifactKind` and asks a `PlacementSeam` (`src/mission_runtime/resolution.py`) for `read_dir`, `write_target` or `write_dir` | kind only — nothing about *where* |
-| **L1 — partition classification** | Which partition does this kind belong to — PRIMARY or COORD? | The `_PRIMARY_ARTIFACT_KINDS` / `_PLACEMENT_ARTIFACT_KINDS` frozensets and `assert_partition_invariant` (`src/mission_runtime/artifacts.py`, `:207`, `:353`) | kind only — **topology-blind** |
+| **L1 — partition classification** | Which partition does this kind belong to — PRIMARY or COORD? | The `_PRIMARY_ARTIFACT_KINDS` / `_PLACEMENT_ARTIFACT_KINDS` frozensets and `assert_partition_invariant` (`src/mission_runtime/artifacts.py`) | kind only — **topology-blind** |
 | **L2a — declared decision** | Where does this fact *architecturally* live, independent of what is materialized on disk right now? | `declared_read_surface` (`src/mission_runtime/resolution.py`) | kind + topology; **materialization-BLIND** |
 | **L2b — affirmative decision** | Where does this read resolve *right now*, given what is actually materialized? | `_classify_artifact_surface` (`src/mission_runtime/resolution.py`), consuming `probe_coord_state` (`src/specify_cli/missions/_read_path_resolver.py`) | kind + topology + **materialization** |
 | **L3 — candidate discovery / assembly** | Which concrete directories exist for this handle, and how is the final path assembled? | `resolve_planning_read_dir` (`src/specify_cli/missions/_read_path_resolver.py`) and the module-private leaf `_compose_primary_feature_dir` (`src/specify_cli/missions/_read_path_resolver.py`) | filesystem + handle form — this is where paths are **built** |
@@ -349,8 +349,8 @@ function.
 
 Mission `coord-artifact-single-home-01M3V4BE` moved `MissionArtifactKind.DECISION_LEDGER`
 (`decisions/index.json` and the `DM-*.md` files) from `_PLACEMENT_ARTIFACT_KINDS` to
-`_PRIMARY_ARTIFACT_KINDS` (`src/mission_runtime/artifacts.py`, `:207`; the kind sits in the
-PRIMARY frozenset at `:197`). The decision and its reasoning are in
+`_PRIMARY_ARTIFACT_KINDS` (`src/mission_runtime/artifacts.py`; the kind sits in the
+PRIMARY frozenset). The decision and its reasoning are in
 [ADR 2026-10-01-3](../adr/4.x/2026-10-01-3-decision-ledger-primary-partition.md). This is the
 checklist above applied, step by step:
 
@@ -369,7 +369,7 @@ checklist above applied, step by step:
    covered by a registered merge driver
    (`src/specify_cli/consolidation/planning_recency.py`), so the
    `spec-kitty-decision-index` driver (`union_decision_index` / `run_decision_index_driver`,
-   `src/specify_cli/consolidation/drivers.py`, `:1280`) owns reconciling `index.json`
+   `src/specify_cli/consolidation/drivers.py`) owns reconciling `index.json`
    instead of a target-favouring restore dropping a lane-added decision entry.
 4. **Prove it end to end.** `tests/integration/test_coord_single_home_workflow.py` runs the
    ledger through create, `spec-commit`, `accept`, consolidate and a fresh clone, for the
@@ -379,7 +379,7 @@ One consequence is specific to this move: the *events* about decisions
 (`decisions.events.jsonl`, `DECISION_LOG`) did **not** move; they stay COORD, so a Mission can
 have a PRIMARY ledger whose events live on the coordination branch. A divergence between the
 two is a recorded finding (`DECISION_LEDGER_ONLY_ON_COORDINATION`, `DECISION_LOG_FORKED`;
-`src/specify_cli/decisions/fork.py`, `:442`, `:514`), repaired by `doctor decisions
+`src/specify_cli/decisions/fork.py`), repaired by `doctor decisions
 --repair`, and teardown refuses with `COORDINATION_LEDGER_UNREPAIRED`
 (`src/specify_cli/coordination/teardown.py`) rather than dropping an unreconciled ledger.
 
