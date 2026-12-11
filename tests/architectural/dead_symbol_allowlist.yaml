@@ -1292,18 +1292,6 @@ widened_grandfathered_470:
     name: has_diagnostic_locator_marker
   - module: specify_cli.core.subtask_rows
     name: count_subtask_rows
-  - module: specify_cli.doc_analysis.doc_state
-    name: ensure_documentation_state
-  - module: specify_cli.doc_analysis.doc_state
-    name: get_state_version
-  - module: specify_cli.doc_analysis.doc_state
-    name: initialize_documentation_state
-  - module: specify_cli.doc_analysis.doc_state
-    name: set_divio_types_selected
-  - module: specify_cli.doc_analysis.doc_state
-    name: set_iteration_mode
-  - module: specify_cli.doc_analysis.doc_state
-    name: update_documentation_state
   - module: specify_cli.dossier.hasher
     name: WP_DESCRIPTIVE_PROJECTION_FIELDS
   - module: specify_cli.dossier.hasher

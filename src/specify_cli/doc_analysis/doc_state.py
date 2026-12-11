@@ -47,7 +47,6 @@ from typing import Any, Literal, TypedDict, cast
 
 from specify_cli.core.paths import load_meta_fail_closed
 from specify_cli.mission_metadata import locked_update_meta
-from specify_cli.status import mission_write_lock
 
 
 IterationMode = Literal["initial", "gap_filling", "mission_specific"]
@@ -71,14 +70,6 @@ def canonical_iteration_mode(value: object) -> IterationMode | None:
     if value in ITERATION_MODES:
         return cast(IterationMode, value)
     return None
-
-
-def _require_iteration_mode(value: object) -> IterationMode:
-    """Normalize *value* to a canonical iteration mode, or raise ``ValueError``."""
-    mode = canonical_iteration_mode(value)
-    if mode is None:
-        raise ValueError(f"Invalid iteration_mode: {value}. Must be one of: {sorted(ITERATION_MODES)}")
-    return mode
 
 
 class GeneratorConfig(TypedDict):
@@ -154,42 +145,6 @@ def _update_documentation_state(meta_file: Path, apply: Callable[[dict[str, Any]
         apply(meta.setdefault("documentation_state", {}))
 
     locked_update_meta(meta_file.parent, mutate, validate=False)
-
-
-def set_iteration_mode(meta_file: Path, iteration_mode: str) -> None:
-    """Set iteration mode in feature meta.json.
-
-    Args:
-        meta_file: Path to meta.json
-        iteration_mode: Iteration mode to store (the legacy ``feature_specific``
-            alias is accepted and stored as ``mission_specific``)
-
-    Raises:
-        FileNotFoundError: If meta.json doesn't exist
-        ValueError: If iteration_mode is invalid
-    """
-    mode = _require_iteration_mode(iteration_mode)
-
-    _update_documentation_state(meta_file, lambda state: state.update(iteration_mode=mode))
-
-
-def set_divio_types_selected(meta_file: Path, divio_types: list[str]) -> None:
-    """Set selected Divio types in feature meta.json.
-
-    Args:
-        meta_file: Path to meta.json
-        divio_types: List of Divio types to store
-
-    Raises:
-        FileNotFoundError: If meta.json doesn't exist
-        ValueError: If any type is invalid
-    """
-    valid_types = {"tutorial", "how-to", "reference", "explanation"}
-    invalid_types = set(divio_types) - valid_types
-    if invalid_types:
-        raise ValueError(f"Invalid Divio types: {invalid_types}. Must be one of: {valid_types}")
-
-    _update_documentation_state(meta_file, lambda state: state.update(divio_types_selected=divio_types))
 
 
 def set_generators_configured(meta_file: Path, generators: list[GeneratorConfig]) -> None:
@@ -287,148 +242,6 @@ def read_documentation_state(meta_file: Path) -> DocumentationState | None:
     return cast(DocumentationState, state)
 
 
-def write_documentation_state(meta_file: Path, state: DocumentationState) -> None:
-    """Write complete documentation state to feature meta.json.
-
-    Args:
-        meta_file: Path to meta.json
-        state: Complete documentation state to write
-
-    Raises:
-        FileNotFoundError: If meta.json doesn't exist
-        ValueError: If state is invalid
-    """
-    # Validate state structure
-    required_fields = {
-        "iteration_mode",
-        "divio_types_selected",
-        "generators_configured",
-        "target_audience",
-        "last_audit_date",
-        "coverage_percentage",
-    }
-    missing_fields = required_fields - set(state.keys())
-    if missing_fields:
-        raise ValueError(f"State missing required fields: {missing_fields}")
-
-    # Always persist the canonical iteration mode.
-    canonical = {**state, "iteration_mode": _require_iteration_mode(state["iteration_mode"])}
-
-    def mutate(meta: dict[str, Any]) -> None:
-        meta["documentation_state"] = canonical
-
-    locked_update_meta(meta_file.parent, mutate, validate=False)
-
-
-def initialize_documentation_state(
-    meta_file: Path,
-    iteration_mode: str,
-    divio_types: list[str],
-    generators: list[GeneratorConfig],
-    target_audience: str,
-) -> DocumentationState:
-    """Initialize documentation state for a new documentation mission.
-
-    Args:
-        meta_file: Path to meta.json
-        iteration_mode: initial, gap_filling, or mission_specific (legacy
-            ``feature_specific`` is accepted and normalized)
-        divio_types: Selected Divio types
-        generators: Configured generators
-        target_audience: Primary documentation audience
-
-    Returns:
-        Initialized DocumentationState
-
-    Raises:
-        FileNotFoundError: If meta.json doesn't exist
-    """
-    state: DocumentationState = {
-        "iteration_mode": _require_iteration_mode(iteration_mode),
-        "divio_types_selected": divio_types,
-        "generators_configured": generators,
-        "target_audience": target_audience,
-        "last_audit_date": None,
-        "coverage_percentage": 0.0,
-    }
-
-    write_documentation_state(meta_file, state)
-    return state
-
-
-def update_documentation_state(meta_file: Path, **updates: Any) -> DocumentationState:
-    """Update specific fields in documentation state.
-
-    Args:
-        meta_file: Path to meta.json
-        **updates: Fields to update (iteration_mode, divio_types_selected, etc.)
-
-    Returns:
-        Updated DocumentationState
-
-    Raises:
-        FileNotFoundError: If meta.json doesn't exist
-        ValueError: If state doesn't exist (call initialize first)
-    """
-    # One hold of the Mission lock spans the read and the write, so a concurrent update is never lost.
-    with mission_write_lock(meta_file.parent):
-        state = read_documentation_state(meta_file)
-
-        if state is None:
-            raise ValueError(f"No documentation state found in {meta_file}. Call initialize_documentation_state() first.")
-
-        # Update fields
-        for key, value in updates.items():
-            if key in state:
-                state[key] = _require_iteration_mode(value) if key == "iteration_mode" else value  # type: ignore
-
-        write_documentation_state(meta_file, state)
-    return state
-
-
 # ============================================================================
 # Backward Compatibility / Migration (T046)
 # ============================================================================
-
-
-def ensure_documentation_state(meta_file: Path) -> None:
-    """Ensure meta.json has documentation_state field.
-
-    For backward compatibility with old documentation mission features.
-    If feature is a documentation mission but lacks documentation_state,
-    initialize with sensible defaults.
-
-    Args:
-        meta_file: Path to meta.json
-    """
-
-    def mutate(meta: dict[str, Any]) -> bool:
-        # Not a documentation mission, or it already has state: nothing to do.
-        if meta.get("mission_type") != "documentation" or "documentation_state" in meta:
-            return False
-        meta["documentation_state"] = {
-            "iteration_mode": "initial",  # Assume first run
-            "divio_types_selected": [],  # Unknown, user must specify
-            "generators_configured": [],  # Unknown, user must configure
-            "target_audience": "developers",  # Reasonable default
-            "last_audit_date": None,
-            "coverage_percentage": 0.0,
-        }
-        return True
-
-    # The check and the write share one hold of the Mission lock (fail-closed on corruption).
-    locked_update_meta(meta_file.parent, mutate, validate=False)
-
-
-def get_state_version(state: DocumentationState) -> int:
-    """Get state schema version for future migrations.
-
-    Currently all states are version 1.
-
-    Args:
-        state: Documentation state
-
-    Returns:
-        Schema version number
-    """
-    return state.get("_schema_version", 1)  # type: ignore
