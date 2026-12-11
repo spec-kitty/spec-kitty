@@ -2484,7 +2484,8 @@ def upgrade(
         json_output=json_output,
         target=target,
         project=project,
-        no_worktrees=no_worktrees,        dry_run=dry_run,
+        no_worktrees=no_worktrees,
+        dry_run=dry_run,
     )
 
     # #7173 (FR-007/FR-008): non-Mission worktrees are written only when opted in;
