@@ -198,7 +198,6 @@ def test_lane_carried_change_recovers_as_printed(tmp_path: Path, stray_path: str
     assert lane_checkout.is_dir() and lane_checkout.name.endswith("-lane-a"), lane_checkout
     _run(mission, undo_cmd, lane_checkout, "alice")
     _run(mission, commit, lane_checkout, "alice")
-    _commit_specs(mission.repo)
     _run(mission, submit, mission.repo, "alice")
     _approve(mission)  # the independent reviewer approves again (a person's step, not a printed command)
     _run(mission, clear, mission.repo, "alice")

@@ -720,6 +720,22 @@ def _refuse_post_approval_lane_content(main_repo_root: Path, mission_dir: Path, 
 OTHER_MISSION_STATUS_CHANGED = "OTHER_MISSION_STATUS_CHANGED"
 
 
+def _approved_wp_ids_by_lane(mission_dir: Path, lanes_manifest: LanesManifest) -> dict[str, tuple[str, ...]]:
+    """Each lane's approved (or done) work packages, as the ``consolidate`` gate's claim names them.
+
+    A recovery step moves a work package back for rework, so it must name one the lane carries as
+    approved; a lane's other work packages (canceled, in flight) are not the change's carrier.
+    """
+    from specify_cli.consolidation.reconciliation import _APPROVED_MEMBERSHIP_LANES
+    from specify_cli.status import materialize_snapshot
+
+    work_packages = materialize_snapshot(mission_dir).work_packages or {}
+    return {
+        lane.lane_id: tuple(wp for wp in lane.wp_ids if str(work_packages.get(wp, {}).get("lane", "")) in _APPROVED_MEMBERSHIP_LANES)
+        for lane in lanes_manifest.lanes
+    }
+
+
 def _refuse_other_mission_status_changes(
     main_repo_root: Path,
     mission_dir: Path,
@@ -742,9 +758,10 @@ def _refuse_other_mission_status_changes(
     from specify_cli.consolidation.reconciliation import _planning_prefix
     from specify_cli.consolidation.reconciliation_other_mission import other_mission_status_changes_by_carrier
     from specify_cli.consolidation.reconciliation_rendering import other_mission_status_recovery
+    from specify_cli.status import StoreError
 
-    lane_wp_ids = {lane.lane_id: tuple(lane.wp_ids) for lane in lanes_manifest.lanes}
     try:
+        lane_wp_ids = _approved_wp_ids_by_lane(mission_dir, lanes_manifest)
         target_tip = resolve_commit(main_repo_root, lanes_manifest.target_branch)
         changes = other_mission_status_changes_by_carrier(
             main_repo_root,
@@ -757,7 +774,7 @@ def _refuse_other_mission_status_changes(
             target=lanes_manifest.target_branch,
             mission_branch=lanes_manifest.mission_branch,
         )
-    except GitProbeError as exc:
+    except (GitProbeError, StoreError, OSError) as exc:
         raise RuntimeError(f"The landing could not be checked for another Mission's status files ({exc}); no lane was merged.") from exc
     if changes:
         listed = ", ".join(f"'{change.path}'" for change in changes)
