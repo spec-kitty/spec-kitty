@@ -71,7 +71,6 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
 from ruamel.yaml import YAML
-from ruamel.yaml.error import YAMLError
 
 from charter.activation.bundle_restamp import restamp_bundle_hash
 from charter.activation.activation_engine import (
@@ -108,6 +107,7 @@ from charter.activation.charter_yaml_io import (
     yaml_documents_equal,
     update_charter_yaml_section,
 )
+from charter.activation.kind_vocabulary import ResolutionPass, _read_id
 from charter.activation.org_pack_discovery import RequiringPack, read_org_required_provenance
 from charter.activation.pack_context import ActiveCharterConfigError, resolve_charter_yaml_pointer
 from charter.offering.missions.mission_type_repository import (
@@ -423,23 +423,22 @@ _ID_FIELD_BY_KIND: dict[ArtifactKind, str] = {
 }
 
 
-def _declared_id(path: Path, kind: ArtifactKind | None, yaml: YAML) -> str | None:
+def _declared_id(
+    path: Path,
+    kind: ArtifactKind | None,
+    yaml: YAML,
+    resolution_pass: ResolutionPass | None = None,
+) -> str | None:
     """Return the artifact's declared ``id:`` (URN-side) field, or ``None``.
 
     Reads the same field the WP01 resolver and ``catalog._extract_artifact_id``
     read (``id`` for most kinds, ``profile-id`` for agent profiles). Returns
     ``None`` when the file is unreadable, not a mapping, or carries no ``id:``.
+    With a *resolution_pass*, each file is parsed at most once per pass (#6854).
     """
     id_field = _ID_FIELD_BY_KIND.get(kind, "id") if kind is not None else "id"
-    try:
-        data = yaml.load(path.read_text(encoding="utf-8")) or {}
-    except (OSError, YAMLError, TypeError):
-        return None
-    if isinstance(data, dict):
-        raw_id = str(data.get(id_field, "")).strip()
-        if raw_id:
-            return raw_id
-    return None
+    declared: str | None = _read_id(path, id_field, yaml, resolution_pass)
+    return declared
 
 
 # ---------------------------------------------------------------------------
@@ -474,6 +473,7 @@ def _preservation_set(
     available: frozenset[str],
     when_absent: str,
     deny: _DenyInputs | None = None,
+    resolution_pass: ResolutionPass | None = None,
 ) -> _Preservation:
     """What ``activate`` materializes for an absent key (#4253, #4399, #4400).
 
@@ -499,7 +499,7 @@ def _preservation_set(
     ledger whose absent key puts nothing in force; it is seeded from the same
     chain-wide ``fallback_ids``, so every org pack is treated alike.
     """
-    preservation = _preservation_ids(repo_root, kind, yaml_key, data, available, when_absent)
+    preservation = _preservation_ids(repo_root, kind, yaml_key, data, available, when_absent, resolution_pass)
     if deny is None:
         return preservation
     # The effective deny (``D*``) is subtracted in stem space: materialising never re-adds an exclusion (FR-009).
@@ -536,6 +536,7 @@ def _preservation_ids(
     data: Mapping[str, Any],
     available: frozenset[str],
     when_absent: str,
+    resolution_pass: ResolutionPass | None = None,
 ) -> _Preservation:
     """The in-force set an absent key materialises, before the deny subtraction (see :func:`_preservation_set`).
 
@@ -550,7 +551,7 @@ def _preservation_ids(
         return _Preservation(sorted(floor), [], True)
     from charter.activation.effective_set import resolve_effective_sets
 
-    effective = resolve_effective_sets(repo_root, [yaml_key])[yaml_key]
+    effective = resolve_effective_sets(repo_root, [yaml_key], resolution_pass=resolution_pass)[yaml_key]
     if effective.resolved:
         return _Preservation(sorted(effective.ids), [], True)
     seeded = sorted(effective.fallback_ids | available)
@@ -1121,6 +1122,7 @@ class ActiveCharterManager:
         org_root_chain: list[Path] | None = None,
         only: bool = False,
         reinstate: DenyListChoice = DenyListChoice.ACTIVATE,
+        resolution_pass: ResolutionPass | None = None,
     ) -> ActivationResult:
         """Activate ``artifact_id`` for ``kind`` in the project charter pack.
 
@@ -1172,6 +1174,10 @@ class ActiveCharterManager:
             The explicit choice recorded when the id's exclusion is cleared
             (:attr:`DenyListChoice.ACTIVATE` for ``charter activate``; the
             cascade's ``--include-deactivated`` passes its own).
+        resolution_pass:
+            Optional read cache shared across several activations that write no
+            artifact file in between (the cascade walk, #6854): the catalog scan
+            then parses each artifact file at most once for the whole pass.
 
         Returns
         -------
@@ -1192,12 +1198,12 @@ class ActiveCharterManager:
         repo_root = ctx.require_repo_root()
         target_path, data, save = resolve_activation_write_target(repo_root)
 
-        available = self.list_available(ctx, kind, layer_roots=layer_roots, org_root_chain=org_root_chain)
+        available = self.list_available(ctx, kind, layer_roots=layer_roots, org_root_chain=org_root_chain, resolution_pass=resolution_pass)
         when_absent = self._effective_when_absent(kind)
         artifact_id = _identity_normalised(repo_root, self._require_kind(kind), artifact_id, yaml_key, data, available)
         deny = _deny_inputs(repo_root, self._require_kind(kind), artifact_id)
         artifact_id = deny.artifact_id
-        preservation = _preservation_set(repo_root, kind, yaml_key, data, available, when_absent, deny)
+        preservation = _preservation_set(repo_root, kind, yaml_key, data, available, when_absent, deny, resolution_pass)
         preserved, preservation_warnings, in_force = preservation.ids, preservation.warnings, preservation.in_force
 
         narrow: _NarrowInputs | None = None
@@ -1417,6 +1423,7 @@ class ActiveCharterManager:
         *,
         layer_roots: dict[str, Path] | None = None,
         org_root_chain: list[Path] | None = None,
+        resolution_pass: ResolutionPass | None = None,
     ) -> list[AvailableArtifact]:
         """Return available artifacts for *kind*, annotated by source layer.
 
@@ -1511,7 +1518,7 @@ class ActiveCharterManager:
                 # R-011-D: confirm the artifact declares an ``id:`` (parse it)
                 # rather than trusting the filename; surface the operator-facing
                 # config-stem ID that ``config.yaml`` activation lists use.
-                if _declared_id(yaml_file, kind_enum, yaml) is None:
+                if _declared_id(yaml_file, kind_enum, yaml, resolution_pass) is None:
                     continue
                 entries.append(AvailableArtifact(artifact_id=_config_stem(yaml_file), layer=layer))
         return entries
@@ -1523,6 +1530,7 @@ class ActiveCharterManager:
         *,
         layer_roots: dict[str, Path] | None = None,
         org_root_chain: list[Path] | None = None,
+        resolution_pass: ResolutionPass | None = None,
     ) -> frozenset[str]:
         """Return the set of available artifact IDs for *kind* across layers.
 
@@ -1555,7 +1563,7 @@ class ActiveCharterManager:
         ValueError
             If ``kind`` is not in the canonical charter kind universe.
         """
-        entries = self.list_available_detailed(ctx, kind, layer_roots=layer_roots, org_root_chain=org_root_chain)
+        entries = self.list_available_detailed(ctx, kind, layer_roots=layer_roots, org_root_chain=org_root_chain, resolution_pass=resolution_pass)
         return frozenset(entry.artifact_id for entry in entries)
 
 

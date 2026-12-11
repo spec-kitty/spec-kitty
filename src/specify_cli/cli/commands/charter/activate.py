@@ -427,6 +427,11 @@ def _activate_cascade_targets(
     anything, where it used to abort after the targets already walked.
     """
     entries: list[CascadeEntry] = []
+    # One read cache for the whole walk (#6854). Each activation learns which ids exist by
+    # scanning its kind's catalog; without a shared pass that scan re-parsed every artifact
+    # file of the kind once per target. An activation writes the activation ledger, never an
+    # artifact file, so the pass's rule (it must not span a write to a file it reads) holds.
+    catalog_pass = ResolutionPass()
     for ref in _cascade_target_refs(activated, ids):
         try:
             manager.activate(
@@ -436,6 +441,7 @@ def _activate_cascade_targets(
                 layer_roots=ids.layer_roots,
                 org_root_chain=ids.org_roots,
                 reinstate=DenyListChoice.CASCADE_INCLUDE_DEACTIVATED if reinstate else DenyListChoice.ACTIVATE,
+                resolution_pass=catalog_pass,
             )
         except ValueError as exc:
             entries.append(CascadeEntry(CascadeOutcome.FAILED, ref, message=str(exc)))

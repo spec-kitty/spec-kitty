@@ -64,6 +64,7 @@ from typing import Any
 from charter.activation.activation_engine import EffectiveSet
 from charter.activation.identity_index import IdentityIndex
 from charter.activation.invocation_context import ProjectContext
+from charter.activation.kind_vocabulary import ResolutionPass
 from charter.activation.layer_roots import resolve_layer_roots, resolve_pack_chain
 from charter.activation.pack_manager import YAML_KEY_MAP, ActiveCharterManager
 from charter.offering.artifact_kinds import MISSION_TYPE_TOKEN, ArtifactKind
@@ -126,13 +127,13 @@ def _load_offering(repo_root: Path, *, with_service: bool) -> _Offering:
     return _Offering(layer_roots=layer_roots, org_roots=org_roots, service=service)
 
 
-def _scanned_ids(offering: _Offering, ctx: ProjectContext, token: str) -> set[str]:
+def _scanned_ids(offering: _Offering, ctx: ProjectContext, token: str, resolution_pass: ResolutionPass | None = None) -> set[str]:
     """``list_available`` over the built-in and project layers and each declared org root."""
     manager = ActiveCharterManager()
     base = {layer: root for layer, root in offering.layer_roots.items() if layer != "org"}
-    ids = set(manager.list_available(ctx, token, layer_roots=base))
+    ids = set(manager.list_available(ctx, token, layer_roots=base, resolution_pass=resolution_pass))
     for org_root in offering.org_roots:
-        ids.update(manager.list_available(ctx, token, layer_roots={**base, "org": org_root}))
+        ids.update(manager.list_available(ctx, token, layer_roots={**base, "org": org_root}, resolution_pass=resolution_pass))
     return ids
 
 
@@ -192,12 +193,19 @@ def _built_in_ships(kind: ArtifactKind) -> bool:
     return directory.is_dir() and any(path.is_file() for path in directory.rglob("*.yaml"))
 
 
-def _resolve_one(offering: _Offering, ctx: ProjectContext, token: str, yaml_key: str, identity: IdentityIndex) -> EffectiveSet:
+def _resolve_one(
+    offering: _Offering,
+    ctx: ProjectContext,
+    token: str,
+    yaml_key: str,
+    identity: IdentityIndex,
+    resolution_pass: ResolutionPass | None = None,
+) -> EffectiveSet:
     """Resolve one key against an already loaded offering, in activation-stem spelling."""
     kind = ArtifactKind.from_operator_token(token)
     try:
         ids = _union_ids(
-            _scanned_ids(offering, ctx, token),
+            _scanned_ids(offering, ctx, token, resolution_pass),
             _service_ids(offering, yaml_key),
             kind,
             identity,
@@ -271,7 +279,12 @@ def _with_fallbacks(repo_root: Path, results: dict[str, EffectiveSet], service: 
     return results
 
 
-def resolve_effective_sets(repo_root: Path, yaml_keys: Iterable[str]) -> dict[str, EffectiveSet]:
+def resolve_effective_sets(
+    repo_root: Path,
+    yaml_keys: Iterable[str],
+    *,
+    resolution_pass: ResolutionPass | None = None,
+) -> dict[str, EffectiveSet]:
     """Return what is effective for each of *yaml_keys* while that key is absent.
 
     Parameters
@@ -282,6 +295,10 @@ def resolve_effective_sets(repo_root: Path, yaml_keys: Iterable[str]) -> dict[st
         Activation keys such as ``"activated_procedures"``. Duplicates are
         resolved once. The roots and the doctrine service are loaded once for
         all keys.
+    resolution_pass:
+        Optional read cache shared by a caller that resolves several times
+        without writing an artifact file in between (a cascade walk, #6854):
+        each artifact file is then parsed at most once for the whole pass.
 
     Returns
     -------
@@ -318,6 +335,6 @@ def resolve_effective_sets(repo_root: Path, yaml_keys: Iterable[str]) -> dict[st
             service = offering.service
             ctx = ProjectContext(repo_root=repo_root)
             identity = IdentityIndex.build(repo_root, org_roots=list(offering.org_roots))
-            results.update({key: _resolve_one(offering, ctx, token, key, identity) for key, token in pending.items()})
+            results.update({key: _resolve_one(offering, ctx, token, key, identity, resolution_pass) for key, token in pending.items()})
     ordered = {key: results[key] for key in tokens}
     return _with_fallbacks(repo_root, ordered, service)
