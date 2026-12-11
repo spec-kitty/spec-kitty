@@ -1,0 +1,1 @@
+- **Tests: the upgrade preview cases share one prepared project.** Each of 26 cases in four test files ran `git init`, `init` for three agents and `upgrade` before its own command. That setup now runs once per test process, and each case gets a private copy of the project and, where the case has one, of the home. No assertion changes.
