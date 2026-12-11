@@ -50,6 +50,7 @@ from specify_cli.consolidation.wp_attribution import (
 from specify_cli.lanes._git import branch_exists
 from specify_cli.lanes.compute import is_planning_lane, lane_fully_canceled
 from specify_cli.lanes.lane_tip import read_tip, tip_ref
+from specify_cli.policy.lane_tip_recorder import lane_tip_recorder_active
 from specify_cli.lanes.models import ExecutionLane, LanesManifest
 
 
@@ -763,8 +764,16 @@ def _unreadable_canceled_dependency_lanes(
     return unreadable
 
 
-def _unreadable_canceled_dependency_clause(lane: _UnreadableCanceledLane) -> str:
-    """One lane's clause of the #5569 refusal; the unreadable-log arm names the log, never a branch restore."""
+def _unreadable_canceled_dependency_clause(lane: _UnreadableCanceledLane, repo_root: Path | None = None) -> str:
+    """One lane's clause of the #5569 refusal; the unreadable-log arm names the log, never a branch restore.
+
+    The lane-tip ref is printed as THE exact restore only when the post-commit recorder is the active
+    hook in *repo_root* (:func:`~specify_cli.policy.lane_tip_recorder.lane_tip_recorder_active`).
+    Without it the ref moves only at spec-kitty's own record points, so it can be older than the tip
+    the dependent lane inherited, and a restore from it lets canceled work count as approved. The
+    recorder test is a heuristic: it reads the hook as it is now, not as it was while the lane committed.
+    ``repo_root=None`` (no repository to probe) reads as not active.
+    """
     lane_id, branch = lane.lane_id, lane.branch
     if lane.events_unreadable:
         return (
@@ -773,23 +782,36 @@ def _unreadable_canceled_dependency_clause(lane: _UnreadableCanceledLane) -> str
             "Recovery: repair or restore the Mission's status.events.jsonl (for example from git history), "
             "then re-run `spec-kitty consolidate`"
         )
-    return (
+    head = (
         f"fully-canceled lane {lane_id} (branch '{branch}') is a dependency of a live lane but its commits cannot be read "
         "(the branch is missing or its history is unreadable): its canceled content, which the dependent lane inherited, "
-        f"cannot be told apart from approved work. Recovery: restore '{branch}' at its exact last tip from its lane-tip ref "
-        f"with `git branch {branch} {tip_ref(branch)}`, then re-run `spec-kitty consolidate`; if the branch was rebuilt, run "
-        "`spec-kitty consolidate --abort` before re-running. That ref is kept while a live lane depends on the canceled lane "
-        "(#8011); a lane canceled with an older spec-kitty may have lost it, and then the exact tip is "
-        "the sha a lane cleanup printed in its `recreate: git branch ...` line when it removed the lane. Do not recreate "
-        "the branch at a guessed commit: a tip older than the one the dependent lane inherited lets the canceled work count "
-        "as approved. With neither source, the canceled work cannot be told apart safely: leave the Mission unconsolidated "
-        "and report it"
+        "cannot be told apart from approved work. "
+    )
+    guess_warning = (
+        "Do not recreate the branch at a guessed commit: a tip older than the one the dependent lane inherited lets the canceled work count as approved. "
+    )
+    tail = "With neither source, the canceled work cannot be told apart safely: leave the Mission unconsolidated and report it"
+    if repo_root is not None and lane_tip_recorder_active(repo_root):
+        return (
+            f"{head}Recovery: restore '{branch}' at its exact last tip from its lane-tip ref with "
+            f"`git branch {branch} {tip_ref(branch)}`, then re-run `spec-kitty consolidate`; if the branch was rebuilt, run "
+            "`spec-kitty consolidate --abort` before re-running. That ref is kept while a live lane depends on the canceled "
+            "lane (#8011); a lane canceled with an older spec-kitty may have lost it, and then the exact tip is the sha a "
+            f"lane cleanup printed in its `recreate: git branch ...` line when it removed the lane. {guess_warning}{tail}"
+        )
+    return (
+        f"{head}Recovery: the exact last tip of '{branch}' is not known here. Its lane-tip ref `{tip_ref(branch)}` may be "
+        "older than the tip the dependent lane inherited (the post-commit recorder is not the active hook in this repository, "
+        "so the ref moves only when spec-kitty records a tip itself), so restoring from it is not safe on its own. The exact "
+        "tip is the sha a lane cleanup printed in its `recreate: git branch ...` line when it removed the lane; then run "
+        f"`git branch {branch} <sha>` and re-run `spec-kitty consolidate` (if the branch was rebuilt, run "
+        f"`spec-kitty consolidate --abort` first). {guess_warning}{tail}"
     )
 
 
-def _unreadable_canceled_dependency_refusal_text(unreadable: list[_UnreadableCanceledLane]) -> str:
+def _unreadable_canceled_dependency_refusal_text(unreadable: list[_UnreadableCanceledLane], repo_root: Path | None = None) -> str:
     """The #5569 fail-closed refusal for a canceled dependency lane whose tip cannot be read."""
-    return "; ".join(_unreadable_canceled_dependency_clause(lane) for lane in unreadable)
+    return "; ".join(_unreadable_canceled_dependency_clause(lane, repo_root) for lane in unreadable)
 
 
 __all__ = [

@@ -277,7 +277,7 @@ def _build_claim(
     event_log = _ClaimEventLog(feature_dir)
     unreadable_canceled = _unreadable_canceled_dependency_lanes(repo_root, lanes_manifest, excluded_ids, coord_base_ref, event_log)
     if unreadable_canceled:
-        return refuse(_unreadable_canceled_dependency_refusal_text(unreadable_canceled))
+        return refuse(_unreadable_canceled_dependency_refusal_text(unreadable_canceled, repo_root))
     from specify_cli.lanes.single_branch_landing import authorship_window
 
     sb_window = authorship_window(repo_root, lanes_manifest.mission_slug, lanes_manifest.mission_branch, lanes_manifest.target_branch)
