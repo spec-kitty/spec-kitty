@@ -49,7 +49,9 @@ catalog-miss call sites in ``charter.activation.context``:
   per ``(kind, id)`` (#4572), and a ``SCOPE_FILTERED`` ``agent_profile``
   miss is not warned at all — ``agent profile list`` reports those
   profiles available, and the prompt stanza carries the condition
-  instead.
+  instead. While ``logging.captureWarnings(True)`` routes warnings into
+  the logging handlers (the CLI bootstrap does), only the logger entry
+  is emitted, so a miss prints one line instead of two (#4653).
 
 The renderer integration in ``charter.activation.context`` keeps emitting the prompt
 (no hard fail) so concurrent work can continue, but every miss now
@@ -118,6 +120,27 @@ _EMITTED: set[tuple[str, str]] = set()
 #: styleguide still warns (pinned by
 #: ``tests/charter/test_context_catalog_miss.py``).
 _QUIET_SCOPE_FILTERED_KINDS: frozenset[str] = frozenset({"agent_profile"})
+
+
+def _warnings_are_routed_to_logging() -> bool:
+    """Return True while ``logging.captureWarnings(True)`` is in effect.
+
+    ``captureWarnings(True)`` replaces :func:`warnings.showwarning` with
+    logging's own hook, which re-emits every warning as a record on the
+    ``py.warnings`` logger. The CLI bootstrap
+    (``specify_cli.cli.logging_bootstrap``) installs that capture, so a
+    ``warnings.warn`` and a ``logger.warning`` for the same miss both
+    reach the same root handler and print twice (#4653).
+
+    The check reads the live hook instead of a flag, so it is False
+    inside ``warnings.catch_warnings(record=True)`` / ``pytest.warns``
+    (which swap the hook out for the block) and False once capture is
+    switched off again. Any hook this function does not recognise
+    counts as "not routed": the miss then keeps both channels, which is
+    the behaviour before #4653 and never hides it.
+    """
+    captured_hook = getattr(logging, "_showwarning", None)
+    return captured_hook is not None and warnings.showwarning is captured_hook
 
 
 def _reset_emitted_for_testing() -> None:
@@ -397,6 +420,14 @@ def emit_catalog_miss_warning(
     ``cause``, ``suggestion``, optional ``context``) so consumers can
     correlate the warning regardless of which channel they tail.
 
+    One line per miss under the CLI (#4653): while
+    ``logging.captureWarnings(True)`` routes warnings into the logging
+    handlers, the ``warnings.warn`` surface is skipped and only the
+    structured logger entry is emitted. Both would otherwise print
+    through the same root handler. Outside that capture (library use,
+    ``pytest.warns``, ``catch_warnings(record=True)``) both surfaces
+    still fire.
+
     Emission policy (#4572):
 
     * **Once per process** per ``(selector_kind, artifact_id)`` — a
@@ -442,7 +473,8 @@ def emit_catalog_miss_warning(
         parts.append(f"context={context!r}")
     message = "; ".join(parts)
 
-    warnings.warn(message, CharterCatalogMissWarning, stacklevel=stacklevel)
+    if not _warnings_are_routed_to_logging():
+        warnings.warn(message, CharterCatalogMissWarning, stacklevel=stacklevel)
 
     extra = {
         "kind": selector_kind,

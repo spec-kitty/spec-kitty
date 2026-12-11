@@ -289,3 +289,43 @@ def test_typoed_styleguide_produces_visible_stderr_warning(
         f"--- stdout ---\n{result.stdout}\n"
         f"--- stderr ---\n{result.stderr}\n"
     )
+
+
+def test_typoed_styleguide_prints_one_warning_line_per_miss(
+    project_with_typo_charter: Path,
+) -> None:
+    """#4653 — one genuine catalog miss prints ONE stderr warning, not two.
+
+    ``emit_catalog_miss_warning`` has two surfaces, ``warnings.warn`` and a
+    structured ``logger.warning``. Under the CLI logging bootstrap
+    (``logging.captureWarnings(True)`` plus one root RichHandler) both used
+    to reach the same handler, so the operator saw the miss twice:
+
+        WARNING  …/selection_block.py:N: CharterCatalogMissWarning: Charter catalog miss for …
+        WARNING  Charter catalog miss for …
+
+    The line that stays is the second one, the format the AC-9 test above
+    pins. The class name only ever appears in the captured-``warnings.warn``
+    rendering, so its absence proves that surface is the one that went.
+    """
+    result = _run_cli(
+        project_with_typo_charter,
+        "charter", "context", "--action", "implement",
+    )
+
+    context = (
+        f"--- stdout ---\n{result.stdout}\n"
+        f"--- stderr ---\n{result.stderr}\n"
+        f"--- returncode ---\n{result.returncode}\n"
+    )
+    assert "CharterCatalogMissWarning" not in result.stderr, (
+        "The captured warnings.warn rendering of the catalog miss is still "
+        f"printed next to the logger line (#4653).\n\n{context}"
+    )
+    rich_pattern = re.compile(r"WARNING\s{2,}" + re.escape(_CATALOG_MISS_MARKER))
+    assert len(rich_pattern.findall(result.stderr)) == 1, (
+        "Expected exactly one Rich-formatted catalog-miss WARNING line for the "
+        f"one typo'd styleguide.\n\n{context}"
+    )
+    # The miss is still surfaced to the agent in the rendered prompt.
+    assert f"(catalog entry not found for styleguide:{_TYPO_ID})" in result.stdout, context

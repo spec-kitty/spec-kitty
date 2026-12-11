@@ -28,12 +28,16 @@ Coverage:
 * :class:`TestAgentProfileCatalogListReconciliation` — #4572 live
   render path: the agent-profile selection render agrees with the
   profile-list availability surface.
+* :class:`TestOneRecordUnderCapturedWarnings` — #4653: while
+  ``logging.captureWarnings(True)`` routes warnings into logging (the
+  CLI bootstrap), one miss reaches the root handlers once, not twice.
 """
 
 from __future__ import annotations
 
 import logging
 import warnings
+from collections.abc import Generator
 from pathlib import Path
 from typing import Any
 
@@ -823,3 +827,126 @@ class TestDiagnoseCatalogMissExplicitRepoRoot:
         catalog_diagnosis._diagnose_catalog_miss("python-style", _Repo(), repo_root=tmp_path)
         catalog_diagnosis._diagnose_catalog_miss("python-style", _Repo())
         assert seen == [tmp_path, None]
+
+
+# ---------------------------------------------------------------------------
+# #4653 — one record per miss while warnings are routed into logging
+# ---------------------------------------------------------------------------
+
+
+@pytest.fixture()
+def root_records_with_captured_warnings() -> Generator[list[logging.LogRecord], None, None]:
+    """Route warnings into logging as the CLI bootstrap does; collect root records.
+
+    ``install_cli_logging_bootstrap`` calls ``logging.captureWarnings(True)``
+    and attaches one root handler, so a ``warnings.warn`` (re-emitted on the
+    ``py.warnings`` logger) and a module ``logger.warning`` both arrive at
+    that handler. The collecting handler here stands in for it.
+    """
+    records: list[logging.LogRecord] = []
+
+    class _Collect(logging.Handler):
+        def emit(self, record: logging.LogRecord) -> None:
+            records.append(record)
+
+    handler = _Collect(level=logging.WARNING)
+    root = logging.getLogger()
+    root.addHandler(handler)
+    # A capture left on by an earlier test would make the next call a no-op
+    # and leave ``warnings.showwarning`` unrouted inside this test.
+    logging.captureWarnings(False)
+    logging.captureWarnings(True)
+    try:
+        yield records
+    finally:
+        logging.captureWarnings(False)
+        root.removeHandler(handler)
+
+
+def _miss_records(records: list[logging.LogRecord]) -> list[logging.LogRecord]:
+    return [r for r in records if "Charter catalog miss" in r.getMessage()]
+
+
+class TestOneRecordUnderCapturedWarnings:
+    """#4653: a miss prints once under the CLI logging bootstrap, not twice."""
+
+    def test_one_miss_reaches_the_root_handler_once(
+        self, root_records_with_captured_warnings: list[logging.LogRecord]
+    ) -> None:
+        diagnosis = CatalogMissDiagnosis(cause=CatalogMissCause.MISSING_ARTIFACT)
+        with warnings.catch_warnings():
+            warnings.simplefilter("always")
+            emit_catalog_miss_warning(
+                selector_kind="agent_profile",
+                artifact_id="no-such-profile",
+                diagnosis=diagnosis,
+            )
+
+        relevant = _miss_records(root_records_with_captured_warnings)
+        assert [r.name for r in relevant] == ["charter.activation._catalog_miss"]
+        record = relevant[0]
+        assert record.getMessage() == (
+            "Charter catalog miss for agent_profile:no-such-profile; "
+            "cause=missing_artifact"
+        )
+        # The record that stays is the structured one.
+        assert record.kind == "agent_profile"  # type: ignore[attr-defined]
+        assert record.id == "no-such-profile"  # type: ignore[attr-defined]
+        assert record.cause == "missing_artifact"  # type: ignore[attr-defined]
+
+    def test_each_distinct_miss_reaches_the_root_handler_once(
+        self, root_records_with_captured_warnings: list[logging.LogRecord]
+    ) -> None:
+        diagnosis = CatalogMissDiagnosis(cause=CatalogMissCause.MISSING_ARTIFACT)
+        with warnings.catch_warnings():
+            warnings.simplefilter("always")
+            for artifact_id in ("ghost-a", "ghost-b"):
+                emit_catalog_miss_warning(
+                    selector_kind="styleguide",
+                    artifact_id=artifact_id,
+                    diagnosis=diagnosis,
+                )
+
+        relevant = _miss_records(root_records_with_captured_warnings)
+        assert [r.id for r in relevant] == ["ghost-a", "ghost-b"]  # type: ignore[attr-defined]
+
+    def test_recording_block_inside_the_capture_still_gets_the_warning(
+        self, root_records_with_captured_warnings: list[logging.LogRecord]
+    ) -> None:
+        """``pytest.warns`` / ``catch_warnings(record=True)`` keep their channel.
+
+        A recording block takes the warning for itself, so nothing is routed
+        into logging there and the ``warnings.warn`` surface must still fire.
+        """
+        diagnosis = CatalogMissDiagnosis(cause=CatalogMissCause.MISSING_ARTIFACT)
+        with pytest.warns(CharterCatalogMissWarning, match="styleguide:ghost"):
+            emit_catalog_miss_warning(
+                selector_kind="styleguide",
+                artifact_id="ghost",
+                diagnosis=diagnosis,
+            )
+
+        # The recorder took the warning, so the root handler saw one record.
+        relevant = _miss_records(root_records_with_captured_warnings)
+        assert [r.name for r in relevant] == ["charter.activation._catalog_miss"]
+
+    def test_both_surfaces_fire_once_capture_is_switched_off(
+        self, root_records_with_captured_warnings: list[logging.LogRecord]
+    ) -> None:
+        """The skip follows the live hook, not a flag latched at first use."""
+        logging.captureWarnings(False)
+        diagnosis = CatalogMissDiagnosis(cause=CatalogMissCause.MISSING_ARTIFACT)
+        with warnings.catch_warnings(record=True) as captured:
+            warnings.simplefilter("always")
+            emit_catalog_miss_warning(
+                selector_kind="styleguide",
+                artifact_id="ghost",
+                diagnosis=diagnosis,
+            )
+
+        miss_warnings = [
+            w for w in captured if issubclass(w.category, CharterCatalogMissWarning)
+        ]
+        assert len(miss_warnings) == 1
+        relevant = _miss_records(root_records_with_captured_warnings)
+        assert [r.name for r in relevant] == ["charter.activation._catalog_miss"]
