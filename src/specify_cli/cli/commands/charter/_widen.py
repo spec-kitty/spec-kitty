@@ -80,20 +80,6 @@ def _get_mission_id(repo_root: Path, mission_slug: str) -> str | None:
     return data.get("mission_id") or None
 
 
-def _is_already_widened(widen_store: Any, decision_id: str) -> bool:
-    """Return True if *decision_id* already has a pending widen entry.
-
-    With hosted Widen Mode removed (issue #6164), ``widen_store`` is always
-    ``None`` at every call site, so this short-circuits to ``False``; the
-    helper is retained for API compatibility.
-    """
-    if widen_store is None:
-        return False
-    with contextlib.suppress(Exception):
-        return any(e.decision_id == decision_id for e in widen_store.list_pending())
-    return False
-
-
 def _schedule_inactivity_reminder(
     console: Console,
     delay_seconds: int = 3600,

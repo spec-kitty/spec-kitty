@@ -99,7 +99,6 @@ from specify_cli.cli.commands.charter._widen import (  # noqa: F401
     _defer_from_blocked_prompt,
     _get_mission_id,
     _get_widen_prereqs_absent,
-    _is_already_widened,
     _prompt_one_question,
     _render_waiting_panel,
     _resolve_dm_terminal,
@@ -196,7 +195,6 @@ __all__ = [
     # Widen helpers
     "_get_widen_prereqs_absent",
     "_get_mission_id",
-    "_is_already_widened",
     "_schedule_inactivity_reminder",
     "_render_waiting_panel",
     "_resolve_locally",

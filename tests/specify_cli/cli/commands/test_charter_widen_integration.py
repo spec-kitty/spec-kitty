@@ -5,7 +5,6 @@ local Decision-Moment interview loop remains. These tests cover the kept
 local helpers in :mod:`specify_cli.cli.commands.charter._widen`:
 
 - ``_get_mission_id`` reads correctly from meta.json.
-- ``_is_already_widened`` short-circuits and tolerates store failures.
 - ``_resolve_dm_terminal`` applies the correct terminal transition.
 - ``_run_blocked_prompt_loop`` resolves locally / defers, re-prompting on
   write-back failure instead of faking terminal progress.
@@ -29,7 +28,6 @@ from typer.testing import CliRunner
 
 from specify_cli.cli.commands.charter import (
     _get_mission_id,
-    _is_already_widened,
     _resolve_dm_terminal,
     _schedule_inactivity_reminder,
     app as charter_app,
@@ -121,30 +119,6 @@ class TestGetMissionId:
         (mission_dir / "meta.json").write_text(json.dumps({"mission_slug": "slug-no-id"}), encoding="utf-8")
         result = _get_mission_id(tmp_path, "slug-no-id")
         assert result is None
-
-
-class TestIsAlreadyWidened:
-    """``_is_already_widened`` is retained for API compatibility.
-
-    Hosted Widen Mode is gone (#6164), so the store is always ``None`` at call
-    sites and the helper short-circuits to ``False``.
-    """
-
-    def test_returns_false_for_none_store(self) -> None:
-        assert _is_already_widened(None, "some-decision-id") is False
-
-    def test_returns_true_when_decision_pending(self) -> None:
-        store = MagicMock()
-        entry = MagicMock()
-        entry.decision_id = "dec-001"
-        store.list_pending.return_value = [entry]
-        assert _is_already_widened(store, "dec-001") is True
-        assert _is_already_widened(store, "dec-002") is False
-
-    def test_returns_false_on_exception(self) -> None:
-        bad_store = MagicMock()
-        bad_store.list_pending.side_effect = RuntimeError("boom")
-        assert _is_already_widened(bad_store, "any") is False
 
 
 class TestResolveDmTerminal:

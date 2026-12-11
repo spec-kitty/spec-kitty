@@ -75,7 +75,6 @@ _SETUP_PLAN = (  # Lifecycle II (WP06)
 
 _ACCEPT_MERGE = (  # Lifecycle II (WP06)
     "_find_feature_worktree",
-    "_find_latest_feature_worktree",
     "top_level_accept",
     "top_level_merge",
 )
