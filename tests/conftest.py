@@ -51,7 +51,7 @@ from tests.utils import REPO_ROOT, run, write_wp
 
 # Red-first reproductions of open P0 bugs (``p0_repro``) are deselected from
 # every run except the nightly p0-repro lane; see tests/_support/p0_repro.py.
-pytest_plugins = ["tests._support.p0_repro", "tests._support.charter_cwd", "tests._support.charter_cwd_tripwire"]
+pytest_plugins = ["tests._support.p0_repro", "tests._support.charter_cwd", "tests._support.charter_cwd_tripwire", "tests._support.orchestrator_experimental"]
 
 # ---------------------------------------------------------------------------
 # WP04 — Per-worker HOME and state isolation (master enabler, FR-002)
@@ -736,22 +736,6 @@ def clean_spec_kitty_queue():
     reset_spec_kitty_queue_state()
     yield
     reset_spec_kitty_queue_state()
-
-
-@pytest.fixture
-def orchestrator_experimental_opt_in(monkeypatch: pytest.MonkeyPatch) -> None:
-    """Opt in to the gated experimental orchestrator-api verbs (B6', DL10).
-
-    ``orchestrator-api consolidate-mission`` refuses before any repository read
-    unless ``SPEC_KITTY_ORCHESTRATOR_EXPERIMENTAL`` is truthy. A suite that tests
-    the verb's own behaviour declares this fixture (``pytestmark =
-    pytest.mark.usefixtures("orchestrator_experimental_opt_in")``); the set
-    variable reaches subprocesses too. The gate itself is tested without it
-    (``tests/specify_cli/orchestrator_api/test_experimental_gate.py``).
-    """
-    from specify_cli.orchestrator_api.experimental import OPT_IN_ENV
-
-    monkeypatch.setenv(OPT_IN_ENV, "1")
 
 
 @pytest.fixture(autouse=True)

@@ -5,7 +5,7 @@ so using one must be explicit and contained. This module is the one authority
 for which verbs are experimental and whether the caller opted in:
 
 * a **gated** verb refuses ``UNSUPPORTED_CAPABILITY`` before it reads the
-  repository, unless :data:`OPT_IN_ENV` is truthy (``core.env.is_truthy``);
+  repository, unless ``SPEC_KITTY_ORCHESTRATOR_EXPERIMENTAL`` is truthy (``core.env.is_truthy``);
 * a **labelled** verb runs, and the delivery profile names it experimental.
 
 ``consolidate-mission`` is gated: it moves branches, and the host command
@@ -20,35 +20,35 @@ import os
 from specify_cli.core.env import is_truthy
 
 #: The process-wide opt-in for gated experimental verbs.
-OPT_IN_ENV = "SPEC_KITTY_ORCHESTRATOR_EXPERIMENTAL"
+_OPT_IN_ENV = "SPEC_KITTY_ORCHESTRATOR_EXPERIMENTAL"
 
 #: Verb -> the supported host command, with ``{mission}`` for the Mission handle.
-GATED: dict[str, str] = {
+_GATED: dict[str, str] = {
     "consolidate-mission": "spec-kitty consolidate --mission {mission}",
 }
 
 #: Verbs that always run but are outside the supported envelope.
-LABELLED: tuple[str, ...] = ("accept-mission",)
+_LABELLED: tuple[str, ...] = ("accept-mission",)
 
 
-def opted_in() -> bool:
+def _opted_in() -> bool:
     """Return whether the caller opted in to gated experimental verbs."""
-    return bool(is_truthy(os.environ.get(OPT_IN_ENV)))
+    return bool(is_truthy(os.environ.get(_OPT_IN_ENV)))
 
 
 def refused() -> list[str]:
     """Gated verbs this process refuses (empty once opted in)."""
-    return [] if opted_in() else sorted(GATED)
+    return [] if _opted_in() else sorted(_GATED)
 
 
 def profile() -> dict[str, object]:
     """The delivery profile's ``experimental`` object."""
-    on = opted_in()
+    on = _opted_in()
     return {
-        "opt_in_env": OPT_IN_ENV,
+        "opt_in_env": _OPT_IN_ENV,
         "opted_in": on,
         "refused": refused(),
-        "labelled": sorted({*LABELLED, *(GATED if on else ())}),
+        "labelled": sorted({*_LABELLED, *(_GATED if on else ())}),
     }
 
 
@@ -57,16 +57,16 @@ def refusal(command: str, mission: str) -> tuple[str, dict[str, object]] | None:
 
     Reads only the environment, never the repository.
     """
-    if command not in GATED or opted_in():
+    if command not in _GATED or _opted_in():
         return None
-    host_command = GATED[command].format(mission=mission)
-    message = f"{command} is experimental and outside the supported envelope; use `{host_command}`, or set {OPT_IN_ENV}=1 to opt in"
+    host_command = _GATED[command].format(mission=mission)
+    message = f"{command} is experimental and outside the supported envelope; use `{host_command}`, or set {_OPT_IN_ENV}=1 to opt in"
     return message, {
         "capability": command,
         "experimental": True,
-        "opt_in_env": OPT_IN_ENV,
+        "opt_in_env": _OPT_IN_ENV,
         "host_command": host_command,
     }
 
 
-__all__ = ["GATED", "LABELLED", "OPT_IN_ENV", "opted_in", "profile", "refusal", "refused"]
+__all__ = ["profile", "refusal", "refused"]
