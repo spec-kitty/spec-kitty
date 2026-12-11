@@ -3,7 +3,7 @@ title: '4.x Executive Overview'
 description: 'Summary of the 4.x cycle for decision owners: where 4.0.0 stands, what the release candidates delivered, what still gates GA, and the calls to make.'
 doc_status: active
 kind: Explanation
-updated: '2026-11-24T00:00:00Z'
+updated: '2026-12-11T00:00:00Z'
 audience:
 - profile: external/product-manager-evaluator
   guidance_text: Written for the External Product Manager Evaluator reader.
@@ -16,6 +16,14 @@ related:
 ---
 
 # 4.x Executive Overview
+
+> **Status note (2026-12-10).** The GA gate is two legs again, not three. The Legacy release
+> (`4.0.0rc9` → `4.0.0`) gates on local CLI integrity and the release-process controls only.
+> The charter-seam and mission-status-API legs added on 2026-10-12 are successor-architecture
+> work and do not gate 4.0.0 (operator direction 2026-12-09; decisions DL7, DL8 and DL14 of
+> 2026-12-10, pending Architect ratification). Where this page counts three legs, read it as
+> history; the current gate is in the
+> [4.0.0 Milestone Roadmap](4-0-0-milestone-roadmap.md#exit-criteria-for-400).
 
 > **Status note (2026-11-24).** rc6 (2026-10-08), rc7 (2026-10-15) and rc8 (2026-11-09) have
 > shipped since this summary was written, and rc9 is open on `main`. The release posture and

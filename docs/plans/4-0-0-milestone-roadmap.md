@@ -1,12 +1,12 @@
 ---
 title: 4.0.0 Milestone — Roadmap
-description: 'Roadmap for the 4.0.0 cycle: release posture, what still gates GA, dependency spine, exit criteria and risks. Re-anchored 2026-10-12 to the October direction.'
+description: 'Roadmap for the 4.0.0 cycle: release posture, what gates GA, dependency spine, exit criteria and risks. Re-anchored 2026-12-10 to the Legacy closure.'
 doc_status: active
 kind: Explanation
 audience:
 - profile: internal/maintainer
   guidance_text: Written for the Maintainer reader.
-updated: '2026-11-29T00:00:00Z'
+updated: '2026-12-11T00:00:00Z'
 related:
 - changelog/4.0.0
 - changelog
@@ -18,6 +18,8 @@ related:
 - changelog/release-goals
 ---
 # 4.0.0 Milestone — Roadmap
+
+> **Direction update (2026-12-10): the Legacy gate is local integrity and the release controls.** Operator direction of 2026-12-09; decisions DL7, DL8 and DL14 of 2026-12-10, pending Architect ratification; charter 1.10.0, Release Versioning. The Legacy line (`4.0.0rc9` → `4.0.0`) gates on two things only. (a) **Local CLI integrity:** the CLI never reports success while it loses, overwrites or strands local work. (b) **The release-process controls:** red-CI-no-release per release candidate (charter Standing Order #9), the required checks, and the owner-and-controller-executed steps of `RELEASE_CHECKLIST.md`. **Nothing that requires integrating the Charter service or the Events services into Legacy gates 4.0.0.** The two legs the 2026-10-12 update added are now successor-architecture work, which continues after 4.0.0 on the successor line: the charter seam (frozen `charter.offering.api`, green conformance corpus, epic #6099, and the activation switch to the charter surface, epic #6518) and the mission-status API backend and read surface (epic #5528, #957; the write API, epic #6117). Core adapts to the intended upstream contracts and builds no service integration merely to satisfy those earlier criteria. Work already landed stays: #6188 moved the imports onto the seam, and #6915 pins the read service for CI conformance. The 2026-11-29 blockers are closed: #7881 before the candidate tag, and #7300 and #7887 before the stable release. Where the text below calls the charter seam or the mission-status backend GA-gating, read it as history. The [exit criteria](#exit-criteria-for-400) and [next steps](#immediate-next-steps) are re-anchored to this update. On 2026-12-11 the 25 Charter- and Events-service issues moved from the [4.0.0 release scope](https://github.com/spec-kitty/spec-kitty/milestone/11) milestone to the new [5.0 successor architecture](https://github.com/spec-kitty/spec-kitty/milestone/16) milestone; each carries a rationale comment.
 
 > **Direction update (2026-11-29, product owner and architect).** The investigation closed on 2026-11-29 changes the frame of this page; its text below is kept as the record and is not yet rewritten. Two tracks now proceed. (1) A legacy release: a tagged release candidate of the present, compatible configuration (open-packs pinned before the Charter contract alignment, the new pack and event contracts not activated, no Charter or Events service integration), qualified as a development instrument and, if stable enough, published on GitHub and PyPI. It is numbered `4.0.0rc9`, then `4.0.0` (ruled 2026-11-29). Before the candidate is tagged the nightly is repaired and #7881 fixed; before the stable release #7300 and #7887 are fixed and the research and documentation Mission types are labelled experimental. (2) Development of the successor, which is numbered 5.0: Wayfinder first, then invariants and acceptance criteria, assurance doctrine and test surfaces, core and CLI friction, Charter service integration, a pre-release, Events service integration. Read "4.0.0 GA" below as the legacy release. Rulings: [R1 to R5](https://github.com/spec-kitty/spec-kitty/blob/main/docs/reports/architecture-recovery-assessment/2026-11-28/direction/rulings-2026-11-29e.md). Decisions and open questions: [closure page](https://github.com/spec-kitty/spec-kitty/blob/main/docs/reports/architecture-recovery-assessment/2026-11-28/20-closure.md); the steer itself: [final steer](https://github.com/spec-kitty/spec-kitty/blob/main/docs/reports/architecture-recovery-assessment/2026-11-28/direction/steer-2026-11-29d.md).
 
@@ -42,7 +44,8 @@ A summary for decision owners is in the [4.x Executive Overview](4-x-executive-o
 **local CLI integrity** release. The **2026-10-12 direction update** (below) **expands the GA
 gate** beyond local integrity to also gate on two pieces of the open-core structural finish:
 **charter modular extraction** (#645) and the **mission-status API backend** (the open-core
-producer surface). GA now ships **"done when done" — it is not date-gated** (see "Release
+producer surface); **the 2026-12-10 update returns those two legs to successor-architecture
+work**, so Legacy GA is local integrity plus the release-process controls. GA now ships **"done when done" — it is not date-gated** (see "Release
 posture"). The four operator-stated goal themes keep their numbering:
 
 1. **Stability.** The CLI never reports success while it loses, overwrites or strands local
@@ -75,6 +78,9 @@ below (which still holds where this one is silent); where the two differ, this o
    (a) **charter modular extraction** and (b) the **mission-status API backend**. The
    "re-synthesized to local-integrity-only" framing from 2026-10-06 is superseded: those two
    structural pieces move from "4.x after GA" onto the gate.
+   **Superseded 2026-12-10 (operator direction 2026-12-09, DL7/DL8/DL14):** the two legs are
+   successor-architecture work again; the Legacy gate is local CLI integrity plus the
+   release-process controls (see the direction update at the top).
 3. **Charter modular extraction → its own repository, and it is GA-gating.** The charter
    (`src/charter/offering/`, or all of `src/charter/`) becomes an independently-released unit
    consumed through its public surface, like `spec-kitty-events` / `spec-kitty-tracker`. Its
@@ -94,6 +100,8 @@ below (which still holds where this one is silent); where the two differ, this o
    already ship and stay canonical beside the Python reducer
    ([ADR 2026-10-01-2](../adr/4.x/2026-10-01-2-mission-status-read-api-and-dashboard-extraction.md),
    Accepted). Its backend is the GA-gating piece from rule 2.
+   **Superseded 2026-12-10:** the backend and read surface are successor-architecture work and
+   do not gate 4.0.0.
 5. **Team Kitty = "Multiplayer Mode," the consumer side.** UI/multiplayer surfaces
    (mission-ui, the pack composer) **consume** the open-core producer
    API across its contract boundary. The "do not build toward Team Kitty" rule is
@@ -278,21 +286,26 @@ Never design against or "re-enable" the old sync path; see
 
 ## The dependency spine
 
-*Re-anchored 2026-10-12. GA is done-when-done; the gate now has three legs.*
+*Re-anchored 2026-12-10. GA is done-when-done; the Legacy gate has two legs. The three-leg
+spine of 2026-10-12 is in git history.*
 
 ```
-   THE GA GATE (done when done — red CI == no release, per release candidate)
-     ┌ LOCAL INTEGRITY (milestone 11)
-     │    green nightly (#5419, 1 of 57 jobs red) · landing+create residuals (#5638 #5704 #5726)
-     │    agent integration (#702) · docs (#5428) · structural hygiene (#2560-2 #3732 #4836 #5538 ...)
-     │    UNDECIDED: pushed-rejection P0s (#5780 #5758), orchestrator-api gate+rollback (#5722 #5603)
-     ├ CHARTER SEAM (offering reads — ADR 2026-10-16-1, Amendment 2026-10-19)
-     │    #6188 imports onto charter.offering.api (DONE) ──▶ #6099 frozen seam + green conformance corpus
-     │    ──▶ offering stays in core, replaced in place by the spec-kitty-charter service (no extraction)
-     └ MISSION-STATUS API BACKEND + READ SURFACE (open-core producer surface, "Build Kitty")
-          #5528 Mission Status Read API (contract `1.0.0-SNAPSHOT` in-repo, unreleased; services/mission-status-api/ in-repo, read service substantially built)
-          ──▶ #957 mission detail (GA) ; #5532 readers re-point / #5533 routes rehome (OFF-GATE, CLI 4.x stable)
-                                                                     ──▶  4.0.0 GA
+   THE LEGACY GATE (rc9 → 4.0.0; done when done)
+     ┌ LOCAL INTEGRITY: never report success while losing or stranding work
+     │    open issues on the 4.0.0 release scope milestone (13 after the 2026-12-11 move; triage: next step 2)
+     │    #7881 (DONE, before the rc9 tag) · #7300 #7887 (DONE, before 4.0.0)
+     │    research and documentation Mission types labelled experimental (before 4.0.0)
+     └ RELEASE-PROCESS CONTROLS
+          green nightly on the release commit (red CI == no release, per release candidate)
+          required checks · RELEASE_CHECKLIST.md, owner and controller execute publication
+                                                                     ──▶  4.0.0 (Legacy)
+
+   SUCCESSOR ARCHITECTURE (after 4.0.0; not built into Legacy to meet the old criteria)
+       CHARTER SEAM (milestone 16): #6099 frozen charter.offering.api + green conformance corpus
+         · #6518 activation switch to the charter activation contract (#6520-#6534)
+       MISSION-STATUS API (milestone 16): #5528 read API + #957 mission detail · #6117 / #6195 write API
+         · #6608 one canonical event writer · #6915 remaining full-stack gaps · #6676 launcher
+       (#6188 imports onto the seam: DONE. Read-service pin for CI conformance: DONE, #6915)
 
    OFF-GATE 4.x STRUCTURAL (continues after GA)
        produce / drain decoupling (ADR tbd) ──▶ adapter seam as pub/sub (consumer side unblocked 2026-10-12)
@@ -316,7 +329,8 @@ Never design against or "re-enable" the old sync path; see
    unguarded API landing path (#5722, #5603) are in the same "says success, did the wrong
    thing" class as the defects the cycle fixed. Either pull them onto milestone 11 or record
    why GA ships without them.
-3. **Two structural pieces are now on the GA gate (2026-10-12).** Charter modular extraction —
+3. **(History; superseded 2026-12-10: both pieces are successor-architecture work, off the
+   Legacy gate.) Two structural pieces are now on the GA gate (2026-10-12).** Charter modular extraction —
    scoped to **`charter.offering`** (ADR 2026-10-16-1) — is **GA-gating** via epic #6099 (four
    offering-extraction phases). Its import-move precondition #6188 is **done** and #645 is closed
    `not_planned`; the `charter.activation` drain is **post-GA** (CLI 4.x stable). The mission-status API
@@ -385,9 +399,10 @@ attested. The rc6 upgrade notes must say so.
 
 ### Theme 3 — Extensibility (governed front door + stable API)
 
-**Two of its pieces are now GA-gating (2026-10-12).**
+**Two of its pieces were GA-gating from 2026-10-12 to 2026-12-10; they are now
+successor-architecture work and do not gate 4.0.0.**
 
-- **GA-gating (2026-10-12):** **#645** (stable application API) as the precondition for
+- **Was GA-gating (2026-10-12; successor work since 2026-12-10):** **#645** (stable application API) as the precondition for
   **charter modular extraction** into its own externally-released repository; and the
   **mission-status API backend** — the open-core **producer** surface (ADR
   [2026-10-01-2](../adr/4.x/2026-10-01-2-mission-status-read-api-and-dashboard-extraction.md),
@@ -442,7 +457,9 @@ record false-positive rulings.
 
 ## Exit criteria for 4.0.0
 
-*Re-anchored 2026-10-12. GA is done-when-done; the gate has three legs (criteria 1, 5, 6).*
+*Re-anchored 2026-12-10. GA is done-when-done; the Legacy gate has two legs: local integrity
+(criteria 1, 3, 4) and the release-process controls (criteria 2 and 9). Criteria 5 and 6 are
+successor-architecture work and do not gate 4.0.0.*
 
 1. **Local integrity: milestone 11 is closed.** Every issue on
    [4.0.0 release scope](https://github.com/spec-kitty/spec-kitty/milestone/11) is closed or
@@ -456,13 +473,13 @@ record false-positive rulings.
 4. **No new shadow path.** Every landing routes onto an existing authority. No re-introduction
    of the retired sync transport, and no module other than the adapter seam talks to an
    external system.
-5. **Charter seam — offering leg (GA-gating; ADR 2026-10-16-1, Amendment 2026-10-19).** The
+5. **Charter seam — offering leg (successor architecture since 2026-12-10; GA-gating 2026-10-12 to 2026-12-10; ADR 2026-10-16-1, Amendment 2026-10-19).** The
    import move (#6188) is done and #645 is closed `not_planned`. The GA leg is a **frozen
    `charter.offering.api` seam and a green conformance corpus** (epic #6099, re-scoped), not an
    extraction: the Python offering stays in core and is replaced in place by the
    `spec-kitty-charter` service (`spec-kitty-charter` ADR-0008, ADR-0010). The
    `charter.activation` drain/rework is **post-GA** (CLI 4.x stable).
-6. **Mission-status API backend + read surface (GA-gating; ADR 2026-10-01-2, 2026-10-16-1).**
+6. **Mission-status API backend + read surface (successor architecture since 2026-12-10; GA-gating 2026-10-12 to 2026-12-10; ADR 2026-10-01-2, 2026-10-16-1).**
    The open-core producer surface ships its backend (contract canonical beside the Python reducer,
    `services/mission-status-api/` in-repo) and the value-bearing read surface that realizes event
    value (epic #5528 + #957 mission detail). The ledger already has live readers; the
@@ -472,6 +489,9 @@ record false-positive rulings.
    rationale.
 8. **(Post-GA) Security debt adjudicated.** #4304, #4305 and #2970 close or carry recorded
    false-positive rulings.
+9. **Release-process controls hold for the release commit (Legacy gate, 2026-12-10).** The
+   required checks pass, and publication follows `RELEASE_CHECKLIST.md`, executed by the owner
+   and controller. No freeze, tag or publication happens outside that checklist.
 
 ## Risks / watch items
 
@@ -501,6 +521,28 @@ record false-positive rulings.
   follow-up tracked.
 
 ## Immediate next steps
+
+*Re-anchored 2026-12-10 to the Legacy closure. The list of 2026-10-12 follows as history.*
+
+1. **Architect ratification** of DL7, DL8 and DL14 (2026-12-10), the basis of the Legacy
+   gate. The charter amendment that records them is proposed in #8039.
+2. **Triage the rest of the [4.0.0 release scope](https://github.com/spec-kitty/spec-kitty/milestone/11)
+   milestone against the Legacy gate.** Done on 2026-12-11: the 25 Charter- and Events-service
+   issues (#6099, #6518–#6524, #6528–#6534, #6331, #6286, #6218, #5528, #957, #6117, #6195,
+   #6608, #6676, #6915) moved to [5.0 successor architecture](https://github.com/spec-kitty/spec-kitty/milestone/16),
+   each with a rationale comment. Still open: 13 issues, for example #5335 (a migration that
+   changes local data), #5197 (CLI commits ignore `commit.gpgsign`), #5744, #6492 and the local
+   activation items #6525–#6527 and #6535. Each one either guards local integrity or the release
+   controls, or moves with a one-line rationale.
+3. **Keep the nightly green on the release commit**, then tag `4.0.0rc9` through
+   `RELEASE_CHECKLIST.md`.
+4. **Before 4.0.0:** label the research and documentation Mission types experimental (ruling
+   2026-11-29). #7300 and #7887 are closed.
+5. **Re-run this synthesis at each release-candidate bump.** Read
+   `gh api repos/spec-kitty/spec-kitty/milestones/11` and the milestone's open issues before
+   acting.
+
+### Next steps recorded 2026-10-12 (history)
 
 1. **Green the nightly (#5419)**, then cut rc6 without a waiver.
 2. **Decide #5780 and #5758**: on milestone 11, or GA ships without them with the reason
