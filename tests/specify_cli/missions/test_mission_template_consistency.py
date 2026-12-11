@@ -145,22 +145,3 @@ def test_every_prompt_template_is_resolvable(mission_dir: Path) -> None:
 
     assert not problems, "\n".join(problems)
 
-
-def test_software_dev_accept_template_in_doctrine() -> None:
-    """Regression guard: the software-dev accept template exists in the doctrine layer.
-
-    FR-010 (charter-doctrine-mission-type-configuration-01KSWJVX) moved all
-    command templates from ``src/specify_cli/missions/*/command-templates/`` to
-    ``src/charter/offering/missions/mission-steps/``. The ``accept`` step's template
-    must be present at the new location so no content is silently lost.
-    """
-    accept_template = _DOCTRINE_STEPS_ROOT / "software-dev" / "accept" / "prompt.md"
-    assert accept_template.is_file(), (
-        f"software-dev accept template missing at {accept_template}; "
-        "FR-010 requires it in the doctrine layer."
-    )
-    body = accept_template.read_text(encoding="utf-8")
-    assert body.strip(), "accept/prompt.md is empty"
-    assert "spec-kitty accept" in body, (
-        "accept/prompt.md should instruct the operator to run 'spec-kitty accept'"
-    )

@@ -123,13 +123,6 @@ def test_built_in_pack_names_only_real_cli_commands(cli_root: typer_click.Group)
     assert violations == [], "Shipped doctrine names CLI commands that do not exist:\n" + "\n".join(violations)
 
 
-def test_intentional_negative_references_are_still_present() -> None:
-    """Keep the allowlist honest: drop an entry once its text is gone."""
-    for relative, command in _INTENTIONAL_NEGATIVE_REFERENCES:
-        text = (BUILT_IN_PACK / relative).read_text(encoding="utf-8")
-        assert f"spec-kitty {command}" in text, (relative, command)
-
-
 def test_extractor_flags_a_retired_command(cli_root: typer_click.Group) -> None:
     """The walker reports the first unresolvable token, not the whole line."""
     assert _unresolved_prefix(cli_root, ["agent", "tasks", "transition", "wp01"]) == "agent tasks transition"

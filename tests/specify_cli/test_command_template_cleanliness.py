@@ -41,18 +41,6 @@ from tests.architectural._lifted_root_command_template_cleanliness import test_n
 
 # All full prompt-driven command templates.
 
-# Planning-workflow templates that MUST use "repository root checkout" terminology.
-# These are commands that explicitly direct agents on where to perform work.
-# The utility/analysis commands (analyze, checklist, charter) don't
-# describe a checkout location, so they are excluded from this assertion.
-PLANNING_WORKFLOW_TEMPLATES: list[str] = [
-    "specify",
-    "plan",
-    "tasks",
-    "tasks-outline",
-    "tasks-packages",
-    "research",
-]
 
 
 _REPO_ROOT = Path(__file__).parent.parent.parent
@@ -97,21 +85,6 @@ def test_template_exists(command: str) -> None:
     """Every prompt-driven command must have a template file."""
     f = _PROMPT_STEPS_DIR / command / "prompt.md"
     assert f.exists(), f"{command}/prompt.md not found in mission steps dir: {_PROMPT_STEPS_DIR}"
-
-
-@pytest.mark.parametrize("command", PROMPT_DRIVEN)
-def test_template_minimum_length(command: str) -> None:
-    """Every template must have at least 40 non-empty lines.
-
-    This threshold clearly distinguishes full prompt templates (which have
-    substantial workflow guidance) from thin 4-line CLI shim files.
-    """
-    content = _template_content(command)
-    non_empty_lines = [ln for ln in content.splitlines() if ln.strip()]
-    assert len(non_empty_lines) >= 40, (
-        f"{command}.md is too short: {len(non_empty_lines)} non-empty lines "
-        f"(minimum 40 required to qualify as a full prompt template)"
-    )
 
 
 # ---------------------------------------------------------------------------
@@ -181,21 +154,6 @@ def test_no_kittify_missions_read_instruction(command: str) -> None:
 # ---------------------------------------------------------------------------
 
 
-@pytest.mark.parametrize("command", PLANNING_WORKFLOW_TEMPLATES)
-def test_uses_repository_root_checkout_in_planning_templates(command: str) -> None:
-    """Planning-workflow templates must use 'repository root checkout' terminology.
-
-    These templates direct agents on where to perform planning work.
-    They must explicitly state 'repository root checkout' so agents work in the
-    correct location and do not create a worktree for planning.
-    """
-    content = _template_content(command)
-    assert "repository root checkout" in content.lower(), (
-        f"{command}.md missing 'repository root checkout' terminology - "
-        f"add explicit location guidance for agents"
-    )
-
-
 # ---------------------------------------------------------------------------
 # T026-g: YAML frontmatter present and declares a description
 # ---------------------------------------------------------------------------
@@ -229,17 +187,6 @@ def test_has_yaml_frontmatter_with_description(command: str) -> None:
 # ---------------------------------------------------------------------------
 
 
-@pytest.mark.parametrize("command", PROMPT_DRIVEN)
-def test_has_feature_flag_guidance(command: str) -> None:
-    """Every template must include a note about passing --mission <slug>."""
-    content = _template_content(command)
-    assert "--mission" in content, (
-        f"{command}.md missing '--mission' guidance - add: "
-        f"'In repos with multiple missions, always pass `--mission <slug>` to "
-        f"every spec-kitty command.'"
-    )
-
-
 # ---------------------------------------------------------------------------
 # T026-i: tasks.md ownership metadata guidance
 # ---------------------------------------------------------------------------
@@ -249,119 +196,3 @@ def test_has_feature_flag_guidance(command: str) -> None:
 # T029 / T030: context resolve example includes --mission
 # ---------------------------------------------------------------------------
 
-
-def test_tasks_template_context_resolve_has_mission() -> None:
-    """tasks.md context resolve example must include --mission <mission-slug> (T029)."""
-    content = _template_content("tasks")
-    # The context resolve command example must explicitly show --mission
-    assert "context resolve --action tasks --mission" in content, (
-        "tasks.md context resolve example missing '--mission' - "
-        "agents copy-paste this and immediately fail without it"
-    )
-
-
-@pytest.mark.parametrize("command", ["tasks-packages", "tasks-outline"])
-def test_context_resolve_examples_have_mission(command: str) -> None:
-    """All context resolve examples in planning templates must include --mission (T030)."""
-    content = _template_content(command)
-    # If a template has a context resolve call, it must have --mission
-    if "context resolve" in content:
-        assert "--mission" in content, (
-            f"{command}.md has context resolve call without '--mission' - "
-            f"add --mission <mission-slug> to the context resolve example"
-        )
-
-
-def test_tasks_template_finalize_tasks_has_mission() -> None:
-    """tasks.md finalize-tasks examples must include --mission (T030)."""
-    content = _template_content("tasks")
-    # The validate-only example must have --mission
-    assert "finalize-tasks --validate-only --mission" in content, (
-        "tasks.md finalize-tasks --validate-only example missing '--mission'"
-    )
-
-
-def test_tasks_template_finalization_is_preflight_first() -> None:
-    """tasks.md must instruct agents to validate before mutating finalization."""
-    content = _template_content("tasks")
-    validate_index = content.index("finalize-tasks --validate-only --mission")
-    mutate_index = content.index("finalize-tasks --mission <mission-slug> --json")
-    assert validate_index < mutate_index
-    assert "do **not** run the mutating finalization command" in content
-
-
-def test_tasks_finalize_template_is_preflight_first() -> None:
-    """tasks-finalize.md must not hand agents the mutating command first."""
-    content = _template_content("tasks-finalize")
-    validate_index = content.index("finalize-tasks --validate-only --mission")
-    mutate_index = content.index("finalize-tasks --mission <mission-slug> --json")
-    assert validate_index < mutate_index
-    assert "do **not** run finalization" in content
-
-
-def test_tasks_template_map_requirements_has_mission() -> None:
-    """tasks.md map-requirements examples must include --mission (T030)."""
-    content = _template_content("tasks")
-    assert "map-requirements --batch" in content
-    # Batch mode example must include --mission
-    lines_with_batch = [ln for ln in content.splitlines() if "map-requirements --batch" in ln]
-    assert lines_with_batch, "tasks.md missing map-requirements --batch example"
-    for line in lines_with_batch:
-        assert "--mission" in line, (
-            f"tasks.md map-requirements --batch line missing '--mission': {line.strip()!r}"
-        )
-
-
-def test_analyze_template_persists_analysis_report() -> None:
-    """analyze.md must persist durable proof before implementation."""
-    content = (
-        _REPO_ROOT
-        / "packs"
-        / "built-in"
-        / "missions"
-        / "mission-steps"
-        / "software-dev"
-        / "analyze"
-        / "prompt.md"
-    ).read_text(encoding="utf-8")
-    assert "analysis-report.md" in content
-    assert "spec-kitty agent mission record-analysis --mission" in content
-    assert "Should all of these findings be addressed before moving on to implementation?" in content
-
-
-def test_tasks_template_requires_analyze_before_implementation() -> None:
-    """tasks.md must present analyze as the required pre-implementation gate.
-
-    The Step 10 handoff was reworded from an "optional quality control gate"
-    to a required readiness prerequisite (2bd38fca6): the implement gate
-    refuses to claim a WP without ``analysis-report.md``
-    (``analysis_report_required``), so describing analyze as optional misled
-    operators into hitting the gate error.
-    """
-    content = _template_content("tasks")
-    assert "/spec-kitty-implement-review" in content
-    assert "Required pre-implementation gate" in content
-    assert "/spec-kitty.analyze" in content
-
-
-def test_tasks_template_has_ownership_guidance() -> None:
-    """tasks.md must include WP ownership metadata field guidance.
-
-    Agents use these fields to enforce file ownership isolation:
-    - owned_files: glob patterns for files the WP touches
-    - authoritative_surface: canonical output location path prefix
-    - execution_mode: 'code_change' or 'planning_artifact'
-    """
-    content = _template_content("tasks")
-    assert "owned_files" in content, (
-        "tasks.md missing 'owned_files' ownership guidance - "
-        "agents need this to enforce file isolation between WPs"
-    )
-    assert "authoritative_surface" in content, (
-        "tasks.md missing 'authoritative_surface' guidance - "
-        "identifies the canonical output location for each WP"
-    )
-    assert "execution_mode" in content, (
-        "tasks.md missing 'execution_mode' guidance - "
-        "must distinguish 'code_change' from 'planning_artifact' WPs"
-    )

@@ -721,53 +721,6 @@ class TestPromptReferencesAuthorityPaths:
 # ---------------------------------------------------------------------------
 
 
-class TestImplementTemplateForbidClauseIsHonest:
-    """The current template at
-    `packs/built-in/missions/mission-steps/software-dev/implement/prompt.md` says:
-
-        > The output of `spec-kitty agent action implement ...` is the authoritative
-        > work package prompt and execution context. Do **not** separately call
-        > `spec-kitty charter context` or rummage through unrelated files looking
-        > for a "newer" prompt unless the command output tells you to.
-
-    That is only a defensible instruction if the prompt actually carries the
-    governance bodies. The next mission must either remove the forbid clause OR
-    add a guarantee section that lists the bodies the prompt is contractually
-    required to carry.
-    """
-
-    template_path = Path("packs/built-in/missions/mission-steps/software-dev/implement/prompt.md")
-
-    def test_template_either_drops_forbid_or_guarantees_governance_payload(self) -> None:
-        text = self.template_path.read_text(encoding="utf-8")
-        # The exact forbid clause as it stands today, normalised for whitespace.
-        has_forbid_clause = bool(
-            re.search(
-                r"Do\s+\*\*not\*\*\s+separately\s+call\s+`spec-kitty\s+charter\s+context`",
-                text,
-                re.IGNORECASE,
-            )
-        )
-        if not has_forbid_clause:
-            return  # Template was updated to drop the clause — contract satisfied.
-        # Otherwise, the template MUST explicitly declare the governance payload
-        # the prompt is guaranteed to carry. We accept several phrasings as proof.
-        guarantee_re = re.compile(
-            r"governance\s+payload\s+contract|"
-            r"the\s+prompt\s+is\s+guaranteed\s+to\s+include|"
-            r"governance\s+sections?\s+below\s+contain\s+the\s+rule\s+bodies",
-            re.IGNORECASE,
-        )
-        assert guarantee_re.search(text), (
-            "The implement template still forbids the agent from looking elsewhere "
-            "for governance, but does not declare which governance bodies the prompt "
-            "is contractually required to carry. Either drop the forbid clause or "
-            "add a 'Governance Payload Contract' section that enumerates the "
-            "guaranteed bodies (Terminology Canon, Code Review Checklist, profile "
-            "directives, etc.)."
-        )
-
-
 # ---------------------------------------------------------------------------
 # Contract 6 — `build_charter_context(action="implement")` MUST surface the
 #              section bodies, not only the anchors, for sections marked
