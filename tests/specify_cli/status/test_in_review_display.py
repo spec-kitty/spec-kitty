@@ -16,7 +16,6 @@ from specify_cli.status.wp_state import (
     InReviewState,
     wp_state_for,
 )
-from specify_cli.status.transition_context import TransitionContext
 
 
 pytestmark = [pytest.mark.unit, pytest.mark.fast]
