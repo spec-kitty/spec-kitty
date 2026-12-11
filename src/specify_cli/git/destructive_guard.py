@@ -1093,7 +1093,21 @@ def _change_is_a_no_op_on(repo_root: Path, landing_ref: str, commit: str, env: d
     own, before, landed = (_tree_of(repo_root, rev, env) for rev in (commit, parent, landing_ref))
     if own is None or landed is None or own == before:
         return False
-    merged = _run_git(repo_root, ["merge-tree", "--write-tree", "--merge-base", parent, landing_ref, commit], env=env)
+    resolved = _run_git(repo_root, ["rev-parse", "--verify", "--quiet", f"{landing_ref}^{{commit}}"], env=env)
+    landed_commit = resolved.stdout.strip() if resolved.returncode == 0 else ""
+    if not landed_commit:
+        return False
+    # Function-local: ``consolidation`` imports this module. Only git's built-in merge is proof: a
+    # driver that keeps the landing ref's bytes would make any commit look like a no-op.
+    from specify_cli.consolidation.git_probes import GitProbeError
+    from specify_cli.consolidation.merge_attribute_guard import assert_registered_merge_of, merge_probe_env, pinned_merge_env
+
+    try:
+        assert_registered_merge_of(repo_root, parent, commit, attributes_source=landed_commit)
+    except (GitProbeError, GitCommandError, OSError):
+        return False
+    merge_env = merge_probe_env(env) if env is not None else pinned_merge_env()
+    merged = _run_git(repo_root, ["merge-tree", "--write-tree", "--merge-base", parent, landing_ref, commit], env=merge_env)
     return merged.returncode == 0 and merged.stdout.split()[:1] == [landed]
 
 

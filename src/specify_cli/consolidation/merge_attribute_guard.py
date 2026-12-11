@@ -47,6 +47,7 @@ from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
 
+from kernel.git import changed_paths
 from kernel.git.listing import parse_config_entries_z
 from kernel.git.read_cache import Depends, cached_git_read
 from specify_cli.consolidation.git_probes import GitProbeError
@@ -55,8 +56,10 @@ from specify_cli.git.merge_tree_probe import check_attr_source_available
 #: ``MergeAttributeRefused`` stays out of ``__all__`` until a src caller needs it; callers catch ``GitProbeError``.
 __all__ = [
     "assert_registered_merge_behaviour",
+    "assert_registered_merge_of",
     "check_merge_attributes",
     "committed_attributes_source",
+    "merge_probe_env",
     "pinned_merge_env",
 ]
 
@@ -439,3 +442,15 @@ def assert_registered_merge_behaviour(repo_root: Path, paths: Sequence[str], *, 
                 del refusals[path]  # a reviewed, committed ``union`` (operator ruling (a))
     if refusals:
         raise MergeAttributeRefused("; ".join(refusals[path] for path in unique if path in refusals))
+
+
+def assert_registered_merge_of(repo_root: Path, base: str, theirs: str, *, attributes_source: str | None) -> None:
+    """Guard a three-way merge of *theirs* over *base*: every path *theirs* changed since *base*.
+
+    Only a path *theirs* changed can reach a merge driver, so these are the paths
+    :func:`assert_registered_merge_behaviour` judges. For the squash-absorption proofs that decide
+    whether a lane's work may be dropped (``lanes.lane_tip``, ``git.destructive_guard``); raises
+    :class:`MergeAttributeRefused` like that function, and ``GitCommandError`` when git cannot list them.
+    """
+    paths = [str(path) for path in changed_paths(repo_root, base, theirs)]
+    assert_registered_merge_behaviour(repo_root, paths, attributes_source=attributes_source)
