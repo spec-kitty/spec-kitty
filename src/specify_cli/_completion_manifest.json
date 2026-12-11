@@ -725,11 +725,6 @@
      "hidden": false,
      "deprecated": false
     },
-    "shim-registry": {
-     "help": "Check for overdue compatibility shims in the shim registry.\n\nReads docs/migrations/shim-registry.yaml and compares each entry's\nremoval_target_release against the current project version. Fails with\nexit code 1 if any shim is overdue (removal release has shipped but\nshim file still exists on disk).\n\nExit codes:\n  0  All entries are pending, removed, or grandfathered.\n  1  At least one entry is overdue — shim must be deleted or window extended.\n  2  Configuration error (registry file or pyproject.toml missing/invalid).\n\nExamples:\n    spec-kitty doctor shim-registry\n    spec-kitty doctor shim-registry --json",
-     "hidden": false,
-     "deprecated": false
-    },
     "contracts": {
      "help": "Validate the Contract Registry for well-formedness.\n\nReads docs/contracts/contract-registry.yaml and validates every record\nagainst the schema: required fields present, kind/status/enforcement in\nrange, semver + tracker refs well-formed, anchors resolve, and — the DIR-041\nself-consistency gate (NFR-003) — NO positional file:line anchoring anywhere.\nStructural validation is the only enforcing gate in v1; the retirement\nabsence-sweep is advisory.\n\nExit codes:\n  0  Registry is well-formed (or empty).\n  2  Configuration error (registry file missing) or a schema violation.\n\nExamples:\n    spec-kitty doctor contracts\n    spec-kitty doctor contracts --json",
      "hidden": false,

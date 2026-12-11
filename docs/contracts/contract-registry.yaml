@@ -6,8 +6,8 @@
 # Loader/validator: src/specify_cli/contracts/registry.py
 #
 # A modeled, owned artifact for shared contracts + their DECLARED consumer set +
-# retirement obligations — generalising the shim-registry chain
-# (docs/migrations/shim-registry.yaml). Anchored on CONTENT, never on file:line
+# retirement obligations. It generalised the former compatibility-shim
+# registry (retired). Anchored on CONTENT, never on file:line
 # (DIR-041 / NFR-003).
 #
 # Seed provenance (spec C-003, discovered-then-frozen): both records below are

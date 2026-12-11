@@ -1536,7 +1536,6 @@ special_tiers:
       - {gate: tests/architectural/test_scanner_parse_fail_closed.py, globs: ['tests/**']}
       - {gate: tests/architectural/test_scenario_contract.py, globs: ['.github/CODEOWNERS', 'acceptance-jvm/src/test/java/**', 'tests/scenarios/**']}
       - {gate: tests/architectural/test_shard_capture_provenance.py, globs: ['tests/**']}
-      - {gate: tests/architectural/test_shim_registry_schema.py, globs: ['docs/migrations/**']}
       - {gate: tests/architectural/test_shipped_text_path_scoped_commits.py, globs: ['docs/api/**', 'docs/guides/**', 'packs/built-in/**']}
       - {gate: tests/architectural/test_status_path_ordering_claims.py, globs: ['docs/adr/4.x/**']}
       - {gate: tests/architectural/test_timing_coverage_invariant.py, globs: ['tests/**']}
@@ -1544,5 +1543,4 @@ special_tiers:
       - {gate: tests/architectural/test_tracker_egress_guards_3108.py, globs: ['tests/**']}
       - {gate: tests/architectural/test_transition_guard_shrink_only.py, globs: ['**']}
       - {gate: tests/architectural/test_universe_store.py, globs: ['.gitignore']}
-      - {gate: tests/architectural/test_unregistered_shim_scanner.py, globs: ['docs/migrations/**']}
       - {gate: tests/architectural/test_upgrade_recovery_preservation.py, globs: ['kitty-specs/**', 'kitty-ops/**', '.kittify/missions/**', 'docs/archive/program-evidence/**']}

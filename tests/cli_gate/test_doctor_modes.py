@@ -8,7 +8,6 @@ Subcommand flags:
   - ``identity --json``             : SAFE  (read-only output)
   - ``identity --mission``          : SAFE  (scoping, no disk mutation)
   - ``identity --fail-on``          : SAFE  (exit-code control, no disk mutation)
-  - ``shim-registry --json``        : SAFE  (read-only output)
   - ``sparse-checkout``             : SAFE  (detection-only mode)
   - ``sparse-checkout --fix``       : UNSAFE (applies git remediation to disk)
 
@@ -265,17 +264,6 @@ class TestDoctorSubcommandGateIntegration:
 
         monkeypatch.setattr(sys, "argv", ["spec-kitty", "doctor", "identity", "--json"])
         # Must not raise SystemExit
-        check_schema_version(fixture_project_too_new, invoked_subcommand="doctor")
-
-    def test_doctor_shim_registry_json_not_blocked(
-        self,
-        fixture_project_too_new: Path,
-        monkeypatch: pytest.MonkeyPatch,
-    ) -> None:
-        """``doctor shim-registry --json`` must NOT be blocked on a too-new project."""
-        import sys  # noqa: PLC0415
-
-        monkeypatch.setattr(sys, "argv", ["spec-kitty", "doctor", "shim-registry", "--json"])
         check_schema_version(fixture_project_too_new, invoked_subcommand="doctor")
 
     def test_doctor_sparse_checkout_no_fix_not_blocked(

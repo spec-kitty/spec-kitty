@@ -56,7 +56,6 @@ _NONE_PATH_COMMANDS: list[tuple[str, object, int, tuple[str, ...]]] = [
     ("identity", doctor_mod, 1, ()),
     ("topology", doctor_mod, 1, ()),
     ("mission-type", doctor_mod, 1, ()),
-    ("shim-registry", doctor_mod, 2, ()),
     ("contracts", doctor_mod, 2, ()),
     # Same defect class in doctor.py — closed together.
     ("invocation-pairing", doctor_mod, 1, ()),

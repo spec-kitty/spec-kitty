@@ -40,7 +40,6 @@ Gates are ordered alphabetically within each axis group.
 - **`test_charter_facades_reexport_offering.py`** — Confirms `charter.*` public surfaces re-export every symbol they claim. No facade drift.
 - **`test_retrospective_events_boundary.py`** — Confirms retrospective event emission is mediated; no direct event writes from the retrospective runtime.
 - **`test_safety_registry_completeness.py`** — Confirms the safety registry lists every file with a declared safety exemption; no undeclared exemptions.
-- **`test_shim_registry_schema.py`** — Confirms the shim registry YAML schema matches every shim record used at runtime.
 - **`test_template_governance_payload_contract.py`** — Confirms `charter context --json` payload matches the declared governance payload schema (no extra or missing keys).
 
 ### Axis 3 — Closed-Vocabulary Integrity
@@ -60,7 +59,7 @@ Gates are ordered alphabetically within each axis group.
 - **`test_events_tracker_public_imports.py`** — Confirms `spec-kitty-events` and `spec-kitty-tracker` are consumed only via their public `spec_kitty_events.*` / `spec_kitty_tracker.*` import surfaces. No private-module access.
 - **`test_pyproject_shape.py`** — Confirms shared-package dependencies and `uv.lock` use exact public git-SHA references and reject path/editable/branch overrides.
 - **`test_shared_package_boundary.py`** — Confirms `spec_kitty_events` and `spec_kitty_tracker` are not vendored into `src/specify_cli/`. Boundary enforcement for external contract packages.
-- **`test_unregistered_shim_scanner.py`** — Scans for shim-shaped files not registered in the shim registry. Catches unregistered shims that bypass the compat audit.
+- **`test_unregistered_shim_scanner.py`** — Fails when any module under `src/` carries `__deprecated__ = True`. Compatibility shims are not allowed (`docs/migrations/migration-and-shim-rules.md`).
 - **`test_uv_lock_pin_drift.py`** — Detects drift between `pyproject.toml` declared ranges and the `uv.lock` pinned versions; fails if any pinned package falls outside the declared range.
 
 ### Process / Convention Gates

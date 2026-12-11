@@ -2293,8 +2293,6 @@ _Project health diagnostics; a bare invocation runs the default check set_
 │                         kitty-specs/.                                        │
 │ sparse-checkout         Detect and optionally remediate legacy               │
 │                         sparse-checkout state.                               │
-│ shim-registry           Check for overdue compatibility shims in the shim    │
-│                         registry.                                            │
 │ contracts               Validate the Contract Registry for well-formedness.  │
 │ invocation-pairing      List orphan profile-invocation lifecycle records.    │
 │ ops                     List orphan Op records; --close-stale closes stale   │
@@ -2898,33 +2896,6 @@ _Project health diagnostics; a bare invocation runs the default check set_
  Examples:
      spec-kitty doctor run-index
      spec-kitty doctor run-index --json
-
-╭─ Options ────────────────────────────────────────────────────────────────────╮
-│ --json            Machine-readable JSON output                               │
-│ --help  -h        Show this message and exit.                                │
-╰──────────────────────────────────────────────────────────────────────────────╯
-```
-
-## spec-kitty doctor shim-registry
-
-```
- Usage: spec-kitty doctor shim-registry [OPTIONS]
-
- Check for overdue compatibility shims in the shim registry.
-
- Reads docs/migrations/shim-registry.yaml and compares each entry's
- removal_target_release against the current project version. Fails with
- exit code 1 if any shim is overdue (removal release has shipped but
- shim file still exists on disk).
-
- Exit codes:
-   0  All entries are pending, removed, or grandfathered.
-   1  At least one entry is overdue — shim must be deleted or window extended.
-   2  Configuration error (registry file or pyproject.toml missing/invalid).
-
- Examples:
-     spec-kitty doctor shim-registry
-     spec-kitty doctor shim-registry --json
 
 ╭─ Options ────────────────────────────────────────────────────────────────────╮
 │ --json            Machine-readable JSON output                               │

@@ -3,9 +3,10 @@
 A **Contract Record** models a shared contract — a fallback/compat name or a
 retired literal a caller depended on — together with its **declared consumer
 set** and its retirement obligations, in one schema-validated, owned manifest
-(``docs/contracts/contract-registry.yaml``). It generalises the proven
-shim-registry chain (:mod:`specify_cli.compat.registry`), which modeled only the
-``fallback_name`` kind and carried no consumer set.
+(``docs/contracts/contract-registry.yaml``). It generalised the former
+compatibility-shim registry (retired; compatibility shims are no longer
+allowed), which modeled only the ``fallback_name`` kind and carried no
+consumer set.
 
 Public surface (re-exported for ergonomic ``from specify_cli.contracts import``
 access; the enforcing well-formedness gate is ``spec-kitty doctor contracts``):

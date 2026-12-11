@@ -1,24 +1,19 @@
 """Load and validate the Contract Registry YAML (#2441 / FR-001, FR-002).
 
-This is the generalisation of the shim-registry chain
-(:mod:`specify_cli.compat.registry`) into a **Contract Registry**: a modeled,
-owned artifact for shared contracts + their declared consumer set + their
-retirement obligations. Where ``ShimEntry`` models exactly one kind of shared
-contract — the ``fallback_name`` (compat) re-export — a :class:`ContractRecord`
-models ``kind ∈ {fallback_name, retired_literal}``, carries the **declared
-consumer set** that ``ShimEntry`` lacked (``consumers.scan_roots`` +
+The **Contract Registry** is a modeled, owned artifact for shared contracts +
+their declared consumer set + their retirement obligations. A
+:class:`ContractRecord` models ``kind ∈ {fallback_name, retired_literal}``,
+carries the **declared consumer set** (``consumers.scan_roots`` +
 ``exemptions`` + optional ``test_shards`` / ``call_sites``), and anchors on
 **content, never on ``file:line``** (DIR-041 / NFR-003).
 
-``ShimEntry`` becomes the ``kind == "fallback_name"`` projection of this model:
-its ``legacy_path`` is a dotted-``symbol`` anchor, its ``canonical_import`` is
-``replaced_by``, and its release window is ``retirement``.
+It generalised the former compatibility-shim registry, which has since been
+retired (compatibility shims are no longer allowed): a shim entry was the
+``kind == "fallback_name"`` projection of this model.
 
-The shape mirrors ``compat/registry.py`` deliberately: same ``ruamel.yaml``
-safe-load, same "collect all errors then raise" validation strategy, same
-frozen-dataclass typed projection, same ``resolve_*_path`` +
-``load_registry`` + ``validate_registry`` function set — so the two registries
-read as one family and the later fold (C-001 follow-up) is mechanical.
+Shape: ``ruamel.yaml`` safe-load, "collect all errors then raise" validation,
+a frozen-dataclass typed projection, and a ``resolve_*_path`` +
+``load_registry`` + ``validate_registry`` function set.
 """
 
 from __future__ import annotations
@@ -66,9 +61,8 @@ _CONSUMERS_OPTIONAL = frozenset({"test_shards", "call_sites"})
 _CONSUMERS_KNOWN = _CONSUMERS_REQUIRED | _CONSUMERS_OPTIONAL
 
 
-# The Contract Registry is a docs-scoped sibling of ``docs/migrations/
-# shim-registry.yaml`` (design §3.4 + C-001): it runs on the arch pole's
-# docs-only trim exactly like the shim registry and ``test_no_legacy_*`` family.
+# The Contract Registry is docs-scoped (design §3.4 + C-001): it runs on the
+# arch pole's docs-only trim like the ``test_no_legacy_*`` family.
 _CONTRACT_REGISTRY_PATH: tuple[str, ...] = ("docs", "contracts", "contract-registry.yaml")
 
 
@@ -76,8 +70,7 @@ def resolve_contract_registry_path(repo_root: Path) -> Path:
     """Return the canonical ``docs/contracts/contract-registry.yaml`` path.
 
     The path is returned whether or not it exists so callers raise a
-    forward-correct :class:`FileNotFoundError` naming the canonical home,
-    mirroring :func:`specify_cli.compat.registry.resolve_shim_registry_path`.
+    forward-correct :class:`FileNotFoundError` naming the canonical home.
     """
     return repo_root.joinpath(*_CONTRACT_REGISTRY_PATH)
 
@@ -112,7 +105,7 @@ class ContractRetirement:
 
 @dataclasses.dataclass(frozen=True)
 class ContractConsumers:
-    """The DECLARED consumer set — the missing piece ``ShimEntry`` never had."""
+    """The DECLARED consumer set of a contract."""
 
     scan_roots: tuple[str, ...]
     exemptions: tuple[str, ...]
