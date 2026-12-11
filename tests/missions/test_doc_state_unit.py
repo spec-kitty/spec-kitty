@@ -1,7 +1,8 @@
-"""Unit tests for doc_state.py — iteration mode and Divio type validation.
+"""Unit tests for doc_state.py — iteration mode canonicalisation.
 
-Covers set_iteration_mode() and set_divio_types_selected() with valid inputs,
-invalid inputs, and missing-key initialisation of documentation_state.
+Covers canonical_iteration_mode() (canonical tokens, the legacy read-only alias,
+rejected values) and read_documentation_state() surfacing the legacy alias
+canonically without rewriting the file.
 All tests use tmp_path (no real project required).
 """
 
