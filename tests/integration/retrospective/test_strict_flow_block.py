@@ -89,7 +89,7 @@ def test_strict_flow_block_raises_when_generator_fails(
     operator_actor = ActorRef(kind="agent", id="test-agent", profile_id=None)
 
     # run_terminus should raise MissionCompletionBlocked.
-    with pytest.raises((MissionCompletionBlocked, Exception)):
+    with pytest.raises(MissionCompletionBlocked):
         run_terminus(
             mission_id=mission_id,
             mission_type="software-dev",

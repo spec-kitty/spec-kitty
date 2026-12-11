@@ -1804,9 +1804,9 @@ jobs:
         run: |
           uv run --frozen --no-sync pytest tests/e2e tests/acceptance/test_first_run_path.py -q
 
-  # The corpus-marked node-ids that no other required job runs (D-13/D-22). Forty of them: the
+  # The corpus-marked node-ids that no other required job runs (D-13/D-22). Thirty-six of them: the
   # whole of tests/contract/test_example_round_trip.py (34) and
-  # tests/integration/test_mission_review_contract_gate.py (5) -- both trees are
+  # tests/integration/test_mission_review_contract_gate.py (1) -- both trees are
   # outside the module matrix -- plus the single performance-marked class
   # TestShippedProfilesPerformance (1; the other 363 corpus tests of that file already
   # run in the `charter` module row). tests/conftest.py skips that class per-PR unless
