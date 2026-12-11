@@ -181,9 +181,9 @@ def test_crash_recovery_prune_goes_through_the_guard(tmp_path: Path, monkeypatch
     seen: list[Path] = []
     real = allocator.guarded_worktree_prune
 
-    def spy(repo_root: Path, **kwargs: object) -> None:
+    def spy(repo_root: Path, **kwargs: object) -> tuple[object, ...]:
         seen.append(repo_root)
-        real(repo_root)
+        return real(repo_root)
 
     monkeypatch.setattr(allocator, "guarded_worktree_prune", spy)
     with pytest.raises(PlanningCommitMergeConflictError):

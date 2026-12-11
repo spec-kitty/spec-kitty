@@ -1270,7 +1270,8 @@ def allocate_lane_worktree(
             mission_branch=lanes_manifest.mission_branch,
             wp_id=wp_id,
         )
-        guarded_worktree_prune(repo_root)
+        for kept in guarded_worktree_prune(repo_root):  # #7302 item 2: a vanished worktree's own refs
+            print(kept.line())
         # #2514 / WP09 (FR-040): the one lane-checkout helper re-registers the
         # status exclusion on recovery too, on every topology -- a recovered
         # lane checkout must not re-leak status.events.jsonl / status.json.
