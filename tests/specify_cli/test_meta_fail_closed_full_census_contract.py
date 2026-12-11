@@ -178,9 +178,9 @@ def _drive_doc_read(feature_dir: Path) -> Any:
 
 
 def _drive_doc_write(feature_dir: Path) -> Any:
-    from specify_cli.doc_analysis.doc_state import set_iteration_mode
+    from specify_cli.doc_analysis.doc_state import set_audit_metadata
 
-    return set_iteration_mode(feature_dir / "meta.json", "initial")
+    return set_audit_metadata(feature_dir / "meta.json", None, 0.5)
 
 
 def _drive_acceptance(feature_dir: Path) -> Any:
@@ -257,7 +257,7 @@ def _routed_readers() -> list[RoutedReader]:
         RoutedReader("cli", "_identity_audit._read_stored_topology", _drive_cli_identity_audit, _RETURNS),
         RoutedReader("cli/agent", "mission_setup_plan._resolve_plan_template", _drive_cli_agent_setup_plan, _RAISES_TYPED),
         RoutedReader("doc_analysis", "doc_state.read_documentation_state", _drive_doc_read, _RAISES_TYPED),
-        RoutedReader("doc_analysis", "doc_state.set_iteration_mode", _drive_doc_write, _RAISES_TYPED),
+        RoutedReader("doc_analysis", "doc_state.set_audit_metadata", _drive_doc_write, _RAISES_TYPED),
         RoutedReader("acceptance", "_commit_acceptance_meta", _drive_acceptance, _RAISES_TYPED),
     ]
 

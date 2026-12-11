@@ -66,17 +66,6 @@ class _Repo:
         return object()
 
 
-def _doc_state_full() -> dict[str, Any]:
-    return {
-        "iteration_mode": "initial",
-        "divio_types_selected": ["tutorial"],
-        "generators_configured": [],
-        "target_audience": "developers",
-        "last_audit_date": None,
-        "coverage_percentage": 0.25,
-    }
-
-
 def _run(**attrs: Any) -> SimpleNamespace:
     return SimpleNamespace(lanes_manifest=SimpleNamespace(target_branch="main"), mission_slug=SLUG, **attrs)
 
@@ -177,12 +166,6 @@ def _repair_meta_phase(repo: Path, feature_dir: Path) -> object:
     return _repair_meta_phase(repo, feature_dir, [], state, generated_ids=None)
 
 
-def _doc_update_state(repo: Path, feature_dir: Path) -> object:
-    from specify_cli.doc_analysis.doc_state import update_documentation_state
-
-    return update_documentation_state(feature_dir / "meta.json", coverage_percentage=0.75)
-
-
 def _assign_planning_only(repo: Path, feature_dir: Path) -> object:
     from specify_cli.consolidation.mission_number.bake import _assign_planning_only_mission_number_if_needed
 
@@ -202,26 +185,6 @@ CASES: list[Case] = [
         "set_generators_configured",
         _doc("set_generators_configured", [{"name": "sphinx", "language": "python", "config_path": "docs/conf.py"}]),
         lambda m: m["documentation_state"]["generators_configured"][0]["name"] == "sphinx",
-    ),
-    Case(DOC_FAMILY, "set_iteration_mode", _doc("set_iteration_mode", "gap_filling"), lambda m: m["documentation_state"]["iteration_mode"] == "gap_filling"),
-    Case(
-        DOC_FAMILY,
-        "set_divio_types_selected",
-        _doc("set_divio_types_selected", ["how-to"]),
-        lambda m: m["documentation_state"]["divio_types_selected"] == ["how-to"],
-    ),
-    Case(
-        DOC_FAMILY,
-        "write_documentation_state",
-        _doc("write_documentation_state", _doc_state_full()),
-        lambda m: m["documentation_state"]["coverage_percentage"] == 0.25,
-    ),
-    Case(
-        DOC_FAMILY,
-        "ensure_documentation_state",
-        _doc("ensure_documentation_state"),
-        lambda m: m["documentation_state"]["iteration_mode"] == "initial",
-        seed={"mission_type": "documentation"},
     ),
     Case(
         CONSOLIDATION_FAMILY,
@@ -292,13 +255,6 @@ CASES: list[Case] = [
     Case(MIGRATION_FAMILY, "write_feature_meta", _write_feature_meta, lambda m: m.get("baseline_marker") == "written"),
     Case(MIGRATION_FAMILY, "target_branch_migration", _apply_target_branch_migration, lambda m: "target_branch" in m, seed={"drop_target_branch": True}),
     Case(MIGRATION_FAMILY, "repair_meta_phase", _repair_meta_phase, lambda m: bool(m.get("mission_id")), seed={"drop_identity": True}),
-    Case(
-        DOC_FAMILY,
-        "update_documentation_state",
-        _doc_update_state,
-        lambda m: m["documentation_state"]["coverage_percentage"] == 0.75,
-        seed={"mission_type": "documentation", "documentation_state": _doc_state_full()},
-    ),
     Case(
         CONSOLIDATION_FAMILY,
         "assign_planning_only_number",
