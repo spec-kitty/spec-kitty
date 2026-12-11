@@ -18,13 +18,18 @@ from pathlib import Path
 from tests.terminus.conftest import CoordMission, _cli_env
 
 KILL_ON_REF = "SPEC_KITTY_TEST_KILL_ON_REF"
+KILL_ON_NTH = "SPEC_KITTY_TEST_KILL_ON_NTH"
+KILL_COUNTER = "SPEC_KITTY_TEST_KILL_COUNTER"
 
 _HOOK = f"""#!/bin/sh
 [ "$1" = committed ] || exit 0
 [ -n "${KILL_ON_REF}" ] || exit 0
 while read -r _old new ref; do
   if [ "$ref" = "${KILL_ON_REF}" ] && [ "$new" != "0000000000000000000000000000000000000000" ]; then
-    kill -9 0
+    echo x >> "${KILL_COUNTER}"
+    if [ "$(wc -l < "${KILL_COUNTER}")" -ge "${{{KILL_ON_NTH}:-1}}" ]; then
+      kill -9 0
+    fi
   fi
 done
 exit 0
@@ -41,10 +46,12 @@ def install_kill_hook(repo: Path) -> None:
     hook.chmod(0o755)
 
 
-def run_killed_at(mission: CoordMission, args: Sequence[str], ref: str) -> subprocess.CompletedProcess[str]:
-    """Run the real CLI; SIGKILL its process group when *ref* (``refs/heads/...``) moves."""
+def run_killed_at(mission: CoordMission, args: Sequence[str], ref: str, *, nth: int = 1) -> subprocess.CompletedProcess[str]:
+    """Run the real CLI; SIGKILL its process group at the *nth* update of *ref* (``refs/heads/...``)."""
     env = _cli_env(mission.home)
     env[KILL_ON_REF] = ref
+    env[KILL_ON_NTH] = str(nth)
+    env[KILL_COUNTER] = str(mission.home / f"kill-counter-{os.getpid()}-{id(env)}")
     process = subprocess.Popen(
         [sys.executable, "-m", "specify_cli", *args],
         cwd=str(mission.repo),
