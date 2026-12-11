@@ -352,19 +352,16 @@ kernel  ←  charter  ←  specify_cli
 ```
 
 The `charter` package implements DRG composition (`load_validated_graph`) and accepts
-an explicit `org_root` argument when present. It must not import from
+an explicit `org_roots` list. It must not import from
 `specify_cli`. The config-aware resolution — reading `.kittify/config.yaml`
 and turning it into a list of pack paths — lives in
 `charter.offering.drg.org_pack_config.resolve_org_roots`.
 
-To preserve the boundary, `charter.activation._drg_helpers._resolve_org_root()` is an **inert
-stub** that always returns `None`. Real callers resolve the path
-themselves and pass it explicitly. This pattern is documented in the source and
+To preserve the boundary, `load_validated_graph` reads no configuration. Real
+callers resolve the configured org roots themselves and pass them as `org_roots`;
+a call without `org_roots` gets no org layer. The import direction is
 enforced by `tests/architectural/test_layer_rules.py` so that no future change can
 silently introduce a circular dependency.
-
-If you encounter `_resolve_org_root` in the codebase and wonder why it is empty:
-that is the intentional design. The real logic lives in `resolve_org_roots`.
 
 ---
 

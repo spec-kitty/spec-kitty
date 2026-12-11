@@ -302,10 +302,6 @@ _FACADE_TABLE: dict[str, list[tuple[str, str]]] = {
         ("RETIRED_PACK_FIELD", "charter.offering.packs.pack_validator"),
         # #3504: the ``charter pack vendor`` command reaches the built-in pin, core-compat
         # and clean-digest helpers (lazily) through this door, not charter.offering.packs.*.
-        # #6451: BuiltInPin/BuiltInPinError are transitional aliases of PackPin/PackPinError.
-        ("BuiltInPin", "charter.offering.packs.built_in_pin"),
-        ("BuiltInPinError", "charter.offering.packs.built_in_pin"),
-        ("load_built_in_pin", "charter.offering.packs.built_in_pin"),
         ("PackPin", "charter.offering.packs.pack_pin"),
         ("PackPinError", "charter.offering.packs.pack_pin"),
         ("TreeDigest", "charter.offering.packs.pack_pin"),
@@ -313,8 +309,6 @@ _FACADE_TABLE: dict[str, list[tuple[str, str]]] = {
         ("load_pack_pin", "charter.offering.packs.pack_pin"),
         ("verify_pack_pin", "charter.offering.packs.pack_pin"),
         ("write_pack_pin", "charter.offering.packs.pack_pin"),
-        ("verify_built_in_pin", "charter.offering.packs.built_in_pin"),
-        ("write_built_in_pin", "charter.offering.packs.built_in_pin"),
         ("check_requires_core", "charter.offering.packs.core_compat"),
         ("clean_tree_digest", "charter.offering.packs.pack_clean_digest"),
         # #6451: ``charter pack vendor`` checks placed trees and validates subtrees through this door.

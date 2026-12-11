@@ -9,11 +9,9 @@ Provides:
 - Save for project styleguides
 """
 
-import re
 from pathlib import Path
 from typing import Any
 
-from ruamel.yaml import YAML
 
 from charter.offering.artifact_kinds import ArtifactKind
 from charter.offering.pack_paths import built_in_dir
@@ -60,34 +58,3 @@ class StyleguideRepository(BaseArtifactRepository[Styleguide]):
         merged = {**built_in.model_dump(exclude_defaults=True), **project_data}
         return Styleguide.model_validate(merged)
 
-    def save(self, styleguide: Styleguide) -> Path:
-        """Save styleguide to project directory.
-
-        Returns:
-            Path to the written YAML file.
-
-        Raises:
-            ValueError: If project_dir is not configured.
-        """
-        if self._project_dir is None:
-            raise ValueError(
-                "Cannot save styleguide: project_dir not configured"
-            )
-
-        self._project_dir.mkdir(parents=True, exist_ok=True)
-
-        slug = re.sub(r"[^a-z0-9-]", "", styleguide.id)
-        filename = f"{slug}.styleguide.yaml"
-        yaml = YAML()
-        yaml.default_flow_style = False
-        yaml_file = self._project_dir / filename
-
-        data = styleguide.model_dump(
-            mode="json", exclude_defaults=True, exclude_none=True
-        )
-
-        with yaml_file.open("w") as f:
-            yaml.dump(data, f)
-
-        self._items[styleguide.id] = styleguide
-        return yaml_file

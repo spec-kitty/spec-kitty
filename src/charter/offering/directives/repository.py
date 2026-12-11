@@ -9,11 +9,9 @@ Provides:
 - ID normalization (accepts both "004" and "DIRECTIVE_004")
 """
 
-import re
 from pathlib import Path
 from typing import Any
 
-from ruamel.yaml import YAML
 
 from charter.offering.artifact_kinds import ArtifactKind
 from charter.offering.drg.migration.id_normalizer import normalize_directive_id
@@ -83,36 +81,3 @@ class DirectiveRepository(BaseArtifactRepository[Directive]):
         if directive_id in self._items:
             return self._items[directive_id]
         return self._items.get(self._normalize_id(directive_id))
-
-    def save(self, directive: Directive) -> Path:
-        """Save directive to project directory.
-
-        Returns:
-            Path to the written YAML file.
-
-        Raises:
-            ValueError: If project_dir is not configured.
-        """
-        if self._project_dir is None:
-            raise ValueError("Cannot save directive: project_dir not configured")
-
-        self._project_dir.mkdir(parents=True, exist_ok=True)
-
-        # Derive filename from ID
-        match = re.search(r"\d+", directive.id)
-        numeric = match.group() if match else directive.id.lower()
-        slug = directive.title.lower().replace(" ", "-")
-        slug = re.sub(r"[^a-z0-9-]", "", slug)
-        filename = f"{numeric}-{slug}.directive.yaml"
-
-        yaml = YAML()
-        yaml.default_flow_style = False
-        yaml_file = self._project_dir / filename
-
-        data = directive.model_dump(mode="json", exclude_none=True)
-
-        with yaml_file.open("w") as f:
-            yaml.dump(data, f)
-
-        self._items[directive.id] = directive
-        return yaml_file

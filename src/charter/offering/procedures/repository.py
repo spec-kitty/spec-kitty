@@ -5,7 +5,6 @@ Procedure repository with two-source loading (built-in + project).
 from pathlib import Path
 from typing import Any
 
-from ruamel.yaml import YAML
 
 from charter.offering.artifact_kinds import ArtifactKind
 from charter.offering.pack_paths import built_in_dir
@@ -47,22 +46,3 @@ class ProcedureRepository(BaseArtifactRepository[Procedure]):
 
     def _pre_validate(self, data: dict[str, Any], yaml_file: Path) -> None:
         reject_procedure_inline_refs(data, file_path=str(yaml_file))
-
-    def save(self, procedure: Procedure) -> Path:
-        """Save procedure to project directory."""
-        if self._project_dir is None:
-            raise ValueError("Cannot save procedure: project_dir not configured")
-
-        self._project_dir.mkdir(parents=True, exist_ok=True)
-
-        filename = f"{procedure.id}.procedure.yaml"
-        yaml = YAML()
-        yaml.default_flow_style = False
-        yaml_file = self._project_dir / filename
-
-        data = procedure.model_dump(mode="json", exclude_none=True)
-        with yaml_file.open("w") as f:
-            yaml.dump(data, f)
-
-        self._items[procedure.id] = procedure
-        return yaml_file

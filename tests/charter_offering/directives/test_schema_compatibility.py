@@ -165,21 +165,21 @@ class TestDirectiveSchemaCompatibility:
         errors = validate_directive(invalid)
         assert any("procedures" in error for error in errors)
 
-    def test_repository_save_and_reload_preserves_enrichment(self, tmp_path: Path) -> None:
-        """Roundtrip through repository save/load preserves optional fields."""
+    def test_project_only_directive_loads_with_enrichment(self, tmp_path: Path) -> None:
+        """A directive that exists only in the project layer loads with its optional fields."""
         directive_data = {
             "schema_version": "1.0",
             "id": "DIRECTIVE_TEST_ROUNDTRIP",
             "title": "Roundtrip Directive",
-            "intent": "Validate repository roundtrip.",
+            "intent": "Validate project-layer loading.",
             "enforcement": "required",
             "scope": "Applies to repository tests.",
-            "procedures": ["Save directive", "Reload directive"],
+            "procedures": ["Write directive", "Load directive"],
             "references": [
                 {"type": "toolguide", "id": "git-agent-commit-signing"},
             ],
             "integrity_rules": ["No enrichment fields are lost."],
-            "validation_criteria": ["Loaded directive matches saved values."],
+            "validation_criteria": ["Loaded directive matches written values."],
             "explicit_allowances": [
                 "Allow bounded preparatory cleanup when it reduces validation noise."
             ],
@@ -190,9 +190,11 @@ class TestDirectiveSchemaCompatibility:
         empty_built_in = tmp_path / "empty-shipped"
         empty_built_in.mkdir()
 
-        repo = DirectiveRepository(built_in_dir=empty_built_in, project_dir=project_dir)
-        path = repo.save(directive)
-        assert path.exists()
+        project_dir.mkdir()
+        yaml = YAML()
+        yaml.default_flow_style = False
+        with (project_dir / "test-roundtrip.directive.yaml").open("w") as handle:
+            yaml.dump(directive.model_dump(mode="json", exclude_none=True), handle)
 
         reloaded_repo = DirectiveRepository(built_in_dir=empty_built_in, project_dir=project_dir)
         reloaded = reloaded_repo.get("DIRECTIVE_TEST_ROUNDTRIP")

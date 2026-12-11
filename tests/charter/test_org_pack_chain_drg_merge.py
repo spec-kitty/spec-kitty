@@ -198,27 +198,8 @@ class TestUrnCollisionLaterDeclaredWins:
         assert survivors[0].label == "Pack B label"
 
 
-class TestBackCompatSingleOrgRoot:
-    """The pre-existing single-value ``org_root`` kwarg must keep working
-    byte-identically for every caller that has not migrated to the chain
-    parameter (charter-build-time callers stay inert by design)."""
-
-    def test_single_org_root_kwarg_still_works(self, tmp_path: Path) -> None:
-        built_in_root = _empty_built_in(tmp_path)
-        org_root = tmp_path / "org-pack"
-        _write_graph(
-            org_root / "pack.graph.yaml",
-            nodes=[{"urn": "directive:single-root-probe", "kind": "directive", "label": "Single root"}],
-            edges=[],
-        )
-
-        with patch(
-            "charter.activation._drg_helpers.load_built_in_graph",
-            side_effect=lambda: _built_in_from(built_in_root),
-        ):
-            merged = load_validated_graph(tmp_path, org_root=org_root)
-
-        assert "directive:single-root-probe" in {n.urn for n in merged.nodes}
+class TestNoOrgRoots:
+    """Charter-build-time callers pass no org roots and stay org-inert by design."""
 
     def test_no_org_args_stays_built_in_plus_project_only(self, tmp_path: Path) -> None:
         built_in_root = _empty_built_in(tmp_path)
