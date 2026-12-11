@@ -64,13 +64,13 @@ def test_a_merge_driver_that_keeps_the_target_does_not_prove_a_destroyed_lane_ab
     assert recorded == work_sha, "the lane-tip ref must still hold the destroyed lane's work"
 
 
-def _repo(tmp_path: Path, *, driver: bool) -> tuple[Path, str]:
+def _repo(tmp_path: Path, *, driver: str | None, attribute: str = "ours") -> tuple[Path, str]:
     """``main`` and an unreferenced lane commit both edit ``p.txt`` (``merge=ours``); returns ``(repo, lane commit)``."""
     repo = tmp_path / "probe"
     _git(tmp_path, "init", "-q", "-b", "main", str(repo))
     for key, value in (("user.email", "probe@example.invalid"), ("user.name", "probe"), ("commit.gpgsign", "false")):
         _git(repo, "config", key, value)
-    (repo / ".gitattributes").write_text("p.txt merge=ours\n", encoding="utf-8")
+    (repo / ".gitattributes").write_text(f"p.txt merge={attribute}\n", encoding="utf-8")
     (repo / "p.txt").write_text("a\nb\nc\n", encoding="utf-8")
     _git(repo, "add", "-A")
     _git(repo, "commit", "-q", "-m", "base")
@@ -82,8 +82,8 @@ def _repo(tmp_path: Path, *, driver: bool) -> tuple[Path, str]:
     _git(repo, "branch", "-q", "-D", "lane")  # only the probes' argument reaches it now
     (repo / "p.txt").write_text("a\nTARGET\nc\n", encoding="utf-8")
     _git(repo, "commit", "-q", "-am", "target")
-    if driver:
-        _git(repo, "config", "merge.ours.driver", "true")
+    if driver is not None:
+        _git(repo, "config", f"merge.{driver}.driver", "true")
     return repo, lane
 
 
@@ -103,12 +103,16 @@ def _probes(repo: Path, lane: str) -> dict[str, bool]:
     }
 
 
-@pytest.mark.parametrize("driver", [True, False], ids=["clone-local-ours-driver", "attribute-only"])
-def test_no_absorption_proof_accepts_a_merge_a_driver_could_resolve(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, driver: bool) -> None:
+@pytest.mark.parametrize(
+    ("driver", "attribute"),
+    [("ours", "ours"), ("x", "x"), (None, "ours")],
+    ids=["clone-local-ours-driver", "clone-local-custom-driver", "attribute-only"],
+)
+def test_no_absorption_proof_accepts_a_merge_a_driver_could_resolve(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, driver: str | None, attribute: str) -> None:
     empty_config = tmp_path / "empty.gitconfig"
     empty_config.write_text("", encoding="utf-8")
     monkeypatch.setenv("GIT_CONFIG_GLOBAL", str(empty_config))
-    repo, lane = _repo(tmp_path, driver=driver)
+    repo, lane = _repo(tmp_path, driver=driver, attribute=attribute)
 
     assert _probes(repo, lane) == {"is_absorbed": False, "_product_absorbed": False, "change_on_landing_ref": False}
 
@@ -118,7 +122,7 @@ def test_a_lane_squashed_onto_the_target_is_still_proven_absorbed(tmp_path: Path
     empty_config = tmp_path / "empty.gitconfig"
     empty_config.write_text("", encoding="utf-8")
     monkeypatch.setenv("GIT_CONFIG_GLOBAL", str(empty_config))
-    repo, lane = _repo(tmp_path, driver=False)
+    repo, lane = _repo(tmp_path, driver=None)
     (repo / ".gitattributes").unlink()
     (repo / "p.txt").write_text("a\nLANE\nc\n", encoding="utf-8")
     _git(repo, "commit", "-q", "-am", "squash the lane onto the target")
