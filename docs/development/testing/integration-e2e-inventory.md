@@ -207,7 +207,6 @@ A dated snapshot of the 184 test files under `tests/integration` (177) and `test
 | `retrospective/test_policy_source_attribution.py` | duplicate | R (done) | Verified: its two unique checks were folded into the default-flow tests, then it was retired. |
 | `retrospective/test_silent_auto_run_blocked.py` | keep | - | Gate API with seeded events. |
 | `retrospective/test_silent_skip_blocked.py` | keep | - | Gate API with seeded events. |
-| `retrospective/test_strict_flow_block.py` | keep | - | Strict policy, patched generator. |
 | `retrospective/test_strict_flow_skip.py` | keep | - | `emit_skipped` ordering. |
 | `retrospective/test_strict_flow_skip_empty_reason_rejected.py` | unit | D (done) | One `ValueError` check. |
 | `retrospective/test_wp04_coverage_branches.py` | unit | D (done) | Private classification helpers. |
