@@ -20,10 +20,6 @@ The wheel optimization is deliberately conservative: only nonempty documentation
 
 Warmup consumes the caller's checkout. It uses the actual locked events version in PR mode, resolves the upstream release in full mode, syncs the environment and verifies the installed version. It caches dependency material and the managed interpreter rather than a virtual environment with external interpreter symlinks. Pack clones are restored before an editable build hook can fetch; placement still verifies pinned digests. Service extras and host-native assets use distinct cache identities.
 
-The collection-policy action restores results only on trusted default-branch push, schedule and manual runs. PR, merge-queue and other events never restore or publish this policy directory. The key covers all test/helper source content, configuration, dependency lock and interpreter identity. The scanner reads live inputs and checks its digest and HMAC, but the HMAC key travels with the cache: it detects local corruption, not a malicious cache writer. Actions' ref-scoped namespace is the trust boundary. A default-branch source-only edit can reuse an unchanged scan without a new producer job; PRs retain fresh local enforcement. Scratch mutation controls must still observe changed input immediately.
-
-In CI the scanner prints `policy-scan` metrics for source reading/hashing, lock/setup wait, scan/write and cache hit. Compare those with independently named installation, pack placement, selection and pytest steps; a step formerly labeled `uv sync` could contain several minutes of tests.
-
 Cache capacity is an operational concern, not permission to delete all entries. Review actual size, access and dependency-key behavior before changing quotas or retention. Actions cache scope remains part of the trust boundary: PR-produced bytes must not become executable privileged default-branch input.
 
 ## Timings describe test identities

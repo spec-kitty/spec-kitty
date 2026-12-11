@@ -44,11 +44,6 @@ from tests._support.shared_build_artifacts import (
     ensure_shared_build_artifacts,
     run_scoped_shared_root,
 )
-from tests._support.wall_clock_assertions import (
-    find_wall_clock_assertion_violations_cached,
-    find_test_python_paths,
-    format_wall_clock_assertion_violations,
-)
 from tests._support.xdist_scheduling import upgrade_unspecified_xdist_load_to_loadfile
 from tests.mutmut_env import prepare_mutants_environment_from_cwd
 from tests.test_isolation_helpers import get_installed_version
@@ -371,19 +366,6 @@ def pytest_collection_modifyitems(items: list[pytest.Item]) -> None:
             item.add_marker(skip_quarantine)
         if apply_performance_skip and item.get_closest_marker("performance"):
             item.add_marker(skip_performance)
-    _fail_on_wall_clock_assertions(items)
-
-
-def _fail_on_wall_clock_assertions(items: list[pytest.Item]) -> None:
-    del items
-    paths = find_test_python_paths(Path(__file__).parent)
-    violations = find_wall_clock_assertion_violations_cached(
-        paths,
-        REPO_ROOT / ".pytest_cache" / "wall-clock-assertion-scan",
-        config_paths=(REPO_ROOT / "pytest.ini", REPO_ROOT / "pyproject.toml"),
-    )
-    if violations:
-        raise pytest.UsageError(format_wall_clock_assertion_violations(violations))
 
 
 #: WP06 fix-before-wiring (FR-015) extension point: the full ``SPEC_KITTY_*``

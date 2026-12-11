@@ -149,11 +149,6 @@ jobs:
           python-exe: ${{ steps.warmup.outputs.venv-path }}/bin/python
           extras-only: 'true'
 
-      - name: Restore validated collection-policy scan candidates
-        uses: ./.github/actions/policy-scan-cache
-        with:
-          python-exe: ${{ steps.warmup.outputs.venv-path }}/bin/python
-
       - name: Compute shard identifiers
         id: shard-info
         shell: bash

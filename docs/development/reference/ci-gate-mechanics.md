@@ -113,7 +113,8 @@ these things about that pipeline are worth knowing before you read a red check:
   102 % of it — and four runs were killed at the budget with no failing test, so an unrelated
   PR read red. A PR run is mostly fixed cost: the whole `tests/` tree is collected
   in every worker (1 624 corpus items come from 103 of 4 429 modules, ~8 min), the
-  content-addressed wall-clock policy scan has no cache on PR runs by design (~3.5 min), and
+  content-addressed wall-clock policy scan had no cache on PR runs by design (~3.5 min; the scan
+  has since been retired, and the cap was not lowered for it), and
   execution is ~6.3 min. Both fixed costs are architectural, so the cap is not bought with
   coverage: a path shard or matrix would narrow the lane, which
   `tests/ci/test_corpus_blocking_home.py` (tree-wide corpus reach, #3008) and

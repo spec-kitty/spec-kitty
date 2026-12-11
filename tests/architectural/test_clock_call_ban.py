@@ -1,17 +1,12 @@
 """Call-ban gate (FR-012(b) / SC-001 / C-008): repo-wide banned wall-clock CALLS.
 
-Uses the NEW whole-module entry point
+Uses the whole-module entry point
 ``tests._support.wall_clock_assertions.find_wall_clock_call_violations``
-(paired with ``anchored_module_name``) -- deliberately NOT the existing
-assert-scoped ``find_wall_clock_assertion_violations``. Widening that
-assert-scoped visitor to flag every banned call anywhere in a module (not
-only inside ``assert``) would turn the legitimate freshness-bounds idiom
-(``before = datetime.now(UTC)`` / ... / ``assert before <= observed <=
-after``) into a false positive and red-flag its own 124-test support suite
-(``tests/_support/test_wall_clock_assertions.py``) -- see that module's
-"Whole-module call-ban entry point" docstring for the full rationale. This is
-the (b) leg of FR-012's dual gate; ``test_clock_import_ban.py`` is the (a)
-leg.
+(paired with ``anchored_module_name``). It flags every banned call anywhere
+in a module. The older assert-scoped scan that ran at collection time was
+retired once this ban had no exemptions left: a raw clock read inside an
+``assert`` is a banned call like any other. This is the (b) leg of FR-012's
+dual gate; ``test_clock_import_ban.py`` is the (a) leg.
 
 THE CRITICAL FIX this gate depends on (per-source-root anchored module-name
 resolution) lives in ``wall_clock_assertions.anchored_module_name`` -- see

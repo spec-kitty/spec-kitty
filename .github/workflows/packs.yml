@@ -281,7 +281,6 @@ jobs:
       - name: Install the locked environment
         run: uv sync --frozen --all-extras
       - uses: ./.github/actions/sync-packs
-      - uses: ./.github/actions/policy-scan-cache
       - name: Check the pack manifest
         run: uv run --frozen --no-sync pytest tests/architectural/test_pack_manifest_no_author_edit.py -q
 
@@ -292,8 +291,8 @@ jobs:
     # 20.3 min = 102% of the retired 20-minute cap: four runs were killed at the budget with
     # no failing test. A PR run spends ~8 min collecting the whole tests/ tree in every worker
     # (the 1 624 corpus items come from 103 of 4 429 modules), ~3.5 min on the content-addressed
-    # wall-clock policy scan (PRs never restore that cache by design: policy-scan-cache's trust
-    # boundary), and ~6.3 min executing the suite. Both fixed costs are architectural, so the cap
+    # wall-clock policy scan (retired since this measurement; the cap was not lowered for it),
+    # and ~6.3 min executing the suite. Both fixed costs are architectural, so the cap
     # follows the measured maximum under the repository's own headroom rule instead of being
     # picked: a path shard or matrix would buy time by narrowing the lane, which two live guards
     # forbid (tree-wide corpus reach #3008 -> tests/ci/test_corpus_blocking_home.py; exactly one
@@ -326,7 +325,6 @@ jobs:
       - name: Install the locked environment
         run: uv sync --frozen --all-extras
       - uses: ./.github/actions/sync-packs
-      - uses: ./.github/actions/policy-scan-cache
       - name: Run the advisory corpus suite
         # Strictly below the job cap so a killed suite still reaches the notice step below: a
         # job-cap expiry runs no further steps, which is why #7206's cancellations ended at a
@@ -417,7 +415,6 @@ jobs:
       - name: Install the locked environment
         run: uv sync --frozen --all-extras
       - uses: ./.github/actions/sync-packs
-      - uses: ./.github/actions/policy-scan-cache
       - name: Verify internal pack packaging exclusion
         run: uv run --frozen --no-sync pytest tests/cross_cutting/packaging/test_packaging_safety.py::test_wheel_contains_only_known_packages -q
 

@@ -811,8 +811,6 @@ exclude = [
     "tests/_support/coverage_safety/collection_equivalence.py",
     "tests/_support/coverage_safety/ratchet.py",
     "tests/_support/coverage_safety/test_ratchet.py",
-    "tests/_support/test_wall_clock_assertions.py",
-    "tests/_support/wall_clock_assertions.py",
     "tests/acceptance/test_issue_3231_scaffold_pending_poisons_acceptance.py",
     "tests/acceptance/test_provenance_and_deferral.py",
     "tests/adversarial/test_distribution.py",

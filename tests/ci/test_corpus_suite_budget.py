@@ -2,8 +2,9 @@
 
 ``packs.yml`` runs the ``-m "corpus and not windows_ci"`` selection as the advisory job
 ``built-in-corpus-suite``. Its measured duration is 20.3 min at p95 against 1 624 items, and almost
-all of a PR run is fixed cost: the whole ``tests/`` tree is collected in every worker, and the
-content-addressed wall-clock policy scan has no cache on PR runs by design. Neither is corpus work,
+all of a PR run is fixed cost: the whole ``tests/`` tree is collected in every worker, and, when
+this was measured, a wall-clock policy scan ran uncached on PR runs (it has since been retired).
+Neither is corpus work,
 and neither can be removed from this lane without breaking a guard the lane depends on
 (``tests/ci/test_corpus_blocking_home.py`` requires tree-wide corpus reach; ``tests/ci/
 test_contracts_routing.py`` requires exactly one pytest invocation), so the cap is derived from the
