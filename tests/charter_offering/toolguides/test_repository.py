@@ -45,31 +45,6 @@ class TestToolguideRepository:
 
         assert repo.list_all() == []
 
-    def test_save_writes_valid_yaml(self, tmp_path: Path, sample_toolguide_data: dict) -> None:
-        from charter.offering.toolguides.models import Toolguide
-
-        project_dir = tmp_path / "project"
-        repo = ToolguideRepository(built_in_dir=tmp_path / "empty", project_dir=project_dir)
-
-        toolguide = Toolguide.model_validate(sample_toolguide_data)
-        path = repo.save(toolguide)
-
-        assert path.exists()
-        assert path.suffix == ".yaml"
-
-        yaml = YAML(typ="safe")
-        data = yaml.load(path)
-        assert data["id"] == "test-toolguide"
-
-    def test_save_raises_without_project_dir(self, tmp_path: Path, sample_toolguide_data: dict) -> None:
-        from charter.offering.toolguides.models import Toolguide
-
-
-        repo = ToolguideRepository(built_in_dir=tmp_path / "empty")
-        toolguide = Toolguide.model_validate(sample_toolguide_data)
-        with pytest.raises(ValueError, match="project_dir not configured"):
-            repo.save(toolguide)
-
     def test_field_level_merge_with_project_override(self, tmp_path: Path) -> None:
         shipped = tmp_path / "built-in"
         shipped.mkdir()

@@ -192,11 +192,10 @@ class TestOrgScanDirsActivationRegression:
             activated_directives=frozenset(activated),
         )
 
-        # Explicit org_root=: load_validated_graph's own org_root fallback
-        # (_resolve_org_root) is a permanent no-op that always returns None
-        # by design -- omitting this argument would silently drop the org
-        # DRG node from the merged graph regardless of the _org_scan_dirs fix.
-        merged_graph = load_validated_graph(tmp_path, org_root=org_root)
+        # Explicit org_roots=: load_validated_graph reads no configuration, so
+        # omitting this argument would drop the org DRG node from the merged
+        # graph regardless of the _org_scan_dirs fix.
+        merged_graph = load_validated_graph(tmp_path, org_roots=[org_root])
         filtered = filter_graph_by_activation(merged_graph, pack_context)
 
         surviving_urns = {n.urn for n in filtered.nodes}
@@ -219,7 +218,7 @@ class TestOrgScanDirsActivationRegression:
         org_root = tmp_path / "org-pack"
         org_root.mkdir()
         _write_org_directive_fixture(org_root)
-        merged_graph = load_validated_graph(tmp_path, org_root=org_root)
+        merged_graph = load_validated_graph(tmp_path, org_roots=[org_root])
 
         def _surviving_urns(activated: frozenset[str]) -> set[str]:
             pack_context = _pack_context(

@@ -861,7 +861,7 @@ def test_load_validated_graph_node_count_increases_by_one_with_org_root(
     )
 
     without_org = load_validated_graph(repo_root)
-    with_org = load_validated_graph(repo_root, org_root=org_root)
+    with_org = load_validated_graph(repo_root, org_roots=[org_root])
 
     without_urns = {str(node.urn) for node in without_org.nodes}
     with_urns = {str(node.urn) for node in with_org.nodes}

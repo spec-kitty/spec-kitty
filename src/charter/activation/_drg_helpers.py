@@ -5,21 +5,9 @@ Introduced in WP03 of the
 ``src/charter/activation/resolver.py`` and ``src/charter/activation/compiler.py`` no longer
 duplicate the built-in+project merge/validate sequence.
 
-Updated in WP03 of ``layered-doctrine-org-layer-01KRNPEE`` to add
-``_resolve_org_root()`` and perform three-layer (built-in → org → project)
-DRG merging in ``load_validated_graph()``.
-
-Architectural note
-------------------
-``charter`` sits below ``specify_cli`` in the dependency hierarchy::
-
-    kernel (root) <- doctrine <- charter <- specify_cli
-
-``_resolve_org_root()`` therefore cannot import ``specify_cli`` directly.  The
-charter-layer implementation always returns ``None`` (no-config fallback).
-Callers in ``specify_cli`` that need config-aware org-root resolution should
-resolve the path themselves and pass it explicitly as the *org_root* argument
-to :func:`load_validated_graph`.
+``load_validated_graph()`` performs the three-layer (built-in → org → project)
+merge. It reads no configuration: a caller that wants the org layer resolves the
+configured org roots itself and passes them as *org_roots*.
 """
 
 from __future__ import annotations
@@ -46,25 +34,8 @@ class DRGProjectValidationError(DRGValidationError):
     """A merged-graph validation error introduced by the project overlay."""
 
 
-def _resolve_org_root(_repo_root: Path) -> Path | None:
-    """Return the configured org doctrine snapshot path, or ``None`` if absent.
-
-    The charter-layer implementation is intentionally inert — it always returns
-    ``None``.  The ``repo_root`` parameter is accepted for API compatibility;
-    callers in ``specify_cli`` are expected to resolve the org root themselves
-    (e.g. via ``charter.offering.drg.org_pack_config``) and supply it explicitly to
-    :func:`load_validated_graph`.
-
-    This design keeps the ``charter`` package free of ``specify_cli`` imports,
-    satisfying the architectural boundary enforced by
-    ``tests/architectural/test_layer_rules.py``.
-    """
-    return None
-
-
 def load_validated_graph(
     repo_root: Path,
-    org_root: Path | None = None,
     *,
     org_roots: list[Path] | None = None,
     org_fragments: list[OrgDRGFragment] | None = None,
@@ -94,24 +65,11 @@ def load_validated_graph(
     Args:
         repo_root: Project root; used to locate the project overlay at
             ``<repo_root>/.kittify/charter-packs``.
-        org_root: Back-compat single-root override. When *org_roots* is not
-            supplied, this is normalised to a one-element list (or the
-            no-config fallback via :func:`_resolve_org_root`, which the
-            charter-layer implementation always resolves to ``None``).
-            Charter-build-time callers (``compiler.py``, ``consistency_check.py``,
-            ``reference_resolver.py``, ``glossary/drg_builder.py``,
-            ``invocation_context.py``) pass neither *org_root* nor
-            *org_roots* — they stay intentionally org-inert (charter build/
-            validation is not runtime org overlay), so they compile and run
-            unchanged against this signature.
         org_roots: The full, declaration-ordered chain of configured org
-            doctrine roots (#3525). Preferred over *org_root* for every
-            caller that resolves the project's configured org packs — pass
+            doctrine roots (#3525): pass
             :func:`charter.offering.drg.org_pack_config.resolve_existing_org_roots`'s
-            result. When *org_roots* is supplied (even as an empty list), it
-            takes precedence over *org_root* — passing ``org_roots=[]``
-            explicitly means "no org layer", distinct from omitting the
-            argument (which falls back to *org_root*).
+            result. Omitted or empty means "no org layer": charter build and
+            validation callers stay org-inert on purpose.
         org_fragments: The org ``drg/fragment.yaml`` layer, resolved by the
             runtime caller. When supplied, fragment edges are folded through
             :func:`charter.offering.drg.merge.merge_three_layers`; when omitted,
@@ -138,12 +96,7 @@ def load_validated_graph(
             it. With *project_degrade*, errors introduced only by the project
             overlay raise the subclass :class:`DRGProjectValidationError`.
     """
-    if org_roots is not None:
-        roots = org_roots
-    else:
-        if org_root is None:
-            org_root = _resolve_org_root(repo_root)
-        roots = [org_root] if org_root else []
+    roots = org_roots or []
 
     root_merged = load_built_in_graph()
     for root in roots:

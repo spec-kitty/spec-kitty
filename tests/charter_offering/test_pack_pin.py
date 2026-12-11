@@ -10,7 +10,6 @@ from pathlib import Path
 
 import pytest
 
-from charter.offering.packs.built_in_pin import BuiltInPin, BuiltInPinError, load_built_in_pin
 from charter.offering.packs.pack_clean_digest import clean_tree_digest
 from charter.offering.packs.pack_pin import (
     PackPin,
@@ -66,11 +65,6 @@ def test_absent_subtree_is_refused_naming_the_field(tmp_path: Path) -> None:
         load_pack_pin(path)
 
 
-def test_legacy_alias_loader_tolerates_absent_subtree(tmp_path: Path) -> None:
-    path = _write(tmp_path, _BASE + "tree_digest: {algorithm: a, value: b}\n")
-    assert load_built_in_pin(path).subtree is None
-
-
 @pytest.mark.parametrize("subtree", ["../x", "a/../b", "/abs/path", "a\\b", "", "C:/x"])
 def test_bad_subtree_rejected(subtree: str) -> None:
     with pytest.raises(PackPinError):
@@ -104,11 +98,6 @@ def test_round_trip_keeps_field_order_and_header(tmp_path: Path) -> None:
     keys = [line.split(":")[0] for line in text.splitlines() if line and not line.startswith(("#", " "))]
     assert keys == ["repository", "commit", "subtree", "tree_digest", "requires_core"]
     assert load_pack_pin(target) == pin
-
-
-def test_alias_is_the_same_class() -> None:
-    assert BuiltInPin is PackPin
-    assert BuiltInPinError is PackPinError
 
 
 def test_verify_uses_pin_level(tmp_path: Path) -> None:

@@ -42,36 +42,6 @@ class TestTacticRepository:
 
         assert repo.list_all() == []
 
-    def test_save_writes_valid_yaml(
-        self, tmp_path: Path, sample_tactic_data: dict
-    ) -> None:
-        from charter.offering.tactics.models import Tactic
-
-        project_dir = tmp_path / "project"
-        repo = TacticRepository(
-            built_in_dir=tmp_path / "empty", project_dir=project_dir
-        )
-
-        tactic = Tactic.model_validate(sample_tactic_data)
-        path = repo.save(tactic)
-
-        assert path.exists()
-        assert path.suffix == ".yaml"
-
-        yaml = YAML(typ="safe")
-        data = yaml.load(path)
-        assert data["id"] == "test-tactic"
-
-    def test_save_raises_without_project_dir(
-        self, tmp_path: Path, sample_tactic_data: dict
-    ) -> None:
-        from charter.offering.tactics.models import Tactic
-
-        repo = TacticRepository(built_in_dir=tmp_path / "empty")
-        tactic = Tactic.model_validate(sample_tactic_data)
-        with pytest.raises(ValueError, match="project_dir not configured"):
-            repo.save(tactic)
-
     def test_field_level_merge_with_project_override(
         self, tmp_path: Path
     ) -> None:
@@ -135,25 +105,24 @@ class TestTacticRepository:
         assert tactic.steps[0].title == "Step A"
         assert len(tactic.steps[0].examples) == 2
 
-    def test_save_and_reload_preserves_fields(
+    def test_project_only_tactic_loads_with_all_fields(
         self, tmp_path: Path, enriched_tactic_data: dict
     ) -> None:
-        """Acceptance: saving and reloading preserves all fields."""
+        """A tactic that exists only in the project layer loads with every field."""
         from charter.offering.tactics.models import Tactic
 
-
         project_dir = tmp_path / "project"
+        project_dir.mkdir()
+        tactic = Tactic.model_validate(enriched_tactic_data)
+        yaml = YAML()
+        yaml.default_flow_style = False
+        with (project_dir / "enriched-tactic.tactic.yaml").open("w") as f:
+            yaml.dump(tactic.model_dump(mode="json", exclude_none=True), f)
+
         repo = TacticRepository(
             built_in_dir=tmp_path / "empty", project_dir=project_dir
         )
-
-        tactic = Tactic.model_validate(enriched_tactic_data)
-        repo.save(tactic)
-
-        repo2 = TacticRepository(
-            built_in_dir=tmp_path / "empty", project_dir=project_dir
-        )
-        loaded = repo2.get("enriched-tactic")
+        loaded = repo.get("enriched-tactic")
         assert loaded is not None
         assert loaded.name == tactic.name
         assert loaded.purpose == tactic.purpose

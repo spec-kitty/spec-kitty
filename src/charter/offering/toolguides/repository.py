@@ -2,11 +2,9 @@
 Toolguide repository with two-source loading (built-in + project).
 """
 
-import re
 from pathlib import Path
 from typing import Any
 
-from ruamel.yaml import YAML
 
 from charter.offering.artifact_kinds import ArtifactKind
 from charter.offering.pack_paths import built_in_dir
@@ -48,19 +46,3 @@ class ToolguideRepository(BaseArtifactRepository[Toolguide]):
 
     def _pre_validate(self, data: dict[str, Any], yaml_file: Path) -> None:
         reject_toolguide_inline_refs(data, file_path=str(yaml_file))
-
-    def save(self, toolguide: Toolguide) -> Path:
-        if self._project_dir is None:
-            raise ValueError("Cannot save toolguide: project_dir not configured")
-
-        self._project_dir.mkdir(parents=True, exist_ok=True)
-        slug = re.sub(r"[^a-z0-9-]", "", toolguide.id)
-        filename = f"{slug}.toolguide.yaml"
-        yaml = YAML()
-        yaml.default_flow_style = False
-        yaml_file = self._project_dir / filename
-        data = toolguide.model_dump(mode="json", exclude_none=True)
-        with yaml_file.open("w") as f:
-            yaml.dump(data, f)
-        self._items[toolguide.id] = toolguide
-        return yaml_file

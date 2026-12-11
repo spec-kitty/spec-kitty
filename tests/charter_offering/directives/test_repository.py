@@ -79,31 +79,6 @@ class TestDirectiveRepository:
 
         assert repo.list_all() == []
 
-    def test_save_writes_valid_yaml(self, tmp_path: Path, sample_directive_data: dict) -> None:
-        from charter.offering.directives.models import Directive
-
-        project_dir = tmp_path / "project"
-        repo = DirectiveRepository(built_in_dir=tmp_path / "empty", project_dir=project_dir)
-
-        directive = Directive.model_validate(sample_directive_data)
-        path = repo.save(directive)
-
-        assert path.exists()
-        assert path.suffix == ".yaml"
-
-        # Verify the saved file is loadable
-        yaml = YAML(typ="safe")
-        data = yaml.load(path)
-        assert data["id"] == "DIRECTIVE_999"
-
-    def test_save_raises_without_project_dir(self, tmp_path: Path, sample_directive_data: dict) -> None:
-        from charter.offering.directives.models import Directive
-
-        repo = DirectiveRepository(built_in_dir=tmp_path / "empty")
-        directive = Directive.model_validate(sample_directive_data)
-        with pytest.raises(ValueError, match="project_dir not configured"):
-            repo.save(directive)
-
     def test_field_level_merge_with_project_override(self, tmp_path: Path) -> None:
         """Project directive overrides shipped fields at field level."""
         shipped = tmp_path / "built-in"

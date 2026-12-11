@@ -25,13 +25,6 @@ from charter.activation.org_charter import (
     assemble_pack_with_org_charter,
     validate_pack_with_org_charter,
 )
-from charter.offering.packs.built_in_pin import (
-    BuiltInPin,
-    BuiltInPinError,
-    load_built_in_pin,
-    verify_built_in_pin,
-    write_built_in_pin,
-)
 from charter.offering.packs.pack_fetch import (
     PACK_COMMIT_UNRESOLVABLE,
     PACK_DIGEST_MISMATCH,
@@ -113,8 +106,6 @@ __all__ = [
     "RETIRED_PACK_FIELD",
     "ActivationPreset",
     "AssemblyResult",
-    "BuiltInPin",
-    "BuiltInPinError",
     "OfferingPack",
     "PackPin",
     "PackPinError",
@@ -135,7 +126,6 @@ __all__ = [
     "discover_presets",
     "generate_builtin_manifest",
     "list_offering_packs",
-    "load_built_in_pin",
     "full_tree_digest",
     "load_pack_pin",
     "load_pack_descriptor",
@@ -153,10 +143,8 @@ __all__ = [
     "strip_source_credentials",
     "validate_pack",
     "validate_subtree",
-    "verify_built_in_pin",
     "verify_pack_pin",
     "validate_pack_with_org_charter",
-    "write_built_in_pin",
     "write_pack_pin",
     "write_pack_manifest",
 ]

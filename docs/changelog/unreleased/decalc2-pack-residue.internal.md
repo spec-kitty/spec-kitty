@@ -1,0 +1,1 @@
+- Pack residue removed (Operation Decalcification, Phase II): the transitional `built_in_pin` alias module (use `charter.offering.packs.pack_pin`), the back-compat `org_root` argument of `load_validated_graph` and its always-`None` fallback, and the caller-less `save()` methods of six per-kind artifact repositories, with their tests. No command or behavior changes.

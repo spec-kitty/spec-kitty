@@ -45,31 +45,6 @@ class TestParadigmRepository:
 
         assert repo.list_all() == []
 
-    def test_save_writes_valid_yaml(self, tmp_path: Path, sample_paradigm_data: dict) -> None:
-        from charter.offering.paradigms.models import Paradigm
-
-        project_dir = tmp_path / "project"
-        repo = ParadigmRepository(built_in_dir=tmp_path / "empty", project_dir=project_dir)
-
-        paradigm = Paradigm.model_validate(sample_paradigm_data)
-        path = repo.save(paradigm)
-
-        assert path.exists()
-        assert path.suffix == ".yaml"
-
-        yaml = YAML(typ="safe")
-        data = yaml.load(path)
-        assert data["id"] == "test-first"
-
-    def test_save_raises_without_project_dir(self, tmp_path: Path, sample_paradigm_data: dict) -> None:
-        from charter.offering.paradigms.models import Paradigm
-
-
-        repo = ParadigmRepository(built_in_dir=tmp_path / "empty")
-        paradigm = Paradigm.model_validate(sample_paradigm_data)
-        with pytest.raises(ValueError, match="project_dir not configured"):
-            repo.save(paradigm)
-
     def test_field_level_merge_with_project_override(self, tmp_path: Path) -> None:
         shipped = tmp_path / "built-in"
         shipped.mkdir()

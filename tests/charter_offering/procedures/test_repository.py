@@ -57,34 +57,6 @@ class TestProcedureRepository:
         assert p is not None
         assert p.name == "Overridden Name"
 
-    def test_save_raises_without_project_dir(
-        self, tmp_procedure_dir: Path, sample_procedure_data: dict
-    ) -> None:
-        from charter.offering.procedures.models import Procedure
-
-        repo = ProcedureRepository(built_in_dir=tmp_procedure_dir)
-        procedure = Procedure.model_validate(sample_procedure_data)
-        with pytest.raises(ValueError, match="project_dir not configured"):
-            repo.save(procedure)
-
-    def test_save_writes_to_project_dir(
-        self, tmp_path: Path, sample_procedure_data: dict
-    ) -> None:
-        from charter.offering.procedures.models import Procedure
-
-
-        shipped = tmp_path / "built-in"
-        shipped.mkdir()
-        project = tmp_path / "project"
-
-        repo = ProcedureRepository(built_in_dir=shipped, project_dir=project)
-        procedure = Procedure.model_validate(sample_procedure_data)
-        path = repo.save(procedure)
-
-        assert path.exists()
-        assert "curation-interview.procedure.yaml" in path.name
-        assert repo.get("curation-interview") is not None
-
     def test_invalid_yaml_skipped_with_warning(self, tmp_path: Path) -> None:
         shipped = tmp_path / "built-in"
         shipped.mkdir()

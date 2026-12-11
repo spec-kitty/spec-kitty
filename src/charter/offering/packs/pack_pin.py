@@ -134,17 +134,14 @@ def _read_mapping(path: Path) -> dict[str, Any]:
     return raw
 
 
-def load_pack_pin(path: Path, *, require_subtree: bool = True) -> PackPin:
-    """Load and schema-validate the lockfile at *path* (fail closed).
-
-    ``require_subtree=False`` is for the transitional ``built_in_pin`` alias only.
-    """
+def load_pack_pin(path: Path) -> PackPin:
+    """Load and schema-validate the lockfile at *path* (fail closed)."""
     raw = _read_mapping(path)
     digest = raw.get("tree_digest")
     if not isinstance(digest, dict):
         raise PackPinError(f"{path}: 'tree_digest' must be a mapping")
     subtree = _optional_str(raw, "subtree")
-    if subtree is None and require_subtree:
+    if subtree is None:
         raise PackPinError(f"{path}: missing field 'subtree' (the pack's path inside the open-packs repository)")
     return PackPin(
         repository=_require_str(raw, "repository", str(path)),
