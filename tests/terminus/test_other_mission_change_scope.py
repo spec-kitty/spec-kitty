@@ -181,6 +181,7 @@ def test_declared_cross_mission_edit_lands(tmp_path: Path) -> None:
     assert git(route.repo, "show", f"{route.mission.target_branch}:{OTHER_SPEC}") + "\n" == REWRITTEN_SPEC
 
 
+@pytest.mark.usefixtures("orchestrator_experimental_opt_in")
 def test_orchestrator_consolidate_mission_refuses_before_its_first_merge(tmp_path: Path) -> None:
     """``orchestrator-api consolidate-mission`` lands with no gate behind it, so it refuses before any merge."""
     route = build(tmp_path, declare=False, mid8="01R7CCCC")
