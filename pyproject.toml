@@ -1513,7 +1513,6 @@ exclude = [
     "tests/missions/test_coord_feature_dir_helpers.py",
     "tests/missions/test_doc_state.py",
     "tests/missions/test_doc_state_formatting.py",
-    "tests/missions/test_documentation_templates.py",
     "tests/missions/test_gate_read_flattened_regression.py",
     "tests/missions/test_gate_read_two_surface_behavioral.py",
     "tests/missions/test_mission_schema_unit.py",
