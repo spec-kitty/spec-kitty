@@ -27,11 +27,6 @@ if TYPE_CHECKING:
 
 #: Superseded migration id -> the id of the migration that replaced it.
 SUPERSEDED_MIGRATIONS: dict[str, str] = {
-    # Both wrote rows that 4.0.0rc8_narrow_agent_gitignore removes; re-selected
-    # after a ``skipped`` record, they wrote ``.agents/skills/`` and the
-    # ``.cursor/`` rows back on the next upgrade.
-    "3.2.5_agents_skills_gitignore_backfill": "4.0.0rc8_narrow_agent_gitignore",
-    "3.2.6rc3_narrow_cursor_gitignore": "4.0.0rc8_narrow_agent_gitignore",
     # It seeded an absent activated_<kind> key with the whole in-force set, which
     # synthesis then read as an operator's activation (#6629); the successor
     # never writes an absent key and promotes through the activation ledger.
