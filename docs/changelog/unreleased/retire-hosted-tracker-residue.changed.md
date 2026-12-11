@@ -1,0 +1,2 @@
+- **`spec-kitty tracker sync publish` is removed.** The command could only fail: the two tracker providers that remain (`beads`, `fp`) have no snapshot publish, so every run ended with "not supported for local providers". Use `spec-kitty tracker sync push`.
+- **New tracker configs no longer write four hosted-era keys.** `binding_ref`, `project_slug`, `display_label` and `provider_context` were the binding to the hosted tracker removed in #6164, and nothing read them. A `tracker:` block that already holds them keeps them unchanged when it is loaded and saved.
