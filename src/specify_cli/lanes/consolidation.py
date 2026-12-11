@@ -1682,8 +1682,7 @@ def _merge_branch_into(
                     return False
                 raise RuntimeError(
                     f"Squash merge of {source_branch} into {target_branch} "
-                    "produced no changes; target may already contain this tree. "
-                    "Retry with merge resume if recovering an interrupted merge."
+                    "produced no changes; target may already contain this tree, and this run did not prove it landed it."
                 )
             if staged.returncode not in (0, 1):
                 raise RuntimeError(f"Could not inspect squash merge result for {source_branch} into {target_branch}: {staged.stderr.strip()}")
@@ -1794,8 +1793,7 @@ def _merge_branch_into(
                 if raise_on_unexpected_noop and not allow_noop_squash:
                     raise RuntimeError(
                         f"Merge of {source_branch} into {target_branch} produced no changes; "
-                        "target may already contain this tree. Retry with merge resume if "
-                        "recovering an interrupted merge."
+                        "target may already contain this tree, and this run did not prove it landed it."
                     )
                 return False
 

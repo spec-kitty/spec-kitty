@@ -129,6 +129,7 @@ __all__ = [
     "extend_intent_chain",
     "intent_branch_name",
     "intent_chain_proves",
+    "moved_by_this_run",
     "missing_snapshot_branches",
     "movable_branch_tips",
     "note_advance_intent",
@@ -577,6 +578,18 @@ def _record_restore_target(state: ConsolidationState, branch: str) -> str:
 def record_restore_target(state: ConsolidationState, branch: str) -> str:
     """Public view of the record's restore target of ``branch`` (an earlier attempt's target, else the snapshot)."""
     return _record_restore_target(state, branch)
+
+
+def moved_by_this_run(state: ConsolidationState, branch: str, live: str | None) -> bool:
+    """True when ``live`` is a tip this run wrote on ``branch``: its recorded post tip, or one its intent chain proves (#5334).
+
+    The same evidence the rollback trusts (:func:`_effective_post`), and only a move: ``live`` at the
+    restore target (the snapshot, or an earlier attempt's target) is not one. A branch the record
+    does not snapshot is never this run's.
+    """
+    if live is None or (branch not in state.pre_mutation_refs and branch not in state.restore_targets):
+        return False
+    return live != _record_restore_target(state, branch) and _effective_post(state, branch, live) == live
 
 
 def rollback_would_restore(state: ConsolidationState, branch: str, live: str) -> bool:
