@@ -68,7 +68,6 @@ _DOCTORS = [
     ("identity", "doctor", 1, ()),
     ("topology", "doctor", 1, ()),
     ("mission-type", "doctor", 1, ()),
-    ("shim-registry", "doctor", 2, ()),
     ("contracts", "doctor", 2, ()),
     ("invocation-pairing", "doctor", 1, ()),
     ("ops", "doctor", 1, ()),

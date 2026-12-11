@@ -7,12 +7,12 @@
 # (src/specify_cli/contracts/registry.py::validate_registry) enforces that every
 # entry in the live registry conforms to this contract.
 #
-# It generalises the shim-registry schema
-# (kitty-specs/migration-shim-ownership-rules-01KPDYDW/contracts/shim-registry-schema.yaml):
-# a ShimEntry is the `kind: fallback_name` projection of a ContractRecord — its
-# `legacy_path` is a dotted-`symbol` anchor, `canonical_import` is `replaced_by`,
-# and its release window is `retirement`. A ContractRecord additionally models
-# the `retired_literal` kind AND the declared consumer set (the missing piece).
+# It generalised the former compatibility-shim registry schema (retired;
+# historical copy:
+# kitty-specs/migration-shim-ownership-rules-01KPDYDW/contracts/shim-registry-schema.yaml):
+# a shim entry was the `kind: fallback_name` projection of a ContractRecord. A
+# ContractRecord additionally models the `retired_literal` kind AND the declared
+# consumer set.
 #
 # DIR-041 / NFR-003 — CONTENT ANCHORING ONLY. A record is anchored on a dotted
 # symbol OR a fixed literal, NEVER on a positional `file:line`. The validator
@@ -63,8 +63,7 @@ definitions:
         type: string
         enum: [fallback_name, retired_literal]
         description: |
-          fallback_name — a fallback/compat name (a dotted symbol re-export);
-          the existing ShimEntry specialisation.
+          fallback_name — a fallback/compat name (a dotted symbol re-export).
           retired_literal — a retired literal a caller depended on (a term, a
           path, a status value).
           (`signature` is a deferred follow-up kind — not modeled in v1.)
@@ -161,7 +160,7 @@ definitions:
     required: [scan_roots, exemptions]
     additionalProperties: false
     description: |
-      THE DECLARED CONSUMER SET — the piece ShimEntry never had. Seeded from a
+      THE DECLARED CONSUMER SET. Seeded from a
       discovered scope (transcribed from the authoritative sweep test's own
       scan-root / exclusion constants) then frozen + reviewed, never hand-typed
       blind (spec C-003).

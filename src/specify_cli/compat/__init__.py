@@ -1,15 +1,6 @@
-"""Compatibility-shim infrastructure for spec-kitty.
+"""Upgrade-nag and project-migration compatibility planner for spec-kitty.
 
-This package owns:
-- Loading and validating docs/migrations/shim-registry.yaml
-- Classifying each registered shim (pending/overdue/grandfathered/removed)
-- The engine behind `spec-kitty doctor shim-registry`
-- The upgrade-nag and project-migration compatibility planner (WP01–WP06)
-
-Public API (pre-existing, shim-registry domain):
-    check_shim_registry, ShimRegistryReport, ShimStatus, ShimStatusEntry, RegistrySchemaError
-
-Public API (WP01–WP06, upgrade-nag / planner domain):
+Public API:
     Plan, Decision, Safety, Fr023Case,
     plan, classify, register_safety,
     LatestVersionProvider, LatestVersionResult, PyPIProvider, NoNetworkProvider, FakeLatestVersionProvider,
@@ -21,18 +12,9 @@ Public API (WP01–WP06, upgrade-nag / planner domain):
 
 NOTE: src/specify_cli/shims/ is a DIFFERENT domain (agent-skill shims).
 Do not confuse the two packages.
-
-# Baseline audit (2026-04-19): zero modules under src/specify_cli/ carry
-# __deprecated__ = True at mission start. Registry begins empty.
 """
 
 from __future__ import annotations
-
-# ---------------------------------------------------------------------------
-# Pre-existing shim-registry exports (DO NOT REMOVE)
-# ---------------------------------------------------------------------------
-from specify_cli.compat.registry import RegistrySchemaError
-from specify_cli.compat.doctor import ShimRegistryReport, ShimStatus, ShimStatusEntry, check_shim_registry
 
 # ---------------------------------------------------------------------------
 # WP01 — Safety classification
@@ -95,12 +77,6 @@ from specify_cli.compat.safety_modes import register_mode_predicates as _registe
 _register_mode_predicates()
 
 __all__ = [
-    # Pre-existing shim-registry domain
-    "check_shim_registry",
-    "ShimRegistryReport",
-    "ShimStatus",
-    "ShimStatusEntry",
-    "RegistrySchemaError",
     # WP01 — Safety
     "Safety",
     "classify",

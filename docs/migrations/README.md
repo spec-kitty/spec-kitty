@@ -57,10 +57,8 @@ Use these pages when an existing project, script, or operator habit predates the
 ## Migration and shim rules
 
 - [Migration and shim rules](migration-and-shim-rules.md) — the migration/shim
-  ruleset, relocated from `architecture/2.x/`.
-- `shim-registry.yaml` — the back-compat shim registry. This is a
-  runtime-read target (`compat/doctor.py`, `compat/registry.py`, the
-  `doctor` remediation string); those readers resolve it here.
+  ruleset, relocated from `architecture/2.x/`. Compatibility shims are not
+  allowed; the shim registry and `doctor shim-registry` are retired.
 
 ## Historical and internal runbooks
 

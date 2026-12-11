@@ -15,7 +15,6 @@ Flag discovery (2026-04-27)
     - ``--json``                   read-only output — SAFE
     - ``--mission``                scoping — SAFE
     - ``--fail-on``                read-only exit-code control — SAFE
-  - ``shim-registry``              read-only — SAFE
     - ``--json``                   read-only output — SAFE
   - ``sparse-checkout``            read-only in detection-only mode — SAFE
     - ``--fix``                    UNSAFE: applies git remediation to disk
@@ -155,7 +154,6 @@ def register_mode_predicates() -> None:
     register_safety(("doctor", "state-roots"), predicate=None)  # read-only
     register_safety(("doctor", "identity"), predicate=None)  # read-only
     register_safety(("doctor", "mission-state"), predicate=_mission_state_predicate)  # mode-aware
-    register_safety(("doctor", "shim-registry"), predicate=None)  # read-only
     register_safety(("doctor", "sparse-checkout"), predicate=_sparse_checkout_predicate)  # mode-aware
     # Orchestrator API — JSON parser/read-only paths safe; state transitions unsafe.
     register_safety(("orchestrator-api",), predicate=_orchestrator_api_predicate)

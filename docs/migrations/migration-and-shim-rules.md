@@ -1,9 +1,9 @@
 ---
 title: Migration and Shim Ownership Rules
-description: The migration and shim ownership rulebook governing bundle/runtime migrations and back-compat shims during package extraction, which every extraction mission must cite.
+description: The migration ownership rulebook for package extraction; it governs bundle and runtime migrations and states that back-compat shims are not allowed.
 doc_status: active
 kind: How-To
-updated: '2026-11-01T00:00:00Z'
+updated: '2026-12-11T00:00:00Z'
 ---
 # Migration and Shim Ownership Rules
 
@@ -15,9 +15,9 @@ updated: '2026-11-01T00:00:00Z'
 
 ## 1. Scope and Purpose
 
-This rulebook governs how spec-kitty handles two related but distinct concerns during package extraction: **bundle and runtime migrations** (code that transforms project state when a new spec-kitty version is installed) and **compatibility shims** (thin Python re-export modules that preserve an old import path while the canonical location moves). It exists because mission #615 identified that ad-hoc handling of these concerns had produced undocumented shims, unclear removal timelines, and no CI gate to catch newly introduced shims that bypassed the registry.
+This rulebook governs how spec-kitty handles two related but distinct concerns during package extraction: **bundle and runtime migrations** (code that transforms project state when a new spec-kitty version is installed) and **compatibility shims** (thin Python re-export modules that preserve an old import path while the canonical location moves), which are no longer allowed (Section 4). It exists because mission #615 identified that ad-hoc handling of these concerns had produced undocumented shims, unclear removal timelines, and no CI gate to catch newly introduced shims that bypassed the registry.
 
-Every extraction mission — #612, #613, #614, and any future slice extraction — must cite this document in its implementation plan and follow the rule families described here. The CI enforcement surfaces are `spec-kitty doctor shim-registry` (exit codes 0/1/2) and the architectural pytest suite (`tests/architectural/`).
+Every extraction mission — #612, #613, #614, and any future slice extraction — must cite this document in its implementation plan and follow the rule families described here. Compatibility shims are **not allowed** (operator decision 2026-12-11, Section 4). The CI enforcement surface is the architectural pytest suite (`tests/architectural/`).
 
 Doctrine versioning for these artifacts (schema-version extension to doctrine artifacts themselves) is tracked separately under #461 Phase 7 and is **not** implemented by this mission.
 
@@ -30,7 +30,7 @@ Spec-kitty's `.kittify/` artifacts and mission bundles carry a `schema-version` 
 - **`.kittify/` artifacts**: Schema version is defined per-artifact type in `src/specify_cli/missions/*/mission.yaml`. A migration module must check the schema version of the artifact it is upgrading and refuse to apply if the version is outside its supported range, raising a clear error that names the installed spec-kitty version and the artifact's schema version.
 - **Mission bundles**: `kitty-specs/<mission>/meta.json` carries a `schema_version` field. Tools that consume mission bundles should reject bundles with an unknown major schema version and warn on unknown minor versions.
 
-The runtime reads the project version from `pyproject.toml` via `tomllib` (`[project].version`). This value is used exclusively for semver comparison against `removal_target_release` entries in the shim registry. Pre-release suffixes (e.g., `3.3.0a1`) are handled by `packaging.version.Version`, which correctly treats `3.3.0a1 < 3.3.0`.
+Version comparisons use `packaging.version.Version`, which correctly treats a pre-release such as `3.3.0a1` as earlier than `3.3.0`.
 
 **Cross-reference**: #461 Phase 7 plans to extend schema-version gating to doctrine artifacts (directives, paradigms, procedures). That work is not in scope here; this rule family covers only `.kittify/` artifacts and mission bundles.
 
@@ -65,122 +65,35 @@ reachability dependency in the migration PR's blast-radius note.
 
 ---
 
-## 4. Rule Family (c) — Compatibility Shim Lifecycle
+## 4. Rule Family (c) — Compatibility Shims Are Not Allowed
 
-A compatibility shim is a Python module at the **old** import path that re-exports all public symbols from the **new canonical** package. Its sole purpose is to give downstream callers a deprecation window before the old path is removed.
+A compatibility shim is a Python module at an **old** import path that re-exports the public symbols of the **new canonical** package, so that callers of the old path keep working for a while.
 
-### When to introduce a shim
+**No new compatibility shim may be added** (operator decision, 2026-12-11). When a package moves:
 
-A shim is required when all three conditions hold:
-1. A package is being relocated (old path `specify_cli.X` → new path `X`).
-2. The old path was part of a documented or discoverable public API.
-3. At least one external caller (outside the `specify_cli` package itself) imports from the old path.
+1. Migrate every caller in this repository in the same change.
+2. Delete the old path in the same change. Do not leave a re-export module behind.
+3. If code outside this repository imported the old path, say so in the changelog entry and name the new import path. That entry is the notice; there is no deprecation window served by a shim.
 
-If condition 3 is not met — that is, if all callers are internal and can be migrated atomically — no shim is needed. The removal of the old path is then a pure refactor with no deprecation window required. The shim registry records this as the "no-shim baseline case" (see Section 7).
+This replaces the earlier lifecycle (a shim with `__deprecated__ = True`, a removal release and a registry entry). Every shim that lifecycle registered was deleted by 2026-09-30 and the registry stayed empty afterwards.
 
-### Mandatory shim module shape
+A few older re-export modules that never carried the marker still exist (for example `src/specify_cli/missions/__init__.py` and `src/specify_cli/cli/commands/mission.py`). They are not new shims under this rule; the charter tracks their removal separately (its "pure-shim files target 0 by 4.0" standing order).
 
-Every shim must include these six attributes, with no omissions:
-
-```python
-"""Compatibility shim — re-exports from <canonical_package>.
-
-Deprecated: import from <canonical_package> instead. Scheduled for removal in <X.Y.Z>.
-"""
-from __future__ import annotations
-
-import warnings
-
-from <canonical_package> import *  # noqa: F401, F403
-from <canonical_package> import __all__  # if canonical defines __all__
-
-__deprecated__ = True
-__canonical_import__ = "<canonical_package>"
-__removal_release__ = "<X.Y.Z>"
-__deprecation_message__ = (
-    "specify_cli.<legacy_name> is deprecated; import from <canonical_package>. "
-    "Scheduled for removal in <X.Y.Z>."
-)
-
-warnings.warn(__deprecation_message__, DeprecationWarning, stacklevel=2)
-```
-
-The `warnings.warn(..., stacklevel=2)` call executes at import time so that any import of the shim module immediately surfaces the deprecation to the calling code's stack frame (not the shim's own frame).
-
-Lazy PEP 562 shims used to avoid eager CLI-startup imports are exempt from the eager re-export and eager `__all__` lines above. They must still expose `__deprecated__`, `__canonical_import__`, `__removal_release__`, and `__deprecation_message__`, and warn on the first import or attribute access.
-
-### Deprecation window
-
-A shim must remain in place for **at least one full minor release** after the canonical path is available. The `removal_target_release` in the registry must be at least one minor version ahead of the release in which the shim was introduced (e.g., introduced in `3.2.0` → removal no earlier than `3.3.0`).
-
-Extension beyond one release is permitted when external consumers have been notified but need additional time. In that case, the registry entry must include `extension_rationale` with a non-empty explanation (e.g., "downstream consumer org X requires migration window per support contract until 2026-Q3"). The `grandfathered: true` flag is reserved for shims that existed before this rulebook and for which a normal removal timeline cannot be applied; all new shims introduced after this mission must set `grandfathered: false`.
+Not covered by this rule: `src/specify_cli/shims/` (generated agent command files, a different meaning of "shim") and one-way upgrade migrations (Sections 2 and 3).
 
 ---
 
-## 5. Rule Family (d) — Removal Plans and Registry Contract
+## 5. Rule Family (d) — Retired: Removal Plans and Registry Contract
 
-### Registry schema
-
-The registry at `docs/migrations/shim-registry.yaml` is the authoritative list of all known compatibility shims. Its schema is defined in `kitty-specs/migration-shim-ownership-rules-01KPDYDW/contracts/shim-registry-schema.yaml`. Each entry requires:
-
-| Field | Type | Description |
-|-------|------|-------------|
-| `legacy_path` | string | Dotted Python import path of the shim (e.g., `specify_cli.charter`) |
-| `canonical_import` | string or list | The new canonical import path(s) |
-| `introduced_in_release` | semver string | Version when the shim was first introduced |
-| `removal_target_release` | semver string | Version when the shim will be removed; must be ≥ introduced_in_release |
-| `tracker_issue` | string | GitHub issue reference (`#NNN` or URL) tracking the removal |
-| `grandfathered` | boolean | `true` only for pre-rulebook shims; new entries must be `false` |
-| `extension_rationale` | string (optional) | Required if removal window extends past one minor release |
-| `notes` | string (optional) | Free-form notes for reviewers |
-
-### How to add a new entry
-
-1. Copy the shim template from Section 4 into the appropriate `src/<dotted legacy path>.py` or `src/<dotted legacy path>/__init__.py` (including top-level modules).
-2. Add an entry to `docs/migrations/shim-registry.yaml` with all required fields.
-3. Open a tracker issue for the removal and record its reference in `tracker_issue`.
-4. Run `spec-kitty doctor shim-registry` and confirm it exits 0 with the new entry showing `pending` status.
-5. Follow the quickstart at `kitty-specs/migration-shim-ownership-rules-01KPDYDW/quickstart.md` for a step-by-step checklist.
-
-### Removal PR contract
-
-When `removal_target_release` is reached, the removal PR must:
-
-1. **Delete** the shim module file (`src/specify_cli/<legacy_name>.py` or `src/specify_cli/<legacy_name>/__init__.py`).
-2. **Update** the registry entry — either remove it entirely or mark it with a `removed_in_release` note (convention TBD by the removing engineer; the entry may be deleted once CI passes).
-3. **Add** a changelog fragment, `docs/changelog/unreleased/<pr>.breaking.md`, that names the removal and the release version.
-4. **Close** the tracker issue referenced in `tracker_issue`.
-5. **Confirm** CI passes: `spec-kitty doctor shim-registry` must exit 0 after the removal.
+The shim registry (`docs/migrations/shim-registry.yaml`), its loader and validator (`specify_cli.compat.registry`), and the `spec-kitty doctor shim-registry` command are retired. With no shims allowed there is nothing to register, classify or schedule for removal.
 
 ---
 
 ## 6. CI Enforcement
 
-### `spec-kitty doctor shim-registry`
-
-This command reads `docs/migrations/shim-registry.yaml`, loads `[project].version` from `pyproject.toml`, and classifies each registered shim:
-
-| Exit code | Meaning |
-|-----------|---------|
-| 0 | All entries are `pending`, `grandfathered`, or `removed` — no action required |
-| 1 | One or more entries are `overdue` (current project version ≥ `removal_target_release` and shim file still present) |
-| 2 | Configuration error — `pyproject.toml` or `shim-registry.yaml` is missing or malformed |
-
-Statuses:
-- **pending**: `removal_target_release` > current version; shim file exists — normal lifecycle
-- **overdue**: `removal_target_release` ≤ current version; shim file still exists — removal is due
-- **grandfathered**: `grandfathered: true` — never classified as overdue regardless of version
-- **removed**: shim file no longer exists on disk — entry is historical
-
 ### `tests/architectural/test_unregistered_shim_scanner.py`
 
-This test walks `src/` using Python's `ast` module, detects any module containing `__deprecated__ = True`, and asserts that every detected path appears in the registry. The test fails if a shim module exists on disk but has no registry entry. This prevents engineers from introducing a shim without registering it.
-
-The scanner detects both `__deprecated__ = True` (assignment) and `__deprecated__: bool = True` (annotated assignment) forms.
-
-### `tests/architectural/test_shim_registry_schema.py`
-
-This test loads the live `docs/migrations/shim-registry.yaml` and runs it through `validate_registry()`. It also exercises the validator against known-bad fixtures (missing required fields, wrong types, bad semver, invalid tracker references, `removal_target_release < introduced_in_release`) to confirm that `RegistrySchemaError` is raised with a field-specific message for each violation.
+This test walks `src/` with Python's `ast` module and fails when any module carries `__deprecated__ = True`, the marker the old shim shape required. A re-export module without the marker is not seen by this test; a new one is caught by review.
 
 ---
 
@@ -194,11 +107,11 @@ Mission `charter-ownership-consolidation-and-neutrality-hardening-01KPD880` (Git
 
 **Rule family (c) — Compatibility shim lifecycle (no-shim baseline case)**: The `src/specify_cli/charter/` directory was audited before this mission. At mission start (2026-04-19), `src/specify_cli/charter/__init__.py` did not exist — the directory contained only `__pycache__/`. This confirms that the canonical move from `specify_cli.charter.*` to `charter.*` had **no external importers** at extraction time; all callers were internal and were migrated atomically.
 
-Consequently, **no shim was introduced** for the charter migration. This is a valid exception to rule family (c): the shim precondition (external callers) was not met. The registry records this by remaining empty at mission-615 start, with a comment noting the zero-shim baseline.
+Consequently, **no shim was introduced** for the charter migration. At the time this was an exception to the shim lifecycle; since 2026-12-11 it is simply the rule (Section 4).
 
-The charter mission therefore demonstrates rule family (c) by *not* introducing a shim, and documents this decision explicitly rather than silently omitting the step. Any future extraction mission that similarly has no external callers should follow this precedent and add a comment in its implementation notes stating: *"No compatibility shim introduced — all callers were internal and migrated atomically."*
+The charter mission is therefore the model for every extraction: migrate all callers atomically and leave no shim behind.
 
-**Rule family (d) — Removal plans and registry contract**: Because no shim was introduced, no registry entry was created for `specify_cli.charter`. The registry baseline remains `shims: []`. Future extraction missions that *do* introduce shims (e.g., if a public-facing package with documented external callers is relocated) will add entries following the schema in Section 5.
+**Rule family (d) — retired**: no shim was introduced, so there was nothing to register. The registry this family described is retired (Section 5).
 
 ---
 
@@ -207,13 +120,6 @@ The charter mission therefore demonstrates rule family (c) by *not* introducing 
 | Artifact | Purpose |
 |----------|---------|
 | `docs/architecture/05_ownership_map.md` | Slice-by-slice ownership map (mission #610) |
-| `docs/migrations/shim-registry.yaml` | Machine-readable compatibility shim registry (this mission) |
-| `kitty-specs/migration-shim-ownership-rules-01KPDYDW/contracts/shim-registry-schema.yaml` | Authoritative YAML schema for registry entries |
-| `kitty-specs/migration-shim-ownership-rules-01KPDYDW/quickstart.md` | 5-step registration recipe for new shims |
-| `src/specify_cli/compat/registry.py` | Python loader and validator for `shim-registry.yaml` |
-| `src/specify_cli/compat/doctor.py` | Classification engine powering `doctor shim-registry` |
-| `tests/architectural/test_shim_registry_schema.py` | Schema validation tests (FR-011) |
-| `tests/architectural/test_unregistered_shim_scanner.py` | Unregistered shim detector (FR-010) |
-| `tests/doctor/test_shim_registry.py` | CLI integration tests for `doctor shim-registry` (FR-009) |
+| `tests/architectural/test_unregistered_shim_scanner.py` | Fails on any `__deprecated__ = True` module under `src/` |
 | #461 Phase 7 | Planned doctrine-versioning extension (cross-ref only, not implemented here) |
 | #615 | Tracker issue for this mission |

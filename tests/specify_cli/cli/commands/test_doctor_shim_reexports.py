@@ -32,8 +32,6 @@ _CONTRACTED_SYMBOLS = [
     "_resolve_pack_version",
     # Doctrine render (pre-existing #1623 extraction)
     "_render_org_layer_section",
-    # Shim-registry render (stays in doctor.py)
-    "_print_overdue_details",
     # Coordination (WP07)
     "DoctorFinding",
     "_check_git_version",

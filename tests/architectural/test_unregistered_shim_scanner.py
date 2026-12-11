@@ -1,23 +1,23 @@
-"""Architectural test: every __deprecated__ = True module must be in the shim registry (FR-010)."""
+"""Architectural test: compatibility shims are not allowed.
+
+A compatibility shim is a module kept only to re-export a moved surface under
+its old import path; it marks itself with ``__deprecated__ = True``. No module
+under ``src/`` may carry that marker: move the callers and delete the old path
+instead. Rules: ``docs/migrations/migration-and-shim-rules.md``.
+"""
 from __future__ import annotations
 
 import ast
 from pathlib import Path
 
-from ruamel.yaml import YAML
-
 import pytest
 
 from tests.architectural._ast_scan import UnparseableSourceError, parse_file
 
-# ``docs_scoped``: reads ``docs/migrations/shim-registry.yaml`` as its expected
-# set, so a docs-only PR editing that registry could newly-red it — it MUST run
-# on the arch pole's docs-only trim.
-pytestmark = [pytest.mark.architectural, pytest.mark.docs_scoped]
+pytestmark = [pytest.mark.architectural]
 
 _REPO_ROOT = Path(__file__).resolve().parents[2]
 _SRC_ROOT = _REPO_ROOT / "src"
-_REGISTRY_PATH = _REPO_ROOT / "docs" / "migrations" / "shim-registry.yaml"
 
 
 def _scan_deprecated_modules(src_root: Path) -> set[str]:
@@ -48,32 +48,18 @@ def _is_deprecated_assignment(node: ast.AST) -> bool:
     return False
 
 
-def _load_registry_paths() -> set[str]:
-    yaml = YAML(typ="safe")
-    with _REGISTRY_PATH.open() as fp:
-        data = yaml.load(fp)
-    paths: set[str] = set()
-    for entry in data.get("shims", []):
-        lp: str = entry["legacy_path"]
-        parts = lp.split(".")
-        base = _REPO_ROOT / "src" / Path(*parts)
-        paths.add(str(base.with_suffix(".py")))
-        paths.add(str(base / "__init__.py"))
-    return paths
-
-
 class TestShimScanner:
     def test_scanner_root_includes_top_level_modules(self) -> None:
         assert _SRC_ROOT == _REPO_ROOT / "src"
 
-    def test_zero_unregistered_shims_in_src(self) -> None:
+    def test_no_compatibility_shims_in_src(self) -> None:
         deprecated_modules = _scan_deprecated_modules(_SRC_ROOT)
-        registry_paths = _load_registry_paths()
 
-        unregistered = deprecated_modules - registry_paths
-        assert not unregistered, (
-            "Found __deprecated__ = True modules not in shim-registry.yaml:\n"
-            + "\n".join(f"  {p}" for p in sorted(unregistered))
+        assert not deprecated_modules, (
+            "Compatibility shims are not allowed; see "
+            "docs/migrations/migration-and-shim-rules.md. "
+            "Found __deprecated__ = True modules:\n"
+            + "\n".join(f"  {p}" for p in sorted(deprecated_modules))
         )
 
     def test_scanner_detects_simple_assignment(self, tmp_path: Path) -> None:

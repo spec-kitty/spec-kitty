@@ -68,7 +68,8 @@ _apply_short_help_options(app)
 # operator-config-ergonomics adds ``provenance`` (WP03), ``channel`` (WP05), and
 # ``env-file`` (WP06) on top of main's ``mission-type`` (mission-type-guard-registry
 # WP02), ``bytecode`` (#4130), and ``decisions`` (#4757, ``ed6d34e75``), and
-# ``run-index`` (PR #5487, ``ac4e8b84a8``), and ``event-logs`` (#6610): 25 total.
+# ``run-index`` (PR #5487, ``ac4e8b84a8``), and ``event-logs`` (#6610): 25 total, then 24 after
+# ``shim-registry`` was retired (operator decision 2026-12-11).
 
 FROZEN_SUBCOMMANDS: frozenset[str] = frozenset(
     {
@@ -81,7 +82,6 @@ FROZEN_SUBCOMMANDS: frozenset[str] = frozenset(
         "topology",
         "mission-type",
         "sparse-checkout",
-        "shim-registry",
         "contracts",
         "invocation-pairing",
         "ops",
@@ -117,7 +117,6 @@ EXPECTED_OPTIONS: dict[str, dict[str, str]] = {
     "topology": {"--json": "flag", "--mission": "value"},
     "mission-type": {"--json": "flag", "--mission": "value", "--fail-on": "value"},
     "sparse-checkout": {"--fix": "flag"},
-    "shim-registry": {"--json": "flag"},
     "contracts": {"--json": "flag"},
     "invocation-pairing": {"--json": "flag"},
     "ops": {"--json": "flag", "--close-stale": "flag", "--threshold": "value"},
@@ -325,24 +324,6 @@ EXPECTED_HELP: dict[str, list[str]] = {
         "spec-kitty doctor sparse-checkout --fix",
         "Options",
         "--fix Apply remediation (disable sparse-checkout on primary + worktrees).",
-        "--help -h Show this message and exit.",
-    ],
-    "shim-registry": [
-        "Usage: doctor shim-registry [OPTIONS]",
-        "Check for overdue compatibility shims in the shim registry.",
-        "Reads docs/migrations/shim-registry.yaml and compares each entry's",
-        "removal_target_release against the current project version. Fails with",
-        "exit code 1 if any shim is overdue (removal release has shipped but",
-        "shim file still exists on disk).",
-        "Exit codes:",
-        "0 All entries are pending, removed, or grandfathered.",
-        "1 At least one entry is overdue — shim must be deleted or window extended.",
-        "2 Configuration error (registry file or pyproject.toml missing/invalid).",
-        "Examples:",
-        "spec-kitty doctor shim-registry",
-        "spec-kitty doctor shim-registry --json",
-        "Options",
-        "--json Machine-readable JSON output",
         "--help -h Show this message and exit.",
     ],
     "contracts": [

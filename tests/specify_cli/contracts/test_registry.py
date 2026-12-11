@@ -191,7 +191,7 @@ def test_file_line_anchor_detector_positive_and_negative() -> None:
 
 
 # ---------------------------------------------------------------------------
-# Loader edge cases (mirrors compat/registry.py behaviour)
+# Loader edge cases
 # ---------------------------------------------------------------------------
 
 
