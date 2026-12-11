@@ -35,6 +35,7 @@ from specify_cli.git.destructive_guard import (
 from specify_cli.git.ref_advance import RefAdvanceError
 
 from specify_cli.consolidation.git_probes import lag_residue_context
+from kernel.git import run_git
 from specify_cli.consolidation.state import (
     ConsolidationState,
     ConsolidationStateReadError,
@@ -325,6 +326,7 @@ def _recover_behind_head_primary_on_resume(
     *,
     mission_branch: str,
     coord_worktree: Path | None = None,
+    target_branch: str | None = None,
 ) -> bool:
     """Recover a provably-pure behind-own-HEAD checkout in place, ON A RESUME (#4997 / #5571 / #5613).
 
@@ -353,7 +355,10 @@ def _recover_behind_head_primary_on_resume(
 
     * only on a ``--resume`` (a persisted :class:`ConsolidationState` exists);
     * only when :func:`~specify_cli.consolidation.preflight.classify_resume_dirty_remedy` reports
-      ``BEHIND_OWN_HEAD`` (lane-ancestry) AND
+      ``BEHIND_OWN_HEAD`` (lane-ancestry) -- or, for the repository root checkout on *target_branch*,
+      when its HEAD is a tip this run wrote there (:func:`~specify_cli.consolidation.rollback.moved_by_this_run`,
+      #5334: a squash records no lane ancestry, so a kill between the target's advance and the
+      checkout's refresh was never recovered under the default strategy) -- AND
       :func:`~specify_cli.consolidation.preflight.is_pure_behind_head_lag` proves the working tree
       AND index are byte-identical to the persisted pre-mutation base with no
       untracked file obstructing a restored path (so the reset destroys nothing genuine —
@@ -375,7 +380,7 @@ def _recover_behind_head_primary_on_resume(
     )
 
     remedy = classify_resume_dirty_remedy(checkout.path, lane_branch=checkout.lane_branch(mission_branch))
-    if remedy.kind is not ResumeRemedyKind.BEHIND_OWN_HEAD:
+    if remedy.kind is not ResumeRemedyKind.BEHIND_OWN_HEAD and not _root_head_is_this_runs_write(checkout, state, target_branch):
         return False
     if not is_pure_behind_head_lag(checkout.path, base_sha=checkout.base_sha(state)):
         return False
@@ -392,6 +397,19 @@ def _recover_behind_head_primary_on_resume(
         return False
     console.print(f"[yellow]Recovered a behind-own-HEAD {checkout.label} (git reset --hard HEAD over phantom staged deletions); continuing resume.[/yellow]")
     return True
+
+
+def _root_head_is_this_runs_write(checkout: _LagCheckout, state: ConsolidationState, target_branch: str | None) -> bool:
+    """The repository root checkout sits on *target_branch* at a tip this run wrote there (#5334)."""
+    from specify_cli.consolidation.rollback import moved_by_this_run
+
+    if not checkout.is_root or not target_branch:
+        return False
+    head = run_git(checkout.path, "symbolic-ref", "-q", "HEAD", check=False)
+    if head.returncode != 0 or head.stdout.decode("utf-8", "replace").strip() != f"refs/heads/{target_branch}":
+        return False
+    tip = run_git(checkout.path, "rev-parse", "--verify", "-q", "HEAD^{commit}", check=False)
+    return tip.returncode == 0 and moved_by_this_run(state, target_branch, tip.stdout.decode("utf-8", "replace").strip())
 
 
 def _pre_mutation_safety_preflight_with_recovery(
@@ -467,6 +485,7 @@ def _pre_mutation_safety_preflight_with_recovery(
                 canonical_id,
                 mission_branch=lanes_manifest.mission_branch,
                 coord_worktree=coord_worktree,
+                target_branch=lanes_manifest.target_branch,
             ):
                 raise _refuse(exc, coord_worktree) from exc
             recovered.add(refused)

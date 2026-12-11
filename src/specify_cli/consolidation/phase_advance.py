@@ -703,6 +703,14 @@ def _handle_mission_merge_result(
             console.print(f"  Commit: {mission_result.commit[:7]}")
 
 
+def _target_is_this_runs_landing(run: _MergeRunState) -> bool:
+    """The live target tip is a write of this run, by the rollback authority's own evidence (#5334)."""
+    from specify_cli.consolidation.rollback import moved_by_this_run
+
+    target = run.lanes_manifest.target_branch
+    return moved_by_this_run(run.state, target, branch_tip(run.main_repo, target))
+
+
 @_record_post_mutation_tips
 def _phase_mission_to_target(run: _MergeRunState) -> None:
     """Merge the mission branch into the target branch (honoring strategy)."""
@@ -723,12 +731,14 @@ def _phase_mission_to_target(run: _MergeRunState) -> None:
 
     from specify_cli.lanes.consolidation import integrate_mission_into_target
 
-    # FR-037 (#1772 Bug 3): gate the no-op squash recovery on tree equivalence.
+    # FR-037 (#1772 Bug 3): gate the no-op squash recovery on tree equivalence, or (#5334) on the
+    # record: a resume whose target tip is this run's own write already landed the Mission (a kill
+    # after the advance), so the no-op is that landing and the gate below judges it as usual.
     _mission_integrated_into_target = _branch_trees_equal(
         run.main_repo,
         lanes_manifest.mission_branch,
         lanes_manifest.target_branch,
-    )
+    ) or (run.is_resume and _target_is_this_runs_landing(run))
     _allow_noop = run.is_resume and _mission_integrated_into_target
     # #7300: read BEFORE the integration, so every commit at or before this tip is part of the landing
     # and every commit after it (ours or another writer's) falls inside the late-teardown window.
