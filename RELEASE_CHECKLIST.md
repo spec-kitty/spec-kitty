@@ -273,6 +273,12 @@ one waits. Before dispatching, confirm no earlier run for this tag published
 anything (`gh run list --workflow release.yml`); if one did, follow the
 partial-failure runbook below instead.
 
+> **Reruns of older tags.** Both publish jobs now run
+> `scripts/release/pypi_publication.py` from a checkout of the release tag, so
+> re-running the release workflow for a tag cut before this change (rc8 or
+> earlier) fails at that step: those tags do not contain the script. The rc9 tag,
+> and every later tag, must contain the publication-integrity change.
+
 ### 7. Monitor Automated Publishing
 
 - [ ] Watch `.github/workflows/release.yml`:
