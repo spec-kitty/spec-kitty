@@ -263,7 +263,6 @@ from specify_cli.cli.commands.agent.mission_accept_merge import (
 )
 from specify_cli.cli.commands.agent.mission_accept_merge import (
     _find_feature_worktree as _find_feature_worktree,
-    _find_latest_feature_worktree as _find_latest_feature_worktree,
 )
 
 # finalize-tasks family (#2056 WP07): ``finalize_tasks`` (the worst-offender

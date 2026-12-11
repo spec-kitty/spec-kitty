@@ -13,7 +13,6 @@ import typer
 from specify_cli.cli.commands.consolidate import ConsolidateOptions
 from specify_cli.consolidation.config import MergeStrategy
 from specify_cli.cli.commands.agent.mission import (
-    _find_latest_feature_worktree,
     _get_current_branch,
 )
 
@@ -59,30 +58,6 @@ def mock_repo_with_worktrees(tmp_path: Path) -> Path:
 # =============================================================================
 # Unit Tests: Helper Functions (T073)
 # =============================================================================
-
-
-@pytest.mark.git_repo
-def test_find_latest_feature_worktree(mock_repo_with_worktrees: Path):
-    """Test finding latest worktree by number."""
-    latest = _find_latest_feature_worktree(mock_repo_with_worktrees)
-
-    assert latest is not None
-    assert latest.name == "003-latest-feature"
-
-
-def test_find_latest_feature_worktree_no_worktrees(tmp_path: Path):
-    """Test when no worktrees directory exists."""
-    latest = _find_latest_feature_worktree(tmp_path)
-    assert latest is None
-
-
-@pytest.mark.git_repo
-def test_find_latest_feature_worktree_ignores_non_feature(mock_repo_with_worktrees: Path):
-    """Test that non-feature directories are ignored."""
-    latest = _find_latest_feature_worktree(mock_repo_with_worktrees)
-
-    assert latest is not None
-    assert latest.name != "not-a-feature"
 
 
 @pytest.mark.git_repo

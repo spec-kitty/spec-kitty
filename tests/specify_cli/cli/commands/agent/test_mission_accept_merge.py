@@ -21,26 +21,6 @@ pytestmark = [pytest.mark.unit, pytest.mark.fast]
 
 
 # ---------------------------------------------------------------------------
-# _find_latest_feature_worktree
-# ---------------------------------------------------------------------------
-
-
-def test_find_latest_none_without_worktrees_dir(tmp_path: Path) -> None:
-    assert seam._find_latest_feature_worktree(tmp_path) is None
-
-
-def test_find_latest_picks_highest_number(tmp_path: Path) -> None:
-    wt = tmp_path / ".worktrees"
-    (wt / "001-alpha").mkdir(parents=True)
-    (wt / "003-gamma").mkdir(parents=True)
-    (wt / "002-beta").mkdir(parents=True)
-    (wt / "not-a-mission").mkdir(parents=True)
-    latest = seam._find_latest_feature_worktree(tmp_path)
-    assert latest is not None
-    assert latest.name == "003-gamma"
-
-
-# ---------------------------------------------------------------------------
 # _find_feature_worktree
 # ---------------------------------------------------------------------------
 

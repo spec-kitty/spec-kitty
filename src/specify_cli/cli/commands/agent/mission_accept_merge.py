@@ -1,7 +1,7 @@
 """accept / merge command family for ``agent mission`` (#2056 WP06).
 
 Hosts the two thin delegator commands ``accept_feature`` / ``merge_feature`` and
-the worktree finders ``_find_latest_feature_worktree`` / ``_find_feature_worktree``
+the worktree finder ``_find_feature_worktree``
 they share. ``accept``/``merge`` are deliberately thin wrappers over the
 top-level ``accept``/``merge`` commands with agent-specific defaults; the
 ``top_level_accept`` / ``top_level_merge`` imports stay **function-local** so this
@@ -41,39 +41,6 @@ from specify_cli.workspace.context import resolve_feature_worktree
 
 
 PROJECT_ROOT_NOT_FOUND = "Could not locate project root"
-
-
-def _find_latest_feature_worktree(repo_root: Path) -> Path | None:
-    """Find the latest feature worktree by number.
-
-    Migrated from find_latest_feature_worktree() in common.sh
-
-    Args:
-        repo_root: Repository root directory
-
-    Returns:
-        Path to latest worktree, or None if no worktrees exist
-    """
-    worktrees_dir = repo_root / ".worktrees"
-    if not worktrees_dir.exists():
-        return None
-
-    latest_num = 0
-    latest_worktree = None
-
-    for worktree_dir in worktrees_dir.iterdir():
-        if not worktree_dir.is_dir():
-            continue
-
-        # Match pattern: 001-feature-name
-        match = re.match(r"^(\d{3})-", worktree_dir.name)
-        if match:
-            num = int(match.group(1))
-            if num > latest_num:
-                latest_num = num
-                latest_worktree = worktree_dir
-
-    return latest_worktree
 
 
 def _find_feature_worktree(repo_root: Path, mission_slug: str) -> Path | None:
