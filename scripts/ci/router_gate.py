@@ -58,11 +58,14 @@ ROUTER_GATE_JOB_NAME = "router gate"
 # ``continue-on-error`` to be named here (the run-conclusion half of "non-blocking": the fleet
 # verdict, the main P0 intake and skip-if-green read the run conclusion).
 #
-# One entry (operator ruling 2026-12-10, #8003): the consolidate git-spawn budget lane reports a
-# breach on the pull request and does not block it; the nightly run of the same test enforces the
-# budget. An advisory job is priced debt (charter Standing Order #5, ADR 2026-09-30-1): the docsite
-# build was drained by #6937, and a new entry must be added together with the job's
-# ``continue-on-error``.
+# One entry (operator rulings 2026-12-10 and 2026-12-11, #8003): the consolidate git-spawn budget
+# lane reports a breach on the pull request and does not block it; the nightly run of the same test
+# enforces the budget. An advisory job is priced debt (charter Standing Order #5, ADR 2026-09-30-1),
+# and this one is temporary. Tracking issue, owner (the core team) and retirement condition: #8060.
+# Reconsider it after the relevant Switchyard and consolidation simplifications land; the default
+# outcome is nightly-only, unless a proportionate, reliable per-PR check is justified then. Do NOT
+# promote it to a required gate just because the budget gains headroom: that is a separate operator
+# decision. A new entry must be added together with the job's ``continue-on-error``.
 ADVISORY_JOB_NAMES: frozenset[str] = frozenset({"tests (consolidate git-spawn budget)"})
 
 # The conclusion recorded for a job the jobs API reports without one (still in
