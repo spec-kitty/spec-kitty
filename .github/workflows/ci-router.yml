@@ -2072,8 +2072,9 @@ jobs:
   # narrowing. Report only (operator ruling 2026-12-10): continue-on-error and not in router-gate.needs,
   # so a breach shows red on the PR and does not block it; the nightly stays the enforcing run. The count
   # sits close to the budget, and the group selects most code PRs, so a required job could stall the PR
-  # flow on a breach that landed on main. Pinned by tests/ci/test_consolidate_spawn_budget_routing.py and
-  # declared in tests/architectural/test_no_duplicate_suite_execution.AUTHORIZED_PER_CHANGE_SUITE_JOBS.
+  # flow on a breach that landed on main. Temporary: #8060 holds the retirement condition (default
+  # nightly-only; never promoted to required just because the budget gains headroom). Pinned by
+  # tests/ci/test_consolidate_spawn_budget_routing.py and declared in tests/architectural/test_no_duplicate_suite_execution.AUTHORIZED_PER_CHANGE_SUITE_JOBS.
   tests-consolidate-spawn-budget:
     name: tests (consolidate git-spawn budget)
     runs-on: ubuntu-24.04
