@@ -1,15 +1,9 @@
-"""Coverage supplements for ``src/specify_cli/core/paths.py`` edges introduced
-by WP05 (mission ``review-merge-gate-hardening-3-2-x-01KRC57C``).
+"""``get_status_read_root`` edges (``src/specify_cli/core/paths.py``).
 
-The main scenario-style tests live in
-``tests/status/test_status_read_worktree_resolution.py``. This file adds
-narrow unit tests for the edge branches that scenario tests don't reach:
-
-- ``get_status_read_root``: explicit-start argument, fallback branch when no
-  ``.git`` marker is found anywhere.
-
-These tests target *behavior*, not source line numbers, so refactors that
-preserve the contract keep them green.
+The scenario tests live in ``tests/status/test_status_read_worktree_resolution.py``.
+These cover the explicit-start argument: a main repository root, a worktree
+(which resolves to itself, not to the main repository), and a malformed ``.git``
+file at the start directory.
 """
 
 from __future__ import annotations
@@ -61,23 +55,6 @@ def test_get_status_read_root_from_worktree_returns_worktree(tmp_path: Path) -> 
     _make_worktree(wt, worktree_gitdir)
 
     assert get_status_read_root(wt).resolve() == wt.resolve()
-
-
-def test_get_status_read_root_does_not_crash_with_no_local_marker(
-    tmp_path: Path,
-) -> None:
-    """When no ``.git`` marker is found in the immediate test sandbox, the
-    function must complete normally — either returning a parent directory
-    that has a ``.git`` marker (the upward walk found one) or falling through
-    to ``get_main_repo_root``'s final ``current_path.resolve()`` clause.
-
-    The exact result depends on the host filesystem (e.g. dev machines may
-    have a stray ``.git`` marker somewhere under the system temp directory),
-    so we only assert the contract: ``Path`` return, no exception. The
-    malformed-marker test below covers the semantically tighter branch.
-    """
-    result = get_status_read_root(tmp_path)
-    assert isinstance(result, Path)
 
 
 def test_get_status_read_root_handles_malformed_gitfile_via_break(

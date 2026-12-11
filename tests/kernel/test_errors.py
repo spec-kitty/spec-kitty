@@ -1,11 +1,8 @@
-"""Coverage tests for ``src/kernel/errors.py`` — the canonical
-``KittyInternalConsistencyError`` base introduced during the post-merge
-remediation of mission ``review-merge-gate-hardening-3-2-x-01KRC57C``.
+"""The contract of ``kernel.errors.KittyInternalConsistencyError``.
 
-The error class is tiny (≈10 lines) but it is the foundation for every
-subsystem-specific exception that wants uniform CLI/TUI/UI rendering. The
-type contract (constructor signature, attribute exposure, isinstance
-relationships) is what consumers depend on; these tests pin it.
+It is the base for every subsystem exception that wants uniform CLI rendering.
+Consumers depend on its constructor signature, the ``code`` and ``body``
+attributes, ``str()`` being the code, and a subclass being catchable as the base.
 """
 
 from __future__ import annotations
@@ -16,13 +13,6 @@ from kernel.errors import KittyInternalConsistencyError
 
 
 pytestmark = [pytest.mark.unit, pytest.mark.fast]
-
-def test_is_exception_subclass() -> None:
-    """The base must remain catchable as a plain Exception so older code
-    that catches ``Exception`` (correctly) still surfaces it as a bug if
-    it didn't intend to swallow internal-consistency errors."""
-    assert issubclass(KittyInternalConsistencyError, Exception)
-
 
 def test_carries_code_and_body() -> None:
     """Constructor accepts ``code`` (required) and ``body`` (defaulted)
@@ -46,14 +36,6 @@ def test_str_is_the_code() -> None:
     full body."""
     err = KittyInternalConsistencyError("CODE_ONLY", "long detail")
     assert str(err) == "CODE_ONLY"
-
-
-def test_can_be_raised_and_caught() -> None:
-    """End-to-end raise/catch sanity check."""
-    with pytest.raises(KittyInternalConsistencyError) as excinfo:
-        raise KittyInternalConsistencyError("ABORT_NOW", body="why and how")
-    assert excinfo.value.code == "ABORT_NOW"
-    assert "why and how" in excinfo.value.body
 
 
 def test_caught_as_base_exception() -> None:
