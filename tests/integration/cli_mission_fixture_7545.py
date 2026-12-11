@@ -11,12 +11,16 @@ from __future__ import annotations
 
 import json
 import os
+import shutil
 import subprocess
 import sys
+import tempfile
 from dataclasses import dataclass
+from functools import lru_cache
 from pathlib import Path
 
 _CLI = [sys.executable, "-m", "specify_cli"]
+_HOME_DIRS = ("home", "xc", "xcache", "xd")
 
 ANALYSIS_BODY = (
     "---\n"
@@ -94,15 +98,23 @@ def isolated_env(home: Path) -> dict[str, str]:
         NO_COLOR="1",
     )
     env.pop("FORCE_COLOR", None)
-    for key in ("home", "xc", "xcache", "xd"):
+    for key in _HOME_DIRS:
         (home / key).mkdir(parents=True, exist_ok=True)
     return env
 
 
-def init_repo(tmp_path: Path) -> tuple[Path, dict[str, str]]:
-    """A git repository on an unprotected ``dev`` branch with ``spec-kitty init`` committed."""
-    env = isolated_env(tmp_path)
-    repo = tmp_path / "repo"
+@lru_cache(maxsize=1)
+def _initialized_baseline() -> Path:
+    """One ``spec-kitty init`` result per process: ``repo`` plus the isolated home directories.
+
+    ``init`` is the same for every caller and costs several seconds of CLI start
+    and file writes. It runs once, in a directory of its own, and each test gets a
+    copy. The baseline holds no worktree and no absolute path, so a copy is a
+    complete repository. No test receives the baseline itself.
+    """
+    base = Path(tempfile.mkdtemp(prefix="spec-kitty-cli-mission-baseline-"))
+    env = isolated_env(base)
+    repo = base / "repo"
     repo.mkdir()
     git(repo, "init", "-q", "-b", "trunk")
     git(repo, "config", "user.name", "QA")
@@ -114,7 +126,15 @@ def init_repo(tmp_path: Path) -> tuple[Path, dict[str, str]]:
         git(repo, "add", "-A")
         git(repo, "commit", "-qm", "init")
     git(repo, "checkout", "-qb", "dev")
-    return repo, env
+    return base
+
+
+def init_repo(tmp_path: Path) -> tuple[Path, dict[str, str]]:
+    """A git repository on an unprotected ``dev`` branch with ``spec-kitty init`` committed."""
+    baseline = _initialized_baseline()
+    for name in ("repo", *_HOME_DIRS):
+        shutil.copytree(baseline / name, tmp_path / name, symlinks=True)
+    return tmp_path / "repo", isolated_env(tmp_path)
 
 
 def _wp_file(wp: str, subtask: str, owned: str) -> str:
