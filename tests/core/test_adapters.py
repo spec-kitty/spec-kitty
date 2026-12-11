@@ -87,10 +87,10 @@ def test_cold_miss_with_staged_origin_raises(tmp_path: Path) -> None:
     with pytest.raises(PendingOriginConsumerNotRegisteredError) as exc_info:
         consume_pending_origin(tmp_path, tmp_path / "feature", dict(_DUMMY_META))
 
-    # Diagnostic message must name the staged file and the missing import.
+    # The message names the staged file and what the operator can do about it.
     message = str(exc_info.value)
     assert str(staged) in message
-    assert "import specify_cli.tracker" in message
+    assert "delete it" in message
 
 
 def test_registered_consumer_runs_even_with_staged_origin(tmp_path: Path) -> None:
