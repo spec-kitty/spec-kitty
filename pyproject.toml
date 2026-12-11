@@ -1348,6 +1348,7 @@ exclude = [
     "tests/integration/retrospective/test_silent_skip_blocked.py",
     "tests/integration/retrospective/test_strict_flow_block.py",
     "tests/integration/retrospective/test_strict_flow_skip.py",
+    "tests/retrospective/test_strict_flow_skip_empty_reason_rejected.py",
     "tests/retrospective/test_wp04_coverage_branches.py",
     "tests/integration/review/test_reject_from_in_review.py",
     "tests/integration/sparse_checkout/test_doctor_finding.py",
