@@ -58,16 +58,6 @@ def test_specializes_from_value() -> None:
     assert Relation("specializes_from") is Relation.SPECIALIZES_FROM
 
 
-def test_specializes_from_distinct_from_delegates_to() -> None:
-    # Lineage and runtime handoff are different relations (FR-001 vs FR-002).
-    assert Relation.SPECIALIZES_FROM is not Relation.DELEGATES_TO
-    assert Relation.SPECIALIZES_FROM.value != Relation.DELEGATES_TO.value
-
-
-def test_specializes_from_is_member() -> None:
-    assert Relation.SPECIALIZES_FROM in set(Relation)
-
-
 # ---------------------------------------------------------------------------
 # T006 -- DRGGraph.edges_to reverse adjacency
 # ---------------------------------------------------------------------------

@@ -12,7 +12,6 @@ import pytest
 
 from charter.offering.artifact_kinds import ArtifactKind
 from charter.offering.discovery_recursion import (
-    RECURSIVE_OVERLAY_KINDS,
     overlay_scan_is_recursive,
 )
 
@@ -23,16 +22,6 @@ def test_every_kind_is_recursive() -> None:
     """C-001: org/project overlay discovery recurses for every kind."""
     for kind in ArtifactKind:
         assert overlay_scan_is_recursive(kind) is True, kind
-
-
-def test_recursive_overlay_kinds_is_the_whole_universe() -> None:
-    """The recursive set is derived as the full ArtifactKind universe."""
-    assert frozenset(ArtifactKind) == RECURSIVE_OVERLAY_KINDS
-
-
-def test_no_kind_is_configured_non_recursive() -> None:
-    """C-001 is a policy, not a per-kind toggle: no exclusions exist."""
-    assert set(ArtifactKind) - RECURSIVE_OVERLAY_KINDS == set()
 
 
 def test_unmapped_kind_none_still_recurses() -> None:

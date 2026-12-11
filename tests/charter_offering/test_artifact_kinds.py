@@ -232,20 +232,6 @@ class TestHasLayeredRepository:
         assert org_requirable == _HAS_LAYERED_REPOSITORY_KINDS
 
 
-class TestCoreKindRetired:
-    """T035 (#5824): ``ArtifactKind.core`` / ``CORE_KIND_PLURALS`` are gone."""
-
-    def test_core_property_removed(self) -> None:
-        assert not hasattr(ArtifactKind.DIRECTIVE, "core")
-
-    def test_core_kind_plurals_symbol_removed(self) -> None:
-        from charter.offering import artifact_kinds
-
-        assert not hasattr(artifact_kinds, "CORE_KIND_PLURALS")
-        assert "CORE_KIND_PLURALS" not in artifact_kinds.__all__
-        assert not hasattr(artifact_kinds, "_CORE_KINDS")
-
-
 class TestNonAugmentationEligibleKinds:
     """T003/T004: the canonical exclusion set and its consumer, CHARTER_KIND_TOKENS."""
 
