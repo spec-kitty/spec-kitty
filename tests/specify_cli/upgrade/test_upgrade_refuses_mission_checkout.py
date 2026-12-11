@@ -177,3 +177,223 @@ def test_upgrade_on_the_primary_branch_ignores_a_mission_worktree_beside_it(proj
 
     assert result.exit_code == 0, result.output
     assert _snapshot(worktree) == lane_before
+
+
+# ---------------------------------------------------------------------------
+# single_branch Missions (operator decision 2026-12-11 on #8041)
+#
+# A single_branch Mission runs its work packages in the repository root
+# checkout, on its Mission branch. When the CLI needs a project migration, the
+# compat gate blocks Mission commands there ("Run: spec-kitty upgrade"); an
+# upgrade on the primary branch does not reach the Mission branch, whose
+# metadata is its own. Refusing the upgrade on that branch outright therefore
+# deadlocks the Mission. The guarantee is contribution integrity and approval
+# evidence (ADR 2026-10-04-5, consolidation/write_branch_bound.py): an upgrade
+# commit is reviewed with the work package whose window is open, so it is
+# allowed then; in every other state it is refused with the actual reason and a
+# recovery consolidation accepts (upgrade on the primary branch, then merge it).
+# ---------------------------------------------------------------------------
+
+_STALE_SCHEMA = 2
+
+
+def _root_cli(cwd: Path, *args: str) -> Any:
+    from specify_cli import app as cli_app
+
+    with contextlib.chdir(cwd):
+        return CliRunner().invoke(cli_app, list(args), catch_exceptions=False)
+
+
+def _create_mission(root: Path) -> tuple[str, str]:
+    """A default (single_branch) Mission: its minted branch is checked out in the root checkout."""
+    created = _root_cli(
+        root,
+        *("agent", "mission", "create", "demo", "--mission-type", "software-dev", "--friendly-name", "Demo"),
+        *("--purpose-tldr", "demo", "--purpose-context", "demo mission", "--json"),
+    )
+    assert created.exit_code == 0, created.output
+    payload = json.loads(created.output.strip().splitlines()[-1])
+    assert payload["topology"] == "single_branch"
+    assert _git(root, "branch", "--show-current") == payload["mission_branch"]
+    return payload["mission_slug"], payload["mission_branch"]
+
+
+def _set_lanes(root: Path, slug: str, *lanes: tuple[str, str]) -> None:
+    """Record each work package's lane history (``planned`` up to the named lane) and commit it."""
+    from specify_cli.status.models import Lane, StatusEvent
+    from specify_cli.status.store import append_events_atomic
+
+    chain = ["planned", "claimed", "in_progress", "for_review", "in_review", "approved"]
+    events: list[StatusEvent] = []
+    clock = 0
+    for wp_id, lane in lanes:
+        previous = "genesis"
+        for step in chain[: chain.index(lane) + 1]:
+            clock += 1
+            events.append(
+                StatusEvent(
+                    event_id=f"01KZ{clock:022d}",
+                    mission_slug=slug,
+                    wp_id=wp_id,
+                    from_lane=Lane(previous),
+                    to_lane=Lane(step),
+                    at=f"2026-12-01T00:{clock // 60:02d}:{clock % 60:02d}+00:00",
+                    actor="test",
+                    force=False,
+                    execution_mode="direct_repo",
+                )
+            )
+            previous = step
+    append_events_atomic(root / "kitty-specs" / slug, events)
+    _git(root, "add", "-A")
+    _git(root, "commit", "-q", "-m", "work package status")
+
+
+def _stale_schema(root: Path) -> None:
+    metadata_path = root / ".kittify" / "metadata.yaml"
+    metadata = yaml.safe_load(metadata_path.read_text(encoding="utf-8"))
+    metadata["spec_kitty"]["schema_version"] = _STALE_SCHEMA
+    metadata_path.write_text(yaml.safe_dump(metadata, sort_keys=False), encoding="utf-8")
+    _git(root, "commit", "-q", "-am", "schema as an older release left it")
+
+
+@pytest.fixture()
+def mission(project: Path) -> tuple[Path, str, str]:
+    """``project`` with a single_branch Mission whose branch is checked out in the root checkout."""
+    slug, branch = _create_mission(project)
+    _git(project, "add", "-A")
+    _git(project, "commit", "-q", "-m", "mission scaffold")
+    return project, slug, branch
+
+
+def _gate_blocks(root: Path, slug: str) -> bool:
+    """Whether the compat gate stops a state-changing Mission command (exit 4, the upgrade advice)."""
+    result = _root_cli(root, "agent", "mission", "setup-plan", "--mission", slug, "--json")
+    return result.exit_code == 4 and "spec-kitty upgrade" in result.output
+
+
+def test_the_single_branch_upgrade_deadlock_is_broken(mission: tuple[Path, str, str]) -> None:
+    """Reproduces the deadlock: the gate asks for an upgrade the Mission branch could not run."""
+    root, slug, branch = mission
+    _git(root, "switch", "-q", "main")
+    _stale_schema(root)
+    _git(root, "switch", "-q", branch)
+    _git(root, "merge", "-q", "--no-edit", "main")
+    _set_lanes(root, slug, ("WP01", "in_progress"))
+    assert _gate_blocks(root, slug), "precondition: the compat gate asks for spec-kitty upgrade"
+
+    result = _upgrade(root)
+
+    assert result.exit_code == 0, result.output
+    assert _git(root, "branch", "--show-current") == branch, "the upgrade ran on the Mission branch"
+    assert not _git(root, "status", "--porcelain", "--untracked-files=no"), "its changes are committed"
+    assert not _gate_blocks(root, slug), "the Mission's commands run again"
+
+
+def test_upgrade_runs_while_a_work_package_window_is_open(mission: tuple[Path, str, str]) -> None:
+    root, slug, branch = mission
+    _set_lanes(root, slug, ("WP01", "approved"), ("WP02", "claimed"))
+    head = _git(root, "rev-parse", "HEAD")
+
+    result = _upgrade(root)
+
+    assert result.exit_code == 0, result.output
+    assert _git(root, "branch", "--show-current") == branch
+    assert _git(root, "rev-parse", "HEAD") != head, "the upgrade commit lands in WP02's window"
+    assert _recorded_version(root) != _PREVIOUS
+
+
+@pytest.mark.parametrize(
+    ("lanes", "named", "reason"),
+    [
+        ((("WP01", "for_review"),), "WP01", "under review"),
+        ((("WP01", "approved"), ("WP02", "in_review")), "WP02", "under review"),
+        ((("WP01", "approved"), ("WP02", "planned")), "WP01", "LANE_MOVED_AFTER_APPROVAL"),
+        ((("WP01", "planned"),), None, "no work package"),
+        ((), None, "no work package"),
+    ],
+)
+def test_upgrade_is_refused_where_no_review_window_would_cover_it(
+    mission: tuple[Path, str, str], lanes: tuple[tuple[str, str], ...], named: str | None, reason: str
+) -> None:
+    root, slug, branch = mission
+    if lanes:
+        _set_lanes(root, slug, *lanes)
+    before = _snapshot(root)
+
+    result = _upgrade(root)
+
+    output = " ".join(result.output.split())
+    assert result.exit_code == 1, result.output
+    assert "UPGRADE_ON_MISSION_BRANCH" in output
+    assert reason in output
+    if named:
+        assert named in output
+    if reason != "LANE_MOVED_AFTER_APPROVAL":
+        assert "LANE_MOVED_AFTER_APPROVAL" not in output, "no approval applies, so the reason does not name it"
+    # The recovery consolidation accepts: upgrade on the primary branch, then merge it in.
+    for step in ("git switch main", "spec-kitty upgrade", f"git switch {branch}", "git merge main"):
+        assert step in output
+    assert _snapshot(root) == before, "a refused upgrade writes and commits nothing"
+
+
+def test_the_printed_recovery_unblocks_the_mission(mission: tuple[Path, str, str]) -> None:
+    """Following the refusal's commands brings the upgrade onto the Mission branch (post-upgrade journey)."""
+    root, slug, branch = mission
+    _git(root, "switch", "-q", "main")
+    _stale_schema(root)
+    _git(root, "switch", "-q", branch)
+    _git(root, "merge", "-q", "--no-edit", "main")
+    _set_lanes(root, slug, ("WP01", "approved"))
+    assert _gate_blocks(root, slug)
+    assert _upgrade(root).exit_code == 1
+
+    _git(root, "switch", "-q", "main")
+    assert _upgrade(root).exit_code == 0
+    _git(root, "switch", "-q", branch)
+    _git(root, "merge", "-q", "--no-edit", "main")
+
+    assert not _gate_blocks(root, slug)
+    assert _recorded_version(root) != _PREVIOUS
+
+
+def test_a_coordination_branch_is_refused_without_naming_an_approval(project: Path) -> None:
+    root = project
+    slug, branch = _create_mission(root)
+    _git(root, "add", "-A")
+    _git(root, "commit", "-q", "-m", "mission scaffold")
+    meta_path = root / "kitty-specs" / slug / "meta.json"
+    meta = json.loads(meta_path.read_text(encoding="utf-8"))
+    meta.update({"topology": "lanes_with_coord", "coordination_branch": branch})
+    meta_path.write_text(json.dumps(meta, indent=2), encoding="utf-8")
+    _git(root, "commit", "-q", "-am", "settled to lanes_with_coord")
+    before = _snapshot(root)
+
+    result = _upgrade(root)
+
+    output = " ".join(result.output.split())
+    assert result.exit_code == 1, result.output
+    assert "UPGRADE_ON_MISSION_BRANCH" in output
+    assert "LANE_MOVED_AFTER_APPROVAL" not in output
+    assert "git switch main" in output
+    assert _snapshot(root) == before
+
+
+def test_a_mutating_upgrade_on_a_detached_head_is_refused(project: Path) -> None:
+    _git(project, "switch", "-q", "--detach")
+    before = _snapshot(project)
+
+    refused = _upgrade(project)
+
+    output = " ".join(refused.output.split())
+    assert refused.exit_code == 1, refused.output
+    assert "UPGRADE_ON_DETACHED_HEAD" in output
+    assert "git switch main" in output
+    assert _snapshot(project) == before
+
+    app = typer.Typer(add_completion=False)
+    app.command()(upgrade)
+    with contextlib.chdir(project):
+        preview = CliRunner().invoke(app, ["--dry-run"], catch_exceptions=False)
+    assert preview.exit_code == 0, preview.output
+    assert _snapshot(project) == before
