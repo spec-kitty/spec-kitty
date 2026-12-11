@@ -1,10 +1,15 @@
-"""Bounded G0/G1/G5 and P6 preparation using the real public init/upgrade."""
+"""Bounded G0/G1/G5 and P6 preparation using the real public init/upgrade.
+
+The real setup runs once per process; each case is a private copy of its result.
+"""
 
 from __future__ import annotations
 
 import json
 import shutil
+import tempfile
 from dataclasses import asdict, dataclass
+from functools import lru_cache
 from pathlib import Path
 
 from tests.upgrade.preview_support.process import ProcessResult, child_environment, run_process
@@ -50,12 +55,30 @@ class PreviewCase:
         (destination / "stderr.txt").write_text(result.stderr)
 
 
-def prepare_case(sandbox: Path, checkout: Path, *, global_state: str = "G5") -> PreviewCase:
-    """Prepare real manifests under a setup home; keep G0 measured home absent."""
-    assert global_state in {"G0", "G1", "G5"}
-    project = sandbox / "project"
-    project.mkdir(parents=True)
-    setup_env = child_environment(sandbox / "setup")
+@dataclass(frozen=True)
+class _Baseline:
+    """One initialised and upgraded project with the home its setup wrote."""
+
+    project: Path
+    setup_home: Path
+    identity: SourceIdentity
+    setup: tuple[ProcessResult, ...]
+
+
+@lru_cache(maxsize=4)
+def _baseline(checkout: Path) -> _Baseline:
+    """Run the canonical setup once per process and keep its project and setup home.
+
+    Every case starts from the same ``git init`` + ``init`` + ``upgrade``, which costs
+    about 14 s of real subprocesses. The result is read-only from here on:
+    :func:`prepare_case` hands each test its own copy. Cached per process, so each xdist
+    worker builds one. The directory lives for the process, like
+    ``tests/_support/git_template``'s template repository.
+    """
+    root = Path(tempfile.mkdtemp(prefix="spec-kitty-upgrade-preview-baseline-"))
+    project = root / "project"
+    project.mkdir()
+    setup_env = child_environment(root / "setup")
     _, cli = active_executables()
     identity = identify_source(cli, checkout, setup_env)
     assert not identity.source_diff, "Baseline source is dirty"
@@ -72,11 +95,22 @@ def prepare_case(sandbox: Path, checkout: Path, *, global_state: str = "G5") -> 
         result = run_process(args, project, setup_env)
         assert result.returncode == 0, f"Fixture setup failed: {args}\n{result.stdout}\n{result.stderr}"
         setup.append(result)
+    return _Baseline(project, Path(setup_env["HOME"]), identity, tuple(setup))
+
+
+def prepare_case(sandbox: Path, checkout: Path, *, global_state: str = "G5") -> PreviewCase:
+    """Give the caller its own copy of the prepared project; keep G0 measured home absent."""
+    assert global_state in {"G0", "G1", "G5"}
+    baseline = _baseline(checkout)
+    project = sandbox / "project"
+    project.parent.mkdir(parents=True, exist_ok=True)
+    shutil.copytree(baseline.project, project, symlinks=True)
+    identity, setup = baseline.identity, baseline.setup
     env = child_environment(sandbox / "measured")
     home = Path(env["HOME"])
     assert not home.exists(), "Measured home prewarmed during setup"
     if global_state != "G0":
-        shutil.copytree(Path(setup_env["HOME"]), home, symlinks=True)
+        shutil.copytree(baseline.setup_home, home, symlinks=True)
     if global_state == "G1":
         # Startup writes slash commands only for the agents the project configures
         # (#6470), a scoped build that never writes the all-agent
@@ -91,7 +125,7 @@ def prepare_case(sandbox: Path, checkout: Path, *, global_state: str = "G5") -> 
             for marker in markers:
                 assert marker.is_file() and not marker.is_symlink()
                 marker.write_text("0.0.0\n")
-    return PreviewCase(project, env, identity, tuple(setup))
+    return PreviewCase(project, env, identity, setup)
 
 
 def copy_case(case: PreviewCase, sandbox: Path) -> PreviewCase:
