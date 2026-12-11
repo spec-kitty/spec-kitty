@@ -16,9 +16,11 @@ from typing import Any
 
 import pytest
 
+from specify_cli.consolidation.merge_attribute_guard import builtin_merge_env
 from specify_cli.coordination.coherence import NothingIsResidue
 from specify_cli.git import destructive_guard, ref_advance
 from specify_cli.git.destructive_guard import (
+    MergeEnvProvider,
     BRANCH_DELETE_REFUSED_BY_GIT,
     BRANCH_IS_PRIMARY,
     DESTRUCTIVE_OP_ONLY_COPY,
@@ -105,7 +107,7 @@ def _ancestor(repo: Path) -> Callable[[str, str], bool]:
 
 
 def _remove(repo: Path, removal: LandedRemoval, *, busy: bool | None = False) -> LandedRemovalResult:
-    return guarded_landed_removal(repo, removal, context=NothingIsResidue(), processes_in=lambda _path: busy, absorbed=_ancestor(repo))
+    return guarded_landed_removal(repo, removal, context=NothingIsResidue(), processes_in=lambda _path: busy, absorbed=_ancestor(repo), merge_env=builtin_merge_env)
 
 
 def _refused(repo: Path, removal: LandedRemoval, *, busy: bool | None = False) -> str:
@@ -523,8 +525,10 @@ def test_o5_a_commit_made_during_the_slow_checks_is_caught_before_the_removal(re
     real = destructive_guard._keep_before_removal
     late: list[str] = []
 
-    def keep_then_commit(repo_root: Path, removal: LandedRemoval, env: dict[str, str] | None) -> tuple[str | None, tuple[str, ...]]:
-        kept = real(repo_root, removal, env)
+    def keep_then_commit(
+        repo_root: Path, removal: LandedRemoval, env: dict[str, str] | None, merge_env: MergeEnvProvider | None
+    ) -> tuple[str | None, tuple[str, ...]]:
+        kept = real(repo_root, removal, env, merge_env)
         late.append(_commit(worktree, "late.txt"))
         return kept
 

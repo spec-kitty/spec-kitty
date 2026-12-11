@@ -66,13 +66,16 @@ def _landing_sha(landed: Landed) -> str:
 
 @pytest.mark.parametrize(
     ("by_ref_name", "allowed_again"),
-    [(False, 1), (True, 2)],
+    # +2 over the merge itself: the merge-attribute guard's config and check-attr reads, live by design
+    # (#5604 review fold I2: the run's read cache cannot see global, system or include.path config).
+    [(False, 3), (True, 4)],
     ids=["commit-id", "ref-name"],
 )
 def test_a_repeated_proof_in_one_run_starts_almost_no_git_process(landed: Landed, spawns: GitSpawns, by_ref_name: bool, allowed_again: int) -> None:
     """A commit id is read once; lane cleanup's ``refs/heads/<target>`` is pinned to one commit per proof.
 
-    Only the in-memory merge (merge-tree --write-tree), and for a ref name its one resolution, may run again.
+    Only the in-memory merge (merge-tree --write-tree) and its merge-attribute guard's two live reads, and for a
+    ref name its one resolution, may run again.
     """
     tip = landed.tip()
     landing = _TARGET if by_ref_name else _landing_sha(landed)

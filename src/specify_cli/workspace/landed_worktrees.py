@@ -115,6 +115,7 @@ from typing import Any
 from kernel.git import GitCommandError, decode_path, run_git
 from kernel.git.listing import ignored_entries, index_entries
 from kernel.git.remote import configured_remotes, tracking_ref
+from specify_cli.consolidation.merge_attribute_guard import builtin_merge_env
 from specify_cli.git.worktree_listing import WorktreeEntry, worktree_entries
 from specify_cli.coordination.coherence import NothingIsResidue
 from specify_cli.core.constants import KITTY_SPECS_DIR
@@ -977,6 +978,7 @@ def _prune_one(repo_root: Path, verdict: WorktreeVerdict, ctx: _Context) -> Prun
             context=NothingIsResidue(),
             processes_in=_process_probe(ctx),
             absorbed=_absorption_proof(repo_root, _lane_mission_slug(repo_root, verdict.branch)),
+            merge_env=builtin_merge_env,
         )
     except DestructiveOpRefused as exc:
         return _outcome(verdict, refusal=_GUARD_REFUSALS.get(exc.error_code, exc.error_code))
