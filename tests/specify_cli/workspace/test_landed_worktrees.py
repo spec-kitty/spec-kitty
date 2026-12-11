@@ -700,8 +700,10 @@ def test_json_shapes_use_the_data_model_field_names(repo: Path, tmp_path: Path) 
         "recreate",
         "refusal",
         "kept_commits",
+        "kept_worktree_refs",
     }
     assert outcome.to_json()["kept_commits"] == [], "the #7211 key is additive and empty by default"
+    assert outcome.to_json()["kept_worktree_refs"] == [], "the #7302 key is additive and empty by default"
     kept = PruneOutcome(
         path=Path("/x"),
         branch="b",
