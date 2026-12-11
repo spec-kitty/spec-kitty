@@ -47,7 +47,7 @@ from specify_cli.consolidation._constants import TARGET_BRANCH_CONTENT_CONFLICT
 from specify_cli.consolidation.config import MergeStrategy
 from specify_cli.consolidation.drivers import META_DRIVER_TWO_WAY_ENV
 from specify_cli.consolidation.git_probes import mission_residue_context
-from specify_cli.consolidation.workspace import abort_scratch_merge, remove_scratch_worktree
+from specify_cli.consolidation.workspace import abort_scratch_merge, held_merge_scratch, remove_scratch_worktree
 from specify_cli.state.contract import is_target_owned_path
 
 
@@ -1603,12 +1603,9 @@ def _merge_branch_into(
 
     Raises RuntimeError on merge failure (including conflicts).
     """
-    import tempfile
 
     residue_context = mission_residue_context(repo_root, mission_slug)
     own_dir_names = own_mission_dir_names(repo_root, mission_slug)
-    tmp_dir = tempfile.mkdtemp(prefix="kitty-merge-")
-    tmp_path = Path(tmp_dir)
 
     # Single environment authority for the lane-merge pipeline (AC-F1).
     _env = make_merge_env()
@@ -1619,6 +1616,9 @@ def _merge_branch_into(
     # removed first, then ``info/attributes`` restored) so it never persists into
     # a later ``auto_rebase`` (#2709/#2711 — see _ephemeral_merge_driver_activation).
     with ExitStack() as _stack:
+        # #8097: the scratch directory is held alive by an OS lock for this merge, so a later run
+        # can tell a killed run's leftover (prune_dead_merge_scratch) from a live one.
+        tmp_path = _stack.enter_context(held_merge_scratch())
         _stack.enter_context(_ephemeral_merge_driver_activation(repo_root))
         # The merge worktree is this function's own scratch checkout (tool-owned, #5965).
         _stack.callback(remove_scratch_worktree, tmp_path, env=_env)

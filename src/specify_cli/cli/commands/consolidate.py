@@ -261,7 +261,7 @@ from specify_cli.consolidation.state import (
     release_merge_lock_if_owned,
     save_state,
 )
-from specify_cli.consolidation.workspace import get_merge_workspace_path
+from specify_cli.consolidation.workspace import get_merge_workspace_path, prune_dead_merge_scratch
 from specify_cli.coordination.teardown import ProjectionTeardownAbort
 from specify_cli.coordination.transaction_errors import BookkeepingPolicyRefused
 from specify_cli.post_merge.retrospective_terminus import run_retrospective_postcondition
@@ -466,17 +466,12 @@ def _abort_may_mutate_topology(state: ConsolidationState) -> bool:
 
 
 def _abort_hold_global_lock_or_exit(repo_root: Path, state: ConsolidationState) -> None:
-    """Hold the global consolidation lock for the abort, or refuse (exit 1) while another mission's merge is live.
+    """Hold the global consolidation lock for the abort, or refuse (exit 1) while a consolidation runs.
 
-    Built from the public lock API only (no second lock path). A lock we already
-    own, a provably-dead owner's lock and a legacy unowned lock do not block: the
-    trailing owner-gated release in ``_dispatch_abort`` reclaims or leaves them.
-
-    Decision (review cycle 1, item 3): a dead owner's lock or a legacy *unowned*
-    lock (no owner token to attribute it to any mission) does not refuse; the
-    restore then runs without the lock. A legacy unowned lock predates owner
-    tokens, so there is no mission whose liveness could be checked here, and
-    refusing would leave the operator unable to abort at all.
+    Built from the public lock API only (no second lock path). #8097: the lock is an OS lock held
+    by a running process, so a lock left by a killed run never blocks (the trailing release in
+    ``_dispatch_abort`` removes its holder record), and one this abort cannot take is held by a
+    live run, of this Mission or another: the abort refuses rather than restore branches under it.
 
     #6770: "no snapshot" no longer implies "nothing left to mutate". A rollback that restored
     everything re-baselines the record, so a snapshot-less record is now the normal
@@ -491,12 +486,12 @@ def _abort_hold_global_lock_or_exit(repo_root: Path, state: ConsolidationState) 
     if acquire_merge_lock(_GLOBAL_MERGE_LOCK, repo_root, owner_token=state.mission_id):
         return
     owner = read_merge_lock_owner(_GLOBAL_MERGE_LOCK, repo_root)
-    if owner is not None and owner != state.mission_id and has_active_consolidation(repo_root, owner):
-        console.print(
-            "[red]Error:[/red] another mission's consolidation holds the merge lock and is still active; "
-            "refusing to abort (nothing was restored or cleared). Finish or abort that consolidation first."
-        )
-        raise typer.Exit(1)
+    held_by = f"the consolidation of Mission {owner}" if owner else "another consolidation"
+    console.print(
+        f"[red]Error:[/red] {escape(held_by)} is running in this repository and holds the merge lock; refusing to abort "
+        "while it runs (nothing was restored or cleared). Let it finish (or stop it), then run this command again."
+    )
+    raise typer.Exit(1)
 
 
 @dataclass(frozen=True)
@@ -808,7 +803,11 @@ def _dispatch_abort(repo_root: Path, mission: str | None, release: _ReleaseReque
     if _lock_outcome in ("released_owned", "released_stale"):
         console.print("[green]Removed merge lock.[/green]")
     elif _lock_outcome == "left_live":
-        console.print("[yellow]Left the merge lock in place[/yellow] — it is held by another mission's still-active merge (not this abort's to release).")
+        console.print("[yellow]Left the merge lock in place[/yellow] — a running consolidation holds it (not this abort's to release).")
+    # #8097: a killed run's merge scratch worktree (one no live process holds) may hold the only copy of
+    # its commit; it is kept on a ref and removed. A live run's scratch is never touched.
+    for line in prune_dead_merge_scratch(repo_root):
+        console.print(line, markup=False, soft_wrap=True)
 
     # T003: Remove the legacy .kittify/merge-state.json (pre-mission-scoped releases).
     _legacy_state_path = repo_root / KITTIFY_DIR / "merge-state.json"
