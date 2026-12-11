@@ -19,7 +19,7 @@ import ulid as _ulid_mod
 from pydantic import BaseModel, ConfigDict
 
 from kernel.clock import now_utc_iso
-from specify_cli.retrospective.schema import ActorRef, Mode
+from specify_cli.retrospective.schema import ActorRef
 
 logger = logging.getLogger(__name__)
 
@@ -56,59 +56,6 @@ RETROSPECTIVE_EVENT_NAMES: frozenset[str] = (
 # ---------------------------------------------------------------------------
 # Payload models
 # ---------------------------------------------------------------------------
-
-
-class RequestedPayload(BaseModel):
-    """Payload for retrospective.requested event."""
-
-    model_config = ConfigDict(extra="forbid")
-
-    mode: Mode
-    terminus_step_id: str
-    requested_by: ActorRef
-
-
-class StartedPayload(BaseModel):
-    """Payload for retrospective.started event."""
-
-    model_config = ConfigDict(extra="forbid")
-
-    facilitator_profile_id: str
-    action_id: str
-
-
-class CompletedPayload(BaseModel):
-    """Payload for retrospective.completed event.
-
-    findings_summary is keyed by helped/not_helpful/gaps mapping to int counts.
-    """
-
-    model_config = ConfigDict(extra="forbid")
-
-    record_path: str
-    record_hash: str
-    findings_summary: dict[str, int]
-    proposals_count: int
-
-
-class SkippedPayload(BaseModel):
-    """Payload for retrospective.skipped event (HiC-only)."""
-
-    model_config = ConfigDict(extra="forbid")
-
-    record_path: str
-    skip_reason: str
-    skipped_by: ActorRef
-
-
-class FailedPayload(BaseModel):
-    """Payload for retrospective.failed event."""
-
-    model_config = ConfigDict(extra="forbid")
-
-    failure_code: str
-    message: str
-    record_path: str | None = None
 
 
 class ProposalGeneratedPayload(BaseModel):
@@ -216,9 +163,7 @@ def emit_retrospective_event(
     # ``materialize`` below takes its own (re-entrant) lock and stays outside.
     # No ``nullcontext()`` degrade at this site (conscious choice): the lock
     # root resolver never fails, so there is no "no root" case to skip for.
-    # This entry point is superseded by ``post_merge.retrospective_terminus``
-    # (``run_terminus``: do not add new callers); it is hardened because a
-    # present-but-superseded raw writer is still an unlocked writer (Q3).
+    # It is hardened because a raw writer is still an unlocked writer (Q3).
     from specify_cli.retrospective.lifecycle_events import retro_status_lock
     from specify_cli.status._unsafe import append_raw_rows_atomic
 

@@ -38,7 +38,6 @@ import pytest
 
 from specify_cli.retrospective.schema import RetrospectiveRecord
 from specify_cli.retrospective.writer import (
-    canonical_record_path,
     resolve_retrospective_home,
     write_record,
 )
@@ -198,37 +197,6 @@ def test_write_record_lands_in_durable_primary_home(tmp_path: Path) -> None:
         f"write_record wrote the record under {written} — a coord-husk leak (#1771)."
     )
     assert written.resolve() == (primary_dir / "retrospective.yaml").resolve()
-
-
-# --------------------------------------------------------------------------- #
-# T036 — Payload parity: the lifecycle-event payload path equals the actual home
-#        (no longer the hardcoded ``.kittify/missions/<id>/`` string for site #6).
-# --------------------------------------------------------------------------- #
-def test_runtime_payload_path_equals_actual_durable_home(tmp_path: Path) -> None:
-    """Site #6 ``_record_path_str`` reports the ACTUAL durable home, not ``.kittify``.
-
-    Before WP03 the runtime terminus payload hardcoded
-    ``repo_root / .kittify / missions / <id> / retrospective.yaml`` — re-splitting
-    the brain (the record re-homed but the event still reported the legacy path).
-    The payload must now equal the canonical durable home.
-    """
-    _seed_divergent_coord_topology(tmp_path)
-    from runtime.next._internal_runtime.retrospective_terminus import _record_path_str
-
-    record = _record_for(SLUG_WITH_MID8)
-    payload_str = _record_path_str(record, tmp_path)
-    payload = Path(payload_str)
-
-    # #5868: the tracked event payload is repository-relative -- never the
-    # operator's absolute home path.
-    assert not payload.is_absolute()
-    assert payload_str == f"kitty-specs/{SLUG_WITH_MID8}/retrospective.yaml"
-    assert ".kittify" not in payload.parts, (
-        "Runtime payload still reports the legacy .kittify/missions/ path — the "
-        "brain is re-split (site #6 not consolidated)."
-    )
-    assert ".worktrees" not in payload.parts
-    assert (tmp_path / payload).resolve() == canonical_record_path(tmp_path, SLUG_WITH_MID8).resolve()
 
 
 # --------------------------------------------------------------------------- #

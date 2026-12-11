@@ -1,7 +1,6 @@
-"""Canonical status-read surface tests for the retrospective gate and CLI (FR-009 / #1735).
+"""Canonical status-read surface tests for the retrospect CLI (FR-009 / #1735).
 
-WP05 (coordination-merge-stabilization-01KTXRVR, contract §A-r2): the
-retrospective completion gate (``retrospective/gate.py``) and the retrospect
+WP05 (coordination-merge-stabilization-01KTXRVR, contract §A-r2): the retrospect
 command surface (``cli/commands/agent_retrospect.py``) must read status events
 through the single canonical surface resolver
 (:func:`specify_cli.coordination.surface_resolver.resolve_status_surface`),
@@ -24,8 +23,6 @@ import pytest
 from specify_cli.cli.commands.agent_retrospect import (
     _mission_artifacts_sufficient_for_empty_record,
 )
-from specify_cli.retrospective.gate import is_completion_allowed
-from specify_cli.retrospective.schema import Mode, ModeSourceSignal
 
 pytestmark = [pytest.mark.unit, pytest.mark.fast]
 
@@ -33,13 +30,6 @@ _MISSION_SLUG = "coord-read-mission"
 _MISSION_ID = "01KTXRVRTESTGATE0000000001"  # 26-char ULID (test fixture)
 _MID8 = _MISSION_ID[:8]
 _COORD_BRANCH = f"kitty/mission-{_MISSION_SLUG}-{_MID8}"
-
-
-def _mode_autonomous() -> Mode:
-    return Mode(
-        value="autonomous",
-        source_signal=ModeSourceSignal(kind="explicit_flag", evidence="autonomous"),
-    )
 
 
 def _write_meta(mission_dir: Path) -> None:
@@ -83,20 +73,6 @@ def _build_coord_topology_repo(tmp_path: Path) -> tuple[Path, Path, Path]:
     return repo_root, primary_dir, coord_dir
 
 
-def _retro_completed_envelope() -> dict[str, object]:
-    # canonical-producer-exempt: #1735 -- legacy retrospective envelope fixture targets read-surface routing.
-    return {
-        "actor": {"id": "test-operator", "kind": "human", "profile_id": None},
-        "at": "2026-06-12T10:00:00+00:00",
-        "event_id": "01KTXRVRTESTGATE00000000E1",
-        "event_name": "retrospective.completed",
-        "mid8": _MID8,
-        "mission_id": _MISSION_ID,
-        "mission_slug": _MISSION_SLUG,
-        "payload": {},
-    }
-
-
 def _status_event(wp_id: str, from_lane: str, to_lane: str, event_id: str, at: str) -> dict[str, object]:
     return {
         "actor": "test-fixture",
@@ -121,60 +97,6 @@ def _write_jsonl(path: Path, rows: list[dict[str, object]]) -> None:
         "".join(json.dumps(row, sort_keys=True) + "\n" for row in rows),
         encoding="utf-8",
     )
-
-
-# ---------------------------------------------------------------------------
-# T024 — retrospective completion gate routes through resolve_status_surface
-# ---------------------------------------------------------------------------
-
-
-def test_gate_sees_coord_worktree_events_when_surfaces_diverge(tmp_path: Path) -> None:
-    """FR-009 / #1735 (T024): the completion gate must read the coord surface.
-
-    The ``retrospective.completed`` event is written ONLY to the coordination
-    worktree's event log. A gate still reading
-    ``feature_dir / "status.events.jsonl"`` directly sees no events and blocks
-    with ``missing_completion_autonomous`` (the pre-fix behavior); the routed
-    gate sees the coord event and allows completion.
-    """
-    repo_root, primary_dir, coord_dir = _build_coord_topology_repo(tmp_path)
-    _write_jsonl(coord_dir / "status.events.jsonl", [_retro_completed_envelope()])
-
-    # Divergence sanity: the primary feature dir has NO event log, so the only
-    # way the gate can see the completed event is via the coord surface.
-    assert not (primary_dir / "status.events.jsonl").exists()
-
-    decision = is_completion_allowed(
-        _MISSION_ID,
-        feature_dir=primary_dir,
-        repo_root=repo_root,
-        mode_override=_mode_autonomous(),
-    )
-
-    assert decision.allow_completion is True, (
-        "#1735 regression: the retrospective completion gate did not see the "
-        "retrospective.completed event in the coordination worktree — it is "
-        "still reading events through the primary checkout's feature_dir "
-        f"instead of resolve_status_surface (reason: {decision.reason.code})."
-    )
-    assert decision.reason.code == "completed_present"
-
-
-def test_gate_falls_back_to_feature_dir_for_unresolvable_mission(tmp_path: Path) -> None:
-    """A mission with no resolvable meta.json keeps the historical behavior:
-    the passed ``feature_dir`` is the surface (legacy/test missions)."""
-    feature_dir = tmp_path / "feature"
-    _write_jsonl(feature_dir / "status.events.jsonl", [_retro_completed_envelope()])
-
-    decision = is_completion_allowed(
-        _MISSION_ID,
-        feature_dir=feature_dir,
-        repo_root=tmp_path,
-        mode_override=_mode_autonomous(),
-    )
-
-    assert decision.allow_completion is True
-    assert decision.reason.code == "completed_present"
 
 
 # ---------------------------------------------------------------------------

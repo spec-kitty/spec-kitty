@@ -297,11 +297,11 @@
     {
       "retired": "tests/integration/retrospective/test_hic_terminus_e2e.py",
       "replaced_by": [
-        "tests/integration/retrospective/test_lifecycle_hook.py::test_hic_operator_runs",
-        "tests/integration/retrospective/test_lifecycle_hook.py::test_hic_operator_skips"
+        "tests/runtime/test_bridge_retrospective.py::test_rich_hic_prompt_returns_run_now",
+        "tests/runtime/test_bridge_retrospective.py::test_rich_hic_prompt_requires_non_empty_skip_reason"
       ],
       "issue": 6101,
-      "note": "Duplicate of the human-in-command run and skip cases. Its two extra assertions (the persisted record's status and mission_id, the requested actor id) were folded into the surviving tests first."
+      "note": "Was folded into test_lifecycle_hook.py (human-in-command run and skip through run_terminus). That terminus was later removed as production-unreachable; the listed tests cover the human-in-command prompt helper (run now, and a skip needs a non-empty reason), which itself has no production caller left."
     },
     {
       "retired": "tests/integration/sparse_checkout/test_implement_preflight_blocks.py",
@@ -815,6 +815,62 @@
       ],
       "issue": 6101,
       "note": "Same assertions with the lane order reversed: lane-a = [WP01, WP02] and the started worktree keeps its work."
+    },
+    {
+      "retired": "tests/integration/retrospective/test_autonomous_terminus_e2e.py",
+      "replaced_by": [
+        "tests/runtime/test_terminal_gate_before_completion.py::test_allowed_terminal_step_completes_after_the_gate",
+        "tests/integration/retrospective/test_default_flow_healthy.py::test_default_flow_healthy_writes_record_and_emits_captured"
+      ],
+      "issue": 8032,
+      "note": "Its subject was removed as production-unreachable: it drove run_terminus (runtime/next/_internal_runtime/retrospective_terminus.py), which no production code called. Not an absorption of the same assertions: the listed tests cover the live completion path (the engine's before_run_completed gate, and the facilitator that writes the record and emits the capture event)."
+    },
+    {
+      "retired": "tests/integration/retrospective/test_lifecycle_hook.py",
+      "replaced_by": [
+        "tests/runtime/test_terminal_gate_before_completion.py::test_refused_terminal_step_runs_gate_before_anything_is_written",
+        "tests/runtime/test_terminal_gate_before_completion.py::test_allowed_terminal_step_completes_after_the_gate",
+        "tests/runtime/test_terminal_gate_before_completion.py::test_legacy_refusal_is_a_typed_retrospective_gate_decision",
+        "tests/runtime/test_bridge_retrospective.py::test_rich_hic_prompt_requires_non_empty_skip_reason"
+      ],
+      "issue": 8032,
+      "note": "Its subject was removed as production-unreachable: the run_terminus matrix (autonomous, human-in-command run and skip, missing callback) exercised a terminus no production code called. Not an absorption of the same assertions: the listed tests cover the live gate's refuse and allow paths and the human-in-command prompt's non-empty skip reason."
+    },
+    {
+      "retired": "tests/integration/retrospective/test_next_mission_sees_change.py",
+      "replaced_by": [
+        "tests/charter_pack_synthesizer/test_apply.py::TestAddGlossaryTerm::test_apply_success",
+        "tests/charter_pack_synthesizer/test_apply.py::TestAddGlossaryTerm::test_provenance_sidecar_written"
+      ],
+      "issue": 8032,
+      "note": "Its live half (apply_proposals writes the glossary term and a provenance sidecar naming the source mission and proposal) is asserted by the listed tests. The rest drove run_terminus, removed as production-unreachable."
+    },
+    {
+      "retired": "tests/integration/retrospective/test_silent_auto_run_blocked.py",
+      "replaced_by": [
+        "tests/runtime/test_terminal_gate_before_completion.py::test_refused_terminal_step_runs_gate_before_anything_is_written",
+        "tests/runtime/test_terminal_gate_before_completion.py::test_allowed_terminal_step_completes_after_the_gate"
+      ],
+      "issue": 8032,
+      "note": "Its subject was removed as production-unreachable: is_completion_allowed (specify_cli/retrospective/gate.py) had no production caller, so its mode-based verdict on seeded events was never enforced. Not an absorption of the same assertions: the listed tests cover the completion gate that is enforced."
+    },
+    {
+      "retired": "tests/integration/retrospective/test_silent_skip_blocked.py",
+      "replaced_by": [
+        "tests/runtime/test_terminal_gate_before_completion.py::test_refused_terminal_step_runs_gate_before_anything_is_written",
+        "tests/integration/retrospective/test_strict_flow_skip.py::test_strict_flow_skip_with_non_empty_reason"
+      ],
+      "issue": 8032,
+      "note": "Its subject was removed as production-unreachable: is_completion_allowed (specify_cli/retrospective/gate.py) had no production caller, so its verdict on a silent skip was never enforced. Not an absorption of the same assertions: the listed tests cover the enforced gate and the recorded skip with a reason."
+    },
+    {
+      "retired": "tests/integration/retrospective/test_strict_flow_block.py",
+      "replaced_by": [
+        "tests/runtime/test_terminal_gate_before_completion.py::test_refused_terminal_step_leaves_both_files_byte_identical",
+        "tests/runtime/test_terminal_gate_before_completion.py::test_legacy_refusal_is_a_typed_retrospective_gate_decision"
+      ],
+      "issue": 8032,
+      "note": "Its claim (a strict policy with a failing capture blocks completion and no MissionRunCompleted is written) is asserted on the live path by the listed tests. The retired test reached it through run_terminus and MissionCompletionBlocked, removed as production-unreachable."
     }
   ]
 }

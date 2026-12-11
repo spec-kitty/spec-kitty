@@ -279,11 +279,6 @@ def test_allowed_terminal_step_completes_after_the_gate(tmp_path: Path, monkeypa
 # ---------------------------------------------------------------------------
 
 
-def _gate_decision(code: str = "no_record", detail: str = "no retrospective record") -> Any:
-    """The part of a ``GateDecision`` the refusal reads: ``reason.code`` / ``reason.detail``."""
-    return SimpleNamespace(allow_completion=False, reason=SimpleNamespace(code=code, detail=detail))
-
-
 def _refusal_causes() -> list[Callable[[], Exception]]:
     return [
         lambda: RuntimeError("capture exploded"),
@@ -302,19 +297,6 @@ def test_legacy_refusal_is_a_typed_retrospective_gate_decision(tmp_path: Path, m
     assert (decision.reason or "").startswith("Retrospective gate refused completion")
     assert str(run.gate_failure) in (decision.reason or "")
     assert "Runtime engine error" not in (decision.reason or "")
-
-
-def test_legacy_refusal_carries_the_gate_reason_as_guard_failures(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    from runtime.next._internal_runtime.retrospective_hook import MissionCompletionBlocked
-
-    run = _Run(tmp_path, monkeypatch, path="commit_advance", policy=_strict_policy())
-    gate = _gate_decision("no_record", "no retrospective record")
-    run.gate_failure = MissionCompletionBlocked(gate)
-
-    decision = run.advance()
-
-    assert (decision.reason or "").startswith("Retrospective gate refused completion")
-    assert decision.guard_failures == ["no_record: no retrospective record"]
 
 
 def test_policy_error_is_a_typed_refusal(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:

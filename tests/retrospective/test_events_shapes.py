@@ -15,14 +15,9 @@ from spec_kitty_events import retrospective as upstream_retrospective
 
 from specify_cli.retrospective.events import (
     RETROSPECTIVE_EVENT_NAMES,
-    CompletedPayload,
-    FailedPayload,
     ProposalAppliedPayload,
     ProposalGeneratedPayload,
     ProposalRejectedPayload,
-    RequestedPayload,
-    SkippedPayload,
-    StartedPayload,
 )
 from specify_cli.retrospective.schema import ActorRef, Mode, ModeSourceSignal
 
@@ -40,144 +35,6 @@ _MODE = Mode(
     value="autonomous",
     source_signal=ModeSourceSignal(kind="environment", evidence="SK_MODE=autonomous"),
 )
-
-
-# ---------------------------------------------------------------------------
-# RequestedPayload
-# ---------------------------------------------------------------------------
-
-
-class TestRequestedPayload:
-    def test_valid(self) -> None:
-        p = RequestedPayload(
-            mode=_MODE,
-            terminus_step_id="step-final",
-            requested_by=_RUNTIME_ACTOR,
-        )
-        assert p.terminus_step_id == "step-final"
-
-    def test_rejects_extra(self) -> None:
-        with pytest.raises(ValidationError):
-            RequestedPayload(
-                mode=_MODE,
-                terminus_step_id="step-final",
-                requested_by=_RUNTIME_ACTOR,
-                extra_field="bad",  # type: ignore[call-arg]
-            )
-
-    def test_requires_mode(self) -> None:
-        with pytest.raises(ValidationError):
-            RequestedPayload(
-                terminus_step_id="step-final",
-                requested_by=_RUNTIME_ACTOR,
-            )  # type: ignore[call-arg]
-
-
-# ---------------------------------------------------------------------------
-# StartedPayload
-# ---------------------------------------------------------------------------
-
-
-class TestStartedPayload:
-    def test_valid(self) -> None:
-        p = StartedPayload(
-            facilitator_profile_id="retrospective-facilitator",
-            action_id="retrospect",
-        )
-        assert p.facilitator_profile_id == "retrospective-facilitator"
-
-    def test_rejects_extra(self) -> None:
-        with pytest.raises(ValidationError):
-            StartedPayload(
-                facilitator_profile_id="retrospective-facilitator",
-                action_id="retrospect",
-                extra_field="bad",  # type: ignore[call-arg]
-            )
-
-
-# ---------------------------------------------------------------------------
-# CompletedPayload
-# ---------------------------------------------------------------------------
-
-
-class TestCompletedPayload:
-    def test_valid(self) -> None:
-        p = CompletedPayload(
-            record_path="/kitty-specs/mission-foo/retrospective.yaml",
-            record_hash="abc123",
-            findings_summary={"helped": 2, "not_helpful": 1, "gaps": 3},
-            proposals_count=5,
-        )
-        assert p.proposals_count == 5
-        assert p.findings_summary["helped"] == 2
-
-    def test_rejects_extra(self) -> None:
-        with pytest.raises(ValidationError):
-            CompletedPayload(
-                record_path="/path",
-                record_hash="abc",
-                findings_summary={},
-                proposals_count=0,
-                extra_field="bad",  # type: ignore[call-arg]
-            )
-
-    def test_requires_all_fields(self) -> None:
-        with pytest.raises(ValidationError):
-            CompletedPayload(record_path="/path")  # type: ignore[call-arg]
-
-
-# ---------------------------------------------------------------------------
-# SkippedPayload
-# ---------------------------------------------------------------------------
-
-
-class TestSkippedPayload:
-    def test_valid(self) -> None:
-        p = SkippedPayload(
-            record_path="/path/to/skip.yaml",
-            skip_reason="No time this sprint",
-            skipped_by=_HUMAN_ACTOR,
-        )
-        assert p.skip_reason == "No time this sprint"
-
-    def test_rejects_extra(self) -> None:
-        with pytest.raises(ValidationError):
-            SkippedPayload(
-                record_path="/path",
-                skip_reason="reason",
-                skipped_by=_HUMAN_ACTOR,
-                extra_field="bad",  # type: ignore[call-arg]
-            )
-
-
-# ---------------------------------------------------------------------------
-# FailedPayload
-# ---------------------------------------------------------------------------
-
-
-class TestFailedPayload:
-    def test_valid_with_record_path(self) -> None:
-        p = FailedPayload(
-            failure_code="writer_io_error",
-            message="Could not write file",
-            record_path="/partial.yaml",
-        )
-        assert p.record_path == "/partial.yaml"
-
-    def test_valid_without_record_path(self) -> None:
-        p = FailedPayload(
-            failure_code="internal_error",
-            message="Unknown error",
-        )
-        assert p.record_path is None
-
-    def test_rejects_extra(self) -> None:
-        with pytest.raises(ValidationError):
-            FailedPayload(
-                failure_code="internal_error",
-                message="err",
-                extra_field="bad",  # type: ignore[call-arg]
-            )
 
 
 # ---------------------------------------------------------------------------

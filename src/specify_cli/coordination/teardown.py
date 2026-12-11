@@ -42,8 +42,7 @@ the persist→flatten→destroy ordering must be reasserted.
 
 Acyclic-import discipline (alphonso)
 ------------------------------------
-The retrospective-persist import is **function-local / lazy** (mirroring the
-convention at ``retrospective/gate.py``), so importing ``coordination`` never
+The retrospective-persist import is **function-local / lazy**, so importing ``coordination`` never
 drags in ``retrospective`` at module-import time. The seam symbol is
 deliberately **NOT** added to ``coordination/__init__.__all__`` — it is reachable
 only via this module path, keeping ``coordination/__init__`` free of the

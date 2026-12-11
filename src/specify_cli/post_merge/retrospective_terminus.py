@@ -72,8 +72,8 @@ def run_retrospective_postcondition(
     best-effort capture (fail-open: failure is recorded but does NOT abort).
 
     This function is the canonical call-site for FR-007.  It consolidates the
-    previously dead ``run_terminus`` path with the live runtime-bridge capture
-    path so that merge completion always triggers the learning loop.
+    post-merge check with the runtime-bridge capture path so that merge
+    completion always triggers the learning loop.
 
     Args:
         mission_slug: The mission slug (e.g. ``"017-my-feature"``).
@@ -99,9 +99,6 @@ def run_retrospective_postcondition(
         tracks the destination tip (the consolidation anchor, #5570) recognise the
         commit as its own instead of re-reading the branch tip.
 
-    Note:
-        ``run_terminus`` (the old dead-code stub in the lifecycle module) is
-        superseded by this function.  Do not add new callers of ``run_terminus``.
     """
     # Late import to keep module-level import graph clean and to avoid heavy
     # optional deps being pulled in unconditionally at CLI startup.

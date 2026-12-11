@@ -1780,26 +1780,25 @@ def test_no_local_coord_path_composition_in_status_surfaces() -> None:
 # coordination-merge-stabilization-01KTXRVR)
 # ---------------------------------------------------------------------------
 #
-# WP05 routed the last two Class A read stragglers — the retrospective
-# completion gate (``retrospective/gate.py``) and the retrospect command
-# surface (``cli/commands/agent_retrospect.py``) — through the canonical
+# WP05 routed the retrospect command surface
+# (``cli/commands/agent_retrospect.py``) through the canonical
 # ``resolve_status_surface``. Under coordination topology the authoritative
 # ``status.events.jsonl`` lives in the coordination worktree; a
-# ``feature_dir``-anchored direct read in these modules is exactly the #1735
+# ``feature_dir``-anchored direct read in this module is exactly the #1735
 # split-brain bug class.
 #
 # This ratchet EXTENDS the static-gate convention above (C-005: extend, never
-# fork) with an AST scan scoped to the two known read families in the two
-# fixed modules (research/risks: a tree-wide ``feature_dir`` scan has dozens
-# of legitimate hits on already-resolved surfaces, so the scope is the two
-# modules whose reads were routed):
+# fork) with an AST scan scoped to the two known read families in the fixed
+# module (research/risks: a tree-wide ``feature_dir`` scan has dozens of
+# legitimate hits on already-resolved surfaces, so the scope is the module
+# whose reads were routed):
 #
 # 1. ``read_events(<…feature_dir…>)`` — a feature_dir-anchored event read.
 # 2. ``<…feature_dir…> / "status.events.jsonl"`` — a direct event-log path
 #    composition.
 #
-# The only exempt locations are the routed seam helpers themselves
-# (``_read_status_log_retrospective_events`` / ``_canonical_status_events``), whose
+# The only exempt location is the routed seam helper itself
+# (``_canonical_status_events``), whose
 # legacy-mission fallback composes the path AFTER first consulting the one status
 # read door. The ratchet additionally asserts each seam exists and calls
 # ``resolve_status_read`` (ADR 2026-11-06-2; Mission lane-worktree-model-hardening
@@ -1809,7 +1808,6 @@ def test_no_local_coord_path_composition_in_status_surfaces() -> None:
 
 # module path → routed seam function names exempt from the read-family scan.
 _CANONICAL_STATUS_READ_FILES: dict[str, frozenset[str]] = {
-    "src/specify_cli/retrospective/gate.py": frozenset({"_read_status_log_retrospective_events"}),
     "src/specify_cli/cli/commands/agent_retrospect.py": frozenset({"_canonical_status_events"}),
 }
 
@@ -1865,8 +1863,8 @@ def test_no_feature_dir_anchored_status_event_reads() -> None:
     """AC10 / FR-009 / #1735: retrospective reads route through the canonical surface.
 
     Forbids ``feature_dir``-anchored ``read_events()`` calls and direct
-    ``status.events.jsonl`` path compositions in ``retrospective/gate.py`` and
-    ``cli/commands/agent_retrospect.py`` outside their routed seam helpers,
+    ``status.events.jsonl`` path compositions in
+    ``cli/commands/agent_retrospect.py`` outside its routed seam helper,
     and asserts each seam consults the read door ``resolve_status_read``. Reverting the
     WP05 T024/T025 routing reintroduces a forbidden read and turns this RED;
     renaming or deleting a seam surfaces its fallback reads as forbidden hits.

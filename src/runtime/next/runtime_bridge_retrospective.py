@@ -42,26 +42,14 @@ class RetrospectiveGateRefused(Exception):
     """The retrospective gate refused (or could not clear) a terminal advance.
 
     The one typed refusal every failure of the engine's ``before_run_completed``
-    hook is mapped to, on the legacy and the composition path alike: the gate's
-    own :class:`MissionCompletionBlocked`, the policy-resolution error and an
-    arbitrary capture exception. The original error is ``__cause__`` and
-    ``cause``; ``guard_failures`` is the gate's ``code: detail`` when the cause
-    carries a gate decision, else empty.
+    hook is mapped to, on the legacy and the composition path alike: the
+    policy-resolution error and any exception of the blocking capture. The
+    original error is ``__cause__`` and ``cause``.
     """
 
     def __init__(self, cause: BaseException) -> None:
         self.cause = cause
-        self.guard_failures = _gate_guard_failures(cause)
         super().__init__(str(cause))
-
-
-def _gate_guard_failures(cause: BaseException) -> list[str]:
-    """``["<code>: <detail>"]`` for a cause that carries a gate decision, else ``[]``."""
-    reason = getattr(getattr(cause, "decision", None), "reason", None)
-    code = getattr(reason, "code", None)
-    if code is None:
-        return []
-    return [f"{code}: {getattr(reason, 'detail', '')}"]
 
 
 class _BufferingRuntimeEmitter:
@@ -200,10 +188,9 @@ def _build_retrospective_facilitator_callback(
     repo_root: Path,
     provenance_kind: ProvenanceKind = "runtime_post_completion",
 ) -> Any:
-    """Build the facilitator callback that wires WP01/02/03 surfaces into the terminus.
+    """Build the capture callback: policy-resolve, generate, write, emit.
 
-    Returns a callable suitable for ``facilitator_callback=`` in ``run_terminus()``.
-    When invoked by the terminus, it:
+    When invoked by ``_run_retrospective_learning_capture``, it:
 
     1. Resolves policy via WP01 ``resolve_policy()``.
     2. Dispatches to the generator via WP02 ``generate_retrospective()``.

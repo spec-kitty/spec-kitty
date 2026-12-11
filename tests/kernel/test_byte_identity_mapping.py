@@ -243,14 +243,6 @@ REGISTRY: dict[str, RegisteredSite] = {
         producer=now_utc_iso,
         prior_signature=lambda instant: instant.isoformat(),
     ),
-    # _internal_runtime/retrospective_terminus.py's retired `_now_utc()`
-    # helper (named like the door's datetime-returning `now_utc`, but it
-    # returned a str -- same shape as `now_utc_iso`). Prior:
-    # `datetime.now(UTC).isoformat()` -> now_utc_iso().
-    "runtime._internal_runtime.retrospective_terminus#now_ts": RegisteredSite(
-        producer=now_utc_iso,
-        prior_signature=lambda instant: instant.isoformat(),
-    ),
     # runtime_bridge.py's two `now` sites (identical prior contract). Prior:
     # `datetime.now(UTC).isoformat()` -> now_utc_iso().
     "runtime.runtime_bridge#now": RegisteredSite(
