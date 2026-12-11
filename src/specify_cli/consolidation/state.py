@@ -19,7 +19,7 @@ from kernel.atomic import atomic_write
 from kernel.clock import now_utc_iso
 from kernel.errors import GuardedReadError
 from kernel.guarded_read import read_guarded
-from kernel.locks import LockNotAcquired, SyncMachineFileLock
+from kernel.locks import LockNotAcquired, SyncMachineFileLock, anchored_lock_path
 from specify_cli.consolidation.workspace import STATE_FILENAME, get_merge_runtime_dir, post_fix_marker_path
 
 __all__ = [
@@ -53,6 +53,7 @@ _LOCK_FILE = "lock"
 #: The OS advisory lock (#8097): held by the running consolidate for its whole run and released by the
 #: kernel when that process exits, however it exits. ``_LOCK_FILE`` beside it only records who holds it.
 _OS_LOCK_FILE = "run.lock"
+_OS_LOCK_SUBDIRECTORY = "consolidate-merge"
 
 _logger = logging.getLogger(__name__)
 
@@ -735,8 +736,19 @@ def _lock_key(mission_id: str, repo_root: Path) -> tuple[str, str]:
     return (mission_id, str(repo_root.resolve()))
 
 
+def _git_common_dir(repo_root: Path) -> Path | None:
+    probe = subprocess.run(["git", "rev-parse", "--path-format=absolute", "--git-common-dir"], cwd=str(repo_root), capture_output=True, text=True, check=False)
+    return Path(probe.stdout.strip()) if probe.returncode == 0 and probe.stdout.strip() else None
+
+
 def _os_lock_path(mission_id: str, repo_root: Path) -> Path:
-    return get_merge_runtime_dir(mission_id, repo_root) / _OS_LOCK_FILE
+    """The lock-only file: under the git common dir's ``spec-kitty-locks/`` (never in the checkout, shared by every
+    worktree), keyed on the merge runtime directory; beside that directory only outside a git repository."""
+    runtime = get_merge_runtime_dir(mission_id, repo_root)
+    common = _git_common_dir(repo_root)
+    if common is None:
+        return runtime / _OS_LOCK_FILE
+    return anchored_lock_path(runtime, common_dir=common, subdirectory=_OS_LOCK_SUBDIRECTORY)
 
 
 def _held_by_a_live_process(mission_id: str, repo_root: Path) -> bool:
@@ -785,6 +797,7 @@ def acquire_merge_lock(mission_id: str, repo_root: Path, *, owner_token: str | N
         return False
     _HELD_LOCKS[key] = lock
     try:
+        get_merge_runtime_dir(mission_id, repo_root).mkdir(parents=True, exist_ok=True)
         atomic_write(get_merge_runtime_dir(mission_id, repo_root) / _LOCK_FILE, json.dumps({"owner_token": owner_token, "acquired_at": now_utc_iso()}))
     except BaseException:
         release_merge_lock(mission_id, repo_root)
