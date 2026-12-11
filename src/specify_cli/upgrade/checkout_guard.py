@@ -1,63 +1,71 @@
-"""Where ``spec-kitty upgrade`` may run: the repository root checkout, off Mission branches (R-3).
+"""Where ``spec-kitty upgrade`` may commit (R-3; operator decision 2026-12-11 on #8041).
 
 An upgrade writes, and by default commits, its migration churn on the branch
-checked out where it runs. On a Mission, lane or coordination branch that
-commit is Mission content no review covered: ``consolidate`` then refuses the
-lane (``LANE_MOVED_AFTER_APPROVAL``) or the work package needs a re-review.
+checked out where it runs. What this module protects is contribution integrity
+and approval evidence (ADR ``2026-10-04-5``), not a branch name or a checkout
+location as such:
 
-#5457 keeps upgrade out of the Mission worktrees it *visits*
-(:func:`~specify_cli.upgrade.worktree_selection.is_integrating_worktree`).
-This module applies the same rule to the checkout upgrade *runs in*, and
-refuses outright when that checkout sits under ``.worktrees/``: project-global
-upgrade state is written once, in the repository root checkout, and reaches
-every other checkout by integration.
-
-A detached HEAD in the repository root checkout is not refused (CI checks out
-commits detached), unlike a detached Mission worktree, which #5457 skips fail-safe.
+* **A worktree under ``.worktrees/``** is refused: project-global upgrade state
+  is written once, in the repository root checkout, and reaches every other
+  checkout by integration (#5457 keeps upgrade out of the worktrees it visits).
+* **A lane or coordination branch** is refused for the same reason.
+* **A ``single_branch`` Mission branch** is allowed while one of its work
+  packages has an open window (claimed or in progress) and none is under
+  review: the commit then lies inside that window, in the range its reviewer
+  sees, so the approval that follows covers it
+  (:mod:`specify_cli.consolidation.write_branch_bound`). In every other state
+  the commit would be content outside every review window, or after an
+  approval, and consolidate would refuse it; the refusal names that reason and
+  the recovery consolidation accepts: upgrade on the primary branch, then merge
+  it into the Mission branch (commits the target reaches are exempt there).
+  Refusing outright instead deadlocked a ``single_branch`` Mission whose
+  commands the compat gate blocked until an upgrade.
+* **A detached HEAD** refuses a run that writes: its commit would belong to no
+  branch. A preview (``--dry-run``, ``--plan-json``) still runs.
 """
 
 from __future__ import annotations
 
+import json
+import subprocess
+from collections.abc import Sequence
 from dataclasses import dataclass
 from pathlib import Path
+from typing import Any
 
+from mission_runtime import MissionTopology
 from specify_cli.core.constants import WORKTREES_DIR
 from specify_cli.core.git_ops import get_current_branch, resolve_primary_branch
 from specify_cli.lanes.branch_naming import parse_mission_slug_from_branch
+from specify_cli.migration.backfill_topology import topology_from_meta
 
 #: The checkout is a worktree under ``.worktrees/``.
 UPGRADE_IN_WORKTREE = "UPGRADE_IN_WORKTREE"
-#: The repository root checkout has a Mission, lane or coordination branch checked out.
+#: The checked-out branch is a Mission, lane or coordination branch an upgrade commit may not land on now.
 UPGRADE_ON_MISSION_BRANCH = "UPGRADE_ON_MISSION_BRANCH"
+#: HEAD is detached, so an upgrade commit would belong to no branch.
+UPGRADE_ON_DETACHED_HEAD = "UPGRADE_ON_DETACHED_HEAD"
+
+_OPEN_LANES = frozenset({"claimed", "in_progress"})
+_REVIEW_LANES = frozenset({"for_review", "in_review"})
+_APPROVED_LANES = frozenset({"approved", "done"})
 
 
 @dataclass(frozen=True)
 class CheckoutRefusal:
-    """Why upgrade will not run here, and how to run it where it may."""
+    """Why upgrade will not commit here, and the commands that bring the upgrade where it may."""
 
     code: str
     reason: str
-    repo_root: Path
-    primary_branch: str
-    change_directory: bool
-
-    @property
-    def remedy(self) -> tuple[str, ...]:
-        steps = [f"cd {self.repo_root}"] if self.change_directory else []
-        return (*steps, f"git switch {self.primary_branch}", "spec-kitty upgrade")
+    remedy: tuple[str, ...]
 
     @property
     def message(self) -> str:
-        return (
-            f"Refusing to upgrade: {self.reason}. An upgrade commits its migrations onto the "
-            "checked-out branch, so they would land on Mission work that consolidate refuses "
-            "(LANE_MOVED_AFTER_APPROVAL) or that needs a re-review. Run it from the repository "
-            "root checkout on the primary branch:"
-        )
+        return f"Refusing to upgrade: {self.reason}. Run from the repository root checkout instead:"
 
 
 def _primary_branch(repo_root: Path, current: str | None) -> str:
-    """The primary branch to name in the remedy; never a Mission branch (the resolver's last resort)."""
+    """The primary branch to name in a remedy; never a Mission branch (the resolver's last resort)."""
     primary = resolve_primary_branch(repo_root, current_branch=current, bias=False)
     return "<primary-branch>" if parse_mission_slug_from_branch(primary) is not None else primary
 
@@ -70,26 +78,118 @@ def _enclosing_worktrees_root(path: Path) -> Path | None:
     return None
 
 
-def upgrade_checkout_refusal(project_path: Path) -> CheckoutRefusal | None:
-    """Return why upgrade must not run in *project_path*, or ``None`` when it may. Reads only."""
+def _inside_work_tree(path: Path) -> bool:
+    try:
+        result = subprocess.run(["git", "rev-parse", "--is-inside-work-tree"], cwd=path, capture_output=True, text=True, check=False, timeout=10)
+    except (OSError, subprocess.TimeoutExpired):
+        return False
+    return result.returncode == 0 and result.stdout.strip() == "true"
+
+
+def _owning_mission(project: Path, branch: str) -> tuple[Path, dict[str, Any]] | None:
+    """The Mission in this checkout whose ``meta.json`` records *branch* as its Mission or coordination branch."""
+    specs = project / "kitty-specs"
+    if not specs.is_dir():
+        return None
+    for meta_path in sorted(specs.glob("*/meta.json")):
+        try:
+            meta = json.loads(meta_path.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            continue
+        if isinstance(meta, dict) and branch in (meta.get("mission_branch"), meta.get("coordination_branch")):
+            return meta_path.parent, meta
+    return None
+
+
+def _lanes_by_wp(mission_dir: Path) -> dict[str, str]:
+    from specify_cli.status.reducer import materialize_snapshot
+
+    snapshot = materialize_snapshot(mission_dir)
+    return {wp_id: str(state.get("lane")) for wp_id, state in snapshot.work_packages.items()}
+
+
+def _named(wp_ids: Sequence[str]) -> str:
+    return ", ".join(sorted(wp_ids))
+
+
+def _single_branch_reason(lanes: dict[str, str]) -> str | None:
+    """Why an upgrade commit on a single_branch Mission branch would escape review now, or ``None``."""
+    under_review = [wp for wp, lane in lanes.items() if lane in _REVIEW_LANES]
+    if under_review:
+        return (
+            f"{_named(under_review)} is under review: an upgrade commit now lands after the range its "
+            "reviewer sees, so the approval would cover content nobody reviewed"
+        )
+    if any(lane in _OPEN_LANES for lane in lanes.values()):
+        return None
+    approved = [wp for wp, lane in lanes.items() if lane in _APPROVED_LANES]
+    if approved:
+        return (
+            f"{_named(approved)} is approved and no work package is claimed or in progress: consolidate refuses "
+            "content committed after an approval (LANE_MOVED_AFTER_APPROVAL)"
+        )
+    return "no work package is claimed or in progress: consolidate refuses content committed outside every work package's review window"
+
+
+def _mission_branch_refusal(project: Path, branch: str) -> CheckoutRefusal | None:
+    primary = _primary_branch(project, branch)
+    to_primary = (f"git switch {primary}", "spec-kitty upgrade")
+    owner = _owning_mission(project, branch)
+    if owner is None:
+        return CheckoutRefusal(
+            UPGRADE_ON_MISSION_BRANCH,
+            f"{branch} is a Mission branch, and no Mission in this checkout records it, so its review state cannot be read",
+            to_primary,
+        )
+    mission_dir, meta = owner
+    slug = mission_dir.name
+    topology = topology_from_meta(meta, mission_dir)
+    if topology is not MissionTopology.SINGLE_BRANCH or meta.get("coordination_branch") == branch:
+        return CheckoutRefusal(
+            UPGRADE_ON_MISSION_BRANCH,
+            f"{branch} is a lane or coordination branch of Mission {slug} ({topology.value}); it receives upgrade state from {primary} by integration",
+            to_primary,
+        )
+    try:
+        lanes = _lanes_by_wp(mission_dir)
+    except Exception as exc:  # noqa: BLE001 -- any unreadable status log must refuse, never allow
+        reason: str | None = f"the status of Mission {slug} cannot be read ({exc}), so its review state is unknown"
+    else:
+        reason = _single_branch_reason(lanes)
+    if reason is None:
+        return None
+    return CheckoutRefusal(
+        UPGRADE_ON_MISSION_BRANCH,
+        f"{branch} is the branch of Mission {slug}, and {reason}",
+        (*to_primary, f"git switch {branch}", f"git merge {primary}"),
+    )
+
+
+def upgrade_checkout_refusal(project_path: Path, *, writes: bool = True) -> CheckoutRefusal | None:
+    """Return why upgrade must not commit in *project_path*, or ``None`` when it may. Reads only.
+
+    ``writes`` is False for a preview, which a detached HEAD does not refuse.
+    """
     resolved = project_path.resolve()
     branch = get_current_branch(resolved)
     repo_root = _enclosing_worktrees_root(resolved)
     if repo_root is not None:
         on = f" (branch {branch})" if branch else ""
+        primary = _primary_branch(repo_root, None)
         return CheckoutRefusal(
-            code=UPGRADE_IN_WORKTREE,
-            reason=f"{resolved} is a worktree under {WORKTREES_DIR}/{on}, not the repository root checkout",
-            repo_root=repo_root,
-            primary_branch=_primary_branch(repo_root, None),
-            change_directory=True,
+            UPGRADE_IN_WORKTREE,
+            f"{resolved} is a worktree under {WORKTREES_DIR}/{on}; upgrade writes project-global state once, in the repository root checkout",
+            (f"cd {repo_root}", f"git switch {primary}", "spec-kitty upgrade"),
         )
-    if branch is not None and parse_mission_slug_from_branch(branch) is not None:
-        return CheckoutRefusal(
-            code=UPGRADE_ON_MISSION_BRANCH,
-            reason=f"the checked-out branch {branch} is a Mission, lane or coordination branch",
-            repo_root=resolved,
-            primary_branch=_primary_branch(resolved, branch),
-            change_directory=False,
-        )
+    if branch is None:
+        if writes and _inside_work_tree(resolved):
+            primary = _primary_branch(resolved, None)
+            return CheckoutRefusal(
+                UPGRADE_ON_DETACHED_HEAD,
+                "HEAD is detached, so the upgrade commit would belong to no branch (a preview with --dry-run still runs)",
+                (f"git switch {primary}", "spec-kitty upgrade"),
+            )
+        return None
+    if parse_mission_slug_from_branch(branch) is not None:
+        return _mission_branch_refusal(resolved, branch)
     return None

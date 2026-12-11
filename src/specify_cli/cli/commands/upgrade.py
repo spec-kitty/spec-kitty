@@ -1081,9 +1081,10 @@ def _refuse_upgrade_outside_root_checkout(
     target: str | None,
     project: bool,
     no_worktrees: bool,
+    dry_run: bool,
 ) -> None:
-    """Refuse, before any write, an upgrade in a Mission checkout or under ``.worktrees/`` (R-3): exit 1."""
-    refusal = upgrade_checkout_refusal(project_path)
+    """Refuse, before any write, an upgrade whose commit would escape review, or that writes on a detached HEAD (R-3): exit 1."""
+    refusal = upgrade_checkout_refusal(project_path, writes=not (dry_run or plan_json))
     if refusal is None:
         return
     if plan_json:
@@ -2389,9 +2390,10 @@ def upgrade(
       4  Project migration required (BLOCK_PROJECT_MIGRATION)
       5  Project is too new for this CLI (BLOCK_CLI_UPGRADE) — not bypassable
       6  Project metadata corrupt (BLOCK_PROJECT_CORRUPT)
-      1  General error; a run in a worktree under ``.worktrees/`` or on a Mission
-         branch (UPGRADE_IN_WORKTREE / UPGRADE_ON_MISSION_BRANCH); a managed file
-         left for your review, or a ``--dry-run``
+      1  General error; a run in a worktree under ``.worktrees/``, on a Mission
+         branch where the upgrade commit would escape review, or a writing run on
+         a detached HEAD (UPGRADE_IN_WORKTREE / UPGRADE_ON_MISSION_BRANCH /
+         UPGRADE_ON_DETACHED_HEAD); a managed file left for your review, or a ``--dry-run``
          preview that could not be completed
 
     See also: ``docs/guides/how-to/installation/install-and-upgrade.md``
@@ -2475,14 +2477,14 @@ def upgrade(
         no_nag=no_nag,
     )
 
-    # R-3: upgrade commits onto the checked-out branch; never onto Mission work.
+    # R-3: upgrade commits onto the checked-out branch; never where that commit escapes review.
     _refuse_upgrade_outside_root_checkout(
         project_path,
         plan_json=plan_json,
         json_output=json_output,
         target=target,
         project=project,
-        no_worktrees=no_worktrees,
+        no_worktrees=no_worktrees,        dry_run=dry_run,
     )
 
     # #7173 (FR-007/FR-008): non-Mission worktrees are written only when opted in;
