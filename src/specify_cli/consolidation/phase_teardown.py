@@ -853,6 +853,8 @@ def _release_sequence(run: _MergeRunState, *, branch: str, target: str, base: st
         f"(1) To keep the change, land it on {target!r} BY HAND: in the checkout that holds {target!r} run "
         f"`git diff {base[:_SHORT]} {tip[:_SHORT]} -- {shown_paths} | git apply --3way` "
         f'(resolve a conflict by hand, keeping {target!r}\'s own fields) then `git commit -qm "Land the late coordination change by hand"`. '
+        f"This commits on {target!r} directly: run it only where repository policy and branch protection allow that "
+        "(printing it does not authorise bypassing branch protection). "
         "Skip this step to drop the change (then see the end of step 4). "
         f"(2) In the checkout that holds {branch!r} (`git worktree list` shows it; when none does, as after an "
         f"abort, run `git worktree add {_coordination_checkout(run)} {branch}` in the repository root checkout), run `{revert}`. "

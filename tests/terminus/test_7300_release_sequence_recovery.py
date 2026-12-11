@@ -107,6 +107,8 @@ def test_printed_release_sequence_recovers_a_late_coordination_commit(tmp_path: 
     injected = (mission.repo / _INJECTED_SHA_FILE).read_text(encoding="utf-8").strip()
     assert refused.returncode != 0 and "NOT deleted" in text, f"fixture: the teardown must refuse\n{text[-4000:]}"
     assert "While the late commit stands, `spec-kitty consolidate --resume` refuses with UNEXPLAINED_BRANCH_MOVE" in text, text[-4000:]
+    # Operator ruling 2026-12-11: the printed commit is an operator step, not a licence to bypass protection.
+    assert "does not authorise bypassing branch protection" in text, text[-4000:]
 
     steps = _steps(text)
     assert sorted(steps) == [1, 2, 3, 4], steps
