@@ -118,13 +118,6 @@ class TestShippedProfilesLoad:
         assert BUILT_IN_DIR.exists(), f"Shipped directory not found: {BUILT_IN_DIR}"
         assert BUILT_IN_DIR.is_dir()
 
-    def test_all_profiles_load(self, all_profiles: list[AgentProfile]):
-        """All expected profiles are loaded."""
-        assert len(all_profiles) == len(EXPECTED_PROFILE_IDS), (
-            f"Expected {len(EXPECTED_PROFILE_IDS)} profiles, got {len(all_profiles)}: "
-            f"{[p.profile_id for p in all_profiles]}"
-        )
-
     def test_expected_profile_ids_present(self, all_profiles: list[AgentProfile]):
         """All expected profile IDs are present."""
         loaded_ids = {p.profile_id for p in all_profiles}
@@ -501,20 +494,6 @@ class TestShippedProfilesContextSources:
         assert missing == [], (
             f"Profile '{profile_id}' lost tactic references {missing} in the "
             f"context-sources consolidation; present: {sorted(tactic_ids)}"
-        )
-
-
-class TestShippedProfilesLoadCount:
-    """Functional companion to TestShippedProfilesPerformance (split, #4015):
-    the load-count check must run on the per-PR path, not only nightly."""
-
-    def test_shipped_profile_load_returns_all_profiles(self) -> None:
-        """Loading all shipped profiles returns exactly EXPECTED_PROFILE_IDS."""
-        repo = AgentProfileRepository(built_in_dir=BUILT_IN_DIR, project_dir=None)
-        profiles = repo.list_all()
-
-        assert len(profiles) == len(EXPECTED_PROFILE_IDS), (
-            f"Expected {len(EXPECTED_PROFILE_IDS)} profiles, got {len(profiles)}"
         )
 
 

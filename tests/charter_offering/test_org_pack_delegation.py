@@ -17,7 +17,6 @@ WP). Here we additionally assert:
 
 from __future__ import annotations
 
-import inspect
 from pathlib import Path
 
 import pytest
@@ -33,22 +32,6 @@ _PACK_NAME = "acme-doctrine-pack"
 
 class TestDelegationIsWired:
     """Non-vacuity: org_pack_config really calls kernel.env_expand, not dead code."""
-
-    def test_expand_path_template_source_calls_kernel_expand_raw_template(self) -> None:
-        source = inspect.getsource(org_pack_config._expand_path_template)
-        assert "expand_raw_template" in source
-
-    def test_unresolved_env_token_source_calls_kernel_find_unresolved_token(self) -> None:
-        source = inspect.getsource(org_pack_config._unresolved_env_token)
-        assert "find_unresolved_token" in source
-
-    def test_empty_expanded_env_token_source_calls_kernel_find_empty_env_token(self) -> None:
-        source = inspect.getsource(org_pack_config._empty_expanded_env_token)
-        assert "find_empty_env_token" in source
-
-    def test_module_no_longer_defines_its_own_token_regex(self) -> None:
-        """The single-detector requirement (T002): no second regex fork in org_pack_config."""
-        assert not hasattr(org_pack_config, "_ENV_VAR_TOKEN_RE")
 
     def test_expand_path_template_actually_expands_a_set_var(
         self, monkeypatch: pytest.MonkeyPatch

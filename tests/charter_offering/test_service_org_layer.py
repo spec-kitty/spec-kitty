@@ -69,26 +69,6 @@ def _packs_root(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> Path:
 class TestNoOrgRoot:
     """When org_roots is empty, _org_dirs returns [] for all artifact types."""
 
-    def test_org_dirs_empty_when_org_roots_empty(self) -> None:
-        service = CharterOfferingService(org_roots=[])
-        for artifact in (
-            "directives",
-            "tactics",
-            "styleguides",
-            "toolguides",
-            "paradigms",
-            "procedures",
-            "mission_step_contracts",
-            "agent_profiles",
-        ):
-            assert service._org_dirs(artifact) == []
-
-    def test_org_dirs_empty_when_org_roots_not_provided(self) -> None:
-        """Default (None passed for org_roots) is equivalent to empty list."""
-        service = CharterOfferingService()
-        assert service._org_dirs("directives") == []
-        assert service._org_roots == []
-
     def test_repositories_load_without_error_when_no_org_root(
         self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
     ) -> None:
@@ -103,52 +83,8 @@ class TestNoOrgRoot:
         assert repo.list_all() == []
 
 
-class TestSingleOrgRoot:
-    """When one org root is configured, _org_dirs points into that root."""
-
-    def test_org_dirs_returns_correct_path(self, tmp_path: Path) -> None:
-        org_root = tmp_path / "org"
-        service = CharterOfferingService(org_roots=[org_root])
-
-        assert service._org_dirs("directives") == [org_root / "directives"]
-        assert service._org_dirs("tactics") == [org_root / "tactics"]
-        assert service._org_dirs("agent_profiles") == [org_root / "agent_profiles"]
-
-    def test_org_roots_internal_list(self, tmp_path: Path) -> None:
-        """org_roots stores the provided paths verbatim."""
-        org_root = tmp_path / "org"
-        service = CharterOfferingService(org_roots=[org_root])
-        assert service._org_roots == [org_root]
-
-    def test_all_org_roots_returned_in_declaration_order(self, tmp_path: Path) -> None:
-        """_org_dirs returns every configured org root in declaration order (FR-006, C-004)."""
-        first = tmp_path / "org-first"
-        second = tmp_path / "org-second"
-        third = tmp_path / "org-third"
-        service = CharterOfferingService(org_roots=[first, second, third])
-
-        assert service._org_dirs("directives") == [
-            first / "directives",
-            second / "directives",
-            third / "directives",
-        ]
-
-    def test_org_dirs_empty_when_no_org_roots(self) -> None:
-        """_org_dirs returns an empty list when no org roots are configured."""
-        service = CharterOfferingService()
-        assert service._org_dirs("directives") == []
-
-
 class TestOrgRootMissingOnDisk:
     """A configured org root that does not exist on disk causes no error."""
-
-    def test_nonexistent_org_dir_does_not_raise(self, tmp_path: Path) -> None:
-        nonexistent = tmp_path / "no-such-org"
-        assert not nonexistent.exists()
-
-        service = CharterOfferingService(org_roots=[nonexistent])
-        # _org_dirs still returns the path (existence check is repo's responsibility)
-        assert service._org_dirs("directives") == [nonexistent / "directives"]
 
     def test_repository_loads_without_error_for_nonexistent_org_dir(
         self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch

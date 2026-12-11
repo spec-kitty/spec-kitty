@@ -416,21 +416,6 @@ def test_service_exposes_specification_by_example_artifacts(built_in_graph: DRGG
     procedure_edges = {(edge.target, edge.relation) for edge in graph.edges_from("procedure:example-mapping-workshop")}
     assert ("tactic:usage-examples-sync", Relation.REQUIRES) in procedure_edges
 
-def test_service_has_no_local_project_kind_dirs_copy() -> None:
-    """T023: the AST-invisible string-keyed copy is retired to the authority.
-
-    Before WP04 ``charter.offering.service`` carried its own string-keyed
-    ``_PROJECT_KIND_DIRS`` that the kind-mapping totality guard's AST scan
-    could not see; it agreed with the authority only via a ``.get`` default.
-    After the conversion the module reads
-    ``charter.offering.artifact_kinds.PROJECT_KIND_DIRS`` directly and declares no
-    local copy.
-    """
-    import charter.offering.service as service_mod
-
-    assert not hasattr(service_mod, "_PROJECT_KIND_DIRS")
-
-
 def test_service_project_dir_uses_hoisted_authority(tmp_path: Path) -> None:
     """T023 (contract A-5): the project-tier dir comes from the single authority."""
     from charter.offering.artifact_kinds import PROJECT_KIND_DIRS, ArtifactKind

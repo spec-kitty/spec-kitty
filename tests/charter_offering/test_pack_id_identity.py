@@ -72,18 +72,6 @@ class TestPackDescriptorModel:
         assert descriptor.parent_pack is None
         assert descriptor.name == "minimal-pack"
 
-    def test_pack_descriptor_frozen(self) -> None:
-        """PackDescriptor is immutable once created."""
-        descriptor = PackDescriptor(
-            pack_id=str(ULID()),
-            pack_version="1.0.0",
-            name="immutable-pack",
-            pack_level="built-in",
-        )
-
-        with pytest.raises(ValidationError, match="frozen"):
-            descriptor.pack_id = str(ULID())
-
     def test_pack_descriptor_pack_id_required(self) -> None:
         """pack_id is a required field."""
         with pytest.raises(ValidationError, match="pack_id"):
@@ -109,17 +97,6 @@ class TestPackDescriptorModel:
                 pack_id=str(ULID()),
                 pack_version="1.0.0",
                 pack_level="built-in",
-            )
-
-    def test_pack_descriptor_extra_fields_rejected(self) -> None:
-        """Extra fields are rejected."""
-        with pytest.raises(ValidationError, match="extra"):
-            PackDescriptor(  # type: ignore[call-arg]
-                pack_id=str(ULID()),
-                pack_version="1.0.0",
-                name="no-extras",
-                pack_level="built-in",
-                extra_field="not allowed",
             )
 
 

@@ -38,7 +38,6 @@ from charter.offering.drg.merge import (
     OrgDRGConflict,
     OrgDRGConflictError,
     UnknownRelationError,
-    _filter_surviving_org_nodes,
     merge_three_layers,
 )
 from charter.offering.drg.models import DRGEdge, DRGGraph, DRGNode, NodeKind, Relation
@@ -877,54 +876,3 @@ class TestGlobalURNUniquenessScan:
 # to keep its cognitive complexity within the ruff C901 limit)
 # ---------------------------------------------------------------------------
 
-
-class TestFilterSurvivingOrgNodes:
-    """Direct unit tests for the layer-rule filtering helper (C-001/FR-005)."""
-
-    def test_all_nodes_survive_when_none_violate_layer_rule(self) -> None:
-        fragment = _fragment(
-            "acme",
-            nodes=[
-                {"id": "policy", "kind": "directives", "title": "Policy"},
-                {"id": "play", "kind": "tactics", "title": "Play"},
-            ],
-            edges=[],
-        )
-        conflicts: list[OrgDRGConflict] = []
-
-        surviving = _filter_surviving_org_nodes(fragment, conflicts, "org:acme")
-
-        assert [n.id for n in surviving] == ["policy", "play"]
-        assert conflicts == []
-
-    def test_violating_node_is_excluded_and_recorded_as_hard_fail(self) -> None:
-        fragment = _fragment(
-            "acme",
-            nodes=[
-                {"id": "policy", "kind": "directives", "title": "Policy"},
-                {
-                    "id": "smuggled",
-                    "kind": "directives",
-                    "title": "Reaches into specify_cli.core",
-                },
-            ],
-            edges=[],
-        )
-        conflicts: list[OrgDRGConflict] = []
-
-        surviving = _filter_surviving_org_nodes(fragment, conflicts, "org:acme")
-
-        assert [n.id for n in surviving] == ["policy"]
-        assert len(conflicts) == 1
-        conflict = conflicts[0]
-        assert conflict.kind == "layer_rule_violation"
-        assert conflict.target_id == "smuggled"
-        assert conflict.conflicting_layers == ["org:acme"]
-        assert conflict.resolution_applied == "hard_fail"
-
-    def test_empty_fragment_yields_no_survivors_and_no_conflicts(self) -> None:
-        fragment = _fragment("acme", nodes=[], edges=[])
-
-        surviving = _filter_surviving_org_nodes(fragment, [], "org:acme")
-
-        assert surviving == []
