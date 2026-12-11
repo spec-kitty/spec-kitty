@@ -50,7 +50,6 @@ from tests._support.wall_clock_assertions import (
     format_wall_clock_assertion_violations,
 )
 from tests._support.xdist_scheduling import upgrade_unspecified_xdist_load_to_loadfile
-from tests.branch_contract import IS_2X_BRANCH
 from tests.mutmut_env import prepare_mutants_environment_from_cwd
 from tests.test_isolation_helpers import get_installed_version
 from tests.utils import REPO_ROOT, run, write_wp

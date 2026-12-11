@@ -401,7 +401,7 @@ from specify_cli.cli.commands.agent.tasks_move_task import (
     # re-exports: each is a live ``@patch("...agent.tasks.<name>")`` /
     # direct-import seam (test_tasks_move_task_seam.py,
     # test_coord_status_commit_2155.py, test_move_task_guard.py,
-    # test_review_feedback_pointer_2x_unit.py, test_tasks_helpers.py).
+    # test_tasks_helpers.py).
     _coord_status_events_path as _coord_status_events_path,
     _default_move_task_ports as _default_move_task_ports,
     _detect_arbiter_override as _detect_arbiter_override,

@@ -513,3 +513,14 @@ def test_sc005_no_preseed_rejection_renders_feedback_text_single_branch(tmp_path
     assert fix_prompt_path is not None
     prompt_text = fix_prompt_path.read_text(encoding="utf-8")
     assert "fix the retry backoff" in prompt_text
+
+
+def test_blank_malformed_and_missing_pointers_resolve_to_none(tmp_path: Path) -> None:
+    """A pointer that names nothing readable resolves to ``None`` and never raises."""
+    repo = tmp_path / "repo"
+    repo.mkdir()
+
+    assert workflow_cores.resolve_review_feedback_pointer(repo, "   ") is None
+    assert workflow_cores.resolve_review_feedback_pointer(repo, "feedback://bad-shape") is None
+    assert workflow_cores.resolve_review_feedback_pointer(repo, "feedback://001-test-feature/WP01/file.md") is None
+    assert workflow_cores.resolve_review_feedback_pointer(repo, "relative/path/that/does-not-exist.md") is None
