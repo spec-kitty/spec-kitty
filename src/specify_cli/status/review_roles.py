@@ -33,10 +33,9 @@ from specify_cli.status.models import (
     actor_full_identity,
     actor_identities_independent,
     actor_identity_str,
-    is_migration_actor,
     refine_actor_identity,
 )
-from specify_cli.status.work_package_lifecycle import GENERIC_IMPLEMENTATION_ACTORS, _actor_key
+from specify_cli.status.work_package_lifecycle import ActorClass, _actor_key, classify_actor, is_participant
 
 __all__ = [
     "generic_implementation_claimants",
@@ -90,19 +89,25 @@ def _is_reviewer_rework_verdict(event: StatusEvent) -> bool:
     return Lane(event.from_lane).value in _REVIEWER_SOURCE_LANES and bool(event.review_ref)
 
 
+#: A claim by one of these may name an implementer. ``UNKNOWN`` stays in: a claim with no
+#: identity is still a claim event, it just yields no identity to record.
+_CLAIMING_CLASSES = frozenset({ActorClass.PARTICIPANT, ActorClass.UNKNOWN})
+#: An unforced ``planned -> claimed`` by one of these opens a cycle whose implementer is not yet known.
+_PLACEHOLDER_CLASSES = frozenset({ActorClass.PLACEHOLDER, ActorClass.UNKNOWN})
+
+
 def _qualifies(event: StatusEvent) -> bool:
     """Whether ``event`` is an implementing claim by a real, non-generic actor.
 
-    A migration seed (:func:`is_migration_actor`, #6257) never qualifies, however
-    it is shaped: it restates history and is not governed work.
+    A placeholder, a migration seed (#6257) or a system write (#8006) never qualifies
+    (:func:`~specify_cli.status.work_package_lifecycle.classify_actor`): none of them is
+    governed work by an agent.
     """
-    if is_migration_actor(event.actor):
-        return False
     if Lane(event.to_lane).value not in _IMPLEMENTING_LANES:
         return False
     if _is_reviewer_rework_verdict(event):
         return False
-    return _actor_key(event.actor) not in GENERIC_IMPLEMENTATION_ACTORS
+    return classify_actor(event.actor) in _CLAIMING_CLASSES
 
 
 def latest_implementer_event(events: Sequence[StatusEvent], wp_id: str) -> StatusEvent | None:
@@ -120,11 +125,8 @@ def latest_implementer_event(events: Sequence[StatusEvent], wp_id: str) -> Statu
 
 
 def _submission_actor_ok(event: StatusEvent) -> bool:
-    """A real, non-generic, non-seed actor: the only kind whose identity may refine the record."""
-    if is_migration_actor(event.actor):
-        return False
-    key = _actor_key(event.actor)
-    return key is not None and key not in GENERIC_IMPLEMENTATION_ACTORS
+    """A real, non-generic, non-seed, non-system actor: the only kind whose identity may refine the record."""
+    return bool(is_participant(event.actor))
 
 
 def _recorded_role(actor: object) -> str | None:
@@ -174,6 +176,23 @@ def _is_implementer_submission(event: StatusEvent) -> bool:
     return False
 
 
+def _first_submitter(event: StatusEvent, review_claimant: str | None) -> str | None:
+    """The identity an unforced ``in_progress -> for_review`` by a real actor hands work in with, or ``None``.
+
+    With no implementer of record that actor is the implementer (#7902). ``None`` for every
+    other event, for the ``in_review -> for_review`` re-submission (with no record nothing
+    shows its actor is not the reviewer), and when the submitter may be the review claimant:
+    a reviewer handing its own review back in never becomes the implementer.
+    """
+    hop = (Lane(event.from_lane).value, Lane(event.to_lane).value)
+    if hop != (Lane.IN_PROGRESS.value, Lane.FOR_REVIEW.value) or event.force or not _submission_actor_ok(event):
+        return None
+    submitter: str | None = actor_full_identity(event.actor)
+    if review_claimant is not None and not actor_identities_independent(review_claimant, submitter):
+        return None
+    return submitter
+
+
 def is_implementer_resubmission_hop(from_lane: str | Lane | None, to_lane: str | Lane) -> bool:
     """Whether ``from_lane -> to_lane`` is the ``in_review -> for_review`` hop ``--as-implementer`` applies to (#7712)."""
     if from_lane is None:
@@ -191,10 +210,7 @@ def _is_new_claim_cycle(event: StatusEvent) -> bool:
 
 def _is_placeholder_new_cycle(event: StatusEvent) -> bool:
     """An unforced ``planned -> claimed`` by a placeholder actor: a new cycle whose implementer is not yet known."""
-    if not _is_new_claim_cycle(event) or is_migration_actor(event.actor):
-        return False
-    key = _actor_key(event.actor)
-    return key is None or key in GENERIC_IMPLEMENTATION_ACTORS
+    return _is_new_claim_cycle(event) and classify_actor(event.actor) in _PLACEHOLDER_CLASSES
 
 
 def _adds_nothing(record: str, identity: str) -> bool:
@@ -272,12 +288,15 @@ def implementer_identities(events: Sequence[StatusEvent], wp_id: str) -> tuple[s
       unforced real claim names the implementer of record; until then the previous record stands;
     * a claim whose identity adds nothing to the record (the record itself, or a less specific
       spelling of it, such as the implementer's own forced pull-back) changes nothing;
+    * with no record at all (every claim was a placeholder or a system write), an unforced
+      ``in_progress -> for_review`` submission by a real actor is the record (#7902, #8006),
+      unless the submitter may be the review claimant (a reviewer never becomes the implementer);
     * a submission refines the record (#7159), unless its submitter may be an identity kept
       beside the record or, for an ``--as-implementer`` re-submission, the review claimant, or
       the review claimant may itself be the implementer of record (not provably independent of it).
 
     An approval must be independent of every identity returned
-    (:func:`independent_of_implementers`). Empty when no qualifying claim exists.
+    (:func:`independent_of_implementers`). Empty when no qualifying claim and no such submission exists.
     """
     record: str | None = None
     others: list[str] = []
@@ -308,6 +327,11 @@ def implementer_identities(events: Sequence[StatusEvent], wp_id: str) -> tuple[s
             submitter = actor_full_identity(event.actor)
             if _submission_may_refine(event, submitter, others, review_claimant, record):
                 record = refine_actor_identity(record, submitter)
+        elif record is None:
+            # No claim named an implementer (a placeholder ``user`` claim, #7902, or a
+            # system claim such as crash recovery, #8006): whoever submits the work is it.
+            record = _first_submitter(event, review_claimant)
+            cycle_pending = cycle_pending and record is None
     if record is None:
         return ()
     return (record, *(other for other in others if other != record))
@@ -341,7 +365,7 @@ def generic_implementation_claimants(events: Sequence[StatusEvent]) -> dict[str,
         if Lane(event.to_lane).value not in _IMPLEMENTING_LANES:
             continue
         key = _actor_key(event.actor)
-        if key is not None and key in GENERIC_IMPLEMENTATION_ACTORS:
+        if key is not None and classify_actor(event.actor) is ActorClass.PLACEHOLDER:
             claimants[event.wp_id] = key
     return claimants
 
@@ -427,8 +451,7 @@ def profileless_identity_warning(wp_id: str, actor: object) -> str | None:
     so ``accept`` and ``consolidate`` refuse every same-tool approval. The line names that
     refusal and the remedy. A placeholder or a migration seed names no implementer and gets none.
     """
-    key = _actor_key(actor)
-    if key is None or key in GENERIC_IMPLEMENTATION_ACTORS or is_migration_actor(actor):
+    if not is_participant(actor):
         return None
     identity = actor_full_identity(actor)
     if identity is None or identity.count(":") != 2:
@@ -469,7 +492,7 @@ def is_latest_implementer(latest: str | None, actor: object) -> bool:
     if not latest:
         return False
     latest_key = _actor_key(latest)
-    if latest_key is None or latest_key in GENERIC_IMPLEMENTATION_ACTORS:
+    if not is_participant(latest):
         return False
     requester_key = _actor_key(actor)
     return requester_key is not None and requester_key == latest_key
