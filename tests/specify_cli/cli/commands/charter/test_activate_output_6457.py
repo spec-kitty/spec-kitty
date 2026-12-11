@@ -62,7 +62,7 @@ def unresolvable_toolguides(monkeypatch: pytest.MonkeyPatch) -> None:
     """The effective toolguide set cannot be resolved (seeded from the real ids, with a known reason)."""
     real = effective_set.resolve_effective_sets
 
-    def resolve(repo_root: Path, yaml_keys: Iterable[str]) -> dict[str, EffectiveSet]:
+    def resolve(repo_root: Path, yaml_keys: Iterable[str], *, resolution_pass: object = None) -> dict[str, EffectiveSet]:
         sets = real(repo_root, yaml_keys)
         if _TOOLGUIDES in sets:
             entry = sets[_TOOLGUIDES]
