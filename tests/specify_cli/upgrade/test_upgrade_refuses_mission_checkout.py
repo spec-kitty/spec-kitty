@@ -1,21 +1,23 @@
-"""``spec-kitty upgrade`` runs only in the repository root checkout, off Mission branches (R-3).
+"""Where ``spec-kitty upgrade`` may commit (R-3; operator decision 2026-12-11 on #8041).
 
-An upgrade commits its migration churn onto the branch it runs on. On a
-Mission, lane or coordination branch that commit is Mission content nobody
-reviewed: ``consolidate`` then refuses the lane (``LANE_MOVED_AFTER_APPROVAL``)
-or the work package needs a re-review. #5457 already keeps upgrade out of the
-Mission worktrees it visits; this pins the same rule for the checkout upgrade
-runs in.
+An upgrade commits its migration churn onto the branch it runs on. The
+guarantee is contribution integrity and approval evidence: the commit must not
+land where no review covers it. #5457 already keeps upgrade out of the Mission
+worktrees it visits; this pins the rule for the checkout upgrade runs in.
 
 Scenario: a project a real ``init`` wrote, turned into one the previous release
 (4.0.0rc8) left behind (rc9 migrations unrecorded, metadata stamped rc8), then
 upgraded:
 
-* on a Mission branch in the repository root checkout: refused, nothing written;
+* on a branch no Mission in the checkout records: refused, nothing written;
 * from a worktree under ``.worktrees/`` (a lane branch, or any other branch):
   refused, nothing written;
 * on the primary branch in the repository root checkout: applies the rc9
-  migrations, and a second run is a no-op.
+  migrations, and a second run is a no-op;
+* on a ``single_branch`` Mission branch: runs inside an open work-package
+  window, else refused with the reason and a recovery consolidation accepts
+  (the section below);
+* on a detached HEAD: a writing run is refused, a preview runs.
 """
 
 from __future__ import annotations
