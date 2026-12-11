@@ -1,4 +1,11 @@
-"""The 3.2.5 and 3.2.6rc3 gitignore backfills never undo the rc8 narrowing (#6589).
+"""The rc8 narrowing survives later upgrades, and superseded migrations are recorded no-ops (#6589).
+
+The 3.2.5 and 3.2.6rc3 gitignore backfills this file was first written for are
+removed from this version. A project upgraded before that still records their
+ids; the first test keeps such a project, pre-ledger and ledger-era, and shows
+an upgrade neither fails on the unknown ids nor writes the old rows back.
+
+Original context:
 
 ``4.0.0rc8_narrow_agent_gitignore`` removes the whole-folder agent rows Spec
 Kitty wrote and writes a narrow agent-files block. A ``skipped`` ledger record
@@ -39,9 +46,7 @@ from specify_cli.upgrade.migrations.m_2_1_4_enforce_command_file_state import En
 from specify_cli.upgrade.migrations.m_3_0_2_restore_prompt_commands import RestorePromptCommandsMigration302
 from specify_cli.upgrade.migrations.m_3_1_1_normalize_status_json import NormalizeStatusJsonMigration
 from specify_cli.upgrade.migrations.m_3_1_2_globalize_commands import GlobalizeCommandsMigration
-from specify_cli.upgrade.migrations.m_3_2_5_agents_skills_gitignore_backfill import AgentsSkillsGitignoreBackfillMigration
 from specify_cli.upgrade.migrations.m_3_2_6_gate_artifact_merge_drivers import GateArtifactMergeDriverMigration
-from specify_cli.upgrade.migrations.m_3_2_6rc3_narrow_cursor_gitignore import NarrowCursorGitignoreMigration
 from specify_cli.upgrade.migrations.m_4_0_0rc8_narrow_agent_gitignore import NarrowAgentGitignoreMigration
 from specify_cli.upgrade.migrations.m_4_0_0rc9_report_newly_visible_agent_files import ReportNewlyVisibleAgentFilesMigration
 from specify_cli.upgrade.migrations.m_unify_charter_activation import UnifyCharterActivationMigration
@@ -51,8 +56,19 @@ from specify_cli.upgrade.supersession import SUPERSEDED_MIGRATIONS
 
 pytestmark = [pytest.mark.integration, pytest.mark.git_repo]
 
-SKILLS_BACKFILL = AgentsSkillsGitignoreBackfillMigration.migration_id
-CURSOR_BACKFILL = NarrowCursorGitignoreMigration.migration_id
+#: The two shipped backfills. Their modules are removed; a project upgraded before
+#: that still carries their ids in its history, so the ids are spelled out here.
+SKILLS_BACKFILL = "3.2.5_agents_skills_gitignore_backfill"
+CURSOR_BACKFILL = "3.2.6rc3_narrow_cursor_gitignore"
+
+
+class _RemovedBackfill:
+    """A ledger row for a migration this version no longer ships: only its id matters."""
+
+    def __init__(self, migration_id: str) -> None:
+        self.migration_id = migration_id
+
+
 NARROW = NarrowAgentGitignoreMigration.migration_id
 TARGET = "4.0.0rc8"
 
@@ -62,8 +78,6 @@ TARGET = "4.0.0rc8"
 SHIPPED_SUPERSEDED: dict[str, type[BaseMigration]] = {
     cls.migration_id: cls
     for cls in (
-        AgentsSkillsGitignoreBackfillMigration,
-        NarrowCursorGitignoreMigration,
         FrontmatterOnlyLanesMigration,
         CompleteLaneMigration,
         ConsistencySweepMigration,
@@ -80,7 +94,7 @@ SHIPPED_SUPERSEDED: dict[str, type[BaseMigration]] = {
 #: Rows the two backfills write; the narrow block never contains them.
 BACKFILL_ROWS = (".agents/skills/", ".cursor/commands/", ".cursor/skills/", ".cursor/rules/spec-kitty.mdc")
 
-#: An rc7 gitignore on which both backfills' ``detect()`` is False, so a run records them ``skipped``.
+#: An rc7 gitignore as the two backfills left it.
 RC7_GITIGNORE = (
     f"node_modules/\n\n{SPEC_KITTY_GITIGNORE_MARKER}\n.claude/\n.codex/\n.agents/skills/\n.kittify/skills-manifest.json\n"
     ".cursor/rules/spec-kitty.mdc\n.cursor/commands/\n.cursor/skills/\n"
@@ -124,8 +138,9 @@ def _ledger_era(tmp_path: Path) -> Path:
     for migration in MigrationRegistry.get_all():
         if migration.migration_id == NARROW:
             continue
-        result = "skipped" if migration.migration_id in (SKILLS_BACKFILL, CURSOR_BACKFILL) else "success"
-        ledger.append(build_record(migration, result))
+        ledger.append(build_record(migration, "success"))
+    for removed in (SKILLS_BACKFILL, CURSOR_BACKFILL):
+        ledger.append(build_record(_RemovedBackfill(removed), "skipped"))
     return project
 
 

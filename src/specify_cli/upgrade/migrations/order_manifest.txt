@@ -115,7 +115,6 @@ charter_pack_cutover  # runs-first: FR-012 (#3732), the cutover runs before ever
 3.2.3_encoding_provenance_gitignore_backfill
 3.2.4_derived_mission_views_gitignore_backfill
 3.2.4_runtime_dirs_gitignore_backfill  # tie: shares target_version 3.2.4; auto-discovery import order preserved
-3.2.5_agents_skills_gitignore_backfill
 3.2.6_decisions_event_log_merge_driver
 3.2.6_gate_artifact_merge_drivers  # tie: shares target_version 3.2.6rc1; auto-discovery import order preserved
 3.2.6_issue_matrix_driver_repoint  # tie: shares target_version 3.2.6rc1; auto-discovery import order preserved
@@ -132,7 +131,6 @@ verdict_provenance_backfill  # tie: shares target_version 3.2.6rc1; auto-discove
 migrate_lifecycle_envelope  # tie: shares target_version 3.2.6rc2; auto-discovery import order preserved
 3_3_1_context_sources_consolidation  # tie: shares target_version 3.2.6rc2; auto-discovery import order preserved
 3.2.6rc3_lint_report_gitignore_backfill
-3.2.6rc3_narrow_cursor_gitignore  # tie: shares target_version 3.2.6rc3; auto-discovery import order preserved
 3.2.6rc3_worktrees_gitignore_backfill  # tie: shares target_version 3.2.6rc3; auto-discovery import order preserved
 4_0_0_retired_hosted_target
 4.0.0rc5_decision_index_merge_driver

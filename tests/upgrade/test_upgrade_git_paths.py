@@ -13,11 +13,9 @@ from pathlib import Path, PurePosixPath
 
 import pytest
 
-from specify_cli.skills.manifest import ManagedFileEntry, ManagedSkillManifest, save_manifest
 from specify_cli.migration.mission_state import MissionStateRepairError, _assert_git_safe
 from specify_cli.upgrade import autocommit
 from specify_cli.upgrade.migrations.m_3_2_0rc35_sync_state_gitignore import _is_tracked
-from specify_cli.upgrade.migrations.m_3_2_5_agents_skills_gitignore_backfill import _untrack_tracked_paths
 from specify_cli.upgrade.migrations.m_4_0_0rc5_heal_template_set_provenance import (
     _checkout_tracks_mission,
     _source_path_snapshot,
@@ -116,61 +114,6 @@ def test_rc35_is_tracked_with_spaced_and_non_ascii_path(tmp_path: Path) -> None:
     assert _is_tracked(repo, "kitty-ops/café ops.jsonl") is True
     assert _is_tracked(repo, "kitty-ops/untracked one.jsonl") is False
     assert _is_tracked(tmp_path / "not-a-repo", "kitty-ops/café ops.jsonl") is False
-
-
-def test_agents_skills_backfill_untracks_quoted_tracked_paths(tmp_path: Path) -> None:
-    repo = _init(tmp_path / "repo")
-    _write(repo, ".agents/skills/café skill/SKILL.md")
-    _write(repo, "src/keep.py")
-    # The quoted path is spec-kitty-projected (the skills manifest records it), so it is untracked (#5964).
-    save_manifest(
-        ManagedSkillManifest(
-            entries=[
-                ManagedFileEntry(
-                    skill_name="cafe-skill",
-                    source_file="SKILL.md",
-                    installed_path=".agents/skills/café skill/SKILL.md",
-                    installation_class="shared-root-capable",
-                    agent_key="codex",
-                    content_hash="sha256:" + "0" * 64,
-                    installed_at="2026-01-01T00:00:00+00:00",
-                    origin="pack",
-                )
-            ]
-        ),
-        repo,
-    )
-    _commit(repo)
-
-    untracked = _untrack_tracked_paths(repo, [".agents/skills/", ".kittify/skills-manifest.json"])
-
-    assert untracked == [".agents/skills/café skill/SKILL.md", ".kittify/skills-manifest.json"]
-    assert _git(repo, "ls-files", "-z").split("\0")[:-1] == ["src/keep.py"]
-    assert (repo / ".agents/skills/café skill/SKILL.md").exists()
-
-
-def test_agents_skills_backfill_untracks_when_project_is_a_repo_subdirectory(tmp_path: Path) -> None:
-    repo = _init(tmp_path / "repo")
-    project = repo / "proj"
-    _write(repo, "proj/.agents/skills/spec-kitty.implement/SKILL.md")
-    _write(repo, "proj/src/keep.py")
-    _commit(repo)
-
-    untracked = _untrack_tracked_paths(project, [".agents/skills/"])
-
-    assert untracked == [".agents/skills/spec-kitty.implement/SKILL.md"]
-    assert _git(repo, "ls-files").split() == ["proj/src/keep.py"]
-    assert (project / ".agents/skills/spec-kitty.implement/SKILL.md").exists()
-
-
-def test_agents_skills_backfill_with_nothing_to_untrack_touches_nothing(tmp_path: Path) -> None:
-    repo = _init(tmp_path / "repo")
-    _write(repo, "src/keep.py")
-    _commit(repo)
-
-    assert _untrack_tracked_paths(repo, []) == []
-    assert _untrack_tracked_paths(repo, [".agents/skills/"]) == []
-    assert _git(repo, "ls-files").split() == ["src/keep.py"]
 
 
 def _checkout_with_mission_source(root: Path, relative: PurePosixPath) -> tuple[Path, PurePosixPath]:

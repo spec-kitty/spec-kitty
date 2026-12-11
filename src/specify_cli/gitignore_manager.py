@@ -317,23 +317,6 @@ def is_gitignore_root_effectively_ignored(
 
 
 @dataclass
-class AgentDirectory:
-    """Represents a single agent's directory that needs protection."""
-
-    name: str
-    """Agent name identifier (e.g., 'claude', 'codex')"""
-
-    directory: str
-    """Directory path with trailing slash (e.g., '.claude/')"""
-
-    is_special: bool
-    """Indicates if special handling is needed (e.g., .github/)"""
-
-    description: str
-    """Human-readable description for documentation"""
-
-
-@dataclass
 class ProtectionResult:
     """Result of a gitignore protection operation."""
 
@@ -355,48 +338,6 @@ class ProtectionResult:
     warnings: list[str] = field(default_factory=list)
     """Warning messages if any were generated"""
 
-
-# Legacy registry of the whole-folder entries Spec Kitty used to write (#6474).
-# Nothing writes these any more; shipped migrations still read it to recognise
-# Spec Kitty-authored lines (m_3_2_6rc3_narrow_cursor_gitignore), so it stays
-# frozen. The live ignore set is agent_utils.ignore_entries.
-AGENT_DIRECTORIES = [
-    AgentDirectory("claude", ".claude/", False, "Claude Code CLI"),
-    AgentDirectory("codex", ".codex/", False, "Codex (contains auth.json)"),
-    AgentDirectory("vibe", ".vibe/", False, "Mistral Vibe (runtime state, config, session logs)"),
-    AgentDirectory("pi", ".pi/", False, "Pi (runtime state, auth, session logs)"),
-    AgentDirectory("letta", ".letta/", False, "Letta Code (runtime state, auth, memory)"),
-    AgentDirectory("opencode", ".opencode/", False, "opencode CLI"),
-    AgentDirectory("windsurf", ".windsurf/", False, "Windsurf"),
-    AgentDirectory("gemini", ".gemini/", False, "Google Gemini"),
-    AgentDirectory("llxprt", ".llxprt/", False, "LLxprt Code"),
-    # Narrow, not blanket .cursor/ (#2498): many teams version-control their
-    # own rules under .cursor/rules/, so only Spec Kitty-owned paths under
-    # .cursor/ are ignored — mirrors the copilot precedent below. The rules
-    # file and the commands dir are written by Spec Kitty today; .cursor/skills/
-    # is a *declared* secondary skill root (AGENT_SKILL_CONFIG["cursor"]
-    # ["skill_roots"] in core/config.py) that the skill installer does not yet
-    # populate (it writes only the primary .agents/skills/ root) — it is ignored
-    # for consistency with the canonical config. .cursor/hooks.json is
-    # deliberately NOT ignored: it is team-owned and Spec Kitty only writes it
-    # on an explicit `agent config set lint_on_edit`.
-    AgentDirectory("cursor", ".cursor/rules/spec-kitty.mdc", False, "Cursor (Spec Kitty orientation rule)"),
-    AgentDirectory("cursor", ".cursor/commands/", False, "Cursor (Spec Kitty slash commands)"),
-    AgentDirectory(
-        "cursor",
-        ".cursor/skills/",
-        False,
-        "Cursor (declared Spec Kitty skill root; AGENT_SKILL_CONFIG)",
-    ),
-    AgentDirectory("qwen", ".qwen/", False, "Qwen"),
-    AgentDirectory("kilocode", ".kilocode/", False, "Kilocode"),
-    AgentDirectory("auggie", ".augment/", False, "Auggie"),
-    # "roo" removed — Roo Code shut down on 2026-05-15 (C-007)
-    AgentDirectory("amazonq", ".amazonq/", False, "Amazon Q"),
-    AgentDirectory("kiro", ".kiro/", False, "Kiro CLI (rebrand of Amazon Q — registered in PR #626)"),
-    AgentDirectory("antigravity", ".agent/", False, "Google Antigravity"),
-    AgentDirectory("copilot", ".github/copilot/", True, "GitHub Copilot (user settings)"),
-]
 
 # Runtime/generated artifacts that should never be tracked.
 # Derived from the state contract -- not hardcoded.

@@ -25,7 +25,7 @@ STAMP = "4.0.0rc8_stamp_globalize_commands"
 STAMP_PREDECESSOR = "3.1.2_globalize_commands"
 RESIDUE_SUCCESSOR = "0.9.0_residue_safe_frontmatter_only_lanes"
 RESIDUE_PREDECESSOR = "0.9.0_frontmatter_only_lanes"
-FOREIGN_PREDECESSOR = "3.2.5_agents_skills_gitignore_backfill"
+FOREIGN_PREDECESSOR = "3.2.6_gate_artifact_merge_drivers"
 
 
 @pytest.fixture(autouse=True)

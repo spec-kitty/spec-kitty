@@ -14,7 +14,6 @@ import pytest
 from specify_cli.agent_utils.ignore_entries import agent_ignore_entries
 from specify_cli.core.config import AI_CHOICES
 from specify_cli.gitignore_manager import (
-    AGENT_DIRECTORIES,
     RUNTIME_PROTECTED_ENTRIES,
     GitignoreManager,
     GitignorePathError,
@@ -302,14 +301,6 @@ class TestGitignoreManager:
         assert result.modified
         content = manager.gitignore_path.read_text()
         assert content.count(manager.marker) == 1
-
-    def test_all_agent_directories_have_trailing_slash(self):
-        """Test that all agent directories end with trailing slash, except
-        explicit generated-file entries (e.g. cursor's rule file, #2498)."""
-        for agent_dir in AGENT_DIRECTORIES:
-            if agent_dir.directory.endswith(".mdc"):
-                continue
-            assert agent_dir.directory.endswith("/"), f"{agent_dir.directory} missing trailing slash"
 
     def test_result_object_structure(self, manager):
         """Test ProtectionResult object has expected structure."""

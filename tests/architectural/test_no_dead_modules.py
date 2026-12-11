@@ -270,7 +270,6 @@ _CATEGORY_1_AUTO_DISCOVERED_MIGRATIONS: frozenset[str] = frozenset(
         # (#2412): auto-discovered via pkgutil.iter_modules +
         # @MigrationRegistry.register; never statically imported by runtime
         # code. Same sibling shape as the two backfills above.
-        "specify_cli.upgrade.migrations.m_3_2_5_agents_skills_gitignore_backfill",
         # 3.2.6rc3 .worktrees/ gitignore backfill migration (#3689):
         # auto-discovered via pkgutil.iter_modules + @MigrationRegistry.register;
         # never statically imported by runtime code. Same sibling shape as the
@@ -280,7 +279,6 @@ _CATEGORY_1_AUTO_DISCOVERED_MIGRATIONS: frozenset[str] = frozenset(
         # auto-discovered via pkgutil.iter_modules + @MigrationRegistry.register;
         # never statically imported by runtime code. Same sibling shape as the
         # gitignore backfills above.
-        "specify_cli.upgrade.migrations.m_3_2_6rc3_narrow_cursor_gitignore",
         # 3.2.6rc3 .kittify/lint-report.json gitignore backfill migration
         # (#3435): auto-discovered via pkgutil.iter_modules +
         # @MigrationRegistry.register; never statically imported by runtime
