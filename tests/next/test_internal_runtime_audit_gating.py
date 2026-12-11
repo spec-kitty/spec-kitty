@@ -1,8 +1,8 @@
-"""Engine-focused coverage tests for the internalized mission runtime.
+"""The runtime engine's audit and decision flow, driven through its public entry points.
 
-These exercise the audit-significance path, RACI authority gating, and
-the answer-flow branches that the
-parity / decision / runtime-bridge / query-mode suites do not cover.
+Audit steps are gated by significance (low proceeds, medium offers a soft gate, a hard
+trigger keeps the high gate), an approval advances the run, a rejection blocks it, and
+re-polling a pending input decision does not emit a second event.
 """
 
 from __future__ import annotations
