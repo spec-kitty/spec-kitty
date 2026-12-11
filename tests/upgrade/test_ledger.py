@@ -135,7 +135,7 @@ def test_append_is_atomic_leaving_no_torn_file(tmp_path: Path, monkeypatch: pyte
     ledger = MigrationLedger(tmp_path)
     ledger.append(_record("first"))
 
-    import specify_cli.core.atomic as atomic_mod
+    import kernel.atomic as atomic_mod
 
     real_replace = atomic_mod.os.replace
 
