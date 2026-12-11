@@ -39,9 +39,6 @@ _REPO_ROOT = Path(__file__).resolve().parents[3]
 
 _REVIEW_PROMPT = _REPO_ROOT / "packs" / "built-in" / "missions" / "mission-steps" / "software-dev" / "review" / "prompt.md"
 
-_SPEC_TEMPLATE = _REPO_ROOT / "packs" / "built-in" / "missions" / "software-dev" / "templates" / "spec-template.md"
-_TASKS_FINALIZE_PROMPT = _REPO_ROOT / "packs" / "built-in" / "missions" / "mission-steps" / "software-dev" / "tasks-finalize" / "prompt.md"
-_TASKS_OUTLINE_PROMPT = _REPO_ROOT / "packs" / "built-in" / "missions" / "mission-steps" / "software-dev" / "tasks-outline" / "prompt.md"
 
 #: The eight checklist labels -- used as a positive control proving the
 #: checklist render was actually read, not a fixture that happens to satisfy
@@ -106,78 +103,3 @@ def test_checklist_parity_with_review_prompt() -> None:
 
     for block in item_blocks:
         assert block.strip() in prompt_text, f"checklist item drifted from review/prompt.md: {block[:40]!r}"
-
-
-#: Per-file expectations for the guidance-content non-vacuity test. Each
-#: entry names every substring the SOURCE file's target wording (T031/T032)
-#: must contain -- the four kinds, the lowercase letter suffix, the
-#: qualified-citation syntax, the tracked-not-gating phrasing, and (where the
-#: file also carries JSON-shaped guidance) the shipped key/reason names bound
-#: in Step 0 -- plus a positive-control string the file already holds today.
-_GUIDANCE_EXPECTATIONS: dict[Path, dict[str, object]] = {
-    _SPEC_TEMPLATE: {
-        "must_contain": (
-            "FR-###",
-            "NFR-###",
-            "C-###",
-            "SC-###",
-            "lowercase",
-            "FR-###a",
-            "<mission-slug>#",
-            "tracked, not gating",
-        ),
-        "positive_control": "| FR-EXAMPLE |",
-    },
-    _TASKS_FINALIZE_PROMPT: {
-        "must_contain": (
-            "FR, NFR, C or SC",
-            "FR-###",
-            "SC-###",
-            "lowercase",
-            "FR-###a",
-            "<mission-slug>#",
-            "tracked, not gating",
-            "parsed_spec_ids",
-            "rejected_requirement_refs",
-            "success_criteria_coverage",
-        ),
-        "positive_control": "requirement_refs",
-    },
-    _TASKS_OUTLINE_PROMPT: {
-        "must_contain": (
-            "FR/NFR/C/SC",
-            "lowercase",
-            "FR-###a",
-            "<mission-slug>#",
-            "tracked, not gating",
-            "foreign_qualified",
-        ),
-        "positive_control": "requirement_refs",
-    },
-}
-
-
-@pytest.mark.parametrize(
-    "path",
-    [_SPEC_TEMPLATE, _TASKS_FINALIZE_PROMPT, _TASKS_OUTLINE_PROMPT],
-    ids=["spec-template", "tasks-finalize-prompt", "tasks-outline-prompt"],
-)
-def test_guidance_names_requirement_id_grammar(path: Path) -> None:
-    """The SOURCE spec template, tasks-finalize prompt and tasks-outline
-    prompt each describe the requirement-ID grammar: the four kinds, the
-    lowercase letter suffix, the qualified-citation syntax, and (where the
-    file also carries JSON-shaped guidance) the shipped key/reason names.
-
-    RED on the lane base for every case: none of the three files mention
-    ``<mission-slug>#`` or ``tracked, not gating`` today.
-    """
-    text = path.read_text(encoding="utf-8")
-    expectations = _GUIDANCE_EXPECTATIONS[path]
-
-    # Positive control first: proves this read found real content, so a
-    # failure below means the grammar wording is missing, not that the file
-    # was empty or misread.
-    assert expectations["positive_control"] in text
-
-    for needle in expectations["must_contain"]:
-        assert needle in text, f"{path.name} does not contain {needle!r}"

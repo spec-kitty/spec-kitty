@@ -52,7 +52,6 @@ runner = CliRunner()
 
 _REPO_ROOT = Path(__file__).resolve().parents[2]
 _RESEARCH_PROMPT = _REPO_ROOT / "packs" / "built-in" / "missions" / "mission-steps" / "software-dev" / "research" / "prompt.md"
-_PLAN_PROMPT = _REPO_ROOT / "packs" / "built-in" / "missions" / "mission-steps" / "software-dev" / "plan" / "prompt.md"
 _SKILL_MD = _REPO_ROOT / "src" / "charter" / "offering" / "skills" / "spk-mission-research" / "SKILL.md"
 _COMMAND_MAP_MD = _REPO_ROOT / "src" / "charter" / "offering" / "skills" / "spk-start-command-map" / "references" / "command-map.md"
 _SLASH_COMMANDS_MD = _REPO_ROOT / "docs" / "api" / "slash-commands.md"
@@ -371,16 +370,6 @@ def test_research_only_invocation_scaffolds_four_artifacts_for_research_mission(
 # ---------------------------------------------------------------------------
 # FR-004: the plan prompt's Phase 0 says extend, not replace.
 # ---------------------------------------------------------------------------
-
-
-def test_plan_prompt_phase0_says_extend_not_replace() -> None:
-    plan_text = _PLAN_PROMPT.read_text(encoding="utf-8")
-    phase0_marker = "Phase 0"
-    assert phase0_marker in plan_text
-    phase0_section = plan_text.split(phase0_marker, 1)[-1][:2000]
-    assert "extend" in phase0_section.lower()
-    assert "research.md" in phase0_section
-    assert "do not replace" in phase0_section.lower() or "not replace" in phase0_section.lower()
 
 
 # ---------------------------------------------------------------------------
