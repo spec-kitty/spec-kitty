@@ -127,17 +127,7 @@ def merge_feature(
     push: bool,
     keep_branch: bool,
     keep_worktree: bool,
-    auto_retry: bool,
 ):
-    # Agent-specific: Auto-retry in correct worktree
-    if auto_retry and not on_feature_branch():
-        latest_worktree = _find_latest_feature_worktree(repo_root)
-        if latest_worktree:
-            # Re-run command in worktree
-            subprocess.run(["spec-kitty", "agent", "feature", "merge", ...],
-                         cwd=latest_worktree)
-            return
-
     # Delegate to top-level (note parameter inversions!)
     top_level_merge(
         strategy=strategy,
