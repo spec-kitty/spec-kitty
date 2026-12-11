@@ -108,6 +108,31 @@ prefix, so this sibling namespace is invisible to them."""
 
 _OPERATOR_INTENTS: tuple[str | None, ...] = (None, FORCE_RECREATE_INTENT, DISCARD_INTENT, LANDED_INTENT)
 
+PER_WORKTREE_REF_NAMESPACES: tuple[str, ...] = ("refs/worktree/", "refs/bisect/", "refs/rewritten/")
+"""The ref namespaces git keeps per worktree (``git help worktree``): ``git worktree remove`` deletes them
+with the worktree, and a commit only they held is then unreachable and ``git gc`` deletes it (#7302 item 2)."""
+
+WORKTREE_REF_DISCARDED_PREFIX = f"{DISCARDED_REF_PREFIX}worktree-ref/"
+"""Where a removal records a commit that only the removed worktree's own refs held (one ref per commit)."""
+
+
+@dataclass(frozen=True)
+class KeptWorktreeRef:
+    """A commit only a removed worktree's own ref held, kept under :data:`WORKTREE_REF_DISCARDED_PREFIX` first (#7302 item 2)."""
+
+    ref: str
+    sha: str
+    kept_ref: str
+
+    @property
+    def restore(self) -> str:
+        """The command that puts the commit back on a branch, runnable as printed in the repository."""
+        return shell_command("git", "branch", f"kitty-kept-{self.sha[:12]}", self.kept_ref)
+
+    def line(self) -> str:
+        return f"Kept commit {self.sha[:12]}, which only {self.ref} in the removed worktree held, under {self.kept_ref}; restore it with `{self.restore}`."
+
+
 _RESUME_NOTE = "then resume the operation (e.g. `spec-kitty consolidate --resume`)"
 
 
@@ -168,6 +193,8 @@ class RemoveResult:
 
     outcome: RemoveOutcome
     worktree_path: Path
+    #: #7302 item 2: commits only the removed worktree's own refs held, kept before it went.
+    kept_worktree_refs: tuple[KeptWorktreeRef, ...] = ()
 
 
 def _run_git(
@@ -296,6 +323,54 @@ def _repo_root_for_worktree(worktree: Path, env: dict[str, str] | None) -> Path:
     return Path(result.stdout.strip()).parent
 
 
+def _per_worktree_refs(worktree: Path, env: dict[str, str] | None) -> list[tuple[str, str]]:
+    """``(ref, commit)`` for every per-worktree ref of ``worktree`` naming a commit; raises when git cannot list them."""
+    listed = _run_git(worktree, ["for-each-ref", "--format=%(refname)%00%(objectname)%00%(*objectname)", *PER_WORKTREE_REF_NAMESPACES], env=env)
+    if listed.returncode != 0:
+        raise DestructiveOpRefused(
+            error_code=DESTRUCTIVE_OP_ONLY_COPY,
+            worktree_path=worktree,
+            remediation=f"Could not list the worktree's own refs ({listed.stderr.strip()}); nothing was removed.",
+        )
+    refs: list[tuple[str, str]] = []
+    for line in listed.stdout.splitlines():
+        name, obj, peeled = (line.split("\0") + ["", ""])[:3]
+        if name.startswith(PER_WORKTREE_REF_NAMESPACES):
+            refs.append((name, peeled or obj))
+    return refs
+
+
+def keep_per_worktree_only_commits(worktree: Path, *, env: dict[str, str] | None = None) -> tuple[KeptWorktreeRef, ...]:
+    """Record every commit only ``worktree``'s own refs hold, before the worktree goes (#7302 item 2).
+
+    ``git worktree remove`` deletes the worktree's ``refs/worktree/*``, ``refs/bisect/*`` and
+    ``refs/rewritten/*`` with it; a commit no local branch, tag or ``refs/spec-kitty/*`` ref reaches
+    is then gone at the next ``git gc``. Each such ref's commit is kept under
+    ``refs/spec-kitty/discarded/worktree-ref/<sha>`` (create-only), the same way a detached tip and a
+    reflog-only commit are kept (O4). Nothing is refused: the removal completes and loses nothing.
+    When a record cannot be written (or the refs cannot be listed) :class:`DestructiveOpRefused`
+    (``DESTRUCTIVE_OP_ONLY_COPY``) is raised and the caller must remove nothing.
+    """
+    repo_root = _repo_root_for_worktree(worktree, env)
+    kept: list[KeptWorktreeRef] = []
+    for ref, sha in _per_worktree_refs(worktree, env):
+        is_commit = _run_git(repo_root, ["cat-file", "-e", f"{sha}^{{commit}}"], env=env).returncode == 0
+        if not is_commit:
+            continue
+        held_elsewhere = _run_git(repo_root, ["rev-list", "--max-count=1", sha, "--not", *_LOCAL_KEEPING_REFS], env=env)
+        if held_elsewhere.returncode == 0 and not held_elsewhere.stdout.strip():
+            continue
+        kept_ref = f"{WORKTREE_REF_DISCARDED_PREFIX}{sha}"
+        if not _keep_discarded_tip(repo_root, kept_ref, sha, env):
+            raise DestructiveOpRefused(
+                error_code=DESTRUCTIVE_OP_ONLY_COPY,
+                worktree_path=worktree,
+                remediation=f"Could not record commit {sha[:12]}, which only {ref} holds, under {WORKTREE_REF_DISCARDED_PREFIX}; nothing was removed.",
+            )
+        kept.append(KeptWorktreeRef(ref=ref, sha=sha, kept_ref=kept_ref))
+    return tuple(kept)
+
+
 def _remove_worktree(worktree: Path, env: dict[str, str] | None, *, force: bool) -> None:
     """Run ``git worktree remove`` from the shared repository; ``--force`` only when ``force`` is set.
 
@@ -377,8 +452,9 @@ def guarded_worktree_remove(
             env=env,
             treat_untracked_as_dirty=True,
         )
+        kept = keep_per_worktree_only_commits(worktree, env=env)
         _remove_worktree(worktree, env, force=force)
-        return RemoveResult(outcome=RemoveOutcome.REMOVED, worktree_path=worktree)
+        return RemoveResult(outcome=RemoveOutcome.REMOVED, worktree_path=worktree, kept_worktree_refs=kept)
 
     dirty = ref_advance._dirty_entries(
         worktree,
@@ -391,8 +467,9 @@ def guarded_worktree_remove(
     if dirty:
         return RemoveResult(outcome=RemoveOutcome.RETAINED_DIRTY, worktree_path=worktree)
 
+    kept = keep_per_worktree_only_commits(worktree, env=env)
     _remove_worktree(worktree, env, force=force)
-    return RemoveResult(outcome=RemoveOutcome.REMOVED, worktree_path=worktree)
+    return RemoveResult(outcome=RemoveOutcome.REMOVED, worktree_path=worktree, kept_worktree_refs=kept)
 
 
 def _git_ok(cwd: Path, args: list[str], env: dict[str, str] | None) -> str:
@@ -913,6 +990,8 @@ class LandedRemovalResult:
     kept_commits: tuple[str, ...]
     refusal: str | None
     recreate: str
+    #: #7302 item 2: commits only the removed worktree's own refs held, kept before it went.
+    kept_worktree_refs: tuple[KeptWorktreeRef, ...] = ()
 
 
 def shell_command(*args: str) -> str:
@@ -1161,12 +1240,21 @@ def _delete_landed_branch(repo_root: Path, removal: LandedRemoval, env: dict[str
     return True, discarded_ref(repo_root, branch, recorded, env=env) if recorded is not None else None, None
 
 
-def _result(removal: LandedRemoval, *, deleted: bool, kept_ref: str | None, kept: tuple[str, ...], refusal: str | None) -> LandedRemovalResult:
+def _result(
+    removal: LandedRemoval,
+    *,
+    deleted: bool,
+    kept_ref: str | None,
+    kept: tuple[str, ...],
+    refusal: str | None,
+    worktree_refs: tuple[KeptWorktreeRef, ...] = (),
+) -> LandedRemovalResult:
     return LandedRemovalResult(
         branch_deleted=deleted,
         kept_ref=kept_ref,
         kept_commits=kept,
         refusal=refusal,
+        kept_worktree_refs=worktree_refs,
         recreate=recreate_command(
             removal.worktree,
             removal.branch,
@@ -1205,15 +1293,16 @@ def guarded_landed_removal(
     _assert_no_process(removal, processes_in)
     assert_worktree_clean(removal.worktree, context=context, env=env, treat_untracked_as_dirty=True)
     detached, kept = _keep_before_removal(repo_root, removal, env, merge_env)
+    worktree_refs = keep_per_worktree_only_commits(removal.worktree, env=env)
     _assert_worktree_at_tip(removal, env)  # O5 again, one git call before the removal: the slow checks above left a window
     try:
         _remove_worktree(removal.worktree, env, force=False)
     except DestructiveOpRefused as exc:
         if exc.error_code != WORKTREE_PARTIALLY_REMOVED:
             raise
-        return _result(removal, deleted=False, kept_ref=detached, kept=kept, refusal=WORKTREE_PARTIALLY_REMOVED)
+        return _result(removal, deleted=False, kept_ref=detached, kept=kept, refusal=WORKTREE_PARTIALLY_REMOVED, worktree_refs=worktree_refs)
     deleted, kept_ref, refusal = _delete_landed_branch(repo_root, removal, env)
-    return _result(removal, deleted=deleted, kept_ref=detached or kept_ref, kept=kept, refusal=refusal)
+    return _result(removal, deleted=deleted, kept_ref=detached or kept_ref, kept=kept, refusal=refusal, worktree_refs=worktree_refs)
 
 
 def _make_writable_and_retry(function: Callable[[str], object], name: str, _exc: object) -> None:

@@ -235,6 +235,8 @@ def _render_outcome(
         _print(f"{_INDENT}tip kept at {escape(outcome.kept_ref)}")
     for kept in outcome.kept_commits:
         _print(f"{_INDENT}reflog-only commit kept at {escape(kept)}")
+    for line in outcome.kept_worktree_refs:
+        _print(f"{_INDENT}{escape(line)}")
     if outcome.refusal is not None:
         label = "partly removed" if outcome.refusal == WORKTREE_PARTIALLY_REMOVED else "branch kept"
         _print(f"{_INDENT}[yellow]{label}:[/yellow] {escape(outcome.refusal)}")
