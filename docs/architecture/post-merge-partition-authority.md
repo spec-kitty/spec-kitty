@@ -3,7 +3,7 @@ title: Post-Merge Partition Authority
 description: One model for post-merge partition authority — the write half (which bytes win per artifact) and the read half (which surface a reader trusts).
 doc_status: active
 kind: Explanation
-updated: '2026-09-30T00:00:00Z'
+updated: '2026-12-11T00:00:00Z'
 audience:
 - profile: internal/system-architect
   guidance_text: Written for the System Architect reader.
@@ -66,7 +66,7 @@ A git merge driver cannot fix this. A driver sees only three blobs (base / ours 
 theirs) and has no history access, so it cannot decide *which side is newer* —
 recency is a repository-history question. So the fix sits **outside** the byte-
 identical `-X theirs` block: after the squash,
-`_preserve_target_newer_planning_artifacts` (in `lanes/merge.py`) calls the pure
+`_preserve_target_newer_planning_artifacts` (in `lanes/consolidation.py`) calls the pure
 helper, restores each target-owned path from the pre-advance `target_branch`
 blob, and **amends** the squash commit so the preserved content lands in the
 single merge commit the ref-advance fast-forwards to. The preservation is
@@ -90,8 +90,8 @@ primary-artifact-kind **files**. This is the #2709 → #3942 lineage. It also
 establishes the disposition of the dead module
 `src/specify_cli/consolidation/conflict_resolver.py` (`ConflictType` /
 `classify_conflict` / `resolve_owned_conflicts`): it is a **competing** conflict
-taxonomy, reachable only through the `merge/__init__.py` re-export (the live
-auto-rebase classifier is the different module `merge/conflict_classifier.py`).
+taxonomy, reachable only through the `consolidation/__init__.py` re-export (the live
+auto-rebase classifier is the different module `consolidation/conflict_classifier.py`).
 The #3942 fix deliberately did **not** wire into it. It should be **retired** as
 part of #2907's taxonomy consolidation, so the classifier authority stays single.
 
@@ -114,7 +114,7 @@ the divergence resurfaced: retrospect and doctor (which now share
 The fix (D-B1) is **one coupled change**:
 1. **Restore the writer** for `meta["merged_at"]` (a UTC ISO datetime; plus
    `merged_commit` for provenance) as a **sibling of** the baseline-commit writer
-   in `merge/baseline.py` — the meta-write authority — *not* in
+   in `consolidation/baseline.py` — the meta-write authority — *not* in
    `done_bookkeeping.py` (which writes nothing to `meta.json`; a write there would
    be a boundary leak). The executor is untouched. The driver's
    `_TARGET_AUTHORITATIVE_META_FIELDS` already declares `merged_at` as *the*
@@ -139,7 +139,7 @@ by the marker alone. #4091 is a *distinct* measure mismatch: `event_count` is by
 definition the count of unique `WPStatusChanged` transition events, which is
 `< len(status.events.jsonl)` (annotations, lifecycle, and decision events are not
 transitions). `_project_status_bookkeeping_to_target`
-(`merge/bookkeeping_projection.py`) already unions and re-reduces, and its union
+(`consolidation/bookkeeping_projection.py`) already unions and re-reduces, and its union
 branch runs only under a coord husk. WP05 stood up a **red-first repro on a coord
 fixture** and confirmed `event_count` is already correct on HEAD; #4091 is
 therefore **verify-and-close**, guarded by a characterization test (building a fix
@@ -151,8 +151,8 @@ test on already-green code would be the green-regression trap).
 
 The two tracks are **file-disjoint** and were implemented in parallel:
 
-- Track A writes: `lanes/merge.py` + `merge/planning_recency.py`.
-- Track B reads: `merge/baseline.py` + `status/lifecycle.py`.
+- Track A writes: `lanes/consolidation.py` + `consolidation/planning_recency.py`.
+- Track B reads: `consolidation/baseline.py` + `status/lifecycle.py`.
 
 There is **no single unifying code seam** that both fixes route through — the
 squad's finding, borne out by implementation. The write half amends a git commit;
@@ -187,10 +187,10 @@ the shared-vs-disjoint verdict the review squad reached.
 
 | Requirement | Delivered by | Seam |
 |---|---|---|
-| FR-001/FR-002 (write authority + divergence report) | Track A / WP01–WP02 (#3942) | `lanes/merge.py`, `merge/planning_recency.py` |
+| FR-001/FR-002 (write authority + divergence report) | Track A / WP01–WP02 (#3942) | `lanes/consolidation.py`, `consolidation/planning_recency.py` |
 | FR-003 (preserve driver reconciliation) | Track A (unchanged `_MERGE_DRIVERS`) | driver registry / gate artifacts |
-| FR-004+ (read authority) | Track B / WP03–WP04 (#4090) | `merge/baseline.py`, `status/lifecycle.py` |
-| #4091 verify-and-close | WP05 (D-B2) | `merge/bookkeeping_projection.py` |
+| FR-004+ (read authority) | Track B / WP03–WP04 (#4090) | `consolidation/baseline.py`, `status/lifecycle.py` |
+| #4091 verify-and-close | WP05 (D-B2) | `consolidation/bookkeeping_projection.py` |
 | FR-009 (this synthesis) | WP06 | this document |
 
 Epic advances recorded here: **#2907** (classifier-driven taxonomy; retire dead

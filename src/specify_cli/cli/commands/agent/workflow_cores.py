@@ -179,12 +179,17 @@ def workspace_contract_description(workspace: ResolvedWorkspace, wp_id: str) -> 
 
 
 def shared_artifact_guidance(workspace: ResolvedWorkspace, repo_root: Path, mission_slug: str) -> list[str]:
-    """Render workspace-specific guidance about where mission artifacts live."""
+    """Render workspace-specific guidance about where mission artifacts live.
+
+    A lane prompt points at the Mission directory of its own ``Source:`` file and
+    names no path of its own, so the two cannot disagree (#7942: before a default
+    Mission lands, its planning artifacts are on the Mission branch, not in the
+    repository root checkout).
+    """
     if workspace.lane_id:
         return [
             "📚 SHARED MISSION ARTIFACTS:",
-            f"   Spec, plan, and tasks are visible from the primary checkout: {repo_root}/kitty-specs/{mission_slug}/",
-            "   Status authority resolves through the coordination worktree for modern missions.",
+            "   Spec, plan, and tasks are in the Mission directory of the Source file above (the parent of its tasks/ directory)",
             "   Use this lane workspace for code/tests; do not expect shared mission artifacts here",
         ]
 

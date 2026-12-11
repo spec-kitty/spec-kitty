@@ -396,7 +396,7 @@ def _phase_merge_lanes(run: _MergeRunState) -> None:
         # ``planning_artifact_only``-gated skip; that field keeps its other
         # uses in this module unchanged.
         if is_repo_root_lane(lane):
-            console.print(f"  [green]✓[/green] {lane.lane_id} already on {lanes_manifest.target_branch}")
+            console.print(f"  [green]✓[/green] {lane.lane_id} has no lane branch to consolidate")
             continue
 
         # FR-004 / FR-009: skip branch integration ONLY when EVERY WP in the lane
