@@ -93,6 +93,7 @@ from specify_cli.consolidation.resolve import DependencyRefSetChanged, _load_mer
 from specify_cli.consolidation.state import (
     MergeLockError,
     acquire_merge_lock,
+    read_merge_lock_owner,
     load_state,
     release_merge_lock,
     save_state,
@@ -159,6 +160,10 @@ from specify_cli.consolidation.run_state import (
     landing_verified_for_resume,
 )
 from specify_cli.consolidation.status_surface import status_surface_ref
+from specify_cli.consolidation.workspace import prune_dead_merge_scratch
+
+#: #8097: a live consolidate holds the merge lock (the lock dies with its process, so never a dead one).
+_MERGE_LOCK_HELD_CODE = "Error code: MERGE_LOCK_HELD."
 
 
 def _refuse_unexplained_branch_moves(main_repo: Path, canonical_id: str) -> dict[str, str]:
@@ -1013,6 +1018,29 @@ def _resume_cleanup_choice(explicit: bool | None, persisted: bool | None, flag: 
     return persisted
 
 
+def _hold_merge_lock_or_exit(main_repo: Path, canonical_id: str) -> None:
+    """Take the global merge lock for this run, or refuse with a rendered message (exit 1) (#8097).
+
+    The lock is an OS lock that dies with its holder, so a refusal always means a live run; it
+    names no file to delete. Once held, a killed run's merge scratch worktree (its own lock is
+    dead) is handled before anything merges (:func:`prune_dead_merge_scratch`).
+    """
+    if not acquire_merge_lock(_GLOBAL_MERGE_LOCK_ID, main_repo, owner_token=canonical_id):
+        held = MergeLockError(
+            _GLOBAL_MERGE_LOCK_ID,
+            main_repo / KITTIFY_DIR / "runtime" / "merge" / _GLOBAL_MERGE_LOCK_ID / "lock",
+            holder=read_merge_lock_owner(_GLOBAL_MERGE_LOCK_ID, main_repo),
+        )
+        console.print(f"[red]Error:[/red] {escape(str(held))} {_MERGE_LOCK_HELD_CODE}")
+        raise typer.Exit(1) from held
+    try:
+        for line in prune_dead_merge_scratch(main_repo):
+            console.print(line, markup=False, soft_wrap=True)
+    except BaseException:
+        release_merge_lock(_GLOBAL_MERGE_LOCK_ID, main_repo)
+        raise
+
+
 def _run_lane_based_consolidation(
     repo_root: Path,
     mission_slug: str,
@@ -1244,12 +1272,7 @@ def _run_lane_based_consolidation(
     # can prove ownership and never free a DIFFERENT mission's live lock. This is
     # the single documented out-of-map (WP06-owned executor) edit sanctioned by
     # the WP09 prompt — serial lane after WP06, no ``_MergeRunState`` collision.
-    if not acquire_merge_lock(_GLOBAL_MERGE_LOCK_ID, main_repo, owner_token=canonical_id):
-        raise MergeLockError(
-            _GLOBAL_MERGE_LOCK_ID,
-            main_repo / KITTIFY_DIR / "runtime" / "merge" / _GLOBAL_MERGE_LOCK_ID / "lock",
-        )
-
+    _hold_merge_lock_or_exit(main_repo, canonical_id)
     try:
         _run_lane_based_consolidation_locked(
             main_repo=main_repo,

@@ -19,6 +19,7 @@ from kernel.atomic import atomic_write
 from kernel.clock import now_utc_iso
 from kernel.errors import GuardedReadError
 from kernel.guarded_read import read_guarded
+from kernel.locks import LockNotAcquired, SyncMachineFileLock
 from specify_cli.consolidation.workspace import STATE_FILENAME, get_merge_runtime_dir, post_fix_marker_path
 
 __all__ = [
@@ -49,6 +50,9 @@ __all__ = [
 
 _STATE_FILE = STATE_FILENAME
 _LOCK_FILE = "lock"
+#: The OS advisory lock (#8097): held by the running consolidate for its whole run and released by the
+#: kernel when that process exits, however it exits. ``_LOCK_FILE`` beside it only records who holds it.
+_OS_LOCK_FILE = "run.lock"
 
 _logger = logging.getLogger(__name__)
 
@@ -102,15 +106,16 @@ class ConsolidationStateReadError(GuardedReadError, RuntimeError):
 
 
 class MergeLockError(Exception):
-    """Raised when a merge lock is already held for a mission."""
+    """Raised when a live consolidate holds the merge lock (#8097: only a running process can hold it)."""
 
-    def __init__(self, mission_id: str, lock_path: Path) -> None:
+    def __init__(self, mission_id: str, lock_path: Path, *, holder: str | None = None) -> None:
         self.mission_id = mission_id
         self.lock_path = lock_path
+        self.holder = holder
+        held_by = f"the consolidation of Mission {holder}" if holder else "another consolidation"
         super().__init__(
-            f"Merge lock already held for '{mission_id}' (lock file: {lock_path}). "
-            "Another merge operation may be running. "
-            "If not, remove the lock file manually: spec-kitty consolidate --abort"
+            f"{held_by} is running in this repository and holds the merge lock; only one consolidation runs at a time. "
+            "Let it finish (or stop it), then run this command again. Nothing was changed."
         )
 
 
@@ -721,46 +726,70 @@ def iter_pending_coord_reconcile_markers(repo_root: Path) -> Iterable[Consolidat
 # ---------------------------------------------------------------------------
 
 
+#: The OS locks this process holds, by lock key and repository: released by :func:`release_merge_lock`,
+#: and by the kernel when the process dies (#8097).
+_HELD_LOCKS: dict[tuple[str, str], SyncMachineFileLock] = {}
+
+
+def _lock_key(mission_id: str, repo_root: Path) -> tuple[str, str]:
+    return (mission_id, str(repo_root.resolve()))
+
+
+def _os_lock_path(mission_id: str, repo_root: Path) -> Path:
+    return get_merge_runtime_dir(mission_id, repo_root) / _OS_LOCK_FILE
+
+
+def _held_by_a_live_process(mission_id: str, repo_root: Path) -> bool:
+    """``True`` when a running process, this one included, holds the OS lock (one non-blocking probe)."""
+    if _lock_key(mission_id, repo_root) in _HELD_LOCKS:
+        return True
+    probe = SyncMachineFileLock(_os_lock_path(mission_id, repo_root))
+    try:
+        probe.__enter__()
+    except LockNotAcquired:
+        return True
+    probe.__exit__(None, None, None)
+    return False
+
+
 def acquire_merge_lock(mission_id: str, repo_root: Path, *, owner_token: str | None = None) -> bool:
-    """Create a lock file to prevent concurrent merge operations.
+    """Take the merge lock for the rest of this process's run; ``False`` when a live process holds it.
 
-    Uses an atomic exclusive-create (``open(path, 'x')``) to avoid the
-    TOCTOU race that exists() + write_text() is vulnerable to.
+    #8097: the lock is an OS advisory lock (:class:`kernel.locks.SyncMachineFileLock`, ``flock`` on
+    POSIX, ``msvcrt.locking`` on Windows) on a lock-only file, held until :func:`release_merge_lock`
+    or until this process exits, however it exits: a consolidate killed by ``SIGKILL``, an OOM kill
+    or a crash leaves nothing that blocks the next run, while a live run (of any Mission) still
+    excludes every other. The old exclusive-create file could not tell a dead run from a live one,
+    so a killed run blocked ``--resume`` until someone deleted the file by hand.
 
-    terminus-merge-integrity-01M380R6 WP09 (C-2, FR-008, D7/PP-F2): the lock
-    body now records an ``owner_token`` — the acquiring merge's
-    ``merge-state-id`` (the canonical mission id), NOT a pid. A pid cannot
-    survive the crash the lock protects (``--resume`` runs in a brand-new
-    process), so pinning the token to the durable state-id is what lets
-    ``--abort`` prove ownership across a resume (see
-    :func:`release_merge_lock_if_owned`). The body is written as JSON; a legacy
-    (pre-WP09) lock is a bare timestamp and reads back with ``owner_token=None``
-    (:func:`read_merge_lock_owner`).
+    The ``lock`` file beside it records the holder: ``owner_token`` (the acquiring merge's
+    ``merge-state-id``, the canonical Mission id, WP09) and the time. It is written after the OS lock
+    is held and only describes it; a leftover copy from a dead run is overwritten, never trusted.
 
     Args:
         mission_id: Lock key (mission id, or the shared ``__global_merge__`` key).
         repo_root: Repository root path.
-        owner_token: The acquiring merge's ``merge-state-id``. ``None`` writes
-            an unowned lock (backward-compatible with callers that do not yet
-            thread an owner).
+        owner_token: The acquiring merge's ``merge-state-id`` (``None`` records no owner).
 
     Returns:
-        True if the lock was acquired, False if already locked
-
-    Raises:
-        MergeLockError: Never raised here (returns False instead), but callers
-            that want a hard failure can raise it themselves on False return.
+        ``True`` when this process now holds the lock (also when it already did), ``False`` when
+        another live process holds it.
     """
-    lock_path = get_merge_runtime_dir(mission_id, repo_root) / _LOCK_FILE
-    lock_path.parent.mkdir(parents=True, exist_ok=True)
-
-    try:
-        # Atomic exclusive create — fails immediately if lock already exists.
-        with lock_path.open("x", encoding="utf-8") as fh:
-            json.dump({"owner_token": owner_token, "acquired_at": now_utc_iso()}, fh)
+    key = _lock_key(mission_id, repo_root)
+    if key in _HELD_LOCKS:
         return True
-    except FileExistsError:
+    lock = SyncMachineFileLock(_os_lock_path(mission_id, repo_root))
+    try:
+        lock.__enter__()
+    except LockNotAcquired:
         return False
+    _HELD_LOCKS[key] = lock
+    try:
+        atomic_write(get_merge_runtime_dir(mission_id, repo_root) / _LOCK_FILE, json.dumps({"owner_token": owner_token, "acquired_at": now_utc_iso()}))
+    except BaseException:
+        release_merge_lock(mission_id, repo_root)
+        raise
+    return True
 
 
 def read_merge_lock_owner(mission_id: str, repo_root: Path) -> str | None:
@@ -768,7 +797,8 @@ def read_merge_lock_owner(mission_id: str, repo_root: Path) -> str | None:
 
     ``None`` is returned when the lock is absent, unreadable, or carries a
     legacy (pre-WP09) bare-timestamp body with no ``owner_token`` — an unowned
-    lock whose ownership cannot be proven.
+    lock whose ownership cannot be proven. The record says who took the lock last; whether that
+    run is still alive is :func:`merge_lock_held`'s question.
     """
     lock_path = get_merge_runtime_dir(mission_id, repo_root) / _LOCK_FILE
     try:
@@ -786,103 +816,68 @@ def read_merge_lock_owner(mission_id: str, repo_root: Path) -> str | None:
     return None
 
 
-def _any_active_merge(repo_root: Path) -> bool:
-    """Return True if ANY mission has an active merge state (remaining WPs).
-
-    A non-raising scan across every mission runtime dir — unlike
-    ``has_active_consolidation(repo_root, None)``, which raises on multiple active
-    states. A sibling's corrupt state is skipped (never aborts the scan).
-    """
-    runtime_merge_dir = repo_root / ".kittify" / "runtime" / "merge"
-    if not runtime_merge_dir.exists():
-        return False
-    for candidate in sorted(runtime_merge_dir.iterdir()):
-        if not candidate.is_dir():
-            continue
-        try:
-            state = _load_state_file(candidate / _STATE_FILE)
-        except ConsolidationStateReadError:
-            continue
-        if state is not None and len(state.remaining_wps) > 0:
-            return True
-    return False
-
-
-def _lock_owner_is_dead(repo_root: Path, recorded_owner: str | None) -> bool:
-    """Liveness check for a non-owned lock (C-2 dead-owner reclaim, D7).
-
-    A known owner is dead when that mission has no active merge state; an
-    unknown (legacy, no-owner) lock is only declared dead when NO merge is
-    active anywhere — so a legacy lock is never reclaimed out from under a
-    still-running merge.
-    """
-    if recorded_owner is None:
-        return not _any_active_merge(repo_root)
-    return not has_active_consolidation(repo_root, recorded_owner)
+def merge_lock_held(mission_id: str, repo_root: Path) -> bool:
+    """``True`` while a running process (this one included) holds the merge lock (#8097)."""
+    return _held_by_a_live_process(mission_id, repo_root)
 
 
 def release_merge_lock_if_owned(mission_id: str, repo_root: Path, *, owner_token: str | None) -> str:
-    """Release a merge lock ONLY when the aborting invocation may safely do so.
+    """Release a merge lock ONLY when no other running process holds it (WP09, #4996; #8097).
 
-    terminus-merge-integrity-01M380R6 WP09 (C-2, FR-008, #4996 second half):
-    the pre-WP09 ``--abort`` blindly unlinked the shared ``__global_merge__``
-    lock, freeing whatever merge held it — including a *different* mission's
-    still-live merge. This gates the release on ownership + liveness:
-
-    * ``released_owned`` — the lock's ``owner_token`` matches the aborting
-      invocation's ``merge-state-id``; it is our own lock → unlinked.
-    * ``released_stale`` — a different (or unknown) owner whose merge is no
-      longer active → reclaimed via the explicit liveness check.
-    * ``left_live`` — a different owner whose merge is still active → left
-      untouched (never free a live merge).
-    * ``absent`` — no lock file.
+    * ``released_owned`` — this process holds the lock (it took it for this abort or run): released.
+    * ``released_stale`` — no running process holds it; the holder record a dead run left behind is
+      removed. Liveness is the OS lock's, never the record's: a killed run of this Mission or of
+      another one, and a legacy record, are all stale once their process is gone.
+    * ``left_live`` — another running process holds it, whatever Mission it names: left untouched.
+    * ``absent`` — no lock and no record.
 
     Args:
         mission_id: Lock key (e.g. the shared ``__global_merge__`` key).
         repo_root: Repository root path.
-        owner_token: The aborting invocation's ``merge-state-id`` (``None`` when
-            the abort resolved no state of its own — it can then only reclaim a
-            provably-dead lock, never a live one).
+        owner_token: The aborting invocation's ``merge-state-id``; kept for the callers, the
+            OS lock alone decides.
     """
-    lock_path = get_merge_runtime_dir(mission_id, repo_root) / _LOCK_FILE
-    if not lock_path.exists():
-        return "absent"
-    recorded_owner = read_merge_lock_owner(mission_id, repo_root)
-    if recorded_owner is not None and owner_token is not None and recorded_owner == owner_token:
-        lock_path.unlink()
+    del owner_token  # the OS lock proves liveness; a token cannot (#8097)
+    record = get_merge_runtime_dir(mission_id, repo_root) / _LOCK_FILE
+    if _lock_key(mission_id, repo_root) in _HELD_LOCKS:
+        release_merge_lock(mission_id, repo_root)
         return "released_owned"
-    if _lock_owner_is_dead(repo_root, recorded_owner):
-        lock_path.unlink()
-        return "released_stale"
-    return "left_live"
+    if _held_by_a_live_process(mission_id, repo_root):
+        return "left_live"
+    if not record.exists():
+        return "absent"
+    record.unlink(missing_ok=True)
+    return "released_stale"
 
 
 def release_merge_lock(mission_id: str, repo_root: Path) -> None:
-    """Remove the merge lock file.
+    """Release the merge lock this process holds and remove its holder record.
 
-    Unconditional unlink — used by the merge executor to release the lock it
-    itself just acquired and still holds (the happy-path ``finally``). The
-    owner-gated :func:`release_merge_lock_if_owned` is what the ``--abort`` path
-    must use, since it may run against a lock a *different* live merge owns.
+    Used by the merge executor for the lock it took (the happy-path ``finally``). A lock this
+    process does not hold is left alone, so a live run elsewhere keeps it; a dead run's record is
+    removed by :func:`release_merge_lock_if_owned`.
 
     Args:
         mission_id: Mission/feature slug identifier
         repo_root: Repository root path
     """
-    lock_path = get_merge_runtime_dir(mission_id, repo_root) / _LOCK_FILE
-    if lock_path.exists():
-        lock_path.unlink()
+    lock = _HELD_LOCKS.pop(_lock_key(mission_id, repo_root), None)
+    if lock is None:
+        return
+    try:
+        (get_merge_runtime_dir(mission_id, repo_root) / _LOCK_FILE).unlink(missing_ok=True)
+    finally:
+        lock.__exit__(None, None, None)
 
 
 def is_merge_locked(mission_id: str, repo_root: Path) -> bool:
-    """Check whether a merge lock file exists for the given mission.
+    """Check whether a running consolidate holds the merge lock for the given key (#8097).
 
     Args:
         mission_id: Mission/feature slug identifier
         repo_root: Repository root path
     """
-    lock_path: Path = get_merge_runtime_dir(mission_id, repo_root) / _LOCK_FILE
-    return lock_path.exists()
+    return merge_lock_held(mission_id, repo_root)
 
 
 # ---------------------------------------------------------------------------

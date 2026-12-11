@@ -11,16 +11,23 @@ import logging
 import os
 import subprocess
 import sys
+import tempfile
+from collections.abc import Iterator
+from contextlib import contextmanager
 from pathlib import Path
 
+from kernel.locks import LockNotAcquired, SyncMachineFileLock
 from kernel.tree_removal import remove_tool_owned_tree
 from specify_cli.coordination.coherence import CheckoutRole, ResidueContext
 from specify_cli.git.destructive_guard import (
     DestructiveOpRefused,
     guarded_merge_abort,
     guarded_tree_delete,
+    guarded_worktree_prune,
     guarded_worktree_remove,
+    keep_detached_tip,
 )
+from specify_cli.git.worktree_listing import worktree_entries
 
 logger = logging.getLogger(__name__)
 
@@ -45,6 +52,8 @@ __all__ = [
     "get_merge_runtime_dir",
     "_worktree_removal_delay",
     "abort_scratch_merge",
+    "held_merge_scratch",
+    "prune_dead_merge_scratch",
     "remove_scratch_worktree",
 ]
 
@@ -82,6 +91,119 @@ def remove_scratch_worktree(worktree: Path, *, env: dict[str, str] | None = None
         logger.debug("Scratch worktree %s was not removed: %s", worktree, exc)
         return False
     return True
+
+
+#: The name prefix of the detached scratch worktree ``lanes.consolidation._merge_branch_into`` merges in.
+MERGE_SCRATCH_PREFIX = "kitty-merge-"
+#: The dry-run preview's scratch (``kitty-merge-preview-``): it writes no commit, takes no lock and is left alone.
+_PREVIEW_SCRATCH_PREFIX = "kitty-merge-preview-"
+
+
+def _scratch_lock_path(worktree: Path) -> Path:
+    return worktree.with_name(f"{worktree.name}.lock")
+
+
+@contextmanager
+def held_merge_scratch() -> Iterator[Path]:
+    """A new merge scratch directory, held alive by an OS lock on its sibling ``.lock`` for the ``with`` body (#8097).
+
+    The lock dies with the process, so a scratch whose lock nobody holds belongs to a run that was
+    killed (``SIGKILL`` skips every cleanup) and :func:`prune_dead_merge_scratch` may handle it; a
+    scratch another live process merges in (``consolidate``, or ``orchestrator-api
+    consolidate-mission``, which takes no merge lock) is never touched. The caller removes the
+    worktree inside the body; the lock file goes on the way out.
+    """
+    path = Path(tempfile.mkdtemp(prefix=MERGE_SCRATCH_PREFIX))
+    lock_path = _scratch_lock_path(path)
+    lock = SyncMachineFileLock(lock_path)
+    lock.__enter__()
+    try:
+        yield path
+    finally:
+        lock.__exit__(None, None, None)
+        lock_path.unlink(missing_ok=True)
+
+
+def _scratch_is_live(worktree: Path) -> bool:
+    lock_path = _scratch_lock_path(worktree)
+    if not lock_path.exists():
+        return False  # no lock file: made before #8097 or its run is gone
+    probe = SyncMachineFileLock(lock_path)
+    try:
+        probe.__enter__()
+    except LockNotAcquired:
+        return True
+    probe.__exit__(None, None, None)
+    return False
+
+
+def _reached_by_a_ref(repo_root: Path, sha: str, env: dict[str, str] | None) -> bool:
+    listed = subprocess.run(
+        ["git", "for-each-ref", "--count=1", "--contains", sha, "--format=%(refname)"],
+        cwd=str(repo_root),
+        capture_output=True,
+        text=True,
+        env=env,
+        check=False,
+    )
+    return listed.returncode == 0 and bool(listed.stdout.strip())
+
+
+def _prune_one_scratch(repo_root: Path, worktree: Path, head: str | None, env: dict[str, str] | None) -> list[str]:
+    lines: list[str] = []
+    if head and not _reached_by_a_ref(repo_root, head, env):
+        try:
+            kept = keep_detached_tip(repo_root, head, env=env)
+        except DestructiveOpRefused as exc:
+            return [
+                f"Kept the scratch worktree {worktree} a killed consolidate left: "
+                f"its commit {head[:12]} is on no ref and could not be recorded ({exc.remediation})."
+            ]
+        lines.append(
+            f"Kept commit {head[:12]}, which only the scratch worktree of a killed consolidate held, under {kept}; "
+            f"restore it with `git branch kitty-merge-recovered-{head[:12]} {kept}`."
+        )
+    if worktree.exists() and not remove_scratch_worktree(worktree, env=env):
+        return [*lines, f"Could not remove the scratch worktree {worktree} a killed consolidate left; it is kept."]
+    _scratch_lock_path(worktree).unlink(missing_ok=True)
+    lines.append(f"Removed the scratch worktree {worktree} a killed consolidate left.")
+    return lines
+
+
+def prune_dead_merge_scratch(repo_root: Path, *, env: dict[str, str] | None = None) -> list[str]:
+    """Remove the merge scratch worktrees no live process holds; return what was done, one line each (#8097).
+
+    A consolidate killed mid-merge leaves its ``kitty-merge-*`` worktree registered, and it may hold
+    the only copy of the commit it was making. Each one whose lock nobody holds
+    (:func:`held_merge_scratch`) is handled so nothing is lost: a detached HEAD that no ref reaches is
+    first recorded under ``refs/spec-kitty/discarded/detached/<sha>`` (create-only; when that fails
+    the worktree is kept), then the worktree is removed through the tool-owned guard. Its
+    uncommitted state is a merge in progress, rebuilt from refs by the next run. A worktree whose
+    directory is already gone is pruned from git's list. Any failure keeps the worktree.
+    """
+    try:
+        entries = worktree_entries(repo_root, env=env)
+    except (RuntimeError, OSError) as exc:
+        logger.debug("Could not list worktrees to prune dead merge scratch: %s", exc)
+        return []
+    lines: list[str] = []
+    missing = False
+    for entry in entries:
+        name = entry.path.name
+        if not name.startswith(MERGE_SCRATCH_PREFIX) or name.startswith(_PREVIEW_SCRATCH_PREFIX) or not entry.detached:
+            continue
+        if _scratch_is_live(entry.path):
+            continue
+        if not entry.path.exists():
+            missing = True
+            continue
+        lines.extend(_prune_one_scratch(repo_root, entry.path, entry.head, env))
+    if missing:
+        try:
+            guarded_worktree_prune(repo_root, env=env)
+        except (DestructiveOpRefused, RuntimeError, OSError) as exc:
+            logger.debug("git worktree prune refused: %s", exc)
+    return lines
 
 
 def abort_scratch_merge(worktree: Path, *, env: dict[str, str] | None = None) -> bool:
