@@ -146,6 +146,9 @@ def _clear_lane_tip_if_lane_fully_terminal(repo_root: Path, mission_slug: str, w
     never silently proceeds past stale data it cannot classify).
 
     #8011: a fully canceled lane that a live lane depends on keeps its tip ref.
+    Nothing clears that kept ref later if the dependent lane is itself canceled
+    afterwards or the Mission never lands. This is fail-safe: a stale ref only
+    ever feeds a refusal's restore hint, never lets a lane count as clean.
     """
     from mission_runtime import MissionArtifactKind, placement_seam
 

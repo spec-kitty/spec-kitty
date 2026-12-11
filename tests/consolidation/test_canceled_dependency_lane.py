@@ -23,6 +23,7 @@ from pathlib import Path
 
 import pytest
 
+from specify_cli.policy.lane_tip_recorder import install_lane_tip_recorder
 from specify_cli.consolidation.reconciliation import (
     _ClaimEventLog,
     _closed_world_anchors,
@@ -327,7 +328,8 @@ def test_fully_canceled_dependency_lane_whose_branch_is_gone_refuses(dep: Dep) -
     unreadable = _unreadable(dep, _started_then_canceled("WP01"))
 
     assert unreadable == [_UnreadableCanceledLane("lane-a", _branch("lane-a"))]
-    assert _unreadable_canceled_dependency_refusal_text(unreadable) == _LANE_A_REFUSAL_TEXT
+    install_lane_tip_recorder(dep.repo)
+    assert _unreadable_canceled_dependency_refusal_text(unreadable, dep.repo) == _LANE_A_REFUSAL_TEXT
 
 
 def test_fully_canceled_dependency_lane_with_an_unreadable_range_refuses(dep: Dep) -> None:
@@ -562,13 +564,27 @@ def test_approved_dependency_commit_stays_exempt_and_passes_the_closed_world(dep
 
 def test_restore_remedy_names_only_exact_tip_sources(dep: Dep) -> None:
     _git(dep.repo, "branch", "-D", _branch("lane-a"))
-    refusal = _unreadable_canceled_dependency_refusal_text(_unreadable(dep, _started_then_canceled("WP01")))
+    install_lane_tip_recorder(dep.repo)
+    refusal = _unreadable_canceled_dependency_refusal_text(_unreadable(dep, _started_then_canceled("WP01")), dep.repo)
 
     assert f"`git branch {_branch('lane-a')} refs/spec-kitty/lane-tip/{_branch('lane-a')}`" in refusal
     assert "`recreate: git branch ...`" in refusal
     assert "Do not recreate the branch at a guessed commit" in refusal
     # Routes that cannot name the exact tip (#8011 review): never offered.
     assert "git reflog" not in refusal and "fsck" not in refusal and "git log" not in refusal
+
+
+def test_lane_tip_ref_is_not_offered_as_exact_without_the_recorder(dep: Dep) -> None:
+    """No active post-commit recorder: the ref may be older than the inherited tip, so no ref-based restore is printed."""
+    _git(dep.repo, "branch", "-D", _branch("lane-a"))
+    unreadable = _unreadable(dep, _started_then_canceled("WP01"))
+
+    for repo_root in (dep.repo, None):
+        refusal = _unreadable_canceled_dependency_refusal_text(unreadable, repo_root)
+        assert f"git branch {_branch('lane-a')} refs/spec-kitty/lane-tip/" not in refusal
+        assert "exact last tip" in refusal and "not known" in refusal
+        assert "may be older" in refusal
+        assert "Do not recreate the branch at a guessed commit" in refusal
 
 
 def test_restore_from_the_named_lane_tip_ref_clears_the_refusal(dep: Dep) -> None:
