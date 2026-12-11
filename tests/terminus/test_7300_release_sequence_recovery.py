@@ -91,7 +91,7 @@ def _on_target(mission: CoordMission, rel: str, marker: str) -> bool:
 
 _CASES = [
     # (id, path template, payload, keep the change?)
-    ("mission-dir-record-kept", "kitty-specs/{slug}/notes/concurrent-7300.md", "concurrent note 7300\n", True),
+    ("mission-dir-record-kept", "kitty-specs/{slug}/notes/concurrent 7300.md", "concurrent note 7300\n", True),
     ("outside-mission-dir-kept", "docs/concurrent-7300.md", "concurrent outside 7300\n", True),
     ("mission-dir-record-dropped", "kitty-specs/{slug}/notes/concurrent-7300.md", "concurrent note 7300\n", False),
 ]
