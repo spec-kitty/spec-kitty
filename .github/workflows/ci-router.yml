@@ -1318,7 +1318,6 @@ jobs:
       - name: Install the locked environment
         run: uv sync --frozen --all-extras
       - uses: ./.github/actions/sync-packs
-      - uses: ./.github/actions/policy-scan-cache
       - name: Run terminology guards
         run: uv run --frozen --no-sync pytest tests/architectural/test_no_legacy_terminology.py -q
 
@@ -1395,7 +1394,6 @@ jobs:
       - name: Install the locked environment
         run: uv sync --frozen --all-extras
       - uses: ./.github/actions/sync-packs
-      - uses: ./.github/actions/policy-scan-cache
       - name: Run layer and package guards
         run: uv run --frozen --no-sync pytest tests/architectural/test_layer_rules.py tests/architectural/test_pyproject_shape.py -q
 
@@ -1424,7 +1422,6 @@ jobs:
       - name: Install the locked environment
         run: uv sync --frozen --all-extras
       - uses: ./.github/actions/sync-packs
-      - uses: ./.github/actions/policy-scan-cache
       - name: Run archive freeze guard
         run: uv run --frozen --no-sync pytest tests/architectural/test_archive_root_byte_identical.py -q
 
@@ -1462,7 +1459,6 @@ jobs:
         uses: ./.github/actions/sync-services
         with:
           extras-only: 'true'
-      - uses: ./.github/actions/policy-scan-cache
       - name: Run architectural fast gates
         run: |
           uv run --frozen --no-sync python -m pytest tests/architectural \
@@ -1581,8 +1577,6 @@ jobs:
       - uses: ./.github/actions/restore-open-packs
       - name: Sync dev environment
         run: uv sync --frozen --all-extras
-      - name: Restore validated collection-policy scan candidates
-        uses: ./.github/actions/policy-scan-cache
       # Scan-scope selection (#6994, #6999): a diff that matches only the arch_scan_scope group runs, in this
       # leg, only the gates whose declared scan scope it touches; a code diff runs the whole leg. A proven
       # prose-only diff (#4842) is narrowed the same way, to the gates that read the comment text it edits
@@ -1770,7 +1764,6 @@ jobs:
         run: uv sync --frozen --all-extras
       - name: Sync packs
         uses: ./.github/actions/sync-packs
-      - uses: ./.github/actions/policy-scan-cache
       - name: Run tests
         run: |
           uv run --frozen --no-sync pytest tests/docs -q
@@ -1799,7 +1792,6 @@ jobs:
         run: uv sync --frozen --all-extras
       - name: Sync packs
         uses: ./.github/actions/sync-packs
-      - uses: ./.github/actions/policy-scan-cache
       - name: Run tests
         run: |
           uv run --frozen --no-sync pytest tests/e2e tests/acceptance/test_first_run_path.py -q
@@ -1853,7 +1845,6 @@ jobs:
         run: uv sync --frozen --all-extras
       - name: Sync packs
         uses: ./.github/actions/sync-packs
-      - uses: ./.github/actions/policy-scan-cache
       # #6915: the reality check and its payload helper read the pinned contract bundle and tools of
       # spec-kitty-events (tests/pinned_service_assets.py fails closed without them); ~230 KB, cached on the pin hash.
       - name: Sync the pinned service extras
@@ -1950,7 +1941,6 @@ jobs:
         run: uv sync --frozen --all-extras
       - name: Sync packs
         uses: ./.github/actions/sync-packs
-      - uses: ./.github/actions/policy-scan-cache
       - name: Run tests
         run: |
           uv run --frozen --no-sync pytest -rs -m "not stress and not timing" -n 4 --dist loadfile \

@@ -16,7 +16,8 @@ least ``ceil((max_suite_minutes + 0.5) * 1.5)``. No durations are committed here
 
 The advisory corpus job is the third target (#7206): its measured maximum is
 recorded the same way, so a cap can no longer be picked by feel on a lane whose
-fixed costs (whole-tree collection plus the serial wall-clock policy scan) are
+fixed costs (whole-tree collection plus, when it was measured, the since-retired
+wall-clock policy scan) are
 architectural. :func:`headroom_record` is the one reader of that record; the
 budget module ``tests/ci/test_corpus_suite_budget.py`` reuses it rather than
 parsing the workflow a second time.

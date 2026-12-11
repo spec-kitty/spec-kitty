@@ -1168,8 +1168,8 @@ out_of_matrix_test_dirs:
 
 - reason: >-
     Sharpen-reason (spec-kitty#4374 disposition ledger): marker-MIXED support tree --
-    tests/_support/test_run_basetemp.py is fast/unit and test_wall_clock_assertions.py is
-    mostly fast/unit with a single stress test, so no single marker lane is its home. It is
+    its tests are fast/unit support-code tests with no path lane of their own, so no single
+    marker lane is its home. It is
     reached in full via make test-full and ci-nightly.yml's full-module-matrix (the nightly
     cross-module post-merge safety net); no per-PR path lane selects it by directory. Not a
     disguised snapshot (#2979 class) -- the full-suite home is named.
