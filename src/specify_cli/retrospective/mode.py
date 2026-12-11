@@ -11,14 +11,13 @@ This module is scheduled for retirement.  It is retained through spec-kitty 3.2.
 
 **Retirement plan:**
 - Deprecation target: spec-kitty 3.3.0
-- Follow-up issue: https://github.com/spec-kitty/spec-kitty/issues/TBD
-  (Issue title: "Retire the retrospective mode shim module")
+- No follow-up issue is filed yet; retiring the shim is not started.
 - Rationale: ``gate.py`` and ``_internal_runtime/retrospective_terminus.py`` import
   ``detect`` from here; migrating those callers requires cross-cutting changes to the
   gate API and integration tests that are out of scope for WP06.
 
 New code should import ``ModeResolutionError`` from ``specify_cli.retrospective.mode``
-(this module) until the retirement issue is resolved.  The ``detect()`` function will
+(this module) until the shim is retired.  The ``detect()`` function will
 move to ``specify_cli.retrospective.policy`` in a future WP.
 """
 

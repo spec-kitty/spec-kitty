@@ -29,10 +29,11 @@ An invocation is allowed only when it is:
    which creates (or prints) a checkout that is NOT a lane checkout, with its
    justification.
 
-There is no allowlist for a lane checkout outside the seam: the former WP
-code-change worktree creators (``core/worktree.py::create_wp_workspace`` /
-``create_feature_worktree`` and ``core/vcs/git.py::GitVCS.create_workspace``)
-had no production caller and were deleted (Mission WP09 review cycle 1). The
+There is no allowlist for a lane checkout outside the seam
+(``lanes/lane_checkout.py::open_lane_checkout`` is the one creator): the former
+WP code-change worktree creators (``core/worktree.py::create_wp_workspace`` /
+``create_feature_worktree`` and the removed VCS abstraction's
+``create_workspace``) had no production caller and were deleted (Mission WP09 review cycle 1). The
 planted violations below (raw list, f-string, hoisted-constant helper alias)
 prove the scan is non-vacuous, the scan floor proves it still reads the tree,
 and every non-lane entry must still match a real invocation (no stale
