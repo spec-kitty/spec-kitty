@@ -66,7 +66,7 @@ def test_a_retired_surface_is_found(line: str, surface_id: str) -> None:
     [
         "Run `spec-kitty merge-driver-event-log` in the hook.",
         "Run `spec-kitty charter sync` after editing the charter.",
-        "Run `spec-kitty tracker sync publish`.",
+        "Run `spec-kitty tracker sync push`.",
         "Offering content lives in `src/charter/offering/doctrine-kinds.md`.",
         "The glossary pipeline is `src/glossary/`.",
         "Run `spec-kitty consolidate`.",

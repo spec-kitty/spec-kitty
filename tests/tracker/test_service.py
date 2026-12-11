@@ -214,12 +214,10 @@ def _setup_config(
     *,
     provider: str | None = None,
     workspace: str | None = None,
-    project_slug: str | None = None,
 ) -> None:
     """Create a minimal tracker config for testing."""
     config = TrackerProjectConfig(
         provider=provider,
         workspace=workspace,
-        project_slug=project_slug,
     )
     save_tracker_config(repo_root, config)
