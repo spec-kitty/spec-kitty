@@ -3,7 +3,7 @@ title: Recover from an Interrupted Consolidation
 description: 'How to recover from an interrupted consolidation: Learn how to resume or abort a spec-kitty consolidate run that was interrupted before it completed.'
 doc_status: active
 kind: How-To
-updated: '2026-11-12T00:00:00Z'
+updated: '2026-12-11T00:00:00Z'
 audience:
 - profile: external/project-owner
   guidance_text: Written for the Project Owner reader.
@@ -37,6 +37,26 @@ spec-kitty consolidate --resume
 ```
 
 This reads `.kittify/runtime/merge/<mission_id>/state.json`, skips already-completed WPs, and continues from the current WP. A resume reads the strategy and the target branch recorded in that file, so you do not repeat `--strategy` or `--target`. A `--strategy` that contradicts the recorded one is refused, and an explicit `--target` takes precedence over the recorded target.
+
+### After a killed run
+
+A run killed outright (`kill -9`, an OOM kill, a crash) runs none of its cleanup. Run
+`spec-kitty consolidate --resume` all the same:
+
+- **The merge lock dies with the run.** It is an operating-system lock held by the running
+  consolidate, so a killed run leaves nothing that blocks the next one, and there is no lock file
+  to delete. A consolidation that is still running (of this Mission or another) holds it: the next
+  run refuses with `MERGE_LOCK_HELD`, names the Mission, changes nothing, and you run the command
+  again once that run has finished.
+- **A landing the killed run already made is finished, not undone.** When the run was killed after
+  it squashed the Mission onto the target, the resume finds the target at a tip the run's record
+  proves it wrote, takes the empty merge as that landing, and goes on to the reconciliation gate and
+  the done bookkeeping. The gate still judges the landing, and a failure still rolls it back.
+- **The killed run's scratch worktree is handled.** A `kitty-merge-*` worktree whose run is gone is
+  removed by the next run, resume or `--abort`. When its commit is on no branch (for example after an
+  abort restored the target), it is first kept under `refs/spec-kitty/discarded/detached/<sha>` and
+  the command prints the `git branch` line that restores it. A scratch worktree a running
+  consolidate still uses is never touched.
 
 ### A worktree that shows staged deletions after an interruption
 
@@ -303,7 +323,7 @@ What happens next depends on the report:
   The report then closes with `Kept the consolidation record so a later abort can finish the restore; complete the next steps above to finish the abort.`
 - **The landing was already verified.** The command prints `Kept the landing verified by an earlier reconciliation`, rolls nothing back, exits 1 and keeps the record. A verified landing is never rolled back, so `--abort` cannot finish here; its next step is `spec-kitty consolidate --resume`, which finishes the teardown of that landing.
 - **The record has no snapshot** (written by an older release). The command prints a notice that no branch is restored, clears the record and exits 0.
-- **Another Mission's consolidation holds the merge lock and is still active.** The command refuses, exits 1, and restores and clears nothing. Finish or abort that consolidation first.
+- **A consolidation is still running and holds the merge lock** (another Mission's, or a live run of this one). The command refuses, exits 1, and restores and clears nothing. Let that run finish (or stop it), then run the abort again. A lock left by a killed run never blocks it.
 
 `--abort` moves a lane branch back only when this run's own auto-rebase merged into it, and only while the lane is still at that merge; a lane that moved again since is reported and kept, and no other lane move is restored. A lane branch that was deleted since the run began is reported with the `git branch` command that recreates it, and does not block the abort.
 
