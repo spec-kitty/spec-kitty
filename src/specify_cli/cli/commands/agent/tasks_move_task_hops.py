@@ -28,13 +28,13 @@ from specify_cli.review.cycle import (
 from specify_cli.status import (
     APPROVED,
     IMPLEMENTER_RESUBMISSION_ROLE,
-    GENERIC_IMPLEMENTATION_ACTORS,
     REJECTED,
     ResolvedBinding,
     Lane,
     ReviewResult,
     StatusEvent,
     _actor_key,
+    is_participant,
     actor_from_option,
     build_status_actor,
     emission_event_verdict,
@@ -451,7 +451,7 @@ def _mt_returning_implementer(st: _MoveTaskState) -> str | None:
         return None
     identity = getattr(st, "implementer_identity", None)
     key = _actor_key(identity) if identity else None
-    if key is None or key in GENERIC_IMPLEMENTATION_ACTORS:
+    if key is None or not is_participant(identity):
         return None
     holder = getattr(st, "current_agent", None)
     if holder and key == _actor_key(holder):

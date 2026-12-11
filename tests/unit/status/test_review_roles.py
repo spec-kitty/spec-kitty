@@ -273,8 +273,11 @@ def test_identity_is_the_claim_identity_without_a_submission() -> None:
     assert _identity(_claimed(IMPL)) == "claude:opus:implementer-ivan"
 
 
-def test_identity_is_none_without_a_claim() -> None:
-    assert _identity([_ev(Lane.IN_PROGRESS, Lane.FOR_REVIEW, IMPL)]) is None
+def test_the_first_real_submission_names_the_implementer_when_no_claim_does() -> None:
+    """Operator ruling 2026-12-11 (#8006, #7902): with no implementer of record, the first real,
+    unforced ``in_progress -> for_review`` submission names the implementing participant. This
+    replaces the earlier rule that a submission never creates a record."""
+    assert _identity([_ev(Lane.IN_PROGRESS, Lane.FOR_REVIEW, IMPL)]) == "claude:opus:implementer-ivan"
 
 
 def test_a_full_submission_refines_a_bare_claim() -> None:

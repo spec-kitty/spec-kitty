@@ -51,14 +51,13 @@ from specify_cli.post_merge.review_artifact_consistency import (
 )
 from specify_cli.missions._read_path_resolver import mission_dir_aliases
 from specify_cli.status import (
-    GENERIC_IMPLEMENTATION_ACTORS,
     REVIEWER_SELF_APPROVAL,
-    _actor_key,
+    ActorClass,
+    classify_actor,
     actor_full_identity,
     implementer_identities,
     independent_of_implementers,
     build_system_actor,
-    is_migration_actor,
     read_events_lenient,
 )
 
@@ -609,11 +608,14 @@ def _latest_actor_for_transition(feature_dir: Path, wp_id: str, to_lane: str) ->
     for event in read_events_lenient(feature_dir):
         if event.wp_id != wp_id or not _enters_lane(event, to_lane):
             continue
-        if _is_operator_attestation(event.policy_metadata) or is_migration_actor(event.actor):
+        actor_class = classify_actor(event.actor)
+        if _is_operator_attestation(event.policy_metadata) or actor_class is ActorClass.MIGRATION_SEED:
             continue
-        if _actor_key(event.actor) in GENERIC_IMPLEMENTATION_ACTORS:
+        if actor_class in (ActorClass.PLACEHOLDER, ActorClass.SYSTEM):
             # #6715: a generic placeholder (``user``, ``unknown``, ...) names no actor, so the
             # latest such transition leaves the actor of record unknown, never an earlier one.
+            # A system write (#8006) is no reviewer either, and an older reviewer must not
+            # stand in for it.
             latest = None
             continue
         latest = actor_full_identity(event.actor)

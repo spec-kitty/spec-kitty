@@ -1540,11 +1540,13 @@ def _mt_require_independent_approval(st: _MoveTaskState) -> None:
     """
     if st.force or st.target_lane not in _APPROVAL_LANES:
         return
-    from specify_cli.status import GENERIC_IMPLEMENTATION_ACTORS, _actor_key, actor_full_identity, actor_identities_independent
+    from specify_cli.status import ActorClass, _actor_key, actor_full_identity, actor_identities_independent, classify_actor
 
     actor = _mt_approval_actor(st)
     key = _actor_key(actor)
-    if key is None or key in GENERIC_IMPLEMENTATION_ACTORS:
+    # A placeholder or a missing identity names no reviewer. A recorded migration seed is kept
+    # whole and passes here (#6400): no gate reads its approval as a review.
+    if classify_actor(actor) in (ActorClass.PLACEHOLDER, ActorClass.UNKNOWN):
         code = _mt_review_code(st)
         raise ActionContextError(
             code,

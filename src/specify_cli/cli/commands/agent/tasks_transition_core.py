@@ -87,7 +87,6 @@ from specify_cli.cli.commands.agent.tasks_parsing_validation import (
 )
 from specify_cli.core.subtask_recipe import mark_status_recipe
 from specify_cli.status import (
-    GENERIC_IMPLEMENTATION_ACTORS,
     GuardContext,
     Lane,
     requires_review_ref,
@@ -95,7 +94,7 @@ from specify_cli.status import (
     validate_transition,
     wp_state_for,
 )
-from specify_cli.status import _actor_key, is_latest_implementer
+from specify_cli.status import _actor_key, is_latest_implementer, is_participant, is_stand_in
 from specify_cli.review.cycle import OPERATOR_REWIND_SENTINEL, is_operator_rewind_sentinel
 
 # Terminal lanes that build approval evidence + run the rejected-verdict guard.
@@ -506,7 +505,7 @@ def _reviewer_arm(req: MoveTaskRequest) -> bool:
     return (
         resolve_lane_alias(req.old_lane) == Lane.FOR_REVIEW.value
         and resolve_lane_alias(req.target_lane) in _REVIEWER_ARM_TARGETS
-        and requester_key not in GENERIC_IMPLEMENTATION_ACTORS
+        and not is_stand_in(req.agent)
         and requester_key != _actor_key(req.latest_implementer)
     )
 
@@ -531,8 +530,7 @@ def _ownership_role_allowance(req: MoveTaskRequest) -> bool:
     ``in_review -> *`` and ``-> done`` are never allowed here; an unknown or
     generic latest implementer allows nothing.
     """
-    latest_key = _actor_key(req.latest_implementer) if req.latest_implementer else None
-    if latest_key is None or latest_key in GENERIC_IMPLEMENTATION_ACTORS:
+    if not req.latest_implementer or not is_participant(req.latest_implementer):
         return False
     return _reviewer_arm(req) or _implementer_arm(req)
 
@@ -561,7 +559,7 @@ def _guard_agent_ownership(req: MoveTaskRequest) -> RefuseExit1 | None:
     # reached this raw comparison before.
     current_key = _actor_key(req.current_agent)
     requested_key = _actor_key(req.agent)
-    if current_key in GENERIC_IMPLEMENTATION_ACTORS:
+    if is_stand_in(req.current_agent):
         return None
     if not (current_key and requested_key and current_key != requested_key and not req.force):
         return None

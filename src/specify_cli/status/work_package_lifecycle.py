@@ -8,9 +8,11 @@ creation stays with the caller; durable lane transitions live here.
 from __future__ import annotations
 
 from dataclasses import dataclass
+from enum import StrEnum
 from pathlib import Path
 from typing import Any, cast
 
+from specify_cli.status.actor import ActorRole
 from specify_cli.status.emit import TransitionError
 from specify_cli.status.models import parse_agent_boundary_string
 from specify_cli.status.locking import feature_status_lock
@@ -26,6 +28,7 @@ from specify_cli.status.models import (
     WPInnerStateDelta,
     actor_compact_identity,
     actor_identity_str,
+    is_migration_actor,
 )
 from specify_cli.workspace import canonicalize_feature_dir
 
@@ -148,6 +151,57 @@ def _actor_key(actor: object | None) -> str | None:
     return value or None
 
 
+class ActorClass(StrEnum):
+    """What a recorded status actor stands for: the one classification every role rule asks (#8006)."""
+
+    #: A person or agent doing governed work: the only kind that implements, reviews or owns.
+    PARTICIPANT = "participant"
+    #: A placeholder written when no identity was supplied (``GENERIC_IMPLEMENTATION_ACTORS``).
+    PLACEHOLDER = "placeholder"
+    #: A ``migration:`` seed: it restates history the log already records (#6257).
+    MIGRATION_SEED = "migration_seed"
+    #: A structured system write (``role: system``, #6722): crash recovery, bookkeeping, a backfill.
+    SYSTEM = "system"
+    #: No identity at all (``None`` or blank).
+    UNKNOWN = "unknown"
+
+
+_STAND_IN_CLASSES = frozenset({ActorClass.PLACEHOLDER, ActorClass.MIGRATION_SEED, ActorClass.SYSTEM})
+
+
+def classify_actor(actor: object | None) -> ActorClass:
+    """Classify a recorded actor (a compact string, a structured dict, or ``None``).
+
+    The single authority for "does this actor name a participant". A migration seed and a
+    system write are administrative: they move a work package on the tool's behalf and never
+    stand for the agent that implemented or reviewed it. Only a structured actor can be a
+    system write; a plain string records no role, so a log written before #6722 that names
+    ``recovery`` as a bare string is classified as a participant.
+    """
+    if actor is None:
+        return ActorClass.UNKNOWN
+    if is_migration_actor(cast(ActorField, actor) if isinstance(actor, (str, dict)) else str(actor)):
+        return ActorClass.MIGRATION_SEED
+    if isinstance(actor, dict) and actor.get("role") == ActorRole.SYSTEM:
+        return ActorClass.SYSTEM
+    key = _actor_key(actor)
+    if key is None:
+        return ActorClass.UNKNOWN
+    if key in GENERIC_IMPLEMENTATION_ACTORS:
+        return ActorClass.PLACEHOLDER
+    return ActorClass.PARTICIPANT
+
+
+def is_participant(actor: object | None) -> bool:
+    """Whether ``actor`` names a person or agent doing governed work."""
+    return classify_actor(actor) is ActorClass.PARTICIPANT
+
+
+def is_stand_in(actor: object | None) -> bool:
+    """Whether ``actor`` carries an identity that names no participant (placeholder, seed or system write)."""
+    return classify_actor(actor) in _STAND_IN_CLASSES
+
+
 def _actors_compatible(existing: object | None, requested: object | None, *, allow_generic_existing: bool = False) -> bool:
     existing_key = _actor_key(existing)
     requested_key = _actor_key(requested)
@@ -155,7 +209,7 @@ def _actors_compatible(existing: object | None, requested: object | None, *, all
         return True
     if existing_key == requested_key:
         return True
-    return allow_generic_existing and existing_key in GENERIC_IMPLEMENTATION_ACTORS
+    return allow_generic_existing and is_stand_in(existing)
 
 
 def _read_events_for_implementer(

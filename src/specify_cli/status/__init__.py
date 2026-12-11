@@ -377,6 +377,10 @@ from .review_roles import (
 )
 from .work_package_lifecycle import (
     GENERIC_IMPLEMENTATION_ACTORS,
+    ActorClass,
+    classify_actor,
+    is_participant,
+    is_stand_in,
     WorkPackageClaimConflict,
     WorkPackageStartRejected,
     _actor_key,
@@ -728,6 +732,10 @@ __all__ = [
     "SEED_SHAPED_IDENTITY_REFUSAL",
     "refuse_seed_shaped_identity",
     "GENERIC_IMPLEMENTATION_ACTORS",
+    "ActorClass",
+    "classify_actor",
+    "is_participant",
+    "is_stand_in",
     "IMPLEMENTER_RESUBMISSION_ROLE",
     "implementer_identities",
     "is_implementer_resubmission_hop",
