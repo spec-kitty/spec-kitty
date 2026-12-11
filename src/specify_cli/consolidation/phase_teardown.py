@@ -15,6 +15,7 @@ Moved from ``consolidation/executor.py`` by epic #2026 with no logic change.
 from __future__ import annotations
 
 import functools
+import shlex
 import time
 from dataclasses import replace
 from typing import Any
@@ -838,7 +839,7 @@ def _release_sequence(run: _MergeRunState, *, branch: str, target: str, base: st
     only stand-in is the release reason.
     """
     slug = run.mission_slug
-    shown_paths = " ".join(paths)
+    shown_paths = " ".join(shlex.quote(path) for path in paths)
     shas = _late_commits_touching(run, base, tip, paths)
     if not shas:
         return (
@@ -857,7 +858,7 @@ def _release_sequence(run: _MergeRunState, *, branch: str, target: str, base: st
         "(printing it does not authorise bypassing branch protection). "
         "Skip this step to drop the change (then see the end of step 4). "
         f"(2) In the checkout that holds {branch!r} (`git worktree list` shows it; when none does, as after an "
-        f"abort, run `git worktree add {_coordination_checkout(run)} {branch}` in the repository root checkout), run `{revert}`. "
+        f"abort, run `git worktree add {shlex.quote(str(_coordination_checkout(run)))} {branch}` in the repository root checkout), run `{revert}`. "
         f"If `git log --oneline {tip[:_SHORT]}..{branch}` lists commits made after this refusal, land each on {target!r} "
         "the same way (`git show <sha> | git apply --3way`, then commit) or drop it, and revert it there too: "
         "step 4 refuses content no approved work package authored. "
