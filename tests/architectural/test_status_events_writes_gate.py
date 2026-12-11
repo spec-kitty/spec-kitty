@@ -155,7 +155,6 @@ EXPECTED_LOCK_COMPOSITION_SITES: frozenset[str] = frozenset(
         # mission-writer-followups WP03 (#5883): the remaining ``meta.json`` read-modify-writes
         # (documentation state, the migrations and the upgrade helper) hold the Mission write
         # lock around a whole-file replace; none appends an event-log row.
-        "specify_cli.doc_analysis.doc_state",
         "specify_cli.migration.backfill_identity",
         "specify_cli.migration.mission_state",
         "specify_cli.migration.runtime_state_cutover",
