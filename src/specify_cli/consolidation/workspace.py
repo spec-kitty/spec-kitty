@@ -16,6 +16,7 @@ from collections.abc import Iterator
 from contextlib import contextmanager
 from pathlib import Path
 
+from kernel.git import GitCommandError, status_entries
 from kernel.locks import LockNotAcquired, SyncMachineFileLock
 from kernel.tree_removal import remove_tool_owned_tree
 from specify_cli.coordination.coherence import CheckoutRole, ResidueContext
@@ -149,7 +150,23 @@ def _reached_by_a_ref(repo_root: Path, sha: str, env: dict[str, str] | None) -> 
     return listed.returncode == 0 and bool(listed.stdout.strip())
 
 
+def _uncommitted(worktree: Path, env: dict[str, str] | None) -> bool | None:
+    """Whether the scratch holds anything uncommitted (staged, modified, untracked or a merge in progress); ``None`` when git cannot tell."""
+    try:
+        return bool(status_entries(worktree, untracked="all", env=env))
+    except (GitCommandError, OSError):
+        return None
+
+
 def _prune_one_scratch(repo_root: Path, worktree: Path, head: str | None, env: dict[str, str] | None) -> list[str]:
+    if _uncommitted(worktree, env) is not False:
+        # Uncommitted state in a killed run's scratch (a merge or squash in progress) cannot be shown
+        # to be rebuildable from refs, so it is never removed for the operator: it is kept and named.
+        return [
+            f"Kept the scratch worktree {worktree} a killed consolidate left: it holds uncommitted changes. "
+            f"Look at them with `git -C {worktree} status`; once nothing there is needed, remove it with "
+            f"`git worktree remove --force {worktree}`."
+        ]
     lines: list[str] = []
     if head and not _reached_by_a_ref(repo_root, head, env):
         try:
@@ -177,9 +194,10 @@ def prune_dead_merge_scratch(repo_root: Path, *, env: dict[str, str] | None = No
     the only copy of the commit it was making. Each one whose lock nobody holds
     (:func:`held_merge_scratch`) is handled so nothing is lost: a detached HEAD that no ref reaches is
     first recorded under ``refs/spec-kitty/discarded/detached/<sha>`` (create-only; when that fails
-    the worktree is kept), then the worktree is removed through the tool-owned guard. Its
-    uncommitted state is a merge in progress, rebuilt from refs by the next run. A worktree whose
-    directory is already gone is pruned from git's list. Any failure keeps the worktree.
+    the worktree is kept), then the worktree is removed through the tool-owned guard. A scratch with
+    any uncommitted state (a merge or squash the kill interrupted) is kept and named with the
+    commands to inspect and remove it: nothing proves that state is rebuildable from refs. A
+    worktree whose directory is already gone is pruned from git's list. Any failure keeps the worktree.
     """
     try:
         entries = worktree_entries(repo_root, env=env)
