@@ -41,6 +41,12 @@ because a command sets up its own handler, or a test installs one before
 importing), the function does **not** add another one.  This prevents
 double-printing when commands configure their own logging.
 
+A caller that emits on both surfaces for one event (as
+``emit_catalog_miss_warning`` does) would still print twice through the
+one handler, because ``captureWarnings`` turns its ``warnings.warn`` into
+a second record. That caller skips its ``warnings.warn`` surface while the
+capture is active, so one catalog miss prints one line (#4653).
+
 This function MUST be called before the Typer app runs, ideally as the
 very first statement in ``specify_cli.__init__.main()`` — before any
 import that might trigger a warning.
