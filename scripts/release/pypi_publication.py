@@ -35,9 +35,8 @@ import urllib.error
 import urllib.parse
 import urllib.request
 from collections.abc import Callable, Sequence
-from dataclasses import dataclass
 from pathlib import Path
-from typing import Any
+from typing import Any, NamedTuple
 
 PYPI_ROOT = "https://pypi.org"
 _SUMS_LINE = re.compile(r"^([0-9a-f]{64}) [ *](.+)$")
@@ -54,8 +53,7 @@ class NotYetVisible(Exception):
     """PyPI does not (yet) show something the check needs; worth retrying."""
 
 
-@dataclass(frozen=True)
-class BuiltFile:
+class BuiltFile(NamedTuple):
     path: Path
     sha256: str
 
