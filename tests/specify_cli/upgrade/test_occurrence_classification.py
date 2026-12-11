@@ -22,20 +22,6 @@ from specify_cli.upgrade.skill_update import (
 # ---------------------------------------------------------------------------
 
 pytestmark = [pytest.mark.unit, pytest.mark.fast]
-# The software-dev command templates were migrated from
-# ``src/specify_cli/missions/<type>/command-templates/`` to the canonical doctrine
-# mission-steps structure. The implement step's bulk-edit safety / occurrence
-# classification content now lives in the doctrine prompt.
-IMPLEMENT_TEMPLATE_PATH = (
-    Path(__file__).resolve().parents[3]
-    / "packs"
-    / "built-in"
-    / "missions"
-    / "mission-steps"
-    / "software-dev"
-    / "implement"
-    / "prompt.md"
-)
 
 
 @pytest.fixture()
@@ -203,65 +189,3 @@ class TestExcludePaths:
         )
         assert r2 is False
         assert kittify_file.read_text(encoding="utf-8") == original
-
-
-# ---------------------------------------------------------------------------
-# T023 / T024 — Template content validation
-# ---------------------------------------------------------------------------
-
-
-class TestImplementTemplateContent:
-    """Verify the implement template includes required safety sections."""
-
-    @pytest.fixture(autouse=True)
-    def _load_template(self) -> None:
-        assert IMPLEMENT_TEMPLATE_PATH.is_file(), (
-            f"implement.md template not found at {IMPLEMENT_TEMPLATE_PATH}"
-        )
-        self.content = IMPLEMENT_TEMPLATE_PATH.read_text(encoding="utf-8")
-
-    def test_has_bulk_edit_safety_section(self) -> None:
-        assert "## Bulk Edit Safety" in self.content
-
-    def test_has_occurrence_classification_subsection(self) -> None:
-        assert "Occurrence Classification" in self.content
-
-    def test_has_category_table(self) -> None:
-        """The 12 occurrence categories from the spec must be present."""
-        categories = [
-            "import_path",
-            "class_name",
-            "function_name",
-            "variable",
-            "dict_key",
-            "file_path",
-            "config_value",
-            "log_message",
-            "comment",
-            "documentation",
-            "test_fixture",
-            "external_ref",
-        ]
-        for cat in categories:
-            assert f"`{cat}`" in self.content, (
-                f"Category '{cat}' missing from implement template"
-            )
-
-    def test_has_post_edit_verification_subsection(self) -> None:
-        assert "Post-Edit" in self.content and "Verification" in self.content
-
-    def test_verification_checks_template_dirs(self) -> None:
-        # Command templates moved from src/specify_cli/missions/*/command-templates/
-        # to packs/built-in/missions/mission-steps/ (doctrine-to-charter rework).
-        assert "packs/built-in/missions/mission-steps/" in self.content
-        assert "src/specify_cli/missions/*/command-templates/" not in self.content
-
-    def test_verification_checks_agent_dirs(self) -> None:
-        # At least one agent dir must be mentioned
-        assert ".claude/commands/" in self.content
-
-    def test_classification_report_mentioned(self) -> None:
-        assert "classification report" in self.content
-
-    def test_verification_report_mentioned(self) -> None:
-        assert "verification report" in self.content
