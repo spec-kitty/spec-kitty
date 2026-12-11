@@ -679,7 +679,7 @@ service = build_active_charter_service(project_root)
 Nine properties are activation-gated: each returns a plain `dict[str, <Artifact>]`
 filtered to whatever the charter has activated (or every shipped artifact of
 that kind, when nothing is configured). A `dict` supports `.get(id)` but not
-repository-only operations like `.list_all()`, `.save()`, or
+repository-only operations like `.list_all()` or
 `find_best_match()` — see the raw-repository escape hatch below for those.
 
 | Property | Returns | Artifacts |
@@ -703,7 +703,7 @@ repository-only operations like `.list_all()`, `.save()`, or
 tactic = service.tactics.get("tdd-red-green-refactor")
 ```
 
-Operations the filtered dict cannot support — `.list_all()`, `.save()`,
+Operations the filtered dict cannot support — `.list_all()` and
 `.get_provenance()` — go through the raw-repository escape hatch,
 `service.raw_repository(kind)`, which returns the underlying repository
 object unfiltered (a deliberate, sanctioned bypass of activation filtering,
@@ -713,9 +713,6 @@ second `ActiveCharterService()`):
 ```python
 # List all artifacts of a kind (raw repository, not the filtered dict)
 all_tactics = service.raw_repository("tactics").list_all()
-
-# Save a project-local artifact (procedures, step contracts)
-service.raw_repository("procedures").save(my_procedure)
 ```
 
 ### Agent Profile Resolution
