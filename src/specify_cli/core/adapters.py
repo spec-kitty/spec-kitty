@@ -136,13 +136,15 @@ def consume_pending_origin(
     """
     if _origin_consumer is None:
         if _pending_origin_present(repo_root):
+            staged = repo_root.joinpath(*_PENDING_ORIGIN_RELPATH)
             raise PendingOriginConsumerNotRegisteredError(
-                "A staged pending origin "
-                f"({repo_root.joinpath(*_PENDING_ORIGIN_RELPATH)}) exists but no "
-                "pending-origin consumer is registered. Ensure "
-                "'import specify_cli.tracker' runs before create_mission_core so "
-                "the tracker startup hook registers its consumer — otherwise the "
-                "staged ticket binding would be silently dropped."
+                f"A staged ticket binding ({staged}) exists, but nothing in this "
+                "installation can attach it to the new Mission, so creating the "
+                "Mission would silently drop it. If the file is stale, delete it "
+                "or move it out of .kittify/ and run the command again. If you "
+                "need the binding, keep the file: a tracker integration must "
+                "register its pending-origin consumer (import specify_cli.tracker) "
+                "before the Mission is created."
             )
         return False, False, None, meta
     try:
