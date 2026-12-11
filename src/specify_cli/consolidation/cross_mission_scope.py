@@ -137,12 +137,41 @@ def unauthorized_changes(
         paths = [
             path
             for status, path in changed_paths_between(repo_root, f"{carrier.base}...{carrier.ref}")
-            if judge.is_judged(path) and not carrier.scope.authorizes(path) and not judge.inherited_change(status, path, carrier.ref)
+            if judge.is_judged(path)
+            and not carrier.scope.authorizes(path)
+            and not judge.inherited_change(status, path, carrier.ref)
+            and not _carried_from_authorising_lane(repo_root, carrier, carriers, status, path)
         ]
         if paths:
             fork_point = _merge_base(repo_root, carrier.base, carrier.ref)
             found.extend(UnauthorizedChange(carrier, path, fork_point) for path in sorted(paths))
     return found
+
+
+def _carried_from_authorising_lane(repo_root: Path, carrier: Carrier, carriers: Sequence[Carrier], status: str, path: str) -> bool:
+    """Whether a lane's change to *path* is the content of another lane whose approved work declares it.
+
+    ``implement --incorporate <lane>`` (#7755) merges a sibling lane without a ``depends_on_lanes``
+    entry, so the sibling's declared change sits in this lane's ``base...ref`` range. Attribution is
+    by content identity, as on the squash blob axis: the path's final blob (or absence) must equal
+    the sibling's. An edit of this lane's own differs in content and stays refused. The Mission
+    branch is never attributed this way: it is judged against the union of every approved scope.
+    """
+    if carrier.lane_id is None:
+        return False
+    for other in carriers:
+        if other is carrier or other.lane_id is None or not other.scope.authorizes(path):
+            continue
+        # Only a sibling that itself changed the path carries it (a probe error propagates: fail closed).
+        other_status = {p: st for st, p in changed_paths_between(repo_root, f"{other.base}...{other.ref}")}.get(path)
+        if other_status is None:
+            continue
+        if status.startswith("D"):
+            if other_status.startswith("D"):
+                return True
+        elif not other_status.startswith("D") and blob_id_at(repo_root, other.ref, path) == blob_id_at(repo_root, carrier.ref, path):
+            return True
+    return False
 
 
 def _lane_closure(lanes_manifest: LanesManifest, lane: ExecutionLane) -> list[ExecutionLane]:
