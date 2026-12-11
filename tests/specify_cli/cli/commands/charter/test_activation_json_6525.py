@@ -207,7 +207,7 @@ def test_only_on_an_unresolved_effective_set_reports_no_longer_in_force_as_unkno
 
     real = effective_set.resolve_effective_sets
 
-    def resolve(repo_root: Path, yaml_keys: Iterable[str]) -> dict[str, EffectiveSet]:
+    def resolve(repo_root: Path, yaml_keys: Iterable[str], *, resolution_pass: object = None) -> dict[str, EffectiveSet]:
         sets = real(repo_root, yaml_keys)
         entry = sets.get("activated_tactics")
         if entry is not None:

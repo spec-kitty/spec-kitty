@@ -271,7 +271,14 @@ def test_malformed_registry_fallback_keeps_builtin_and_project(project: Path) ->
 def test_fallback_skips_an_org_root_that_raises_on_scan(project: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     real = ActiveCharterManager.list_available
 
-    def exploding(self: ActiveCharterManager, ctx: ProjectContext, kind: str, *, layer_roots: dict[str, Path] | None = None) -> frozenset[str]:
+    def exploding(
+        self: ActiveCharterManager,
+        ctx: ProjectContext,
+        kind: str,
+        *,
+        layer_roots: dict[str, Path] | None = None,
+        resolution_pass: object = None,
+    ) -> frozenset[str]:
         if layer_roots and "org" in layer_roots and layer_roots["org"].name == "acme-two":
             raise OSError("permission denied")
         return frozenset(real(self, ctx, kind, layer_roots=layer_roots))
@@ -321,7 +328,7 @@ def test_layer_root_failure_is_unresolved(project: Path, monkeypatch: pytest.Mon
 
 
 def test_empty_set_while_builtins_ship_is_unresolved(project: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr(ActiveCharterManager, "list_available", lambda self, ctx, kind, *, layer_roots=None: frozenset())
+    monkeypatch.setattr(ActiveCharterManager, "list_available", lambda self, ctx, kind, *, layer_roots=None, resolution_pass=None: frozenset())
 
     result = _resolve(project, ["activated_directives"])["activated_directives"]
 
@@ -330,7 +337,7 @@ def test_empty_set_while_builtins_ship_is_unresolved(project: Path, monkeypatch:
 
 
 def test_kind_without_shipped_content_resolves_empty(project: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr(ActiveCharterManager, "list_available", lambda self, ctx, kind, *, layer_roots=None: frozenset())
+    monkeypatch.setattr(ActiveCharterManager, "list_available", lambda self, ctx, kind, *, layer_roots=None, resolution_pass=None: frozenset())
     monkeypatch.setattr(seam, "_service_ids", lambda offering, yaml_key: set())
 
     result = _resolve(project, ["activated_mission_step_contracts"])["activated_mission_step_contracts"]
