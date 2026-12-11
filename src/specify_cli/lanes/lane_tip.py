@@ -195,21 +195,32 @@ def _pinned_merge_env() -> dict[str, str]:
     return pinned_merge_env()
 
 
-def _assert_builtin_merge(repo_root: Path, target: str, tip: str) -> None:
+def _merge_base(repo_root: Path, ours: str, theirs: str) -> str:
+    """``git merge-base`` of two commit ids, read once per run (objects never change)."""
+    return _by_objects(
+        repo_root, (ours, theirs), ("merge-base", ours, theirs), lambda: run_git(repo_root, "merge-base", ours, theirs).stdout.decode("utf-8", "replace").strip()
+    )
+
+
+def _assert_builtin_merge(repo_root: Path, target: str, tip: str, *, outside_mission_files: bool = False) -> None:
     """Raise :class:`AbsorptionUnsupported` unless merging ``tip`` into ``target`` runs git's built-in merge.
 
     A committed ``merge=ours`` with a clone-local ``merge.ours.driver true`` (or any other driver,
     ``merge.default`` or ``merge.renormalize``) can resolve a lane's edit to the target's bytes, so
-    the merge proves nothing; the guard the consolidation probes run judges every path the lane
-    changed since the merge base, with the target's committed attributes as the trusted source.
+    the merge proves nothing. The guard the consolidation probes run judges every path the lane
+    changed since the merge base (only those can reach a driver), with the target's committed
+    attributes as the trusted source; *outside_mission_files* leaves out ``kitty-specs/`` paths, for
+    a proof that never reads the merge's result for them.
     """
     from specify_cli.consolidation.git_probes import GitProbeError
-    from specify_cli.consolidation.merge_attribute_guard import assert_registered_merge_of
+    from specify_cli.consolidation.merge_attribute_guard import assert_registered_merge_behaviour
 
     try:
-        base = run_git(repo_root, "merge-base", target, tip).stdout.decode("utf-8", "replace").strip()
         target_sha = _pinned(repo_root, target)
-        assert_registered_merge_of(repo_root, base, tip, attributes_source=target_sha)
+        paths = list(_diff_paths(repo_root, _merge_base(repo_root, target_sha, tip), tip))
+        if outside_mission_files:
+            paths = _outside_mission_files(paths)
+        assert_registered_merge_behaviour(repo_root, paths, attributes_source=target_sha)
     except (GitProbeError, GitCommandError, OSError) as exc:
         raise AbsorptionUnsupported(f"cannot prove absorption with git's built-in merge: {exc}") from exc
 
@@ -534,7 +545,7 @@ def _product_absorbed(repo_root: Path, tip: str, landing_ref: str) -> bool:
     runs only with git's built-in merge (:func:`_assert_builtin_merge`); anything else is no proof.
     """
     try:
-        _assert_builtin_merge(repo_root, landing_ref, tip)
+        _assert_builtin_merge(repo_root, landing_ref, tip, outside_mission_files=True)
     except AbsorptionUnsupported:
         return False
     merged = merge_tree(repo_root, landing_ref, tip, env=_pinned_merge_env())

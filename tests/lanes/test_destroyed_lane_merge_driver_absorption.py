@@ -88,6 +88,7 @@ def _repo(tmp_path: Path, *, driver: bool) -> tuple[Path, str]:
 
 
 def _probes(repo: Path, lane: str) -> dict[str, bool]:
+    from specify_cli.consolidation.merge_attribute_guard import builtin_merge_env
     from specify_cli.git.destructive_guard import change_on_landing_ref
     from specify_cli.lanes.lane_tip import AbsorptionUnsupported, _product_absorbed, is_absorbed
 
@@ -98,7 +99,7 @@ def _probes(repo: Path, lane: str) -> dict[str, bool]:
     return {
         "is_absorbed": absorbed,
         "_product_absorbed": _product_absorbed(repo, lane, "main"),
-        "change_on_landing_ref": change_on_landing_ref(repo, "main", lane),
+        "change_on_landing_ref": change_on_landing_ref(repo, "main", lane, merge_env=builtin_merge_env),
     }
 
 

@@ -36,6 +36,7 @@ from enum import StrEnum
 from pathlib import Path
 from typing import Protocol
 
+from specify_cli.consolidation.merge_attribute_guard import builtin_merge_env
 from specify_cli.core.utils import safe_is_dir
 from specify_cli.git.destructive_guard import (
     MERGE_UNSAFE_WORKTREE_DIRTY,
@@ -657,6 +658,7 @@ class GuardedLaneRemover:
                 context=self._context,
                 processes_in=self._busy,
                 absorbed=self._absorption_proof(landing),
+                merge_env=builtin_merge_env,
             )
         except DestructiveOpRefused as refusal:
             # A lane consolidate did not land (all its WPs canceled, or absorption unprovable) is kept

@@ -862,6 +862,14 @@ ProcessProbe = Callable[[Path], "bool | None"]
 AbsorptionProof = Callable[[str, str], bool]
 """O3 evidence: ``(tip, landing_ref) -> True`` when every commit of ``tip`` is on ``landing_ref`` (reachable, or absorbed by a no-op merge)."""
 
+MergeEnvProvider = Callable[[Path, str, str, str, "dict[str, str] | None"], "dict[str, str] | None"]
+"""O6 evidence: ``(repo_root, base, theirs, landing_commit, env) -> env`` to replay ``base..theirs`` with git's built-in merge only, or ``None``.
+
+Injected by the caller (this module stays git-plumbing pure): a merge driver that keeps the landing
+ref's bytes would make any commit look like a no-op, so a replay runs only when the caller's guard
+proves every path it touches merges with git's own merge. Without a provider there is no replay proof.
+"""
+
 _LOCAL_KEEPING_REFS: tuple[str, ...] = ("--branches", "--tags", "--glob=refs/spec-kitty/*")
 """O4: the refs that keep a commit alive once its reflogs are gone. A remote-tracking ref never does (operator ruling 2026-11-06)."""
 
@@ -1075,7 +1083,7 @@ def _tree_of(repo_root: Path, rev: str, env: dict[str, str] | None) -> str | Non
     return tree or None
 
 
-def _change_is_a_no_op_on(repo_root: Path, landing_ref: str, commit: str, env: dict[str, str] | None) -> bool:
+def _change_is_a_no_op_on(repo_root: Path, landing_ref: str, commit: str, env: dict[str, str] | None, merge_env: MergeEnvProvider | None) -> bool:
     """``True`` when replaying ``commit``'s own change onto ``landing_ref`` changes nothing, byte for byte.
 
     A three-way ``merge-tree`` of ``commit^..commit`` onto the landing ref
@@ -1083,8 +1091,11 @@ def _change_is_a_no_op_on(repo_root: Path, landing_ref: str, commit: str, env: d
     already there, whitespace included (``git cherry``'s patch-id ignores
     whitespace, so it is not used). A root commit, a merge (no single parent
     to diff against), an empty commit (its message is the only content) and
-    any git error are no proof.
+    any git error are no proof, and so is a replay ``merge_env`` cannot run with git's built-in merge
+    (or no ``merge_env`` at all).
     """
+    if merge_env is None:
+        return False
     parents = _run_git(repo_root, ["rev-list", "--parents", "--max-count=1", commit], env=env)
     line = parents.stdout.split() if parents.returncode == 0 else []
     if len(line) != 2:
@@ -1093,25 +1104,15 @@ def _change_is_a_no_op_on(repo_root: Path, landing_ref: str, commit: str, env: d
     own, before, landed = (_tree_of(repo_root, rev, env) for rev in (commit, parent, landing_ref))
     if own is None or landed is None or own == before:
         return False
-    resolved = _run_git(repo_root, ["rev-parse", "--verify", "--quiet", f"{landing_ref}^{{commit}}"], env=env)
-    landed_commit = resolved.stdout.strip() if resolved.returncode == 0 else ""
-    if not landed_commit:
+    landed_commit = _run_git(repo_root, ["rev-parse", "--verify", "--quiet", f"{landing_ref}^{{commit}}"], env=env).stdout.strip()
+    replay_env = merge_env(repo_root, parent, commit, landed_commit, env) if landed_commit else None
+    if replay_env is None:
         return False
-    # Function-local: ``consolidation`` imports this module. Only git's built-in merge is proof: a
-    # driver that keeps the landing ref's bytes would make any commit look like a no-op.
-    from specify_cli.consolidation.git_probes import GitProbeError
-    from specify_cli.consolidation.merge_attribute_guard import assert_registered_merge_of, merge_probe_env, pinned_merge_env
-
-    try:
-        assert_registered_merge_of(repo_root, parent, commit, attributes_source=landed_commit)
-    except (GitProbeError, GitCommandError, OSError):
-        return False
-    merge_env = merge_probe_env(env) if env is not None else pinned_merge_env()
-    merged = _run_git(repo_root, ["merge-tree", "--write-tree", "--merge-base", parent, landing_ref, commit], env=merge_env)
+    merged = _run_git(repo_root, ["merge-tree", "--write-tree", "--merge-base", parent, landing_ref, commit], env=replay_env)
     return merged.returncode == 0 and merged.stdout.split()[:1] == [landed]
 
 
-def change_on_landing_ref(repo_root: Path, landing_ref: str, sha: str, *, env: dict[str, str] | None = None) -> bool:
+def change_on_landing_ref(repo_root: Path, landing_ref: str, sha: str, *, env: dict[str, str] | None = None, merge_env: MergeEnvProvider | None = None) -> bool:
     """O6: ``True`` only when everything that would be lost with ``sha`` is provably on ``landing_ref`` already.
 
     "Lost with ``sha``" is every commit ``sha`` reaches that neither the
@@ -1122,21 +1123,23 @@ def change_on_landing_ref(repo_root: Path, landing_ref: str, sha: str, *, env: d
     """
     listed = _run_git(repo_root, ["rev-list", sha, "--not", landing_ref, *_LOCAL_KEEPING_REFS], env=env)
     commits = listed.stdout.split() if listed.returncode == 0 else []
-    return bool(commits) and all(_change_is_a_no_op_on(repo_root, landing_ref, commit, env) for commit in commits)
+    return bool(commits) and all(_change_is_a_no_op_on(repo_root, landing_ref, commit, env, merge_env) for commit in commits)
 
 
-def reflog_only_commits(repo_root: Path, removal: LandedRemoval, *, env: dict[str, str] | None = None) -> list[str]:
+def reflog_only_commits(repo_root: Path, removal: LandedRemoval, *, env: dict[str, str] | None = None, merge_env: MergeEnvProvider | None = None) -> list[str]:
     """O4 + O6: the commits that only the reflogs a landed removal destroys still reach, less those proven on the landing ref."""
     unreached = _unreached_by_local_refs(repo_root, _reflog_candidates(repo_root, removal, env), env)
-    return [sha for sha in unreached if not change_on_landing_ref(repo_root, removal.landing_ref, sha, env=env)]
+    return [sha for sha in unreached if not change_on_landing_ref(repo_root, removal.landing_ref, sha, env=env, merge_env=merge_env)]
 
 
-def _keep_before_removal(repo_root: Path, removal: LandedRemoval, env: dict[str, str] | None) -> tuple[str | None, tuple[str, ...]]:
+def _keep_before_removal(
+    repo_root: Path, removal: LandedRemoval, env: dict[str, str] | None, merge_env: MergeEnvProvider | None
+) -> tuple[str | None, tuple[str, ...]]:
     """O4: the create-only records written before anything is destroyed; raises when one cannot be written."""
     detached: str | None = None
     if removal.branch is None and not _on_a_local_branch_or_tag(repo_root, removal.tip, env):
         detached = keep_detached_tip(repo_root, removal.tip, env=env)
-    kept = tuple(keep_reflog_tip(repo_root, sha, env=env) for sha in reflog_only_commits(repo_root, removal, env=env))
+    kept = tuple(keep_reflog_tip(repo_root, sha, env=env) for sha in reflog_only_commits(repo_root, removal, env=env, merge_env=merge_env))
     return detached, kept
 
 
@@ -1181,6 +1184,7 @@ def guarded_landed_removal(
     context: ResidueClassifier,
     processes_in: ProcessProbe,
     absorbed: AbsorptionProof,
+    merge_env: MergeEnvProvider | None = None,
     env: dict[str, str] | None = None,
 ) -> LandedRemovalResult:
     """Remove a landed worktree, then its branch, discharging every obligation of ADR 2026-11-06-1 first.
@@ -1190,7 +1194,7 @@ def guarded_landed_removal(
     configured remote's tracking ref (O3), the worktree is still at the proven
     tip (O5), the tip is still landed on that ref (O3), no process stands in it
     (O2), it is clean (O1), and the detached tip and every reflog-only commit
-    (O4, less those whose change is provably on the ref, O6) are recorded. Then
+    (O4, less those whose change is provably on the ref, O6, which needs ``merge_env``) are recorded. Then
     ``git worktree remove`` without ``--force`` (O7) and the compare-and-swap
     branch delete (O5). A refusal after the removal is returned, not raised,
     with the command that brings everything back (O8).
@@ -1200,7 +1204,7 @@ def guarded_landed_removal(
     _assert_landed(removal, absorbed)
     _assert_no_process(removal, processes_in)
     assert_worktree_clean(removal.worktree, context=context, env=env, treat_untracked_as_dirty=True)
-    detached, kept = _keep_before_removal(repo_root, removal, env)
+    detached, kept = _keep_before_removal(repo_root, removal, env, merge_env)
     _assert_worktree_at_tip(removal, env)  # O5 again, one git call before the removal: the slow checks above left a window
     try:
         _remove_worktree(removal.worktree, env, force=False)

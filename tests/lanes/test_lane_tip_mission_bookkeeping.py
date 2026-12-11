@@ -29,7 +29,7 @@ import pytest
 
 from kernel.git import GitCommandError
 from specify_cli.lanes import lane_tip
-from specify_cli.lanes.lane_tip import is_absorbed, is_absorbed_but_for_mission_bookkeeping
+from specify_cli.lanes.lane_tip import AbsorptionUnsupported, is_absorbed, is_absorbed_but_for_mission_bookkeeping
 from tests.lanes.landed_mission_support import (
     _COORD,
     _LANE,
@@ -120,7 +120,9 @@ def test_a_merge_driver_result_is_never_evidence_for_a_mission_file(landed: Land
     _git(landed.root, "config", "merge.keeptarget.driver", "true")
     _commit(landed.lane, "the lane's own prompt edit", {_WP01: _wp("WP01", "Lane-only change.", agent="claude")})
     _commit(landed.root, "the target's prompt edit", {_WP01: _wp("WP01", "Target change.", agent="claude", lane="done")})
-    assert is_absorbed(landed.root, landed.tip(), _TARGET, base=None)  # control: the driver makes it look landed
+    # The plain proof does not run an unregistered driver's merge at all (rc9): it fails closed.
+    with pytest.raises(AbsorptionUnsupported):
+        is_absorbed(landed.root, landed.tip(), _TARGET, base=None)
     assert not landed.proof()
 
 
