@@ -1307,7 +1307,6 @@ exclude = [
     "tests/git/test_protection_config_honoring.py",
     "tests/git/test_protection_policy.py",
     "tests/git/test_protection_preserved.py",
-    "tests/git_ops/test_detection.py",
     "tests/git_ops/test_git_preflight.py",
     "tests/git_ops/test_mark_status_pipe_table.py",
     "tests/git_ops/test_safe_commit_commit_failure_classification.py",
