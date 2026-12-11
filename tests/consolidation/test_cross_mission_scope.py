@@ -137,9 +137,6 @@ def test_a_lane_carries_the_declarations_of_the_lanes_it_depends_on(repo: Path) 
     ownership = {"WP01": ("src/**", OTHER_SPEC), "WP02": ("src/**",)}
 
     assert _judge(repo, manifest, ownership, {branch_a: tip_a, branch_b: tip_b}) == []
-    # Without the dependency, lane-b's own diff since the Mission branch would carry the undeclared change.
-    independent = _manifest(_lane("lane-a", "WP01"), _lane("lane-b", "WP02"))
-    assert _judge(repo, independent, ownership, {branch_a: tip_a, branch_b: tip_b}) == [("lane-b", OTHER_SPEC)]
 
 
 def test_status_pair_and_own_files_are_not_judged_here(repo: Path) -> None:
@@ -225,3 +222,49 @@ def test_route_b_goes_through_a_new_approval(repo: Path) -> None:
     route_b = next(line for line in text.splitlines() if line.startswith("(b)"))
     assert "send WP01 back" in route_b and "approved again by an independent reviewer" in route_b
     assert "without a new approval is not a review" in route_b
+
+
+def _incorporate(repo: Path, branch: str, sibling_branch: str, files: dict[str, str | None] | None = None) -> str:
+    """What ``implement --incorporate <sibling>`` leaves: the sibling merged into *branch* (no ``depends_on_lanes`` entry)."""
+    _git(repo, "checkout", "-q", branch)
+    _git(repo, "merge", "-q", "--no-ff", "-m", "incorporate", sibling_branch)
+    if files:
+        _commit(repo, files, "work after the incorporation")
+    sha = _git(repo, "rev-parse", "HEAD")
+    _git(repo, "checkout", "-q", "main")
+    return sha
+
+
+def test_an_incorporated_sibling_lanes_declared_change_is_that_lanes_not_the_incorporating_lanes(repo: Path) -> None:
+    """#7755 route: lane-b merges lane-a (``--incorporate``), whose WP declared the spec. The change is lane-a's, accepted there."""
+    manifest = _manifest(_lane("lane-a", "WP01"), _lane("lane-b", "WP02"))
+    branch_a, branch_b = (lane_created_branch(manifest, lane) for lane in ("lane-a", "lane-b"))
+    tip_a = _on(repo, branch_a, MISSION_BRANCH, {OTHER_SPEC: "# other, renamed\n"})
+    _on(repo, branch_b, MISSION_BRANCH, {"src/b.py": "b\n"})
+    tip_b = _incorporate(repo, branch_b, branch_a)
+    ownership = {"WP01": ("src/**", OTHER_SPEC), "WP02": ("src/**",)}
+
+    assert _judge(repo, manifest, ownership, {branch_a: tip_a, branch_b: tip_b}) == []
+
+
+def test_an_incorporating_lanes_own_different_edit_of_the_same_path_is_still_refused(repo: Path) -> None:
+    """Attribution is by content: lane-b's edit on top of lane-a's declared change is lane-b's own and stays refused."""
+    manifest = _manifest(_lane("lane-a", "WP01"), _lane("lane-b", "WP02"))
+    branch_a, branch_b = (lane_created_branch(manifest, lane) for lane in ("lane-a", "lane-b"))
+    tip_a = _on(repo, branch_a, MISSION_BRANCH, {OTHER_SPEC: "# other, renamed\n"})
+    _on(repo, branch_b, MISSION_BRANCH, {"src/b.py": "b\n"})
+    tip_b = _incorporate(repo, branch_b, branch_a, {OTHER_SPEC: "# other, renamed by lane-b\n"})
+    ownership = {"WP01": ("src/**", OTHER_SPEC), "WP02": ("src/**",)}
+
+    assert _judge(repo, manifest, ownership, {branch_a: tip_a, branch_b: tip_b}) == [("lane-b", OTHER_SPEC)]
+
+
+def test_identical_content_is_not_attributed_to_a_lane_that_does_not_declare_the_path(repo: Path) -> None:
+    """A sibling that does not authorise the path attributes nothing: lane-b copying it still answers for it."""
+    manifest = _manifest(_lane("lane-a", "WP01"), _lane("lane-b", "WP02"))
+    branch_a, branch_b = (lane_created_branch(manifest, lane) for lane in ("lane-a", "lane-b"))
+    tip_a = _on(repo, branch_a, MISSION_BRANCH, {OTHER_SPEC: "# other, renamed\n"})
+    tip_b = _on(repo, branch_b, MISSION_BRANCH, {OTHER_SPEC: "# other, renamed\n"})
+    ownership = {"WP01": ("src/**",), "WP02": ("src/**",)}
+
+    assert sorted(_judge(repo, manifest, ownership, {branch_a: tip_a, branch_b: tip_b})) == [("lane-a", OTHER_SPEC), ("lane-b", OTHER_SPEC)]

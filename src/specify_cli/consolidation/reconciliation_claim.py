@@ -482,6 +482,8 @@ def _cross_mission_refusal(
     is not a carrier: an approved lane branch that is missing already refused above.
     """
     if window_base is None:
+        # No landing window base resolved (the closed world is not enforced for this claim); mirrors the #7930
+        # status check, which also stands down without ``excluded_window_base`` (``reconciliation_other_mission``).
         return None
     from specify_cli.consolidation.git_probes import resolve_commit
 
