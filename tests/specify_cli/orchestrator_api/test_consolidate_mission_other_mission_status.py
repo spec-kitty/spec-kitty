@@ -242,3 +242,24 @@ def test_consolidated_lane_tips_drops_only_fully_canceled_lanes() -> None:
         kept = orchestrator_consolidation._consolidated_lane_tips(manifest, {"lane-a": "a" * 40, "lane-b": "b" * 40}, frozenset({"WP02"}))
 
     assert kept == {"lane-a": "a" * 40}
+
+
+def test_recovery_names_the_approved_work_package_of_a_multi_wp_lane(repo: Path) -> None:
+    """A lane holding an approved and a canceled work package: the printed recovery targets the approved one.
+
+    Moving the canceled WP02 back to ``in_progress`` would need ``--force`` and would rework the wrong package.
+    """
+    rel = f"kitty-specs/{OTHER}/status.events.jsonl"
+    _git(repo, "checkout", "-q", "-b", "lane-a", MISSION_BRANCH)
+    lane_tip = _commit(repo, {rel: "{}\n"}, "lane rewrites another Mission's log")
+    _git(repo, "checkout", "-q", "main")
+    manifest = _manifest()
+    manifest.lanes = [MagicMock(lane_id="lane-a", wp_ids=["WP01", "WP02"])]
+    snapshot = MagicMock(work_packages={"WP01": {"lane": "approved"}, "WP02": {"lane": "canceled"}})
+
+    with patch("specify_cli.status.materialize_snapshot", return_value=snapshot), pytest.raises(CodedPreflightRefused) as refused:
+        _refuse_other_mission_status_changes(repo, repo / "kitty-specs" / OWN, OWN, manifest, lane_tips={"lane-a": lane_tip}, mission_tip=_mission_tip(repo))
+
+    text = str(refused.value)
+    assert "move-task WP01 --to in_progress" in text
+    assert "WP02" not in text
