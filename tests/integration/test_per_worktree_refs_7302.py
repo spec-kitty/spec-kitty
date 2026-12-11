@@ -221,3 +221,21 @@ def test_implement_leftover_worktree_removal(tmp_path: Path, ref: str, capsys: p
 
     assert not worktree.exists()
     _assert_kept_and_restorable(root, sha, capsys.readouterr().out)
+
+
+# --- git worktree prune of a worktree whose directory is already gone ------------------------------
+
+
+@_REFS
+def test_prune_of_a_vanished_worktree(tmp_path: Path, ref: str) -> None:
+    """The prune deletes the admin directory that still holds the vanished worktree's own refs."""
+    from specify_cli.git.destructive_guard import guarded_worktree_prune
+
+    root, _feature_dir, _manifest, worktree = _mission(tmp_path)
+    sha = _hold_only_in(worktree, ref)
+    subprocess.run(["rm", "-rf", str(worktree)], check=True)
+
+    kept = guarded_worktree_prune(root)
+
+    assert str(worktree) not in _git(root, "worktree", "list", "--porcelain")
+    _assert_kept_and_restorable(root, sha, "\n".join(record.line() for record in kept or ()))

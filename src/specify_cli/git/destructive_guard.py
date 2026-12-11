@@ -323,9 +323,14 @@ def _repo_root_for_worktree(worktree: Path, env: dict[str, str] | None) -> Path:
     return Path(result.stdout.strip()).parent
 
 
-def _per_worktree_refs(worktree: Path, env: dict[str, str] | None) -> list[tuple[str, str]]:
-    """``(ref, commit)`` for every per-worktree ref of ``worktree`` naming a commit; raises when git cannot list them."""
-    listed = _run_git(worktree, ["for-each-ref", "--format=%(refname)%00%(objectname)%00%(*objectname)", *PER_WORKTREE_REF_NAMESPACES], env=env)
+def _per_worktree_refs(worktree: Path, env: dict[str, str] | None, *, git_dir: Path | None = None) -> list[tuple[str, str]]:
+    """``(ref, commit)`` for every per-worktree ref of ``worktree`` naming a commit; raises when git cannot list them.
+
+    ``git_dir`` reads them from a worktree's admin directory (``.git/worktrees/<id>``) instead, for a
+    registration whose directory is already gone; ``worktree`` is then any directory of the repository.
+    """
+    args = ["for-each-ref", "--format=%(refname)%00%(objectname)%00%(*objectname)", *PER_WORKTREE_REF_NAMESPACES]
+    listed = _run_git(worktree, [f"--git-dir={git_dir}", *args] if git_dir is not None else args, env=env)
     if listed.returncode != 0:
         raise DestructiveOpRefused(
             error_code=DESTRUCTIVE_OP_ONLY_COPY,
@@ -340,7 +345,9 @@ def _per_worktree_refs(worktree: Path, env: dict[str, str] | None) -> list[tuple
     return refs
 
 
-def keep_per_worktree_only_commits(worktree: Path, *, env: dict[str, str] | None = None) -> tuple[KeptWorktreeRef, ...]:
+def keep_per_worktree_only_commits(
+    worktree: Path, *, env: dict[str, str] | None = None, git_dir: Path | None = None, repo_root: Path | None = None
+) -> tuple[KeptWorktreeRef, ...]:
     """Record every commit only ``worktree``'s own refs hold, before the worktree goes (#7302 item 2).
 
     ``git worktree remove`` deletes the worktree's ``refs/worktree/*``, ``refs/bisect/*`` and
@@ -349,11 +356,12 @@ def keep_per_worktree_only_commits(worktree: Path, *, env: dict[str, str] | None
     ``refs/spec-kitty/discarded/worktree-ref/<sha>`` (create-only), the same way a detached tip and a
     reflog-only commit are kept (O4). Nothing is refused: the removal completes and loses nothing.
     When a record cannot be written (or the refs cannot be listed) :class:`DestructiveOpRefused`
-    (``DESTRUCTIVE_OP_ONLY_COPY``) is raised and the caller must remove nothing.
+    (``DESTRUCTIVE_OP_ONLY_COPY``) is raised and the caller must remove nothing. ``git_dir`` and
+    ``repo_root`` read a vanished worktree's refs from its admin directory (:func:`guarded_worktree_prune`).
     """
-    repo_root = _repo_root_for_worktree(worktree, env)
+    repo_root = repo_root if repo_root is not None else _repo_root_for_worktree(worktree, env)
     kept: list[KeptWorktreeRef] = []
-    for ref, sha in _per_worktree_refs(worktree, env):
+    for ref, sha in _per_worktree_refs(worktree if git_dir is None else repo_root, env, git_dir=git_dir):
         is_commit = _run_git(repo_root, ["cat-file", "-e", f"{sha}^{{commit}}"], env=env).returncode == 0
         if not is_commit:
             continue
@@ -601,8 +609,33 @@ def _prunable_paths_on_disk(repo_root: Path, env: dict[str, str] | None) -> list
     return [str(entry.path) for entry in worktree_entries(repo_root, env=env) if entry.prunable and entry.path.exists()]
 
 
-def guarded_worktree_prune(repo_root: Path, *, env: dict[str, str] | None = None) -> None:
-    """``git worktree prune``, refusing when a registration it would drop still has a directory on disk."""
+def _vanished_worktree_admin_dirs(repo_root: Path, env: dict[str, str] | None) -> list[Path]:
+    """The admin directories (``<common dir>/worktrees/<id>``) of registrations whose worktree directory is gone."""
+    common = _run_git(repo_root, ["rev-parse", "--path-format=absolute", "--git-common-dir"], env=env)
+    if common.returncode != 0:
+        raise RuntimeError(f"Could not resolve the common git directory of {repo_root}: {common.stderr.strip()}")
+    admin_root = Path(common.stdout.strip()) / "worktrees"
+    vanished: list[Path] = []
+    for admin in sorted(admin_root.iterdir()) if admin_root.is_dir() else []:
+        gitdir = admin / "gitdir"
+        try:
+            checkout = Path(gitdir.read_text(encoding="utf-8").strip()).parent
+        except OSError:
+            continue  # no gitdir file: git prunes it as broken, and it has no worktree to read refs through
+        if not checkout.exists():
+            vanished.append(admin)
+    return vanished
+
+
+def guarded_worktree_prune(repo_root: Path, *, env: dict[str, str] | None = None) -> tuple[KeptWorktreeRef, ...]:
+    """``git worktree prune``, refusing when a registration it would drop still has a directory on disk.
+
+    #7302 item 2: the prune deletes a vanished worktree's admin directory, and with it that
+    worktree's own refs (``refs/worktree/*``, ``refs/bisect/*``, ``refs/rewritten/*``). A commit
+    only they held is first kept under ``refs/spec-kitty/discarded/worktree-ref/<sha>``, read from
+    the admin directory; the kept records are returned for the caller to print. A record that cannot
+    be written refuses the prune (:class:`DestructiveOpRefused`), nothing pruned.
+    """
     present = _prunable_paths_on_disk(repo_root, env)
     if present:
         raise DestructiveOpRefused(
@@ -611,7 +644,13 @@ def guarded_worktree_prune(repo_root: Path, *, env: dict[str, str] | None = None
             dirty_entries=present,
             remediation="These registered worktrees still exist on disk; move or remove them deliberately, then re-run.",
         )
+    kept = tuple(
+        record
+        for admin in _vanished_worktree_admin_dirs(repo_root, env)
+        for record in keep_per_worktree_only_commits(repo_root, env=env, git_dir=admin, repo_root=repo_root)
+    )
     _git_ok(repo_root, ["worktree", "prune"], env)
+    return kept
 
 
 _ALL_REF_NAMESPACES: tuple[str, ...] = ("refs/heads", "refs/remotes", "refs/tags")
