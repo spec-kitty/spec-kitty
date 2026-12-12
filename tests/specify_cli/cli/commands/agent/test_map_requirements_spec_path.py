@@ -138,11 +138,6 @@ def test_map_requirements_reads_spec_from_primary_when_coord_lacks_it(
     # the real call path) before the wrapper's deletion made it dead entirely.
     # A well-formed real ``meta.json`` fixture on disk (below) resolves the
     # primary dir correctly without any resolver patch.
-    monkeypatch.setattr(
-        "specify_cli.missions._read_path_resolver.resolve_feature_dir_for_slug",
-        lambda _root, _slug: coord_mission_dir,
-    )
-
     app = typer.Typer()
     app.command()(tasks_mod.map_requirements)
 
@@ -275,11 +270,6 @@ def test_map_requirements_auto_commit_uses_coord_placement_for_coord_files(
     # above for the full rationale (the real code path never read that
     # attribute; a real ``meta.json`` fixture resolves the primary dir
     # correctly on its own).
-    monkeypatch.setattr(
-        "specify_cli.missions._read_path_resolver.resolve_feature_dir_for_slug",
-        lambda _root, _slug: coord_mission_dir,
-    )
-
     app = typer.Typer()
     app.command()(tasks_mod.map_requirements)
 

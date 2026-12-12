@@ -1935,55 +1935,6 @@ def resolve_bare_modern_mission_dir_name(
     return str(matches[0])
 
 
-def resolve_feature_dir_for_slug(repo_root: Path, mission_slug: str) -> Path:
-    """Resolve a mission directory **without** asserting it exists.
-
-    This is the canonical, topology-aware, dir-only resolver for callers that
-    already hold a mission slug and only need the read-side directory path —
-    never raises on a missing directory (unlike
-    :func:`resolve_feature_dir_for_mission`). It delegates to the single
-    coord-aware path primitive (:func:`_resolve_mission_read_path`), so
-    coordination topology is honoured exactly once.
-
-    Relocated here from the retired ``missions.feature_dir_resolver`` shim
-    (WP07/FR-007). The late imports keep importing this module from pulling in
-    heavier modules during cold ``spec-kitty next`` startup.
-
-    read-surface-ssot-closeout-01KWZV91/WP09 (FR-001, NFR-001): the last four
-    production call sites (``materialize.py``, ``research.py``,
-    ``validate_encoding.py``, ``workspace/context.py``) were routed onto
-    ``placement_seam(...).read_dir(kind)`` — the kind-aware seam, not this
-    kind-blind primitive. This function stays a genuine, still-exercised
-    coord-aware primitive (dozens of tests call it directly to prove the
-    coord-vs-primary split — see ``tests/retrospective/``,
-    ``tests/integration/test_coord_loop_*``,
-    ``tests/architectural/_gate_read_callshape.py``), so it is NOT
-    deleted — only dropped from ``__all__`` (below) since it no longer has a
-    cross-module ``src/`` importer (the symbol-level dead-code gate,
-    ``tests/architectural/test_no_dead_symbols.py``, requires one for an
-    exported name). Direct qualified imports (``from ... import
-    resolve_feature_dir_for_slug``) are unaffected by ``__all__`` membership.
-
-    FR-004 (T015 boundary absorption, WP17): like
-    :func:`candidate_feature_dir_for_mission`, this leg reads the WP02 stored
-    topology ONCE and threads it down so the absent-``topology``-field case is
-    ABSORBED to a concrete shape — a flattened mission resolves PRIMARY even
-    un-backfilled, and the resolver's ``topology is None`` arm is reached ONLY for a
-    corrupt/unreadable meta (the C-004 legacy probe fallback), never for a readable
-    no-topology meta. The read stays resilient (the best-effort reader degrades a
-    malformed meta to ``None``), preserving the never-raise contract.
-    """
-    from specify_cli.lanes.branch_naming import mid8_from_slug
-
-    feature_dir: Path = _resolve_mission_read_path(
-        repo_root,
-        mission_slug,
-        mid8_from_slug(mission_slug),
-        topology=_stored_topology_best_effort(repo_root, mission_slug),
-    )
-    return feature_dir
-
-
 def resolve_feature_dir_for_mission(
     repo_root: Path,
     mission_slug: str,
@@ -2098,15 +2049,6 @@ def mission_write_lock_dir(repo_root: Path, mission_handle: str) -> Path:
 # (``coordination.surface_resolver`` imports all three) — the symbol-level
 # dead-code gate (``test_no_dead_symbols``) requires an ``__all__`` entry to have
 # a cross-module caller, which now holds.
-# ``resolve_feature_dir_for_slug`` is deliberately NOT exported here
-# (read-surface-ssot-closeout-01KWZV91/WP09): its last cross-module ``src/``
-# callers were routed onto ``placement_seam(...).read_dir(kind)`` (the
-# kind-aware seam), so it no longer has a runtime importer outside this
-# module — the symbol-level dead-code gate
-# (``tests/architectural/test_no_dead_symbols.py``) requires one for any
-# ``__all__`` member. The function itself is kept (not deleted): it remains a
-# genuine coord-aware primitive that many tests import directly by qualified
-# name (unaffected by ``__all__``) to exercise the coord-vs-primary split.
 # ``primary_feature_dir_for_mission`` is DELETED (read-side-seam-primary-
 # primitive-closure-01KYKMMT WP08, T035, SC-001): the public wrapper is not
 # merely dropped from this list, it no longer exists in the module at all --

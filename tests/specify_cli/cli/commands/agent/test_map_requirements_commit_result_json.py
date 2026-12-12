@@ -107,7 +107,6 @@ def test_map_requirements_json_serializes_real_commit_result(
     from specify_cli.cli.commands.agent import tasks as tasks_mod
 
     primary_root, primary_mission_dir, coord_root = _build_primary_and_coord(tmp_path)
-    coord_mission_dir = coord_root / "kitty-specs" / MISSION_SLUG
     # Ownership discovery must use this fixture, not the source checkout cwd.
     monkeypatch.chdir(primary_root)
 
@@ -160,11 +159,6 @@ def test_map_requirements_json_serializes_real_commit_result(
     # the patch was already vestigial (see
     # test_map_requirements_spec_path.py for the full rationale); a real
     # ``meta.json`` fixture resolves the primary dir correctly on its own.
-    monkeypatch.setattr(
-        "specify_cli.missions._read_path_resolver.resolve_feature_dir_for_slug",
-        lambda _root, _slug: coord_mission_dir,
-    )
-
     app = typer.Typer()
     app.command()(tasks_mod.map_requirements)
 

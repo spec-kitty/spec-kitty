@@ -137,30 +137,6 @@ def _seed_divergent_coord_topology(repo_root: Path) -> tuple[Path, Path]:
 
 
 # --------------------------------------------------------------------------- #
-# Red-first evidence (NFR-002): the OLD coord-aware resolver LEAKS into the
-# coord husk on the SAME divergent fixture — proving the divergence is genuine.
-# --------------------------------------------------------------------------- #
-def test_red_evidence_old_resolver_leaks_into_coord(tmp_path: Path) -> None:
-    """The retired coord-aware resolver resolves INTO ``.worktrees`` (the #1771 bug).
-
-    This is the red-first witness: on the genuinely-divergent fixture the OLD
-    primitive ``resolve_feature_dir_for_slug`` (still present for genuine
-    topology-aware STATUS reads) selects the materialized coord husk — exactly the
-    home the durable-home authority must NOT return.
-    """
-    _primary_dir, coord_mission_dir = _seed_divergent_coord_topology(tmp_path)
-    from specify_cli.missions._read_path_resolver import resolve_feature_dir_for_slug
-
-    leaked = resolve_feature_dir_for_slug(tmp_path, SLUG_WITH_MID8)
-
-    assert ".worktrees" in leaked.parts, (
-        "Fixture is NOT genuinely divergent: the old coord-aware resolver must "
-        "leak into .worktrees for the red-first proof to be meaningful (NFR-002)."
-    )
-    assert leaked.resolve() == coord_mission_dir.resolve()
-
-
-# --------------------------------------------------------------------------- #
 # Headline behavioral (T031): the durable-home authority lands PRIMARY, NOT coord.
 #  Assertion is ``".worktrees" not in resolved.parts`` — NOT ``kitty-specs in
 #  parts`` (the #1771 false-green that passes for a husk path too).
@@ -208,8 +184,6 @@ def test_flattened_mission_home_is_byte_identical(tmp_path: Path) -> None:
     """A flattened mission resolves the SAME PRIMARY home as the old resolver."""
     _init_repo(tmp_path)
     from mission_runtime import MissionTopology
-    from specify_cli.missions._read_path_resolver import resolve_feature_dir_for_slug
-
     meta: dict[str, object] = {
         "mission_id": MISSION_ID,
         "mid8": MID8,
@@ -219,12 +193,10 @@ def test_flattened_mission_home_is_byte_identical(tmp_path: Path) -> None:
     primary_dir = tmp_path / "kitty-specs" / SLUG_WITH_MID8
     _write_meta(primary_dir, meta)
 
-    # No coord worktree → the old coord-aware resolver ALSO resolves PRIMARY, so
-    # the authority is byte-identical here (the flattened no-op leg, NFR-003).
-    old_home = resolve_feature_dir_for_slug(tmp_path, SLUG_WITH_MID8)
+    # No coord worktree: the home is the PRIMARY mission directory (NFR-003).
     new_home = resolve_retrospective_home(tmp_path, SLUG_WITH_MID8)
 
-    assert new_home.resolve() == old_home.resolve() == primary_dir.resolve()
+    assert new_home.resolve() == primary_dir.resolve()
     assert ".worktrees" not in new_home.parts
 
 

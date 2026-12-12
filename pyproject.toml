@@ -1666,7 +1666,6 @@ exclude = [
     "tests/specify_cli/cli/commands/agent/test_kind_for_artifact.py",
     "tests/specify_cli/cli/commands/agent/test_lane_hygiene_content_diff.py",
     "tests/specify_cli/cli/commands/agent/test_map_requirements_commit_result_json.py",
-    "tests/specify_cli/cli/commands/agent/test_map_requirements_coord.py",
     "tests/specify_cli/cli/commands/agent/test_map_requirements_read_surface.py",
     "tests/specify_cli/cli/commands/agent/test_map_requirements_spec_path.py",
     "tests/specify_cli/cli/commands/agent/test_mark_status_authored_roster.py",

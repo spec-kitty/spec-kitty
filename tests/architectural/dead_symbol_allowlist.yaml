@@ -1313,8 +1313,6 @@ widened_grandfathered_470:
     name: validate_deliverables_path
   - module: specify_cli.mission_metadata
     name: get_change_mode
-  - module: specify_cli.missions._read_path_resolver
-    name: resolve_feature_dir_for_slug
   - module: specify_cli.policy.audit
     name: append_audit_event
   - module: specify_cli.policy.audit
