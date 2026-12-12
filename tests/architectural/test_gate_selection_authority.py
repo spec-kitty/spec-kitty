@@ -406,8 +406,8 @@ def test_lifecycle_command_edit_selects_agent(router: Router) -> None:
 # One representative path per consumed sub-tree, pinned to a module whose test dirs
 # (.github/ci-module-registry.yml) read that sub-tree from the real built-in pack.
 _CONSUMED_PACK_SUBTREE_CASES = [
-    # runtime/next/runtime_bridge_io.py reads it; tests/next/test_plan_mission_runtime.py
-    # opens the real plan/software-dev mission-runtime.yaml.
+    # runtime/next/runtime_bridge_io.py reads it; tests/next/test_plan_composition_cli.py
+    # drives the real plan mission through the CLI.
     ("packs/built-in/missions/plan/mission-runtime.yaml", "next"),
     # tests/runtime/test_bridge_io.py + test_pack_runtime_template_parity.py (execution_context).
     ("packs/built-in/missions/software-dev/mission-runtime.yaml", "execution_context"),
