@@ -4853,7 +4853,6 @@ pages:
     - {slug: "spec-kitty-doctor-provenance", text: "spec-kitty doctor provenance", level: 2}
     - {slug: "spec-kitty-doctor-review-cycle-reconcile", text: "spec-kitty doctor review-cycle-reconcile", level: 2}
     - {slug: "spec-kitty-doctor-run-index", text: "spec-kitty doctor run-index", level: 2}
-    - {slug: "spec-kitty-doctor-shim-registry", text: "spec-kitty doctor shim-registry", level: 2}
     - {slug: "spec-kitty-doctor-skills", text: "spec-kitty doctor skills", level: 2}
     - {slug: "spec-kitty-doctor-sparse-checkout", text: "spec-kitty doctor sparse-checkout", level: 2}
     - {slug: "spec-kitty-doctor-state-roots", text: "spec-kitty doctor state-roots", level: 2}
@@ -4979,7 +4978,6 @@ pages:
     - {slug: "spec-kitty-tracker-providers", text: "spec-kitty tracker providers", level: 2}
     - {slug: "spec-kitty-tracker-status", text: "spec-kitty tracker status", level: 2}
     - {slug: "spec-kitty-tracker-sync", text: "spec-kitty tracker sync", level: 2}
-    - {slug: "spec-kitty-tracker-sync-publish", text: "spec-kitty tracker sync publish", level: 2}
     - {slug: "spec-kitty-tracker-sync-pull", text: "spec-kitty tracker sync pull", level: 2}
     - {slug: "spec-kitty-tracker-sync-push", text: "spec-kitty tracker sync push", level: 2}
     - {slug: "spec-kitty-tracker-sync-run", text: "spec-kitty tracker sync run", level: 2}
@@ -10369,7 +10367,7 @@ pages:
   - path: "docs/changelog/4.0.0.md"
     title: "4.0.0 — Hosted collaboration & the open-core structural finish"
     divio_type: "explanation"
-    abstract: "Declaration of intent for the 4.0.0 cycle, re-anchored 2026-10-06: local CLI integrity gates GA, hosted collaboration is frozen, structural work continues on 4.x."
+    abstract: "Declaration of intent for the 4.0.0 cycle, re-anchored 2026-12-10: local CLI integrity and the release controls gate Legacy 4.0.0; service work is successor architecture."
     anchors:
     - {slug: "where-the-goals-stand-2026-10-06", text: "Where the goals stand (2026-10-06)", level: 2}
     - {slug: "why-now", text: "Why now", level: 2}
@@ -14359,23 +14357,15 @@ pages:
   - path: "docs/migrations/migration-and-shim-rules.md"
     title: "Migration and Shim Ownership Rules"
     divio_type: "how-to"
-    abstract: "The migration and shim ownership rulebook governing bundle/runtime migrations and back-compat shims during package extraction, which every extraction mission must cite."
+    abstract: "The migration ownership rulebook for package extraction; it governs bundle and runtime migrations and states that back-compat shims are not allowed."
     anchors:
     - {slug: "1-scope-and-purpose", text: "1. Scope and Purpose", level: 2}
     - {slug: "2-rule-family-a-project-schema-and-version-gating", text: "2. Rule Family (a) — Project Schema and Version Gating", level: 2}
     - {slug: "3-rule-family-b-bundle-and-runtime-migration-authoring-contract", text: "3. Rule Family (b) — Bundle and Runtime Migration Authoring Contract", level: 2}
-    - {slug: "4-rule-family-c-compatibility-shim-lifecycle", text: "4. Rule Family (c) — Compatibility Shim Lifecycle", level: 2}
-    - {slug: "when-to-introduce-a-shim", text: "When to introduce a shim", level: 3}
-    - {slug: "mandatory-shim-module-shape", text: "Mandatory shim module shape", level: 3}
-    - {slug: "deprecation-window", text: "Deprecation window", level: 3}
-    - {slug: "5-rule-family-d-removal-plans-and-registry-contract", text: "5. Rule Family (d) — Removal Plans and Registry Contract", level: 2}
-    - {slug: "registry-schema", text: "Registry schema", level: 3}
-    - {slug: "how-to-add-a-new-entry", text: "How to add a new entry", level: 3}
-    - {slug: "removal-pr-contract", text: "Removal PR contract", level: 3}
+    - {slug: "4-rule-family-c-compatibility-shims-are-not-allowed", text: "4. Rule Family (c) — Compatibility Shims Are Not Allowed", level: 2}
+    - {slug: "5-rule-family-d-retired-removal-plans-and-registry-contract", text: "5. Rule Family (d) — Retired: Removal Plans and Registry Contract", level: 2}
     - {slug: "6-ci-enforcement", text: "6. CI Enforcement", level: 2}
-    - {slug: "spec-kitty-doctor-shim-registry", text: "`spec-kitty doctor shim-registry`", level: 3}
     - {slug: "tests-architectural-test-unregistered-shim-scanner-py", text: "`tests/architectural/test_unregistered_shim_scanner.py`", level: 3}
-    - {slug: "tests-architectural-test-shim-registry-schema-py", text: "`tests/architectural/test_shim_registry_schema.py`", level: 3}
     - {slug: "7-worked-example-charter-mission", text: "7. Worked Example — Charter Mission", level: 2}
     - {slug: "8-reference-index", text: "8. Reference Index", level: 2}
   - path: "docs/migrations/mission-id-canonical-identity.md"
@@ -14735,7 +14725,7 @@ pages:
   - path: "docs/plans/4-0-0-milestone-roadmap.md"
     title: "4.0.0 Milestone — Roadmap"
     divio_type: "explanation"
-    abstract: "Roadmap for the 4.0.0 cycle: release posture, what still gates GA, dependency spine, exit criteria and risks. Re-anchored 2026-10-12 to the October direction."
+    abstract: "Roadmap for the 4.0.0 cycle: release posture, what gates GA, dependency spine, exit criteria and risks. Re-anchored 2026-12-10 to the Legacy closure."
     anchors:
     - {slug: "intent-of-4-0-0", text: "Intent of 4.0.0", level: 2}
     - {slug: "direction-update-2026-10-12-ga-is-done-when-done-and-the-gate-expands", text: "Direction update (2026-10-12): GA is done-when-done, and the gate expands", level: 2}
@@ -14754,6 +14744,7 @@ pages:
     - {slug: "exit-criteria-for-4-0-0", text: "Exit criteria for 4.0.0", level: 2}
     - {slug: "risks-watch-items", text: "Risks / watch items", level: 2}
     - {slug: "immediate-next-steps", text: "Immediate next steps", level: 2}
+    - {slug: "next-steps-recorded-2026-10-12-history", text: "Next steps recorded 2026-10-12 (history)", level: 3}
     - {slug: "links", text: "Links", level: 2}
   - path: "docs/plans/4-x-executive-overview.md"
     title: "4.x Executive Overview"
