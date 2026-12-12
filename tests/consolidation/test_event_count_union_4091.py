@@ -8,8 +8,8 @@ HEAD: ``_project_status_bookkeeping_to_target``
 
   1. unions ``source (coord) ∪ original (target)`` via ``merge_event_log_texts``
      (id-keyed dedupe/sort -- ``_union_event_logs``), and
-  2. rematerializes ``status.json = reduce(union events)``
-     (``_rematerialize_status_snapshot`` -> ``reduce``).
+  2. rematerializes ``status.json`` from the union events with the one
+     materializer (``_rematerialize_status_snapshot``, #8025).
 
 and ``ReducedStatus.event_count`` is **by definition**
 ``len(unique WPStatusChanged events)`` (``spec_kitty_events/status.py`` --

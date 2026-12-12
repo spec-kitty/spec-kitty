@@ -956,16 +956,22 @@ def test_a_composed_directory_change_already_on_the_target_tears_down(tmp_path: 
     assert not _branch_exists(run.main_repo, run.lanes_manifest.mission_branch)
 
 
-def test_a_composed_status_snapshot_is_judged_against_the_targets_own_log(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    """A ``status.json`` under the composed name is derived while the target's OWN log reduces to its copy (#7271)."""
-    from specify_cli.consolidation.bookkeeping_projection import _rematerialize_status_snapshot
+@pytest.mark.parametrize("form", ["materialized", "transitions_only"])
+def test_a_composed_status_snapshot_is_judged_against_the_targets_own_log(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, form: str) -> None:
+    """A ``status.json`` under the composed name is derived while the target's OWN log reduces to its copy (#7271).
+
+    Both forms consolidation has committed count: the full materialization, and the
+    transitions-only reduction it wrote before #8025.
+    """
+    from specify_cli.consolidation.bookkeeping_projection import _rematerialize_status_snapshot, _transitions_only_snapshot
 
     composed = f"{SLUG}-composed"
     monkeypatch.setattr(phase_teardown, "mission_dir_aliases", lambda _repo, slug: frozenset({slug, composed}))
     run, worktree, _tip = _first_run_with_coord_worktree(tmp_path)
     target_dir = run.main_repo / "kitty-specs" / SLUG
     log = (target_dir / "status.events.jsonl").read_bytes()
-    (target_dir / "status.json").write_bytes(_rematerialize_status_snapshot(log, target_dir))
+    snapshot = _rematerialize_status_snapshot(log, target_dir, existing_snapshot=None) if form == "materialized" else _transitions_only_snapshot(log, target_dir)
+    (target_dir / "status.json").write_bytes(snapshot)
     _git(run.main_repo, "add", "-A")
     _git(run.main_repo, "commit", "-qm", "the target's derived snapshot")
     late = _commit_in_coord_worktree(worktree, f"kitty-specs/{composed}/status.json", '{"stale": true}\n', "a stale composed snapshot")

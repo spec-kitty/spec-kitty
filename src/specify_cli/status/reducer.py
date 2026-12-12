@@ -18,7 +18,7 @@ from spec_kitty_events.diary import State, reduce_parsed
 from spec_kitty_events.status import reduce as reduce_shared_state
 
 from kernel.atomic import notify_written
-from specify_cli.mission_metadata import resolve_mission_identity
+from specify_cli.mission_metadata import MissionIdentity, resolve_mission_identity
 
 from .models import (
     InnerStateChanged,
@@ -29,7 +29,7 @@ from .models import (
     StatusSnapshot,
     is_migration_actor,
 )
-from .store import StoreError, read_event_stream, read_events_raw
+from .store import EventStream, StoreError, read_event_stream, read_event_stream_from_text, read_events_raw, read_events_raw_from_text
 
 #: Prefixes of the CLI's auto-synthesized cancel reasons. A legacy canceled
 #: event whose reason matches one is classified ``synthetic``; any other
@@ -333,6 +333,11 @@ def _existing_schema_version(status_path: Path) -> int | None:
         raw = status_path.read_text(encoding="utf-8")
     except OSError:
         return None
+    return _schema_version_of(raw)
+
+
+def _schema_version_of(raw: str) -> int | None:
+    """The ``schema_version`` a snapshot's text records, or ``None`` (see :func:`_existing_schema_version`)."""
     try:
         data = json.loads(raw)
     except ValueError:
@@ -396,8 +401,45 @@ def materialize_to_json(snapshot: StatusSnapshot) -> str:
 
 def materialize_snapshot(feature_dir: Path) -> StatusSnapshot:
     """Read events and reduce them to the exact snapshot materialize writes."""
-    stream = read_event_stream(feature_dir)
-    raw_events = read_events_raw(feature_dir)
+    return _snapshot_from_parts(
+        read_event_stream(feature_dir),
+        read_events_raw(feature_dir),
+        target=_target_schema_version(feature_dir),
+        identity=resolve_mission_identity(feature_dir),
+    )
+
+
+def materialize_snapshot_from_text(
+    feature_dir: Path,
+    events_text: str,
+    *,
+    existing_snapshot_text: str | None,
+    identity: MissionIdentity | None = None,
+) -> StatusSnapshot:
+    """:func:`materialize_snapshot` for an event log and a prior snapshot already in hand.
+
+    For a caller that holds the log as text instead of as ``feature_dir``'s file: the
+    consolidation bookkeeping projection (a unioned log it is about to write) and its landing
+    proof (a blob read from a ref). *existing_snapshot_text* stands for the on-disk
+    ``status.json``: ``None`` is "no snapshot yet" (the current generation); any text replays at
+    the generation it records, the legacy one when it records none. *identity* defaults to
+    ``feature_dir``'s ``meta.json``. *feature_dir* also resolves legacy rows' mission ids.
+    """
+    if existing_snapshot_text is None:
+        target = CURRENT_SNAPSHOT_SCHEMA_VERSION
+    else:
+        recorded = _schema_version_of(existing_snapshot_text)
+        target = recorded if recorded is not None else _LEGACY_SNAPSHOT_SCHEMA_VERSION
+    return _snapshot_from_parts(
+        read_event_stream_from_text(feature_dir, events_text),
+        read_events_raw_from_text(events_text),
+        target=target,
+        identity=identity if identity is not None else resolve_mission_identity(feature_dir),
+    )
+
+
+def _snapshot_from_parts(stream: EventStream, raw_events: list[dict[str, Any]], *, target: int, identity: MissionIdentity) -> StatusSnapshot:
+    """The one reduction behind every materialized snapshot, whatever the inputs were read from."""
     snapshot = _state_to_snapshot(reduce_shared_state(raw_events))
     _project_cancellation_provenance(stream.transitions, snapshot)
     # #4786 archive-freeze fix: the implementer-of-record projection is a NEW
@@ -409,7 +451,6 @@ def materialize_snapshot(feature_dir: Path) -> StatusSnapshot:
     # this snapshot is targeting the current schema; a legacy-schema replay
     # (an existing on-disk snapshot with no schema_version key) stays exactly
     # as it was pre-#4786.
-    target = _target_schema_version(feature_dir)
     # Emit each versioned field gated on the generation it was INTRODUCED at,
     # not on CURRENT, so a snapshot replayed at its own older generation
     # reproduces exactly the fields that generation carried (byte-identity with
@@ -421,7 +462,6 @@ def materialize_snapshot(feature_dir: Path) -> StatusSnapshot:
     # schema_version only when set -- so a legacy replay stays byte-identical.
     if target > _LEGACY_SNAPSHOT_SCHEMA_VERSION:
         snapshot.schema_version = target
-    identity = resolve_mission_identity(feature_dir)
     snapshot.mission_number = str(identity.mission_number) if identity.mission_number is not None else None
     snapshot.mission_type = identity.mission_type
 

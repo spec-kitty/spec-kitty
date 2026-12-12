@@ -18,12 +18,13 @@ identity) the rest of the system reads. Do not fork the reduce→materialize
 logic; extend it in the reducer instead.
 
 Level note: this is the *file-in-worktree* authority (reads the on-disk event
-log, atomically rewrites the on-disk ``status.json``). Its sibling
-:func:`specify_cli.merge.bookkeeping_projection._rematerialize_status_snapshot`
-is the *bytes→bytes* authority for the coord→target bookkeeping projection
-(takes union-merged event bytes, returns snapshot bytes for the caller to write
-to a target path). Different I/O models, same single reducer underneath — keep
-them separate; do not collapse one into the other.
+log, atomically rewrites the on-disk ``status.json``). The coord→target
+bookkeeping projection
+(:func:`specify_cli.consolidation.bookkeeping_projection._rematerialize_status_snapshot`)
+holds its event log as bytes and returns snapshot bytes for the caller to write.
+Different I/O models, one materializer underneath
+(:func:`specify_cli.status.reducer.materialize_snapshot` and its text entry point
+``materialize_snapshot_from_text``), so both write the same snapshot (#8025).
 """
 
 from __future__ import annotations
