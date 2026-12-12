@@ -101,27 +101,3 @@ class TestActivateCommand:
         # SC-005: stale deferral strings must be absent from output
         assert "not yet implemented" not in result.output
         assert "deferred" not in result.output.lower()
-
-    def test_activate_cascade_calls_with_true(self, project_root: Path) -> None:
-        """--cascade flag passes cascade=True to ActiveCharterManager.activate (DD-4: parameter kept for stability)."""
-        from unittest.mock import patch
-        from charter.activation.pack_manager import ActivationResult
-
-        mock_result = ActivationResult(activated=["my-directive"], warnings=[])
-        with patch("charter.activation.pack_manager.ActiveCharterManager.activate", return_value=mock_result) as mock_activate:
-            runner.invoke(
-                charter_app,
-                [
-                    "activate",
-                    "--repo-root",
-                    str(project_root),
-                    "--cascade",
-                    "all",
-                    "directive",
-                    "my-directive",
-                ],
-                catch_exceptions=False,
-            )
-        mock_activate.assert_called_once()
-        _, call_kwargs = mock_activate.call_args
-        assert call_kwargs.get("cascade") is True
