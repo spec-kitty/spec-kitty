@@ -1,1 +1,0 @@
-- **`resolve_feature_dir_for_slug` is removed from the read-path resolver.** No source code called it; it was kept so tests could call it directly. The tests that did only that are removed, three no-effect patches of it are dropped, and the "known gap" notes that warned against importing it are closed. No behavior change.

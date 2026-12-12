@@ -1,1 +1,0 @@
-- One definition of the reviewed lanes (`status_lanes.REVIEWED_LANES`, `approved` and `done`) replaces six hand-typed copies, `landing_evidence` imports `TERMINAL_LANES` instead of retyping it, and the merge dependency gate asks `dependency_readiness_for_wp` instead of repeating its loop.

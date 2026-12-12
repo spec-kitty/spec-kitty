@@ -1,1 +1,0 @@
-- The shard-recapture and docs-index-regen bots run `git commit`, `git push`, `git fetch` and `git checkout` with `-c core.hooksPath=/dev/null` (commit and push also `--no-verify`), so a hook left in the checkout never runs with the PAT in reach; `scripts/ci/bot_pr_publish.py` builds these calls and argv tests pin the flags (#7662).

@@ -1,1 +1,0 @@
-- **`ActiveCharterManager.activate` and `deactivate` no longer take a `cascade` argument.** The manager never read it: the cascade walk lives in the CLI layer. The three callers stop passing it. No behavior change.
