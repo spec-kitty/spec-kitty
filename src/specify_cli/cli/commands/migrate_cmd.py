@@ -1809,6 +1809,7 @@ _STATE_HUMAN = {
     _STATE_PENDING: "not yet applied",
 }
 _DRIFT_HUMAN = "content changed since it ran"
+_RETIRED_HUMAN = "Recorded steps this release no longer ships (history kept)"
 
 
 def _ledger_step_state(row: Any) -> str:
@@ -1826,7 +1827,7 @@ def _ledger_step_state(row: Any) -> str:
     return _STATE_IN_PLACE
 
 
-def _ledger_payload(rows: list[Any], pending_ids: set[str]) -> dict[str, Any]:
+def _ledger_payload(rows: list[Any], pending_ids: set[str], retired: list[Any] | None = None) -> dict[str, Any]:
     """The single structured shape the ``migrate ledger`` surface emits (FR-011).
 
     Built from WP01's ``assemble_report`` rows (declared/applied/partition/
@@ -1848,6 +1849,7 @@ def _ledger_payload(rows: list[Any], pending_ids: set[str]) -> dict[str, Any]:
         }
         for row in rows
     ]
+    retired_steps = [{"id": row.id, "partition": row.partition, "result": row.result, "cli_version": row.cli_version} for row in retired or []]
     return {
         "summary": {
             "total": len(steps),
@@ -1855,8 +1857,10 @@ def _ledger_payload(rows: list[Any], pending_ids: set[str]) -> dict[str, Any]:
             "pending": sum(1 for step in steps if step["pending"]),
             "recorded_elsewhere": sum(1 for step in steps if step["state"] == _STATE_RECORDED_ELSEWHERE),
             "drift": sum(1 for step in steps if step["drift"]),
+            "retired": len(retired_steps),
         },
         "steps": steps,
+        "retired": retired_steps,
     }
 
 
@@ -1872,6 +1876,10 @@ def _print_ledger_summary(payload: dict[str, Any]) -> None:
         label = _STATE_HUMAN[step["state"]]
         drift_note = f" [yellow]({_DRIFT_HUMAN})[/yellow]" if step["drift"] else ""
         console.print(f"    {step['id']} [dim]({step['partition']})[/dim]: {label}{drift_note}")
+    if payload["retired"]:
+        console.print(f"  {_RETIRED_HUMAN}: {summary['retired']}")
+        for step in payload["retired"]:
+            console.print(f"    {step['id']} [dim]({step['partition']})[/dim]: {step['result']} with spec-kitty {step['cli_version']}")
 
 
 @app.command(name="ledger")
@@ -1890,6 +1898,9 @@ def ledger(
     * **not yet applied**, and
     * whether its source **content changed since it ran** (drift).
 
+    Records of steps this release no longer ships (migrations removed below the
+    upgrade floor) are listed separately as retired; their history is kept.
+
     Drift is **audit-only**: it is reported, never re-applied. This command never
     commits and never writes a file.
 
@@ -1903,7 +1914,7 @@ def ledger(
     """
     from specify_cli import __version__
     from specify_cli.upgrade.detector import VersionDetector
-    from specify_cli.upgrade.ledger import assemble_report
+    from specify_cli.upgrade.ledger import assemble_report, retired_records
     from specify_cli.upgrade.migrations import auto_discover_migrations
     from specify_cli.upgrade.registry import MigrationRegistry
 
@@ -1927,7 +1938,7 @@ def ledger(
     with legacy_upgrade_scope(repo_root):
         rows = assemble_report(declared, repo_root)
         pending_ids = {m.migration_id for m in VersionDetector(repo_root).applicable_migrations(__version__)}
-    payload = _ledger_payload(rows, pending_ids)
+    payload = _ledger_payload(rows, pending_ids, retired_records(declared, repo_root))
 
     if json_output:
         print(json.dumps(payload, indent=2))

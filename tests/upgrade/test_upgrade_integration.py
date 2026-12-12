@@ -55,17 +55,145 @@ def test_target_validator_refuses_malformed_before_selection(current: str, targe
     assert all(character.isprintable() for character in error)
 
 
-@pytest.mark.parametrize("target", ["3.2.7rc1", "3.2.7rc2", "3.2.7", "3.2.8", "99.0"])
+@pytest.mark.parametrize("target", ["4.0.0rc1", "4.0.0rc2", "4.0.0", "4.0.1", "99.0"])
 def test_target_validator_keeps_equal_and_higher_eligibility(target: str) -> None:
     from specify_cli.upgrade.runner import validate_upgrade_target
 
-    assert validate_upgrade_target("3.2.7rc1", target) is None
+    assert validate_upgrade_target("4.0.0rc1", target) is None
 
 
 def test_target_validator_diagnoses_malformed_known_current() -> None:
     from specify_cli.upgrade.runner import validate_upgrade_target
 
     assert validate_upgrade_target("broken", "3.2.7rc1") == "Invalid project metadata version: broken"
+
+
+@pytest.mark.parametrize("current", ["0.6.4", "2.0.11", "3.2.6.2", "3.2.7rc1"])
+def test_target_validator_refuses_a_project_below_the_upgrade_floor(current: str) -> None:
+    """A project last upgraded before 3.2.7 is refused, naming the release to upgrade through."""
+    from specify_cli.upgrade.runner import UPGRADE_FLOOR_REFUSED, UPGRADE_FLOOR_VERSION, validate_upgrade_target
+
+    error = validate_upgrade_target(current, "4.0.0")
+
+    assert error is not None
+    assert error.startswith(f"{UPGRADE_FLOOR_REFUSED}: ")
+    assert current in error
+    assert f"spec-kitty-cli=={UPGRADE_FLOOR_VERSION}" in error
+    assert "spec-kitty upgrade" in error
+
+
+@pytest.mark.parametrize("current", ["3.2.7", "3.2.8", "4.0.0rc1", "4.0.0rc8"])
+def test_target_validator_accepts_a_project_at_or_above_the_upgrade_floor(current: str) -> None:
+    from specify_cli.upgrade.runner import validate_upgrade_target
+
+    assert validate_upgrade_target(current, "4.0.0") is None
+
+
+def test_target_validator_refuses_an_unknown_version_project_without_a_ledger(tmp_path: Path) -> None:
+    """No readable version and no migration ledger: the project cannot be shown to be at the floor."""
+    from specify_cli.upgrade.runner import UPGRADE_FLOOR_REFUSED, validate_upgrade_target
+
+    (tmp_path / ".kittify").mkdir()
+
+    error = validate_upgrade_target("unknown", "4.0.0", tmp_path)
+
+    assert error is not None
+    assert error.startswith(f"{UPGRADE_FLOOR_REFUSED}: ")
+    assert ".kittify/metadata.yaml" in error
+
+
+_LEDGER_PARTITIONS = [".kittify/migration-ledger.jsonl", ".kittify/migrations/clone-local.jsonl"]
+
+
+def _ledger_line(cli_version: str, migration_id: str = "4.0.0rc8_backfill_migration_ledger") -> str:
+    return json.dumps(
+        {
+            "id": migration_id,
+            "applied_at": "2026-11-01T12:00:00+00:00",
+            "result": "success",
+            "identity": migration_id,
+            "content_hash": "0" * 64,
+            "cli_version": cli_version,
+        }
+    )
+
+
+def _write_ledger(root: Path, partition: str, lines: list[str]) -> None:
+    (root / ".kittify").mkdir(exist_ok=True)
+    (root / partition).parent.mkdir(parents=True, exist_ok=True)
+    (root / partition).write_text("".join(f"{line}\n" for line in lines), encoding="utf-8")
+
+
+@pytest.mark.parametrize("partition", _LEDGER_PARTITIONS)
+def test_target_validator_accepts_an_unknown_version_project_whose_ledger_proves_the_floor(tmp_path: Path, partition: str) -> None:
+    """A well-formed ledger record written by a release at or above the floor establishes eligibility."""
+    from specify_cli.upgrade.runner import validate_upgrade_target
+
+    _write_ledger(tmp_path, partition, [_ledger_line("4.0.0rc1", "3.2.6_retired_step"), _ledger_line("4.0.0rc8")])
+
+    assert validate_upgrade_target("unknown", "4.0.0", tmp_path) is None
+
+
+@pytest.mark.parametrize(
+    ("lines", "reason"),
+    [
+        ([], "is empty"),
+        (["{not json"], "is malformed"),
+        ([_ledger_line("4.0.0rc8"), '{"id": "no-other-fields"}'], "is malformed"),
+        (['["a", "list"]'], "is malformed"),
+        ([_ledger_line("3.2.6"), _ledger_line("0.0.0-dev")], "no record"),
+        ([_ledger_line("unknown")], "no record"),
+    ],
+    ids=["empty", "not-json", "record-missing-fields", "not-an-object", "below-floor-versions", "no-version"],
+)
+def test_target_validator_refuses_an_unknown_version_project_whose_ledger_proves_nothing(tmp_path: Path, lines: list[str], reason: str) -> None:
+    """An empty, malformed or implausible ledger is not evidence that the project is at the floor."""
+    from specify_cli.upgrade.runner import UPGRADE_FLOOR_REFUSED, validate_upgrade_target
+
+    _write_ledger(tmp_path, _LEDGER_PARTITIONS[0], lines)
+
+    error = validate_upgrade_target("unknown", "4.0.0", tmp_path)
+
+    assert error is not None
+    assert error.startswith(f"{UPGRADE_FLOOR_REFUSED}: ")
+    assert reason in error
+
+
+@pytest.mark.parametrize("build", ["0.5.0-dev", "0.0.0-dev"])
+def test_a_development_build_below_the_floor_is_not_held_to_it(tmp_path: Path, build: str) -> None:
+    """The floor binds releases; a dev or test build below it upgrades what it stamped itself."""
+    from specify_cli.upgrade.runner import validate_upgrade_target
+
+    (tmp_path / ".kittify").mkdir()
+
+    assert validate_upgrade_target(build, build) is None
+    assert validate_upgrade_target("unknown", build, tmp_path) is None
+    # A release target still refuses what that build stamped.
+    assert validate_upgrade_target(build, "4.0.0") is not None
+
+
+def test_target_validator_leaves_a_directory_without_kittify_alone(tmp_path: Path) -> None:
+    from specify_cli.upgrade.runner import validate_upgrade_target
+
+    assert validate_upgrade_target("unknown", "4.0.0", tmp_path) is None
+
+
+def test_upgrade_refuses_a_project_below_the_floor_and_writes_nothing(tmp_path: Path) -> None:
+    """The real command exits non-zero with the floor remedy, before any migration runs."""
+    from specify_cli.upgrade.runner import UPGRADE_FLOOR_REFUSED
+
+    project = tmp_path / "proj"
+    _init_project(project, version="3.2.6")
+    metadata_before = (project / ".kittify/metadata.yaml").read_bytes()
+
+    result = _run_upgrade(["--yes", "--no-worktrees", "--json"], cwd=project)
+
+    assert result.exit_code != 0, result.output
+    assert UPGRADE_FLOOR_REFUSED in result.output
+    assert (project / ".kittify/metadata.yaml").read_bytes() == metadata_before
+    assert not (project / ".kittify/migration-ledger.jsonl").exists()
+    status = subprocess.run(["git", "status", "--porcelain"], cwd=project, capture_output=True, text=True, check=True)
+    assert status.stdout == ""
 
 
 _test_app = typer.Typer(add_completion=False)
@@ -104,7 +232,7 @@ def _seed_full_ledger(root: Path) -> None:
         ledger.append(build_record(migration, "success"))
 
 
-def _init_project(root: Path, *, version: str = "1.0.0a1", up_to_date: bool = False) -> None:
+def _init_project(root: Path, *, version: str = "4.0.0a1", up_to_date: bool = False) -> None:
     """A minimal, real git-backed Spec Kitty project.
 
     With ``up_to_date=True`` the full migration ledger is seeded before the
@@ -153,7 +281,7 @@ def test_no_migrations_outcome_prints_completion_and_exits_zero(tmp_path: Path) 
     _init_project(project, up_to_date=True)
 
     result = _run_upgrade(
-        ["--target", "1.0.0a1", "--yes", "--no-worktrees", "--json"],
+        ["--target", "4.0.0a1", "--yes", "--no-worktrees", "--json"],
         cwd=project,
     )
 
@@ -170,7 +298,7 @@ def test_no_migrations_outcome_prints_completion_human_mode(tmp_path: Path) -> N
     project = tmp_path / "proj"
     _init_project(project, up_to_date=True)
 
-    result = _run_upgrade(["--target", "1.0.0a1", "--yes", "--no-worktrees"], cwd=project)
+    result = _run_upgrade(["--target", "4.0.0a1", "--yes", "--no-worktrees"], cwd=project)
 
     assert result.exit_code == 0, result.output
     assert "already up to date" in result.output.lower()
@@ -189,7 +317,7 @@ def test_project_yes_full_success_exits_zero_with_printed_outcome(tmp_path: Path
     _init_project(project, up_to_date=True)
 
     result = _run_upgrade(
-        ["--project", "--yes", "--no-worktrees", "--target", "1.0.0a1"],
+        ["--project", "--yes", "--no-worktrees", "--target", "4.0.0a1"],
         cwd=project,
     )
 
@@ -221,7 +349,7 @@ def test_failed_run_exit_code_equals_outcome_exit_code(tmp_path: Path, monkeypat
     )
 
     result = _run_upgrade(
-        ["--target", "1.0.0a1", "--yes", "--no-worktrees", "--json"],
+        ["--target", "4.0.0a1", "--yes", "--no-worktrees", "--json"],
         cwd=project,
     )
 
@@ -242,7 +370,7 @@ def test_failed_run_exit_code_equals_outcome_exit_code_human_mode(tmp_path: Path
         _fail_retained_activation_apply,
     )
 
-    result = _run_upgrade(["--target", "1.0.0a1", "--yes", "--no-worktrees"], cwd=project)
+    result = _run_upgrade(["--target", "4.0.0a1", "--yes", "--no-worktrees"], cwd=project)
 
     assert result.exit_code == 1
     # The error is rendered AND the run closes on the failure verdict, with no
@@ -281,7 +409,7 @@ def _setup_minimal_kittify_project(project_path: Path) -> None:
     kittify_dir.mkdir()
     (kittify_dir / "metadata.yaml").write_text(
         "spec_kitty:\n"
-        "  version: '1.0.0a1'\n"
+        "  version: '4.0.0a1'\n"
         "  initialized_at: '2026-01-01T00:00:00'\n"
         "environment:\n"
         "  python_version: '3.12'\n"
@@ -297,9 +425,9 @@ def _stub_fake_migration_run(monkeypatch: pytest.MonkeyPatch) -> None:
     mechanics are out of scope here — only the finalizer's post-migration
     reporting tail is under test)."""
     fake_migration = MagicMock(
-        migration_id="3.2.0a4_fake_churn_migration",
+        migration_id="4.0.0a4_fake_churn_migration",
         description="fake migration for FIX-1 coverage",
-        target_version="3.2.0a4",
+        target_version="4.0.0a4",
     )
     monkeypatch.setattr(
         "specify_cli.upgrade.registry.MigrationRegistry.get_applicable",
@@ -309,10 +437,10 @@ def _stub_fake_migration_run(monkeypatch: pytest.MonkeyPatch) -> None:
         "specify_cli.upgrade.runner.MigrationRunner.upgrade",
         lambda self, *args, **kwargs: UpgradeResult(
             success=True,
-            from_version="1.0.0a1",
-            to_version="3.2.0a4",
-            migrations_applied=["3.2.0a4_fake_churn_migration"],
-            migration_results={"3.2.0a4_fake_churn_migration": MigrationResult(success=True)},
+            from_version="4.0.0a1",
+            to_version="4.0.0a4",
+            migrations_applied=["4.0.0a4_fake_churn_migration"],
+            migration_results={"4.0.0a4_fake_churn_migration": MigrationResult(success=True)},
         ),
     )
 
@@ -348,7 +476,7 @@ def test_auto_commit_disabled_reports_left_uncommitted_human_mode(tmp_path: Path
         yes=False,
         no_nag=False,
         force=True,
-        target="3.2.0a4",
+        target="4.0.0a4",
         json_output=False,
         verbose=False,
         no_worktrees=True,
@@ -383,7 +511,7 @@ def test_auto_commit_disabled_json_mode_still_reports_auto_committed_false(
         yes=False,
         no_nag=False,
         force=True,
-        target="3.2.0a4",
+        target="4.0.0a4",
         json_output=True,
         verbose=False,
         no_worktrees=True,
@@ -421,9 +549,9 @@ def test_auto_commit_disabled_worktree_decision_reaches_runner_fanout(tmp_path: 
     assert autocommit.should_auto_commit_for_worktree(project_path, dry_run=False) is False
 
     fake_migration = MagicMock(
-        migration_id="3.2.0a4_fake_churn_migration",
+        migration_id="4.0.0a4_fake_churn_migration",
         description="fake migration for FIX-2 coverage",
-        target_version="3.2.0a4",
+        target_version="4.0.0a4",
     )
     monkeypatch.setattr(
         "specify_cli.upgrade.registry.MigrationRegistry.get_applicable",
@@ -436,10 +564,10 @@ def test_auto_commit_disabled_worktree_decision_reaches_runner_fanout(tmp_path: 
         captured_auto_commit.append(bool(kwargs.get("auto_commit")))
         return UpgradeResult(
             success=True,
-            from_version="1.0.0a1",
-            to_version="3.2.0a4",
-            migrations_applied=["3.2.0a4_fake_churn_migration"],
-            migration_results={"3.2.0a4_fake_churn_migration": MigrationResult(success=True)},
+            from_version="4.0.0a1",
+            to_version="4.0.0a4",
+            migrations_applied=["4.0.0a4_fake_churn_migration"],
+            migration_results={"4.0.0a4_fake_churn_migration": MigrationResult(success=True)},
         )
 
     monkeypatch.setattr(
@@ -453,7 +581,7 @@ def test_auto_commit_disabled_worktree_decision_reaches_runner_fanout(tmp_path: 
         yes=False,
         no_nag=False,
         force=True,
-        target="3.2.0a4",
+        target="4.0.0a4",
         json_output=True,
         verbose=False,
         no_worktrees=False,  # the fan-out decision is only wired when worktrees are in play
@@ -528,7 +656,7 @@ def test_dry_run_repair_assessment_failure_is_visible_and_write_free(
 
     monkeypatch.setattr(repair_assessment, "prepare_upgrade_repairs", failed_assessment)
     before = snapshot({"project": project})
-    args = ["--dry-run", "--target", "1.0.0a1", "--no-worktrees", "--yes"]
+    args = ["--dry-run", "--target", "4.0.0a1", "--no-worktrees", "--yes"]
     result = _run_upgrade(args + (["--json"] if machine else []), cwd=project)
     assert result.exit_code == 1, result.output
     assert "Supporting repair preview incomplete" in result.output
@@ -554,7 +682,7 @@ def test_dry_run_oversized_repair_notice_respects_json_text_bound(
     notice = "Supporting repair preview incomplete: " + "x" * 2048
     monkeypatch.setattr(upgrade_cmd, "_supporting_repair_preview", lambda _: (notice, True))
     before = snapshot({"project": project})
-    result = _run_upgrade(["--dry-run", "--target", "1.0.0a1", "--no-worktrees", "--yes", "--json"], cwd=project)
+    result = _run_upgrade(["--dry-run", "--target", "4.0.0a1", "--no-worktrees", "--yes", "--json"], cwd=project)
     assert result.exit_code == 1, result.output
     payload = json.loads(result.output)
     assert len(payload["rendered_human"]) <= 1024

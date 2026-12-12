@@ -2138,7 +2138,7 @@ def _run_full_plan_json(
         relation = "unknown" if current == "unknown" else ("lower" if requested_v < Version(current) else "equal" if requested_v == Version(current) else "higher")
     except InvalidVersion:
         relation = "invalid"
-    target_error = validate_upgrade_target(current, target)
+    target_error = validate_upgrade_target(current, target, project_path)
     payload["target"] = {
         "current": current,
         "requested": target,
@@ -2553,7 +2553,7 @@ def upgrade(
     # Determine target version
     target_version = _resolve_upgrade_target(target)
 
-    validation_error = validate_upgrade_target(current_version, target_version)
+    validation_error = validate_upgrade_target(current_version, target_version, project_path)
     _reject_downgrade_target(
         validation_error,
         current_version=current_version,
@@ -2911,7 +2911,7 @@ def _run_planner_json(
     from specify_cli.upgrade.runner import validate_upgrade_target
 
     current_version = VersionDetector(project_path).detect_version()
-    validation_error = validate_upgrade_target(current_version, target_version)
+    validation_error = validate_upgrade_target(current_version, target_version, project_path)
     result = plan(invocation, read_only=True, query_latest=True, include_migrations=False, **kwargs)  # type: ignore[arg-type]
 
     payload = dict(result.rendered_json)
