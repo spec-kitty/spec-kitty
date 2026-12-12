@@ -209,7 +209,7 @@ def _json_error_field(stdout: str) -> str | None:
     return None
 
 
-def _unwrapped_error_paragraph(stream: str) -> str | None:
+def unwrapped_error_paragraph(stream: str) -> str | None:
     """The last ``Error: ...`` paragraph of *stream*, re-joined onto one line.
 
     rich hard-wraps at 80 columns when stdout is not a TTY, so the message
@@ -234,7 +234,7 @@ def _extract_failure_detail(completed: subprocess.CompletedProcess[str]) -> str:
     if json_error:
         return json_error
     for stream in (stdout, stderr):
-        paragraph = _unwrapped_error_paragraph(stream)
+        paragraph = unwrapped_error_paragraph(stream)
         if paragraph:
             return paragraph
     for stream in (stderr, stdout):

@@ -1,0 +1,1 @@
+- **Charter preflight auto-refresh reports the floor refusal's own remedy** (#8098). When a refresh command fails, auto-refresh now reports its whole `Error:` message instead of the last wrapped line. A project below the 3.2.7 upgrade floor therefore sees `UPGRADE_FLOOR_REFUSED` and the route through 3.2.7, not "run `spec-kitty upgrade` again".

@@ -621,62 +621,39 @@ def test_auto_refresh_clean_worktree_runs_sequence(tmp_path: Path, monkeypatch: 
     ]
 
 
-def test_auto_refresh_real_cli_from_f2_non_fresh_state_repairs_charter_source(
+def test_auto_refresh_real_cli_refuses_a_below_floor_f2_project_and_names_the_route(
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
     isolated_env: dict[str, str],
 ) -> None:
-    """H1 (#2831 HIGH finding), end-to-end proof against THIS checkout's real
-    command implementations — not a stub that always returns exit 0.
+    """H1 (#2831) against THIS checkout's real commands, after the 3.2.7 upgrade floor (#8132).
 
-    The reviewer's own repro: a real F2 legacy-bundle project (realistic
-    scaffolding, per ``build_f2_legacy_bundle_no_charter_yaml``'s
-    ``seed_realistic_agent_scaffolding``, so ``upgrade --yes`` does not halt
-    on the unrelated ``0.10.1_populate_slash_commands`` precondition — see
-    the mission's own review-cycle-1 finding) with ``auto_refresh=True``.
-    Before H1, step one unconditionally ran ``spec-kitty charter sync`` — a
-    pure staleness reporter that can never create ``charter.yaml`` — so this
-    exact non-fresh starting state ran only ``sync``, exited 1, and left
-    every state unchanged. Every existing auto-refresh test either started
-    from already-fresh state or stubbed every ``spec-kitty`` subprocess call
-    to unconditionally succeed regardless of which command was asked for —
-    both shapes hide this exact defect (module docstring, H1). This test
-    starts from NON-fresh (F2 ``missing``) and runs the real CLI.
+    An F2 project (a legacy multi-file charter bundle, no ``charter.yaml``)
+    predates the upgrade floor: the migration that composes ``charter.yaml``
+    from the legacy bundle shipped below 3.2.7 and was removed with the other
+    below-floor migrations. Its freshness remediation is still
+    ``spec-kitty upgrade --yes`` (H3: never ``charter generate``, which would
+    discard the legacy governance content), and that real command now refuses
+    with ``UPGRADE_FLOOR_REFUSED`` and names the route through 3.2.7, whose
+    upgrade composes ``charter.yaml`` from the bundle.
+
+    So auto-refresh runs the F2 remediation (never a hardcoded ``charter
+    sync``), is blocked by that refusal, reports the refusal's own remedy
+    rather than a wrapped fragment of it, and leaves the legacy bundle
+    untouched for the 3.2.7 upgrade to read. The repair itself through 3.2.7
+    is pinned by ``tests/architectural/test_remediation_effectiveness.py``.
+    An F2 project stamped at or above the floor is not repaired by this
+    release (#8098).
 
     ``subprocess.run`` is monkeypatched only to route the runner's
     ``["spec-kitty", ...]`` argv through THIS checkout's own venv + source
-    tree (mirrors ``tests.conftest.run_cli``'s ``isolated_env``/
-    ``get_venv_python`` mechanism) instead of whatever ``spec-kitty``
-    happens to resolve to on ``$PATH`` — which may be a stale global install
-    of a different checkout (CLAUDE.md's "stale-install false reds"). Every
-    command's actual implementation still runs for real; nothing about its
-    behaviour is faked.
-
-    Scope note: this asserts ``charter_source``/``synced_bundle`` genuinely
-    reach ``fresh`` (H1's exact claim), NOT ``result.passed`` for the whole
-    sequence. Running this real end-to-end uncovered a SEPARATE, pre-existing
-    defect in ``spec-kitty charter bundle validate`` (unit 3 of the sequence,
-    untouched by any of H1/H3/H5): its "Tracked files" table reports
-    ``.kittify/charter/charter.yaml`` as ``[MISSING]`` even immediately after
-    a real ``upgrade --yes`` that provably wrote it (confirmed by hand:
-    ``ls -la .kittify/charter/`` shows the file; ``compute_freshness`` agrees
-    it is ``fresh``) — it appears to still check the pre-consolidation
-    v1.0.0 manifest shape (``charter.bundle``'s own docstring: "v1.0.0 scope
-    is limited to the three sync-produced derivatives"), never updated for
-    the charter.yaml-based bundle inversion. That defect is outside this
-    mission's five HIGH findings (H1-H5) and is not fixed here; recompute
-    freshness directly below rather than trusting ``result.checks``, which
-    ``_attempt_auto_refresh`` returns pre-refresh/stale on ANY later-step
-    failure (a separate, pre-existing return-shape property, also not part
-    of H1's scope).
+    tree instead of whatever ``spec-kitty`` resolves to on ``$PATH`` (a stale
+    global install, CLAUDE.md's "stale-install false reds"); every command's
+    implementation runs for real.
     """
-    from specify_cli.charter_runtime.preflight import runner as runner_module
-    from tests.test_isolation_helpers import get_venv_python
-
     build_f2_legacy_bundle_no_charter_yaml(tmp_path)
 
-    # Commit the seeded legacy bundle so the worktree is clean (FR-008) --
-    # same requirement the stubbed sibling test above satisfies.
+    # Commit the seeded legacy bundle so the worktree is clean (FR-008).
     subprocess.run(["git", "add", "."], cwd=tmp_path, check=True)
     subprocess.run(
         ["git", "commit", "-q", "-m", "seed F2 legacy bundle"],
@@ -690,6 +667,11 @@ def test_auto_refresh_real_cli_from_f2_non_fresh_state_repairs_charter_source(
             "PATH": "/usr/bin:/bin",
         },
     )
+    charter_dir = tmp_path / ".kittify" / "charter"
+    bundle_before = {path.name: path.read_bytes() for path in charter_dir.iterdir() if path.is_file()}
+
+    from specify_cli.charter_runtime.preflight import runner as runner_module
+    from tests.test_isolation_helpers import get_venv_python
 
     real_run = subprocess.run
     venv_python = str(get_venv_python())
@@ -705,7 +687,6 @@ def test_auto_refresh_real_cli_from_f2_non_fresh_state_repairs_charter_source(
 
     result = run_charter_preflight(tmp_path, auto_refresh=True)
 
-    assert result.auto_refresh_applied is True
     assert result.auto_refresh_actions, "expected at least one real refresh command to run"
     assert result.auto_refresh_actions[0] == "spec-kitty upgrade --yes", (
         "H1 fix: step one must be the freshness-computed F2 remediation, never "
@@ -713,26 +694,16 @@ def test_auto_refresh_real_cli_from_f2_non_fresh_state_repairs_charter_source(
     )
     assert "spec-kitty charter sync" not in result.auto_refresh_actions
 
-    charter_yaml_path = tmp_path / ".kittify" / "charter" / "charter.yaml"
-    assert charter_yaml_path.exists(), (
-        "the real `spec-kitty upgrade --yes` must have created charter.yaml -- "
-        f"auto_refresh_actions={result.auto_refresh_actions!r} "
-        f"blocked_reason={result.blocked_reason!r}"
-    )
+    reason = result.blocked_reason or ""
+    assert "UPGRADE_FLOOR_REFUSED" in reason, f"the floor refusal must reach the operator: {reason!r}"
+    assert "spec-kitty-cli==3.2.7" in reason, f"the refusal's route through 3.2.7 must reach the operator: {reason!r}"
 
-    # Recompute directly rather than trusting `result.checks` -- see the
-    # docstring's scope note on why a later-step failure returns stale
-    # pre-refresh checks.
     from specify_cli.charter_runtime.freshness import compute_freshness
 
-    post_freshness = compute_freshness(tmp_path)
-    assert post_freshness.charter_source.state == "fresh", (
-        "H1: the real F2 remediation must genuinely clear charter_source -- "
-        f"got {post_freshness.charter_source!r}"
-    )
-    assert post_freshness.synced_bundle.state == "fresh", (
-        f"H1: synced_bundle must clear alongside charter_source -- got {post_freshness.synced_bundle!r}"
-    )
+    assert compute_freshness(tmp_path).charter_source.state == "missing"
+    assert not (charter_dir / "charter.yaml").exists()
+    bundle_after = {path.name: path.read_bytes() for path in charter_dir.iterdir() if path.is_file()}
+    assert bundle_after == bundle_before, "the refused upgrade must leave the legacy bundle for the 3.2.7 upgrade to read"
 
 
 def test_auto_refresh_failure_captures_blocked_reason(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
