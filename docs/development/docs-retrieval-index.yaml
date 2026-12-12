@@ -13757,6 +13757,7 @@ pages:
     anchors:
     - {slug: "why-consolidation-runs-can-be-interrupted", text: "Why Consolidation Runs Can Be Interrupted", level: 2}
     - {slug: "resuming-with-resume", text: "Resuming with `--resume`", level: 2}
+    - {slug: "after-a-killed-run", text: "After a killed run", level: 3}
     - {slug: "a-worktree-that-shows-staged-deletions-after-an-interruption", text: "A worktree that shows staged deletions after an interruption", level: 3}
     - {slug: "exit-code-75-the-landing-stands-the-cleanup-did-not-finish", text: "Exit code 75: the landing stands, the cleanup did not finish", level: 3}
     - {slug: "the-lane-workspace-contexts-are-committed-on-teardown", text: "The lane workspace contexts are committed on teardown", level: 3}
