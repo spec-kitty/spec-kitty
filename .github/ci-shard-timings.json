@@ -48297,7 +48297,6 @@
       "tests/integration/test_merge_lane_planning_data_loss.py": 26.068,
       "tests/next/test_prompt_file_invariant.py": 0.098,
       "tests/integration/test_owned_lifecycle_acceptance_finalize.py": 4.484,
-      "tests/next/test_plan_mission_runtime.py": 0.067,
       "tests/integration/test_owned_protected_single_branch.py": 1.086,
       "tests/integration/test_owned_lifecycle_acceptance_e2e.py": 20.277,
       "tests/integration/test_explicit_mission_planning_lane_holder.py": 29.986,
