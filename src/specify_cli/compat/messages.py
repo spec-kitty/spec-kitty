@@ -55,7 +55,7 @@ def _safe(value: object) -> str:
 # Message catalog (T022)
 # ---------------------------------------------------------------------------
 
-from specify_cli.compat.planner import Fr023Case  # noqa: E402
+from specify_cli.compat.planner import COMPAT_PLANNER_SCHEMA_VERSION, Fr023Case  # noqa: E402
 
 MESSAGES: dict[Fr023Case, str] = {
     Fr023Case.NONE: "",
@@ -71,6 +71,8 @@ MESSAGES: dict[Fr023Case, str] = {
     Fr023Case.PROJECT_NOT_INITIALIZED: "This directory is not a Spec Kitty project. Run: spec-kitty init",
     Fr023Case.PROJECT_METADATA_CORRUPT: ("This project's .kittify/metadata.yaml is unreadable: {metadata_error}.\nRun: spec-kitty doctor"),
     Fr023Case.INSTALL_METHOD_UNKNOWN: ("Spec Kitty {latest} is available; you have {installed}.\n{hint_command_or_note}"),
+    # Set by ``upgrade`` from the floor refusal, whose own text (the route through the floor) is rendered (#8143).
+    Fr023Case.PROJECT_BELOW_UPGRADE_FLOOR: "",
 }
 
 
@@ -182,7 +184,7 @@ def render_json(plan: Plan) -> dict[str, Any]:
         rendered_human_str = plan.rendered_human
 
     return {
-        "schema_version": 1,
+        "schema_version": COMPAT_PLANNER_SCHEMA_VERSION,
         "case": str(plan.fr023_case),
         "decision": str(plan.decision),
         "exit_code": int(plan.exit_code),
@@ -209,6 +211,9 @@ def render_json(plan: Plan) -> dict[str, Any]:
             "note": hint.note,
         },
         "pending_migrations": pending,
+        # A refusal the planner itself decides carries no code; the upgrade
+        # floor refusal is set by ``upgrade`` (#8143).
+        "refusal_code": None,
         "rendered_human": rendered_human_str,
     }
 

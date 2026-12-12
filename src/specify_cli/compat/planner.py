@@ -103,6 +103,11 @@ def _load_migration_registry_with_heal() -> None:
     )
 
 
+#: ``schema_version`` of the ``compat-planner.json`` contract this module emits.
+#: 2 since #8143: the floor-refusal decision, case and project state, and the
+#: required ``refusal_code`` field.
+COMPAT_PLANNER_SCHEMA_VERSION = 2
+
 # ---------------------------------------------------------------------------
 # Enums
 # ---------------------------------------------------------------------------
@@ -117,6 +122,8 @@ class Decision(StrEnum):
     BLOCK_CLI_UPGRADE = "BLOCK_CLI_UPGRADE"
     BLOCK_PROJECT_CORRUPT = "BLOCK_PROJECT_CORRUPT"
     BLOCK_INCOMPATIBLE_FLAGS = "BLOCK_INCOMPATIBLE_FLAGS"
+    #: The project is below the upgrade floor; ``upgrade`` refuses it (#8143).
+    BLOCK_UPGRADE_FLOOR = "BLOCK_UPGRADE_FLOOR"
 
 
 class Fr023Case(StrEnum):
@@ -133,6 +140,7 @@ class Fr023Case(StrEnum):
     PROJECT_NOT_INITIALIZED = "project_not_initialized"
     PROJECT_METADATA_CORRUPT = "project_metadata_corrupt"
     INSTALL_METHOD_UNKNOWN = "install_method_unknown"
+    PROJECT_BELOW_UPGRADE_FLOOR = "project_below_upgrade_floor"
 
 
 class ProjectState(StrEnum):
@@ -148,6 +156,8 @@ class ProjectState(StrEnum):
     COMPATIBLE = "compatible"
     TOO_NEW = "too_new"
     CORRUPT = "corrupt"
+    #: Recorded version below the upgrade floor, or unknown with no ledger evidence of the floor (#8143).
+    BELOW_FLOOR = "below_floor"
 
 
 # ---------------------------------------------------------------------------
@@ -363,7 +373,14 @@ _EXIT_CODE_MAP: dict[Decision, int] = {
     Decision.BLOCK_CLI_UPGRADE: 5,
     Decision.BLOCK_PROJECT_CORRUPT: 6,
     Decision.BLOCK_INCOMPATIBLE_FLAGS: 2,
+    # The real ``upgrade`` exits 1 for a floor refusal (#8143).
+    Decision.BLOCK_UPGRADE_FLOOR: 1,
 }
+
+
+def exit_code_for(decision: Decision) -> int:
+    """The exit code the CLI uses for an unsafe command the planner decided *decision* for."""
+    return _EXIT_CODE_MAP[decision]
 
 
 def decide(
@@ -836,7 +853,7 @@ def plan(
         )
         human = "Spec Kitty internal error in compatibility planner; refusing to run unsafe commands."
         rendered_json: dict[str, Any] = {
-            "schema_version": 1,
+            "schema_version": COMPAT_PLANNER_SCHEMA_VERSION,
             "case": Fr023Case.PROJECT_METADATA_CORRUPT,
             "decision": Decision.BLOCK_PROJECT_CORRUPT,
             "exit_code": 6,
@@ -863,6 +880,7 @@ def plan(
                 "note": upgrade_hint.note,
             },
             "pending_migrations": [],
+            "refusal_code": None,
             "rendered_human": human,
         }
         return Plan(
@@ -1180,7 +1198,7 @@ def _plan_impl(
     )
 
     # --- Step 10: Exit code ---
-    exit_code = _EXIT_CODE_MAP.get(decision, 0)
+    exit_code = exit_code_for(decision)
 
     # --- Step 11/12: Render messages (deferred import to avoid circular) ---
     from specify_cli.compat import messages as _messages
@@ -1231,4 +1249,6 @@ __all__ = [
     "decide",
     "plan",
     "is_ci_env",
+    "exit_code_for",
+    "COMPAT_PLANNER_SCHEMA_VERSION",
 ]

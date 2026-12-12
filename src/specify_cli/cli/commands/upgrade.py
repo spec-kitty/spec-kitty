@@ -26,7 +26,7 @@ Mutual exclusion:
 
 JSON contract (--json with --cli or --project):
   Emits the compat-planner contract from
-  ``contracts/compat-planner.json`` (schema_version: 1).  See R-09.
+  ``contracts/compat-planner.json`` (schema_version: 2, #8143).  See R-09.
 
 Exit codes (R-08):
   0  ALLOW / ALLOW_WITH_NAG / a completed ``--dry-run`` preview
@@ -2939,11 +2939,35 @@ def _run_planner_json(
 
 
 def _legacy_target_refusal(payload: dict[str, object], reason: str, semantic_code: int) -> int:
-    """Project target refusal without changing truthful schema compatibility."""
+    """Project a target refusal onto the preview without changing truthful schema compatibility.
+
+    A refusal by the upgrade floor (``UPGRADE_FLOOR_REFUSED``) is carried in structured
+    fields a machine consumer can branch on (#8143): its own decision and case, the
+    ``below_floor`` project state, the ``refusal_code`` and the real run's exit code.
+    """
+    from specify_cli.compat.planner import Decision, Fr023Case, ProjectState, exit_code_for
+    from specify_cli.upgrade.runner import UPGRADE_FLOOR_REFUSED
+
+    floor_refusal = reason.startswith(UPGRADE_FLOOR_REFUSED)
+    if floor_refusal:
+        payload["refusal_code"] = UPGRADE_FLOOR_REFUSED
     stronger = {"BLOCK_PROJECT_CORRUPT", "BLOCK_CLI_UPGRADE", "BLOCK_PROJECT_MIGRATION"}
     if payload["decision"] in stronger:
         payload["rendered_human"] = str(payload["rendered_human"])[:512] + "\n" + reason[:511]
         return semantic_code
+    if floor_refusal:
+        exit_code = exit_code_for(Decision.BLOCK_UPGRADE_FLOOR)
+        current_project = payload["project"]
+        project = dict(current_project) if isinstance(current_project, dict) else {}
+        project["state"] = str(ProjectState.BELOW_FLOOR)
+        payload.update(
+            decision=str(Decision.BLOCK_UPGRADE_FLOOR),
+            case=str(Fr023Case.PROJECT_BELOW_UPGRADE_FLOOR),
+            exit_code=exit_code,
+            project=project,
+            rendered_human=reason[:1024],
+        )
+        return exit_code
     payload.update(decision="BLOCK_INCOMPATIBLE_FLAGS", case="none", exit_code=2, rendered_human=reason)
     return 2
 
