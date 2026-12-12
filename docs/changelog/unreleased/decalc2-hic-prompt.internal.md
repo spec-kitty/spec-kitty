@@ -1,0 +1,1 @@
+- Dead code removed (Operation Decalcification, Phase II): `runtime_bridge_retrospective._rich_hic_prompt`, the human-in-command retrospective prompt that nothing has called since the retrospective terminus was removed.
