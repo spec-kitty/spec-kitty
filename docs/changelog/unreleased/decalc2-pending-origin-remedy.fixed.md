@@ -1,1 +1,0 @@
-- **A leftover `.kittify/pending-origin.yaml` now says how to get past it**. **Before:** `agent mission create` stopped with a message that told the operator to import a Python module. **After:** the message says the staged ticket binding cannot be attached and that a stale file can be deleted or moved out of `.kittify/`. The refusal itself is unchanged.
