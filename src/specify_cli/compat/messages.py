@@ -127,7 +127,7 @@ def render_human(plan: Plan) -> str:
 def render_json(plan: Plan) -> dict[str, Any]:
     """Render the JSON-contract dict for *plan*.
 
-    The returned dict matches ``contracts/compat-planner.json``.
+    The returned dict matches ``compat/compat-planner.json`` (schema_version 2).
 
     Args:
         plan: The :class:`Plan` to render.

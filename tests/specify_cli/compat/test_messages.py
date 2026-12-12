@@ -44,9 +44,7 @@ _MAX = 3
 # (tests/specify_cli/compat/test_messages.py), so parents[3] is the repo root.
 _CONTRACT_PATH = (
     Path(__file__).parents[3]
-    / "kitty-specs"
-    / "cli-upgrade-nag-lazy-project-migrations-01KQ6YDN"
-    / "contracts"
+    / "src" / "specify_cli" / "compat"
     / "compat-planner.json"
 )
 
@@ -497,9 +495,7 @@ class TestRenderJson:
 
         fake_contract_dir = (
             fake_repo_root
-            / "kitty-specs"
-            / "cli-upgrade-nag-lazy-project-migrations-01KQ6YDN"
-            / "contracts"
+            / "src" / "specify_cli" / "compat"
         )
         fake_contract_dir.mkdir(parents=True, exist_ok=True)
         fake_contract_path = fake_contract_dir / "compat-planner.json"
@@ -510,9 +506,7 @@ class TestRenderJson:
         resolved_root = fake_test_file.parents[3]
         resolved_contract_path = (
             resolved_root
-            / "kitty-specs"
-            / "cli-upgrade-nag-lazy-project-migrations-01KQ6YDN"
-            / "contracts"
+            / "src" / "specify_cli" / "compat"
             / "compat-planner.json"
         )
         assert resolved_root == fake_repo_root

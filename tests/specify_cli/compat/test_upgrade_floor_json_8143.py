@@ -11,7 +11,8 @@ structured fields a consumer can branch on without parsing ``rendered_human``:
 * ``exit_code`` is the real run's exit code, 1;
 * ``pending_migrations`` is empty: the real run applies nothing.
 
-The payload validates against ``contracts/compat-planner.json``. The process
+The payload validates against the live contract, ``src/specify_cli/compat/compat-planner.json``
+(schema_version 2). The process
 exit of ``--dry-run --json`` stays 0, the contract's preview convention; the
 refusal is carried by the fields above.
 """
@@ -34,7 +35,7 @@ from specify_cli.upgrade.runner import UPGRADE_FLOOR_REFUSED, UPGRADE_FLOOR_VERS
 
 pytestmark = [pytest.mark.unit, pytest.mark.fast]
 
-_CONTRACT_PATH = Path(__file__).parents[3] / "kitty-specs" / "cli-upgrade-nag-lazy-project-migrations-01KQ6YDN" / "contracts" / "compat-planner.json"
+_CONTRACT_PATH = Path(__file__).parents[3] / "src" / "specify_cli" / "compat" / "compat-planner.json"
 
 _app = typer.Typer(add_completion=False)
 _app.command()(upgrade)

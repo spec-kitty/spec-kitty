@@ -26,7 +26,7 @@ Mutual exclusion:
 
 JSON contract (--json with --cli or --project):
   Emits the compat-planner contract from
-  ``contracts/compat-planner.json`` (schema_version: 2, #8143).  See R-09.
+  ``src/specify_cli/compat/compat-planner.json`` (schema_version: 2, #8143).  See R-09.
 
 Exit codes (R-08):
   0  ALLOW / ALLOW_WITH_NAG / a completed ``--dry-run`` preview
@@ -1989,8 +1989,18 @@ def _reject_downgrade_target(validation_error: str | None, *, current_version: s
     raise typer.Exit(1)
 
 
+#: ``schema_version`` of the compat-planner envelope inside the frozen ``upgrade-plan``
+#: contract, which references compat-planner version 1 by ``$id`` (#8143).
+_FULL_PLAN_COMPAT_SCHEMA_VERSION = 1
+
+
 def _full_plan_compatibility(project_path: Path) -> tuple[dict[str, object], int]:
-    """Return the frozen compatibility envelope without network or writes."""
+    """Return the frozen compatibility envelope without network or writes.
+
+    The frozen ``upgrade-plan`` contract embeds compat-planner version 1, so the
+    envelope keeps that shape: the planner never decides the version-2-only
+    floor refusal here, and version 1 has no ``refusal_code`` field (#8143).
+    """
     from specify_cli.compat.planner import Invocation, plan
 
     result = plan(
@@ -2007,7 +2017,10 @@ def _full_plan_compatibility(project_path: Path) -> tuple[dict[str, object], int
         project_root_resolver=lambda _path: project_path,
         include_migrations=False,
     )
-    return dict(result.rendered_json), result.exit_code
+    envelope = dict(result.rendered_json)
+    envelope.pop("refusal_code", None)
+    envelope["schema_version"] = _FULL_PLAN_COMPAT_SCHEMA_VERSION
+    return envelope, result.exit_code
 
 
 def _empty_full_plan(
@@ -2521,7 +2534,7 @@ def upgrade(
 
     # T037 — --json with compat-planner contract (for --project or default with --json)
     # When --json is passed (with or without --dry-run), we emit the contract
-    # from contracts/compat-planner.json in addition to (or instead of) the
+    # from compat/compat-planner.json in addition to (or instead of) the
     # old project-upgrade JSON.  For --project mode, the planner is always
     # consulted; for default mode, the planner runs only when --json is used.
     if json_output and (project or dry_run):
