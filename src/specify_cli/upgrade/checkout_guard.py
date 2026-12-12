@@ -33,11 +33,11 @@ from pathlib import Path
 from typing import Any
 
 from mission_runtime import MissionTopology
-from specify_cli.core.constants import WORKTREES_DIR
+from specify_cli.core.constants import KITTY_SPECS_DIR, WORKTREES_DIR
 from specify_cli.core.git_ops import get_current_branch, resolve_primary_branch
+from specify_cli.core.paths import MissionMetaReadError, load_meta_fail_closed
 from specify_cli.lanes.branch_naming import parse_mission_slug_from_branch
 from specify_cli.migration.backfill_topology import topology_from_meta
-from specify_cli.core.paths import MissionMetaReadError, load_meta_fail_closed
 
 #: The checkout is a worktree under ``.worktrees/``.
 UPGRADE_IN_WORKTREE = "UPGRADE_IN_WORKTREE"
@@ -88,30 +88,48 @@ def _inside_work_tree(path: Path) -> bool:
     return result.returncode == 0 and result.stdout.strip() == "true"
 
 
-def _owning_mission(project: Path, branch: str) -> tuple[Path, dict[str, Any]] | None:
+def _unresolvable_reason(project: Path, token: str) -> str | None:
+    """Why a Mission directory named for *token* is invisible to the resolver: no or unreadable ``meta.json``."""
+    for candidate in sorted((project / KITTY_SPECS_DIR).glob(f"*{token}*")):
+        try:
+            meta = load_meta_fail_closed(candidate)
+        except MissionMetaReadError as exc:
+            return f"the meta.json of Mission {candidate.name} is unreadable ({exc})"
+        if meta is None:
+            return f"Mission {candidate.name} has no meta.json"
+    return None
+
+
+def _owning_mission(project: Path, branch: str) -> tuple[Path, dict[str, Any]] | str:
     """The Mission in this checkout whose ``meta.json`` records *branch* as its Mission or coordination branch.
 
-    Resolved through the Mission resolver by the branch's ``mid8`` (its slug for a legacy branch);
-    a miss, an ambiguous handle or a ``meta.json`` that does not name *branch* is ``None``.
+    Resolved through the Mission resolver by the branch's ``mid8`` (its slug for a legacy branch).
+    When there is no such Mission the result is the reason, so the refusal can tell an absent
+    ``meta.json`` from an unreadable one from a Mission that simply does not record the branch.
     """
     from specify_cli.context.mission_resolver import AmbiguousHandleError, MissionNotFoundError, resolve_mission
 
+    unrecorded = "no Mission in this checkout records it"
     parsed = parse_mission_slug_from_branch(branch)
     if parsed is None:
-        return None
+        return unrecorded
     try:
         resolved = resolve_mission(parsed.mid8_token or parsed.slug, project, discover_root_less=False)
-    except (AmbiguousHandleError, MissionNotFoundError):
-        return None
+    except AmbiguousHandleError:
+        return unrecorded
+    except MissionNotFoundError:
+        return _unresolvable_reason(project, parsed.mid8_token or parsed.slug) or unrecorded
     mission_dir = Path(resolved.feature_dir).resolve()
     if not mission_dir.is_relative_to(project):
-        return None  # the Mission's files live in another checkout; this one cannot read its review state
+        return unrecorded  # the Mission's files live in another checkout; this one cannot read its review state
     try:
         meta = load_meta_fail_closed(mission_dir)
-    except MissionMetaReadError:
-        return None  # a corrupt meta.json names no branch: the caller refuses
-    if meta is None or branch not in (meta.get("mission_branch"), meta.get("coordination_branch")):
-        return None
+    except MissionMetaReadError as exc:
+        return f"the meta.json of Mission {mission_dir.name} is unreadable ({exc})"
+    if meta is None:
+        return f"Mission {mission_dir.name} has no meta.json"
+    if branch not in (meta.get("mission_branch"), meta.get("coordination_branch")):
+        return unrecorded
     return mission_dir, meta
 
 
@@ -149,10 +167,10 @@ def _mission_branch_refusal(project: Path, branch: str) -> CheckoutRefusal | Non
     primary = _primary_branch(project, branch)
     to_primary = (f"git switch {primary}", "spec-kitty upgrade")
     owner = _owning_mission(project, branch)
-    if owner is None:
+    if isinstance(owner, str):
         return CheckoutRefusal(
             UPGRADE_ON_MISSION_BRANCH,
-            f"{branch} is a Mission branch, and no Mission in this checkout records it, so its review state cannot be read",
+            f"{branch} is a Mission branch, and {owner}, so its review state cannot be read",
             to_primary,
         )
     mission_dir, meta = owner
