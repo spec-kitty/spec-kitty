@@ -572,8 +572,12 @@ public final class AssertSteps {
 
     private static final String SPEC_KITTY_EXCLUDE = ".spec-kitty/";
 
-    /** A recorded setup step the backfill scenario checks is recognised rather than redone. */
-    private static final String BACKFILL_MARKER_STEP = "0.4.8_gitignore_agents";
+    /**
+     * A recorded setup step the backfill scenario checks is recognised rather than redone: a
+     * tracked-partition step at the upgrade floor (3.2.7), so it is still declared after the
+     * steps below the floor were removed (#8132).
+     */
+    private static final String BACKFILL_MARKER_STEP = "3.2.7_heal_provenance_paths";
 
     @Then("the previously pending setup step has taken effect")
     public void thePreviouslyPendingSetupStepHasTakenEffect() {
@@ -594,8 +598,10 @@ public final class AssertSteps {
                 .contains("migration ledger")
                 .contains("Setup steps recorded");
         // The steps are listed in their declared (run) order; an earlier step precedes a later one.
-        int earlier = report.indexOf("0.2.0_specify_to_kittify");
-        int later = report.indexOf("0.4.8_gitignore_agents");
+        // Both steps are at or above the upgrade floor, so neither was removed with the steps
+        // below it (#8132).
+        int earlier = report.indexOf("3.2.7_heal_provenance_paths");
+        int later = report.indexOf("3.2.8_provision_kitty_env");
         assertThat(earlier).as("An earlier setup step is listed:%n%s", context.lastResult()).isNotNegative();
         assertThat(later).as("A later setup step is listed:%n%s", context.lastResult()).isNotNegative();
         assertThat(earlier).as("The steps are listed in the order they ran:%n%s", context.lastResult())
