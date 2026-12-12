@@ -628,6 +628,8 @@ For every row in the matrix table, assert that the `verdict` cell is one of:
 - `fixed`
 - `verified-already-fixed`
 - `deferred-with-followup`
+- `not-applicable` — the issue is cited for context or is a PR/commit reference,
+  so the mission owes no work for it. It is terminal and non-gating.
 - `in-mission` — the issue is being closed by a later WP in *this* mission.
   Accepted at per-WP `approved`; **rejected on the `done` transition** (mission
   merge), so it must reach a terminal verdict before the mission lands.
