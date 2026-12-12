@@ -274,6 +274,56 @@ def test_json_marks_the_unrecorded_step_pending(seeded_project: Path) -> None:
 
 
 # --------------------------------------------------------------------------- #
+# Upgrade floor — a record of a migration this release no longer ships stays
+# readable as retired history, never vanishes and never fails the surface.
+# --------------------------------------------------------------------------- #
+
+
+def _record_retired_step(root: Path, *, clone_local: bool) -> None:
+    MigrationLedger(root).append(
+        LedgerRecord(
+            id="3.1.1_removed_below_floor",
+            applied_at=now_utc(),
+            result="success",
+            identity="3.1.1_removed_below_floor",
+            content_hash="sha256:0",
+            cli_version="4.0.0rc8",
+            clone_local=clone_local,
+        )
+    )
+
+
+@pytest.mark.parametrize(("clone_local", "partition"), [(False, "tracked"), (True, "clone-local")])
+def test_json_reports_a_removed_migration_as_retired(seeded_project: Path, clone_local: bool, partition: str) -> None:
+    _record_retired_step(seeded_project, clone_local=clone_local)
+
+    result = runner.invoke(app, ["ledger", "--json"])
+
+    assert result.exit_code == 0, result.output
+    payload = json.loads(result.stdout)
+    assert payload["retired"] == [{"id": "3.1.1_removed_below_floor", "partition": partition, "result": "success", "cli_version": "4.0.0rc8"}]
+    assert payload["summary"]["retired"] == 1
+    assert "3.1.1_removed_below_floor" not in {step["id"] for step in payload["steps"]}
+
+
+def test_human_summary_lists_a_removed_migration_as_retired(seeded_project: Path) -> None:
+    _record_retired_step(seeded_project, clone_local=False)
+
+    result = runner.invoke(app, ["ledger"])
+
+    assert result.exit_code == 0, result.output
+    assert "no longer ships" in result.output
+    assert "3.1.1_removed_below_floor" in result.output
+
+
+def test_declared_steps_are_not_reported_as_retired(seeded_project: Path) -> None:
+    result = runner.invoke(app, ["ledger", "--json"])
+
+    assert result.exit_code == 0, result.output
+    assert json.loads(result.stdout)["retired"] == []
+
+
+# --------------------------------------------------------------------------- #
 # SC-005 — the surface is READ-ONLY: no commit, no file write.
 # --------------------------------------------------------------------------- #
 
