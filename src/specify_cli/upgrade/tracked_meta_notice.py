@@ -27,7 +27,7 @@ def _restore_command(path: str) -> str:
     because ``specify_cli.cli.commands`` imports the whole command surface, which would cycle
     through ``upgrade`` at module load.
     """
-    from specify_cli.cli.commands._git_remedies import checkout_file_recipe
+    from specify_cli.core.git_remedies import checkout_file_recipe
 
     return checkout_file_recipe([path])
 
