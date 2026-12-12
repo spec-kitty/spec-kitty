@@ -34,10 +34,9 @@ from specify_cli.consolidation.bookkeeping_projection import (
     _project_status_bookkeeping_to_target,
 )
 from specify_cli.status import (
+    materialize_snapshot,
     materialize_to_json,
     merge_event_log_texts,
-    read_events_from_text,
-    reduce,
 )
 from specify_cli.status.models import Lane, StatusEvent
 from tests._support.status_seed import seed_status_event
@@ -138,12 +137,10 @@ def test_projection_unions_target_newer_event_and_rematerializes_snapshot(
     )
     assert "WP01" in merged_events, "coord-side WP01 event must also survive the union"
 
-    # --- Contract assertion #2: status.json == reduce(union events). ---
-    expected_events_text = merge_event_log_texts(coord_events_text, target_events_text)
-    expected_snapshot = materialize_to_json(
-        reduce(read_events_from_text(primary_dir, expected_events_text))
-    )
+    # --- Contract assertion #2: status.json is the materialization of the union events. ---
+    assert target_events_path.read_text(encoding="utf-8") == merge_event_log_texts(coord_events_text, target_events_text)
+    expected_snapshot = materialize_to_json(materialize_snapshot(primary_dir))
     assert target_status_path.read_text(encoding="utf-8") == expected_snapshot, (
         "#2709 FR-005 regression: status.json was not rematerialized from the "
-        "unioned event log (reduce(union)); it contradicts the merged log."
+        "unioned event log; it contradicts the merged log."
     )

@@ -298,7 +298,11 @@ def resolve_mission_identity(feature_dir: Path) -> MissionIdentity:
     (FR-007 route) instead of the raw ``ValueError`` that used to leak from
     this module's own ``load_meta`` call.
     """
-    meta = _load_meta_fail_closed(feature_dir) or {}
+    return mission_identity_from_meta(_load_meta_fail_closed(feature_dir) or {}, feature_dir.name)
+
+
+def mission_identity_from_meta(meta: dict[str, Any], directory_name: str) -> MissionIdentity:
+    """:func:`resolve_mission_identity` for a ``meta.json`` mapping already in hand (a blob read from a ref)."""
     raw_number = meta.get("mission_number")
     mission_number: int | None = _coerce_mission_number(raw_number)
 
@@ -312,7 +316,7 @@ def resolve_mission_identity(feature_dir: Path) -> MissionIdentity:
     # downgrades to the trusted ``feature_dir.name``.
     raw_slug = meta.get("mission_slug") or meta.get("slug")
     raw_slug_str = str(raw_slug) if raw_slug is not None else None
-    resolved_slug = safe_mission_slug(raw_slug_str, feature_dir.name)
+    resolved_slug = safe_mission_slug(raw_slug_str, directory_name)
     # rc3 M5 (FR-002/FR-003): canonical field only via the one shared reader —
     # the legacy `mission` fallback and the silent `software-dev` default are
     # retired. A typeless mission resolves to "" (neutral); callers degrade at

@@ -617,6 +617,20 @@ def read_events_raw(feature_dir: Path) -> list[dict[str, Any]]:
     return results
 
 
+def read_events_raw_from_text(content: str) -> list[dict[str, Any]]:
+    """Raw JSON dicts of JSONL *content*: :func:`read_events_raw` for text already in hand."""
+    results: list[dict[str, Any]] = []
+    for line_number, raw_line in jsonl_lines(content):
+        stripped = raw_line.strip()
+        if not stripped:
+            continue
+        obj = _decode_json_line(stripped, line_number)
+        if not isinstance(obj, dict):
+            raise StoreError(f"Invalid event structure on line {line_number}: expected JSON object")
+        results.append(obj)
+    return results
+
+
 # Registration point: any new non-lane lifecycle event that uses the "type"
 # envelope shape MUST be added here, or both read_events and
 # `doctor mission-state --fix` will fail loudly on that mission with

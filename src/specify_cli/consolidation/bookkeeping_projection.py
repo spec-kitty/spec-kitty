@@ -19,6 +19,7 @@ from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from enum import StrEnum
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 from kernel.git import blob_at
 from kernel.git import changed_paths as git_changed_paths
@@ -48,6 +49,9 @@ from specify_cli.consolidation.git_probes import (
     _read_git_blob_bytes,
     driver_replay_expected_bytes,
 )
+
+if TYPE_CHECKING:
+    from specify_cli.mission_metadata import MissionIdentity
 
 # The kind used to derive the PRIMARY (target-checkout) surface this projection
 # stages onto (coord-write-placement-closure-01KYCF83 WP03 / FR-003). The
@@ -520,19 +524,41 @@ def _union_event_logs(
 def _rematerialize_status_snapshot(
     events_bytes: bytes,
     read_context_dir: Path,
+    *,
+    existing_snapshot: bytes | None,
+    identity: MissionIdentity | None = None,
 ) -> bytes:
-    """Rematerialize ``status.json`` = ``reduce(union events)`` (FR-005).
+    """Rematerialize ``status.json`` from the unioned event log with the one materializer (FR-005, #8025).
 
-    ``status.json`` is a derived reduced snapshot, so after the event log is
-    unioned it must be re-reduced from the unioned events — a blind copy would
-    leave it contradicting the log. ``read_context_dir`` supplies slug/meta
-    context for legacy (mission_id-less) events.
+    ``status.json`` is a derived snapshot, so after the event log is unioned it must be
+    rematerialized from the unioned events: a blind copy would leave it contradicting the log.
+    The bytes are those ``agent status materialize`` would write and ``agent status validate``
+    compares against (annotations folded, Mission identity stamped, the generation of
+    *existing_snapshot* kept), not a transitions-only reduction. ``read_context_dir`` supplies
+    slug/meta context for legacy (mission_id-less) events and, unless *identity* is given, the
+    Mission identity.
+    """
+    from specify_cli.status import materialize_snapshot_from_text, materialize_to_json
+
+    snapshot = materialize_snapshot_from_text(
+        read_context_dir,
+        events_bytes.decode("utf-8"),
+        # A snapshot that is not valid UTF-8 is replaced like any other unreadable one (legacy generation).
+        existing_snapshot_text=existing_snapshot.decode("utf-8", errors="replace") if existing_snapshot is not None else None,
+        identity=identity,
+    )
+    return materialize_to_json(snapshot).encode("utf-8")
+
+
+def _transitions_only_snapshot(events_bytes: bytes, read_context_dir: Path) -> bytes:
+    """The transitions-only reduction consolidation wrote before #8025.
+
+    Kept for one reader only: :func:`_status_snapshot_is_derived` must still recognise a target
+    snapshot an earlier version committed, which is just as much a function of the log alone.
     """
     from specify_cli.status import materialize_to_json, read_events_from_text, reduce
 
-    events = read_events_from_text(read_context_dir, events_bytes.decode("utf-8"))
-    snapshot_json: str = materialize_to_json(reduce(events))
-    return snapshot_json.encode("utf-8")
+    return materialize_to_json(reduce(read_events_from_text(read_context_dir, events_bytes.decode("utf-8")))).encode("utf-8")
 
 
 def _project_status_bookkeeping_to_target(
@@ -608,13 +634,20 @@ def _project_status_bookkeeping_to_target(
         original_events_bytes = _read_optional_bytes(trusted_target_events_path)
         original_status_bytes = _read_optional_bytes(trusted_target_status_path)
         # FR-005: union the event log (source ∪ original) instead of blind-overwriting,
-        # and rematerialize status.json from the unioned events (a derived reduced
+        # and rematerialize status.json from the unioned events (a derived
         # snapshot) rather than blind-copying the coord copy.
         union_events_bytes = _union_event_logs(source_events_bytes, original_events_bytes)
+        # Computed before the first write: a log that cannot be materialized (or an unreadable
+        # snapshot or meta.json) refuses here, with both files still as they were.
+        union_status_bytes = (
+            _rematerialize_status_snapshot(union_events_bytes, trusted_target_events_path.parent, existing_snapshot=original_status_bytes)
+            if union_events_bytes is not None
+            else None
+        )
         try:
-            if union_events_bytes is not None:
+            if union_events_bytes is not None and union_status_bytes is not None:
                 trusted_target_events_path.write_bytes(union_events_bytes)
-                trusted_target_status_path.write_bytes(_rematerialize_status_snapshot(union_events_bytes, trusted_target_events_path.parent))
+                trusted_target_status_path.write_bytes(union_status_bytes)
             elif source_status_bytes is not None:
                 trusted_target_status_path.write_bytes(source_status_bytes)
         except OSError:
@@ -1386,14 +1419,16 @@ def _json_delta_carried_by(*, checkpoint_content: bytes | None, coord_content: b
 
 
 def _status_snapshot_is_derived(*, main_repo: Path, target_feature_dir: Path, mission_root: str, target_ref: str, target_content: bytes | None) -> bool:
-    """True when the target's committed ``status.json`` IS the reduction of its committed event log (#7198).
+    """True when the target's committed ``status.json`` IS a materialization of its committed event log (#7198).
 
     ``status.json`` may be excluded from the late-window proof only while it is DERIVED: the projection
     rematerializes it from the unioned event log, so its own bytes carry no record the log does not. That
     is checkable on the target -- equality with :func:`_rematerialize_status_snapshot` of the target's
-    committed log -- and it fails closed in the two cases where the snapshot is NOT derived: a legacy
-    Mission with no event log (where a ``status.json`` fallback copy IS the record) and a log that cannot
-    be read or reduced.
+    committed log, at the snapshot's own generation and with the Mission identity of the target's
+    committed ``meta.json`` -- and it fails closed in the two cases where the snapshot is NOT derived: a
+    legacy Mission with no event log (where a ``status.json`` fallback copy IS the record) and a log that
+    cannot be read or reduced. A snapshot an earlier version committed (#8025: the transitions-only
+    reduction) is derived too.
     """
     if target_content is None:
         return False
@@ -1401,10 +1436,23 @@ def _status_snapshot_is_derived(*, main_repo: Path, target_feature_dir: Path, mi
     if target_log is None:
         return False
     try:
-        reduced = _rematerialize_status_snapshot(target_log, target_feature_dir)
+        identity = _committed_mission_identity(main_repo, target_ref, mission_root, target_feature_dir.name)
+        if _rematerialize_status_snapshot(target_log, target_feature_dir, existing_snapshot=target_content, identity=identity) == target_content:
+            return True
+        return _transitions_only_snapshot(target_log, target_feature_dir) == target_content
     except Exception:  # noqa: BLE001 — an unreadable log cannot prove the snapshot redundant (fail-closed)
         return False
-    return reduced == target_content
+
+
+def _committed_mission_identity(main_repo: Path, ref: str, mission_root: str, directory_name: str) -> MissionIdentity:
+    """The Mission identity ``ref``'s committed ``meta.json`` records (an absent one is the empty identity)."""
+    from specify_cli.mission_metadata import mission_identity_from_meta
+
+    blob = _strict_blob_at(main_repo, ref, f"{mission_root}meta.json")
+    meta = json.loads(blob.decode("utf-8")) if blob is not None else {}
+    if not isinstance(meta, dict):
+        raise ValueError("meta.json is not a JSON object")
+    return mission_identity_from_meta(meta, directory_name)
 
 
 def assert_late_window_landed(
@@ -1439,9 +1487,9 @@ def assert_late_window_landed(
     * **landed** -- the coordination bytes equal the target's committed blob (the original proof);
     * **landed by the union** -- ``status.events.jsonl``: every event id committed on the coordination
       branch is present in the target's committed log (:func:`_status_event_ids_missing_from_target`);
-    * **excluded as derived** -- ``status.json``: a reduced snapshot that the projection rematerializes
+    * **excluded as derived** -- ``status.json``: a derived snapshot that the projection rematerializes
       from the unioned event log, so its own bytes carry no record the log does not -- and only while
-      the target's committed snapshot really is that reduction
+      the target's committed snapshot really is that materialization
       (:func:`_status_snapshot_is_derived`);
     * **carried by the target's copy** -- a non-coordination JSON document whose CHECKPOINT -> branch
       delta is on the target: an added or changed key present with an equal value, a removed key
@@ -1515,7 +1563,7 @@ def assert_late_window_landed(
                 target_ref=target_ref,
                 target_content=target_content,
             ):
-                # Derived: the target's committed snapshot IS the reduction of its committed event log,
+                # Derived: the target's committed snapshot IS a materialization of its committed event log,
                 # so the coordination copy's bytes carry no record the proved log does not.
                 continue
             # Otherwise the snapshot is NOT derived (no event log, or an unreadable one) and its own
