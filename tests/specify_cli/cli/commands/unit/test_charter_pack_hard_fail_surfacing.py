@@ -45,7 +45,7 @@ from typer.testing import CliRunner
 
 pytestmark = [pytest.mark.unit, pytest.mark.fast]
 
-_REPO_ROOT: Path = Path(__file__).resolve().parents[4]
+_REPO_ROOT: Path = Path(__file__).resolve().parents[5]
 _FIXTURE_ORG_PACK: Path = _REPO_ROOT / "tests" / "architectural" / "_fixtures" / "org_packs" / "example_org"
 
 runner = CliRunner()

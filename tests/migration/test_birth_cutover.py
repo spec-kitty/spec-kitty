@@ -971,8 +971,11 @@ def test_ambient_repo_marker_cannot_capture_the_synthetic_mission_root(
 # the per-run seeded_count (-> stranded on resume). No prior test drove it.
 # ---------------------------------------------------------------------------
 
+# The fields the production seed writer emits (migration/backfill_runtime_state.py, the
+# seed claim's StatusEvent): a row without force/execution_mode is not a status event.
 _SEED_EVENT_LINE = (
-    '{"event_id":"01JSEEDBIRTHCUTOVER0000000","at":"2026-07-25T00:00:00+00:00","wp_id":"WP01","from_lane":"planned","to_lane":"claimed","actor":"migration"}\n'
+    '{"event_id":"01JSEEDBIRTHCUTOVER0000000","at":"2026-07-25T00:00:00+00:00","wp_id":"WP01",'
+    '"from_lane":"planned","to_lane":"claimed","actor":"migration","force":false,"execution_mode":"worktree"}\n'
 )
 
 

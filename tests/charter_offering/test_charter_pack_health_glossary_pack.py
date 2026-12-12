@@ -69,7 +69,7 @@ def bare_repo_root(tmp_path: Path) -> Path:
     """A minimal spec-kitty project root — no org packs, no project doctrine.
 
     Mirrors the ``kittify_project`` fixture in
-    ``tests/specify_cli/cli/commands/test_doctor_charter_packs_integrity.py``: just
+    ``tests/specify_cli/cli/commands/unit/test_doctor_charter_packs_integrity.py``: just
     enough for ``locate_project_root``/``ActiveCharterService`` to resolve without
     a real git checkout.
     """

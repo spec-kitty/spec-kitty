@@ -249,7 +249,7 @@ BASELINE_FUNCTIONAL_ASSERTIONS: dict[str, dict[str, int]] = {
         "timeline[names.index('launch')][1] - timeline[0][1] <= 1.0": 1,
     },
     "tests/specify_cli/cli/commands/test_doctor_mission_type.py": {"all((s.state == 'resolved' for s in states))": 1, "len(states) == 200": 1},
-    "tests/specify_cli/cli/commands/test_session_start.py": {"result.exit_code == 0": 1},
+    "tests/specify_cli/cli/commands/unit/test_session_start.py": {"result.exit_code == 0": 1},
     "tests/specify_cli/invocation/cli/test_invocations.py": {"len(records) == 100": 1},
     "tests/specify_cli/invocation/test_doctor_ops.py": {"report.swept == 1000": 1, "report.swept == 10000": 1},
     "tests/specify_cli/lanes/test_lane_dependency_cycle_performance.py": {
