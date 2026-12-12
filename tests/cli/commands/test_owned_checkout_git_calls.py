@@ -43,12 +43,8 @@ Pinned counts and the evidence behind them (C-003: no pin without measured data)
 
 These equal the out-of-process figures: the same three commands run through
 ``python -m specify_cli`` under ``GIT_TRACE2_EVENT`` spawn 7 / 14 / 7 git processes, call for
-call. Hosted drain is switched OFF on purpose (the ``drain_off`` fixture). The root conftest
-forces it ON for every test, and with it on ``setup-plan`` also broadcasts a lifecycle envelope,
-which resolves credentials and runs four extra ``git config`` / ``git remote get-url origin``
-probes under a 2 second deadline in a daemon thread. Forced-on drain is not a default posture
-and not what a user runs, and a slow runner could cut the count short (17 instead of 18): a
-runner-bound count is the flake class this pin exists to remove.
+call. The hosted drain that once added four git probes to ``setup-plan`` was removed from
+open-core (#6164), so no drain setting is needed here.
 
 Five samples each, all identical: three separate pytest processes running this file alone, one
 ``-n0`` process with the sibling files ``test_doctor_topology``, ``test_implement_base_flag``,
@@ -174,8 +170,8 @@ def _finalize_tasks_subprocess(owned_root: Path, *, cwd: Path, home: Path) -> su
 
 
 @pytest.fixture
-def owned_mission(built_mission: _OwnedMission, drain_off: None, monkeypatch: pytest.MonkeyPatch) -> _OwnedMission:
-    """The module's finalized Mission under an isolated home, hosted drain off, working directory P."""
+def owned_mission(built_mission: _OwnedMission, monkeypatch: pytest.MonkeyPatch) -> _OwnedMission:
+    """The module's finalized Mission under an isolated home, working directory P."""
     monkeypatch.setenv("SPEC_KITTY_HOME", str(built_mission.home))
     monkeypatch.delenv("SPECIFY_REPO_ROOT", raising=False)
     monkeypatch.setenv("SPEC_KITTY_ENABLE_SAAS_SYNC", "0")

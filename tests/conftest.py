@@ -58,9 +58,7 @@ pytest_plugins = ["tests._support.p0_repro", "tests._support.charter_cwd", "test
 #
 # Every pytest worker (and the serial "master" run) gets its OWN home / config
 # / state directory so that parallel workers never share or truncate the real
-# ``~/.spec-kitty/queue.db``. The existing intra-worker queue-wipe fixtures
-# (``reset_spec_kitty_queue_state`` / ``tests/agent/conftest.py``) keep working;
-# they simply operate against the isolated home once ``Path.home`` is patched.
+# ``~/.spec-kitty`` state.
 #
 # Two layers are required:
 #   1. ``pytest_configure`` sets the HOME/XDG env vars *before collection* so
@@ -320,10 +318,6 @@ def pytest_configure(config: pytest.Config) -> None:
     )
     config.addinivalue_line(
         "markers",
-        "real_drain_posture: opt out of the autouse drain-enabled fixture; the real file-based drain_posture reader runs",
-    )
-    config.addinivalue_line(
-        "markers",
         "architectural: Architectural enforcement tests (layer rules, import-graph invariants)",
     )
     config.addinivalue_line(
@@ -394,9 +388,8 @@ def _isolated_worker_home(
     would let all workers re-collide on a single home and re-introduce the
     real-``~/.spec-kitty`` hazard this WP exists to remove.
 
-    Defined in the ROOT ``tests/conftest.py`` so it is set up before the deeper
-    autouse queue-wipe fixture in ``tests/agent/conftest.py``; the queue-wipe
-    helpers therefore transitively operate against this isolated home.
+    Defined in the ROOT ``tests/conftest.py`` so it is set up before every
+    deeper conftest's fixtures.
 
     The base directory matches the one ``pytest_configure`` already pointed the
     env vars at, so import-time and call-time home reads agree.
@@ -663,79 +656,6 @@ def _isolate_init_console_seam() -> Iterator[None]:
         yield
     finally:
         init_module._console = _canonical_console
-
-
-def reset_spec_kitty_queue_state() -> None:
-    """Empty the user-scoped spec-kitty queue rows to a clean baseline.
-
-    The sync-boundary preflight added in upstream commit `cc5e1ca9` reads
-    `~/.spec-kitty/queue.db` (legacy queue) and the per-scope queue tree
-    under `~/.spec-kitty/queues/<scope>/`. When earlier tests in the same
-    shard emit events under the shared HOME, those rows accumulate and
-    the preflight refuses (exit code 2) on downstream invocations that
-    are not themselves testing the queue. This helper is the JUnit-style
-    `@After`/`@Before` reset: it brings the on-disk state back to a
-    known-empty baseline so the next test can proceed.
-
-    Important: truncates rows (DELETE FROM ...) rather than deleting the
-    SQLite file, because other readers may already hold open handles or
-    expect the schema to exist. The body-upload sibling table is also
-    truncated for the same reason.
-
-    Use via the `clean_spec_kitty_queue` fixture (pre-test wipe + post-
-    test wipe) or call directly inside a test's setup when the fixture
-    pattern doesn't fit. Idempotent: missing files/tables are silently
-    ignored.
-    """
-    import contextlib
-    import shutil
-    import sqlite3
-
-    home = Path.home() / ".spec-kitty"
-    if not home.exists():
-        return
-
-    def _truncate_db(db_path: Path) -> None:
-        if not db_path.exists():
-            return
-        try:
-            with sqlite3.connect(db_path) as conn:
-                for (table_name,) in conn.execute("SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%'").fetchall():
-                    with contextlib.suppress(sqlite3.OperationalError):
-                        conn.execute(f"DELETE FROM {table_name}")  # noqa: S608
-                conn.commit()
-        except sqlite3.DatabaseError:
-            # Corrupt / unreadable DB: remove so the next test reconstructs it.
-            db_path.unlink(missing_ok=True)
-
-    # Legacy queue DB (pre-cc5e1ca9 single-file layout)
-    _truncate_db(home / "queue.db")
-    # Per-scope queue DBs introduced in cc5e1ca9 (`~/.spec-kitty/queues/<scope>/`)
-    queues_dir = home / "queues"
-    if queues_dir.exists():
-        for scope_db in queues_dir.rglob("*.db"):
-            _truncate_db(scope_db)
-    # Active-scope pointer (some preflight readers consult this to scope queries)
-    active_scope = home / "active-scope"
-    if active_scope.exists():
-        active_scope.unlink()
-
-
-@pytest.fixture
-def clean_spec_kitty_queue():
-    """Pre-test + post-test cleanup of the user-scoped spec-kitty queue state.
-
-    Mirrors JUnit's `@Before` + `@After` reset pattern. Wipes the queue
-    before yielding to the test and again after the test returns, so
-    cross-test pollution does not propagate in either direction. Tests
-    that touch the queue can declare this fixture explicitly:
-
-        def test_my_thing(clean_spec_kitty_queue):
-            ...
-    """
-    reset_spec_kitty_queue_state()
-    yield
-    reset_spec_kitty_queue_state()
 
 
 @pytest.fixture(autouse=True)
@@ -1433,34 +1353,6 @@ def mission_slug() -> str:
     return "001-demo-feature"
 
 
-@pytest.fixture()
-def merge_repo(temp_repo: Path) -> tuple[Path, Path, str]:
-    repo = temp_repo
-    (repo / "README.md").write_text("main", encoding="utf-8")
-    (repo / ".gitignore").write_text(".worktrees/\n", encoding="utf-8")
-    run(["git", "add", "README.md", ".gitignore"], cwd=repo)
-    run(["git", "commit", "-m", "initial"], cwd=repo)
-    run(["git", "branch", "-M", "main"], cwd=repo)
-
-    mission_slug = "002-feature"
-    run(["git", "checkout", "-b", mission_slug], cwd=repo)
-    feature_file = repo / "FEATURE.txt"
-    feature_file.write_text("feature work", encoding="utf-8")
-    feature_dir = repo / "kitty-specs" / mission_slug
-    feature_dir.mkdir(parents=True, exist_ok=True)
-    (feature_dir / "meta.json").write_text("{}\n", encoding="utf-8")
-    run(["git", "add", "FEATURE.txt", "kitty-specs"], cwd=repo)
-    run(["git", "commit", "-m", "feature work"], cwd=repo)
-
-    run(["git", "checkout", "main"], cwd=repo)
-
-    worktree_dir = repo / ".worktrees" / mission_slug
-    worktree_dir.parent.mkdir(exist_ok=True)
-    run(["git", "worktree", "add", str(worktree_dir), mission_slug], cwd=repo)
-
-    return repo, worktree_dir, mission_slug
-
-
 @pytest.fixture
 def mock_worktree(tmp_path: Path) -> dict[str, Path]:
     """
@@ -1506,182 +1398,6 @@ def mock_main_repo(tmp_path: Path) -> Path:
     specs.mkdir()
 
     return tmp_path
-
-
-@pytest.fixture
-def conflicting_wps_repo(tmp_path: Path) -> tuple[Path, list[tuple[Path, str, str]]]:
-    """
-    Create repo with overlapping WP file changes for conflict testing.
-
-    Returns:
-        Tuple of (repo_root, wp_workspaces) where wp_workspaces is a list
-        of (worktree_path, wp_id, branch_name) tuples with 3 WPs that
-        have overlapping file modifications.
-    """
-    repo = tmp_path / "repo"
-    repo.mkdir()
-    run(["git", "init"], cwd=repo)
-    run(["git", "config", "user.name", "Test"], cwd=repo)
-    run(["git", "config", "user.email", "test@example.com"], cwd=repo)
-
-    # Create initial commit
-    (repo / "README.md").write_text("main", encoding="utf-8")
-    (repo / "shared.txt").write_text("original", encoding="utf-8")
-    run(["git", "add", "."], cwd=repo)
-    run(["git", "commit", "-m", "init"], cwd=repo)
-    run(["git", "branch", "-M", "main"], cwd=repo)
-
-    # Create feature with WP tasks
-    mission_slug = "017-conflict-test"
-    feature_dir = repo / "kitty-specs" / mission_slug
-    tasks_dir = feature_dir / "tasks"
-    tasks_dir.mkdir(parents=True)
-
-    wp_workspaces = []
-
-    # Create 3 WPs that all modify shared.txt
-    for wp_num in [1, 2, 3]:
-        wp_id = f"WP{wp_num:02d}"
-        branch_name = f"{mission_slug}-{wp_id}"
-
-        # Create WP task file
-        wp_file = tasks_dir / f"{wp_id}.md"
-        wp_file.write_text(
-            f"""---
-work_package_id: {wp_id}
-title: Test WP {wp_num}
-dependencies: []
----
-
-# {wp_id} Content
-""",
-            encoding="utf-8",
-        )
-
-        # Create worktree
-        worktree_dir = repo / ".worktrees" / branch_name
-        run(["git", "worktree", "add", str(worktree_dir), "-b", branch_name], cwd=repo)
-
-        # Modify shared.txt (this will conflict)
-        (worktree_dir / "shared.txt").write_text(f"{wp_id} changes\n", encoding="utf-8")
-
-        # Also modify WP-specific file (no conflict)
-        (worktree_dir / f"{wp_id}.txt").write_text(f"{wp_id} specific\n", encoding="utf-8")
-
-        run(["git", "add", "."], cwd=worktree_dir)
-        run(["git", "commit", "-m", f"Add {wp_id} changes"], cwd=worktree_dir)
-
-        wp_workspaces.append((worktree_dir, wp_id, branch_name))
-
-    run(["git", "checkout", "main"], cwd=repo)
-
-    return repo, wp_workspaces
-
-
-@pytest.fixture
-def git_stale_workspace(tmp_path: Path) -> dict[str, Path | str]:
-    """
-    Create main repo + stale lane worktree.
-
-    The main branch will have commits that the lane branch doesn't have,
-    simulating a stale workspace that needs syncing.
-
-    Returns:
-        Dictionary with 'repo_root', 'main_branch', 'worktree_path', 'mission_slug' keys
-    """
-    repo = tmp_path / "repo"
-    repo.mkdir()
-    run(["git", "init"], cwd=repo)
-    run(["git", "config", "user.name", "Test"], cwd=repo)
-    run(["git", "config", "user.email", "test@example.com"], cwd=repo)
-
-    # Create initial commit on main
-    (repo / "README.md").write_text("initial", encoding="utf-8")
-    run(["git", "add", "."], cwd=repo)
-    run(["git", "commit", "-m", "initial commit"], cwd=repo)
-    run(["git", "branch", "-M", "main"], cwd=repo)
-
-    # Create lane branch and worktree
-    mission_slug = "018-stale-test"
-    branch_name = f"kitty/mission-{mission_slug}-lane-a"
-    worktree_dir = repo / ".worktrees" / f"{mission_slug}-lane-a"
-    run(["git", "worktree", "add", str(worktree_dir), "-b", branch_name], cwd=repo)
-
-    # Make commit in worktree
-    (worktree_dir / "WP01.txt").write_text("WP01 work", encoding="utf-8")
-    run(["git", "add", "."], cwd=worktree_dir)
-    run(["git", "commit", "-m", "WP01 work"], cwd=worktree_dir)
-
-    # Advance main branch (making worktree stale)
-    run(["git", "checkout", "main"], cwd=repo)
-    (repo / "main_advance.txt").write_text("main advanced", encoding="utf-8")
-    run(["git", "add", "."], cwd=repo)
-    run(["git", "commit", "-m", "advance main"], cwd=repo)
-
-    return {
-        "repo_root": repo,
-        "main_branch": "main",
-        "worktree_path": worktree_dir,
-        "mission_slug": mission_slug,
-        "branch_name": branch_name,
-    }
-
-
-@pytest.fixture
-def dirty_worktree_repo(tmp_path: Path) -> tuple[Path, Path]:
-    """
-    Add uncommitted changes to a lane worktree.
-
-    Returns:
-        Tuple of (repo_root, dirty_worktree_path)
-    """
-    repo = tmp_path / "repo"
-    repo.mkdir()
-    run(["git", "init"], cwd=repo)
-    run(["git", "config", "user.name", "Test"], cwd=repo)
-    run(["git", "config", "user.email", "test@example.com"], cwd=repo)
-
-    # Create initial commit
-    (repo / "README.md").write_text("test", encoding="utf-8")
-    run(["git", "add", "."], cwd=repo)
-    run(["git", "commit", "-m", "init"], cwd=repo)
-    run(["git", "branch", "-M", "main"], cwd=repo)
-
-    # Create feature with WP tasks
-    mission_slug = "019-dirty-test"
-    feature_dir = repo / "kitty-specs" / mission_slug
-    tasks_dir = feature_dir / "tasks"
-    tasks_dir.mkdir(parents=True)
-
-    wp_file = tasks_dir / "WP01.md"
-    wp_file.write_text(
-        """---
-work_package_id: WP01
-title: Test WP
-dependencies: []
----
-
-# WP01 Content
-""",
-        encoding="utf-8",
-    )
-
-    # Create worktree
-    branch_name = f"kitty/mission-{mission_slug}-lane-a"
-    worktree_dir = repo / ".worktrees" / f"{mission_slug}-lane-a"
-    run(["git", "worktree", "add", str(worktree_dir), "-b", branch_name], cwd=repo)
-
-    # Make commit
-    (worktree_dir / "WP01.txt").write_text("committed", encoding="utf-8")
-    run(["git", "add", "."], cwd=worktree_dir)
-    run(["git", "commit", "-m", "WP01 commit"], cwd=worktree_dir)
-
-    # Add uncommitted changes
-    (worktree_dir / "uncommitted.txt").write_text("dirty changes", encoding="utf-8")
-
-    run(["git", "checkout", "main"], cwd=repo)
-
-    return repo, worktree_dir
 
 
 # ---------------------------------------------------------------------------
@@ -1746,90 +1462,12 @@ def clean_project(test_project: Path) -> Path:
 
 
 @pytest.fixture()
-def dirty_project(test_project: Path) -> Path:
-    """Return a project containing uncommitted changes."""
-    dirty_file = test_project / "dirty.txt"
-    dirty_file.write_text("pending changes\n", encoding="utf-8")
-    return test_project
-
-
-@pytest.fixture()
 def project_with_worktree(test_project: Path) -> Path:
     """Return a project with simulated active worktree directories."""
     worktree_dir = test_project / ".worktrees" / "001-test-feature"
     worktree_dir.mkdir(parents=True)
     (worktree_dir / "README.md").write_text("feature placeholder\n", encoding="utf-8")
     return test_project
-
-
-@pytest.fixture()
-def dual_branch_repo(tmp_path: Path) -> Path:
-    """Create test repo with both main and 2.x branches.
-
-    Returns a repository with:
-    - main branch (initial commit)
-    - 2.x branch (branched from main)
-    - .kittify/ structure initialized
-    - Git configured for tests
-    """
-    repo = tmp_path / "repo"
-    repo.mkdir()
-
-    shutil.copytree(
-        REPO_ROOT / ".kittify",
-        repo / ".kittify",
-        symlinks=True,
-    )
-
-    missions_dest = repo / ".kittify" / "missions"
-    if not missions_dest.exists():
-        copy_builtin_missions(missions_dest)
-
-    subprocess.run(["git", "init", "-b", "main"], cwd=repo, check=True, capture_output=True)
-    subprocess.run(
-        ["git", "config", "user.name", "Test User"],
-        cwd=repo,
-        check=True,
-        capture_output=True,
-    )
-    subprocess.run(
-        ["git", "config", "user.email", "test@example.com"],
-        cwd=repo,
-        check=True,
-        capture_output=True,
-    )
-
-    (repo / "README.md").write_text("# Test Repo\n", encoding="utf-8")
-    (repo / ".gitignore").write_text("__pycache__/\n", encoding="utf-8")
-    subprocess.run(["git", "add", "."], cwd=repo, check=True, capture_output=True)
-    subprocess.run(
-        ["git", "commit", "-m", "Initial commit"],
-        cwd=repo,
-        check=True,
-        capture_output=True,
-    )
-
-    subprocess.run(["git", "branch", "2.x"], cwd=repo, check=True, capture_output=True)
-
-    metadata_file = repo / ".kittify" / "metadata.yaml"
-    if metadata_file.exists():
-        with open(metadata_file, encoding="utf-8") as f:
-            metadata = yaml.safe_load(f) or {}
-
-        current_version = get_installed_version()
-        if current_version is None:
-            with open(REPO_ROOT / "pyproject.toml", "rb") as f:
-                pyproject = tomllib.load(f)
-            current_version = pyproject["project"]["version"] or "unknown"
-
-        if "spec_kitty" not in metadata:
-            metadata["spec_kitty"] = {}
-        metadata["spec_kitty"]["version"] = current_version
-
-        with open(metadata_file, "w", encoding="utf-8") as f:
-            yaml.dump(metadata, f, default_flow_style=False, sort_keys=False)
-
-    return repo
 
 
 # ---------------------------------------------------------------------------
@@ -2290,26 +1928,3 @@ def pytest_sessionfinish(session: pytest.Session, exitstatus: int) -> None:
             reporter.write_line(str(exc), red=True, bold=True)
         session.exitstatus = 1
         mark_session_outcome(config, succeeded=False)
-
-
-@pytest.fixture(autouse=True)
-def _drain_posture_enabled() -> None:
-    """No-op since the hosted drain posture was removed from open-core (#6164).
-
-    This autouse fixture used to pin every test's effective hosted-drain
-    posture to enabled by monkeypatching ``hosted_posture.drain_posture``.
-    That module and the whole hosted drain/relay surface are gone, so there is
-    nothing left to pin. The fixture is retained as a no-op only so the
-    ``drain_off`` fixture (and any test that lists it by name) still resolves.
-    """
-    return
-
-
-@pytest.fixture()
-def drain_off(_drain_posture_enabled: None) -> None:
-    """No-op: the hosted drain posture was removed from open-core (#6164).
-
-    Retained as a resolvable fixture name for tests that still request it;
-    there is no drain posture left to patch off.
-    """
-    return

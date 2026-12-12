@@ -145,12 +145,13 @@ def test_resolve_target_branch_uses_primary_when_no_override() -> None:
 ```
 
 For integration tests where a fixture provides the pre-built state, the assumption
-check verifies that the fixture produced the expected starting point:
+check verifies that the fixture produced the expected starting point (`lane_repo` below
+stands for a fixture from the slice's own conftest):
 
 ```python
-def test_merge_records_done_evidence(merge_repo: tuple[Path, Path, str]) -> None:
+def test_merge_records_done_evidence(lane_repo: tuple[Path, Path, str]) -> None:
     """Merge command writes done evidence to WP frontmatter."""
-    repo, worktree, slug = merge_repo
+    repo, worktree, slug = lane_repo
 
     # Arrange
     wp_file = worktree / "tasks" / "WP01.md"
@@ -209,9 +210,9 @@ import pytest
 pytestmark = pytest.mark.git_repo
 
 
-def test_merge_records_done_evidence(merge_repo: tuple[Path, Path, str]) -> None:
+def test_merge_records_done_evidence(lane_repo: tuple[Path, Path, str]) -> None:
     """Merge command writes done evidence to WP frontmatter."""
-    repo, worktree, slug = merge_repo
+    repo, worktree, slug = lane_repo
 
     # Arrange
     wp_file = worktree / "tasks" / "WP01.md"
@@ -240,10 +241,6 @@ Core fixtures are defined in `tests/conftest.py` and available everywhere:
 | `run_cli` | function | Callable that runs `spec-kitty` via venv subprocess inside a project dir |
 | `temp_repo` | function | `tmp_path` with `git init`, user name/email configured |
 | `feature_repo` | function | `temp_repo` with a full `kitty-specs/001-demo-feature/` tree |
-| `merge_repo` | function | Two-branch repo with a lane worktree |
-| `conflicting_wps_repo` | function | Repo with 3 lane branches all touching a shared file |
-| `git_stale_workspace` | function | Repo where `main` has advanced past the lane branch |
-| `dirty_worktree_repo` | function | Lane worktree with uncommitted changes |
 
 Integration-specific fixtures live in the conftest.py files inside each slice
 (e.g. `tests/status/conftest.py`).
