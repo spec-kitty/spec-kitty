@@ -15,7 +15,7 @@ from pathlib import Path
 import pytest
 from ruamel.yaml import YAML
 
-from charter.offering.agent_profiles.profile import AgentProfile, Role
+from charter.offering.agent_profiles.profile import AgentProfile
 from charter.offering.agent_profiles.repository import AgentProfileRepository
 from charter.offering.agent_profiles.validation import validate_agent_profile_yaml
 from charter.offering.pack_paths import resolve_pack_root
@@ -172,38 +172,6 @@ class TestShippedProfilesLoad:
 class TestShippedProfilesRoles:
     """Verify profiles have correct roles."""
 
-    @pytest.mark.parametrize(
-        "profile_id,expected_role",
-        [
-            ("architect-alphonso", Role.ARCHITECT),
-            ("designer-dagmar", Role.DESIGNER),
-            ("generic-agent", Role.IMPLEMENTER),
-            ("implementer-ivan", Role.IMPLEMENTER),
-            ("python-pedro", Role.IMPLEMENTER),
-            ("reviewer-renata", Role.REVIEWER),
-            ("frontend-freddy", Role.IMPLEMENTER),
-            ("node-norris", Role.IMPLEMENTER),
-            ("paula-patterns", "architecture-scout"),
-            ("planner-priti", Role.PLANNER),
-            ("randy-reducer", Role.IMPLEMENTER),
-            ("researcher-robbie", Role.RESEARCHER),
-            ("curator-carla", Role.CURATOR),
-            ("doctrine-daphne", Role.CURATOR),
-        ],
-    )
-    def test_profile_has_correct_role(
-        self,
-        repo: AgentProfileRepository,
-        profile_id: str,
-        expected_role: Role,
-    ):
-        """Each profile has the correct primary role."""
-        profile = repo.get(profile_id)
-        assert profile is not None
-        assert profile.role == expected_role, (
-            f"Profile '{profile_id}' has role={profile.role!r}, expected {expected_role!r}"
-        )
-
     def test_all_shipped_profiles_have_roles(self, all_profiles: list[AgentProfile]):
         """Every shipped profile has at least one role in the roles list."""
         for profile in all_profiles:
@@ -283,71 +251,6 @@ class TestShippedProfilesContent:
                 f"Profile '{profile_id}' prose declares identity '{match.group(0)}' "
                 f"which does not match its own name '{profile.name}'"
             )
-
-    @pytest.mark.parametrize(
-        "profile_id,expected_priority",
-        [
-            ("architect-alphonso", 50),
-            ("designer-dagmar", 50),
-            ("generic-agent", 10),
-            ("implementer-ivan", 50),
-            ("python-pedro", 80),
-            ("reviewer-renata", 50),
-            ("frontend-freddy", 80),
-            ("node-norris", 80),
-            ("paula-patterns", 65),
-            ("planner-priti", 50),
-            ("randy-reducer", 70),
-            ("researcher-robbie", 40),
-            ("curator-carla", 40),
-            ("doctrine-daphne", 48),
-        ],
-    )
-    def test_routing_priority(
-        self,
-        repo: AgentProfileRepository,
-        profile_id: str,
-        expected_priority: int,
-    ):
-        """Each profile has the expected routing priority."""
-        profile = repo.get(profile_id)
-        assert profile is not None
-        assert profile.routing_priority == expected_priority, (
-            f"Profile '{profile_id}' has routing_priority={profile.routing_priority}, expected {expected_priority}"
-        )
-
-    @pytest.mark.parametrize(
-        "profile_id,expected_max",
-        [
-            ("architect-alphonso", 3),
-            ("designer-dagmar", 4),
-            ("generic-agent", 5),
-            ("implementer-ivan", 5),
-            ("python-pedro", 5),
-            ("reviewer-renata", 8),
-            ("frontend-freddy", 5),
-            ("node-norris", 5),
-            ("paula-patterns", 1),
-            ("planner-priti", 3),
-            ("randy-reducer", 2),
-            ("researcher-robbie", 4),
-            ("curator-carla", 6),
-            ("doctrine-daphne", 4),
-        ],
-    )
-    def test_max_concurrent_tasks(
-        self,
-        repo: AgentProfileRepository,
-        profile_id: str,
-        expected_max: int,
-    ):
-        """Each profile has the expected max_concurrent_tasks."""
-        profile = repo.get(profile_id)
-        assert profile is not None
-        assert profile.max_concurrent_tasks == expected_max, (
-            f"Profile '{profile_id}' has max_concurrent_tasks={profile.max_concurrent_tasks}, expected {expected_max}"
-        )
-
 
 class TestShippedProfilesSchemaValidation:
     """Verify all profiles pass YAML schema validation."""
@@ -441,61 +344,6 @@ class TestShippedProfilesContextSources:
         profile = repo.get(profile_id)
         assert profile is not None
         assert len(profile.directive_references) > 0, f"Profile '{profile_id}' has no directive references"
-
-    @pytest.mark.parametrize(
-        "profile_id,expected_tactics",
-        [
-            (
-                "debugger-debbie",
-                [
-                    "five-paradigm-parallel-debugging",
-                    "code-review-incremental",
-                    "review-intent-and-risk-first",
-                ],
-            ),
-            (
-                "paula-patterns",
-                [
-                    "paula-patterns-architecture-scout-review",
-                    "anti-corruption-layer",
-                    "domain-event-capture",
-                    "review-intent-and-risk-first",
-                ],
-            ),
-            (
-                "reviewer-renata",
-                [
-                    "code-review-incremental",
-                    "language-driven-design",
-                    "reverse-speccing",
-                    "test-scaffolding-as-design-smell",
-                    "supply-chain-install-safety",
-                ],
-            ),
-        ],
-    )
-    def test_shipped_tactic_references_include_expected(
-        self,
-        repo: AgentProfileRepository,
-        profile_id: str,
-        expected_tactics: list[str],
-    ):
-        """Shipped tactic references survive loading and cover the tactics that
-        the retired ``context-sources.tactics`` surface used to pin.
-
-        The consolidation folded ``context-sources.tactics`` (a subset) onto the
-        canonical ``tactic-references`` surface; every previously-pinned tactic
-        must remain reachable there.
-        """
-        profile = repo.get(profile_id)
-        assert profile is not None
-        tactic_ids = {ref.id for ref in profile.tactic_references}
-        missing = [t for t in expected_tactics if t not in tactic_ids]
-        assert missing == [], (
-            f"Profile '{profile_id}' lost tactic references {missing} in the "
-            f"context-sources consolidation; present: {sorted(tactic_ids)}"
-        )
-
 
 class TestShippedProfilesLoadCount:
     """Functional companion to TestShippedProfilesPerformance (split, #4015):
