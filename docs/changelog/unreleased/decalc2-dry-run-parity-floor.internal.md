@@ -1,0 +1,1 @@
+- The `upgrade --dry-run` parity test now stamps its stale project at the 3.2.7 upgrade floor, and a below-floor case checks that the real run and the `--json` preview both refuse with `UPGRADE_FLOOR_REFUSED` and preview nothing (follow-up to #8132).
