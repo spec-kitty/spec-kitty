@@ -60,7 +60,7 @@ def _strip_ansi(text: str) -> str:
 
 
 _WORKTREE_ROOT = Path(__file__).parent.parent.parent.parent.parent  # repo root
-_CONTRACT_PATH = _WORKTREE_ROOT / "kitty-specs" / "cli-upgrade-nag-lazy-project-migrations-01KQ6YDN" / "contracts" / "compat-planner.json"
+_CONTRACT_PATH = _WORKTREE_ROOT / "src" / "specify_cli" / "compat" / "compat-planner.json"
 
 
 def _load_contract(contract_path: Path) -> dict[str, Any]:
@@ -1142,7 +1142,7 @@ def test_contract_loads_from_a_simulated_non_worktrees_layout(tmp_path: Path) ->
     fake_test_file.parent.mkdir(parents=True, exist_ok=True)
     fake_test_file.write_text("# stub\n", encoding="utf-8")
 
-    fake_contract_dir = fake_repo_root / "kitty-specs" / "cli-upgrade-nag-lazy-project-migrations-01KQ6YDN" / "contracts"
+    fake_contract_dir = fake_repo_root / "src" / "specify_cli" / "compat"
     fake_contract_dir.mkdir(parents=True, exist_ok=True)
     fake_contract_path = fake_contract_dir / "compat-planner.json"
     fake_contract_path.write_text(_CONTRACT_PATH.read_text(encoding="utf-8"), encoding="utf-8")
@@ -1150,7 +1150,7 @@ def test_contract_loads_from_a_simulated_non_worktrees_layout(tmp_path: Path) ->
     assert ".worktrees" not in str(fake_repo_root)
 
     resolved_root = fake_test_file.parent.parent.parent.parent.parent
-    resolved_contract_path = resolved_root / "kitty-specs" / "cli-upgrade-nag-lazy-project-migrations-01KQ6YDN" / "contracts" / "compat-planner.json"
+    resolved_contract_path = resolved_root / "src" / "specify_cli" / "compat" / "compat-planner.json"
     assert resolved_root == fake_repo_root
     assert resolved_contract_path == fake_contract_path
 

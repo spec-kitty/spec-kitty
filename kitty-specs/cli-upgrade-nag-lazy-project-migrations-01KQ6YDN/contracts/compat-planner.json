@@ -15,15 +15,14 @@
     "install_method",
     "upgrade_hint",
     "pending_migrations",
-    "refusal_code",
     "rendered_human"
   ],
   "additionalProperties": false,
   "properties": {
     "schema_version": {
       "type": "integer",
-      "const": 2,
-      "description": "JSON contract schema version. Bumped on backward-incompatible change. 2 since #8143: the upgrade-floor refusal decision, case and project state, and the required refusal_code."
+      "const": 1,
+      "description": "JSON contract schema version. Bumped on backward-incompatible change."
     },
     "case": {
       "type": "string",
@@ -34,8 +33,7 @@
         "project_too_new_for_cli",
         "project_not_initialized",
         "project_metadata_corrupt",
-        "install_method_unknown",
-        "project_below_upgrade_floor"
+        "install_method_unknown"
       ],
       "description": "Stable FR-023 case token. See data-model.md §1.9."
     },
@@ -47,16 +45,15 @@
         "BLOCK_PROJECT_MIGRATION",
         "BLOCK_CLI_UPGRADE",
         "BLOCK_PROJECT_CORRUPT",
-        "BLOCK_INCOMPATIBLE_FLAGS",
-        "BLOCK_UPGRADE_FLOOR"
+        "BLOCK_INCOMPATIBLE_FLAGS"
       ],
-      "description": "Planner decision. BLOCK_UPGRADE_FLOOR: the project is below the upgrade floor (or records no version and no ledger evidence of it), so `spec-kitty upgrade` refuses it; refusal_code names the refusal."
+      "description": "Planner decision."
     },
     "exit_code": {
       "type": "integer",
       "minimum": 0,
       "maximum": 255,
-      "description": "Exit code of the command this payload describes: for an invoked unsafe command, its exit code; for `upgrade --json` and `upgrade --dry-run --json`, the exit code the real `spec-kitty upgrade` run uses (1 for BLOCK_UPGRADE_FLOOR). The process exit code of `--dry-run --json` is 0 regardless of this field, except for BLOCK_CLI_UPGRADE (5): read a refusal from decision, refusal_code and this field."
+      "description": "Exit code the CLI will use for the invoked unsafe command. Always 0 for --dry-run regardless of payload."
     },
     "cli": {
       "type": "object",
@@ -103,10 +100,9 @@
             "stale",
             "compatible",
             "too_new",
-            "corrupt",
-            "below_floor"
+            "corrupt"
           ],
-          "description": "ProjectState. See data-model.md §1.4. below_floor: the recorded version is below the upgrade floor, or no version is recorded and the migration ledger does not show the floor (#8143)."
+          "description": "ProjectState. See data-model.md §1.4."
         },
         "project_root": {
           "type": ["string", "null"],
@@ -208,11 +204,6 @@
         }
       }
     },
-    "refusal_code": {
-      "type": ["string", "null"],
-      "pattern": "^[A-Z][A-Z0-9_]{0,63}$",
-      "description": "Stable machine code of the refusal behind a BLOCK decision when one exists (UPGRADE_FLOOR_REFUSED for BLOCK_UPGRADE_FLOOR); null otherwise. rendered_human starts with the same code."
-    },
     "rendered_human": {
       "type": "string",
       "maxLength": 1024,
@@ -221,7 +212,7 @@
   },
   "examples": [
     {
-      "schema_version": 2,
+      "schema_version": 1,
       "case": "none",
       "decision": "ALLOW",
       "exit_code": 0,
@@ -248,11 +239,10 @@
         "note": null
       },
       "pending_migrations": [],
-      "refusal_code": null,
       "rendered_human": ""
     },
     {
-      "schema_version": 2,
+      "schema_version": 1,
       "case": "cli_update_available",
       "decision": "ALLOW_WITH_NAG",
       "exit_code": 0,
@@ -279,11 +269,10 @@
         "note": null
       },
       "pending_migrations": [],
-      "refusal_code": null,
       "rendered_human": "Spec Kitty 2.0.14 is available; you have 2.0.11.\nUpgrade with: pipx upgrade spec-kitty-cli"
     },
     {
-      "schema_version": 2,
+      "schema_version": 1,
       "case": "project_migration_needed",
       "decision": "BLOCK_PROJECT_MIGRATION",
       "exit_code": 4,
@@ -320,11 +309,10 @@
           ]
         }
       ],
-      "refusal_code": null,
       "rendered_human": "This project needs Spec Kitty project migrations before this command can run.\nRun: spec-kitty upgrade\nPreview first: spec-kitty upgrade --dry-run"
     },
     {
-      "schema_version": 2,
+      "schema_version": 1,
       "case": "project_too_new_for_cli",
       "decision": "BLOCK_CLI_UPGRADE",
       "exit_code": 5,
@@ -351,39 +339,7 @@
         "note": null
       },
       "pending_migrations": [],
-      "refusal_code": null,
       "rendered_human": "This project uses Spec Kitty project schema 7, but this CLI supports up to schema 6.\nUpgrade the CLI: pipx upgrade spec-kitty-cli"
-    },
-    {
-      "schema_version": 2,
-      "case": "project_below_upgrade_floor",
-      "decision": "BLOCK_UPGRADE_FLOOR",
-      "exit_code": 1,
-      "cli": {
-        "installed_version": "4.0.0",
-        "latest_version": "4.0.0",
-        "latest_source": "pypi",
-        "is_outdated": false,
-        "fetched_at": "2026-12-12T12:00:00Z"
-      },
-      "project": {
-        "state": "below_floor",
-        "project_root": "/home/me/work/oldproj",
-        "schema_version": 3,
-        "min_supported": 3,
-        "max_supported": 3,
-        "metadata_error": null
-      },
-      "safety": "unsafe",
-      "install_method": "pipx",
-      "upgrade_hint": {
-        "install_method": "pipx",
-        "command": "pipx upgrade spec-kitty-cli",
-        "note": null
-      },
-      "pending_migrations": [],
-      "refusal_code": "UPGRADE_FLOOR_REFUSED",
-      "rendered_human": "UPGRADE_FLOOR_REFUSED: this project was last upgraded by spec-kitty 3.2.6, older than 3.2.7, the oldest version this release upgrades from. Upgrade through 3.2.7 first. See docs/migrations/upgrade-floor.md."
     }
   ]
 }
