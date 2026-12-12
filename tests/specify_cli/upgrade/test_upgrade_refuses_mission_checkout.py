@@ -439,3 +439,35 @@ def test_committed_migration_backups_warn_even_when_the_gitignore_line_is_presen
 
     assert result.exit_code == 0, result.output
     assert "git rm -r --cached -- .kittify/.migration-backup" in " ".join(result.output.split()), result.output
+
+
+@pytest.mark.parametrize(
+    ("damage", "says"),
+    [
+        ("corrupt", "meta.json of Mission"),
+        ("missing", "no meta.json"),
+    ],
+)
+def test_a_mission_branch_whose_meta_json_cannot_be_read_is_refused_fail_closed(project: Path, damage: str, says: str) -> None:
+    """With no readable ``meta.json`` the Mission's topology and review state are unknown: refuse, naming which it is."""
+    root = project
+    slug, _branch = _create_mission(root)
+    meta_path = root / "kitty-specs" / slug / "meta.json"
+    if damage == "corrupt":
+        meta_path.write_text("{ this is not json", encoding="utf-8")
+    else:
+        meta_path.unlink()
+    _git(root, "add", "-A")
+    _git(root, "commit", "-q", "-m", f"mission scaffold with {damage} meta.json")
+    before = _snapshot(root)
+
+    result = _upgrade(root)
+
+    output = " ".join(result.output.split())
+    assert result.exit_code == 1, result.output
+    assert "UPGRADE_ON_MISSION_BRANCH" in output
+    assert says in output
+    assert "git switch main" in output
+    if damage == "corrupt":
+        assert "unreadable" in output
+    assert _snapshot(root) == before, "a refused upgrade writes and commits nothing"
