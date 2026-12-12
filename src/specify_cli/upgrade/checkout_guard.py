@@ -103,7 +103,9 @@ def _owning_mission(project: Path, branch: str) -> tuple[Path, dict[str, Any]] |
         resolved = resolve_mission(parsed.mid8_token or parsed.slug, project, discover_root_less=False)
     except (AmbiguousHandleError, MissionNotFoundError):
         return None
-    mission_dir = project / "kitty-specs" / resolved.mission_slug
+    mission_dir = Path(resolved.feature_dir).resolve()
+    if not mission_dir.is_relative_to(project):
+        return None  # the Mission's files live in another checkout; this one cannot read its review state
     try:
         meta = load_meta(mission_dir, on_malformed="none")
     except OSError:
