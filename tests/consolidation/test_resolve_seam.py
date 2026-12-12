@@ -223,8 +223,9 @@ def test_cleanup_workspaces_dedups_keys(tmp_path: Path) -> None:
     cleaned: list[str] = []
     st = _state(slug="m", mid="01ULID")
 
-    def _record(k: str, _r: Path) -> None:
+    def _record(k: str, _r: Path) -> tuple[str, ...]:
         cleaned.append(k)
+        return ()
 
     with (
         patch.object(resolve, "_merge_state_key_candidates", return_value=["01ULID", "m"]),

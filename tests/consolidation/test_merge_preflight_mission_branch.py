@@ -418,7 +418,7 @@ class TestMergeDryRunMissingBranch:
         monkeypatch.setattr(merge_mod, "get_main_repo_root", lambda repo_root: repo_root)
         # WP04/WP10 (#2057): --abort cleans workspaces via the resolve seam's
         # _cleanup_merge_workspaces_for_state -> cleanup_merge_workspace binding.
-        monkeypatch.setattr("specify_cli.consolidation.resolve.cleanup_merge_workspace", Mock())
+        monkeypatch.setattr("specify_cli.consolidation.resolve.cleanup_merge_workspace", Mock(return_value=()))
         monkeypatch.setattr(merge_mod, "abort_git_merge", lambda _repo_root: False)
 
         merge_mod.run_consolidate(
