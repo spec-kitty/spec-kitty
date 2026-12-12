@@ -309,7 +309,6 @@ FANOUT_ALLOWLIST: dict[str, dict[str, str]] = {
         "core_misc": _INCIDENTAL_DOSSIER,
         "execution_context": _INCIDENTAL_DOSSIER,
         "next": _INCIDENTAL_DOSSIER,
-        "upgrade": _INCIDENTAL_DOSSIER,
     },
     "mission_pack_content": {
         "core_misc": _INCIDENTAL_TEMPLATES,
