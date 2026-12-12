@@ -175,11 +175,15 @@ def _validate_json_contract(payload: dict[str, Any]) -> None:
 
 
 def _make_compatible_project(tmp_path: Path, schema_version: int = 3) -> Path:
-    """Create a minimal Spec Kitty project with the given schema version."""
+    """Create a minimal Spec Kitty project with the given schema version.
+
+    It records 3.2.7, the upgrade floor: an unversioned project with no migration
+    ledger is refused before the plan is built.
+    """
     kittify = tmp_path / ".kittify"
     kittify.mkdir(parents=True, exist_ok=True)
     (kittify / "metadata.yaml").write_text(
-        f"spec_kitty:\n  schema_version: {schema_version}\n",
+        f"spec_kitty:\n  version: 3.2.7\n  schema_version: {schema_version}\n",
         encoding="utf-8",
     )
     return tmp_path
@@ -1204,7 +1208,7 @@ def test_no_op_upgrade_stamps_last_upgraded_at_as_aware_utc(tmp_path: Path) -> N
     kittify = tmp_path / ".kittify"
     kittify.mkdir(parents=True, exist_ok=True)
     (kittify / "metadata.yaml").write_text(
-        "spec_kitty:\n  schema_version: 3\n  version: 0.1.0\n  initialized_at: '2020-01-01T00:00:00+00:00'\n",
+        "spec_kitty:\n  schema_version: 3\n  version: 3.2.7\n  initialized_at: '2020-01-01T00:00:00+00:00'\n",
         encoding="utf-8",
     )
 
