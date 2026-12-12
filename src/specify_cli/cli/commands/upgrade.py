@@ -2957,6 +2957,13 @@ def _legacy_target_refusal(payload: dict[str, object], reason: str, semantic_cod
     A refusal by the upgrade floor (``UPGRADE_FLOOR_REFUSED``) is carried in structured
     fields a machine consumer can branch on (#8143): its own decision and case, the
     ``below_floor`` project state, the ``refusal_code`` and the real run's exit code.
+
+    The preview follows the real run's order. The real ``upgrade`` refuses a project
+    too new for this CLI first (exit 5), then a project below the floor (exit 1),
+    before it looks at the project's schema state. So the floor refusal overrides
+    ``BLOCK_PROJECT_MIGRATION`` and ``BLOCK_PROJECT_CORRUPT`` (keeping the project's
+    ``metadata_error``) and yields only to ``BLOCK_CLI_UPGRADE``. Any other target
+    refusal yields to all three planner blocks.
     """
     from specify_cli.compat.planner import Decision, Fr023Case, ProjectState, exit_code_for
     from specify_cli.upgrade.runner import UPGRADE_FLOOR_REFUSED
@@ -2964,7 +2971,9 @@ def _legacy_target_refusal(payload: dict[str, object], reason: str, semantic_cod
     floor_refusal = reason.startswith(UPGRADE_FLOOR_REFUSED)
     if floor_refusal:
         payload["refusal_code"] = UPGRADE_FLOOR_REFUSED
-    stronger = {"BLOCK_PROJECT_CORRUPT", "BLOCK_CLI_UPGRADE", "BLOCK_PROJECT_MIGRATION"}
+        stronger = {str(Decision.BLOCK_CLI_UPGRADE)}
+    else:
+        stronger = {"BLOCK_PROJECT_CORRUPT", "BLOCK_CLI_UPGRADE", "BLOCK_PROJECT_MIGRATION"}
     if payload["decision"] in stronger:
         payload["rendered_human"] = str(payload["rendered_human"])[:512] + "\n" + reason[:511]
         return semantic_code
@@ -2978,6 +2987,8 @@ def _legacy_target_refusal(payload: dict[str, object], reason: str, semantic_cod
             case=str(Fr023Case.PROJECT_BELOW_UPGRADE_FLOOR),
             exit_code=exit_code,
             project=project,
+            # The real run applies nothing, whatever the planner listed (#8143).
+            pending_migrations=[],
             rendered_human=reason[:1024],
         )
         return exit_code

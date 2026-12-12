@@ -71,8 +71,11 @@ MESSAGES: dict[Fr023Case, str] = {
     Fr023Case.PROJECT_NOT_INITIALIZED: "This directory is not a Spec Kitty project. Run: spec-kitty init",
     Fr023Case.PROJECT_METADATA_CORRUPT: ("This project's .kittify/metadata.yaml is unreadable: {metadata_error}.\nRun: spec-kitty doctor"),
     Fr023Case.INSTALL_METHOD_UNKNOWN: ("Spec Kitty {latest} is available; you have {installed}.\n{hint_command_or_note}"),
-    # Set by ``upgrade`` from the floor refusal, whose own text (the route through the floor) is rendered (#8143).
-    Fr023Case.PROJECT_BELOW_UPGRADE_FLOOR: "",
+    # ``upgrade`` renders the floor refusal's own text (the route through the floor) for this
+    # case (#8143); this line stands in only if the case is ever rendered from the catalog.
+    Fr023Case.PROJECT_BELOW_UPGRADE_FLOOR: (
+        "This project is older than the oldest version this CLI upgrades from; spec-kitty upgrade refuses it.\nSee docs/migrations/upgrade-floor.md"
+    ),
 }
 
 

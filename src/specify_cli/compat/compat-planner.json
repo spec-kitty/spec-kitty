@@ -50,13 +50,13 @@
         "BLOCK_INCOMPATIBLE_FLAGS",
         "BLOCK_UPGRADE_FLOOR"
       ],
-      "description": "Planner decision. BLOCK_UPGRADE_FLOOR: the project is below the upgrade floor (or records no version and no ledger evidence of it), so `spec-kitty upgrade` refuses it; refusal_code names the refusal."
+      "description": "Planner decision. BLOCK_UPGRADE_FLOOR: the project is below the upgrade floor (or records no version and no ledger evidence of it), so `spec-kitty upgrade` refuses it; refusal_code names the refusal. It takes precedence over BLOCK_PROJECT_MIGRATION and BLOCK_PROJECT_CORRUPT, as the real run refuses a below-floor project before it reads the schema state; only BLOCK_CLI_UPGRADE precedes it."
     },
     "exit_code": {
       "type": "integer",
       "minimum": 0,
       "maximum": 255,
-      "description": "Exit code of the command this payload describes: for an invoked unsafe command, its exit code; for `upgrade --json` and `upgrade --dry-run --json`, the exit code the real `spec-kitty upgrade` run uses (1 for BLOCK_UPGRADE_FLOOR). The process exit code of `--dry-run --json` is 0 regardless of this field, except for BLOCK_CLI_UPGRADE (5): read a refusal from decision, refusal_code and this field."
+      "description": "Exit code of the command this payload describes: for an invoked unsafe command, its exit code; for `upgrade --json` and `upgrade --dry-run --json`, the exit code the real `spec-kitty upgrade` run uses (1 for BLOCK_UPGRADE_FLOOR). The process exit code of `--dry-run --json` is 0 regardless of this field, except for BLOCK_CLI_UPGRADE (5) and for a preview whose supporting-repair assessment could not be completed (1, with this field also 1): read a refusal from decision, refusal_code and this field."
     },
     "cli": {
       "type": "object",

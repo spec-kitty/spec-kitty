@@ -42,16 +42,22 @@ _app.command()(upgrade)
 _runner = CliRunner()
 
 
-def _project(root: Path, *, version: str | None) -> Path:
-    """A minimal project; ``version=None`` writes no ``metadata.yaml`` (version unknown)."""
+#: Sentinel for ``_project(schema=...)``: write no ``schema_version`` line at all.
+_NO_SCHEMA = object()
+
+
+def _project(root: Path, *, version: str | None, schema: object = MAX_SUPPORTED_SCHEMA) -> Path:
+    """A minimal project; ``version=None`` writes no ``metadata.yaml`` (version unknown).
+
+    *schema* is the recorded ``schema_version``: an older one makes the planner see a
+    stale project, ``_NO_SCHEMA`` a legacy one, an out-of-range one a corrupt one.
+    """
     kittify = root / ".kittify"
     kittify.mkdir(parents=True)
     (kittify / "config.yaml").write_text("vcs:\n  type: git\n", encoding="utf-8")
     if version is not None:
-        (kittify / "metadata.yaml").write_text(
-            f'spec_kitty:\n  version: "{version}"\n  schema_version: {MAX_SUPPORTED_SCHEMA}\n',
-            encoding="utf-8",
-        )
+        schema_line = "" if schema is _NO_SCHEMA else f"  schema_version: {schema}\n"
+        (kittify / "metadata.yaml").write_text(f'spec_kitty:\n  version: "{version}"\n{schema_line}', encoding="utf-8")
     subprocess.run(["git", "init", "-q", "-b", "main"], cwd=root, check=True)
     return root
 
@@ -70,9 +76,23 @@ def _preview(project: Path, monkeypatch: pytest.MonkeyPatch) -> tuple[int, dict[
     return code, payload
 
 
-@pytest.mark.parametrize("version", ["3.2.6", None], ids=["below-floor", "version-unknown"])
-def test_a_floor_refusal_preview_reads_as_refused_in_structured_fields(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, version: str | None) -> None:
-    project = _project(tmp_path / "p", version=version)
+#: Below-floor shapes. The real run refuses every one with ``UPGRADE_FLOOR_REFUSED``
+#: (exit 1) before it looks at the schema, so the planner's own schema block (stale,
+#: legacy or corrupt metadata) must not mask the refusal in the preview.
+_BELOW_FLOOR = [
+    pytest.param("3.2.6", MAX_SUPPORTED_SCHEMA, id="below-floor"),
+    pytest.param(None, MAX_SUPPORTED_SCHEMA, id="version-unknown"),
+    pytest.param("2.1.0", 1, id="below-floor-old-schema"),
+    pytest.param("2.1.0", _NO_SCHEMA, id="below-floor-no-schema"),
+    pytest.param("2.1.0", -5, id="below-floor-corrupt-schema"),
+]
+
+
+@pytest.mark.parametrize(("version", "schema"), _BELOW_FLOOR)
+def test_a_floor_refusal_preview_reads_as_refused_in_structured_fields(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, version: str | None, schema: object
+) -> None:
+    project = _project(tmp_path / "p", version=version, schema=schema)
 
     process_exit, payload = _preview(project, monkeypatch)
 
@@ -86,9 +106,13 @@ def test_a_floor_refusal_preview_reads_as_refused_in_structured_fields(tmp_path:
     assert process_exit == 0, "--dry-run --json keeps the preview process-exit convention"
 
 
-def test_the_real_refusal_is_unchanged_and_the_preview_reports_its_exit_code(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    project = _project(tmp_path / "p", version="3.2.6")
-    metadata_before = (project / ".kittify" / "metadata.yaml").read_bytes()
+@pytest.mark.parametrize(("version", "schema"), _BELOW_FLOOR)
+def test_the_real_refusal_is_unchanged_and_the_preview_reports_its_exit_code(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, version: str | None, schema: object
+) -> None:
+    project = _project(tmp_path / "p", version=version, schema=schema)
+    metadata_path = project / ".kittify" / "metadata.yaml"
+    metadata_before = metadata_path.read_bytes() if metadata_path.exists() else None
 
     _, payload = _preview(project, monkeypatch)
     real_exit, real_output = _invoke(project, ["--json", "--no-nag", "--no-worktrees", "--yes"], monkeypatch)
@@ -98,7 +122,7 @@ def test_the_real_refusal_is_unchanged_and_the_preview_reports_its_exit_code(tmp
     assert report["success"] is False
     assert any(error.startswith(UPGRADE_FLOOR_REFUSED) for error in report["errors"])
     assert not report.get("migrations"), "a refused run applies no migration"
-    assert (project / ".kittify" / "metadata.yaml").read_bytes() == metadata_before
+    assert (metadata_path.read_bytes() if metadata_path.exists() else None) == metadata_before
     assert not (project / ".kittify" / "migration-ledger.jsonl").exists()
     assert payload["exit_code"] == real_exit
 
@@ -116,14 +140,19 @@ def _consumer_may_proceed(stdout: str) -> bool:
 
 
 @pytest.mark.parametrize(
-    ("version", "may_proceed"),
-    [("3.2.6", False), (None, False), (UPGRADE_FLOOR_VERSION, True)],
-    ids=["below-floor-refused", "version-unknown-refused", "at-floor-permitted"],
+    ("version", "schema", "may_proceed"),
+    [
+        ("3.2.6", MAX_SUPPORTED_SCHEMA, False),
+        (None, MAX_SUPPORTED_SCHEMA, False),
+        ("2.1.0", 1, False),
+        (UPGRADE_FLOOR_VERSION, MAX_SUPPORTED_SCHEMA, True),
+    ],
+    ids=["below-floor-refused", "version-unknown-refused", "old-schema-below-floor-refused", "at-floor-permitted"],
 )
 def test_an_automated_consumer_reads_the_preview_as_the_real_run_will_act(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, version: str | None, may_proceed: bool
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, version: str | None, schema: object, may_proceed: bool
 ) -> None:
-    project = _project(tmp_path / "p", version=version)
+    project = _project(tmp_path / "p", version=version, schema=schema)
 
     _, stdout = _invoke(project, ["--dry-run", "--json", "--no-nag"], monkeypatch)
 
