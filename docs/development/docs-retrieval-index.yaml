@@ -3609,6 +3609,7 @@ pages:
     - {slug: "ci-calibration-sample-2-5753", text: "CI calibration, sample 2 (#5753)", level: 2}
     - {slug: "ci-recalibration-2026-11-08-7454", text: "CI recalibration 2026-11-08 (#7454)", level: 2}
     - {slug: "note-2026-11-18-weekly-cadence-and-the-in-process-median-7704", text: "Note 2026-11-18 — weekly cadence and the in-process median (#7704)", level: 2}
+    - {slug: "ci-recalibration-2026-12-12-8140", text: "CI recalibration 2026-12-12 (#8140)", level: 2}
   - path: "docs/adr/4.x/2026-10-05-3-org-packs-ship-their-builtin-override-sanction.md"
     title: "ADR: org packs ship their own built-in override sanction"
     divio_type: "none"
@@ -14468,6 +14469,17 @@ pages:
     - {slug: "which-commands-are-gated", text: "Which Commands Are Gated", level: 2}
     - {slug: "a-recorded-decision-outlives-its-binding", text: "A Recorded Decision Outlives Its Binding", level: 2}
     - {slug: "related-documentation", text: "Related Documentation", level: 2}
+  - path: "docs/migrations/upgrade-floor.md"
+    title: "Upgrading a Project Older Than 3.2.7"
+    divio_type: "how-to"
+    abstract: "Spec Kitty upgrades projects from 3.2.7 or later. Upgrade an older project through 3.2.7 first, then to the current release."
+    anchors:
+    - {slug: "what-changed", text: "What changed", level: 2}
+    - {slug: "upgrade-in-two-hops", text: "Upgrade in two hops", level: 2}
+    - {slug: "projects-from-very-old-releases", text: "Projects from very old releases", level: 2}
+    - {slug: "if-the-refusal-names-a-version-you-did-not-expect", text: "If the refusal names a version you did not expect", level: 2}
+    - {slug: "if-the-refusal-says-the-project-records-no-version", text: "If the refusal says the project records no version", level: 2}
+    - {slug: "records-of-removed-migrations", text: "Records of removed migrations", level: 2}
   - path: "docs/migrations/upgrade-to-0-12-0.md"
     title: "Upgrading to Spec Kitty 0.12.0"
     divio_type: "how-to"
