@@ -85,15 +85,48 @@ def test_a_floor_refusal_preview_reads_as_refused_in_structured_fields(tmp_path:
     assert process_exit == 0, "--dry-run --json keeps the preview process-exit convention"
 
 
-def test_the_preview_exit_code_is_the_real_runs(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+def test_the_real_refusal_is_unchanged_and_the_preview_reports_its_exit_code(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     project = _project(tmp_path / "p", version="3.2.6")
+    metadata_before = (project / ".kittify" / "metadata.yaml").read_bytes()
 
     _, payload = _preview(project, monkeypatch)
     real_exit, real_output = _invoke(project, ["--json", "--no-nag", "--no-worktrees", "--yes"], monkeypatch)
 
     assert real_exit == 1
-    assert any(error.startswith(UPGRADE_FLOOR_REFUSED) for error in json.loads(real_output)["errors"])
+    report = json.loads(real_output)
+    assert report["success"] is False
+    assert any(error.startswith(UPGRADE_FLOOR_REFUSED) for error in report["errors"])
+    assert not report.get("migrations"), "a refused run applies no migration"
+    assert (project / ".kittify" / "metadata.yaml").read_bytes() == metadata_before
+    assert not (project / ".kittify" / "migration-ledger.jsonl").exists()
     assert payload["exit_code"] == real_exit
+
+
+def _consumer_may_proceed(stdout: str) -> bool:
+    """What an automated consumer of the contract decides from the preview alone.
+
+    It reads only the structured fields of ``compat-planner.json`` (never
+    ``rendered_human``) and proceeds only on an explicit permit.
+    """
+    payload = json.loads(stdout)
+    if payload["schema_version"] != 2:
+        raise AssertionError(f"consumer written for schema_version 2, got {payload['schema_version']!r}")
+    return payload["decision"] in {"ALLOW", "ALLOW_WITH_NAG"} and payload["refusal_code"] is None and payload["exit_code"] == 0
+
+
+@pytest.mark.parametrize(
+    ("version", "may_proceed"),
+    [("3.2.6", False), (None, False), (UPGRADE_FLOOR_VERSION, True)],
+    ids=["below-floor-refused", "version-unknown-refused", "at-floor-permitted"],
+)
+def test_an_automated_consumer_reads_the_preview_as_the_real_run_will_act(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, version: str | None, may_proceed: bool
+) -> None:
+    project = _project(tmp_path / "p", version=version)
+
+    _, stdout = _invoke(project, ["--dry-run", "--json", "--no-nag"], monkeypatch)
+
+    assert _consumer_may_proceed(stdout) is may_proceed
 
 
 def test_a_project_at_the_floor_carries_no_refusal(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
