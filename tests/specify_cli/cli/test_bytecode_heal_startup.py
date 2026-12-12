@@ -36,8 +36,10 @@ from tests.architectural._lifted_cli_bytecode_heal_startup import (
 pytestmark = [pytest.mark.integration, pytest.mark.non_sandbox, pytest.mark.regression]
 
 # A module only ``auto_discover_migrations`` imports (never pulled in by app
-# assembly), so corrupting its cache isolates the discovery walk itself.
-_DISCOVERY_ONLY_MODULE = "m_0_10_0_python_only"
+# assembly), so corrupting its cache isolates the discovery walk itself. It is
+# above the 3.2.7 upgrade floor: the module this named before was removed with
+# the migrations below it (#8132).
+_DISCOVERY_ONLY_MODULE = "m_4_0_0rc5_decision_index_merge_driver"
 
 
 def _run(copy_src: Path, home: Path, code: str, cwd: Path) -> subprocess.CompletedProcess[str]:
