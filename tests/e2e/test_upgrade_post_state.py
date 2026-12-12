@@ -1,7 +1,7 @@
 """End-to-end regression for FR-002 / #705 schema_version clobber.
 
 This test drives the actual ``spec-kitty`` CLI via subprocess against a fresh
-tmp project that carries pre-3.x metadata (no ``spec_kitty.schema_version``)
+tmp project that carries metadata with no ``spec_kitty.schema_version`` (3.2.7, the upgrade floor)
 and asserts that, after ``spec-kitty upgrade --yes`` reports success:
 
   1. ``.kittify/metadata.yaml`` actually contains ``spec_kitty.schema_version``
@@ -64,7 +64,7 @@ def _make_pre_schema_project(root: Path) -> None:
     # Pre-schema-version metadata: no ``schema_version`` key under spec_kitty.
     legacy_metadata = {
         "spec_kitty": {
-            "version": "0.12.0",
+            "version": "3.2.7",
             "initialized_at": parse_iso("2026-01-01T00:00:00").isoformat(),
             "last_upgraded_at": None,
         },

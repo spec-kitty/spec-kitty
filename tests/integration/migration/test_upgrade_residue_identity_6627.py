@@ -9,7 +9,8 @@ switch to another branch only those leftovers remain: the directory is residue,
 not a Mission (:func:`specify_cli.context.mission_resolver.is_mission_dir`, #5812).
 
 Before the fix the ``2.0.6_consistency_sweep`` and ``3.2.0a4_normalize_mission_lifecycle``
-migrations enumerated every ``kitty-specs/`` directory. They wrote a baseline
+migrations (both since removed below the 3.2.7 upgrade floor) enumerated every
+``kitty-specs/`` directory; the migrations still shipped must not regress it. They wrote a baseline
 ``meta.json`` with a freshly minted ``mission_id`` (a second identity for a real
 Mission's slug) plus a ``status.json`` into the residue directory, and the upgrade
 auto-commit committed both.
@@ -44,6 +45,8 @@ def _build_project(root: Path) -> Path:
     """A committed real Mission plus an untracked ``decisions/`` leftover of another slug."""
     root.mkdir(parents=True)
     (root / ".kittify").mkdir()
+    # A project at the 3.2.7 upgrade floor: an unversioned one is refused before any migration runs.
+    (root / ".kittify" / "metadata.yaml").write_text("spec_kitty:\n  version: 3.2.7\n  initialized_at: '2026-01-01T00:00:00'\n", encoding="utf-8")
     _git(root, "init", "-q", "-b", "main")
     _git(root, "config", "user.email", "test@example.com")
     _git(root, "config", "user.name", "Test")
