@@ -1,7 +1,7 @@
 """Retrospective / learning-capture seam for ``runtime.next.runtime_bridge`` (#2531 WP04).
 
 **Sole home of the self-contained retrospective/learning-capture cluster**:
-``RetrospectiveGateRefused``, ``_BufferingRuntimeEmitter``, ``_rich_hic_prompt``, ``_resolve_mission_id_for_terminus``,
+``RetrospectiveGateRefused``, ``_BufferingRuntimeEmitter``, ``_resolve_mission_id_for_terminus``,
 ``_build_retrospective_facilitator_callback``, ``_resolve_retrospective_policy_for_runtime``,
 ``_retrospective_blocks_completion``, ``_run_retrospective_learning_capture``,
 ``_classify_exc``, ``_remediation_hint``, ``_classify_and_emit_failure`` — moved
@@ -134,24 +134,6 @@ class _BufferingRuntimeEmitter:
             method(payload)
         self._calls.clear()
         self._flushed = True
-
-
-def _rich_hic_prompt() -> tuple[bool, str | None]:
-    """Operator-facing Rich prompt for the HiC retrospective lifecycle.
-
-    Lives in the bridge layer so the ``_internal_runtime/`` package keeps a
-    rich/typer-free import surface (test_internal_runtime_parity).
-    """
-    from rich.prompt import Confirm, Prompt
-
-    run_now: bool = Confirm.ask("Run retrospective now?", default=True)
-    if run_now:
-        return True, None
-
-    skip_reason: str = ""
-    while not skip_reason.strip():
-        skip_reason = Prompt.ask("Skip reason (required, must be non-empty)")
-    return False, skip_reason.strip()
 
 
 def _resolve_mission_id_for_terminus(feature_dir: Path) -> str:
