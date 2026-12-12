@@ -1,8 +1,8 @@
 """Locking + atomicity pins for ``retrospective/events.py`` (WP01 T003).
 
-Family 4 of the writer census: the superseded ``emit_retrospective_event``
-appender ("do not add new callers" -- still present, so still a writer the
-WP03 gate would otherwise have to allowlist). After WP01 the append runs
+Family 4 of the writer census: ``emit_retrospective_event``, a live writer
+(the charter-pack synthesizer records proposal events through it), which the
+WP03 gate would otherwise have to allowlist. After WP01 the append runs
 through the atomic store primitive while the mission status lock keyed on
 ``feature_dir.name`` is held.
 """
@@ -108,4 +108,3 @@ def test_module_has_no_raw_append_open() -> None:
         modes += [kw.value.value for kw in node.keywords if kw.arg == "mode" and isinstance(kw.value, ast.Constant)]
         assert not any("a" in str(mode) for mode in modes), f"raw append open at line {node.lineno}"
     assert "append_raw_rows_atomic" in source
-    assert "do not add new callers" in source
