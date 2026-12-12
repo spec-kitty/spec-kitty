@@ -8,14 +8,11 @@ from pathlib import Path
 
 import pytest
 
-pytestmark = [pytest.mark.fast, pytest.mark.corpus]
+pytestmark = [pytest.mark.fast]
 
 ROOT = Path(__file__).resolve().parents[2]
 ENUM_PATH = ROOT / "src/specify_cli/cli/commands/review/_issue_matrix.py"
-SKILL_PATH = (
-    ROOT
-    / "src/charter/offering/skills/spec-kitty-mission-review/SKILL.md"
-)
+SKILL_PATH = ROOT / "src/charter/offering/skills/spec-kitty-mission-review/SKILL.md"
 ERROR_CODES_PATH = ROOT / "src/specify_cli/cli/commands/review/ERROR_CODES.md"
 
 
