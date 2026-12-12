@@ -304,8 +304,12 @@ public final class ArrangeSteps {
     /** The clone-local git effect the per-clone setup step installs: a ".spec-kitty/" exclude line. */
     private static final String SPEC_KITTY_EXCLUDE = ".spec-kitty/";
 
-    /** A recorded setup step the backfill scenario checks is recognised rather than redone. */
-    private static final String BACKFILL_MARKER_STEP = "0.4.8_gitignore_agents";
+    /**
+     * A recorded setup step the backfill scenario checks is recognised rather than redone: a
+     * tracked-partition step at the upgrade floor (3.2.7), so it is still declared after the
+     * steps below the floor were removed (#8132).
+     */
+    private static final String BACKFILL_MARKER_STEP = "3.2.7_heal_provenance_paths";
 
     private static final Pattern LEDGER_ID = Pattern.compile("\"id\"\\s*:\\s*\"([^\"]+)\"");
 
