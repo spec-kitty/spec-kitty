@@ -50,15 +50,6 @@ exclusion (``deactivated_<plural>``), also under "absent = all"; an org-required
 id is refused with :class:`~charter.activation.activation_engine.RequiredArtifactDeactivationError`
 (a :class:`~charter.activation.activation_engine.DeactivationRefused`), which the
 CLI surfaces.
-
-Cascade parameter (FR-006/007)
---------------------------------
-``activate()`` and ``deactivate()`` accept a ``cascade`` parameter for
-signature stability, but DRG edge traversal is owned by the CLI layer
-(``charter.activation.cascade``). **No warning is emitted** when ``cascade=True`` is
-passed; the parameter is silently accepted and forwarded. FR-007 (cascade
-execute) is a CLI-level concern — ``pack_manager`` does not interpret or act
-on this flag.
 """
 
 from __future__ import annotations
@@ -1117,7 +1108,6 @@ class ActiveCharterManager:
         kind: str,
         artifact_id: str,
         *,
-        cascade: bool = False,  # noqa: ARG002 — kept for caller API stability
         layer_roots: dict[str, Path] | None = None,
         org_root_chain: list[Path] | None = None,
         only: bool = False,
@@ -1155,9 +1145,6 @@ class ActiveCharterManager:
             ``"mission-type"``).
         artifact_id:
             Artifact ID to activate.
-        cascade:
-            Accepted for signature stability; DRG edge traversal is handled by
-            the CLI-level ``charter cascade`` command. No warning is emitted.
         layer_roots:
             Optional org/project doctrine roots, passed as data by CLI callers.
             When omitted, validation remains built-in-only for compatibility.
@@ -1255,7 +1242,6 @@ class ActiveCharterManager:
         kind: str,
         artifact_id: str,
         *,
-        cascade: bool = False,  # noqa: ARG002 — kept for caller API stability
         layer_roots: dict[str, Path] | None = None,
         org_root_chain: list[Path] | None = None,
         record_exclusion: bool = True,
@@ -1287,9 +1273,6 @@ class ActiveCharterManager:
             Charter kind operator token (e.g. ``"directive"``).
         artifact_id:
             Artifact ID to deactivate (a stem or a declared id).
-        cascade:
-            Accepted for signature stability; DRG shared-reference analysis is
-            handled by the CLI-level ``charter cascade`` command. No warning is emitted.
         layer_roots:
             Org/project doctrine roots for the availability check (resolved
             from *ctx* when omitted).

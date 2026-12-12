@@ -197,7 +197,7 @@ def _cascade_child_entry(
     if allow_absent:
         return CascadeEntry(CascadeOutcome.STILL_ACTIVE_UNRESTRICTED, ref)
     try:
-        result = manager.deactivate(ctx_project, ref.kind, ref.id, cascade=False, layer_roots=layer_roots, record_exclusion=False)
+        result = manager.deactivate(ctx_project, ref.kind, ref.id, layer_roots=layer_roots, record_exclusion=False)
     except DeactivationRefused as exc:
         return CascadeEntry(CascadeOutcome.SKIPPED_REQUIRED, ref, packs=tuple(entry.pack for entry in getattr(exc, "requiring", ())))
     except ValueError as exc:
@@ -371,11 +371,11 @@ def _deactivation_refusal(exc: DeactivationRefused) -> CodedRefusal:
 
 
 def _apply_direct_deactivation(
-    manager: ActiveCharterManager, ctx_project: ProjectContext, kind: str, artifact_id: str, *, cascade: bool, layer_roots: dict[str, Path] | None
+    manager: ActiveCharterManager, ctx_project: ProjectContext, kind: str, artifact_id: str, *, layer_roots: dict[str, Path] | None
 ) -> ActivationResult:
     """Deactivate the named artifact (the one direct write)."""
     try:
-        return manager.deactivate(ctx_project, kind, artifact_id, cascade=cascade, layer_roots=layer_roots)
+        return manager.deactivate(ctx_project, kind, artifact_id, layer_roots=layer_roots)
     except DeactivationRefused as exc:
         # FR-007 / US4.1: an org-required id; nothing was written (NFR-001).
         raise _deactivation_refusal(exc) from exc
@@ -405,7 +405,7 @@ def _deactivation_change_report_locked(kind: str, artifact_id: str, repo_root: P
     ctx_project = ProjectContext(repo_root=repo_root)
     layer_roots = resolve_layer_roots(repo_root)
     manager = ActiveCharterManager()
-    result = _apply_direct_deactivation(manager, ctx_project, kind, artifact_id, cascade=scope is not None, layer_roots=layer_roots)
+    result = _apply_direct_deactivation(manager, ctx_project, kind, artifact_id, layer_roots=layer_roots)
 
     # #4115: warn when the artifact just removed is a built-in mission-step
     # default profile (direct-deactivation half; the cascade path warns per

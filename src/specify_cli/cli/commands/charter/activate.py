@@ -1469,7 +1469,6 @@ def _apply_direct_activation(
             ctx_project,
             request.kind,
             request.artifact_id,
-            cascade=scope is not None,
             layer_roots=layer_roots,
             org_root_chain=resolve_pack_chain(repo_root, strict=True),
             only=request.only,
