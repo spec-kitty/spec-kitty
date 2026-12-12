@@ -1,4 +1,4 @@
-"""Scope: adversarial tests for migration robustness — atomic writes, concurrency, permissions.
+"""Scope: adversarial tests for migration robustness — atomic writes, concurrency, retry.
 
 Known coverage gap (#4866 pre-merge squad finding pr-merged-004, recorded not
 fixed -- severity 2, non-blocking): ``TestVenvCorruptionHazardFR003b`` covers
@@ -27,7 +27,6 @@ import subprocess
 import sys
 import time
 import uuid
-from tests._support.eacces import deny_path_method
 from kernel.clock import now_utc
 from pathlib import Path
 from typing import Any
@@ -40,9 +39,6 @@ from tests.architectural._interpreter_shard_roster import INTERPRETER_SHARD_JOB_
 from specify_cli.upgrade.ledger import MigrationLedger
 from specify_cli.upgrade.metadata import ProjectMetadata
 from specify_cli.upgrade.migrations.base import BaseMigration, MigrationResult
-from specify_cli.upgrade.migrations.m_0_12_1_remove_kitty_specs_from_gitignore import (
-    RemoveKittySpecsFromGitignoreMigration,
-)
 from specify_cli.upgrade.migrations import auto_discover_migrations
 from specify_cli.upgrade.registry import MigrationRegistry
 from specify_cli.upgrade.runner import MigrationRunner
@@ -68,7 +64,7 @@ FLAKY_MARKER = ".kittify/.flaky-migration"
 class LockingMigration(BaseMigration):
     migration_id = "0.0.1_locking_migration"
     description = "Test migration that uses a file lock"
-    target_version = "0.0.1"
+    target_version = "4.0.1"
 
     def detect(self, project_path: Path) -> bool:
         return True
@@ -100,7 +96,7 @@ class LockingMigration(BaseMigration):
 class FlakyMigration(BaseMigration):
     migration_id = "0.0.2_flaky_migration"
     description = "Fails once, then succeeds"
-    target_version = "0.0.2"
+    target_version = "4.0.2"
 
     def detect(self, project_path: Path) -> bool:
         return True
@@ -134,7 +130,7 @@ def migration_project(tmp_path: Path) -> Path:
     kittify_dir = project / ".kittify"
     kittify_dir.mkdir(parents=True)
     metadata = ProjectMetadata(
-        version="0.0.0",
+        version="4.0.0",
         initialized_at=now_utc(),
         python_version="3.11",
         platform="test",
@@ -160,7 +156,7 @@ def _run_upgrade_concurrent(
     ready_queue.put("ready")
     go_event.wait()
     runner = MigrationRunner(Path(project_path))
-    result = runner.upgrade("0.0.1", include_worktrees=False, force=True)
+    result = runner.upgrade("4.0.1", include_worktrees=False, force=True)
     result_queue.put((result.success, result.errors, result.migrations_applied, result.warnings))
 
 
@@ -177,7 +173,7 @@ class TestAtomicWrites:
         kittify_dir = tmp_path / ".kittify"
         kittify_dir.mkdir(parents=True)
         metadata = ProjectMetadata(
-            version="0.0.0",
+            version="4.0.0",
             initialized_at=now_utc(),
             python_version="3.11",
             platform="test",
@@ -649,8 +645,8 @@ class TestPartialMigrationRecovery:
         # Assumption check
         assert migration_project.exists()
         # Act
-        first = runner.upgrade("0.0.2", include_worktrees=False, force=True)
-        second = runner.upgrade("0.0.2", include_worktrees=False, force=True)
+        first = runner.upgrade("4.0.2", include_worktrees=False, force=True)
+        second = runner.upgrade("4.0.2", include_worktrees=False, force=True)
         # Assert
         assert not first.success
         assert second.success
@@ -658,26 +654,6 @@ class TestPartialMigrationRecovery:
         # the retry's success is recorded there.
         ledger_records = MigrationLedger(migration_project).read_all()
         assert any(r.id == FlakyMigration.migration_id and r.result == "success" for r in ledger_records)
-
-
-class TestPermissionErrors:
-    pytestmark = [pytest.mark.adversarial, pytest.mark.fast]
-
-    def test_readonly_gitignore_clear_error(self, migration_project: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-        """Read-only .gitignore causes migration to fail with a clear error message."""
-        # Arrange
-        gitignore = migration_project / ".gitignore"
-        gitignore.write_text("kitty-specs\n", encoding="utf-8")
-        # Deny the write at the Path.write_text seam instead of chmod(0o444):
-        # root bypasses file mode bits, so a chmod-based setup gave a different
-        # verdict per uid (#5622).
-        deny_path_method(monkeypatch, "write_text", gitignore)
-        # Act
-        migration = RemoveKittySpecsFromGitignoreMigration()
-        result = migration.apply(migration_project)
-        # Assert
-        assert not result.success
-        assert any("Failed to write .gitignore" in err for err in result.errors)
 
 
 class TestMigrationRegistryCompleteness:

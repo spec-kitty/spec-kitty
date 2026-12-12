@@ -31,7 +31,7 @@ import pytest
 from specify_cli.migration.verdict_provenance_backfill import (
     BACKFILL_ACTOR,
     ProvenanceFinding,
-    backfill_verdict_provenance,
+    _backfill_verdict_provenance,
     discover_wp_ids_with_review_cycles,
     stranded_verdict_findings,
     terminal_review_artifact,
@@ -167,7 +167,7 @@ class TestSC008HermeticPin:
         before = event_sourced_review_result(feature_dir, "WP01")
         assert before.slot_present is False
 
-        outcome = backfill_verdict_provenance(feature_dir)
+        outcome = _backfill_verdict_provenance(feature_dir)
         assert outcome.appended_wp_ids == ("WP01",)
 
         after = event_sourced_review_result(feature_dir, "WP01")
@@ -247,12 +247,12 @@ class TestIdempotentBackfill:
             wp_slug="idempotent",
         )
 
-        first = backfill_verdict_provenance(feature_dir)
+        first = _backfill_verdict_provenance(feature_dir)
         assert first.appended_count == 1
         events_path = feature_dir / "status.events.jsonl"
         first_line_count = len(events_path.read_text(encoding="utf-8").splitlines())
 
-        second = backfill_verdict_provenance(feature_dir)
+        second = _backfill_verdict_provenance(feature_dir)
         assert second.appended_count == 0
         assert second.appended_wp_ids == ()
         second_line_count = len(events_path.read_text(encoding="utf-8").splitlines())
@@ -268,7 +268,7 @@ class TestIdempotentBackfill:
             reviewed_at=APPROVED_AT,
             wp_slug="deterministic",
         )
-        backfill_verdict_provenance(feature_dir)
+        _backfill_verdict_provenance(feature_dir)
         events = read_events(feature_dir)
         assert len(events) == 1
         assert actor_identity_str(events[0].actor) == BACKFILL_ACTOR
@@ -299,7 +299,7 @@ class TestIdempotentBackfill:
         lookup_before = event_sourced_review_result(feature_dir, "WP01")
         assert lookup_before.slot_present is True
 
-        outcome = backfill_verdict_provenance(feature_dir)
+        outcome = _backfill_verdict_provenance(feature_dir)
         assert outcome.appended_wp_ids == ()
         assert len(read_events(feature_dir)) == 1
 
@@ -333,7 +333,7 @@ class TestReducerOrdering:
             reviewed_at=REJECTED_AT,
             wp_slug="rejection-then-approval",
         )
-        backfill_verdict_provenance(feature_dir)
+        _backfill_verdict_provenance(feature_dir)
 
         # Causal rework chain: each hop's from_lane matches the lane the
         # prior event (the backfilled rejection, then this hop) left WP01 in.
@@ -395,7 +395,7 @@ class TestReducerOrdering:
             reviewed_at=REJECTED_AT,
             wp_slug="bare-approval-after-rejection",
         )
-        backfill_verdict_provenance(feature_dir)
+        _backfill_verdict_provenance(feature_dir)
 
         _append_real_event(
             feature_dir,
@@ -422,7 +422,7 @@ class TestReducerOrdering:
             reviewed_at=REJECTED_AT,
             wp_slug="approval-then-rejection",
         )
-        backfill_verdict_provenance(feature_dir)
+        _backfill_verdict_provenance(feature_dir)
 
         _append_real_event(
             feature_dir,
@@ -510,7 +510,7 @@ class TestStrandedVerdictFindings:
         before = stranded_verdict_findings(feature_dir)
         assert before == [ProvenanceFinding(wp_id="WP01", has_md_verdict=True, has_event_slot=False)]
 
-        backfill_verdict_provenance(feature_dir)
+        _backfill_verdict_provenance(feature_dir)
 
         after = stranded_verdict_findings(feature_dir)
         assert after == []
@@ -537,7 +537,7 @@ class TestStrandedVerdictFindings:
             reviewed_at=APPROVED_AT,
             wp_slug="also-migrated",
         )
-        backfill_verdict_provenance(feature_dir)  # migrates both
+        _backfill_verdict_provenance(feature_dir)  # migrates both
 
         _write_review_cycle(
             feature_dir,
@@ -570,7 +570,7 @@ class TestMissionIdPropagation:
             wp_slug="with-mission-id",
         )
 
-        backfill_verdict_provenance(feature_dir)
+        _backfill_verdict_provenance(feature_dir)
         events = read_events(feature_dir)
         assert events[0].mission_id == "01JMISSIONULID0000000000AA"
 
@@ -584,7 +584,7 @@ class TestMissionIdPropagation:
             reviewed_at=APPROVED_AT,
             wp_slug="no-meta",
         )
-        backfill_verdict_provenance(feature_dir)
+        _backfill_verdict_provenance(feature_dir)
         events = read_events(feature_dir)
         assert events[0].mission_id is None
 
@@ -644,14 +644,14 @@ def _perturb_snapshot(feature_dir: Path) -> bytes:
 
 @pytest.mark.regression
 class TestSnapshotRefresh:
-    """Regression guard for #5869: ``backfill_verdict_provenance`` appended to
+    """Regression guard for #5869: ``_backfill_verdict_provenance`` appended to
     the log but left an existing ``status.json`` stale (``SNAPSHOT_DRIFT``)."""
 
     def test_existing_snapshot_equals_fresh_materialization_after_append(self, tmp_path: Path) -> None:
         feature_dir = make_stranded_mission_with_snapshot(tmp_path)
         stale = (feature_dir / "status.json").read_text(encoding="utf-8")
 
-        outcome = backfill_verdict_provenance(feature_dir)
+        outcome = _backfill_verdict_provenance(feature_dir)
 
         assert outcome.appended_wp_ids == ("WP01",)
         persisted = (feature_dir / "status.json").read_text(encoding="utf-8")
@@ -664,7 +664,7 @@ class TestSnapshotRefresh:
         feature_dir = make_stranded_mission_with_snapshot(tmp_path, snapshot=False)
         assert not (feature_dir / "status.json").exists()
 
-        outcome = backfill_verdict_provenance(feature_dir)
+        outcome = _backfill_verdict_provenance(feature_dir)
 
         assert outcome.appended_wp_ids == ("WP01",)
         assert not (feature_dir / "status.json").exists()
@@ -673,10 +673,10 @@ class TestSnapshotRefresh:
 
     def test_converged_rerun_leaves_perturbed_snapshot_byte_unchanged(self, tmp_path: Path) -> None:
         feature_dir = make_stranded_mission_with_snapshot(tmp_path)
-        assert backfill_verdict_provenance(feature_dir).appended_count == 1
+        assert _backfill_verdict_provenance(feature_dir).appended_count == 1
         perturbed = _perturb_snapshot(feature_dir)
 
-        second = backfill_verdict_provenance(feature_dir)
+        second = _backfill_verdict_provenance(feature_dir)
 
         assert second.appended_count == 0
         assert second.status_json_refreshed is False
@@ -690,7 +690,7 @@ class TestSnapshotRefresh:
 
         monkeypatch.setattr("specify_cli.migration.snapshot_refresh.materialize", _broken)
 
-        outcome = backfill_verdict_provenance(feature_dir)
+        outcome = _backfill_verdict_provenance(feature_dir)
 
         assert outcome.appended_wp_ids == ("WP01",)
         assert outcome.status_json_refreshed is False
@@ -707,7 +707,7 @@ class TestSnapshotRefresh:
         feature_dir = make_stranded_mission_with_snapshot(tmp_path)
         (feature_dir / "status.json").write_bytes(b"\xff\xfe not utf-8 \x80")
 
-        outcome = backfill_verdict_provenance(feature_dir)
+        outcome = _backfill_verdict_provenance(feature_dir)
 
         assert outcome.appended_wp_ids == ("WP01",)
         assert outcome.status_json_refreshed is False

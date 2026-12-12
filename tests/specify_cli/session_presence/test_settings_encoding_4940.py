@@ -377,68 +377,15 @@ class TestPrepareCommandsApplyPrepared:
         _assert_refusal(excinfo, path)
         assert path.read_bytes() == original
 
-    def test_upgrade_migration_refuses_non_zero_settings_untouched(self, tmp_path: Path) -> None:
-        """spec-kitty upgrade's session-presence migration must not report success.
-
-        Isolated to only ``SessionPresenceClaudeCodeMigration`` (rather than
-        ``auto_discover_migrations()``'s full set): an unrelated earlier
-        migration failing in this minimal fixture project would otherwise
-        break the ``for migration in migrations`` loop before ever reaching
-        this one, and the runner would return a failed ``UpgradeResult``
-        instead of propagating -- a false negative for the assertion this
-        test exists to make (detect() itself must raise).
-        """
-        from kernel.clock import now_utc
-        from specify_cli.upgrade.metadata import ProjectMetadata
-        from specify_cli.upgrade.migrations.m_3_3_0_session_presence_claude_code import (
-            SessionPresenceClaudeCodeMigration,
-        )
-        from specify_cli.upgrade.registry import MigrationRegistry
-        from specify_cli.upgrade.runner import MigrationRunner
-
-        project = tmp_path / "project"
-        kittify_dir = project / ".kittify"
-        kittify_dir.mkdir(parents=True)
-        (kittify_dir / "config.yaml").write_text("agents:\n  available:\n    - claude\n", encoding="utf-8")
-        metadata = ProjectMetadata(
-            version="0.0.0",
-            initialized_at=now_utc(),
-            python_version="3.11",
-            platform="test",
-            platform_version="test",
-        )
-        metadata.save(kittify_dir)
-        _write_orientation_marker(project)
-        path = _write_settings_bytes(project, _cp1252_bytes(_fixture_settings_dict()))
-        original = path.read_bytes()
-
-        original_migrations = dict(MigrationRegistry._migrations)
-        try:
-            MigrationRegistry.clear()
-            MigrationRegistry.register(SessionPresenceClaudeCodeMigration)
-            runner = MigrationRunner(project)
-            with pytest.raises(SettingsNotDecodableError) as excinfo:
-                runner.upgrade("3.2.0rc39", include_worktrees=False, force=True)
-        finally:
-            MigrationRegistry._migrations = original_migrations
-
-        _assert_refusal(excinfo, path)
-        assert path.read_bytes() == original
-
     def test_cli_subprocess_upgrade_refuses_non_zero_settings_untouched(self, tmp_path: Path) -> None:
-        """The real `spec-kitty upgrade` command surface refuses too.
+        """The real `spec-kitty upgrade` command surface refuses a non-UTF-8 settings file.
 
-        The runner-level test above isolates ``SessionPresenceClaudeCodeMigration``
-        to prove ``detect()``/``apply()`` themselves raise; this test instead
-        goes through the actual CLI process (``python -m specify_cli upgrade``,
-        the same entrypoint `spec-kitty` installs), which is where the root
-        error-presentation hook lives (``CliRunner`` bypasses it -- see the
-        module docstring pattern used by the sync-hooks subprocess test above).
-        A project one migration below its target, with a cp1252
-        ``.claude/settings.json``, must make
-        `spec-kitty upgrade --project --yes --target 3.2.0rc39 --no-worktrees`
-        exit 1, print the path and remedy, leave the file byte-identical, and
-        never record `3_3_0_session_presence_claude_code` as applied.
+        Goes through the actual CLI process (``python -m specify_cli upgrade``, the
+        same entrypoint `spec-kitty` installs), which is where the root
+        error-presentation hook lives (``CliRunner`` bypasses it). A project at the
+        upgrade floor with a cp1252 ``.claude/settings.json`` must make
+        `spec-kitty upgrade --project --yes --no-worktrees` exit 1, print the path
+        and remedy, and leave the file byte-identical.
         """
         project = tmp_path / "project"
         kittify_dir = project / ".kittify"
@@ -449,7 +396,7 @@ class TestPrepareCommandsApplyPrepared:
         from specify_cli.upgrade.metadata import ProjectMetadata
 
         ProjectMetadata(
-            version="3.2.0rc38",
+            version="3.2.7",
             initialized_at=now_utc(),
             python_version="3.11",
             platform="test",
@@ -480,8 +427,6 @@ class TestPrepareCommandsApplyPrepared:
                 "upgrade",
                 "--project",
                 "--yes",
-                "--target",
-                "3.2.0rc39",
                 "--no-worktrees",
             ],
             cwd=project,
@@ -495,7 +440,6 @@ class TestPrepareCommandsApplyPrepared:
         assert result.returncode == 1, output
         assert str(path) in output, output
         assert "re-save it as UTF-8" in output, output
-        assert not any("3_3_0_session_presence_claude_code" in line and "✓" in line for line in output.splitlines()), output
         assert path.read_bytes() == original
 
 

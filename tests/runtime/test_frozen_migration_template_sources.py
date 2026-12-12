@@ -1,18 +1,16 @@
 """Guard the frozen, migration-only template forks under ``specify_cli/missions`` (#5280).
 
 The shipped migrations ``0.12.0_documentation_mission`` and
-``0.9.2_research_mission_templates`` (and ``0.6.7_ensure_missions``, which cannot
-apply today) stay byte-identical (DIRECTIVE_044) and
-locate their sources at ``specify_cli/missions/{documentation,research}``, so
-those ``templates/`` trees are frozen in place (operator ruling 2026-10-22).
-This module pins three things:
+``0.9.2_research_mission_templates`` copied these ``templates/`` trees into
+projects; they were removed with the migrations below the 3.2.7 upgrade floor.
+The trees stay frozen in place (operator ruling 2026-10-22) because the
+corrective migration ``4.0.0rc8_retire_stale_mission_template_forks`` recognises
+their copies by fingerprint. This module pins two things:
 
 1. the frozen tree never changes and nothing new appears under any
    ``specify_cli/missions/*/templates/`` (precedent:
    ``test_template_source_consolidation.test_software_dev_runtime_template_tree_removed``, #1731);
-2. both shipped migrations still find their frozen sources in the REAL package
-   tree (``test_m_0_9_2_research_mission_templates.py`` builds a fake one);
-3. runtime never serves a frozen file, and the corrective migration
+2. runtime never serves a frozen file, and the corrective migration
    ``4.0.0rc8_retire_stale_mission_template_forks`` recognises every frozen
    ``.md`` it may find in a project.
 """
@@ -27,8 +25,6 @@ import specify_cli
 from specify_cli.mission import Mission, get_mission_by_name
 from specify_cli.runtime.home import get_package_asset_root
 from specify_cli.runtime.resolver import resolve_template
-from specify_cli.upgrade.migrations.m_0_9_2_research_mission_templates import ResearchMissionTemplatesMigration
-from specify_cli.upgrade.migrations.m_0_12_0_documentation_mission import InstallDocumentationMission
 from specify_cli.upgrade.migrations.m_4_0_0rc8_retire_stale_mission_template_forks import KNOWN_FORK_SHA256
 from specify_cli.upgrade.migrations.m_4_0_0rc8_retire_stale_mission_template_forks import _fingerprint as fork_fingerprint
 
@@ -82,11 +78,10 @@ def test_frozen_template_sources_are_unchanged_and_nothing_new_appears() -> None
 
     Canonical templates live in ``packs/built-in/missions/<type>/templates/``
     (fetched from spec-kitty-open-packs). Edit them there; the files pinned
-    here exist only so two shipped migrations keep their sources.
+    here are the forks older projects may still carry.
     """
     assert _template_files_under_live_tree() == FROZEN_TEMPLATE_SOURCES, (
-        "#5280: these bytes back shipped migrations 0.9.2/0.12.0 and must not change "
-        "(the migration ledger treats an edited shipped migration as drift); "
+        "#5280: these bytes are the forks the corrective migration recognises and must not change; "
         "edit the template in spec-kitty-open-packs (packs/built-in) instead"
     )
 
@@ -98,29 +93,6 @@ def test_every_frozen_markdown_template_is_a_known_fork_version() -> None:
         key = f"{mission_type}/{name}"
         assert FROZEN_TEMPLATE_SOURCES[rel] in KNOWN_FORK_SHA256[key], key
     assert len(KNOWN_FORK_SHA256) == len(_FROZEN_MD)
-
-
-def test_0_9_2_research_migration_finds_its_frozen_source_in_the_real_package(tmp_path: Path) -> None:
-    migration = ResearchMissionTemplatesMigration()
-
-    source = migration._find_package_research_mission()
-
-    assert source is not None
-    assert source.resolve() == FROZEN_ROOT / "research"
-    assert (source / "templates" / "task-prompt-template.md").is_file()
-    assert migration.can_apply(tmp_path) == (True, "")
-
-
-def test_0_12_0_documentation_migration_finds_its_frozen_source_in_the_real_package(tmp_path: Path) -> None:
-    migration = InstallDocumentationMission()
-
-    source = migration._find_source_mission()
-
-    assert source is not None
-    assert source.resolve() == FROZEN_ROOT / "documentation"
-    copied = {p.relative_to(FROZEN_ROOT).as_posix() for p in (source / "templates").rglob("*") if p.is_file()}
-    assert copied == {rel for rel in FROZEN_TEMPLATE_SOURCES if rel.startswith("documentation/")}
-    assert migration.can_apply(tmp_path) == (True, "")
 
 
 @pytest.mark.parametrize("rel", _FROZEN_MD)

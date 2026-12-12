@@ -318,7 +318,7 @@ class TestUpgradeEntryPoint:
         home = tmp_path / "home"
         _write_home_config(home, _UNRELATED_CONFIG)
         project = tmp_path / "proj"
-        _init_project(project, version="3.2.6")
+        _init_project(project, version="3.2.7")
         args = ["--target", "4.0.0rc1", "--yes", "--no-worktrees", "--json"]
 
         first = _run_upgrade(args, cwd=project)

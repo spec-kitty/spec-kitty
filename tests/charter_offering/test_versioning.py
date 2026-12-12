@@ -23,7 +23,7 @@ from charter.offering.versioning import (
     check_bundle_compatibility,
     get_bundle_schema_version,
     repair_v2_synthesis_manifest_defaults,
-    run_migration,
+    _run_migration,
 )
 
 pytestmark = pytest.mark.fast
@@ -315,13 +315,13 @@ def test_ruamel_yaml_roundtrip_writes_integer(tmp_path: Path) -> None:
 
 
 # ---------------------------------------------------------------------------
-# run_migration — error path
+# _run_migration — error path
 # ---------------------------------------------------------------------------
 
 
 def test_run_migration_raises_key_error_for_unregistered_version(tmp_path: Path) -> None:
     with pytest.raises(KeyError, match="99"):
-        run_migration(99, tmp_path)
+        _run_migration(99, tmp_path)
 
 
 def test_run_migration_v1_returns_migration_result(tmp_path: Path) -> None:
@@ -335,7 +335,7 @@ def test_run_migration_v1_returns_migration_result(tmp_path: Path) -> None:
     (tmp_path / "charter.yaml").write_text(
         "schema_version: '2.0.0'\n", encoding="utf-8"
     )
-    result = run_migration(1, tmp_path)
+    result = _run_migration(1, tmp_path)
     assert isinstance(result, MigrationResult)
     assert result.from_version == 1
     assert result.to_version == 2
@@ -348,7 +348,7 @@ def test_run_migration_v1_backfills_manifest_and_sidecar_fields(tmp_path: Path) 
 
     _write_v1_bundle(tmp_path)
 
-    result = run_migration(1, tmp_path)
+    result = _run_migration(1, tmp_path)
 
     assert result.errors == []
     manifest_path = tmp_path / "synthesis-manifest.yaml"
@@ -378,7 +378,7 @@ def test_run_migration_v1_uses_sentinel_when_sidecar_stat_fails(
 
     monkeypatch.setattr(Path, "stat", _patched_stat)
 
-    result = run_migration(1, tmp_path)
+    result = _run_migration(1, tmp_path)
 
     assert result.errors == []
     sidecar = (tmp_path / "provenance" / "directive-use-prs.yaml").read_text(

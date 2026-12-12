@@ -48,9 +48,9 @@ class _DetectRaisesMigration(BaseMigration):
     part of this fix.
     """
 
-    migration_id = "0.0.1_detect_raises"
+    migration_id = "3.2.8_detect_raises"
     description = "detect() raises GitignorePathError, like a symlinked ignore file"
-    target_version = "0.0.1"
+    target_version = "3.2.8"
 
     def detect(self, project_path: Path) -> bool:  # noqa: ARG002
         raise GitignorePathError("<project>/.gitignore is a symlink; refusing to read through it")
@@ -65,9 +65,9 @@ class _DetectRaisesMigration(BaseMigration):
 class _ApplyRaisesMigration(BaseMigration):
     """Simulates detect() succeeding, then apply() hitting a symlink swapped in."""
 
-    migration_id = "0.0.1_apply_raises"
+    migration_id = "3.2.8_apply_raises"
     description = "apply() raises GitignorePathError after detect() returned True"
-    target_version = "0.0.1"
+    target_version = "3.2.8"
 
     def detect(self, project_path: Path) -> bool:  # noqa: ARG002
         return True
@@ -82,9 +82,9 @@ class _ApplyRaisesMigration(BaseMigration):
 class _AlwaysSucceedsMigration(BaseMigration):
     """A later migration that must not run past an earlier unsafe detect()."""
 
-    migration_id = "0.0.2_always_succeeds"
+    migration_id = "3.2.9_always_succeeds"
     description = "detect() and apply() both succeed"
-    target_version = "0.0.2"
+    target_version = "3.2.9"
 
     def detect(self, project_path: Path) -> bool:  # noqa: ARG002
         return True
@@ -116,7 +116,7 @@ def migration_project(tmp_path: Path) -> Path:
     kittify_dir = project / ".kittify"
     kittify_dir.mkdir(parents=True)
     metadata = ProjectMetadata(
-        version="0.0.0",
+        version="3.2.7",
         initialized_at=now_utc(),
         python_version="3.11",
         platform="test",
@@ -134,21 +134,21 @@ class TestMainProjectMigrationGuard:
         _register(_DetectRaisesMigration)
         runner = MigrationRunner(migration_project)
 
-        result = runner.upgrade("0.0.1", include_worktrees=False, force=True)
+        result = runner.upgrade("3.2.8", include_worktrees=False, force=True)
 
         assert not result.success
-        assert any("0.0.1_detect_raises" in e for e in result.errors)
-        assert "0.0.1_detect_raises" not in result.migrations_skipped
-        assert "0.0.1_detect_raises" not in result.migrations_applied
+        assert any("3.2.8_detect_raises" in e for e in result.errors)
+        assert "3.2.8_detect_raises" not in result.migrations_skipped
+        assert "3.2.8_detect_raises" not in result.migrations_applied
 
     def test_apply_raising_is_a_failure_not_a_crash(self, migration_project: Path, registry_restore: Any) -> None:
         _register(_ApplyRaisesMigration)
         runner = MigrationRunner(migration_project)
 
-        result = runner.upgrade("0.0.1", include_worktrees=False, force=True)
+        result = runner.upgrade("3.2.8", include_worktrees=False, force=True)
 
         assert not result.success
-        assert any("0.0.1_apply_raises" in e for e in result.errors)
+        assert any("3.2.8_apply_raises" in e for e in result.errors)
 
 
 class TestWorktreeMigrationGuard:
@@ -167,14 +167,14 @@ class TestWorktreeMigrationGuard:
         _register(_DetectRaisesMigration)
         runner = MigrationRunner(migration_project)
 
-        result = runner._upgrade_worktrees("0.0.1", [_DetectRaisesMigration()], dry_run=False, worktree_selection=WorktreeSelection.all())
+        result = runner._upgrade_worktrees("3.2.8", [_DetectRaisesMigration()], dry_run=False, worktree_selection=WorktreeSelection.all())
 
-        assert any("0.0.1_detect_raises" in e for e in result["errors"])
+        assert any("3.2.8_detect_raises" in e for e in result["errors"])
         # The ledger is the applied authority post-cutover: the migration is
         # recorded "failed" there, and is NOT settled (never a success record).
         wt_records = MigrationLedger(worktree).read_all()
-        assert not any(r.id == "0.0.1_detect_raises" and r.result == "success" for r in wt_records)
-        record = next(r for r in wt_records if r.id == "0.0.1_detect_raises")
+        assert not any(r.id == "3.2.8_detect_raises" and r.result == "success" for r in wt_records)
+        record = next(r for r in wt_records if r.id == "3.2.8_detect_raises")
         assert record.result == "failed"
 
     def test_worktree_apply_raising_is_recorded_as_error_not_crashed(self, migration_project: Path, registry_restore: Any) -> None:
@@ -182,9 +182,9 @@ class TestWorktreeMigrationGuard:
         _register(_ApplyRaisesMigration)
         runner = MigrationRunner(migration_project)
 
-        result = runner._upgrade_worktrees("0.0.1", [_ApplyRaisesMigration()], dry_run=False, worktree_selection=WorktreeSelection.all())
+        result = runner._upgrade_worktrees("3.2.8", [_ApplyRaisesMigration()], dry_run=False, worktree_selection=WorktreeSelection.all())
 
-        assert any("0.0.1_apply_raises" in e for e in result["errors"])
+        assert any("3.2.8_apply_raises" in e for e in result["errors"])
 
 
 class TestRegistryGetApplicableGuard:
@@ -196,45 +196,48 @@ class TestRegistryGetApplicableGuard:
 
         metadata = ProjectMetadata.load(migration_project / ".kittify")
         assert metadata is not None
-        metadata.version = "0.0.1"
+        metadata.version = "3.2.8"
         metadata.save(migration_project / ".kittify")
 
         runner = MigrationRunner(migration_project)
-        result = runner.upgrade("0.0.2", include_worktrees=False, force=True)
+        result = runner.upgrade("3.2.9", include_worktrees=False, force=True)
 
         assert not result.success
-        assert any("0.0.1_detect_raises" in error for error in result.errors)
-        assert "0.0.1_detect_raises" not in result.migrations_skipped
-        assert "0.0.1_detect_raises" not in result.migrations_applied
-        assert "0.0.2_always_succeeds" not in result.migrations_applied
+        assert any("3.2.8_detect_raises" in error for error in result.errors)
+        assert "3.2.8_detect_raises" not in result.migrations_skipped
+        assert "3.2.8_detect_raises" not in result.migrations_applied
+        assert "3.2.9_always_succeeds" not in result.migrations_applied
 
         reloaded = ProjectMetadata.load(migration_project / ".kittify")
         assert reloaded is not None
-        assert reloaded.version == "0.0.1"
+        assert reloaded.version == "3.2.8"
         # The failed migration is recorded in the ledger (the applied authority).
-        record = next(r for r in MigrationLedger(migration_project).read_all() if r.id == "0.0.1_detect_raises")
+        record = next(r for r in MigrationLedger(migration_project).read_all() if r.id == "3.2.8_detect_raises")
         assert record.result == "failed"
 
 
 class TestRealMigrationEndToEnd:
-    """Exact reproduction of the squad's repro on PR #636: the real
-    ``StateGitignoreMigration`` against a symlinked ``.gitignore``, driven
-    through the same ``MigrationRunner.upgrade()`` entry point
-    ``spec-kitty upgrade`` uses."""
+    """Exact reproduction of the squad's repro on PR #636 with a shipped
+    migration: the real ``TrackCharterPackYamlMigration``, whose ``detect()``
+    lets ``GitignorePathError`` propagate, against a symlinked ``.gitignore``,
+    driven through the same ``MigrationRunner.upgrade()`` entry point
+    ``spec-kitty upgrade`` uses. (The original subject,
+    ``2.0.9_state_gitignore``, was removed below the 3.2.7 upgrade floor.)"""
 
     def test_symlinked_gitignore_does_not_crash_upgrade(self, tmp_path: Path, registry_restore: Any) -> None:
-        from specify_cli.upgrade.migrations.m_2_0_9_state_gitignore import (
-            StateGitignoreMigration,
+        from specify_cli.upgrade.migrations._charter_pack_gitignore import CHARTER_PACK_BLANKET_RULE
+        from specify_cli.upgrade.migrations.m_4_0_0rc7_track_charter_pack_yaml import (
+            TrackCharterPackYamlMigration,
         )
 
-        _register(StateGitignoreMigration)
+        _register(TrackCharterPackYamlMigration)
 
         project = tmp_path / "project"
         project.mkdir()
         kittify_dir = project / ".kittify"
         kittify_dir.mkdir(parents=True)
         metadata = ProjectMetadata(
-            version="2.0.8",
+            version="3.2.7",
             initialized_at=now_utc(),
             python_version="3.11",
             platform="test",
@@ -247,14 +250,10 @@ class TestRealMigrationEndToEnd:
         (project / ".gitignore").symlink_to(outside_target)
 
         runner = MigrationRunner(project)
-        # A multi-version jump past the migration's own target_version --
-        # squad pass 2's exact repro (target == from_v masks the strand on a
-        # same-version re-run per MigrationRegistry.get_applicable; a jump
-        # past it is the common upgrade case).
-        result = runner.upgrade("3.0.0", include_worktrees=False, force=True)
+        result = runner.upgrade("4.0.0rc7", include_worktrees=False, force=True)
 
         assert not result.success
-        assert any("2.0.9_state_gitignore" in e for e in result.errors)
+        assert any("4.0.0rc7_track_charter_pack_yaml" in e for e in result.errors)
         # The guard must not have followed the symlink.
         assert outside_target.read_text() == "do-not-touch\n"
 
@@ -264,17 +263,18 @@ class TestRealMigrationEndToEnd:
         # the project at the target version -- metadata.version stays put so
         # the next `spec-kitty upgrade` re-attempts it once the symlink is
         # gone, instead of it becoming permanently unreachable.
-        assert reloaded.version == "2.0.8"
+        assert reloaded.version == "3.2.7"
 
-        # Replace the symlink with a real file and retry: the migration must
-        # still be selected (never permanently stranded) and now applies.
+        # Replace the symlink with a real file that carries the blanket
+        # charter-pack rule and retry: the migration must still be selected
+        # (never permanently stranded) and now applies.
         (project / ".gitignore").unlink()
-        (project / ".gitignore").write_text("# real file\n")
+        (project / ".gitignore").write_text(f"# real file\n{CHARTER_PACK_BLANKET_RULE}\n")
 
-        result2 = runner.upgrade("3.0.0", include_worktrees=False, force=True)
+        result2 = runner.upgrade("4.0.0rc7", include_worktrees=False, force=True)
 
         assert result2.success
-        assert "2.0.9_state_gitignore" in result2.migrations_applied
+        assert "4.0.0rc7_track_charter_pack_yaml" in result2.migrations_applied
 
 
 _test_app = typer.Typer(add_completion=False)
@@ -323,7 +323,7 @@ class TestCliVerboseDisplayGuard:
             kittify_dir = project / ".kittify"
             kittify_dir.mkdir(parents=True)
             metadata = ProjectMetadata(
-                version="0.0.0",
+                version="3.2.7",
                 initialized_at=now_utc(),
                 python_version="3.11",
                 platform="test",
@@ -335,14 +335,14 @@ class TestCliVerboseDisplayGuard:
             MigrationRunner._stamp_schema_version(kittify_dir, MAX_SUPPORTED_SCHEMA)
 
             result = _run_upgrade(
-                ["--target", "0.0.1", "--verbose", "--dry-run", "--no-worktrees"],
+                ["--target", "3.2.8", "--verbose", "--dry-run", "--no-worktrees"],
                 cwd=project,
             )
 
             # The CLI must not crash (no unhandled traceback) -- it exits
             # cleanly with a failure code, not exit_code 0.
             assert result.exit_code == 1, result.output
-            assert "0.0.1_detect_raises: " in result.output
+            assert "3.2.8_detect_raises: " in result.output
             assert "skipped" in result.output.lower()
             assert "symlink" in result.output.lower()
             assert "cannot safely detect" in result.output.lower()

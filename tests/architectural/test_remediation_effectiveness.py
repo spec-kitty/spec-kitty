@@ -575,6 +575,37 @@ def _assert_remediation_effective(
 # never author a parallel mechanism.
 
 
+def _charter_dir_snapshot(repo_root: Path) -> dict[str, bytes]:
+    charter_dir = repo_root / ".kittify" / "charter"
+    return {str(path.relative_to(charter_dir)): path.read_bytes() for path in sorted(charter_dir.rglob("*")) if path.is_file()}
+
+
+def _assert_remediation_routes_through_upgrade_floor(
+    repo_root: Path,
+    layer: str,
+    command: str,
+    run_cli: Callable[..., subprocess.CompletedProcess[str]],
+) -> None:
+    """The F2 remediation, run against an F2 project, refuses it with the upgrade-floor
+    route and changes nothing.
+
+    ``spec-kitty upgrade --yes`` stays the F2 remediation: the refusal it now gives names
+    the route through 3.2.7, whose upgrade runs the fold that composes ``charter.yaml``
+    from the legacy bundle. Running it here must neither change ``layer``'s state nor
+    touch the legacy bundle the fold still needs.
+    """
+    assert command == "spec-kitty upgrade --yes", f"expected the F2 remediation to stay `spec-kitty upgrade --yes`; got {command!r}"
+    before = _layer_state(repo_root, layer)
+    bundle_before = _charter_dir_snapshot(repo_root)
+    completed = run_cli(repo_root, *shlex.split(command)[1:])
+    output = completed.stdout + completed.stderr
+    assert completed.returncode != 0, f"`{command}` must refuse an F2 project below the upgrade floor; stdout={completed.stdout.strip()!r}"
+    assert "UPGRADE_FLOOR_REFUSED" in output, f"`{command}` must refuse with UPGRADE_FLOOR_REFUSED; output={output.strip()!r}"
+    assert "spec-kitty-cli==3.2.7" in output, f"the refusal must name the release to upgrade through; output={output.strip()!r}"
+    assert _layer_state(repo_root, layer) == before, f"a refused remediation must leave {layer} at {before!r}"
+    assert _charter_dir_snapshot(repo_root) == bundle_before, "a refused remediation must leave the legacy bundle untouched"
+
+
 def _fixture_charter_source_missing(root: Path) -> Path:
     """F2 — drives ``charter_source: missing`` and ``synced_bundle: missing``
     simultaneously: both read the same absent ``charter.yaml``."""
@@ -632,6 +663,12 @@ class _EffectivenessCase:
     layer: str
     lineno: int
     build_fixture: Callable[[Path], Path]
+    #: The F2 remediation (``spec-kitty upgrade --yes``) folds the legacy bundle only
+    #: through ``consolidate_charter_bundle_fold``, removed below the 3.2.7 upgrade floor.
+    #: An F2 project predates that fold, so the command now refuses it and names the
+    #: route through 3.2.7, whose upgrade runs the fold. This gate cannot install 3.2.7,
+    #: so an F2 case proves that route is shown and nothing is touched.
+    via_upgrade_floor: bool = False
 
 
 # The 5-entry table (R-005 census, as amended by WP03). Kept in sync with
@@ -681,9 +718,9 @@ class _EffectivenessCase:
 #: 523 -> 534, 604 -> 618, 610 -> 624, 715 -> 750, 759 -> 810. Re-derived with
 #: `_discover_remediation_emitting_states_full()`, never by hand-counting.
 _CASES: tuple[_EffectivenessCase, ...] = (
-    _EffectivenessCase("charter_source", 528, _fixture_charter_source_missing),
+    _EffectivenessCase("charter_source", 528, _fixture_charter_source_missing, via_upgrade_floor=True),
     _EffectivenessCase("charter_source", 534, _fixture_charter_source_missing_f1),
-    _EffectivenessCase("synced_bundle", 618, _fixture_charter_source_missing),
+    _EffectivenessCase("synced_bundle", 618, _fixture_charter_source_missing, via_upgrade_floor=True),
     _EffectivenessCase("synced_bundle", 624, _fixture_charter_source_missing_f1),
     _EffectivenessCase("synthesized_drg", 750, _fixture_drg_missing),
     _EffectivenessCase("synthesized_drg", 810, _fixture_drg_stale_hash_mismatch),
@@ -726,7 +763,10 @@ def test_remediation_changes_check_state(
     repo_root = tmp_path
     case.build_fixture(repo_root)
     command = _composed_command_for_layer(repo_root, case.layer)
-    _assert_remediation_effective(repo_root, case.layer, command, run_cli)
+    if case.via_upgrade_floor:
+        _assert_remediation_routes_through_upgrade_floor(repo_root, case.layer, command, run_cli)
+    else:
+        _assert_remediation_effective(repo_root, case.layer, command, run_cli)
 
 
 # ---------------------------------------------------------------------------
@@ -874,38 +914,24 @@ def test_assert_remediation_effective_recognizes_a_genuinely_effective_remediati
 
     Added after WP01 review cycle 1, which found C-EFF-6 alone insufficient: a driver that
     fails on *every* remediation — including a correct one — satisfies C-EFF-6 (it can be
-    shown to fail) while being useless as a gate. Worse, it makes WP02 impossible to complete
-    honestly, since WP02 must turn ``test_remediation_changes_check_state`` green by correcting
-    ``computer.py``'s remediation strings only, and WP02's reviewer is instructed to reject any
-    edit to this file.
+    shown to fail) while being useless as a gate.
 
-    This proves the opposite failure mode is absent, without touching ``computer.py`` (WP02's
-    file — editing it here would destroy the red-first evidence the four failing parametrized
-    cases above provide) and without mutating any source file that would need a revert: it
-    invokes ``_assert_remediation_effective`` directly with ``spec-kitty upgrade --yes`` — a
-    command ``computer.py`` does **not** currently emit for this state (it emits
-    ``spec-kitty charter sync``, proven ineffective by the four red cases and the contract's
-    "Known-ineffective remediations" table) — against the F2 fixture. ``spec-kitty upgrade
-    --yes`` reaches ``ConsolidateCharterBundleMigration``, which composes ``charter.yaml`` from
-    the legacy bundle, exactly as review cycle 1's flip test verified by direct migration-object
-    invocation. This only reaches that migration because the F2 fixture now carries
-    :func:`~tests.specify_cli.charter_preflight._fixtures.seed_realistic_agent_scaffolding`
-    (added to ``build_f2_legacy_bundle_no_charter_yaml`` for this exact reason) — without it,
-    the migration runner halts on the unrelated ``0.10.1_populate_slash_commands`` precondition
-    before ever reaching the fix, which is precisely the false negative review cycle 1 flagged.
+    This used ``spec-kitty upgrade --yes`` against the F2 fixture until the migrations below
+    the 3.2.7 upgrade floor were removed: that command now refuses an F2 project (see
+    :func:`_assert_remediation_routes_through_upgrade_floor`). The F1 fixture with ``spec-kitty
+    charter generate --no-from-interview`` is the remaining real, effective pair, so the
+    driver is proven to go green against it.
     """
     repo_root = tmp_path
-    _fixture_charter_source_missing(repo_root)
+    _fixture_charter_source_missing_f1(repo_root)
     before = _layer_state(repo_root, "charter_source")
     assert before == "missing", f"fixture invariant violated: expected charter_source to start 'missing', got {before!r}"
 
-    # Does not raise == the driver detected the state change (green). If this fixture were
-    # still artificially minimal (pre review-cycle-1), this call would raise "did not change",
-    # the same false negative review cycle 1 found.
-    _assert_remediation_effective(repo_root, "charter_source", "spec-kitty upgrade --yes", run_cli)
+    # Does not raise == the driver detected the state change (green).
+    _assert_remediation_effective(repo_root, "charter_source", "spec-kitty charter generate --no-from-interview", run_cli)
 
     after = _layer_state(repo_root, "charter_source")
-    assert after == "fresh", f"expected `spec-kitty upgrade --yes` to fully resolve charter_source to 'fresh' against a realistic F2 fixture; got {after!r}"
+    assert after == "fresh", f"expected the F1 remediation to fully resolve charter_source to 'fresh'; got {after!r}"
 
 
 # ---------------------------------------------------------------------------
@@ -920,29 +946,25 @@ def test_f2_remediation_composes_upgrade_yes_and_preserves_legacy_content(
 ) -> None:
     """H3 acceptance test: the composed remediation the operator is shown
     for an F2 (legacy-bundle) project must be ``spec-kitty upgrade --yes``
-    — never the shared F1 command — AND running it must fold the legacy
-    bundle's actual content into ``charter.yaml``, not overwrite it with a
-    blank default.
+    — never the shared F1 command, which generates a DEFAULT charter and
+    never reads ``governance.yaml``/``directives.yaml``, silently discarding
+    an operator's real governance content.
 
-    Before H3, ``_compute_charter_source``/``_compute_synced_bundle`` named
-    ``spec-kitty charter generate --no-from-interview`` for F2 exactly as
-    for F1. That command generates a DEFAULT charter and never reads
-    ``governance.yaml``/``directives.yaml`` at all — an operator's real
-    governance content (a distinctive, hand-authored directive here) would
-    be silently discarded even though the gate reported success.
-    ``ConsolidateCharterBundleMigration`` (reached via ``spec-kitty upgrade
-    --yes``) is the only remediation that actually reads the legacy bundle
-    (``m_unify_charter_activation_finalize.py::_compose_charter_yaml_document``),
-    so this test seeds a marker no default-generated charter could produce
-    by coincidence and asserts it survives verbatim into the written
-    ``charter.yaml``.
+    The fold that composes ``charter.yaml`` from the legacy bundle
+    (``consolidate_charter_bundle_fold``) was removed with the migrations
+    below the 3.2.7 upgrade floor. Running the remediation now refuses the
+    F2 project with the route through 3.2.7, whose upgrade runs that fold.
+    The content guarantee therefore becomes: the refusal leaves the legacy
+    bundle, including a distinctive hand-authored directive, byte for byte
+    in place for that fold.
     """
     repo_root = tmp_path
     build_f2_legacy_bundle_no_charter_yaml(repo_root)
 
     distinctive_directive_id = "DIRECTIVE_2831_CANARY"
     distinctive_title = "H3 canary: legacy governance content must survive remediation"
-    (repo_root / ".kittify" / "charter" / "directives.yaml").write_text(
+    directives_path = repo_root / ".kittify" / "charter" / "directives.yaml"
+    directives_path.write_text(
         dedent(
             f"""\
             directives:
@@ -960,17 +982,11 @@ def test_f2_remediation_composes_upgrade_yes_and_preserves_legacy_content(
         f"`spec-kitty upgrade --yes`, not the content-discarding F1 command; got {command!r}"
     )
 
-    _assert_remediation_effective(repo_root, "charter_source", command, run_cli)
+    _assert_remediation_routes_through_upgrade_floor(repo_root, "charter_source", command, run_cli)
 
-    charter_yaml_path = repo_root / ".kittify" / "charter" / "charter.yaml"
-    assert charter_yaml_path.exists(), "remediation must have written charter.yaml"
-    written = charter_yaml_path.read_text(encoding="utf-8")
-    assert distinctive_directive_id in written, (
-        "the legacy directive's id must survive the F2 remediation into charter.yaml — "
-        f"a content-discarding remediation would produce a default charter with no such "
-        f"marker. Written charter.yaml:\n{written}"
-    )
-    assert distinctive_title in written, "the legacy directive's title must survive the F2 remediation into charter.yaml"
+    written = directives_path.read_text(encoding="utf-8")
+    assert distinctive_directive_id in written and distinctive_title in written, "the legacy directive must survive the refused remediation"
+    assert not (repo_root / ".kittify" / "charter" / "charter.yaml").exists(), "a refused remediation must not write a default charter.yaml"
 
 
 # ---------------------------------------------------------------------------

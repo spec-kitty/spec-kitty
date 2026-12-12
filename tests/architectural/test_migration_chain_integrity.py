@@ -117,6 +117,15 @@ _KNOWN_LINE_JUMPS: frozenset[tuple[str, str]] = frozenset(
         # the 2.2.0 tranche cut directly to 3.0 as part of the canonical
         # context rewrite.
         ("2.2.0", "3.0.0"),
+        # 0.9.1 -> 0.13.1 -> 3.1.1: the migrations below the 3.2.7 upgrade
+        # floor were removed (a project older than 3.2.7 is refused and
+        # upgrades through 3.2.7 first). The few below-floor modules still
+        # registered are kept for a reason other than an upgrade path:
+        # helpers that kept migrations import, or clone-local effects a fresh
+        # clone of a supported project re-applies. Their gaps are not a
+        # missing upgrade path.
+        ("0.9.1", "0.13.1"),
+        ("0.13.1", "3.1.1"),
     }
 )
 

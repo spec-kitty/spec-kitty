@@ -22,6 +22,7 @@ from typer.testing import CliRunner
 
 from charter.activation.activation_ledger import ActiveCharterConfigError, load_activation_ledger, refuse_unmigrated_deny_write, resolve_ledger_source
 from kernel.activation_ledger_store import ActivationSource, in_legacy_activation_scope
+from kernel.clock import now_utc
 from kernel.content_digest import sha256_digest
 from specify_cli.upgrade import ledger as ledger_module
 from specify_cli.upgrade import registry as registry_module
@@ -29,7 +30,8 @@ from specify_cli.upgrade.migrations import base as base_module
 from specify_cli.upgrade.migrations.base import BaseMigration, MigrationResult, _wraps_project_method, legacy_upgrade_scope
 from specify_cli.upgrade.migrations.m_4_0_0rc6_charter_pack_cutover import CharterPackCutoverMigration
 from specify_cli.upgrade.registry import MigrationRegistry
-from specify_cli.upgrade.runner import MigrationRunner
+from specify_cli.upgrade.metadata import ProjectMetadata
+from specify_cli.upgrade.runner import UPGRADE_FLOOR_VERSION, MigrationRunner
 
 pytestmark = [pytest.mark.unit]
 
@@ -194,6 +196,8 @@ def test_get_applicable_without_a_project_enters_no_scope(monkeypatch: pytest.Mo
 
 def test_the_runner_enters_the_scope(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     (tmp_path / ".kittify").mkdir()
+    # A project at the upgrade floor; an unversioned one is refused before any migration runs.
+    ProjectMetadata(version=UPGRADE_FLOOR_VERSION, initialized_at=now_utc()).save(tmp_path / ".kittify")
     seen: list[bool] = []
 
     def _apply(self: MigrationRunner, migration: BaseMigration, metadata: object, dry_run: bool) -> tuple[MigrationResult, str]:

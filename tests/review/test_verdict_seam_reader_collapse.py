@@ -38,7 +38,7 @@ from specify_cli.cli.commands.agent.tasks_verdict_persistence import (
     resolve_review_verdict_facts,
 )
 from specify_cli.migration.verdict_provenance_backfill import (
-    backfill_verdict_provenance,
+    _backfill_verdict_provenance,
     stranded_verdict_findings,
 )
 from specify_cli.post_merge.review_artifact_consistency import (
@@ -186,12 +186,12 @@ def test_provenance_interlock_clears_after_backfill_and_reader_sees_correct_verd
 
     assert len(stranded_verdict_findings(feature_dir)) == 1
 
-    outcome = backfill_verdict_provenance(feature_dir)
+    outcome = _backfill_verdict_provenance(feature_dir)
     assert outcome.appended_count == 1
     assert stranded_verdict_findings(feature_dir) == []
 
     # Idempotent re-run adds nothing (G1).
-    assert backfill_verdict_provenance(feature_dir).appended_count == 0
+    assert _backfill_verdict_provenance(feature_dir).appended_count == 0
 
     review_verdict, _, _ = resolve_review_verdict_facts(wp_file)
     assert review_verdict == "rejected", (

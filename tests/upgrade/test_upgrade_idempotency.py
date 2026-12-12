@@ -66,7 +66,7 @@ def _seed_full_ledger(root: Path) -> None:
         ledger.append(build_record(migration, "success"))
 
 
-def _init_project(root: Path, *, version: str = "1.0.0a1") -> None:
+def _init_project(root: Path, *, version: str = "4.0.0a1") -> None:
     root.mkdir(parents=True, exist_ok=True)
     kittify = root / ".kittify"
     kittify.mkdir()
@@ -97,7 +97,7 @@ def test_no_migrations_no_op_repeat_is_clean_exit_zero(tmp_path: Path) -> None:
     _init_project(project)
 
     first = _run_upgrade(
-        ["--target", "1.0.0a1", "--yes", "--no-worktrees", "--json"],
+        ["--target", "4.0.0a1", "--yes", "--no-worktrees", "--json"],
         cwd=project,
     )
     assert first.exit_code == 0, first.output
@@ -106,7 +106,7 @@ def test_no_migrations_no_op_repeat_is_clean_exit_zero(tmp_path: Path) -> None:
     assert first_payload["success"] is True
 
     second = _run_upgrade(
-        ["--target", "1.0.0a1", "--yes", "--no-worktrees", "--json"],
+        ["--target", "4.0.0a1", "--yes", "--no-worktrees", "--json"],
         cwd=project,
     )
     assert second.exit_code == 0, second.output
@@ -124,13 +124,13 @@ def test_no_migrations_no_op_repeat_produces_no_further_commit(tmp_path: Path) -
     _init_project(project)
 
     first = _run_upgrade(
-        ["--target", "1.0.0a1", "--yes", "--no-worktrees", "--json"],
+        ["--target", "4.0.0a1", "--yes", "--no-worktrees", "--json"],
         cwd=project,
     )
     assert first.exit_code == 0, first.output
 
     second = _run_upgrade(
-        ["--target", "1.0.0a1", "--yes", "--no-worktrees", "--json"],
+        ["--target", "4.0.0a1", "--yes", "--no-worktrees", "--json"],
         cwd=project,
     )
     assert second.exit_code == 0, second.output

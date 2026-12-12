@@ -27,8 +27,8 @@ from specify_cli.upgrade.worktree_selection import WorktreeSelection
 
 pytestmark = [pytest.mark.integration, pytest.mark.git_repo]
 
-_FROM_VERSION = "3.2.0"
-_TARGET_VERSION = "3.2.1"
+_FROM_VERSION = "3.2.7"
+_TARGET_VERSION = "3.2.8"
 _WT_BRANCH_PREFIX = "wip/"  # a non-integrating worktree: upgrade still writes it (#5457)
 
 _cli_app = typer.Typer(add_completion=False)

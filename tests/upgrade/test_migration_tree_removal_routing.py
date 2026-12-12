@@ -1,4 +1,4 @@
-"""WP07 (#5965 / #5966): tool-owned tree deletions in migrations, runner, init, merge and utils.
+"""WP07 (#5965 / #5966): tool-owned tree deletions in the migration runner, init, merge and utils.
 
 Per site group: the normal path still deletes, and a planted ``.git`` makes
 ``remove_tool_owned_tree`` refuse, so the tree is kept and the refusal is reported.
@@ -15,11 +15,6 @@ from specify_cli.cli.commands.init import _discard_failed_project_scaffold
 from specify_cli.core.utils import safe_remove
 from specify_cli.migration import runner
 from specify_cli.runtime.merge import merge_package_assets
-from specify_cli.upgrade.migrations.m_0_6_5_commands_rename import CommandsRenameMigration
-from specify_cli.upgrade.migrations.m_0_7_2_worktree_commands_dedup import WorktreeCommandsDedupMigration
-from specify_cli.upgrade.migrations.m_0_9_0_frontmatter_only_lanes import FrontmatterOnlyLanesMigration
-from specify_cli.upgrade.migrations.m_0_9_1_complete_lane_migration import CompleteLaneMigration
-from specify_cli.upgrade.migrations.m_2_0_6_consistency_sweep import _cleanup_legacy_worktree_assets
 
 pytestmark = pytest.mark.fast
 
@@ -30,64 +25,6 @@ def _tree(root: Path, plant_git: bool) -> Path:
     if plant_git:
         (root / ".git").mkdir()
     return root
-
-
-@pytest.mark.parametrize("plant_git", [False, True])
-def test_0_7_2_worktree_commands(tmp_path: Path, plant_git: bool) -> None:
-    _tree(tmp_path / ".claude" / "commands", False)
-    wt_commands = _tree(tmp_path / ".worktrees" / "wt" / ".claude" / "commands", plant_git)
-    result = WorktreeCommandsDedupMigration().apply(tmp_path)
-    assert wt_commands.exists() is plant_git
-    assert bool(result.errors) is plant_git
-
-
-@pytest.mark.parametrize("plant_git", [False, True])
-def test_0_6_5_worktree_templates_commands(tmp_path: Path, plant_git: bool) -> None:
-    target = _tree(tmp_path / ".worktrees" / "wt" / ".kittify" / "templates" / "commands", plant_git)
-    result = CommandsRenameMigration().apply(tmp_path)
-    assert target.exists() is plant_git
-    assert any("Could not remove old commands" in w for w in result.warnings) is plant_git
-
-
-@pytest.mark.parametrize("plant_git", [False, True])
-def test_0_9_1_worktree_cleanup(tmp_path: Path, plant_git: bool) -> None:
-    migration = CompleteLaneMigration()
-    agent_dir, subdir = migration.AGENT_DIRS[0]
-    commands = _tree(tmp_path / ".worktrees" / "wt" / agent_dir / subdir, plant_git)
-    scripts = _tree(tmp_path / ".worktrees" / "wt" / ".kittify" / "scripts", plant_git)
-    _changes, errors = migration._cleanup_worktrees(tmp_path, dry_run=False)
-    assert commands.exists() is plant_git
-    assert scripts.exists() is plant_git
-    assert bool(errors) is plant_git
-
-
-@pytest.mark.parametrize("plant_git", [False, True])
-def test_2_0_6_worktree_cleanup(tmp_path: Path, plant_git: bool) -> None:
-    from specify_cli.agent_utils.directories import AGENT_DIRS
-
-    agent_dir, subdir = AGENT_DIRS[0]
-    commands = _tree(tmp_path / ".worktrees" / "wt" / agent_dir / subdir, plant_git)
-    scripts = _tree(tmp_path / ".worktrees" / "wt" / ".kittify" / "scripts", plant_git)
-    _changes, errors = _cleanup_legacy_worktree_assets(tmp_path, dry_run=False)
-    assert commands.exists() is plant_git
-    assert scripts.exists() is plant_git
-    assert bool(errors) is plant_git
-
-
-@pytest.mark.parametrize("plant_git", [False, True])
-def test_lane_dir_cleanup_0_9_0_and_0_9_1(tmp_path: Path, plant_git: bool, monkeypatch: pytest.MonkeyPatch) -> None:
-    for migration, method in (
-        (FrontmatterOnlyLanesMigration(), "_migrate_feature"),
-        (CompleteLaneMigration(), "_migrate_remaining_files"),
-    ):
-        feature = tmp_path / type(migration).__name__ / "kitty-specs" / "feat"
-        lane_dir = _tree(feature / "tasks" / "planned", plant_git)
-        (lane_dir / "a.md").unlink()
-        # A planted ``.git`` counts as real content; pretend only system files remain to reach the removal.
-        monkeypatch.setattr(type(migration), "_get_real_contents", classmethod(lambda cls, d: []))
-        changes, warnings, errors, *_ = getattr(migration, method)(feature, "main", False)
-        assert lane_dir.exists() is plant_git
-        assert any("Could not remove" in w for w in warnings) is plant_git
 
 
 def test_runner_backup_cleanup_and_stale_removal(tmp_path: Path) -> None:

@@ -139,20 +139,6 @@ def _migration(module: str, fn_name: str, *args: Any, **kwargs: Any) -> Callable
     return call
 
 
-def _apply_target_branch_migration(repo: Path, feature_dir: Path) -> object:
-    from specify_cli.upgrade.migrations.m_0_13_8_target_branch import TargetBranchMigration
-
-    return TargetBranchMigration().apply(repo)
-
-
-def _write_feature_meta(repo: Path, feature_dir: Path) -> object:
-    from specify_cli.upgrade.feature_meta import load_feature_meta, write_feature_meta
-
-    loaded = load_feature_meta(feature_dir) or {}
-    write_feature_meta(feature_dir, {**loaded, "baseline_marker": "written"})
-    return None
-
-
 def _restamp_single_branch(repo: Path, feature_dir: Path) -> object:
     from specify_cli.migration.backfill_topology import restamp_single_branch_with_code_lanes
 
@@ -252,8 +238,6 @@ CASES: list[Case] = [
         seed={"topology": "single_branch"},
     ),
     Case(MIGRATION_FAMILY, "flip_phase", _migration("specify_cli.migration.runtime_state_cutover", "_flip_phase"), lambda m: int(str(m.get("status_phase"))) >= 1),
-    Case(MIGRATION_FAMILY, "write_feature_meta", _write_feature_meta, lambda m: m.get("baseline_marker") == "written"),
-    Case(MIGRATION_FAMILY, "target_branch_migration", _apply_target_branch_migration, lambda m: "target_branch" in m, seed={"drop_target_branch": True}),
     Case(MIGRATION_FAMILY, "repair_meta_phase", _repair_meta_phase, lambda m: bool(m.get("mission_id")), seed={"drop_identity": True}),
     Case(
         CONSOLIDATION_FAMILY,
@@ -304,8 +288,6 @@ def _seed_mission(repo: Path, case: Case) -> Path:
         "mission_number": None,
     }
     seed = dict(case.seed)
-    if seed.pop("drop_target_branch", False):
-        meta.pop("target_branch")
     if seed.pop("drop_identity", False):
         meta.pop("mission_id")
         meta.pop("slug")

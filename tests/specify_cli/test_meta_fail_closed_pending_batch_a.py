@@ -15,7 +15,6 @@ WP08 nor WP09 ever claimed, routed by the #3162 pass:
 - ``missions/_read_path_resolver.py`` (``read_primary_meta``) — typed raise.
 - ``missions/_resolve_planning_branch.py`` (``load_mission_target_branch``) —
   typed read failure wrapped into ``PlanningBranchResolutionFailed``.
-- ``upgrade/feature_meta.py`` (``load_feature_meta``) — degrade to ``None``.
 
 The ``pending-batch-a`` sites under ``src/mission_runtime/`` and
 ``src/runtime/next/`` are covered by sibling files named after this one in
@@ -199,17 +198,3 @@ def test_load_mission_target_branch_missing_keeps_not_found_diagnostic(
     mission_dir.mkdir(parents=True)
     with pytest.raises(PlanningBranchResolutionFailed, match="not found"):
         load_mission_target_branch(mission_dir)
-
-
-# ---------------------------------------------------------------------------
-# upgrade/feature_meta.py — degrade site: unreadable meta reads as "needs
-# repair" (None), same as missing.
-# ---------------------------------------------------------------------------
-
-
-@pytest.mark.parametrize("meta_text", _CASES, ids=_CASE_IDS)
-def test_load_feature_meta_degrades_to_none(tmp_path: Path, meta_text: str) -> None:
-    from specify_cli.upgrade.feature_meta import load_feature_meta
-
-    mission_dir = _seed(tmp_path, meta_text)
-    assert load_feature_meta(mission_dir) is None
