@@ -349,10 +349,17 @@ modules:
   # (test_historical_renders.py) ran only in the nightly. This row's cov_targets carry
   # specify_cli.skills; a shipped-skill edit reaches it through the non-src router group
   # skill_sources (gate_selection.ASSET_SURFACE_MODULE_FANOUT).
+  # tests/specify_cli/cli/commands/review promoted from out_of_matrix_test_dirs (nightly-only).
+  # It exercises src/specify_cli/cli/commands/review/**, which this row roots, and had no
+  # in-matrix mirror (zero tests/cli hits by census), so a break there showed only in the
+  # nightly. 13 files, 166 tests; the whole directory ran in 10 s wall on 4 local workers
+  # (8.1 s of tests). Untimed node ids take the module median until the nightly recapture
+  # records them.
   test_dirs:
   - tests/cli
   - tests/init
   - tests/specify_cli/skills
+  - tests/specify_cli/cli/commands/review
 - module: charter
   roots:
   - src/charter/**
@@ -1025,12 +1032,11 @@ out_of_matrix_test_dirs:
     entries). A real EG1 coverage-diff capture over commands/charter was started but
     exceeded a reasonable WP01 analysis budget (aborted after >8min on a 29-test set,
     heavy CliRunner/project-init fixture overhead) -- no fabricated mirror-equivalence
-    verdict is recorded; commands/review has no plausible in-matrix mirror at all (zero
-    tests/cli hits by census). Not in the Phase-S capped promotion set -- promotion
-    warranted; deferred to a follow-up (#4732), never silently absorbed.
+    verdict is recorded. Not in the Phase-S capped promotion set -- promotion
+    warranted; deferred to a follow-up (#4732), never silently absorbed. The sibling
+    commands/review, once listed here, has since been promoted into the cli row.
   dirs:
   - tests/specify_cli/cli/commands/charter
-  - tests/specify_cli/cli/commands/review
 
 - reason: >-
     Deferred-promotion (spec-kitty#4374 disposition ledger, WP01): existing owning row
