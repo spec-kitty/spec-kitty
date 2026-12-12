@@ -269,3 +269,32 @@ Nightly workload medians are now 0.64 to 0.72 s (0.44 to 0.49 s at calibration t
     - dev `--all-extras` env after the move: 0.11-0.16 s.
   - **Guard.** `tests/ci/test_dev_env_skips_rfc3987_syntax.py` walks `uv.lock` so it cannot return through another extra or default group.
 
+
+## CI recalibration 2026-12-12 (#8140)
+
+**Trigger.** The owned-checkout sensitivity control (`test_planted_cpu_work_turns_the_ratio_assertion_red`) went red on three dispatched nightlies whose diffs cannot reach it: "planted work not detected", planted ratios 1.645, 1.765 and 1.728 against the limit 1.78. The cause is a genuine speed-up, not a regression: #8045 stopped every ordinary command from installing agent assets at start-up. The floor (`--version`) never paid that cost, so owned commands lost about 1.1 s while the floor stayed flat, and the clean ratio fell from about 1.39 to about 1.0. The control assumed a lowest clean ratio of 1.21; at about 0.98, a plant of about 0.7 of the floor lands near 1.7, under 1.78. The clean tests had also lost their meaning: at a clean ratio of 1.0, a limit of 1.78 let through a regression of about 0.78 of the floor. The bisect is in the issue.
+
+**CI data (after #8045).** Artifact download is still blocked from the agent environment for two of the three runs; the third run's `ci-nightly-performance-reports` artifact and all three job logs were read.
+
+| Run (branch) | Floor median | Clean ratios (`tasks status` / `setup-plan` / `context resolve`) | Planted test: clean, plant cost fraction, planted |
+|---|---|---|---|
+| 48960577539 (#8136) | 1.607 s | not recorded (passing tests print nothing) | 0.979, 0.666, 1.645 |
+| 48961964207 (#8138) | 2.098 s | 0.9859 / 1.0005 / 0.9861 | 0.988, 0.777, 1.765 |
+| 48961201678 (#8137) | 1.398 s | not recorded | 0.982, 0.746, 1.728 |
+
+**Local data.** Three runs of `tests/performance/test_owned_checkout_perf.py` at `5db8b1c86a`, on a machine shared with other work: clean ratios 0.783, 1.029, 0.981 / 0.899, 0.996, 1.013 / 1.097, 1.054, 0.955, planted-test clean ratios 1.059, 1.095, 0.986, plant cost fractions 0.618, 0.294, 0.648, and a fourth run with the new constants 0.533 (clean 0.839, planted 1.372, red on the band edge). With 22,000,000 iterations and the new constants, one local run passed 4 of 4: clean ratios 0.950 / 1.037 / 0.912, planted test clean 0.992, plant cost 0.694, planted 1.687. The 0.294 reading is one noisy series (it fails the band, as designed) and does not set a constant.
+
+**Decision.** The limit and the band move with the clean ratio, as #8140 requires: enlarging the plant alone would restore the control but leave the clean budget with about 78 percent slack. The plant also grows by 10 percent, from 20,000,000 to 22,000,000 iterations, because a first local run with the new constants measured a plant cost of 0.533, under the new lower edge 0.55: at 22,000,000 the expected cost is about 0.73 to 0.85 on the runner (scaled from 0.666 to 0.777), about 0.59 to 0.71 locally, and about 1.08 on the fastest earlier runner (0.98 at 20,000,000, #5753), under the upper edge 1.25.
+
+| Setting | Was | Now | Derivation |
+|---|---|---|---|
+| `OWNED_CHECKOUT_RATIO_LIMIT` | 1.78 | 1.30 | 18 percent above the largest clean value (1.097, local) and 30 percent above the largest CI value (1.0005); about 31 percent above the median clean ratio (0.99), against 28 percent in the first calibration |
+| `OWNED_LOWEST_CLEAN_RATIO` | 1.21 | 0.78 | lowest clean value seen (0.783, local); CI lowest 0.979 |
+| `OWNED_PLANT_MIN_FRACTION_OF_FLOOR` | 0.62 | 0.55 | detection needs more than 1.30 - 0.78 = 0.52; 0.78 + 0.55 = 1.33 is above 1.30 |
+| `OWNED_PLANT_MAX_FRACTION_OF_FLOOR` | 1.30 | 1.25 | an in-band plant is detected at a limit up to 0.78 + 1.25 = 2.03, under the pinned 1.6 times 1.30 = 2.08; 28 percent above the highest scaled runner fraction (0.98, #5753) |
+
+At the measured CI figures (20,000,000 iterations) the planted ratio was already at least 0.979 + 0.666 = 1.645, 27 percent above 1.30; at the lowest clean ratio and the lowest scaled CI fraction at 22,000,000 it is about 0.78 + 0.73 = 1.51, 16 percent above. The 22,000,000 fractions are scaled, not measured, until the dispatched nightly runs them. A regression the clean tests now let through is at most about 0.3 of the floor, against about 0.4 before #8045.
+
+**Retired.** The FR-007 positive control in `tests/architectural/test_perf_limit_authority.py` fed six pre-#8045 nightly rows (owned medians over a `--help` floor, ratios 1.07 to 1.51) through the ratio assertion and required it green. Those rows measure code that paid the start-up install cost #8045 removed; under the new limit four of them are correctly over budget, so the control no longer states a true fact about the limit and is removed. The ratio method's robustness to runner speed is now shown by the CI table above: floors from 1.40 s to 2.10 s gave clean ratios within 0.979 to 1.0005.
+
+**What remains.** Proof on the runner is the dispatched nightly on this change; the limit is provisional on the clean side, as every earlier calibration was, until weekly runs accumulate. Passing runs still record no ratio in the log (see the #7454 follow-up).

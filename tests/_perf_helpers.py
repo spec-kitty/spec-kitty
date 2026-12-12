@@ -70,7 +70,18 @@ SAMPLE_RUNS = 5
 
 #: Ratio limit for an owned-checkout command median over the start-up floor
 #: median (``agent tasks status``, ``agent mission setup-plan``,
-#: ``agent context resolve``). Chosen from data, not in advance (D5). Of 450
+#: ``agent context resolve``). Chosen from data, not in advance (D5).
+#:
+#: Recalibrated 2026-12-12 (#8140): #8045 stopped ordinary commands installing
+#: agent assets at start-up, so owned commands lost about 1.1 s while the
+#: ``--version`` floor did not, and clean ratios fell from about 1.39 to about 1.0.
+#: Post-#8045 clean ratios: CI 0.979 to 1.0005 (6 values, 3 runner instances),
+#: local 0.783 to 1.097 (12 values, a machine shared with other work). 1.30 is
+#: 18 percent above the largest clean value (1.097) and about 31 percent above the
+#: median (0.99), the headroom the first calibration gave (28 percent). Figures:
+#: decision record, "CI recalibration 2026-12-12 (#8140)".
+#:
+#: First calibration (limit 1.78, superseded): of 450
 #: clean evaluations (idle and CPU-throttled series, plus a 30-run robustness
 #: campaign) the median is 1.39, 360 calibration ratios lay between 1.21 and 1.65,
 #: and one campaign evaluation exceeded the first limit tried, 1.70 (its value was
@@ -83,7 +94,7 @@ SAMPLE_RUNS = 5
 #: and method:
 #: ``docs/adr/4.x/2026-10-05-2-runner-relative-performance-budgets.md``.
 #: Replaces the absolute 2.5 s (#5419).
-OWNED_CHECKOUT_RATIO_LIMIT = 1.78
+OWNED_CHECKOUT_RATIO_LIMIT = 1.30
 
 #: Ratio limit for ``--help`` start-up over the fixed interpreter workload.
 #: Catches the ~1.8 s import-time tax #4409 removed (``--help`` fell from
@@ -134,26 +145,27 @@ CHARTER_WRITE_RATIO_LIMIT = 8.0
 #: Lowest clean ratios seen in any calibration series or CI run. They feed the
 #: detection threshold of each planted-work test: a plant is only detected when
 #: ``clean ratio + cost fraction`` exceeds the limit, so the lower band edge below must
-#: stay above ``limit - lowest clean ratio`` (owned: 0.57; start-up: ``limit / lowest - 1``,
-#: 0.580 at the limit 3.35). Owned: 1.210 (throttled series A, context resolve); CI sample 1 lowest 1.227.
+#: stay above ``limit - lowest clean ratio`` (owned: 0.52; start-up: ``limit / lowest - 1``,
+#: 0.580 at the limit 3.35). Owned: 0.783 (local, ``agent tasks status``, after #8045; CI lowest
+#: 0.979); it was 1.210 before #8045 (#8140).
 #: Start-up: 2.120 (throttled calibration); CI sample 1 clean 2.482.
-OWNED_LOWEST_CLEAN_RATIO = 1.21
+OWNED_LOWEST_CLEAN_RATIO = 0.78
 STARTUP_LOWEST_CLEAN_RATIO = 2.12
 
 #: Band, as fractions of the start-up FLOOR median, for the cost of the owned-checkout
 #: plant (planted command median minus clean command median, both interleaved with
 #: the floor). The lower edge keeps the plant meaningful and must clear the
-#: detection threshold (0.57 at the lowest clean ratio): at 0.62 any in-band plant
-#: is detected, since 1.21 + 0.62 = 1.83 > 1.78. The upper edge keeps an oversized
+#: detection threshold (0.52 at the lowest clean ratio): at 0.55 any in-band plant
+#: is detected, since 0.78 + 0.55 = 1.33 > 1.30. The upper edge keeps an oversized
 #: plant from passing under any limit: an in-band plant is still detected at a limit
-#: up to 1.21 + 1.30 = 2.51. Contains the measured cost fractions with margin at
-#: 20M iterations: CI sample 1 0.82 (0.491 at 12M, scaled), CI sample 2 0.98 (0.5875 at
-#: 12M, scaled; a different runner instance), local 0.87 to 1.00 (0.52 to 0.60 at 12M,
-#: scaled). The upper edge sits 33 percent above the highest scaled runner value
-#: because the fraction varies by 20 percent between runner instances. CI calibration,
-#: samples 1 and 2: decision record.
-OWNED_PLANT_MIN_FRACTION_OF_FLOOR = 0.62
-OWNED_PLANT_MAX_FRACTION_OF_FLOOR = 1.30
+#: up to 0.78 + 1.25 = 2.03, under the pinned 1.6 times the limit (2.08). Contains the
+#: expected cost fractions at 22M iterations with margin: CI after #8045 0.666 to 0.777
+#: at 20M (three runner instances), so about 0.73 to 0.85; local 0.53 to 0.65 at 20M;
+#: the fastest earlier runner about 1.08 (0.98 at 20M, #5753). Recalibrated with the
+#: limit (#8140; it was 0.62 to 1.30).
+#: CI samples: decision record.
+OWNED_PLANT_MIN_FRACTION_OF_FLOOR = 0.55
+OWNED_PLANT_MAX_FRACTION_OF_FLOOR = 1.25
 
 #: Band, as fractions of the CLEAN ``--help`` median (not the workload), for the cost
 #: of the start-up plant. The ratio under test is ``--help`` over the workload, so a
@@ -170,14 +182,17 @@ STARTUP_PLANT_MIN_FRACTION_OF_CLEAN = 0.62
 STARTUP_PLANT_MAX_FRACTION_OF_CLEAN = 1.50
 
 #: Iterations of the planted CPU-bound loop (:func:`write_cpu_plant`) for the
-#: owned-checkout test. About 47 ns per iteration, so about 0.94 s of CPU: 0.82 of
-#: the start-up floor on the CI runner (floor 1.141 s) and about 0.9 to 1.0 locally.
-#: Sized so that the planted ratio clears the limit by about 14 percent at the
-#: lowest clean ratio (1.21 + 0.82 = 2.03 against 1.78); it was 12,000,000, which
-#: cleared it by 1.5 percent on the runner (planted 1.806). The loop is CPU-bound,
-#: so it scales with the runner; the test checks the realised cost against the
-#: band above on every run.
-OWNED_PLANT_ITERATIONS = 20_000_000
+#: owned-checkout test. About 47 ns per iteration on the runner, so about 1.0 s of CPU.
+#: At 20,000,000 the runner measured 0.666 to 0.777 of the floor after #8045 (floors
+#: 1.40 to 2.10 s) and a loaded local machine 0.53 to 0.65, too close to the band's
+#: lower edge (0.55); 22,000,000 scales that to about 0.73 to 0.85 on the runner and
+#: 0.59 to 0.71 locally, and the fastest earlier runner (0.98 at 20M, floor 1.14 s,
+#: #5753) to about 1.08, under the upper edge 1.25 (#8140). At the lowest clean ratio
+#: the planted ratio is then about 0.78 + 0.73 = 1.51, 16 percent above the limit 1.30.
+#: It was 12,000,000 before #5753, then 20,000,000. The loop is CPU-bound, so it
+#: scales with the runner; the test checks the realised cost against the band above on
+#: every run.
+OWNED_PLANT_ITERATIONS = 22_000_000
 
 #: Iterations of the planted loop for the start-up test: about 43 ns per
 #: iteration on the runner, so about 1.1 s. It was 15,000,000 (0.53 of the clean
