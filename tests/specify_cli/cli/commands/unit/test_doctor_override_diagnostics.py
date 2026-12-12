@@ -551,7 +551,7 @@ _MINUTES_URNS = (
     "agent_profile:minutes-mahad",
     "paradigm:extract-then-publish-separation",
 )
-_BUILT_IN_PACK = Path(__file__).resolve().parents[4] / "packs" / "built-in"
+_BUILT_IN_PACK = Path(__file__).resolve().parents[5] / "packs" / "built-in"
 
 
 def _write_minutes_pack(repo_root: Path, *, with_sanction: bool) -> Path:

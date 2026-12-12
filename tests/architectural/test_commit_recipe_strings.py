@@ -54,7 +54,7 @@ closing the command, a capitalised ``Git``, and a quoted ``-C "dir with spaces"`
 This is the scanner half. It lives under ``tests/architectural/`` so that the
 architectural battery, which pull-request CI selects for every change under
 ``src/specify_cli/``, runs it. The renderer unit tests stay in
-``tests/specify_cli/cli/commands/test_commit_recipes.py``.
+``tests/specify_cli/cli/commands/unit/test_commit_recipes.py``.
 """
 
 from __future__ import annotations

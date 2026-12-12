@@ -355,11 +355,18 @@ modules:
   # nightly. 13 files, 166 tests; the whole directory ran in 10 s wall on 4 local workers
   # (8.1 s of tests). Untimed node ids take the module median until the nightly recapture
   # records them.
+  # tests/specify_cli/cli/commands/unit: the unit-tier files that sat directly under
+  # tests/specify_cli/cli/commands, which is nightly-only (out_of_matrix_test_dirs), moved into
+  # this subdirectory so they run on every pull request while the parent's conftests still
+  # apply. They use no subprocess, no git and no integration fixture. Claimed here the way
+  # execution_context claims the sibling commands/agent. Untimed node ids take the module
+  # median until the nightly recapture records them.
   test_dirs:
   - tests/cli
   - tests/init
   - tests/specify_cli/skills
   - tests/specify_cli/cli/commands/review
+  - tests/specify_cli/cli/commands/unit
 - module: charter
   roots:
   - src/charter/**
