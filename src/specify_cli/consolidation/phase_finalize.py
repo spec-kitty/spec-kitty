@@ -94,7 +94,8 @@ def _phase_push_cleanup_commits(run: _MergeRunState, tip_before_cleanup: str) ->
 def _phase_finalize_and_summary(run: _MergeRunState) -> None:
     """Cleanup workspace + clear state, render stale findings."""
     # -- T002: Cleanup workspace (preserves state.json) then clear state --
-    cleanup_merge_workspace(run.canonical_id, run.main_repo)
+    for line in cleanup_merge_workspace(run.canonical_id, run.main_repo):  # #7302 item 2
+        console.print(line, markup=False, soft_wrap=True)
     # terminus-merge-integrity WP06 (FR-012) / #5111: ``clear_state`` drops the
     # state and its post-fix marker together (state first), so a subsequent,
     # unrelated merge for the same mission never mistakes a leftover marker for

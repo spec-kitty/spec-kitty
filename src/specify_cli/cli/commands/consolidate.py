@@ -734,7 +734,7 @@ def _abort_lock_restore_clear(
         git_merge_aborted = _abort_merge_workspace(repo_root, active_state)
         # The merge workspace is spec-kitty-owned scratch (state.json survives its cleanup). Clean it
         # BEFORE the restore so a snapshotted branch checked out mid-merge cannot make the restore refuse.
-        _cleanup_merge_workspaces_for_state(repo_root, mission_slug=resolved, state_entry=state_entry)
+        _print_kept(_cleanup_merge_workspaces_for_state(repo_root, mission_slug=resolved, state_entry=state_entry))
         proceed, report = _abort_restore_or_keep_record(repo_root, active_state)
         if not proceed:
             _abort_exit_keeping_record(repo_root, active_state, report)
@@ -749,6 +749,12 @@ def _abort_lock_restore_clear(
         release_merge_lock_if_owned(_GLOBAL_MERGE_LOCK, repo_root, owner_token=active_state.mission_id)
         raise
     return _AbortResult(git_merge_aborted, cleared, report)
+
+
+def _print_kept(lines: tuple[str, ...]) -> None:
+    """#7302 item 2: one line per commit the merge workspace's own refs held, kept before it went."""
+    for line in lines:
+        console.print(line, markup=False, soft_wrap=True)
 
 
 def _dispatch_abort(repo_root: Path, mission: str | None, release: _ReleaseRequest = _NO_RELEASE) -> None:
@@ -782,7 +788,7 @@ def _dispatch_abort(repo_root: Path, mission: str | None, release: _ReleaseReque
     elif resolved:
         # Runtime scratch without state is orphaned and may be cleaned, but an
         # active mission's coordination topology is not merge-runtime scratch.
-        _cleanup_merge_workspaces_for_state(repo_root, mission_slug=resolved, state_entry=None)
+        _print_kept(_cleanup_merge_workspaces_for_state(repo_root, mission_slug=resolved, state_entry=None))
         console.print(f"[yellow]No active merge state found for {resolved}.[/yellow] Coordination workspace left unchanged.")
     else:
         cleared = clear_state(repo_root)
