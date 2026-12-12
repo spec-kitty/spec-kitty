@@ -19,7 +19,7 @@ pytestmark = [pytest.mark.unit]
 
 runner = CliRunner()
 
-_CLI_BEFORE = Path(__file__).resolve().parents[4] / "tests" / "fixtures" / "charter_pack_cutover" / "cli_before.json"
+_CLI_BEFORE = Path(__file__).resolve().parents[5] / "tests" / "fixtures" / "charter_pack_cutover" / "cli_before.json"
 
 
 def _recorded_keys() -> list[str]:

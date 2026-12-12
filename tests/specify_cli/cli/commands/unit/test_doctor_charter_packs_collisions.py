@@ -150,7 +150,7 @@ def test_collect_layer_collisions_reports_glossary_pack_shadowing(tmp_path: Path
 
 def test_doctor_charter_packs_text_shows_collisions(tmp_path: Path) -> None:
     """When an org pack shadows a shipped directive, `doctor charter-packs` lists it."""
-    real_repo = Path(__file__).resolve().parents[4]
+    real_repo = Path(__file__).resolve().parents[5]
     built_in_id = _resolve_built_in_directive_id(real_repo)
 
     pack_dir = tmp_path / "pack"
@@ -195,7 +195,7 @@ def test_doctor_charter_packs_text_reports_no_collisions_when_pack_disjoint(tmp_
 
 def test_doctor_charter_packs_json_emits_collisions_array(tmp_path: Path) -> None:
     """The --json output includes a `collisions` array describing each shadowed id."""
-    real_repo = Path(__file__).resolve().parents[4]
+    real_repo = Path(__file__).resolve().parents[5]
     built_in_id = _resolve_built_in_directive_id(real_repo)
 
     pack_dir = tmp_path / "pack"

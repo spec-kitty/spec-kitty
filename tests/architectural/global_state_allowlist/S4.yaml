@@ -11,5 +11,5 @@ owns:
   - tests/specify_cli/cli/commands/test_research_read_surface.py
   - tests/specify_cli/cli/commands/test_safe_commit_cli.py
   - tests/specify_cli/cli/commands/test_safe_commit_cmd.py
-  - tests/specify_cli/cli/commands/test_session_start.py
+  - tests/specify_cli/cli/commands/unit/test_session_start.py
 rows: []

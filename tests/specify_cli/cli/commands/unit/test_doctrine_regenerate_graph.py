@@ -35,7 +35,7 @@ runner = CliRunner()
 # The sharded ``*.graph.yaml`` DRG fragments relocated from ``src/doctrine`` to
 # the top-level ``packs/built-in`` pack root (mission relocate-builtin-doctrine-packs);
 # regenerate-graph resolves and rewrites them there.
-DOCTRINE_ROOT = Path(__file__).resolve().parents[4] / "packs" / "built-in"
+DOCTRINE_ROOT = Path(__file__).resolve().parents[5] / "packs" / "built-in"
 
 #: The LIVE, non-frozen current-state record of the shipped-graph orphan residual.
 #:
@@ -48,7 +48,7 @@ DOCTRINE_ROOT = Path(__file__).resolve().parents[4] / "packs" / "built-in"
 #: ``docs/architecture/`` page an operator can actually edit, and the guard below binds
 #: it to the measurement so the two cannot drift silently (#6513).
 LIVE_RESIDUAL_RECORD = (
-    Path(__file__).resolve().parents[4]
+    Path(__file__).resolve().parents[5]
     / "docs"
     / "architecture"
     / "charter-synthesis-drg.md"
