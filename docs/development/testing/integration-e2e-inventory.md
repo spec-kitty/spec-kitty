@@ -208,7 +208,7 @@ A dated snapshot of the 184 test files under `tests/integration` (177) and `test
 | `retrospective/test_silent_auto_run_blocked.py` | keep | - | Gate API with seeded events. |
 | `retrospective/test_silent_skip_blocked.py` | keep | - | Gate API with seeded events. |
 | `retrospective/test_strict_flow_skip.py` | keep | - | `emit_skipped` ordering. |
-| `retrospective/test_strict_flow_skip_empty_reason_rejected.py` | unit | D (done) | One `ValueError` check. |
+| `retrospective/test_strict_flow_skip_empty_reason_rejected.py` | unit | D (done) | One `ValueError` check; since removed as a repeat of `tests/retrospective/test_events.py::test_emit_skipped_empty_reason_raises`. |
 | `retrospective/test_wp04_coverage_branches.py` | unit | D (done) | Private classification helpers. |
 | `review/test_approve_without_force.py` | keep | 2 (decided) | Drives the readiness check and pins the deny-list and lock cleanup directly, for approval and rejection; approving after review without `--force` is exercised through the CLI by every scenario that reaches `approved`. |
 | `review/test_canonical_review_diff_refs.py` | keep | - | Private review context. |
