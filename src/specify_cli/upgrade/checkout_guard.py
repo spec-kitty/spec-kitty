@@ -37,7 +37,7 @@ from specify_cli.core.constants import WORKTREES_DIR
 from specify_cli.core.git_ops import get_current_branch, resolve_primary_branch
 from specify_cli.lanes.branch_naming import parse_mission_slug_from_branch
 from specify_cli.migration.backfill_topology import topology_from_meta
-from specify_cli.mission_metadata import load_meta
+from specify_cli.core.paths import MissionMetaReadError, load_meta_fail_closed
 
 #: The checkout is a worktree under ``.worktrees/``.
 UPGRADE_IN_WORKTREE = "UPGRADE_IN_WORKTREE"
@@ -107,9 +107,9 @@ def _owning_mission(project: Path, branch: str) -> tuple[Path, dict[str, Any]] |
     if not mission_dir.is_relative_to(project):
         return None  # the Mission's files live in another checkout; this one cannot read its review state
     try:
-        meta = load_meta(mission_dir, on_malformed="none")
-    except OSError:
-        return None
+        meta = load_meta_fail_closed(mission_dir)
+    except MissionMetaReadError:
+        return None  # a corrupt meta.json names no branch: the caller refuses
     if meta is None or branch not in (meta.get("mission_branch"), meta.get("coordination_branch")):
         return None
     return mission_dir, meta
