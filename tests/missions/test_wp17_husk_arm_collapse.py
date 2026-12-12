@@ -38,7 +38,6 @@ from specify_cli.missions._read_path_resolver import (
     candidate_feature_dir_for_mission,
     classify_from_meta,
     probe_coord_state,
-    resolve_feature_dir_for_slug,
     resolve_handle_to_read_path,
 )
 
@@ -140,8 +139,8 @@ def test_absent_topology_field_classifies_concrete_never_none(tmp_path: Path) ->
 def test_corrupt_meta_lenient_primitive_degrades_not_raises(tmp_path: Path) -> None:
     """(a) C-004 lenient leg: the never-raise primitive degrades a corrupt meta.
 
-    ``candidate_feature_dir_for_mission`` / ``resolve_feature_dir_for_slug`` keep
-    their historical contract of NEVER raising on a bad ``meta.json`` — a malformed
+    ``candidate_feature_dir_for_mission`` keeps
+    its historical contract of NEVER raising on a bad ``meta.json`` — a malformed
     meta degrades the topology read to the legacy probe (returns the best-known
     primary candidate) rather than the typed raise the guarded seam emits. This pins
     that the two corrupt-meta contracts (raise vs degrade) stay DISTINCT after the
@@ -151,9 +150,8 @@ def test_corrupt_meta_lenient_primitive_degrades_not_raises(tmp_path: Path) -> N
     primary = tmp_path / "kitty-specs" / SLUG_WITH_MID8
     _write_malformed_meta(primary)
 
-    # Neither lenient primitive raises; both return the primary candidate dir.
+    # The lenient primitive does not raise; it returns the primary candidate dir.
     assert candidate_feature_dir_for_mission(tmp_path, SLUG_WITH_MID8).name == SLUG_WITH_MID8
-    assert resolve_feature_dir_for_slug(tmp_path, SLUG_WITH_MID8).name == SLUG_WITH_MID8
 
 
 # --------------------------------------------------------------------------- #

@@ -43,10 +43,6 @@ conceivable read-side bypass "unrepresentable":
 - **Covered**: bare-``Name`` calls, ``Attribute.attr`` calls (``mod.symbol(...)``),
   and **import-aliased** calls (``from ... import X as _alias`` → ``_alias(...)``),
   which ``_import_alias_map`` resolves back to the origin symbol.
-- **Known gap — ``resolve_feature_dir_for_slug``**: a zero-call-site latent
-  sibling in the same module. Not censused (nothing to census); importing it
-  anywhere would silently re-open the gap this gate closes for its siblings.
-  See the ledger's "Known gap" section.
 - **Known gap — wrapper laundering**: ``resolve_subtasks_gate_dir`` wraps a
   censused primitive behind a pinned-kind call; a callee-name census cannot
   see through the wrapper. See the ledger's "Known gap" section.

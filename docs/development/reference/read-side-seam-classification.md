@@ -683,12 +683,9 @@ censused and classified in this revision (§ above).
   callee-name census cannot see through the wrapper to the primitive it
   launders. One wrapper, zero additional censused call sites (it is itself
   one of `resolve_planning_read_dir`'s already-counted historical sites).
-- **Zero-site latent sibling — `resolve_feature_dir_for_slug`**: defined in
-  the same module, deliberately **not exported** in `__all__` and has **zero**
-  cross-module `src/` callers today (confirmed by the live census: it does
-  not appear in any scan above). Importing it anywhere would silently
-  re-open the exact gap this ledger closes for its siblings — it is not
-  censused because there is nothing to census yet, not because it is safe.
+- **Former latent sibling — `resolve_feature_dir_for_slug`**: removed. It had no
+  `src/` caller and was kept only for tests that called it directly; with the
+  function gone there is nothing left to import by mistake.
 - **Sanctioned foundation + resolver-internal sites**: 4 foundation sites
   (§ above) + resolver-internal self-reference in `_read_path_resolver.py`
   and `mission_runtime/resolution.py` — recorded by name, deliberately

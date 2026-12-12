@@ -154,7 +154,7 @@ _CORE_FILES: tuple[Path, ...] = (
 #: The single read-SELECTION seam module (WP01 01KVN754). Only these names
 #: -- the ones the trio ACTUALLY imports today -- are blessed. Anything else
 #: exported by ``_read_path_resolver.py`` (``read_primary_meta``,
-#: ``coord_feature_dir``, ``resolve_feature_dir_for_slug``, the internal
+#: ``coord_feature_dir``, the internal
 #: ``_canonicalize_*`` cascade steps, etc.) is a leaf primitive the trio must
 #: never import directly.
 _READ_PATH_RESOLVER_MODULE = "specify_cli.missions._read_path_resolver"
@@ -353,14 +353,14 @@ def test_blessed_seam_imports_are_not_flagged() -> None:
 def test_planted_read_path_resolver_leaf_primitive_is_caught() -> None:
     """A direct import of a non-blessed ``_read_path_resolver`` name FAILS.
 
-    ``resolve_feature_dir_for_slug`` is a real, exported name from the seam
+    ``coord_feature_dir`` is a real, exported name from the seam
     module that the trio does NOT currently import -- exactly the shape of a
     future accidental bypass.
     """
-    source = "from specify_cli.missions._read_path_resolver import resolve_feature_dir_for_slug\n"
+    source = "from specify_cli.missions._read_path_resolver import coord_feature_dir\n"
     violations = _scan_seam_violations(source)
     assert violations, "The scanner failed to catch a non-blessed _read_path_resolver import -- vacuous guard."
-    assert violations[0].name == "resolve_feature_dir_for_slug"
+    assert violations[0].name == "coord_feature_dir"
 
 
 def test_planted_mission_runtime_leaf_primitive_is_caught() -> None:

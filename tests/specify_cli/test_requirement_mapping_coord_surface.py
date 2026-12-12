@@ -53,7 +53,6 @@ from specify_cli.cli.commands.agent.tasks import (
 from specify_cli.coordination.workspace import CoordinationWorkspace
 from specify_cli.missions._read_path_resolver import (
     resolve_feature_dir_for_mission,
-    resolve_feature_dir_for_slug,
 )
 from specify_cli.requirement_mapping import (
     compute_coverage,
@@ -157,31 +156,6 @@ def _build_coord_topology_with_primary_planning(repo_root: Path) -> Path:
     _write_meta(coord_feature_dir)
     (coord_feature_dir / "tasks").mkdir(parents=True, exist_ok=True)
     return primary_tasks
-
-
-def test_pre_fix_resolvers_diverge_on_coord_topology(tmp_path: Path) -> None:
-    """The #2064 precondition: the two PRE-fix read surfaces disagree.
-
-    ``resolve_feature_dir_for_slug`` (the divergent path map_requirements used
-    pre-WP06) resolves the PRIMARY dir because ``mid8_from_slug(<bare-slug>)`` is
-    empty; ``resolve_feature_dir_for_mission`` (finalize's seam) reads the
-    declared mid8 from primary ``meta.json`` and resolves into the COORD
-    worktree. If these two ever returned the same dir for this fixture, the test
-    would NOT be exercising the bug — so we assert they DIVERGE.
-    """
-    _build_coord_topology(tmp_path)
-
-    slug_dir = resolve_feature_dir_for_slug(tmp_path, _SLUG)
-    mission_dir = resolve_feature_dir_for_mission(tmp_path, _SLUG)
-
-    assert slug_dir != mission_dir, (
-        "Fixture does not reproduce #2064: the divergent resolvers agree, so the "
-        "test would pass even on the buggy tree."
-    )
-    # The divergent path lands on PRIMARY (no coord) — the stale read.
-    assert ".worktrees" not in str(slug_dir)
-    # The seam finalize uses lands on the coord worktree — the canonical read.
-    assert "-coord" in str(mission_dir)
 
 
 def test_map_resolves_primary_planning_surface_on_coord_topology(
