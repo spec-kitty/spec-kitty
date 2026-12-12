@@ -881,9 +881,12 @@ def _run_refresh_step(
     """Run one refresh subprocess.
 
     Returns ``(ok, blocked_reason_or_none)``.  On non-zero exit, the reason
-    is the first stderr line, prefixed with the command's tail (e.g.
-    ``"charter synthesize failed: <stderr>"``) so the operator can copy the
-    fix straight into a terminal.
+    is the command's ``Error: ...`` paragraph re-joined onto one line (rich
+    hard-wraps it when stdout is not a TTY, so its last physical line alone
+    is a fragment; a refusal's remedy lives in that paragraph), else the
+    first stderr line, else the last stdout line, prefixed with the
+    command's tail (e.g. ``"charter synthesize failed: <stderr>"``) so the
+    operator can copy the fix straight into a terminal.
     """
     label = " ".join(cmd[1:]) if len(cmd) > 1 else cmd[0]
     try:
@@ -902,6 +905,14 @@ def _run_refresh_step(
 
     if result.returncode == 0:
         return True, None
+
+    # Lazy: references_refresh imports this module (same seam as the references refresh above).
+    from .references_refresh import unwrapped_error_paragraph
+
+    for stream in (result.stdout or "", result.stderr or ""):
+        paragraph = unwrapped_error_paragraph(stream)
+        if paragraph:
+            return False, f"{label} failed (exit {result.returncode}): {paragraph}"
 
     stderr_first = ""
     if result.stderr:

@@ -1,0 +1,1 @@
+- Charter preflight auto-refresh now reports a failed refresh command's whole `Error:` message instead of its last wrapped line, so a project below the 3.2.7 upgrade floor sees `UPGRADE_FLOOR_REFUSED` and the route through 3.2.7 rather than "run `spec-kitty upgrade` again".
