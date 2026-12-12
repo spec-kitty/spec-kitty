@@ -5190,6 +5190,7 @@ pages:
     anchors:
     - {slug: "canonical-terms", text: "Canonical Terms", level: 2}
     - {slug: "contract-version", text: "Contract Version", level: 2}
+    - {slug: "experimental-verbs", text: "Experimental verbs", level: 2}
     - {slug: "response-envelope", text: "Response Envelope", level: 2}
     - {slug: "canonical-mission-identity", text: "Canonical Mission Identity", level: 2}
     - {slug: "commands", text: "Commands", level: 2}
@@ -5218,6 +5219,7 @@ pages:
     - {slug: "send-rejected-review-back-to-rework", text: "Send rejected review back to rework", level: 3}
     - {slug: "worktree-expectations", text: "Worktree Expectations", level: 2}
     - {slug: "error-codes", text: "Error Codes", level: 2}
+    - {slug: "consolidate-mission-limitations-no-reconciliation-gate-no-rollback", text: "`consolidate-mission`: limitations (no reconciliation gate, no rollback)", level: 3}
     - {slug: "consolidate-mission-data-preflight-error-code", text: "`consolidate-mission`: `data.preflight_error_code`", level: 3}
     - {slug: "accept-mission-and-consolidate-mission-origin-freshness", text: "`accept-mission` and `consolidate-mission`: origin freshness", level: 3}
     - {slug: "consolidate-mission-data-lane-cleanup", text: "`consolidate-mission`: `data.lane_cleanup`", level: 3}
