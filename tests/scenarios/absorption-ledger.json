@@ -529,7 +529,7 @@
         "tests/retrospective/test_events.py"
       ],
       "issue": 6101,
-      "note": "First moved to the unit tier of its module's tree, then removed: its one check (emit_skipped refuses an empty skip reason) is test_emit_skipped_empty_reason_raises in test_events.py, beside the whitespace-only case."
+      "note": "First moved to the unit tier of its module's tree, then removed: its two checks (emit_skipped refuses an empty and a whitespace-only skip reason) are test_emit_skipped_empty_reason_raises and test_emit_skipped_whitespace_only_reason_raises in test_events.py."
     },
     {
       "retired": "tests/integration/retrospective/test_wp04_coverage_branches.py",
