@@ -71,10 +71,7 @@ def test_fr010_org_charter_and_adapters_at_ruled_homes() -> None:
 
 
 #: Kept migration modules whose ids are recorded in consumer projects (occurrence map).
-KEPT_DOCTRINE_PATHS = (
-    "src/specify_cli/upgrade/migrations/m_2_1_2_fix_charter_doctrine_skill.py",
-    "src/specify_cli/upgrade/migrations/m_4_0_0rc5_retire_single_owner_doctrine_ids.py",
-)
+KEPT_DOCTRINE_PATHS = ("src/specify_cli/upgrade/migrations/m_4_0_0rc5_retire_single_owner_doctrine_ids.py",)
 
 
 def _doctrine_named_src_paths() -> list[str]:
