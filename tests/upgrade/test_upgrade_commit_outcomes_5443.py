@@ -44,6 +44,8 @@ _FAILED_RUN_REASON = getattr(
 _IMPLEMENT = ".claude/commands/spec-kitty.implement.md"
 _CUSTOM = ".claude/commands/spec-kitty.custom.md"
 _CUSTOM_BODY = "# my own command\nhand written, no version marker\n"
+#: A config the activation-ledger migration refuses: a legacy deny-list key it will not move.
+_CONFIG_WITH_LEGACY_DENY_KEY = "agents:\n  available: [claude]\nmission_type_activations: [software-dev]\ndeactivated_directives: [DIRECTIVE_001]\n"
 _DEBRIS = {".migration-backup", "kitty-specs-backup", "gitignore-backup", "gitignore-absent"}
 _WORKTREE = "001-demo-lane-a"
 
@@ -75,10 +77,10 @@ def test_failed_upgrade_commits_nothing_and_cleans_up(tmp_path: Path, ignore_set
         tmp_path,
         agents=["claude"],
         gitignore=gitignore,
-        # A tracked regular file where the migration needs the ``.kittify/derived`` directory:
-        # step 9 (move derived files) fails after step 8 wrote ``.gitignore`` and the shims.
+        # A legacy deny-list key in config.yaml: ``4.0.0rc8_activation_ledger`` refuses to move
+        # the activation keys and records a failure, after earlier migrations wrote their changes.
         extra_files={
-            ".kittify/derived": "not a directory\n",
+            ".kittify/config.yaml": _CONFIG_WITH_LEGACY_DENY_KEY,
             "kitty-specs/001-demo/status.json": "{}\n",
             **{_IMPLEMENT: MARKED_COMMAND_FILE},
         },
@@ -164,7 +166,10 @@ def test_clean_legacy_upgrade_commits(tmp_path: Path, agents: list[str], home: H
     assert stamped["spec_kitty"]["schema_version"] == CURRENT_SCHEMA_VERSION
     assert "Manual review required" not in result.stdout
     assert status_z(project, env) == []
-    if home == "warm":
+    # A supported project is stamped past 3.1.2, so 4.0.0rc8_stamp_globalize_commands removes a
+    # configured agent's generated command whatever the home holds (#6954); with no agent
+    # configured, the command directory is not the upgrade's to touch.
+    if agents:
         assert ("D", _IMPLEMENT) in commit_files(project, env, revs[0])
         assert not (project / _IMPLEMENT).exists()
     else:
@@ -210,11 +215,12 @@ def _add_worktree(project: Path, env: dict[str, str], files: dict[str, str]) -> 
 
 
 @pytest.mark.regression
-@pytest.mark.parametrize("case", ["worktree-failed-migration", "worktree-held-file"])
-def test_upgraded_worktree_follows_main_rules(tmp_path: Path, case: str) -> None:
+def test_upgraded_worktree_follows_main_rules(tmp_path: Path) -> None:
+    # A worktree whose migration fails is covered by
+    # test_worktree_migration_error_commits_nothing_and_reports_reason: the migration whose
+    # apply() failure this case used was removed below the 3.2.7 upgrade floor.
     project, env = build_legacy(tmp_path, agents=["claude"], gitignore="*.pyc\n", extra_files={_IMPLEMENT: MARKED_COMMAND_FILE})
-    additions = {".kittify/derived": "not a directory\n"} if case == "worktree-failed-migration" else {_CUSTOM: _CUSTOM_BODY}
-    worktree = _add_worktree(project, env, additions)
+    worktree = _add_worktree(project, env, {_CUSTOM: _CUSTOM_BODY})
     tip0 = git(project, env, "rev-parse", "lane-a").stdout.strip()
     head0 = head(project, env)
 
@@ -222,18 +228,13 @@ def test_upgraded_worktree_follows_main_rules(tmp_path: Path, case: str) -> None
     result = run_upgrade(project, env, "--all-worktrees")
     output = flat(result.stdout + result.stderr)
 
-    tip = git(project, env, "rev-parse", "lane-a").stdout.strip()
-    if case == "worktree-failed-migration":
-        assert tip == tip0, "a worktree whose migrations failed gets no commit"
-        assert f"Worktree {_WORKTREE}: {flat(_FAILED_RUN_REASON)}" in output
-        assert len(new_commits(project, env, head0)) == 1, "the main checkout's own commit is unaffected"
-        return
     revs = git(project, env, "rev-list", "--reverse", f"{tip0}..lane-a").stdout.split()
     assert len(revs) == 1, "the worktree commits the rest even though one file is held"
     assert _CUSTOM not in {path for rev in revs for _status, path in commit_files(worktree, env, rev)}
     assert (worktree / _CUSTOM).read_text(encoding="utf-8") == _CUSTOM_BODY
     assert f"Worktree {_WORKTREE}: Held for manual review (not committed): {_CUSTOM}" in output
     assert f"Worktree {_WORKTREE}: Skipped auto-commit" not in output
+    assert len(new_commits(project, env, head0)) == 1, "the main checkout commits its own upgrade"
 
 
 @pytest.mark.regression

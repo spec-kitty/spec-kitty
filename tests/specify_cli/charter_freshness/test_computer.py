@@ -237,27 +237,14 @@ def test_bundle_file_lists_stay_in_sync() -> None:
     assert tuple(_OPTIONAL_BUNDLE_FILES) == (ACTIVATION_LEDGER.name,)
 
 
-def test_legacy_bundle_file_lists_stay_in_sync() -> None:
-    """The reader's ``_LEGACY_BUNDLE_FILENAMES`` must equal the canonical
-    migration-owned constant.
+def test_legacy_bundle_file_list_names_the_four_legacy_files() -> None:
+    """The reader's ``_LEGACY_BUNDLE_FILENAMES`` names the four pre-consolidation bundle files.
 
-    WP05 (review-cycle-1.md Issue 2) mirrors — deliberately does NOT
-    import — ``m_unify_charter_activation_finalize.LEGACY_BUNDLE_FILENAMES``:
-    importing that migration module pulls the ``MigrationRegistry`` onto
-    this module's hot import path (NFR-003), the same cost
-    ``test_bundle_file_lists_stay_in_sync`` above avoids for
-    ``_BUNDLE_FILES``/``BUNDLE_CONTENT_HASH_FILES``. This test imports the
-    canonical constant here — in the test file only, never in
-    ``computer.py`` — so the two four-file lists cannot silently drift
-    apart (e.g. a fifth legacy file discovered, or a rename) without a loud
-    failure, following the exact precedent set by the ``_BUNDLE_FILES`` pin.
+    Its former canonical twin lived in the finalize migration, removed with the
+    migrations below the 3.2.7 upgrade floor; the reader's list is now the only copy.
     """
     from specify_cli.charter_runtime.freshness.computer import _LEGACY_BUNDLE_FILENAMES
-    from specify_cli.upgrade.migrations.m_unify_charter_activation_finalize import (
-        LEGACY_BUNDLE_FILENAMES,
-    )
 
-    assert set(_LEGACY_BUNDLE_FILENAMES) == set(LEGACY_BUNDLE_FILENAMES)
     assert set(_LEGACY_BUNDLE_FILENAMES) == {
         "governance.yaml",
         "directives.yaml",

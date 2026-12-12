@@ -50,7 +50,7 @@ from specify_cli.upgrade.runner import MigrationRunner
 pytestmark = [pytest.mark.integration, pytest.mark.git_repo]
 
 #: Fixture name -> builder. Every builder makes a committed git repository.
-FIXTURES = ("fresh_init", "legacy_2_1_0")
+FIXTURES = ("fresh_init", "legacy_3_2_7")
 
 #: Git state a migration may legitimately write (clone-local effects); everything
 #: else under ``.git/`` is object/ref storage the snapshot ignores.
@@ -65,7 +65,7 @@ def _registered() -> list[BaseMigration]:
 #: (fixture, migration_id) -> why a second run of the migration alone changes the
 #: project, with its follow-up issue. Empty: every registered migration converges on
 #: its own wherever a fixture reaches its ``apply()``. A migration neither fixture
-#: drives into ``apply()`` passes vacuously (about 98 of 140 today; #7405's next steps).
+#: drives into ``apply()`` passes vacuously (about 29 of 42 today; #7405's next steps).
 NOT_CONVERGENT: Mapping[tuple[str, str], str] = {}
 
 #: fixture -> {migration_id: why} for the migrations a second whole ``upgrade`` still
@@ -73,8 +73,9 @@ NOT_CONVERGENT: Mapping[tuple[str, str], str] = {}
 KNOWN_EXTRA_PASS: Mapping[str, Mapping[str, str]] = {}
 
 #: fixture -> the fewest registered migrations whose first run must reach ``apply()``
-#: (13 and 38 when this floor was set), so the per-migration check is never vacuous.
-APPLY_PATH_FLOOR: Mapping[str, int] = {"fresh_init": 10, "legacy_2_1_0": 30}
+#: (13 and 38 of 140 when this floor was set; 4 and 13 of 42 since the migrations below
+#: the 3.2.7 upgrade floor were removed), so the per-migration check is never vacuous.
+APPLY_PATH_FLOOR: Mapping[str, int] = {"fresh_init": 4, "legacy_3_2_7": 13}
 
 
 def _git(project: Path, *args: str) -> str:
@@ -110,11 +111,11 @@ def _build_fresh_init(project: Path) -> None:
 _LEGACY_COMMAND = "<!-- spec-kitty-command-version: 2.1.0 -->\n# spec-kitty.implement\n"
 
 
-def _build_legacy_2_1_0(project: Path) -> None:
-    """A schema-less 2.1.0 project with no ledger, no charter, a mission and generated agent commands."""
+def _build_legacy_3_2_7(project: Path) -> None:
+    """A schema-less project at the 3.2.7 upgrade floor with no ledger, no charter, a mission and agent commands an older CLI generated."""
     _init_git(project)
     files = {
-        ".kittify/metadata.yaml": yaml.safe_dump({"spec_kitty": {"version": "2.1.0", "initialized_at": "2026-01-01T00:00:00"}}),
+        ".kittify/metadata.yaml": yaml.safe_dump({"spec_kitty": {"version": "3.2.7", "initialized_at": "2026-01-01T00:00:00"}}),
         ".kittify/config.yaml": yaml.safe_dump({"agents": {"available": ["claude", "codex"]}}),
         ".claude/commands/spec-kitty.implement.md": _LEGACY_COMMAND,
         ".gitignore": ".worktrees/\n.claude/\n",
@@ -129,10 +130,10 @@ def _build_legacy_2_1_0(project: Path) -> None:
         target = project / rel
         target.parent.mkdir(parents=True, exist_ok=True)
         target.write_text(content, encoding="utf-8")
-    _commit_all(project, "legacy 2.1.0")
+    _commit_all(project, "legacy 3.2.7")
 
 
-_BUILDERS = {"fresh_init": _build_fresh_init, "legacy_2_1_0": _build_legacy_2_1_0}
+_BUILDERS = {"fresh_init": _build_fresh_init, "legacy_3_2_7": _build_legacy_3_2_7}
 
 
 @pytest.fixture(scope="module")
@@ -310,7 +311,7 @@ def test_second_upgrade_with_a_selected_worktree_changes_nothing(
     """
     from specify_cli.upgrade.worktree_selection import WorktreeSelection
 
-    fixture = "legacy_2_1_0"
+    fixture = "legacy_3_2_7"
     project = tmp_path / "project"
     shutil.copytree(templates[fixture], project, symlinks=True)
     worktree = project / ".worktrees" / "wip-a"

@@ -7,7 +7,7 @@ from pathlib import Path
 import pytest
 
 from specify_cli.shims.generator import (
-    AGENT_ARG_PLACEHOLDERS,
+    _AGENT_ARG_PLACEHOLDERS,
     SHIM_DESCRIPTIONS,
     _canonical_command,
     generate_shim_content,
@@ -190,17 +190,17 @@ class TestGenerateShimContent:
 
 class TestAgentArgPlaceholders:
     def test_claude_uses_arguments(self) -> None:
-        assert AGENT_ARG_PLACEHOLDERS["claude"] == "$ARGUMENTS"
+        assert _AGENT_ARG_PLACEHOLDERS["claude"] == "$ARGUMENTS"
 
     def test_codex_uses_prompt(self) -> None:
-        assert AGENT_ARG_PLACEHOLDERS["codex"] == "$PROMPT"
+        assert _AGENT_ARG_PLACEHOLDERS["codex"] == "$PROMPT"
 
     def test_claude_content_has_arguments(self) -> None:
-        content = generate_shim_content("implement", "claude", AGENT_ARG_PLACEHOLDERS["claude"])
+        content = generate_shim_content("implement", "claude", _AGENT_ARG_PLACEHOLDERS["claude"])
         assert "$ARGUMENTS" in content
 
     def test_codex_content_has_prompt(self) -> None:
-        content = generate_shim_content("implement", "codex", AGENT_ARG_PLACEHOLDERS["codex"])
+        content = generate_shim_content("implement", "codex", _AGENT_ARG_PLACEHOLDERS["codex"])
         assert "$PROMPT" in content
 
 
@@ -485,7 +485,7 @@ class TestGenerateShimContentForAgent:
         assert "$ARGUMENTS" in content
 
     def test_codex_uses_prompt_placeholder(self) -> None:
-        """codex is in AGENT_ARG_PLACEHOLDERS with $PROMPT but not in AGENT_COMMAND_CONFIG."""
+        """codex is in _AGENT_ARG_PLACEHOLDERS with $PROMPT but not in AGENT_COMMAND_CONFIG."""
         # codex is migrated to skills pipeline; not in AGENT_COMMAND_CONFIG
         # so falls back to Markdown with default $ARGUMENTS placeholder
         content = generate_shim_content_for_agent("implement", "codex")

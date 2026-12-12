@@ -38,9 +38,9 @@ from specify_cli.upgrade.runner import UpgradeResult
 
 pytestmark = [pytest.mark.integration, pytest.mark.git_repo]
 
-_PROJECT_VERSION = "1.0.0a1"
-_MIGRATED_VERSION = "3.2.0a4"
-_MIGRATION_ID = "3.2.0a4_fake_migration"
+_PROJECT_VERSION = "4.0.0a1"
+_MIGRATED_VERSION = "4.0.0a4"
+_MIGRATION_ID = "4.0.0a4_fake_migration"
 _SKIPPED_ID = "3.1.0_old_migration"
 _OWNER = "agent_profiles"
 _DRIFTED_PATH = ".claude/agents/reviewer.md"
@@ -172,42 +172,42 @@ def project(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
 
 
 _GOLDEN_NO_OP_WITH_WARNING = (
-    "Current version: 1.0.0a1\nTarget version:  1.0.0a1\n\n"
+    "Current version: 4.0.0a1\nTarget version:  4.0.0a1\n\n"
     "Installed clone-local merge-driver settings\n"
     "Project is already up to date!\nWarning: one warning\n→ Auto-committed upgrade changes (2 files)\n"
 )
 
 _GOLDEN_APPLIED = (
-    "Current version: 1.0.0a1\n"
-    "Target version:  3.2.0a4\n"
+    "Current version: 4.0.0a1\n"
+    "Target version:  4.0.0a4\n"
     "\n"
     "                   Migration Plan                    \n"
     "┏━━━━━━━━━━━━━━━━━━━━━━━━┳━━━━━━━━━━━━━━━━┳━━━━━━━━━┓\n"
     "┃ Migration              ┃ Description    ┃ Target  ┃\n"
     "┡━━━━━━━━━━━━━━━━━━━━━━━━╇━━━━━━━━━━━━━━━━╇━━━━━━━━━┩\n"
-    "│ 3.2.0a4_fake_migration │ fake migration │ 3.2.0a4 │\n"
+    "│ 4.0.0a4_fake_migration │ fake migration │ 4.0.0a4 │\n"
     "└────────────────────────┴────────────────┴─────────┘\n"
     "\n"
     "\n"
     "Migrations applied:\n"
-    "  ✓ 3.2.0a4_fake_migration\n"
+    "  ✓ 4.0.0a4_fake_migration\n"
     "Migrations skipped (already applied or not needed):\n"
     "  ○ 3.1.0_old_migration\n"
     "Installed clone-local merge-driver settings\n"
     "\n"
-    "Upgrade complete! 1.0.0a1 -> 3.2.0a4\n"
+    "Upgrade complete! 4.0.0a1 -> 4.0.0a4\n"
     "→ Auto-committed upgrade changes (1 files)\n"
 )
 
 _GOLDEN_APPLIED_DRY_RUN = (
-    "Current version: 1.0.0a1\n"
-    "Target version:  3.2.0a4\n"
+    "Current version: 4.0.0a1\n"
+    "Target version:  4.0.0a4\n"
     "\n"
     "                   Migration Plan                    \n"
     "┏━━━━━━━━━━━━━━━━━━━━━━━━┳━━━━━━━━━━━━━━━━┳━━━━━━━━━┓\n"
     "┃ Migration              ┃ Description    ┃ Target  ┃\n"
     "┡━━━━━━━━━━━━━━━━━━━━━━━━╇━━━━━━━━━━━━━━━━╇━━━━━━━━━┩\n"
-    "│ 3.2.0a4_fake_migration │ fake migration │ 3.2.0a4 │\n"
+    "│ 4.0.0a4_fake_migration │ fake migration │ 4.0.0a4 │\n"
     "└────────────────────────┴────────────────┴─────────┘\n"
     "\n"
     "Would provision missing mission_type_activations (seeded on a real upgrade).\n"
@@ -218,11 +218,11 @@ _GOLDEN_APPLIED_DRY_RUN = (
     "│ DRY RUN - No changes were made                                               │\n"
     "╰──────────────────────────────────────────────────────────────────────────────╯\n"
     "Migrations that would be applied:\n"
-    "  → 3.2.0a4_fake_migration\n"
+    "  → 4.0.0a4_fake_migration\n"
     "Migrations skipped (already applied or not needed):\n"
     "  ○ 3.1.0_old_migration\n"
     "\n"
-    "Dry run complete — no changes applied. (1.0.0a1 -> 3.2.0a4 previewed)\n"
+    "Dry run complete — no changes applied. (4.0.0a1 -> 4.0.0a4 previewed)\n"
 )
 
 

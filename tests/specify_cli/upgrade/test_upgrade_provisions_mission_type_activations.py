@@ -115,7 +115,7 @@ def test_same_version_provisioning_owner_matches_prepared_bytes(tmp_path: Path, 
     assert_unchanged(after, snapshot({"project": tmp_path}))
 
 
-_STRANDED_FROM_VERSION = "3.2.0rc37"  # past rc35, never re-selected by get_applicable
+_STRANDED_FROM_VERSION = "3.2.7"  # the upgrade floor: past rc35 (retired below it), so no migration seeds the key
 
 
 def _load_config(config_file: Path) -> dict[str, Any]:

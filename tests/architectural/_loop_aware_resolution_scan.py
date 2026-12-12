@@ -188,7 +188,7 @@ def find_violations(tree: ast.AST, relative_path: str) -> list[Violation]:
     Ordinal counts occurrences within the SAME enclosing function in source
     order (first offending ``try`` in a function is ordinal 1, the second is
     ordinal 2, and so on) -- this is what makes multiple offenders in one
-    function (e.g. the four in ``m_0_10_8_fix_memory_structure.py``)
+    function (e.g. the probes of a symlink-health check)
     distinguishable without relying on line numbers.
     """
     violations: list[Violation] = []

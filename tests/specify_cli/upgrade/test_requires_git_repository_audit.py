@@ -22,7 +22,8 @@ import pytest
 
 import charter.resolution as resolution
 from specify_cli.upgrade.migrations import auto_discover_migrations
-from specify_cli.upgrade.migrations.base import BaseMigration
+from charter.resolution import resolve_canonical_repo_root
+from specify_cli.upgrade.migrations.base import BaseMigration, MigrationResult
 from specify_cli.upgrade.registry import MigrationRegistry
 from specify_cli.upgrade.runner import MigrationRunner
 
@@ -45,10 +46,40 @@ def _manifest_ids() -> list[str]:
     return ids
 
 
+_DONE_EVENT = (
+    '{"actor":"claude","at":"2026-02-08T12:00:00+00:00","event_id":"01HXYZ00000000000000000001","evidence":null,'
+    '"execution_mode":"worktree","feature_slug":"001-landed-mission","force":true,"from_lane":"planned","reason":null,'
+    '"review_ref":null,"to_lane":"done","wp_id":"WP01"}'
+)
+
+
+class _ResolverCallerProbe(BaseMigration):
+    """An unregistered, unflagged migration that calls the resolver through a ``from ... import`` alias.
+
+    No shipped migration reaches the resolver from these fixtures since the migrations below the
+    3.2.7 upgrade floor (``3.2.0rc35_unified_bundle`` among them) were removed, so this probe is
+    the evidence that the instrument observes a caller at all.
+    """
+
+    migration_id = "audit_probe_resolver_caller"
+    description = "audit probe"
+    target_version = "3.2.7"
+
+    def detect(self, project_path: Path) -> bool:
+        resolve_canonical_repo_root(project_path)
+        return False
+
+    def can_apply(self, project_path: Path) -> tuple[bool, str]:
+        return True, ""
+
+    def apply(self, project_path: Path, dry_run: bool = False) -> MigrationResult:
+        return MigrationResult(success=True)
+
+
 def _project(root: Path, *, populated: bool = False) -> Path:
     kittify = root / ".kittify"
     kittify.mkdir(parents=True)
-    (kittify / "metadata.yaml").write_text("spec_kitty:\n  version: 0.1.0\n", encoding="utf-8")
+    (kittify / "metadata.yaml").write_text("spec_kitty:\n  version: 3.2.7\n", encoding="utf-8")
     if populated:
         # Charter, config, specs and ignore file present, so migrations that early-return on a
         # bare project reach their real code paths.
@@ -60,7 +91,14 @@ def _project(root: Path, *, populated: bool = False) -> Path:
         # An interview selection the list lacks, so the interview promotion (#6629) reaches its write path.
         (kittify / "charter" / "interview").mkdir()
         (kittify / "charter" / "interview" / "answers.yaml").write_text("selected_directives:\n  - DIRECTIVE_024\n", encoding="utf-8")
-        (root / "kitty-specs").mkdir()
+        # A landed Mission with no merged_at marker, so the merged_at backfill (#7433, a
+        # flagged migration) reaches the status read door and its write path.
+        mission = root / "kitty-specs" / "001-landed-mission"
+        mission.mkdir(parents=True)
+        (mission / "meta.json").write_text(
+            '{"mission_id": "01KAAAAAAAAAAAAAAAAAAAAAAA", "mission_slug": "001-landed-mission", "target_branch": "main"}\n', encoding="utf-8"
+        )
+        (mission / "status.events.jsonl").write_text(_DONE_EVENT + "\n", encoding="utf-8")
         (root / ".gitignore").write_text(".worktrees/\n", encoding="utf-8")
         (root / ".claude" / "commands").mkdir(parents=True)
     return root
@@ -110,12 +148,13 @@ def test_every_resolver_caller_declares_requires_git_repository(tmp_path: Path, 
 
     migrations = MigrationRegistry.get_all()
     assert [m.migration_id for m in migrations] == _manifest_ids()
-    for migration in migrations:
+    probe = _ResolverCallerProbe()
+    for migration in [*migrations, probe]:
         _track(monkeypatch, type(migration), current)
 
     # Exercise every detect/can_apply/apply directly (bypassing the runner's gate, so the
     # audit judges what the migration really does, not what the flag already hides).
-    for migration in migrations:
+    for migration in [*migrations, probe]:
         for step in (
             lambda m=migration: m.detect(project),
             lambda m=migration: m.can_apply(project),
@@ -128,10 +167,10 @@ def test_every_resolver_caller_declares_requires_git_repository(tmp_path: Path, 
                 # audit probe: only the resolver call matters, not the migration's own outcome
                 continue
 
+    assert probe.migration_id in callers, "the instrument must observe a resolver caller"
     flagged = {m.migration_id for m in migrations if m.requires_git_repository}
-    undeclared = sorted(callers - flagged)
+    undeclared = sorted(callers - flagged - {probe.migration_id})
     assert not undeclared, f"migrations reaching resolve_canonical_repo_root without requires_git_repository: {undeclared}"
-    assert "3.2.0rc35_unified_bundle" in callers, "the instrument must observe the known direct caller"
 
 
 def test_full_registry_run_outside_a_repository_reaches_the_last_migration(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:

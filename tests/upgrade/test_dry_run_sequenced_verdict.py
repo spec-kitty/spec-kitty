@@ -53,7 +53,7 @@ pytestmark = [pytest.mark.integration, pytest.mark.git_repo]
 _TARGET = "4.0.0rc8"
 _PREDECESSOR = "9.9.9_writes_marker"
 _DEPENDENT = "9.9.9_reads_marker"
-_SUPERSEDED_PREDECESSOR = "3.2.6_gate_artifact_merge_drivers"
+_SUPERSEDED_PREDECESSOR = "3.1.2_globalize_commands"
 
 
 # --------------------------------------------------------------------------- #
@@ -74,7 +74,7 @@ def _write_metadata(project: Path, version: str) -> None:
     )
 
 
-def _project(path: Path, *, version: str = "3.2.5") -> Path:
+def _project(path: Path, *, version: str = "3.2.7") -> Path:
     """A git project at *version*, with no state a migration could mistake for its own."""
     path.mkdir(parents=True, exist_ok=True)
     _git("init", "-q", "-b", "main", cwd=path)
@@ -245,7 +245,7 @@ def test_a_dry_run_writes_nothing(tmp_path: Path) -> None:
 @pytest.mark.parametrize("dry_run", [True, False])
 def test_an_undeclared_ordering_pair_words_its_skip_by_run_mode(tmp_path: Path, dry_run: bool) -> None:
     """A dry-run skip claims only the current tree (C-002: a real run keeps its target-state wording)."""
-    project = _project(tmp_path / "project", version="3.2.5")
+    project = _project(tmp_path / "project", version="3.2.7")
     _only(*((_WritesMarker, _ReadsMarker) if dry_run else (_ReadsMarker,)))
 
     result = MigrationRunner(project).upgrade(_TARGET, dry_run=dry_run, include_worktrees=False)
@@ -257,7 +257,7 @@ def test_an_undeclared_ordering_pair_words_its_skip_by_run_mode(tmp_path: Path, 
 
 def test_an_undeclared_dependent_stays_skipped_when_nothing_re_selects_it(tmp_path: Path) -> None:
     """The wording is not a blanket "would apply": with no applied predecessor the skip stands."""
-    project = _project(tmp_path / "project", version="3.2.5")
+    project = _project(tmp_path / "project", version="3.2.7")
     _only(_ReadsMarker)
 
     result = MigrationRunner(project).upgrade(_TARGET, dry_run=True, include_worktrees=False)
@@ -268,7 +268,7 @@ def test_an_undeclared_dependent_stays_skipped_when_nothing_re_selects_it(tmp_pa
 
 def test_a_declared_dependent_of_an_applied_predecessor_is_predicted(tmp_path: Path) -> None:
     """The declared synthetic pair behaves like the reported one."""
-    original = _project(tmp_path / "original", version="3.2.5")
+    original = _project(tmp_path / "original", version="3.2.7")
     dry_project = _copy(original, tmp_path / "dry")
     real_project = _copy(original, tmp_path / "real")
     _only(_WritesMarker, _DeclaredReadsMarker)
@@ -283,7 +283,7 @@ def test_a_declared_dependent_of_an_applied_predecessor_is_predicted(tmp_path: P
 
 def test_a_prediction_honours_can_apply(tmp_path: Path) -> None:
     """A dependent this project refuses stays skipped, with its own reason."""
-    project = _project(tmp_path / "project", version="3.2.5")
+    project = _project(tmp_path / "project", version="3.2.7")
     _only(_WritesMarker, _RefusingReadsMarker)
 
     result = MigrationRunner(project).upgrade(_TARGET, dry_run=True, include_worktrees=False)
@@ -295,7 +295,7 @@ def test_a_prediction_honours_can_apply(tmp_path: Path) -> None:
 
 def test_a_settled_predecessor_predicts_nothing(tmp_path: Path) -> None:
     """A predecessor outside this run's selection cannot change the tree, so it predicts nothing."""
-    project = _project(tmp_path / "project", version="3.2.5")
+    project = _project(tmp_path / "project", version="3.2.7")
     MigrationLedger(project).append(build_record(_WritesMarker(), "success"))
     _only(_WritesMarker, _DeclaredReadsMarker)
 
@@ -358,7 +358,7 @@ def test_every_declared_predecessor_is_a_registered_earlier_migration() -> None:
     ("predecessor", "fault"),
     [
         ("9.9.9_typo", "declares unknown predecessor 9.9.9_typo"),
-        (_SUPERSEDED_PREDECESSOR, "declares superseded predecessor 3.2.6_gate_artifact_merge_drivers"),
+        (_SUPERSEDED_PREDECESSOR, "declares superseded predecessor 3.1.2_globalize_commands"),
         ("unordered", "which order_manifest.txt does not order"),
         ("later", "which the manifest orders after it"),
     ],

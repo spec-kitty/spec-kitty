@@ -24,8 +24,8 @@ from specify_cli.upgrade.runner import MigrationRunner
 
 pytestmark = [pytest.mark.integration, pytest.mark.regression]
 
-_FROM_VERSION = "3.2.6rc1"
-_TARGET_VERSION = "3.2.6rc2"
+_FROM_VERSION = "3.2.7"
+_TARGET_VERSION = "3.2.8"
 _MIGRATION_ID = "migrate_lifecycle_envelope"
 _MISSION_SLUG = "042-interrupted-envelope-migration"
 

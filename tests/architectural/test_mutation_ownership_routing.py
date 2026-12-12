@@ -305,137 +305,6 @@ _ALLOWLIST: dict[CensusKey, str] = {
         "package-state marker: unlinks the .kittify pending-command-skills record only after a "
         "changed-check raises — a machine-written pointer, never user content."
     ),
-    # --- m_0_10_0 (3): empty-only rmdir after preserve-all -----------------
-    CensusKey(
-        rel="src/specify_cli/upgrade/migrations/m_0_10_0_python_only.py",
-        qualname="PythonOnlyMigration._remove_bash_scripts",
-        token_line="kittify_bash . rmdir ( )",
-        op="Path.rmdir",
-        op_ordinal=0,
-    ): (
-        "empty-only rmdir (raises on non-empty): removes .kittify/scripts/bash only when it is empty "
-        "after the routed guard preserved every unprovable script — cannot lose content."
-    ),
-    CensusKey(
-        rel="src/specify_cli/upgrade/migrations/m_0_10_0_python_only.py",
-        qualname="PythonOnlyMigration._remove_bash_scripts",
-        token_line="kittify_ps . rmdir ( )",
-        op="Path.rmdir",
-        op_ordinal=0,
-    ): ("empty-only rmdir: removes .kittify/scripts/powershell only when empty after preserve-all."),
-    CensusKey(
-        rel="src/specify_cli/upgrade/migrations/m_0_10_0_python_only.py",
-        qualname="PythonOnlyMigration._cleanup_worktree_bash_scripts",
-        token_line="wt_bash . rmdir ( )",
-        op="Path.rmdir",
-        op_ordinal=0,
-    ): ("empty-only rmdir: removes a worktree .kittify/scripts/bash dir only when empty after the routed worktree-script preserve sweep."),
-    # --- m_0_10_2 (1): empty-only rmdir after routed toml sweep ------------
-    CensusKey(
-        rel="src/specify_cli/upgrade/migrations/m_0_10_2_update_slash_commands.py",
-        qualname="_sweep_legacy_command_tomls",
-        token_line="commands_dir . rmdir ( )",
-        op="Path.rmdir",
-        op_ordinal=0,
-    ): ("empty-only rmdir: removes .kittify/commands only when empty after the routed guard swept the legacy command tomls."),
-    # --- m_0_10_8 (7): broken-symlink teardown + one relocation ------------
-    CensusKey(
-        rel="src/specify_cli/upgrade/migrations/m_0_10_8_fix_memory_structure.py",
-        qualname="FixMemoryStructureMigration.apply",
-        token_line="kittify_memory . unlink ( )",
-        op="Path.unlink",
-        op_ordinal=0,
-    ): ("broken-symlink teardown: removes a broken .kittify/memory symlink (is_symlink()-gated) before recreating it — never a real file."),
-    CensusKey(
-        rel="src/specify_cli/upgrade/migrations/m_0_10_8_fix_memory_structure.py",
-        qualname="FixMemoryStructureMigration.apply",
-        token_line="shutil . move ( str ( root_memory ) , str ( kittify_memory ) )",
-        op="shutil.move",
-        op_ordinal=0,
-    ): ("relocation: moves root memory/ -> .kittify/memory only when the destination is absent (overwrite-guarded rename, not a delete)."),
-    CensusKey(
-        rel="src/specify_cli/upgrade/migrations/m_0_10_8_fix_memory_structure.py",
-        qualname="FixMemoryStructureMigration.apply",
-        token_line="kittify_agents . unlink ( )",
-        op="Path.unlink",
-        op_ordinal=0,
-    ): ("broken-symlink teardown: removes a broken .kittify/AGENTS.md symlink (is_symlink()-gated)."),
-    CensusKey(
-        rel="src/specify_cli/upgrade/migrations/m_0_10_8_fix_memory_structure.py",
-        qualname="FixMemoryStructureMigration.apply",
-        token_line="wt_memory . unlink ( )",
-        op="Path.unlink",
-        op_ordinal=0,
-    ): ("broken-symlink teardown: removes a broken worktree memory symlink (resolve()-checked broken)."),
-    CensusKey(
-        rel="src/specify_cli/upgrade/migrations/m_0_10_8_fix_memory_structure.py",
-        qualname="FixMemoryStructureMigration.apply",
-        token_line="wt_memory . unlink ( )",
-        op="Path.unlink",
-        op_ordinal=1,
-    ): ("broken-symlink teardown: removes a broken worktree memory symlink (OSError/RuntimeError resolve fallback — still symlink-only)."),
-    CensusKey(
-        rel="src/specify_cli/upgrade/migrations/m_0_10_8_fix_memory_structure.py",
-        qualname="FixMemoryStructureMigration.apply",
-        token_line="wt_agents . unlink ( )",
-        op="Path.unlink",
-        op_ordinal=0,
-    ): ("broken-symlink teardown: removes a broken worktree AGENTS.md symlink (resolve()-checked)."),
-    CensusKey(
-        rel="src/specify_cli/upgrade/migrations/m_0_10_8_fix_memory_structure.py",
-        qualname="FixMemoryStructureMigration.apply",
-        token_line="wt_agents . unlink ( )",
-        op="Path.unlink",
-        op_ordinal=1,
-    ): ("broken-symlink teardown: removes a broken worktree AGENTS.md symlink (resolve fallback — symlink-only)."),
-    # --- m_0_2_0 (2): overwrite-guarded relocation -------------------------
-    CensusKey(
-        rel="src/specify_cli/upgrade/migrations/m_0_2_0_specify_to_kittify.py",
-        qualname="SpecifyToKittifyMigration.apply",
-        token_line="shutil . move ( str ( specify_dir ) , str ( kittify_dir ) )",
-        op="shutil.move",
-        op_ordinal=0,
-    ): ("relocation: renames the legacy .specify tree into .kittify (move, not delete)."),
-    CensusKey(
-        rel="src/specify_cli/upgrade/migrations/m_0_2_0_specify_to_kittify.py",
-        qualname="SpecifyToKittifyMigration.apply",
-        token_line="shutil . move ( str ( specs_dir ) , str ( kitty_specs_dir ) )",
-        op="shutil.move",
-        op_ordinal=0,
-    ): ("relocation: renames a legacy .specify child into .kittify (move, not delete)."),
-    # --- m_0_6_5 (2): relocation + worktree teardown -----------------------
-    CensusKey(
-        rel="src/specify_cli/upgrade/migrations/m_0_6_5_commands_rename.py",
-        qualname="CommandsRenameMigration.apply.rename_dir",
-        token_line="shutil . move ( str ( old ) , str ( new ) )",
-        op="shutil.move",
-        op_ordinal=0,
-    ): ("relocation: rename_dir moves a package-generated commands dir to its new name (move)."),
-    # --- m_0_7_2 (1): worktree teardown ------------------------------------
-    # --- m_0_8_0_remove_active_mission (1): package-state marker -----------
-    CensusKey(
-        rel="src/specify_cli/upgrade/migrations/m_0_8_0_remove_active_mission.py",
-        qualname="RemoveActiveMissionMigration.apply",
-        token_line="active_mission . unlink ( )",
-        op="Path.unlink",
-        op_ordinal=0,
-    ): ("package-state marker: removes the retired machine-written active-mission pointer file."),
-    # --- m_0_8_0_worktree_agents_symlink (1): worktree symlink teardown ----
-    CensusKey(
-        rel="src/specify_cli/upgrade/migrations/m_0_8_0_worktree_agents_symlink.py",
-        qualname="WorktreeAgentsSymlinkMigration.apply",
-        token_line="wt_agents . unlink ( )",
-        op="Path.unlink",
-        op_ordinal=0,
-    ): ("worktree teardown: removes a worktree AGENTS symlink before recreating the package-managed link."),
-    # --- m_0_9_0 (2): source-after-move + emptiness-checked lane teardown --
-    CensusKey(
-        rel="src/specify_cli/upgrade/migrations/m_0_9_0_frontmatter_only_lanes.py",
-        qualname="FrontmatterOnlyLanesMigration._migrate_feature",
-        token_line="md_file . unlink ( )",
-        op="Path.unlink",
-        op_ordinal=0,
-    ): ("source-after-move: removes the original task md only after its content was written to the new tasks/ location (relocation, not loss)."),
     # --- m_0_9_1 (7): source-after-move, lane + worktree teardown ----------
     CensusKey(
         rel="src/specify_cli/upgrade/migrations/m_0_9_1_complete_lane_migration.py",
@@ -465,112 +334,6 @@ _ALLOWLIST: dict[CensusKey, str] = {
         op="Path.unlink",
         op_ordinal=0,
     ): ("worktree teardown: removes a worktree .kittify/scripts symlink that inherits from main."),
-    # --- m_2_0_0 (1): already-content-guarded exemplar ---------------------
-    CensusKey(
-        rel="src/specify_cli/upgrade/migrations/m_2_0_0_retire_git_hooks.py",
-        qualname="RetireGitHooksMigration.apply",
-        token_line="hook_path . unlink ( )",
-        op="Path.unlink",
-        op_ordinal=0,
-    ): ("already-content-guarded exemplar (data-model do-not-change): retires a package-installed git hook only after content identity is confirmed."),
-    # --- m_2_0_6 (5): worktree teardown + empty-only rmdir -----------------
-    CensusKey(
-        rel="src/specify_cli/upgrade/migrations/m_2_0_6_consistency_sweep.py",
-        qualname="_cleanup_legacy_worktree_assets",
-        token_line="commands_dir . unlink ( )",
-        op="Path.unlink",
-        op_ordinal=0,
-    ): ("worktree teardown: removes a worktree commands symlink that inherits from main."),
-    CensusKey(
-        rel="src/specify_cli/upgrade/migrations/m_2_0_6_consistency_sweep.py",
-        qualname="_cleanup_legacy_worktree_assets",
-        token_line="parent . rmdir ( )",
-        op="Path.rmdir",
-        op_ordinal=0,
-    ): ("empty-only rmdir: removes the now-empty parent dir after the worktree commands teardown."),
-    CensusKey(
-        rel="src/specify_cli/upgrade/migrations/m_2_0_6_consistency_sweep.py",
-        qualname="_cleanup_legacy_worktree_assets",
-        token_line="scripts_dir . unlink ( )",
-        op="Path.unlink",
-        op_ordinal=0,
-    ): ("worktree teardown: removes a worktree .kittify/scripts symlink that inherits from main."),
-    # --- m_2_0_7 (3): already-guarded exemplar + empty-only rmdir ----------
-    CensusKey(
-        rel="src/specify_cli/upgrade/migrations/m_2_0_7_fix_stale_overrides.py",
-        qualname="FixStaleOverridesMigration.apply",
-        token_line="override_file . unlink ( )",
-        op="Path.unlink",
-        op_ordinal=0,
-    ): ("already-content-guarded exemplar (data-model do-not-change): removes a stale override only when it matches the package default."),
-    CensusKey(
-        rel="src/specify_cli/upgrade/migrations/m_2_0_7_fix_stale_overrides.py",
-        qualname="_cleanup_empty_override_dirs",
-        token_line="dirpath . rmdir ( )",
-        op="Path.rmdir",
-        op_ordinal=0,
-    ): ("empty-only rmdir: prunes an empty override dir after stale-override cleanup."),
-    CensusKey(
-        rel="src/specify_cli/upgrade/migrations/m_2_0_7_fix_stale_overrides.py",
-        qualname="_cleanup_empty_override_dirs",
-        token_line="overrides_dir . rmdir ( )",
-        op="Path.rmdir",
-        op_ordinal=0,
-    ): ("empty-only rmdir: prunes a second empty override dir after stale-override cleanup."),
-    # --- m_2_1_3 (1): already-guarded exemplar -----------------------------
-    CensusKey(
-        rel="src/specify_cli/upgrade/migrations/m_2_1_3_restore_prompt_commands.py",
-        qualname="RestorePromptCommandsMigration.apply",
-        token_line="thin_shim_file . unlink ( )",
-        op="Path.unlink",
-        op_ordinal=0,
-    ): ("already-content-guarded exemplar (data-model do-not-change): removes a stale prompt command under a content check while restoring the package prompts."),
-    # --- m_3_1_1 (6): overwrite-guarded renames + empty-only rmdir ---------
-    CensusKey(
-        rel="src/specify_cli/upgrade/migrations/m_3_1_1_charter_rename.py",
-        qualname="CharterRenameMigration._normalize_layouts",
-        token_line="shutil . move ( str ( memory_constitution ) , str ( charter_dir / ) )",
-        op="shutil.move",
-        op_ordinal=0,
-    ): ("relocation: renames memory/constitution.md -> charter/charter.md into a freshly-mkdir'd charter dir (move)."),
-    CensusKey(
-        rel="src/specify_cli/upgrade/migrations/m_3_1_1_charter_rename.py",
-        qualname="CharterRenameMigration._normalize_layouts",
-        token_line="shutil . move ( str ( item ) , str ( dest ) )",
-        op="shutil.move",
-        op_ordinal=0,
-    ): (
-        "relocation, overwrite-guarded: merges a constitution/ item into charter/ only when the "
-        "destination does not exist; a collision is archived by the routed guard, never clobbered (#4862)."
-    ),
-    CensusKey(
-        rel="src/specify_cli/upgrade/migrations/m_3_1_1_charter_rename.py",
-        qualname="CharterRenameMigration._normalize_layouts",
-        token_line="constitution_dir . rmdir ( )",
-        op="Path.rmdir",
-        op_ordinal=0,
-    ): ("empty-only rmdir: removes the residual constitution/ dir after colliding items were archived/removed and merged items moved out — empty by construction."),
-    CensusKey(
-        rel="src/specify_cli/upgrade/migrations/m_3_1_1_charter_rename.py",
-        qualname="CharterRenameMigration._normalize_layouts",
-        token_line="shutil . move ( str ( constitution_dir ) , str ( charter_dir ) )",
-        op="shutil.move",
-        op_ordinal=0,
-    ): ("relocation: renames .kittify/constitution/ -> .kittify/charter/ (move)."),
-    CensusKey(
-        rel="src/specify_cli/upgrade/migrations/m_3_1_1_charter_rename.py",
-        qualname="CharterRenameMigration._normalize_layouts",
-        token_line="shutil . move ( str ( old_md ) , str ( new_md ) )",
-        op="shutil.move",
-        op_ordinal=0,
-    ): ("relocation: renames charter/constitution.md -> charter/charter.md (move)."),
-    CensusKey(
-        rel="src/specify_cli/upgrade/migrations/m_3_1_1_charter_rename.py",
-        qualname="CharterRenameMigration._rename_agent_artifacts",
-        token_line="shutil . move ( str ( old_cmd ) , str ( new_cmd ) )",
-        op="shutil.move",
-        op_ordinal=0,
-    ): ("relocation: renames a per-agent spec-kitty.constitution.md command to spec-kitty.charter.md (move)."),
     # --- m_3_1_2 (2): already-guarded exemplar + empty-only rmdir ----------
     CensusKey(
         rel="src/specify_cli/upgrade/migrations/m_3_1_2_globalize_commands.py",
@@ -586,21 +349,6 @@ _ALLOWLIST: dict[CensusKey, str] = {
         op="Path.rmdir",
         op_ordinal=0,
     ): ("empty-only rmdir: prunes the now-empty per-project commands dir after globalization."),
-    # --- m_3_2_0rc35 (2): already-guarded exemplar + empty-only rmdir ------
-    CensusKey(
-        rel="src/specify_cli/upgrade/migrations/m_3_2_0rc35_codex_to_skills.py",
-        qualname="_move_owned_prompts",
-        token_line="p . path . unlink ( )",
-        op="Path.unlink",
-        op_ordinal=0,
-    ): ("already-content-guarded exemplar (data-model do-not-change): _move_owned_prompts removes a prompt only after confirming package ownership."),
-    CensusKey(
-        rel="src/specify_cli/upgrade/migrations/m_3_2_0rc35_codex_to_skills.py",
-        qualname="_try_remove_empty_prompts_dir",
-        token_line="prompts_dir . rmdir ( )",
-        op="Path.rmdir",
-        op_ordinal=0,
-    ): ("empty-only rmdir: _try_remove_empty_prompts_dir removes the prompts dir only when empty."),
     # --- m_3_2_8 (1): atomic-write temp cleanup ----------------------------
     CensusKey(
         rel="src/specify_cli/upgrade/migrations/m_3_2_8_provision_kitty_env.py",
@@ -609,24 +357,6 @@ _ALLOWLIST: dict[CensusKey, str] = {
         op="os.unlink",
         op_ordinal=0,
     ): ("ephemeral atomic-write temp: removes the just-written tmp file on an os.replace failure — a machine temp this function created, never user content."),
-    # --- m_3_3_0 (2): atomic-write temp + non-user machine surface ---------
-    CensusKey(
-        rel="src/specify_cli/upgrade/migrations/m_3_3_0_op_record_schema_v2.py",
-        qualname="_atomic_rewrite",
-        token_line="tmp_path . unlink ( missing_ok = True )",
-        op="Path.unlink",
-        op_ordinal=0,
-    ): ("ephemeral atomic-write temp: finally-block cleanup (missing_ok) of the tmp file _atomic_rewrite created."),
-    CensusKey(
-        rel="src/specify_cli/upgrade/migrations/m_3_3_0_op_record_schema_v2.py",
-        qualname="OpRecordSchemaV2Migration.apply",
-        token_line="path . unlink ( missing_ok = True )",
-        op="Path.unlink",
-        op_ordinal=0,
-    ): (
-        "non-user machine surface: deletes an unsalvageable machine-written kitty-ops Op record "
-        "(missing_ok), per the migration's own salvage plan — not a user asset."
-    ),
 }
 
 
@@ -639,17 +369,7 @@ _ROUTED_MODULES: frozenset[str] = frozenset(
         "cli/commands/init.py",
         "cli/commands/agent/config.py",
         "runtime/migrate.py",
-        "upgrade/migrations/m_3_2_0rc45_retire_standalone_skill_surface.py",
-        "upgrade/migrations/m_3_1_1_charter_rename.py",
-        "upgrade/migrations/m_0_10_0_python_only.py",
-        "upgrade/migrations/m_0_10_2_update_slash_commands.py",
-        "upgrade/migrations/m_2_0_11_remove_clarify_command.py",
-        "upgrade/migrations/m_2_1_2_remove_release_skill.py",
-        "upgrade/migrations/m_2_2_0_profile_context_deployment.py",
-        "upgrade/migrations/m_3_2_0rc43_retire_profile_context_command.py",
         "upgrade/migrations/m_4_0_0rc5_retire_bundled_dashboard.py",
-        "upgrade/migrations/m_0_6_7_ensure_missions.py",
-        "upgrade/migrations/m_unify_charter_activation_finalize.py",
         # #3732: the charter-pack cutover moves .kittify/doctrine/** file by file and
         # removes each source (and the emptied root) through guard_destructive_removal.
         "upgrade/migrations/m_4_0_0rc6_charter_pack_cutover.py",
@@ -718,14 +438,15 @@ def _census_partition(sources: Mapping[str, str]) -> tuple[set[CensusKey], set[C
 
 
 #: Files-scanned floor (NFR-002): the finder scanned 120 files on the planning
-#: base (3717c7ea). A scan that silently shrinks below it is vacuous.
-_FILES_SCANNED_FLOOR = 120
+#: base (3717c7ea) and 56 once the migrations below the 3.2.7 upgrade floor were
+#: removed. A scan that silently shrinks below it is vacuous.
+_FILES_SCANNED_FLOOR = 56
 
 #: Every file carrying an allowlisted site; the line-drift test runs per file.
 _DRIFT_FILES: tuple[str, ...] = tuple(sorted({key.rel for key in _ALLOWLIST}))
 
-_NON_WIDENING_REL = "src/specify_cli/upgrade/migrations/m_0_10_8_fix_memory_structure.py"
-_NON_WIDENING_OP = "shutil.move"
+_NON_WIDENING_REL = "src/specify_cli/cli/commands/init.py"
+_NON_WIDENING_OP = "Path.unlink"
 
 
 def test_every_destructive_literal_is_allowlisted() -> None:
@@ -1016,14 +737,14 @@ def test_reverting_a_routed_call_to_a_raw_literal_is_caught(tmp_path: Path) -> N
     for a raw ``shutil.rmtree(``, and feeds the mutated source through the
     exact same planted-source scan helper the other self-mutation checks use.
     A new unrouted-literal hit must appear at the reverted call site."""
-    routed_module = SPECIFY_CLI_ROOT / "upgrade" / "migrations" / "m_2_0_11_remove_clarify_command.py"
+    routed_module = SPECIFY_CLI_ROOT / "upgrade" / "migrations" / "m_4_0_0rc5_retire_bundled_dashboard.py"
     real_source = routed_module.read_text(encoding="utf-8")
     assert real_source.count("guard_destructive_removal(") == 1, "fixture assumption: exactly one guard call site in this routed module"
 
     reverted_source = real_source.replace("guard_destructive_removal(", "shutil.rmtree(")
     assert reverted_source != real_source
 
-    hits = scan_planted_source(tmp_path, "reverted_m_2_0_11.py", reverted_source, _find_destructive_ops)
+    hits = scan_planted_source(tmp_path, "reverted_m_4_0_0rc5.py", reverted_source, _find_destructive_ops)
 
     assert any(op == "shutil.rmtree" for _lineno, op in hits), (
         f"Non-vacuity failure: reverting the routed guard call at {routed_module.name} to a raw shutil.rmtree(...) was not caught by the scanner. Got: {hits!r}."
@@ -1050,8 +771,9 @@ def _site_linenos(rel: str, op: str | None = None) -> list[int]:
 
 
 def test_mutation_drift_files_cover_the_allowlist() -> None:
-    """Companion floor: the drift test runs over at least the 21 allowlisted files."""
-    assert len(_DRIFT_FILES) >= 21, _DRIFT_FILES
+    """Companion floor: the drift test runs over at least the 6 allowlisted files
+    (21 before the migrations below the 3.2.7 upgrade floor were removed)."""
+    assert len(_DRIFT_FILES) >= 6, _DRIFT_FILES
 
 
 @pytest.mark.parametrize("rel", _DRIFT_FILES)
@@ -1065,8 +787,8 @@ def test_mutation_census_survives_line_drift(rel: str) -> None:
 
 
 def test_second_identical_op_in_exempted_function_fails() -> None:
-    """Non-widening guard: duplicating the exempted ``shutil.move`` statement in
-    ``m_0_10_8_fix_memory_structure.py`` inside its function is reported as unexpected. GREEN on the
+    """Non-widening guard: duplicating the exempted ``Path.unlink`` statement in
+    ``init.py`` inside its function is reported as unexpected. GREEN on the
     line-keyed base (a new line already yields a new key) and must stay GREEN
     on content keys (``op_ordinal`` makes the duplicate a new key)."""
     source = (REPO_ROOT / _NON_WIDENING_REL).read_text(encoding="utf-8")
@@ -1075,7 +797,7 @@ def test_second_identical_op_in_exempted_function_fails() -> None:
 
 
 def test_changed_argument_on_exempted_op_fails() -> None:
-    """Non-widening guard: adding a NAME argument to the exempted ``shutil.move``
+    """Non-widening guard: adding a NAME argument to the exempted ``Path.unlink``
     call (same line, so the line count is unchanged) makes the site unexpected
     and its old entry stale. RED on the line-keyed base (the ``path:line:op``
     key silently keeps blessing the changed argument); GREEN on content keys

@@ -53,23 +53,22 @@ CHECKOUT = Path(__file__).resolve().parents[2]
 #: A generated command file: the version marker in its first lines proves it is ours.
 MARKED_COMMAND_FILE = "<!-- spec-kitty-command-version: 2.1.0 -->\n# spec-kitty.implement\n"
 
-#: The legacy project version this fixture represents.
-_FIXTURE_VERSION = "2.1.0"
+#: The project version this fixture represents: the oldest one ``spec-kitty upgrade``
+#: still upgrades from (``runner.UPGRADE_FLOOR_VERSION``).
+_FIXTURE_VERSION = "3.2.7"
 
 
 def _seeded_tracked_ledger_jsonl() -> str:
     """The tracked migration ledger a realistic ``_FIXTURE_VERSION`` project already carries.
 
-    Under ledger-diff selection (ADR 2026-10-17-1 §3) a legacy project whose
-    ledger is EMPTY re-selects every historical migration -- including pre-2.1.0
-    ones a real 2.1.0 project applied long ago (e.g. ``0.4.8_gitignore_agents``,
-    which re-adds a blanket ``.cursor/`` line that ``3.2.6rc3_narrow_cursor``
-    then flags for manual review). A real 2.1.0 project has already applied every
-    migration whose ``target_version`` is ``<= 2.1.0``; seed those into the
-    TRACKED ledger so the upgrade selects only the post-2.1.0 migrations, exactly
-    as the retired version window did. Clone-local effects never travel in a
-    commit, so clone-local migrations stay unseeded (pending) and re-apply on
-    this checkout (#6233) -- harmless, their effect is ``.git/*``, never committed.
+    Under ledger-diff selection (ADR 2026-10-17-1 §3) a project whose ledger is
+    EMPTY re-selects every declared migration, including ones a real
+    ``_FIXTURE_VERSION`` project applied long ago. Seed every tracked migration
+    whose ``target_version`` is ``<= _FIXTURE_VERSION`` into the TRACKED ledger so
+    the upgrade selects only the later ones, exactly as the retired version window
+    did. Clone-local effects never travel in a commit, so clone-local migrations
+    stay unseeded (pending) and re-apply on this checkout (#6233) -- harmless, their
+    effect is ``.git/*``, never committed.
     """
     import json
     from packaging.version import InvalidVersion, Version
@@ -157,17 +156,19 @@ def make_legacy_project(
     gitignore: str | None,
     extra_files: Mapping[str, str] | None = None,
 ) -> Path:
-    """Create a committed legacy (schema-less, ``2.1.0``) project at *root*.
+    """Create a committed legacy (schema-less, ``3.2.7``) project at *root*.
 
     ``extra_files`` are written and committed with explicit paths (never ``git add -A``).
     """
     root.mkdir(parents=True)
     files: dict[str, str] = {
         ".kittify/metadata.yaml": yaml.dump({"spec_kitty": {"version": _FIXTURE_VERSION, "initialized_at": "2026-01-01T00:00:00"}}),
-        # A realistic 2.1.0 project has already applied every <=2.1.0 migration;
+        # A realistic project has already applied every migration up to its version;
         # without this seed, ledger-diff would replay them all on upgrade (finding).
         ".kittify/migration-ledger.jsonl": _seeded_tracked_ledger_jsonl(),
-        ".kittify/config.yaml": yaml.dump({"agents": {"available": agents}}),
+        # A real 3.2.7 init writes the built-in mission-type activations; the activation
+        # ledger migration then moves them into .kittify/charter/activation.yaml.
+        ".kittify/config.yaml": yaml.dump({"agents": {"available": agents}, "mission_type_activations": ["software-dev", "documentation", "research", "plan"]}),
         "kitty-specs/001-demo/meta.json": '{"mission_slug": "001-demo", "title": "Demo"}\n',
         "kitty-specs/001-demo/tasks/WP01-title.md": (
             "---\nwork_package_id: ''\nwp_code: 'WP01'\ntitle: WP01 Title\nlane: 'planned'\ndependencies: []\nsubtasks: []\n---\n\n# WP01\n"

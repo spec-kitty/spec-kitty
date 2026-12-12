@@ -110,19 +110,6 @@ def _write_config(root: Path, available: list[str]) -> None:
 
 
 @pytest.mark.parametrize("harness", ["gemini", "llxprt"])
-def test_migration_detects_pending_root_context_without_harness_dir(harness: str, tmp_path: Path) -> None:
-    """m_3_3_0 migration must detect a pending root context file with no harness dir."""
-    from specify_cli.upgrade.migrations.m_3_3_0_session_presence_all_harnesses import (
-        SessionPresenceAllHarnessesMigration,
-    )
-
-    _write_config(tmp_path, [harness])
-    # No .gemini/ or .llxprt/ directory, and no root context file yet.
-    migration = SessionPresenceAllHarnessesMigration()
-    assert migration.detect(tmp_path) is True
-
-
-@pytest.mark.parametrize("harness", ["gemini", "llxprt"])
 def test_manager_update_backfills_root_context_without_harness_dir(harness: str, tmp_path: Path) -> None:
     """SessionPresenceManager treats the root context writer as writable (backfill)."""
     from specify_cli.core.agent_config import AgentConfig

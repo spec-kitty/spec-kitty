@@ -124,7 +124,7 @@ def test_failed_migration_preserves_required_schema_version(
     runs on success), green after the preserve/restore fix.
     """
     project_path = tmp_path / "repo"
-    _write_metadata(project_path / ".kittify", version="3.0.0", schema_version=REQUIRED_SCHEMA_VERSION)
+    _write_metadata(project_path / ".kittify", version="3.2.7", schema_version=REQUIRED_SCHEMA_VERSION)
 
     result = _run_failing_upgrade(monkeypatch, project_path)
 
@@ -142,7 +142,7 @@ def test_failed_migration_does_not_advance_legacy_schema(
 ) -> None:
     """A legacy project (no schema_version) is never advanced to the target."""
     project_path = tmp_path / "repo"
-    _write_metadata(project_path / ".kittify", version="3.0.0", schema_version=None)
+    _write_metadata(project_path / ".kittify", version="3.2.7", schema_version=None)
 
     result = _run_failing_upgrade(monkeypatch, project_path)
 
@@ -160,7 +160,7 @@ def test_failed_migration_does_not_advance_below_required_schema(
     """
     below_required = REQUIRED_SCHEMA_VERSION - 1  # type: ignore[operator]
     project_path = tmp_path / "repo"
-    _write_metadata(project_path / ".kittify", version="3.0.0", schema_version=below_required)
+    _write_metadata(project_path / ".kittify", version="3.2.7", schema_version=below_required)
 
     result = _run_failing_upgrade(monkeypatch, project_path)
 
@@ -186,7 +186,7 @@ def test_runner_restores_pre_run_schema_even_if_save_erases_it(
     the pre-run value on the abort path.
     """
     project_path = tmp_path / "repo"
-    _write_metadata(project_path / ".kittify", version="3.0.0", schema_version=REQUIRED_SCHEMA_VERSION)
+    _write_metadata(project_path / ".kittify", version="3.2.7", schema_version=REQUIRED_SCHEMA_VERSION)
 
     def _erasing_save(self: ProjectMetadata, kittify_dir: Path) -> bool:
         data = {
@@ -223,7 +223,7 @@ def test_successful_upgrade_stamps_target_schema(
 ) -> None:
     project_path = tmp_path / "repo"
     below_required = REQUIRED_SCHEMA_VERSION - 1  # type: ignore[operator]
-    _write_metadata(project_path / ".kittify", version="3.0.0", schema_version=below_required)
+    _write_metadata(project_path / ".kittify", version="3.2.7", schema_version=below_required)
 
     runner = MigrationRunner(project_path)
     monkeypatch.setattr(
@@ -246,7 +246,7 @@ def test_rerun_after_successful_upgrade_applies_zero_migrations(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
     project_path = tmp_path / "repo"
-    _write_metadata(project_path / ".kittify", version="3.0.0", schema_version=REQUIRED_SCHEMA_VERSION)
+    _write_metadata(project_path / ".kittify", version="3.2.7", schema_version=REQUIRED_SCHEMA_VERSION)
     migration = _SuccessMigration()
 
     def _run() -> object:

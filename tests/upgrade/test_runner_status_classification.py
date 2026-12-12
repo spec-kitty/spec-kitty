@@ -73,7 +73,7 @@ def test_not_needed_migration_is_reported_as_skipped(monkeypatch, tmp_path: Path
     runner = MigrationRunner(project_path)
     migration = _NotNeededMigration()
 
-    monkeypatch.setattr(runner.detector, "detect_version", lambda: "1.0.0")
+    monkeypatch.setattr(runner.detector, "detect_version", lambda: "3.2.7")
     monkeypatch.setattr(
         "specify_cli.upgrade.runner.MigrationRegistry.get_applicable",
         lambda _from, _to, project_path=None: [migration],  # noqa: ARG005
@@ -99,7 +99,7 @@ def test_already_applied_migration_is_reported_as_skipped(
 
     runner = MigrationRunner(project_path)
 
-    monkeypatch.setattr(runner.detector, "detect_version", lambda: "1.0.0")
+    monkeypatch.setattr(runner.detector, "detect_version", lambda: "3.2.7")
     monkeypatch.setattr(
         "specify_cli.upgrade.runner.MigrationRegistry.get_applicable",
         lambda _from, _to, project_path=None: [migration],  # noqa: ARG005
@@ -129,7 +129,7 @@ def test_upgrade_creates_worktree_metadata_when_only_kitty_specs_exists(
     runner = MigrationRunner(project_path)
     migration = _AppliedMigration()
 
-    monkeypatch.setattr(runner.detector, "detect_version", lambda: "1.0.0")
+    monkeypatch.setattr(runner.detector, "detect_version", lambda: "3.2.7")
     monkeypatch.setattr(
         "specify_cli.upgrade.runner.MigrationRegistry.get_applicable",
         lambda _from, _to, project_path=None: [migration],  # noqa: ARG005
@@ -152,14 +152,14 @@ def test_worktree_upgrade_stamps_schema_version_after_metadata_save(
     worktree = project_path / ".worktrees" / "001-feature-lane-a"
     (worktree / ".kittify").mkdir(parents=True)
     ProjectMetadata(
-        version="1.0.0",
+        version="3.2.7",
         initialized_at=now_utc(),
     ).save(worktree / ".kittify")
 
     runner = MigrationRunner(project_path)
     migration = _AppliedMigration()
 
-    monkeypatch.setattr(runner.detector, "detect_version", lambda: "1.0.0")
+    monkeypatch.setattr(runner.detector, "detect_version", lambda: "3.2.7")
     monkeypatch.setattr(
         "specify_cli.upgrade.runner.MigrationRegistry.get_applicable",
         lambda _from, _to, project_path=None: [migration],  # noqa: ARG005
@@ -184,25 +184,25 @@ def test_no_migrations_stamps_existing_worktree_schema_version(
 ) -> None:
     project_path = _setup_project(tmp_path)
     ProjectMetadata(
-        version="1.0.0",
+        version="3.2.7",
         initialized_at=now_utc(),
     ).save(project_path / ".kittify")
     worktree = project_path / ".worktrees" / "001-feature-lane-a"
     (worktree / ".kittify").mkdir(parents=True)
     ProjectMetadata(
-        version="1.0.0",
+        version="3.2.7",
         initialized_at=now_utc(),
     ).save(worktree / ".kittify")
 
     runner = MigrationRunner(project_path)
 
-    monkeypatch.setattr(runner.detector, "detect_version", lambda: "1.0.0")
+    monkeypatch.setattr(runner.detector, "detect_version", lambda: "3.2.7")
     monkeypatch.setattr(
         "specify_cli.upgrade.runner.MigrationRegistry.get_applicable",
         lambda _from, _to, project_path=None: [],  # noqa: ARG005
     )
 
-    result = runner.upgrade("1.0.0", include_worktrees=True, worktree_selection=WorktreeSelection.all())
+    result = runner.upgrade("3.2.7", include_worktrees=True, worktree_selection=WorktreeSelection.all())
 
     assert result.success is True
     main_metadata = yaml.safe_load(
@@ -219,12 +219,12 @@ def test_upgrade_rejects_downgrade_target(monkeypatch, tmp_path: Path) -> None:
     project_path = _setup_project(tmp_path)
     runner = MigrationRunner(project_path)
 
-    monkeypatch.setattr(runner.detector, "detect_version", lambda: "2.0.9")
+    monkeypatch.setattr(runner.detector, "detect_version", lambda: "3.2.8")
 
-    result = runner.upgrade("1.0.0", include_worktrees=False)
+    result = runner.upgrade("3.2.7", include_worktrees=False)
 
     assert result.success is False
-    assert result.errors == ["Refusing to downgrade project metadata from 2.0.9 to 1.0.0"]
+    assert result.errors == ["Refusing to downgrade project metadata from 3.2.8 to 3.2.7"]
 
 
 def test_upgrade_persists_successful_migrations_before_later_failure(
@@ -236,7 +236,7 @@ def test_upgrade_persists_successful_migrations_before_later_failure(
     first = _AppliedMigration()
     second = _FailingMigration()
 
-    monkeypatch.setattr(runner.detector, "detect_version", lambda: "1.0.0")
+    monkeypatch.setattr(runner.detector, "detect_version", lambda: "3.2.7")
     monkeypatch.setattr(
         "specify_cli.upgrade.runner.MigrationRegistry.get_applicable",
         lambda _from, _to, project_path=None: [first, second],  # noqa: ARG005
@@ -270,7 +270,7 @@ def test_repeated_not_needed_upgrade_does_not_grow_applied_migrations(
 
     def _run() -> None:
         runner = MigrationRunner(project_path)
-        monkeypatch.setattr(runner.detector, "detect_version", lambda: "1.0.0")
+        monkeypatch.setattr(runner.detector, "detect_version", lambda: "3.2.7")
         monkeypatch.setattr(
             "specify_cli.upgrade.runner.MigrationRegistry.get_applicable",
             lambda _from, _to, project_path=None: [migration],  # noqa: ARG005
@@ -294,12 +294,12 @@ def test_worktree_skipped_migration_keeps_last_upgraded_at_stable_on_rerun(
     project_path = _setup_project(tmp_path)
     worktree = project_path / ".worktrees" / "001-feature-lane-a"
     (worktree / ".kittify").mkdir(parents=True)
-    ProjectMetadata(version="1.0.0", initialized_at=now_utc()).save(worktree / ".kittify")
+    ProjectMetadata(version="3.2.7", initialized_at=now_utc()).save(worktree / ".kittify")
     migration = _NotNeededMigration()
 
     def _run() -> None:
         runner = MigrationRunner(project_path)
-        monkeypatch.setattr(runner.detector, "detect_version", lambda: "1.0.0")
+        monkeypatch.setattr(runner.detector, "detect_version", lambda: "3.2.7")
         monkeypatch.setattr(
             "specify_cli.upgrade.runner.MigrationRegistry.get_applicable",
             lambda _from, _to, project_path=None: [migration],  # noqa: ARG005
@@ -333,7 +333,7 @@ def test_save_skips_write_when_only_timestamp_changes(tmp_path: Path) -> None:
     """save() is a no-op when only last_upgraded_at would change (issue #1871)."""
     kdir = tmp_path / ".kittify"
     kdir.mkdir()
-    metadata = ProjectMetadata(version="1.0.0", initialized_at=datetime(2026, 1, 1))
+    metadata = ProjectMetadata(version="3.2.7", initialized_at=datetime(2026, 1, 1))
 
     assert metadata.save(kdir) is True  # first write
     path = kdir / "metadata.yaml"
@@ -360,7 +360,7 @@ def test_root_upgrade_no_op_keeps_metadata_stable(
 
     def _run() -> None:
         runner = MigrationRunner(project_path)
-        monkeypatch.setattr(runner.detector, "detect_version", lambda: "1.0.0")
+        monkeypatch.setattr(runner.detector, "detect_version", lambda: "3.2.7")
         monkeypatch.setattr(
             "specify_cli.upgrade.runner.MigrationRegistry.get_applicable",
             lambda _from, _to, project_path=None: [migration],  # noqa: ARG005
@@ -410,7 +410,7 @@ def test_metadata_load_initialized_at_fallback_is_aware_utc(
     kittify = tmp_path / ".kittify"
     kittify.mkdir()
     (kittify / "metadata.yaml").write_text(
-        "spec_kitty:\n  version: 1.0.0\n",  # no initialized_at key at all
+        "spec_kitty:\n  version: 3.2.7\n",  # no initialized_at key at all
         encoding="utf-8",
     )
 
@@ -438,11 +438,11 @@ def test_no_migrations_needed_bumps_last_upgraded_at_as_aware_utc(
     monkeypatch.setattr(clock_module, "DEFAULT_CLOCK", FrozenClock(instant=frozen_instant))
 
     project_path = _setup_project(tmp_path)
-    ProjectMetadata(version="1.0.0", initialized_at=now_utc()).save(project_path / ".kittify")
+    ProjectMetadata(version="3.2.7", initialized_at=now_utc()).save(project_path / ".kittify")
 
     runner = MigrationRunner(project_path)
     migration = _NotNeededMigration()
-    monkeypatch.setattr(runner.detector, "detect_version", lambda: "1.0.0")
+    monkeypatch.setattr(runner.detector, "detect_version", lambda: "3.2.7")
     monkeypatch.setattr(
         "specify_cli.upgrade.runner.MigrationRegistry.get_applicable",
         lambda _from, _to, project_path=None: [migration],  # noqa: ARG005
@@ -479,7 +479,7 @@ def test_create_initial_metadata_initialized_at_is_aware_utc(
     # No metadata.yaml pre-exists -> forces _create_initial_metadata.
     runner = MigrationRunner(project_path)
     migration = _AppliedMigration()
-    monkeypatch.setattr(runner.detector, "detect_version", lambda: "1.0.0")
+    monkeypatch.setattr(runner.detector, "detect_version", lambda: "3.2.7")
     monkeypatch.setattr(
         "specify_cli.upgrade.runner.MigrationRegistry.get_applicable",
         lambda _from, _to, project_path=None: [migration],  # noqa: ARG005

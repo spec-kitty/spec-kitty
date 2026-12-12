@@ -90,7 +90,7 @@ def _setup_upgrade_project(tmp_path: Path) -> Path:
     kittify_dir.mkdir()
     (kittify_dir / "metadata.yaml").write_text(
         "spec_kitty:\n"
-        "  version: '1.0.0a1'\n"
+        "  version: '3.2.7'\n"
         "  initialized_at: '2026-01-01T00:00:00'\n"
         "environment:\n"
         "  python_version: '3.12'\n"
@@ -190,9 +190,9 @@ def test_default_migrations_pending_commit_behavior_characterization(
 
     # --- a single successful, no-manual-review migration (the default path).
     fake_migration = MagicMock(
-        migration_id="3.2.0a4_safe_globalize_commands",
-        description="Safely remove lingering per-project spec-kitty command files",
-        target_version="3.2.0a4",
+        migration_id="3.2.8_char_net_stub",
+        description="Char-net stub: one pending migration that succeeds",
+        target_version="3.2.8",
     )
     monkeypatch.setattr(
         "specify_cli.upgrade.registry.MigrationRegistry.get_applicable",
@@ -202,17 +202,17 @@ def test_default_migrations_pending_commit_behavior_characterization(
         "specify_cli.upgrade.runner.MigrationRunner.upgrade",
         lambda self, *args, **kwargs: UpgradeResult(
             success=True,
-            from_version="1.0.0a1",
-            to_version="3.2.0a4",
-            migrations_applied=["3.2.0a4_safe_globalize_commands"],
-            migration_results={"3.2.0a4_safe_globalize_commands": MigrationResult(success=True)},
+            from_version="3.2.7",
+            to_version="3.2.8",
+            migrations_applied=["3.2.8_char_net_stub"],
+            migration_results={"3.2.8_char_net_stub": MigrationResult(success=True)},
         ),
     )
 
     _run_upgrade(
         dry_run=False,
         force=True,
-        target="3.2.0a4",
+        target="3.2.8",
         json_output=True,
         verbose=False,
         no_worktrees=True,
@@ -242,7 +242,7 @@ def test_default_migrations_pending_commit_behavior_characterization(
 
     # (c) the commit-message format/text (fully test-controlled inputs, so
     # an exact-match assertion is appropriate — not an env-derived value).
-    assert commit_message == "chore: apply spec-kitty upgrade changes (1.0.0a1 -> 3.2.0a4)"
+    assert commit_message == "chore: apply spec-kitty upgrade changes (3.2.7 -> 3.2.8)"
 
     # (d) the SET of churn paths committed — set-equality, not subset.
     committed_paths = {str(p) for p in commit_paths}
@@ -262,5 +262,5 @@ def test_default_migrations_pending_commit_behavior_characterization(
     # (contract C4). This is a call-level pin on the seam being used, not an
     # execution of an actual worktree upgrade (out of scope here; see C5).
     assert len(commit_touched_checkout_from_versions) == 1
-    assert commit_touched_checkout_from_versions[0] == "1.0.0a1"
-    assert commit_touched_checkout_to_versions[0] == "3.2.0a4"
+    assert commit_touched_checkout_from_versions[0] == "3.2.7"
+    assert commit_touched_checkout_to_versions[0] == "3.2.8"

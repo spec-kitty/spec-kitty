@@ -512,18 +512,15 @@ def test_lane_consolidation_baseline_entries_are_currently_real() -> None:
 # publish-to-origin prose never contain the "spec-kitty " prefix at all, so they
 # never match the fixed-string search in the first place.
 #
-# The one exception is a shipped migration, whose module is never edited
-# (its content hash is recorded in the migration ledger).
+# The baseline is empty: its one entry, the shipped migration
+# m_3_1_1_direct_canonical_commands (never edited, its content hash is in the
+# migration ledger), was removed with the migrations below the 3.2.7 upgrade floor.
 _COMMAND_SURFACE_PHRASE: str = "spec-kitty merge"
 _COMMAND_SURFACE_PHRASE_PATTERN = re.compile(r"spec-kitty merge(?![\w-])", re.IGNORECASE)
 _COMMAND_SURFACE_SCAN_ROOTS: tuple[str, ...] = ("src",)
 _COMMAND_SURFACE_PACK_ROOTS: tuple[str, ...] = ("packs/built-in", "packs/internal")
 
-_COMMAND_SURFACE_PHRASE_BASELINE: frozenset[str] = frozenset(
-    {
-        "src/specify_cli/upgrade/migrations/m_3_1_1_direct_canonical_commands.py",
-    }
-)
+_COMMAND_SURFACE_PHRASE_BASELINE: frozenset[str] = frozenset()
 
 
 def _is_command_surface_phrase_hit(line: str) -> bool:
