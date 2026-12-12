@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://spec-kitty.dev/contracts/compat-planner/v2.json",
+  "$id": "urn:spec-kitty:contract:compat-planner:2",
   "title": "spec-kitty upgrade --json output",
   "description": "Stable JSON contract for the compatibility planner output emitted by `spec-kitty upgrade --json` and `spec-kitty upgrade --dry-run --json`. Stable across patch releases of spec-kitty-cli; minor releases may add fields with sensible defaults; major releases may break the contract with CHANGELOG notice. This is the live contract, schema_version 2 (#8143). It supersedes schema_version 1, kept unchanged as the archived record of Mission cli-upgrade-nag-lazy-project-migrations-01KQ6YDN (kitty-specs/.../contracts/compat-planner.json); that version 1 also stays the `compatibility` envelope of the frozen `upgrade --plan-json` contract.",
   "type": "object",
