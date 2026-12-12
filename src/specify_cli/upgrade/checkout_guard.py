@@ -33,7 +33,7 @@ from pathlib import Path
 from typing import Any
 
 from mission_runtime import MissionTopology
-from specify_cli.core.constants import KITTY_SPECS_DIR, WORKTREES_DIR
+from specify_cli.core.constants import WORKTREES_DIR
 from specify_cli.core.git_ops import get_current_branch, resolve_primary_branch
 from specify_cli.core.paths import MissionMetaReadError, load_meta_fail_closed
 from specify_cli.lanes.branch_naming import parse_mission_slug_from_branch
@@ -90,7 +90,9 @@ def _inside_work_tree(path: Path) -> bool:
 
 def _unresolvable_reason(project: Path, token: str) -> str | None:
     """Why a Mission directory named for *token* is invisible to the resolver: no or unreadable ``meta.json``."""
-    for candidate in sorted((project / KITTY_SPECS_DIR).glob(f"*{token}*")):
+    from specify_cli.context.mission_resolver import iter_kitty_specs_children
+
+    for candidate in (child for child in iter_kitty_specs_children(project) if token in child.name):
         try:
             meta = load_meta_fail_closed(candidate)
         except MissionMetaReadError as exc:
