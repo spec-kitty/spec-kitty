@@ -4940,6 +4940,12 @@
   owning_workstream: none
   current_target: true
   notes: null
+- path: docs/migrations/upgrade-floor.md
+  tag: current
+  divio_type: how-to
+  owning_workstream: none
+  current_target: true
+  notes: null
 - path: docs/migrations/upgrade-to-0-12-0.md
   tag: current
   divio_type: how-to
