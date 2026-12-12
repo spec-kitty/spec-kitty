@@ -526,10 +526,10 @@
     {
       "retired": "tests/integration/retrospective/test_strict_flow_skip_empty_reason_rejected.py",
       "replaced_by": [
-        "tests/retrospective/test_strict_flow_skip_empty_reason_rejected.py"
+        "tests/retrospective/test_events.py"
       ],
       "issue": 6101,
-      "note": "Moved, not absorbed: it integrates nothing (no git, no CLI process; pure functions or in-process APIs on temporary files), so it belongs in the unit tier of its module's tree, where it runs on every pull request instead of only nightly. Its integration marker became unit."
+      "note": "First moved to the unit tier of its module's tree, then removed: its one check (emit_skipped refuses an empty skip reason) is test_emit_skipped_empty_reason_raises in test_events.py, beside the whitespace-only case."
     },
     {
       "retired": "tests/integration/retrospective/test_wp04_coverage_branches.py",
