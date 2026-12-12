@@ -94,6 +94,7 @@ _REQUIRED_TOP_LEVEL_KEYS = {
     "install_method",
     "upgrade_hint",
     "pending_migrations",
+    "refusal_code",
     "rendered_human",
 }
 
@@ -130,8 +131,8 @@ def _validate_json_contract(payload: dict[str, Any]) -> None:
     missing = _REQUIRED_TOP_LEVEL_KEYS - set(payload.keys())
     assert not missing, f"JSON output missing required keys: {missing}"
 
-    # schema_version must be 1
-    assert payload["schema_version"] == 1, f"Expected schema_version=1, got {payload['schema_version']!r}"
+    # schema_version must be 2 (#8143)
+    assert payload["schema_version"] == 2, f"Expected schema_version=2, got {payload['schema_version']!r}"
 
     # case must be one of the enumerated tokens
     valid_cases = {
@@ -142,6 +143,7 @@ def _validate_json_contract(payload: dict[str, Any]) -> None:
         "project_not_initialized",
         "project_metadata_corrupt",
         "install_method_unknown",
+        "project_below_upgrade_floor",
     }
     assert payload["case"] in valid_cases, f"case {payload['case']!r} not in {valid_cases}"
 
@@ -410,7 +412,7 @@ def test_cli_update_available_json_contract(tmp_path: Path) -> None:
     assert result.exit_code == 0, f"Exit {result.exit_code}; output: {result.output}"
     payload = json.loads(result.output)
     _validate_json_contract(payload)
-    assert payload["schema_version"] == 1
+    assert payload["schema_version"] == 2
     assert payload["cli"]["is_outdated"] is True
 
 

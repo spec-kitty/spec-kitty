@@ -584,7 +584,7 @@ class TestPlan:
             "upgrade_hint", "pending_migrations", "rendered_human",
         }
         assert required.issubset(set(result.rendered_json.keys()))
-        assert result.rendered_json["schema_version"] == 1
+        assert result.rendered_json["schema_version"] == 2
 
 
 # ---------------------------------------------------------------------------

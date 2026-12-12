@@ -269,7 +269,19 @@ spec-kitty upgrade --dry-run --json | jq '.pending_migrations | length'
 # 3
 ```
 
-Schema (stable across patch releases):
+A project below the 3.2.7 upgrade floor is refused by `spec-kitty upgrade`. Its preview says so in
+structured fields, so a script never needs to read `rendered_human`:
+
+```bash
+spec-kitty upgrade --dry-run --json | jq '{decision, refusal_code, exit_code, state: .project.state}'
+# {"decision": "BLOCK_UPGRADE_FLOOR", "refusal_code": "UPGRADE_FLOOR_REFUSED", "exit_code": 1, "state": "below_floor"}
+```
+
+`exit_code` is the code the real `spec-kitty upgrade` exits with. The `--dry-run --json` process
+itself exits 0, as every preview does, so branch on these fields rather than on the process exit.
+See [the upgrade floor](../../../migrations/upgrade-floor.md) for the route through 3.2.7.
+
+Schema (stable across patch releases; `schema_version` 2 since this refusal was added, #8143):
 [`kitty-specs/cli-upgrade-nag-lazy-project-migrations-01KQ6YDN/contracts/compat-planner.json`](https://github.com/spec-kitty/spec-kitty/blob/main/kitty-specs/cli-upgrade-nag-lazy-project-migrations-01KQ6YDN/contracts/compat-planner.json)
 
 ---

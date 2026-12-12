@@ -310,7 +310,7 @@ class TestRenderJson:
         p = _make_plan(Decision.ALLOW, Fr023Case.NONE)
         obj = render_json(p)
         self._validate_against_schema(obj)
-        assert obj["schema_version"] == 1
+        assert obj["schema_version"] == 2
         assert obj["case"] == "none"
         assert obj["decision"] == "ALLOW"
         assert obj["exit_code"] == 0
