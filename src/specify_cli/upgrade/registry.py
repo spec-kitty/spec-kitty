@@ -270,26 +270,8 @@ def _own_run_settles_superseded_predecessor(ledger: MigrationLedger, migration: 
     return migration_settled(ledger, migration)
 
 
-def settled_in_selection_view(project_path: Path, migration_id: str) -> bool:
-    """True when ``get_applicable`` would treat *migration_id* as settled for *project_path* (#6669).
-
-    Uses the same predicate as :meth:`MigrationRegistry.get_applicable`
-    (:func:`_settled_in_view`): the id is a ``success`` record in its
-    authoritative ledger partition, or an unsettled ledger-adoption migration
-    will settle it on apply — and, for a migration that declares a
-    ``predecessor_id``, that predecessor's own outcome settles it too (#6688).
-    ``ledger_adoption`` migrations are never target capped, so every declared
-    migration feeds the adoption probe. An unknown id was never recorded and
-    returns False.
-    """
-    migration = MigrationRegistry.get_by_id(migration_id)
-    if migration is None:
-        return False
-    return migration_settled_in_view(project_path, migration)
-
-
 def migration_settled_in_view(project_path: Path | str, migration: BaseMigration) -> bool:
-    """:func:`settled_in_selection_view` for a migration object, registered or not (#6688).
+    """True when ``get_applicable`` would treat *migration* as settled for *project_path* (#6669, #6688).
 
     The runner's skip gate holds the migration it is about to apply, so it asks by
     object: an id lookup would answer False for one the registry does not carry.

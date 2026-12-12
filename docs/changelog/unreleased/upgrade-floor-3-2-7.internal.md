@@ -1,0 +1,1 @@
+- **Migrations below the 3.2.7 upgrade floor are removed**: 102 migrations and 6 helper modules go; 12 below-floor migrations stay because supported projects still depend on them (clone-local re-application, kept imports, doctor fixes, ledger records).

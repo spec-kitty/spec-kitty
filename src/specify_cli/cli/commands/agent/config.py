@@ -21,14 +21,11 @@ from specify_cli.core.agent_config import (
     AgentConfig,
     AgentConfigError,
 )
+from specify_cli.agent_utils.directories import AGENT_DIR_TO_KEY, AGENT_DIRS
 from specify_cli.core.utils import write_text_within_directory
 from specify_cli.gitignore_manager import GitignoreBlockError, GitignoreManager, GitignorePathError
 from specify_cli.runtime.agent_commands import get_global_command_dir
 from specify_cli.session_presence.hooks.claude_code_hook import ClaudeCodeHookRegistrar
-from specify_cli.upgrade.migrations.m_0_9_1_complete_lane_migration import (
-    AGENT_DIR_TO_KEY,
-    CompleteLaneMigration,
-)
 from specify_cli.skills._agent_roster import SUPPORTED_AGENTS as _SKILL_ONLY_ROSTER
 from specify_cli.task_utils import find_repo_root
 
@@ -52,7 +49,7 @@ app = typer.Typer(
 # Reverse mapping: key to (dir, subdir)
 KEY_TO_AGENT_DIR = {
     AGENT_DIR_TO_KEY[agent_dir]: (agent_dir, subdir)
-    for agent_dir, subdir in CompleteLaneMigration.AGENT_DIRS
+    for agent_dir, subdir in AGENT_DIRS
     if agent_dir in AGENT_DIR_TO_KEY
 }
 #: Derived from the single roster authority (#1941); no standalone literal

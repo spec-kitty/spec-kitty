@@ -152,8 +152,8 @@ When adding a `GitClass.IGNORED` surface to `state/contract.py`:
 - `src/specify_cli/gitignore_manager.py` — `RUNTIME_PROTECTED_ENTRIES`,
   `GitignoreManager.protect_all_agents()`
 - Reference implementations:
-  - [`src/specify_cli/upgrade/migrations/m_3_2_3_encoding_provenance_gitignore_backfill.py`](../../../src/specify_cli/upgrade/migrations/m_3_2_3_encoding_provenance_gitignore_backfill.py)
-  - [`src/specify_cli/upgrade/migrations/m_3_2_4_runtime_dirs_gitignore_backfill.py`](../../../src/specify_cli/upgrade/migrations/m_3_2_4_runtime_dirs_gitignore_backfill.py)
+  - `src/specify_cli/upgrade/migrations/m_3_2_3_encoding_provenance_gitignore_backfill.py` (removed with the migrations below the 3.2.7 upgrade floor; see [the upgrade floor](../../migrations/upgrade-floor.md))
+  - `src/specify_cli/upgrade/migrations/m_3_2_4_runtime_dirs_gitignore_backfill.py` (removed with the migrations below the 3.2.7 upgrade floor; see [the upgrade floor](../../migrations/upgrade-floor.md))
   - `src/specify_cli/upgrade/migrations/m_3_2_5_agents_skills_gitignore_backfill.py` (removed once superseded; see git history)
 - Contract tests:
   [`tests/specify_cli/test_gitignore_contract.py`](../../../tests/specify_cli/test_gitignore_contract.py)
