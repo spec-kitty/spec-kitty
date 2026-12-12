@@ -88,6 +88,10 @@ def test_context_mission_create_then_upgrade_changes_no_file(project: Path) -> N
     assert created.returncode == 0, unwrapped(created)
     git(project, "add", "-A")
     git(project, "commit", "-q", "-m", "mission created")
+    # `mission create` leaves the Mission branch checked out, and `upgrade` refuses to run there
+    # (UPGRADE_ON_MISSION_BRANCH, #8041): upgrade from the repository root checkout on the
+    # primary branch, the route that refusal prints.
+    git(project, "switch", "-q", "main")
     before = snapshot(project)
 
     preview = cli(project, "upgrade", "--dry-run", "--json", "--no-worktrees")
