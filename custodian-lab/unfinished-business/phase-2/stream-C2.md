@@ -191,3 +191,176 @@ same day, both relayed by the dispatcher.
 - **Subagent limits.** After 20:30 UTC subagents on this session's model were
   refused; later reviews run on a different model of the same family, which I
   state in each PR.
+
+## 7. Rulings on the removal (#8215) [D, operator, relayed 13 Dec 22:12 UTC]
+
+1. The two lists held empty only by a cap of 0 get an emptiness assertion in
+   their own gate. Done: `test_coord_writer_allow_list_is_empty`,
+   `test_signature_allowlist_is_empty` (#8215, head `bf0140c2`).
+2. Retired-surface burn-down: the lost one-way property is accepted; no
+   per-pair rule. The audit below is the follow-up.
+3. Own-root ratio floor: removal confirmed.
+4. The remaining counts (formatter-exclude count, PT-style ceilings, the
+   issue-named census high-water mark, the exact pin) are retired too, in a
+   follow-up PR after #8215. **Not started.**
+5. `ALLOWLIST_DRAIN_BY` is deleted, stated prominently, with a note against
+   ADR 2026-11-06-2. Done in #8215.
+
+Also done on direction: #8202 reduced to its `AGENTS.md` sentence (head
+`87d76f7f`); #8212 has the lander's three MINOR folds (head `9d157889`).
+
+## 8. Retired-surface audit (ruling 2)
+
+Source: `scripts/docs/retired_surface_landing.yaml` (the list as it stood when
+the gate landed, #7520) against `scripts/docs/retired_surface_burndown.yaml`
+on `main` at `dc5ac462`. [RV] counts computed from the two files.
+
+**Totals.** 89 (page, surface) pairs at landing; 70 remain; 19 drained; none
+was added. Two pairs were lowered without being drained
+(`architecture/diagrams/01_context/README.md` Zeitgeist 4 to 1,
+`architecture/vision/README.md` Zeitgeist 2 to 1).
+
+| Surface | Pairs at landing | Pairs now | Lines now | Gone from the product? |
+|---|---|---|---|---|
+| `/spec-kitty.merge` | 24 | 24 | 33 | Yes: the slash command is `/spec-kitty.consolidate` |
+| Zeitgeist | 15 | 6 | 7 | Yes (client removed, #6164) |
+| `spec-kitty merge` | 11 | 10 | 16 | Renamed; a stub remains, see below |
+| `saas_client` | 8 | 6 | 6 | Package gone; one seam name remains, see below |
+| `src/doctrine` | 6 | 6 | 30 | Yes (now `src/charter/offering`) |
+| `src/specify_cli/sync` | 4 | 2 | 4 | Yes |
+| `spec-kitty auth` | 2 | 2 | 7 | Yes, the command is not registered |
+| `src/specify_cli/delivery` | 2 | 1 | 1 | Yes |
+| `spec-kitty dashboard` | 2 | 2 | 3 | Yes, not registered |
+| `src/specify_cli/dashboard` | 2 | 2 | 2 | Yes |
+| `src/specify_cli/saas` | 2 | 2 | 2 | Yes |
+| `spec-kitty sync` | 2 | 1 | 9 | Yes, not registered |
+| `spec-kitty live-work` | 2 | 2 | 2 | Yes, not registered |
+| `src/specify_cli/tracker/saas_service.py` | 1 | 1 | 1 | Yes |
+| `spec-kitty moments` | 1 | 1 | 3 | Yes, not registered |
+| `src/specify_cli/cli/commands/sync.py` | 1 | 1 | 2 | Yes |
+| `/spec-kitty.dashboard` | 1 | 1 | 1 | Yes |
+| `src/specify_cli/egress.py`, `tracker/saas_client.py`, `src/specify_cli/auth` | 1 each | 0 | 0 | Yes; drained |
+
+Remaining pairs by section: guides 32, architecture 20, api 8, development 4,
+migrations 4, operations 2. Each section has an open, unassigned sub-issue of
+epic #3891 (#7523 to #7528); #7522 (context) is closed and its pairs are
+drained.
+
+**Is the surface really gone?** [RV]
+- Every retired path I checked is absent from `src/` (12 of 12), and
+  `tests/architectural/test_no_retired_subsystems.py` keeps them absent.
+- `auth`, `dashboard`, `sync`, `live-work` and `moments` are not registered
+  commands.
+- **`spec-kitty merge` is still registered**, as a deprecated stub whose help
+  reads "[REMOVED] Renamed to `spec-kitty consolidate` -- this stub always
+  fails." Deliberate. *Needs a decision:* when the stub goes.
+- **`specify_cli.invocation.adapters` still exports
+  `register_saas_client_factory` and `get_saas_client`**; the module says the
+  factory "is never called in production". A hosted-era seam with no
+  open-core user. *Needs a decision:* remove it, or keep it as the
+  consumer-side seam the charter still allows.
+- Eight `src/` files mention Zeitgeist or `saas_client` in comments that
+  explain a removal. History; not cruft worth a change.
+
+**The docs residue is the burn-down itself.** The clear cruft is the rename:
+34 pairs (49 lines) say `/spec-kitty.merge` or `spec-kitty merge` where the
+product says `consolidate`, 32 of them in `guides/`. [R] One ordinary PR
+after #8215 lands, since until then each drained pair also needs the central
+count lowered. The other 36 pairs describe removed hosted surfaces or the old
+`src/doctrine` tree in architecture and API pages; those need rewriting by
+someone who knows what the page should now say, which is what #7523 to #7528
+are for.
+
+**Full pair list** (landing lines, current lines):
+
+| Page | Surface | Landing lines | Current lines |
+|---|---|---|---|
+| `api/batch-api-contract.md` | `spec-kitty auth` | 1 | 1 |
+| `api/batch-api-contract.md` | `src/specify_cli/delivery` | 1 | 1 |
+| `api/batch-api-contract.md` | `src/specify_cli/sync` | 3 | 3 |
+| `api/batch-api-contract.md` | `src/specify_cli/tracker/saas_service.py` | 1 | 1 |
+| `api/configuration.md` | `Zeitgeist` | 1 | drained |
+| `api/configuration.md` | `spec-kitty moments` | 3 | 3 |
+| `api/environment-variables.md` | `spec-kitty merge` | 1 | 1 |
+| `api/file-structure.md` | `/spec-kitty.merge` | 1 | 1 |
+| `api/skills/spk-gate-mission-review.md` | `spec-kitty merge` | 1 | 1 |
+| `architecture/00_landscape/README.md` | `Zeitgeist` | 1 | 1 |
+| `architecture/00_landscape/README.md` | `saas_client` | 1 | 1 |
+| `architecture/00_landscape/README.md` | `spec-kitty dashboard` | 1 | 1 |
+| `architecture/00_landscape/README.md` | `src/doctrine` | 3 | 3 |
+| `architecture/00_landscape/README.md` | `src/specify_cli/dashboard` | 1 | 1 |
+| `architecture/04_implementation_mapping/README.md` | `Zeitgeist` | 2 | 2 |
+| `architecture/04_implementation_mapping/README.md` | `saas_client` | 1 | 1 |
+| `architecture/04_implementation_mapping/README.md` | `src/specify_cli/dashboard` | 1 | 1 |
+| `architecture/04_implementation_mapping/README.md` | `src/specify_cli/saas` | 1 | 1 |
+| `architecture/05_ownership_map.md` | `Zeitgeist` | 1 | 1 |
+| `architecture/05_ownership_map.md` | `saas_client` | 1 | 1 |
+| `architecture/05_ownership_map.md` | `src/doctrine` | 3 | 3 |
+| `architecture/05_ownership_map.md` | `src/specify_cli/saas` | 1 | 1 |
+| `architecture/05_ownership_map.md` | `src/specify_cli/sync` | 1 | 1 |
+| `architecture/README.md` | `Zeitgeist` | 3 | drained |
+| `architecture/diagrams/01_context/README.md` | `Zeitgeist` | 4 | 1 |
+| `architecture/diagrams/01_context/README.md` | `saas_client` | 1 | 1 |
+| `architecture/diagrams/02_containers/README.md` | `Zeitgeist` | 1 | drained |
+| `architecture/diagrams/02_containers/runtime-execution-domain.md` | `Zeitgeist` | 1 | drained |
+| `architecture/documentation-mission.md` | `/spec-kitty.merge` | 1 | 1 |
+| `architecture/mission-type-resolution.md` | `src/doctrine` | 2 | 2 |
+| `architecture/vision/README.md` | `Zeitgeist` | 2 | 1 |
+| `architecture/vision/README.md` | `saas_client` | 1 | 1 |
+| `context/README.md` | `Zeitgeist` | 2 | drained |
+| `context/identity.md` | `saas_client` | 1 | drained |
+| `context/identity.md` | `src/specify_cli/egress.py` | 1 | drained |
+| `context/identity.md` | `src/specify_cli/tracker/saas_client.py` | 1 | drained |
+| `context/orchestration.md` | `Zeitgeist` | 1 | drained |
+| `context/orchestration.md` | `spec-kitty merge` | 1 | drained |
+| `context/orchestration.md` | `src/specify_cli/auth` | 1 | drained |
+| `context/orchestration.md` | `src/specify_cli/delivery` | 1 | drained |
+| `context/orchestration.md` | `src/specify_cli/sync` | 2 | drained |
+| `context/product-lines.md` | `Zeitgeist` | 2 | drained |
+| `context/team-kitty.md` | `Zeitgeist` | 8 | drained |
+| `context/team-kitty.md` | `saas_client` | 1 | drained |
+| `context/team-kitty.md` | `spec-kitty sync` | 1 | drained |
+| `context/team-kitty.md` | `src/specify_cli/sync` | 1 | drained |
+| `development/agent-fleet.md` | `Zeitgeist` | 2 | drained |
+| `development/how-to/manage-issue-tracker.md` | `Zeitgeist` | 1 | 1 |
+| `development/how-to/manage-issue-tracker.md` | `saas_client` | 1 | 1 |
+| `development/how-to/review-gates.md` | `src/doctrine` | 1 | 1 |
+| `development/testing/testing-parallel.md` | `src/specify_cli/cli/commands/sync.py` | 2 | 2 |
+| `guides/how-to/collaboration/run-an-autonomous-mission.md` | `spec-kitty merge` | 2 | 2 |
+| `guides/how-to/governance/use-retrospective-learning.md` | `spec-kitty merge` | 3 | 3 |
+| `guides/how-to/harnesses/amazon-q.md` | `/spec-kitty.merge` | 1 | 1 |
+| `guides/how-to/harnesses/augment.md` | `/spec-kitty.merge` | 1 | 1 |
+| `guides/how-to/harnesses/claude-code.md` | `/spec-kitty.merge` | 1 | 1 |
+| `guides/how-to/harnesses/copilot.md` | `/spec-kitty.merge` | 1 | 1 |
+| `guides/how-to/harnesses/cursor.md` | `/spec-kitty.merge` | 1 | 1 |
+| `guides/how-to/harnesses/gemini.md` | `/spec-kitty.merge` | 1 | 1 |
+| `guides/how-to/harnesses/kilocode.md` | `/spec-kitty.merge` | 1 | 1 |
+| `guides/how-to/harnesses/opencode.md` | `/spec-kitty.merge` | 1 | 1 |
+| `guides/how-to/harnesses/qwen.md` | `/spec-kitty.merge` | 1 | 1 |
+| `guides/how-to/harnesses/setup-lint-hooks.md` | `spec-kitty live-work` | 1 | 1 |
+| `guides/how-to/harnesses/windsurf.md` | `/spec-kitty.merge` | 1 | 1 |
+| `guides/how-to/installation/install-spec-kitty.md` | `/spec-kitty.merge` | 1 | 1 |
+| `guides/how-to/missions/accept-and-merge.md` | `/spec-kitty.merge` | 1 | 1 |
+| `guides/how-to/missions/keep-main-clean.md` | `spec-kitty merge` | 2 | 2 |
+| `guides/how-to/missions/merge-mission.md` | `spec-kitty merge` | 1 | 1 |
+| `guides/how-to/monitoring/use-dashboard.md` | `/spec-kitty.dashboard` | 1 | 1 |
+| `guides/how-to/monitoring/use-dashboard.md` | `spec-kitty dashboard` | 2 | 2 |
+| `guides/how-to/recovery/recover-from-implementation-crash.md` | `spec-kitty merge` | 1 | 1 |
+| `guides/how-to/scenarios/agency-client-demo.md` | `/spec-kitty.merge` | 1 | 1 |
+| `guides/how-to/scenarios/claude-cursor-collaboration.md` | `/spec-kitty.merge` | 1 | 1 |
+| `guides/how-to/scenarios/multi-agent-mission-development.md` | `/spec-kitty.merge` | 1 | 1 |
+| `guides/how-to/scenarios/parallel-implementation-tracking.md` | `/spec-kitty.merge` | 1 | 1 |
+| `guides/how-to/scenarios/research-mission-example.md` | `/spec-kitty.merge` | 1 | 1 |
+| `guides/how-to/scenarios/solo-developer-workflow.md` | `/spec-kitty.merge` | 1 | 1 |
+| `guides/how-to/scenarios/worktree-parallel-missions.md` | `/spec-kitty.merge` | 6 | 6 |
+| `guides/tutorials/claude-code-integration.md` | `/spec-kitty.merge` | 4 | 4 |
+| `guides/tutorials/claude-code-workflow.md` | `/spec-kitty.merge` | 1 | 1 |
+| `guides/tutorials/claude-code-workflow.md` | `spec-kitty merge` | 1 | 1 |
+| `guides/tutorials/your-first-mission.md` | `/spec-kitty.merge` | 2 | 2 |
+| `guides/tutorials/your-first-mission.md` | `spec-kitty merge` | 1 | 1 |
+| `migrations/charter-pack-cutover.md` | `spec-kitty live-work` | 1 | 1 |
+| `migrations/from-charter-2x.md` | `src/doctrine` | 1 | 1 |
+| `migrations/relocate-builtin-doctrine-packs.md` | `src/doctrine` | 20 | 20 |
+| `migrations/tracker-egress-refusal.md` | `spec-kitty sync` | 9 | 9 |
+| `operations/manual-test-plan.md` | `spec-kitty auth` | 6 | 6 |
+| `operations/manual-test-plan.md` | `spec-kitty merge` | 3 | 3 |
