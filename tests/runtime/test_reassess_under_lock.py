@@ -28,6 +28,8 @@ independent scenarios:
 
 from __future__ import annotations
 
+import json
+import socket
 from pathlib import Path
 
 import pytest
@@ -392,24 +394,23 @@ class TestUpgradeDryRunPreviewInsulatedFromReassess:
             pytest.skip("No editable .venv/bin/spec-kitty available for the live preview drive")
 
         case = prepare_case(tmp_path / "case", checkout, global_state="G0")
-        first = case.run("upgrade", "--dry-run", "--json", "--no-worktrees")
-        second = case.run("upgrade", "--dry-run", "--json", "--no-worktrees")
+        # #4704 made an explicit ``upgrade --dry-run --json`` resolve the live
+        # latest version, so each run asks PyPI. Whether PyPI answers is not
+        # what this test checks, and two lookups need not agree (#8100). Route
+        # both children through a proxy address that refuses every connection,
+        # so the lookup has one fixed outcome and the test needs no network.
+        with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as refusing:
+            refusing.bind(("127.0.0.1", 0))  # bound, never listening: connects are refused
+            proxy = f"http://127.0.0.1:{refusing.getsockname()[1]}"
+            for key in ("HTTPS_PROXY", "HTTP_PROXY", "ALL_PROXY"):
+                case.env[key] = proxy
+            first = case.run("upgrade", "--dry-run", "--json", "--no-worktrees")
+            second = case.run("upgrade", "--dry-run", "--json", "--no-worktrees")
 
         assert first.returncode == second.returncode == 0, (first, second)
-        # #4704 made an explicit ``upgrade --dry-run --json`` query resolve the
-        # live latest version, so the preview now legitimately carries a real
-        # ``cli.fetched_at`` lookup timestamp that differs between two runs.
-        # Everything else must remain identical, so normalize that one volatile
-        # field out before asserting the preview is otherwise stable.
-        import json
-
-        def _without_fetch_timestamp(raw: str) -> object:
-            payload = json.loads(raw)
-            cli = payload.get("cli")
-            if isinstance(cli, dict):
-                cli["fetched_at"] = None
-            return payload
-
-        assert _without_fetch_timestamp(first.stdout) == _without_fetch_timestamp(second.stdout), (
-            "dry-run preview must be identical across repeats apart from the live fetch timestamp"
-        )
+        first_payload = json.loads(first.stdout)
+        second_payload = json.loads(second.stdout)
+        # The fixed outcome must actually hold, or the comparison below would
+        # again depend on the network.
+        assert first_payload["cli"]["latest_source"] == "none", first_payload["cli"]
+        assert first_payload == second_payload, "dry-run preview must be identical across repeats"
