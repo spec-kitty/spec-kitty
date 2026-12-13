@@ -142,7 +142,7 @@ Adjust the delay before completed worktrees are removed.
 **Example**:
 ```bash
 export SPEC_KITTY_WORKTREE_REMOVAL_DELAY=10
-spec-kitty merge
+spec-kitty consolidate
 ```
 
 ---

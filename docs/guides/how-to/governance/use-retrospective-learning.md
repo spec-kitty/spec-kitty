@@ -33,11 +33,11 @@ The key distinction: **`create` authors; `summary` aggregates; `synthesize` appl
 ## The default path (you do nothing)
 
 With no `retrospective:` block in `.kittify/config.yaml`, every completed mission produces a
-`retrospective.yaml` automatically when `spec-kitty merge` runs:
+`retrospective.yaml` automatically when `spec-kitty consolidate` runs:
 
 ```bash
 # Normal mission completion
-spec-kitty merge --mission my-feature
+spec-kitty consolidate --mission my-feature
 
 # After merge, the runtime authored:
 #   .kittify/missions/<mission_id>/retrospective.yaml
@@ -84,15 +84,6 @@ retrospective:
 
 Mission completion blocks if generation fails. The block message cites the resolved policy source
 so operators know which file or key drives the gate.
-
-To skip the gate for a single completion:
-
-```bash
-spec-kitty merge --mission my-feature --skip-retrospective
-```
-
-`--skip-retrospective` requires an explicit permission and logs actor and provenance in the event
-log.
 
 > **Charter wins by default.** When both `.kittify/config.yaml` and charter frontmatter define
 > `retrospective:` settings, the charter takes precedence. Use

@@ -98,7 +98,7 @@ validation.
 Before mutating the target branch, run:
 
 ```bash
-spec-kitty merge --mission <mission-slug> --dry-run
+spec-kitty consolidate --mission <mission-slug> --dry-run
 ```
 
 Fix dirty worktrees, missing worktrees, and unresolved WP states before trying a
@@ -108,7 +108,7 @@ real merge.
 
 Autonomous local runs can accumulate many local commits on `main`, including
 planning artifacts, status events, review notes, and orchestration commits.
-When that happens, `spec-kitty merge` may stop before mutating merge state:
+When that happens, `spec-kitty consolidate` may stop before mutating merge state:
 
 ```text
 Error: Target branch is not synchronized with its tracking branch.

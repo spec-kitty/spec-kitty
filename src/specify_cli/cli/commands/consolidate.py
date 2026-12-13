@@ -1654,28 +1654,6 @@ def _dry_run_attestation_notices(
     return [notice for notice in candidates if notice is not None]
 
 
-# ─────────────────────────────────────────────────────────────────────────────
-# Migration stub (#3080, C-004, FR-002): the ``merge`` command was renamed to
-# ``spec-kitty consolidate``. This command is registered HIDDEN + deprecated
-# and carries NO working body -- it never runs consolidation, never shares the
-# real ``consolidate()`` logic, and never silently succeeds. It only exists so
-# a caller still typing the old command name gets a loud, actionable error
-# instead of Click's generic "no such command". ``context_settings`` makes the
-# stub swallow every flag (--resume/--abort/--dry-run/...) via Click's
-# ignore-unknown-options + allow-extra-args pass-through so ANY former
-# ``merge`` invocation reaches this function and prints the migration message,
-# rather than failing earlier on an "unknown option" parse error.
-# ─────────────────────────────────────────────────────────────────────────────
-_MERGE_RENAMED_MESSAGE = "[red]Error:[/red] The `merge` command has been renamed to `spec-kitty consolidate`. Re-run with `spec-kitty consolidate` (same flags)."
-
-
-def merge_removed_stub(ctx: typer.Context) -> None:
-    """[REMOVED] Renamed to ``spec-kitty consolidate`` -- this stub always fails."""
-    del ctx
-    console.print(_MERGE_RENAMED_MESSAGE)
-    raise typer.Exit(1)
-
-
 __all__ = [
     "_has_transition_to",
     "_assert_merged_wps_reached_done",
@@ -1729,5 +1707,4 @@ __all__ = [
     "LINEAR_HISTORY_REJECTION_TOKENS",
     "path_is_under_worktrees",
     "consolidate",
-    "merge_removed_stub",
 ]

@@ -47,7 +47,6 @@ from specify_cli.cli.commands.consolidate import (
     _mark_wp_merged_done,
     _target_bookkeeping_status_paths,
     _validate_mission_slug_path_segment,
-    merge_removed_stub,
 )
 from specify_cli.cli.commands.consolidate import (
     consolidate as merge,
@@ -452,30 +451,6 @@ def test_abort_idempotent(tmp_path: Path) -> None:
 
     assert result.exit_code == 0, (
         f"Expected exit 0 on idempotent abort, got {result.exit_code}\nOutput: {result.output}"
-    )
-
-
-def test_merge_command_is_removed_migration_stub() -> None:
-    """FR-002/SC-001: the former ``merge`` command is a migration-error stub.
-
-    It must NOT perform consolidation — invoking it exits non-zero and points the
-    user at ``spec-kitty consolidate`` (paired non-vacuously with the consolidate
-    happy-path golden so a no-op change cannot pass both)."""
-    app = typer.Typer()
-    # Mirror the real registration so former flags still parse yet never consolidate.
-    app.command(
-        name="merge",
-        context_settings={"ignore_unknown_options": True, "allow_extra_args": True},
-    )(merge_removed_stub)
-
-    runner = CliRunner()
-    result = runner.invoke(app, ["merge", "--dry-run"])
-
-    assert result.exit_code != 0, (
-        f"merge stub must exit non-zero, got {result.exit_code}\nOutput: {result.output}"
-    )
-    assert "renamed" in result.output and "consolidate" in result.output, (
-        f"merge stub must name the consolidate migration, got:\n{result.output}"
     )
 
 

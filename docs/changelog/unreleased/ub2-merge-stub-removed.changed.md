@@ -1,0 +1,1 @@
+- **`spec-kitty merge` is no longer a command.** **Before:** the old name stayed registered as a hidden stub that printed "renamed to `spec-kitty consolidate`" and exited 1. **After:** it is gone, and the CLI answers "No such command 'merge'". The guides and tutorials that still said `spec-kitty merge` or `/spec-kitty.merge` now say `consolidate`.

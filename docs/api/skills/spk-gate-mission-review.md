@@ -20,7 +20,7 @@ with cited evidence for a human or a follow-up mission to act on.
 
 ## When to reach for it
 
-- After `spec-kitty merge --mission <slug>` completes and all WPs show `done`
+- After `spec-kitty consolidate --mission <slug>` completes and all WPs show `done`
 - Before tagging a release that depends on the mission's changes
 - When a downstream team needs sign-off on spec-to-code fidelity
 - When a WP review looks too narrow and cross-WP holes are suspected
