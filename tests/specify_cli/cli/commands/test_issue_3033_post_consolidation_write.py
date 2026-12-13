@@ -688,3 +688,30 @@ def test_closed_single_branch_mission_coord_kind_write_refuses_on_main_and_commi
     assert _git(repo, "rev-parse", "verdict/post-close~1").stdout.strip() == main_before
     assert _git(repo, "rev-parse", "main").stdout.strip() == main_before
     assert _git(repo, "status", "--porcelain", "--untracked-files=all").stdout.strip() == ""
+
+
+def test_safe_commit_of_a_primary_kind_on_a_closed_coordination_mission_still_commits_on_main(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """#8149: the closed-phase refusal covers coordination kinds only.
+
+    On a published Mission with a coordination topology, a PRIMARY-partition artifact (a work
+    package task file) written from the repository root checkout on protected ``main`` still
+    commits there through the #3033 path.
+    """
+    monkeypatch.delenv("SPEC_KITTY_TEST_MODE", raising=False)
+    monkeypatch.delenv("SPEC_KITTY_ALLOW_PROTECTED_BRANCH_COMMITS", raising=False)
+    repo = tmp_path / "repo"
+    slug, _target_branch, _coordination_branch = _build_e2_mission_coord(repo)
+    wp_path = next((repo / "kitty-specs" / slug / "tasks").glob("WP01-*.md"))
+    assert kind_for_mission_file(wp_path.relative_to(repo), mission_slug=slug) is MissionArtifactKind.WORK_PACKAGE_TASK
+    wp_path.write_text(wp_path.read_text(encoding="utf-8") + "\nEvidence recorded after close.\n", encoding="utf-8")
+    head_before = _git(repo, "rev-parse", "main").stdout.strip()
+    monkeypatch.chdir(repo)
+
+    result = runner.invoke(cli_app, ["safe-commit", "--message", "record evidence", "--json", str(wp_path.relative_to(repo))], catch_exceptions=False)
+
+    payload = json.loads(result.stdout)
+    assert result.exit_code == 0, payload
+    assert payload["committed"] is True, payload
+    assert _current_branch(repo) == "main"
+    assert _git(repo, "rev-parse", "main~1").stdout.strip() == head_before
+    assert _git(repo, "status", "--porcelain").stdout.strip() == ""
