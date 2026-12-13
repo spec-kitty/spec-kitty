@@ -8,6 +8,7 @@ version does not match ``REQUIRED_SCHEMA_VERSION``.
 
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass
 from enum import StrEnum
 from pathlib import Path
@@ -138,6 +139,15 @@ def get_project_schema_version(repo_root: Path) -> int | None:
         return None
 
 
+def _plain(detail: str) -> str:
+    """*detail* reduced to the characters the gate's message sanitiser keeps (``compat.messages._safe``).
+
+    A reason with any other character (a parenthesis, a quote) is shown by the gate
+    as ``<unavailable>``, which hides why the file is unreadable.
+    """
+    return re.sub(r"[^A-Za-z0-9.\-+_ /=:]", "", detail)[:160].strip()
+
+
 def metadata_parse_error(repo_root: Path) -> str | None:
     """Why ``.kittify/metadata.yaml`` cannot be read as metadata, or ``None`` (#8152).
 
@@ -154,10 +164,10 @@ def metadata_parse_error(repo_root: Path) -> str | None:
         with open(metadata_path, encoding="utf-8-sig") as fh:
             data = yaml.safe_load(fh)
     except OSError as exc:
-        return f"metadata.yaml could not be read ({exc})"
+        return f"metadata.yaml could not be read: {_plain(exc.strerror or type(exc).__name__)}"
     except yaml.YAMLError as exc:
         first_line = str(exc).splitlines()[0] if str(exc) else type(exc).__name__
-        return f"metadata.yaml is not valid YAML ({first_line})"
+        return f"metadata.yaml is not valid YAML: {_plain(first_line)}"
     if data is not None and not isinstance(data, dict):
         return "metadata.yaml is not a mapping"
     if isinstance(data, dict) and "spec_kitty" in data and not isinstance(data["spec_kitty"], dict):
@@ -178,17 +188,24 @@ _METADATA_FILE = ".kittify/metadata.yaml"
 def _recorded_schema_stamp(repo_root: Path) -> object:
     """The raw recorded ``spec_kitty.schema_version``, or ``_ABSENT``; ``None`` when no stamp can be written.
 
-    ``None`` covers every state in which ``upgrade`` writes no stamp: the file is
-    absent, unreadable (:func:`metadata_parse_error` answers that) or empty.
+    ``_ABSENT`` includes a project whose ``metadata.yaml`` is missing or empty: an
+    upgrade that runs writes the file, and the stamp with it. ``None`` is a directory
+    with no ``.kittify/``, and a file that cannot be read
+    (:func:`metadata_parse_error` answers that).
     """
-    metadata_path = repo_root / ".kittify" / "metadata.yaml"
-    if not metadata_path.exists():
+    kittify_dir = repo_root / ".kittify"
+    if not kittify_dir.is_dir():
         return None
+    metadata_path = kittify_dir / "metadata.yaml"
+    if not metadata_path.exists():
+        return _ABSENT
     try:
         with open(metadata_path, encoding="utf-8-sig") as fh:
             data = yaml.safe_load(fh)
     except (OSError, yaml.YAMLError):
         return None
+    if data is None:
+        return _ABSENT
     if not isinstance(data, dict):
         return None
     spec_kitty = data.get("spec_kitty", {})
@@ -258,8 +275,9 @@ def pending_schema_stamp_change(repo_root: Path) -> SchemaStampChange | None:
     """The stamp a successful ``spec-kitty upgrade`` would establish or replace, or ``None`` (#8152).
 
     ``None`` when the recorded value is a valid stamp (advancing it is the ordinary
-    upgrade), and when the upgrade writes no stamp at all: the file is absent, empty or
-    unreadable, or this CLI is not schema-aware.
+    upgrade), and when the upgrade writes no stamp at all: there is no ``.kittify/``,
+    the file is unreadable, or this CLI is not schema-aware. It does not decide whether
+    the upgrade runs; a caller asks only for a run that is not refused.
     """
     if REQUIRED_SCHEMA_VERSION is None:
         return None
