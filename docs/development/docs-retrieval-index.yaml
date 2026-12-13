@@ -2668,6 +2668,7 @@ pages:
     - {slug: "option-b-assess-and-sequence-one-atomic-cutover-chosen", text: "Option B — Assess and sequence one atomic cutover (chosen)", level: 3}
     - {slug: "option-c-abandon-the-split", text: "Option C — Abandon the split", level: 3}
     - {slug: "more-information", text: "More Information", level: 2}
+    - {slug: "amendment-2026-12-13-the-wheel-cutover-was-canceled-what-stays-and-what-goes", text: "Amendment 2026-12-13: the wheel cutover was canceled; what stays and what goes", level: 2}
   - path: "docs/adr/3.x/2026-08-03-1-review-cycle-artifacts-are-coord-partition.md"
     title: "ADR: Review-Cycle Artifacts Are COORD-Partition Per-WP Bookkeeping"
     divio_type: "none"
@@ -14479,8 +14480,11 @@ pages:
     anchors:
     - {slug: "what-changed", text: "What changed", level: 2}
     - {slug: "upgrade-in-two-hops", text: "Upgrade in two hops", level: 2}
+    - {slug: "what-still-works-before-you-upgrade", text: "What still works before you upgrade", level: 2}
+    - {slug: "what-the-refusal-does-not-cover", text: "What the refusal does not cover", level: 2}
     - {slug: "projects-from-very-old-releases", text: "Projects from very old releases", level: 2}
     - {slug: "if-the-refusal-names-a-version-you-did-not-expect", text: "If the refusal names a version you did not expect", level: 2}
+    - {slug: "if-the-refusal-says-the-recorded-version-is-not-a-valid-version", text: "If the refusal says the recorded version is not a valid version", level: 2}
     - {slug: "if-the-refusal-says-the-project-records-no-version", text: "If the refusal says the project records no version", level: 2}
     - {slug: "records-of-removed-migrations", text: "Records of removed migrations", level: 2}
   - path: "docs/migrations/upgrade-to-0-12-0.md"
