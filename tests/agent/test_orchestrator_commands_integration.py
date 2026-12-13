@@ -1100,6 +1100,44 @@ class TestStartReview:
 
 
 class TestTransition:
+    def test_rejection_from_for_review_records_the_reviewer_role(self, tmp_path):
+        """#8099: a transition that records a review verdict records its actor as the reviewer."""
+        repo_root, mission_dir = _make_mission(tmp_path, "099-test-mission")
+        from specify_cli.status.emit import emit_status_transition
+
+        for lane in ("claimed", "in_progress", "for_review"):
+            emit_status_transition(TransitionRequest(feature_dir=mission_dir, mission_slug="099-test-mission", wp_id="WP01", to_lane=lane, actor="claude"))
+        verdict = json.dumps({"reviewer": "codex", "verdict": "changes_requested", "reference": "review:WP01"})
+
+        with patch("specify_cli.orchestrator_api._common._get_main_repo_root", return_value=repo_root):
+            result = runner.invoke(
+                app,
+                [
+                    "transition",
+                    "--mission",
+                    "099-test-mission",
+                    "--wp",
+                    "WP01",
+                    "--to",
+                    "planned",
+                    "--actor",
+                    "codex",
+                    "--force",
+                    "--note",
+                    "rework",
+                    "--review-ref",
+                    "review:WP01",
+                    "--review-result-json",
+                    verdict,
+                ],
+            )
+
+        assert result.exit_code == 0, result.output
+        rows = [json.loads(line) for line in (mission_dir / "status.events.jsonl").read_text(encoding="utf-8").splitlines() if line.strip()]
+        last = [row for row in rows if "to_lane" in row][-1]
+        assert (last["from_lane"], last["to_lane"]) == ("for_review", "planned")
+        assert last["actor"]["role"] == "reviewer", last["actor"]
+
     def test_invalid_transition_rejected(self, tmp_path):
         repo_root, mission_dir = _make_mission(tmp_path, "099-test-mission")
         mission_slug = "099-test-mission"
