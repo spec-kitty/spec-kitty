@@ -68,7 +68,7 @@ from mission_runtime import (
     resolve_placement_only,
 )
 from specify_cli import app as cli_app
-from specify_cli.coordination.write_seam import write_artifact
+from specify_cli.coordination.write_seam import WriteSeamResult, write_artifact
 from specify_cli.git.protection_policy import ProtectionPolicy
 from specify_cli.consolidation.baseline import record_baseline_merge_commit
 from specify_cli.mission_metadata import load_meta, write_meta
@@ -445,7 +445,7 @@ def test_safe_commit_succeeds_for_primary_kind_write_on_e2_mission(tmp_path: Pat
         (MissionArtifactKind.ACCEPTANCE_MATRIX, "AC-001"),
     ],
 )
-def test_write_artifact_succeeds_for_coord_kind_write_on_e2_mission(tmp_path: Path, kind: MissionArtifactKind, entry_id: str) -> None:
+def test_coord_kind_write_on_e2_mission_follows_the_invoking_branch(tmp_path: Path, kind: MissionArtifactKind, entry_id: str) -> None:
     """Regression guard for the fixed #3033 defect (T007 / SC-002).
 
     On a genuine E2 mission whose COORD topology coordination branch has
@@ -481,29 +481,67 @@ def test_write_artifact_succeeds_for_coord_kind_write_on_e2_mission(tmp_path: Pa
     policy = ProtectionPolicy.resolve(repo)
     assert (feature_dir / "issue-matrix.json").exists()
     # Stage GENUINELY-NEW per-kind content (T007/SC-002 re-pin, 2026-07-30):
-    # the prior fixture passed the already-committed ``issue-matrix.json``, whose
-    # bytes were identical to what the E1->E2 merge put on ``main``, so the E2
-    # write was an idempotent no-op that correctly returns ``"unchanged"``. To
-    # exercise the genuine post-fix ``"committed"`` outcome, stage a fresh per-kind
-    # file absent from ``main`` (reviewer-renata confirmed the no-op reading empirically).
+    # a byte-identical write is an idempotent no-op that returns "unchanged".
     write_path = feature_dir / f"{kind.value.replace('_', '-')}-{entry_id.lstrip('#')}.e2probe.json"
-    write_path.write_text(
-        json.dumps({"kind": kind.value, "entry_id": entry_id, "e2_probe": True}) + "\n",
-        encoding="utf-8",
-    )
 
-    result = write_artifact(
-        repo_root=repo,
-        mission_slug=mission_slug,
-        kind=kind,
-        files=(write_path,),
-        message=f"chore({mission_slug}): record {kind.value}",
-        policy=policy,
-        entry_id=entry_id,
-    )
+    def _write() -> WriteSeamResult:
+        write_path.write_text(
+            json.dumps({"kind": kind.value, "entry_id": entry_id, "e2_probe": True}) + "\n",
+            encoding="utf-8",
+        )
+        return write_artifact(
+            repo_root=repo,
+            mission_slug=mission_slug,
+            kind=kind,
+            files=(write_path,),
+            message=f"chore({mission_slug}): record {kind.value}",
+            policy=policy,
+            entry_id=entry_id,
+        )
 
-    # Post-fix: the E2 write reaches the CONSOLIDATED surface (destination 'main')
-    # and commits the genuinely-new content -> status "committed" (SC-002).
+    # #8149 (operator ruling 2026-12-13, superseding this test's former
+    # direct-to-main outcome): a closed Mission's coordination write lands on
+    # the invoking checkout's branch. On protected 'main' it refuses before
+    # staging and names the topic-branch route; the #3033 defect (an
+    # unroutable CoordinationBranchDeleted refusal) must not come back.
+    refused = _write()
+    assert refused.status == "refused", refused
+    assert "PROTECTED_BRANCH_REFUSED" in (refused.diagnostic or ""), refused
+    assert "switch -c" in (refused.diagnostic or ""), refused
+    assert "3033" not in (refused.diagnostic or ""), refused
+    write_path.unlink(missing_ok=True)
+
+    # From a topic branch carrying the landing the write commits there.
+    _git(repo, "switch", "-q", "-c", "verdict/post-close")
+    result = _write()
     assert result.status == "committed", result
     assert result.entry_id == entry_id
-    assert result.destination_surface is not None, result
+    assert result.destination_surface == "verdict/post-close", result
+
+
+def test_safe_commit_of_a_closed_mission_coord_artifact_follows_the_invoking_branch(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """#8149: ``safe-commit`` honours the same rule as the write seam.
+
+    Before the ruling it asserted ``POST_CONSOLIDATION_WRITE`` and committed a
+    closed Mission's coordination artifact straight onto protected ``main``.
+    Now it refuses there, committing nothing, and commits on a topic branch.
+    """
+    repo = tmp_path / "repo"
+    mission_slug, _target_branch, _coordination_branch = _build_e2_mission_coord(repo)
+    matrix = repo / "kitty-specs" / mission_slug / "issue-matrix.json"
+    payload = json.loads(matrix.read_text(encoding="utf-8"))
+    payload["post_close_probe"] = True
+    matrix.write_text(json.dumps(payload) + "\n", encoding="utf-8")
+    monkeypatch.chdir(repo)
+    head_before = _git(repo, "rev-parse", "HEAD").stdout.strip()
+
+    refused = CliRunner().invoke(cli_app, ["safe-commit", str(matrix), "-m", "post-close verdict"])
+    assert refused.exit_code == 1, refused.output
+    assert "PROTECTED_BRANCH_REFUSED" in refused.output
+    assert _git(repo, "rev-parse", "HEAD").stdout.strip() == head_before
+
+    _git(repo, "switch", "-q", "-c", "verdict/post-close")
+    committed = CliRunner().invoke(cli_app, ["safe-commit", str(matrix), "-m", "post-close verdict"])
+    assert committed.exit_code == 0, committed.output
+    assert _git(repo, "log", "-1", "--format=%s").stdout.strip() == "post-close verdict"
+    assert _git(repo, "rev-parse", "main").stdout.strip() == head_before
