@@ -78,6 +78,11 @@ from mission_runtime.mission_resolver_port import MissionResolver
 # ``write_location.py``). Imported from the submodule directly (never the
 # package root) to avoid the same import cycle every other
 # ``mission_runtime`` cross-submodule import in this file avoids.
+from mission_runtime.refusals import (
+    CONSOLIDATED_CHECKOUT_MISMATCH,
+    MissionSelectorAmbiguous,
+    StatusReadPathNotFound,
+)
 from mission_runtime.write_location import Establishment, WriteLocation
 
 # Seam-B checkout-identity refusal (WP03, #3128 / FR-005) lives in
@@ -264,12 +269,6 @@ def _is_closed_write_kind(kind: MissionArtifactKind) -> bool:
     would be stranded.
     """
     return _is_published_write_short_circuit_kind(kind) or kind is MissionArtifactKind.DECISION_LOG
-
-
-#: #8149: the ``ActionContextError`` code of a closed-phase write whose invoking checkout does not
-#: carry the Mission's landing (:func:`assert_consolidated_write_checkout`). The one definition;
-#: exported from the package root for the callers that render or branch on it.
-CONSOLIDATED_CHECKOUT_MISMATCH = "CONSOLIDATED_CHECKOUT_MISMATCH"
 
 
 def _git_out(cwd: Path, *args: str) -> str:
@@ -710,8 +709,6 @@ def _resolve_mission_slug(
     # Late import to avoid a hard module-load dependency for legacy consumers of
     # the resolver that pre-date its introduction.
     from specify_cli.missions._read_path_resolver import (
-        MissionSelectorAmbiguous,
-        StatusReadPathNotFound,
         resolve_handle_to_read_path,
     )
 
@@ -1668,8 +1665,6 @@ def resolve_topology(repo_root: Path, mission_handle: str, *, resolver: MissionR
     """
     from specify_cli.core.paths import get_main_repo_root
     from specify_cli.missions._read_path_resolver import (
-        MissionSelectorAmbiguous,
-        StatusReadPathNotFound,
         candidate_feature_dir_for_mission,
     )
 
@@ -1854,8 +1849,6 @@ def mission_context_for(
     from specify_cli.core.paths import get_main_repo_root
     from specify_cli.mission import get_mission_type
     from specify_cli.missions._read_path_resolver import (
-        MissionSelectorAmbiguous,
-        StatusReadPathNotFound,
         candidate_feature_dir_for_mission,
     )
 
@@ -2110,7 +2103,6 @@ def _resolve_status_surface_dir(
     """
     from specify_cli.coordination.surface_resolver import resolve_status_surface
     from specify_cli.missions._read_path_resolver import (
-        StatusReadPathNotFound,
         candidate_feature_dir_for_mission,
     )
 
@@ -2405,8 +2397,6 @@ def resolve_placement_only(
 
     from specify_cli.core.paths import get_feature_target_branch
     from specify_cli.missions._read_path_resolver import (
-        MissionSelectorAmbiguous,
-        StatusReadPathNotFound,
         candidate_feature_dir_for_mission,
     )
 
@@ -3627,10 +3617,6 @@ def coord_read_dir_for(
     fail-closed behaviour on ``DELETED`` (the accept-path gates) consume
     :func:`resolve_artifact_surface` directly.
     """
-    from specify_cli.missions._read_path_resolver import (
-        MissionSelectorAmbiguous,
-        StatusReadPathNotFound,
-    )
 
     try:
         resolved = resolve_artifact_surface(repo_root, mission_slug, kind, owned=owned)

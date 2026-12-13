@@ -191,8 +191,8 @@ def _consolidated_decision_target(repo_root: Path, mission_slug: str) -> Any:
     :class:`DecisionGitLogUnavailable` before any event is appended, so nothing is left behind.
     ``None`` (not closed) keeps the coordination route and its defence-in-depth refusal below.
     """
-    from mission_runtime import MissionArtifactKind, placement_seam
-    from specify_cli.coordination.commit_router import ClosedPhaseWriteRefused, closed_phase_write_destination
+    from mission_runtime import ClosedPhaseWriteRefused, MissionArtifactKind, placement_seam
+    from specify_cli.coordination.commit_router import closed_phase_write_destination
 
     try:
         destination = closed_phase_write_destination(repo_root, mission_slug, MissionArtifactKind.DECISION_LOG)

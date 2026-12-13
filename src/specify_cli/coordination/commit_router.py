@@ -36,6 +36,7 @@ from typing import TYPE_CHECKING, Final, Literal, NamedTuple, Protocol, runtime_
 from kernel.git import status_entries
 from kernel.resolution import resolve_commit_path
 from mission_runtime import (
+    ClosedPhaseWriteRefused,
     CommitTarget,
     MissionArtifactKind,
     OwnedCheckout,
@@ -626,21 +627,6 @@ def protected_consolidated_branch_refusal(*, mission_slug: str, kind: MissionArt
 #: rule, so this is a defect signal, never an operator state. The one definition (the write seam
 #: imports it).
 CONSOLIDATED_DESTINATION_DIVERGED = "CONSOLIDATED_DESTINATION_DIVERGED"
-
-
-class ClosedPhaseWriteRefused(RuntimeError):
-    """#8149: a closed Mission's coordination write cannot land in the invoking checkout.
-
-    ``code`` is ``CONSOLIDATED_CHECKOUT_MISMATCH`` (its branch does not carry the landing) or
-    ``PROTECTED_BRANCH_REFUSED`` (its branch is protected); ``str(exc)`` is the rendered text.
-    ``branch`` is the invoking checkout's branch when the gate got as far as reading it (the
-    protected refusal), else ``""``.
-    """
-
-    def __init__(self, code: str, diagnostic: str, *, branch: str = "") -> None:
-        super().__init__(diagnostic)
-        self.code = code
-        self.branch = branch
 
 
 def closed_phase_write_destination(
@@ -2335,6 +2321,8 @@ def _is_empty_changeset_error(exc: RuntimeError) -> bool:
 
 
 __all__ = [
+    # Defined in ``mission_runtime.refusals``; raised here, so callers keep naming it from here.
+    "ClosedPhaseWriteRefused",
     "CommitRouterResult",
     "commit_for_mission",
     "partition_for_mission_path",
