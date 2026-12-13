@@ -130,7 +130,9 @@ _MISSION_RUNTIME_ALLOWED_SPECIFY_CLI: frozenset[str] = frozenset(
         # readers, the explicit-Mission guard (``require_explicit_feature``) and the WP
         # dependency parser (``parse_wp_dependencies``). Ends when the record reader
         # and the checkout anchor have an owner below ``specify_cli`` and the branch
-        # readers, the guard and the parser are passed in or owned there too.
+        # readers, the guard and the parser are passed in or owned there too. The
+        # Mission base-location name is not part of this row: ``kernel.project_layout``
+        # owns it.
         "core",
         # ``backfill_topology.read_topology`` / ``stored_topology``: the stored-or-derived
         # topology read. Ends when that reader lives outside the migration package,
@@ -146,10 +148,11 @@ _MISSION_RUNTIME_ALLOWED_SPECIFY_CLI: frozenset[str] = frozenset(
         "mission_metadata",
         # ``_read_path_resolver``: the Mission directory grammar, the coordination
         # materialisation probe (``CoordState``, ``probe_coord_state``), the per-kind
-        # read resolution, the primary ``meta.json`` reads, and the two resolution
-        # refusals (``StatusReadPathNotFound``, ``MissionSelectorAmbiguous``). Ends
-        # when the grammar, the probe and the refusals are owned at or below the seam
-        # and the read resolution is the seam's own.
+        # read resolution and the primary ``meta.json`` reads. Ends when the grammar
+        # and the probe are owned at or below the seam and the read resolution is the
+        # seam's own. The two read refusals (``StatusReadPathNotFound``,
+        # ``MissionSelectorAmbiguous``) are not part of this row:
+        # ``mission_runtime.refusals`` owns them.
         "missions",
         # ``retrospective.writer.resolve_retrospective_home``: the single home
         # authority for the RETROSPECTIVE kind (#2119; coord-primary-partition-lock
@@ -208,9 +211,14 @@ _RUNTIME_ALLOWED_SPECIFY_CLI: frozenset[str] = frozenset(
         # when guards are registered with the loop by their owners instead of being
         # imported by it.
         "bulk_edit",
-        # Coordination surface refusals and the coordination workspace, for status
-        # reads and the decision log. Ends when the loop reads status only through
-        # the status read door and the placement seam, and catches refusals owned
+        # Coordination surface refusals (``StatusSurfaceRefUnreadable``,
+        # ``CoordinationBranchDeleted``, ``WorktreeRegistryUnavailable``,
+        # ``CoordinationWorkspaceUnavailable``), the coordination workspace, and the
+        # closed-phase write gate for the decision log
+        # (``commit_router.closed_phase_write_destination``; its refusal
+        # ``ClosedPhaseWriteRefused`` comes from ``mission_runtime``). Ends when the
+        # loop reads status only through the status read door and the placement seam,
+        # reaches the closed-phase gate through the seam, and catches refusals owned
         # at or below ``mission_runtime``.
         "coordination",
         # The Mission record reader, the WP dependency graph, the WP manifest,
@@ -247,10 +255,11 @@ _RUNTIME_ALLOWED_SPECIFY_CLI: frozenset[str] = frozenset(
         # The legacy ``mission-events.jsonl`` writer (``MissionNextInvoked``). Ends
         # when that event log is retired or its writer is injected.
         "mission_v1",
-        # ``_read_path_resolver``: handle-to-read-path resolution, the status read
-        # root and the two resolution refusals (``StatusReadPathNotFound``,
-        # ``MissionSelectorAmbiguous``). Ends when the loop resolves through the
-        # placement seam only and the refusals are owned at or below ``mission_runtime``.
+        # ``_read_path_resolver``: handle-to-read-path resolution
+        # (``resolve_handle_to_read_path``) and the status read root
+        # (``canonical_status_read_root``). Ends when the loop resolves through the
+        # placement seam only. The two read refusals are not part of this row: the
+        # loop imports them from ``mission_runtime``.
         "missions",
         # Requirement-reference checks, run as step guards. Ends with ``bulk_edit``.
         "requirement_mapping",
