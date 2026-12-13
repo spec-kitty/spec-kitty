@@ -672,6 +672,7 @@ def _setup_upgrade_project(tmp_path: Path) -> Path:
     metadata_file.write_text(
         "spec_kitty:\n"
         "  version: '3.2.7'\n"
+        "  schema_version: 3\n"
         "  initialized_at: '2026-01-01T00:00:00'\n"
         "environment:\n"
         "  python_version: '3.12'\n"

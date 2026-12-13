@@ -59,6 +59,7 @@ _GOLDEN_HEIGHT = 24
 _METADATA_YAML = (
     "spec_kitty:\n"
     "  version: '{version}'\n"
+    "  schema_version: 3\n"
     "  initialized_at: '2026-01-01T00:00:00'\n"
     "environment:\n"
     "  python_version: '3.12'\n"

@@ -39,9 +39,10 @@ _CONTRACT_SCHEMA_RANGE = range(0, 1001)
 def _contract_schema_version(value: int | None) -> int | None:
     """``project.schema_version`` as the contract bounds it; ``null`` for a recorded value outside them (#8152).
 
-    The planner keeps the recorded integer (a too-new ``1001``, a negative stamp the
-    upgrade replaces) for its decision and its human message; the frozen contract field
-    carries only values in ``[0, 1000]``.
+    The planner keeps a too-new recorded integer (``1001``) for its decision and its
+    human message, and ranks a recorded value that is not a stamp below every schema
+    (``planner._NOT_A_STAMP``); the frozen contract field carries only values in
+    ``[0, 1000]``.
     """
     return value if value is None or value in _CONTRACT_SCHEMA_RANGE else None
 

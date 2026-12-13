@@ -455,6 +455,10 @@ def decide(
 
 _MAX_METADATA_BYTES = 262_144  # 256 KiB
 
+#: What ``_scan_project`` reports for a recorded ``schema_version`` that is not a stamp:
+#: below every supported schema, and outside the range the JSON contract carries.
+_NOT_A_STAMP = -1
+
 
 def _get_schema_bounds() -> tuple[int, int]:
     """Return (min_supported, max_supported) schema version bounds.
@@ -649,7 +653,7 @@ def _scan_project(
 
     # Read schema version
     try:
-        from specify_cli.migration.schema_version import get_project_schema_version, metadata_parse_error
+        from specify_cli.migration.schema_version import get_project_schema_version, invalid_schema_stamp, metadata_parse_error
 
         # #8152: a file that is not valid YAML is unreadable, not a project with no
         # schema field; ``upgrade`` refuses it before any migration, exit 6.
@@ -664,6 +668,12 @@ def _scan_project(
                 metadata_error=parse_error,
             )
         schema_version = get_project_schema_version(project_root)
+        # #8152: a recorded value that is not a stamp (``abc``, ``true``, ``-5``) is
+        # neither an absent field (LEGACY) nor a number to report. Unless it reads as
+        # a number this CLI accepts or refuses as too new, it ranks below every
+        # schema: STALE, and outside the contract's range, so the JSON carries null.
+        if invalid_schema_stamp(project_root) is not None and (schema_version is None or schema_version < min_supported):
+            schema_version = _NOT_A_STAMP
     except Exception as exc:  # noqa: BLE001
         return ProjectStatus(
             state=ProjectState.CORRUPT,
@@ -690,8 +700,7 @@ def _scan_project(
 
     # Map to ProjectState (#8152): ``upgrade`` is the authority on a recorded integer.
     # Above the supported range it refuses the project as too new (exit 5); below it
-    # (a negative value included) it migrates and records the schema it supports,
-    # reporting a value that was not a valid stamp. The former CHK021 [0, 1000]
+    # it migrates and records the schema it supports. The former CHK021 [0, 1000]
     # "corrupt" band made the previews refuse what the real run does.
     if schema_version < min_supported:
         state = ProjectState.STALE

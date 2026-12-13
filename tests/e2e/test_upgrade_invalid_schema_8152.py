@@ -3,7 +3,9 @@
 Operator ruling 2026-12-13 ("upgrade repairs, reported"): ``spec-kitty upgrade`` is the
 repair route for a ``schema_version`` that is not a valid stamp. The real run migrates
 and records the schema it supports, and says so. The previews report that upgrade, not a
-corrupt-metadata refusal. A ``metadata.yaml`` that is not valid YAML is refused with
+corrupt-metadata refusal, and each of them (``--dry-run``, ``--dry-run --json`` and
+``--plan-json``) names the stamp write. Establishing an absent stamp is reported apart
+from replacing an invalid one. A ``metadata.yaml`` that is not valid YAML is refused with
 exit 6 before any migration, and the previews report that refusal.
 
 Before the fix, for ``schema_version: -5`` both JSON previews reported
@@ -51,29 +53,99 @@ def _project(root: Path, metadata_text: str, *, ledger: bool = False) -> Path:
     return root
 
 
+def _unwrapped(text: str) -> str:
+    """Console output with its line wrapping undone, so a whole sentence can be matched."""
+    return " ".join(text.split())
+
+
 def _preview(run_cli, project: Path) -> dict[str, object]:
     result = run_cli(project, "upgrade", "--dry-run", "--json", "--no-nag")
     payload: dict[str, object] = json.loads(result.stdout)
     return payload
 
 
-def test_an_invalid_schema_stamp_is_repaired_and_reported_and_the_previews_say_so(tmp_path: Path, run_cli) -> None:
-    project = _project(tmp_path / "p", 'spec_kitty:\n  version: "3.2.7"\n  schema_version: -5\n')
+_REPLACED = "schema_version {old} in .kittify/metadata.yaml {verb} not a valid schema stamp; {outcome} {new}."
+_MIGRATION_NEEDED = ("BLOCK_PROJECT_MIGRATION", 4)
+
+
+@pytest.mark.parametrize(
+    ("schema_line", "decision", "state", "diagnostic", "old"),
+    [
+        ("  schema_version: -5\n", _MIGRATION_NEEDED, "stale", ("SCHEMA_STAMP_REPLACED", "warning"), "-5"),
+        ("  schema_version: abc\n", _MIGRATION_NEEDED, "stale", ("SCHEMA_STAMP_REPLACED", "warning"), "'abc'"),
+        # Read as the number 3 by every other command, so the project is compatible; the
+        # upgrade still rewrites the value as an integer, and says so.
+        ("  schema_version: '3'\n", ("ALLOW", 0), "compatible", ("SCHEMA_STAMP_REPLACED", "warning"), "'3'"),
+        ("", _MIGRATION_NEEDED, "legacy", ("SCHEMA_STAMP_ESTABLISHED", "info"), None),
+    ],
+    ids=["negative-replaced", "non-integer-replaced", "numeric-string-replaced", "absent-established"],
+)
+def test_the_stamp_write_is_reported_by_the_real_run_and_described_by_every_preview(
+    tmp_path: Path, run_cli, schema_line: str, decision: tuple[str, int], state: str, diagnostic: tuple[str, str], old: str | None
+) -> None:
+    """Replacing an invalid stamp and establishing an absent one are reported, and told apart, on all four surfaces."""
+    new = REQUIRED_SCHEMA_VERSION
+    if old is None:
+        preview_line = f"No schema_version is recorded in .kittify/metadata.yaml; the upgrade would record {new}."
+        applied_line = f"No schema_version was recorded in .kittify/metadata.yaml; recorded {new}."
+    else:
+        preview_line = _REPLACED.format(old=old, verb="is", outcome="the upgrade would replace it with", new=new)
+        applied_line = _REPLACED.format(old=old, verb="was", outcome="replaced with", new=new)
+    project = _project(tmp_path / "p", f'spec_kitty:\n  version: "3.2.7"\n{schema_line}')
 
     preview = _preview(run_cli, project)
-    assert preview["decision"] != "BLOCK_PROJECT_CORRUPT", preview
-    assert preview["exit_code"] != 6
+    assert (preview["decision"], preview["exit_code"]) == decision, preview
     assert preview["pending_migrations"], "the preview must list what the real run applies"
-    plan = run_cli(project, "upgrade", "--plan-json", "--no-nag")
-    assert plan.returncode == 0, plan.stdout + plan.stderr
-    assert json.loads(plan.stdout)["decision"] == "ready"
+    assert preview["project"]["state"] == state  # type: ignore[index]
+    assert preview_line in str(preview["rendered_human"]).splitlines()
+    plan_run = run_cli(project, "upgrade", "--plan-json", "--no-nag")
+    assert plan_run.returncode == 0, plan_run.stdout + plan_run.stderr
+    plan = json.loads(plan_run.stdout)
+    assert plan["decision"] == "ready"
+    stamp_diagnostics = [(item["code"], item["severity"], item["message"]) for item in plan["diagnostics"] if item["code"].startswith("SCHEMA_STAMP_")]
+    assert stamp_diagnostics == [(*diagnostic, preview_line)]
+    text_preview = run_cli(project, "upgrade", "--dry-run", "--no-nag")
+    assert text_preview.returncode == 0, text_preview.stdout + text_preview.stderr
+    assert preview_line in _unwrapped(text_preview.stdout)
+    assert _git(project, "status", "--porcelain") == "", "a preview changed the checkout"
 
     real = run_cli(project, "upgrade", "--yes")
 
     assert real.returncode == 0, real.stdout + real.stderr
-    assert "schema_version -5" in real.stdout and "replaced with" in real.stdout, real.stdout
+    assert applied_line in _unwrapped(real.stdout), real.stdout
     stamped = yaml.safe_load((project / ".kittify" / "metadata.yaml").read_text(encoding="utf-8"))
     assert stamped["spec_kitty"]["schema_version"] == REQUIRED_SCHEMA_VERSION
+
+
+def test_a_refused_upgrade_promises_no_stamp_write(tmp_path: Path, run_cli) -> None:
+    """Below the upgrade floor the real run writes nothing, so no preview names a stamp it would record."""
+    project = _project(tmp_path / "p", 'spec_kitty:\n  version: "3.2.6"\n')
+
+    preview = _preview(run_cli, project)
+    plan = json.loads(run_cli(project, "upgrade", "--plan-json", "--no-nag").stdout)
+    real = run_cli(project, "upgrade", "--yes")
+
+    assert preview["decision"] == "BLOCK_UPGRADE_FLOOR", preview
+    assert "schema_version" not in str(preview["rendered_human"])
+    assert plan["decision"] == "blocked"
+    assert not [item for item in plan["diagnostics"] if item["code"].startswith("SCHEMA_STAMP_")]
+    assert real.returncode == 1, real.stdout + real.stderr
+    assert "schema_version" not in real.stdout
+    assert _git(project, "status", "--porcelain") == ""
+
+
+def test_a_valid_stamp_gets_no_stamp_line_on_any_surface(tmp_path: Path, run_cli) -> None:
+    """Advancing or keeping a valid stamp is the ordinary upgrade: no surface reports a repair."""
+    project = _project(tmp_path / "p", f'spec_kitty:\n  version: "3.2.7"\n  schema_version: {REQUIRED_SCHEMA_VERSION}\n')
+
+    preview = _preview(run_cli, project)
+    plan = json.loads(run_cli(project, "upgrade", "--plan-json", "--no-nag").stdout)
+    real = run_cli(project, "upgrade", "--yes")
+
+    assert "schema_version" not in str(preview["rendered_human"])
+    assert not [item for item in plan["diagnostics"] if item["code"].startswith("SCHEMA_STAMP_")]
+    assert real.returncode == 0, real.stdout + real.stderr
+    assert "schema_version" not in real.stdout
 
 
 @pytest.mark.parametrize(
