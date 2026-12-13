@@ -182,6 +182,11 @@ class RecordedVersionShortfall:
     recorded: str
     parseable: bool
 
+    @property
+    def display(self) -> str:
+        """*recorded* bounded and free of terminal control characters, for a message."""
+        return _display_version(self.recorded)
+
 
 def recorded_version_shortfall(project_path: Path, cli_version: str) -> RecordedVersionShortfall | None:
     """Why the project's recorded version keeps a CLI at *cli_version* from changing it, or ``None``.

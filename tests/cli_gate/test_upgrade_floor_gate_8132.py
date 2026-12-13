@@ -302,6 +302,20 @@ def test_an_unparseable_recorded_version_refuses_changes_but_not_reports(project
     assert _files(root) == before, "a refused command must not write"
 
 
+def test_a_refusal_never_prints_the_recorded_version_raw(project: tuple[Path, dict[str, str]]) -> None:
+    """The recorded version is the project's own text: a terminal escape in it must not reach the terminal (review of #8171)."""
+    root, env = project
+    _record_version(root, '"3.2.6\\e[31m"')  # YAML reads \e as the escape character
+
+    commands = (("agent", "config", "add", "codex"), ("migrate", "backfill-identity"), ("init", ".", "--ai", "claude", "--non-interactive"))
+    refusals = [_sk(root, env, *args) for args in commands]
+
+    for refused in refusals:
+        out = refused.stdout + refused.stderr
+        assert refused.returncode == 1 and "\x1b" not in out, repr(out)
+        assert _GATE_TEXT in out or "UPGRADE_FLOOR_REFUSED" in out, out
+
+
 def test_an_empty_recorded_version_is_no_recorded_version(project: tuple[Path, dict[str, str]]) -> None:
     """An empty ``version`` key names no version: the project keeps its schema verdict (operator ruling 2026-12-13)."""
     root, env = project
