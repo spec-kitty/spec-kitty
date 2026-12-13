@@ -9,7 +9,7 @@ looser than the live total (a shrink-only ratchet).
 
 Current sealed caps, by class::
 
-    process-bootstrap    5
+    process-bootstrap    4
     subprocess-entry     6
     leak-sentinel        2
 
@@ -43,7 +43,7 @@ pytestmark = pytest.mark.architectural
 #: Frozen at the post-sweep counts. Shrink-only: lower a
 #: cap when a site is converted; never raise it.
 SEALED_CLASS_CAPS: Final[Mapping[str, int]] = {
-    "process-bootstrap": 5,
+    "process-bootstrap": 4,
     "subprocess-entry": 6,  # #6164: S8 lease_revocation rows removed (shrink-only)
     "leak-sentinel": 2,
     # #2972: deferred-01M3EW3Z retired (its 4 sites converted to monkeypatch).

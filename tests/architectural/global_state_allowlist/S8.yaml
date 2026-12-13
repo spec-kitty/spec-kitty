@@ -57,7 +57,7 @@ rows:
   - file: tests/conftest.py
     qualname: "pytest_configure"
     kind: os.environ
-    count: 3
+    count: 2
     class: process-bootstrap
     reason: "Process-wide isolation setup that must run before any fixture, at the process/session boundary itself."
   - file: tests/glossary/bench_chokepoint.py
