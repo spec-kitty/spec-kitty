@@ -101,16 +101,22 @@ jobs:
           node-version: '22'
           cache: pnpm
           cache-dependency-path: site/pnpm-lock.yaml
-      - name: Install the site with the frozen lockfile (no token)
+      # --ignore-scripts: no package script runs before the toolkit is verified. A tampered
+      # tarball could otherwise name itself after an allowed build (onlyBuiltDependencies)
+      # and run its own `prepare` during the install (ADR 2026-10-31-1, Amendment 2026-12-13).
+      - name: Install the site with the frozen lockfile (no token, no scripts)
         working-directory: site
-        run: pnpm install --frozen-lockfile
+        run: pnpm install --frozen-lockfile --ignore-scripts
       # pnpm fetches the doc-kitty pin as a codeload tarball with no integrity hash; check
       # every installed file against the pinned commit's git tree before any toolkit code
-      # runs (ADR 2026-10-31-1, Amendment 2026-12-13). Standard library plus git.
+      # runs. Standard library plus git.
       - name: Verify the installed doc-kitty toolkit against its pinned commit
         env:
           PYTHONPATH: .:src
         run: python3 -m scripts.docs.site_toolkit_verify
+      - name: Run the allowed dependency builds, now that the toolkit is verified
+        working-directory: site
+        run: pnpm rebuild
       - name: Frontmatter gate (doc-kitty, published and draft pages)
         working-directory: site
         run: pnpm exec dockitty-validate-frontmatter ../docs --astro-config astro.config.mjs
