@@ -30,6 +30,7 @@ JSON contract (--json with --cli or --project):
 
 Exit codes (R-08):
   0  ALLOW / ALLOW_WITH_NAG / a completed ``--dry-run`` preview
+  1  BLOCK_UPGRADE_FLOOR (project below the upgrade floor), previews included
   2  BLOCK_INCOMPATIBLE_FLAGS (--cli + --project)
   4  BLOCK_PROJECT_MIGRATION
   5  BLOCK_CLI_UPGRADE (project too new — not overridable by --yes)
@@ -676,18 +677,13 @@ def _check_project_not_too_new(
         json_output: When True, emit a JSON error payload.
     """
     try:
-        from specify_cli.migration.schema_version import (
-            MAX_SUPPORTED_SCHEMA,
-            get_project_schema_version,
-        )
+        from specify_cli.migration.schema_version import MAX_SUPPORTED_SCHEMA
+        from specify_cli.upgrade.floor import project_schema_too_new
 
-        schema_v = get_project_schema_version(project_path)
-        if schema_v is None:
-            return  # No schema_version field → LEGACY; handled elsewhere
-        if not isinstance(schema_v, int):
-            return  # Corrupt; handled by MigrationRunner
-
-        if schema_v > MAX_SUPPORTED_SCHEMA:
+        # The first leg of ``upgrade_eligibility_refusal``; it runs here, before the
+        # JSON preview and the baseline capture, so ``--yes`` never reaches past it.
+        schema_v = project_schema_too_new(project_path)
+        if schema_v is not None:
             if json_output:
                 from specify_cli.compat.planner import Invocation, plan as _plan
 
@@ -1995,14 +1991,43 @@ def _reject_downgrade_target(validation_error: str | None, *, current_version: s
 _FULL_PLAN_COMPAT_SCHEMA_VERSION = 1
 
 
-def _full_plan_compatibility(project_path: Path) -> tuple[dict[str, object], int]:
+def _version_1_project(project: object) -> object:
+    """*project* with the version-2-only ``below_floor`` state read as the schema state it overrides.
+
+    The planner reports ``below_floor`` in place of ``legacy``, ``stale`` or ``compatible``
+    only; the recorded ``schema_version`` tells which, by the planner's own bounds.
+    """
+    from specify_cli.compat.planner import ProjectState
+
+    if not isinstance(project, dict) or project.get("state") != str(ProjectState.BELOW_FLOOR):
+        return project
+    schema = project.get("schema_version")
+    if schema is None:
+        return {**project, "state": str(ProjectState.LEGACY)}
+    state = ProjectState.STALE if schema < project["min_supported"] else ProjectState.COMPATIBLE
+    return {**project, "state": str(state)}
+
+
+def _full_plan_compatibility(project_path: Path, refusal: UpgradeTargetRefusal | None = None) -> tuple[dict[str, object], int]:
     """Return the frozen compatibility envelope without network or writes.
 
+    *refusal* is the shared eligibility verdict. It is projected onto the envelope
+    exactly as ``--dry-run --json`` projects it (:func:`_project_target_refusal`), so
+    the envelope of a plan that reached the eligibility decision never permits an
+    upgrade that decision refuses (#8152). A plan blocked before it (a flag conflict,
+    a refused worktree selection: :func:`_emit_blocked_full_plan`) passes no verdict
+    and embeds the planner's own schema verdict.
+
     The frozen ``upgrade-plan`` contract embeds compat-planner version 1, so the
-    envelope keeps that shape: the planner never decides the version-2-only
-    floor refusal here, and version 1 has no ``refusal_code`` field (#8143).
+    envelope keeps that shape. Version 1 has no ``refusal_code`` field and no floor
+    decision, case or project state (#8143): a floor refusal reads there as
+    ``BLOCK_INCOMPATIBLE_FLAGS``, the version-1 decision of every other target
+    refusal, with the refusal as ``rendered_human``. Within version 1 only its
+    ``exit_code``, the real run's 1, tells it from another target refusal (2);
+    ``project.state`` is the project's schema state (:func:`_version_1_project`). The plan's own
+    ``upgrade_floor_refused`` diagnostic names the refusal.
     """
-    from specify_cli.compat.planner import Invocation, plan
+    from specify_cli.compat.planner import Decision, Fr023Case, Invocation, plan
 
     result = plan(
         Invocation(
@@ -2019,9 +2044,20 @@ def _full_plan_compatibility(project_path: Path) -> tuple[dict[str, object], int
         include_migrations=False,
     )
     envelope = dict(result.rendered_json)
+    exit_code = result.exit_code
+    planner_project = envelope["project"]
+    if refusal is not None:
+        exit_code = _project_target_refusal(envelope, refusal, exit_code)
+    # Version 1 knows no floor token, whoever set it: the projection above, or the
+    # planner itself for a recorded version below the floor (#8132).
+    if envelope["decision"] == str(Decision.BLOCK_UPGRADE_FLOOR):
+        envelope["decision"] = str(Decision.BLOCK_INCOMPATIBLE_FLAGS)
+    if envelope["case"] == str(Fr023Case.PROJECT_BELOW_UPGRADE_FLOOR):
+        envelope["case"] = str(Fr023Case.NONE)
+    envelope["project"] = _version_1_project(planner_project)
     envelope.pop("refusal_code", None)
     envelope["schema_version"] = _FULL_PLAN_COMPAT_SCHEMA_VERSION
-    return envelope, result.exit_code
+    return envelope, exit_code
 
 
 def _empty_full_plan(
@@ -2129,11 +2165,18 @@ def _run_full_plan_json(
     from specify_cli.tool_surface.operations import ApplyConsent
     from specify_cli.upgrade.assessment import prepare_upgrade_repairs
     from specify_cli.upgrade.detector import VersionDetector
-    from specify_cli.upgrade.floor import validate_upgrade_target
+    from specify_cli.upgrade.floor import (
+        INVALID_PROJECT_VERSION,
+        PROJECT_TOO_NEW,
+        UPGRADE_FLOOR_REFUSED,
+        upgrade_eligibility_refusal,
+        upgrade_target_refusal,
+    )
 
     target = _resolve_upgrade_target(requested_target)
     current = VersionDetector(project_path).detect_version()
-    compatibility, _compat_code = _full_plan_compatibility(project_path)
+    eligibility = upgrade_eligibility_refusal(project_path, current, target)
+    compatibility, _compat_code = _full_plan_compatibility(project_path, eligibility)
     payload = _empty_full_plan(
         project_path=project_path,
         target=requested_target,
@@ -2152,7 +2195,11 @@ def _run_full_plan_json(
         relation = "unknown" if current == "unknown" else ("lower" if requested_v < Version(current) else "equal" if requested_v == Version(current) else "higher")
     except InvalidVersion:
         relation = "invalid"
-    target_error = validate_upgrade_target(current, target, project_path)
+    # The ``target`` block describes the target itself, also for a project refused
+    # earlier as too new; the exits below follow the eligibility verdict's order.
+    too_new = eligibility is not None and eligibility.code == PROJECT_TOO_NEW
+    target_refusal = upgrade_target_refusal(current, target, project_path) if too_new else eligibility
+    target_error = target_refusal.message if target_refusal is not None else None
     payload["target"] = {
         "current": current,
         "requested": target,
@@ -2161,6 +2208,26 @@ def _run_full_plan_json(
         "reason": target_error or "Target is valid",
     }
     schema_version = get_project_schema_version(project_path)
+    # The eligibility verdict is the real run's: too new (exit 5), then the floor
+    # (exit 1). The corrupt-schema block below has no real-run counterpart; it is a
+    # preview-only refusal after the floor (#8143, #8152).
+    if too_new:
+        payload.update(decision="blocked", process_exit_code=5)
+        payload["diagnostics"] = [
+            {
+                "code": "cli_upgrade_required",
+                "owner": None,
+                "severity": "error",
+                "message": f"Project schema {schema_version} exceeds supported schema {MAX_SUPPORTED_SCHEMA}",
+            }
+        ]
+        _print_full_plan(payload, worktree_diagnostics)
+        raise typer.Exit(5)
+    if eligibility is not None and eligibility.code == UPGRADE_FLOOR_REFUSED:
+        payload.update(decision="blocked", process_exit_code=1)
+        payload["diagnostics"] = [{"code": "upgrade_floor_refused", "owner": None, "severity": "error", "message": eligibility.message}]
+        _print_full_plan(payload, worktree_diagnostics)
+        raise typer.Exit(1)
     compatibility_decision = compatibility.get("decision")
     if compatibility_decision == "BLOCK_PROJECT_CORRUPT":
         payload.update(decision="blocked", process_exit_code=6)
@@ -2186,21 +2253,10 @@ def _run_full_plan_json(
             message="Project metadata schema version is corrupt",
             worktree_selection=selection,
         )
-    if isinstance(schema_version, int) and schema_version > MAX_SUPPORTED_SCHEMA:
-        payload.update(decision="blocked", process_exit_code=5)
-        payload["diagnostics"] = [
-            {
-                "code": "cli_upgrade_required",
-                "owner": None,
-                "severity": "error",
-                "message": f"Project schema {schema_version} exceeds supported schema {MAX_SUPPORTED_SCHEMA}",
-            }
-        ]
-        _print_full_plan(payload, worktree_diagnostics)
-        raise typer.Exit(5)
     if target_error:
         payload.update(decision="blocked", process_exit_code=2)
-        payload["diagnostics"] = [{"code": "invalid_target", "owner": None, "severity": "error", "message": target_error}]
+        diagnostic = "invalid_project_version" if target_refusal is not None and target_refusal.code == INVALID_PROJECT_VERSION else "invalid_target"
+        payload["diagnostics"] = [{"code": diagnostic, "owner": None, "severity": "error", "message": target_error}]
         _print_full_plan(payload, worktree_diagnostics)
         raise typer.Exit(2)
     from specify_cli.upgrade.migrations.base import legacy_upgrade_scope
@@ -2405,7 +2461,8 @@ def upgrade(
       4  Project migration required (BLOCK_PROJECT_MIGRATION)
       5  Project is too new for this CLI (BLOCK_CLI_UPGRADE) — not bypassable
       6  Project metadata corrupt (BLOCK_PROJECT_CORRUPT)
-      1  General error; a run in a worktree under ``.worktrees/``, on a Mission
+      1  General error; a project below the upgrade floor (UPGRADE_FLOOR_REFUSED),
+         previews included; a run in a worktree under ``.worktrees/``, on a Mission
          branch where the upgrade commit would escape review, or a writing run on
          a detached HEAD (UPGRADE_IN_WORKTREE / UPGRADE_ON_MISSION_BRANCH /
          UPGRADE_ON_DETACHED_HEAD); a managed file left for your review, or a ``--dry-run``
@@ -2923,10 +2980,10 @@ def _run_planner_json(
         kwargs["latest_version_provider"] = latest_version_provider
 
     from specify_cli.upgrade.detector import VersionDetector
-    from specify_cli.upgrade.floor import upgrade_target_refusal
+    from specify_cli.upgrade.floor import UPGRADE_FLOOR_REFUSED, upgrade_eligibility_refusal
 
     current_version = VersionDetector(project_path).detect_version()
-    target_refusal = upgrade_target_refusal(current_version, target_version, project_path)
+    target_refusal = upgrade_eligibility_refusal(project_path, current_version, target_version)
     result = plan(invocation, read_only=True, query_latest=True, include_migrations=False, **kwargs)  # type: ignore[arg-type]
 
     payload = dict(result.rendered_json)
@@ -2937,7 +2994,13 @@ def _run_planner_json(
     else:
         payload["pending_migrations"] = _real_pending_migrations_contract(project_path, target_version)
 
-    exit_code = 0 if dry_run and semantic_code != 5 else semantic_code
+    # This preview exits 0 with its verdict in the document, except for the two coded
+    # eligibility refusals, which exit as the real run does: a project too new for this
+    # CLI (5) and one below the upgrade floor (1). A schema block is no refusal of the
+    # upgrade (``upgrade`` is its remedy). Any other target refusal keeps the documented
+    # document code 2 with process exit 0, while the real run exits 1 (#8152 residual).
+    floor_refused = target_refusal is not None and target_refusal.code == UPGRADE_FLOOR_REFUSED
+    exit_code = semantic_code if not dry_run or semantic_code == 5 or floor_refused else 0
     if dry_run and target_refusal is None and semantic_code not in {2, 5, 6}:
         notice, incomplete = _supporting_repair_preview(project_path)
         if notice:
@@ -2961,21 +3024,24 @@ def _project_target_refusal(payload: dict[str, object], refusal: UpgradeTargetRe
     case, the ``below_floor`` project state, the ``refusal_code`` and the real run's exit
     code.
 
-    The preview follows the real run's order. The real ``upgrade`` refuses a project
-    too new for this CLI first (exit 5), then a project below the floor (exit 1),
-    before it looks at the project's schema state. So the floor refusal overrides
+    *refusal* is the shared ``upgrade_eligibility_refusal`` verdict, so its order is
+    the real run's: a project too new for this CLI (``PROJECT_TOO_NEW``, which the
+    planner already blocks as ``BLOCK_CLI_UPGRADE``, exit 5), then the floor (exit 1),
+    both before the project's schema state. So the floor refusal overrides
     ``BLOCK_PROJECT_MIGRATION`` and ``BLOCK_PROJECT_CORRUPT`` (keeping the project's
-    ``metadata_error``) and yields only to ``BLOCK_CLI_UPGRADE``. Any other target
-    refusal (an unparseable version or a downgrade) yields to all three planner blocks.
+    ``metadata_error``). Any other target refusal (an unparseable version or a
+    downgrade) yields to all three planner blocks.
     """
     from specify_cli.compat.planner import Decision, Fr023Case, ProjectState, exit_code_for
-    from specify_cli.upgrade.floor import UPGRADE_FLOOR_REFUSED
+    from specify_cli.upgrade.floor import PROJECT_TOO_NEW, UPGRADE_FLOOR_REFUSED
 
+    if refusal.code == PROJECT_TOO_NEW:
+        return semantic_code
     floor_refusal = refusal.code == UPGRADE_FLOOR_REFUSED
     reason = refusal.message
-    if refusal.code is not None:
+    if floor_refusal:
         payload["refusal_code"] = refusal.code
-    stronger = {str(Decision.BLOCK_CLI_UPGRADE)} if floor_refusal else {"BLOCK_PROJECT_CORRUPT", "BLOCK_CLI_UPGRADE", "BLOCK_PROJECT_MIGRATION"}
+    stronger = set() if floor_refusal else {"BLOCK_PROJECT_CORRUPT", "BLOCK_CLI_UPGRADE", "BLOCK_PROJECT_MIGRATION"}
     if payload["decision"] in stronger:
         payload["rendered_human"] = str(payload["rendered_human"])[:512] + "\n" + reason[:511]
         return semantic_code

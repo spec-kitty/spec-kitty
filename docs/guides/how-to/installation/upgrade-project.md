@@ -137,14 +137,18 @@ A Mission folder outside any git checkout gets its identity normally, even when 
 | Code | Meaning | What to do |
 |------|---------|------------|
 | 0    | Success / nothing to do | Continue working. |
+| 1    | Upgrade refused or failed, for example a project below the upgrade floor (`UPGRADE_FLOOR_REFUSED`) | Read the message; for the floor, see [the upgrade floor](../../../migrations/upgrade-floor.md). |
 | 2    | Usage error (e.g. `--cli` with `--project`) | Fix command-line flags. |
 | 4    | Project needs migration | Run `spec-kitty upgrade` (this command). |
 | 5    | Project too new for CLI | Upgrade the CLI first (`pipx upgrade --pip-args=--pre spec-kitty-cli`). |
 | 6    | Project metadata corrupt | Check `.kittify/metadata.yaml` exists and is valid YAML. |
 
-For legacy `--dry-run --json`, a target refusal has semantic exit code 2 in the
-document but process code 0; the too-new-project exception remains process code
-5. `--plan-json` reports its process code directly in `process_exit_code`.
+`--dry-run --json` exits 0 and carries its verdict in the document, with two
+exceptions that exit as the real run does: a project too new for the CLI (5) and
+a project below the upgrade floor (1). Any other target refusal (a downgrade, an
+unparseable version) has exit code 2 in the document but process code 0, while
+the real run exits 1. `--plan-json` reports its process code directly in
+`process_exit_code`.
 
 ## Troubleshooting
 
