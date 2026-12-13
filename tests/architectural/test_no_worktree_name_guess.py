@@ -1675,6 +1675,10 @@ def _assert_allowlist_entries_are_live(files: dict[tuple[str, str], str], label:
     )
 
 
+def test_signature_allowlist_is_empty() -> None:
+    assert not _SIGNATURE_ALLOWLIST_FILES, "no signature entry is justified: lane names stay keyed on the creation input alone"
+
+
 def test_signature_allowlist_entries_match_live_offenders() -> None:
     _assert_allowlist_entries_are_live(_SIGNATURE_ALLOWLIST_FILES, "signature")
 
