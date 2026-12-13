@@ -149,6 +149,21 @@ def test_wheel_and_sdist_contain_built_in_files_and_no_internal(build_artifacts:
 
 
 @pytest.mark.slow
+def test_wheel_ships_no_build_manifest(build_artifacts: dict[str, Path]) -> None:
+    """No package manifest or build hook ships inside the runtime wheel (#3163).
+
+    A nested ``src/<package>/pyproject.toml`` or ``hatch_build.py`` is build
+    tooling, never runtime code. The wheel has no exclude entry for such files,
+    so this check is what reports one, at any depth.
+    """
+    with zipfile.ZipFile(build_artifacts["wheel"]) as zf:
+        names = zf.namelist()
+
+    offending = sorted(name for name in names if name.rsplit("/", 1)[-1] in {"pyproject.toml", "hatch_build.py"})
+    assert not offending, f"Build-only files leaked into the runtime wheel: {offending}"
+
+
+@pytest.mark.slow
 def test_sdist_contains_no_kittify_paths(build_artifacts: dict[str, Path]) -> None:
     """Verify sdist doesn't contain .kittify/ runtime paths."""
     sdist_path = build_artifacts["sdist"]
