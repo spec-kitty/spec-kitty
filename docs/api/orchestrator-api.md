@@ -412,6 +412,17 @@ Every command returns exactly one JSON object with these 7 top-level keys:
 Parser and usage failures also return the same envelope shape with
 `error_code="USAGE_ERROR"`.
 
+One refusal has no envelope. Before a verb that changes state runs (every verb except
+`artifact-read`, `check-prerequisites`, `contract-version`, `design-context`, `design-status`,
+`design-validate`, `list-ready`, `mission-state` and `resolve-workspace`), the CLI checks that
+it can work on the project. When the project's schema does not match this CLI, or the project
+is below the 3.2.7 upgrade floor, the verb is refused with plain text on stderr, nothing on
+stdout and a nonzero exit code: 1 below the upgrade floor, 4 when the project needs
+`spec-kitty upgrade`, 5 when the project is newer than the CLI, 6 when its metadata is
+unreadable. Treat empty stdout with one of those exit codes as this refusal. The read-only
+verbs listed above still return their envelope. See
+[Upgrading a project older than 3.2.7](../migrations/upgrade-floor.md).
+
 ## Canonical Mission Identity
 
 Success payloads that identify a tracked mission emit:
