@@ -259,7 +259,7 @@ def test_one_leak_plus_one_reference_miss_exits_1(tmp_path: Path, monkeypatch: p
 # ---------------------------------------------------------------------------
 
 
-def test_missing_inventory_exits_2(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+def test_missing_inventory_exits_2(tmp_path: Path) -> None:
     (tmp_path / "ref.md").write_text("# ref\n", encoding="utf-8")
     (tmp_path / "agent.md").write_text("# agent\n", encoding="utf-8")
 
@@ -281,7 +281,7 @@ def test_missing_inventory_exits_2(tmp_path: Path, monkeypatch: pytest.MonkeyPat
     assert rc == 2
 
 
-def test_missing_reference_exits_2(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+def test_missing_reference_exits_2(tmp_path: Path) -> None:
     workspace = _stage_clean(tmp_path)
     rc = orchestrator.main(
         [
@@ -301,7 +301,7 @@ def test_missing_reference_exits_2(tmp_path: Path, monkeypatch: pytest.MonkeyPat
     assert rc == 2
 
 
-def test_missing_inventory_writes_report(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+def test_missing_inventory_writes_report(tmp_path: Path) -> None:
     (tmp_path / "ref.md").write_text("# ref\n", encoding="utf-8")
     (tmp_path / "agent.md").write_text("# agent\n", encoding="utf-8")
 
@@ -406,7 +406,7 @@ def test_iter_http_links_dedups() -> None:
     assert urls == ["https://example.test/x"]
 
 
-def test_select_link_check_paths_samples_when_oversize(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+def test_select_link_check_paths_samples_when_oversize(tmp_path: Path) -> None:
     docs = tmp_path / "docs" / "current"
     docs.mkdir(parents=True)
     inventory_lines = []
