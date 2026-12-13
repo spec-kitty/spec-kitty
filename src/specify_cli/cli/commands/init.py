@@ -487,7 +487,9 @@ def _refuse_project_below_upgrade_floor(project_path: Path) -> None:
     shortfall = recorded_version_shortfall(project_path, __version__)
     if shortfall is None:
         return
-    recorded = shortfall.recorded  # one that does not parse proves nothing about the floor; restamping it would launder the project
+    # One that does not parse proves nothing about the floor; restamping it would launder the
+    # project. The text is the project's own, so it is printed without control characters.
+    recorded = shortfall.display
     floor = UPGRADE_FLOOR_VERSION
     assert _console is not None
     _console.print(
