@@ -218,7 +218,8 @@ def validate_timestamp_continuity(events: list[dict]) -> list[str]:
     wall-clock order the reducer and the union merge driver sort by -- tracking
     each WP's running lane. A transition whose ``from_lane`` does not equal the
     lane in force is the signature of a clock-skew ordering anomaly
-    (spec-kitty/spec-kitty#4941): an event minted on a correct clock that a
+    (spec-kitty/spec-kitty#4941), or of a missing event (#8096): the two are
+    indistinguishable from the log alone, so the finding names both: an event minted on a correct clock that a
     future-stamped predecessor sorts ahead of, e.g. an ``approved -> in_progress``
     rejection recorded after an approval whose ``at`` ran ahead.
 
@@ -261,8 +262,9 @@ def validate_timestamp_continuity(events: list[dict]) -> list[str]:
             event_id = event.get("event_id", "unknown")
             findings.append(
                 f"Event {event_id}: from_lane '{from_lane}' is not the lane the preceding events "
-                f"produce ('{prior}') -- a clock-skew ordering anomaly; the reducer re-orders it, "
-                f"but this log's timestamps are out of causal order (see spec-kitty#4941)"
+                f"produce ('{prior}') -- events may be missing from this log, or its timestamps are "
+                f"out of causal order (a clock-skew ordering anomaly the reducer re-orders, see "
+                f"spec-kitty#4941); a gap against committed history is reported as an error (#8096)"
             )
             # Do not advance: keep the lane the in-continuity chain produced.
             continue

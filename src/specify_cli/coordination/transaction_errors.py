@@ -9,6 +9,7 @@ BookkeepingError`` (and the rest) keeps resolving to the same class objects.
 
 from __future__ import annotations
 
+import shlex
 from pathlib import Path
 from typing import ClassVar
 
@@ -73,6 +74,32 @@ class BookkeepingStatusSurfaceDiverged(BookkeepingError):
         )
 
 
+class StatusLogDropsCommittedEvents(BookkeepingError):
+    """A checkout's status log lost events its HEAD has committed (#8096).
+
+    The loss :class:`BookkeepingStatusSurfaceDiverged` refuses before a status write on a
+    coordination worktree, reported for every other case: a status write on the checkout a
+    Mission without a coordination topology writes its status to, any commit that carries
+    the log (the commit door), and ``agent status validate`` on any checkout. A commit
+    built on such a tree would hold a log without those events.
+    """
+
+    error_code: ClassVar[str] = "STATUS_LOG_DROPS_COMMITTED_EVENTS"
+
+    def __init__(self, *, worktree_root: Path, events_path: Path, missing_event_ids: list[str]) -> None:
+        self.missing_event_ids = missing_event_ids
+        log = shlex.quote((events_path.parent.relative_to(worktree_root) / events_path.name).as_posix())
+        shown = ", ".join(missing_event_ids[:3]) + (f" (+{len(missing_event_ids) - 3} more)" if len(missing_event_ids) > 3 else "")
+        super().__init__(
+            f"{self.error_code}: the checkout {worktree_root} has a {events_path.name} that lacks "
+            f"{len(missing_event_ids)} event(s) its branch HEAD has committed ({shown}). Committing it would "
+            f"silently lose them. Restore the committed log with "
+            f"`git -C {shlex.quote(str(worktree_root))} checkout HEAD -- {log}` "
+            f"(this also discards any uncommitted rows; copy the file first if you need them), "
+            f"then retry. The next status write rebuilds {SNAPSHOT_FILENAME}."
+        )
+
+
 class BookkeepingStatusSurfaceUnreadable(BookkeepingError):
     """The status log committed at the coordination worktree's HEAD could not be read (#5613).
 
@@ -85,7 +112,7 @@ class BookkeepingStatusSurfaceUnreadable(BookkeepingError):
     def __init__(self, *, worktree_root: Path, events_path: Path, reason: str) -> None:
         self.reason = reason
         super().__init__(
-            f"{self.error_code}: cannot verify that the coordination worktree {worktree_root} still holds every event "
+            f"{self.error_code}: cannot verify that the checkout {worktree_root} still holds every event "
             f"its branch HEAD has committed in {events_path.name}: {reason}. Writing now could silently lose committed "
             f"events; nothing was written. Repair the committed log or the checkout, then retry."
         )

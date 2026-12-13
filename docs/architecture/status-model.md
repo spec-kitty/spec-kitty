@@ -3,7 +3,7 @@ title: 'Status Model: Operator Documentation'
 description: 'Operator reference for the Spec Kitty status model: the append-only event-log lane state machine, the canonical --mission selector, and mission_id ULID identity.'
 doc_status: active
 kind: Explanation
-updated: '2026-11-01T00:00:00Z'
+updated: '2026-12-13T00:00:00Z'
 audience:
 - profile: internal/system-architect
   guidance_text: Written for the System Architect reader.
@@ -134,8 +134,9 @@ spec-kitty agent status emit WP01 --to claimed --actor claude --json
 | `--execution-mode` | No | `worktree` (default) or `direct_repo` |
 | `--json` | No | Machine-readable JSON output |
 
-On a coordination-routed Mission the write can be refused with
-`COORD_STATUS_SURFACE_DIVERGED` or `COORD_STATUS_SURFACE_UNREADABLE`; see
+The write can be refused with `COORD_STATUS_SURFACE_DIVERGED` (a coordination
+worktree), `STATUS_LOG_DROPS_COMMITTED_EVENTS` (any other checkout) or
+`COORD_STATUS_SURFACE_UNREADABLE`; see
 [Coordination status-write guard](#coordination-status-write-guard).
 
 ### `spec-kitty agent status materialize`
@@ -774,11 +775,56 @@ cases:
 | Code | Condition | Recovery |
 |---|---|---|
 | `COORD_STATUS_SURFACE_DIVERGED` | The worktree's `status.events.jsonl` no longer holds events that HEAD has committed, for example after a rolled-back consolidation restored the file to its earlier bytes and the rollback could not bring the checkout back to the coordination tip (since #5638 it does so whenever only status residue differs). Writing on top of it would commit a log without those events | The message names up to three of the missing event ids and offers two remedies. `spec-kitty doctor coordination --fix --mission <slug>` reverts the stranded `done`, so the Mission is no longer recorded as done; `spec-kitty consolidate --resume --mission <slug>` does the same heal and then completes the consolidation. Always pass `--mission`: without it `doctor coordination --fix` acts on every Mission and flattens those with a stale `coordination_branch`. `git -C <coordination worktree> checkout HEAD -- <mission dir>/status.events.jsonl <mission dir>/status.json` keeps the committed events and discards only the stale working-tree bytes; once a later status write lands on top of them, `consolidate --resume` and `doctor coordination --fix` decline the automatic heal (the log holds a commit the marker did not record) and ask for a manual reconcile. Choose one, then retry the write |
-| `COORD_STATUS_SURFACE_UNREADABLE` | The check cannot be answered: HEAD or its committed log cannot be read, the committed log has a malformed line or repeats an event id, or the working-tree log cannot be read | Repair the committed log or the checkout, then retry. The message names the reason |
+| `COORD_STATUS_SURFACE_UNREADABLE` | The check cannot be answered: HEAD or its committed log cannot be read, the committed log has a malformed line or holds rows that share an event id over different payloads, or the working-tree log cannot be read | Repair the committed log or the checkout, then retry. The message names the reason |
 
 Extra, uncommitted lines in the worktree log are not a divergence: an
-interrupted append is repaired by the write's own rollback. A Mission without a
-coordination topology is not checked. The caller-visible shape of the refusal is
+interrupted append is repaired by the write's own rollback. Rows that repeat one
+event id with the same payload are one event (the event-log merge collapses them
+and the reducer keeps one), so they never refuse a write.
+
+Since #8096 the same comparison protects every topology, in two places:
+
+- The status transaction asks it before every status write, before anything is
+  written. On a checkout that is not a coordination worktree (the repository root
+  checkout, an owned checkout, the checkout holding a Mission branch) the loss
+  refuses with
+  `STATUS_LOG_DROPS_COMMITTED_EVENTS`, which names the missing events and the
+  restore command `git -C <checkout> checkout HEAD -- <mission dir>/status.events.jsonl`
+  (this discards uncommitted rows; copy the file first if you need them).
+- The commit door (`git/commit_helpers.py::preflight_commit`, which `safe_commit`
+  runs) asks it for every commit that carries a `status.events.jsonl`, whichever
+  command built the commit: `finalize-tasks`, `spec-kitty safe-commit`, the commit
+  router. It refuses before the index is touched, with the same code and text.
+  It checks loss of events only: a committed line that is not an event row does
+  not refuse a commit. A commit that removes or replaces a Mission directory is
+  checked for the log HEAD holds beneath it. One move is recognised: consolidation
+  folding a Mission's composed directory `<slug>-<mid8>` into its canonical
+  directory `<slug>` in one commit. The removed log keeps the events the other
+  directory's log holds with equal payloads; a log in any other directory keeps
+  none. A symlink in place of a log holds no events.
+
+A commit that does not carry the log is not refused. The planning-artifact commit
+of a coordination Mission (the transaction's PRIMARY-target arm) commits exactly
+the paths staged on it, so on a checkout whose log lost committed events it logs
+the loss as a warning and proceeds; the next status write refuses.
+
+`agent status validate` reports the same loss as an error, by comparing the
+working-tree log with the log committed at HEAD. It does not read `status.json`,
+so rebuilding the snapshot (`agent status materialize`) does not clear it. An
+emptied or deleted log is reported too. On a coordination worktree `validate`
+and the commit door use this code as well; only the status write there keeps
+`COORD_STATUS_SURFACE_DIVERGED` and its remedies.
+
+Not covered: rows that were never committed; a row whose content was changed
+while its event id was kept (the comparison is by event id); anything committed
+with plain `git`; and a merge or ref move, which carries a whole tree and not a
+working-tree file. The log is append-only by convention and by these checks, not
+by a tamper-evident chain.
+
+A repair that changes the id of a committed event (for example
+`doctor mission-state --fix` giving a row a valid id) reads as the loss of the
+old id, so a commit of the repaired log through `safe_commit` is refused. Review
+the repair, then commit that one file with plain `git`. The caller-visible shape of the refusal is
 in the [agent subcommand reference](../api/agent-subcommands.md#coordination-status-writes-refusal-on-a-diverged-status-log).
 
 The guard does not cover every writer. The fallback coordination arm

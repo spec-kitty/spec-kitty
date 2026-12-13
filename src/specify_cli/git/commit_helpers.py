@@ -466,6 +466,33 @@ class SafeCommitDirectoryArgument(SafeCommitError):
         return payload
 
 
+class SafeCommitStatusLogRefused(SafeCommitError):
+    """A requested ``status.events.jsonl`` would lose events its branch HEAD has committed (#8096).
+
+    Raised by :func:`preflight_commit`, before any index mutation. The status log is
+    append-only and the sole authority for work-package state, so no commit may carry a
+    working-tree log that lacks committed events, whichever command built the commit.
+    ``error_code`` is the refusing check's own code (``STATUS_LOG_DROPS_COMMITTED_EVENTS``,
+    or ``COORD_STATUS_SURFACE_UNREADABLE`` when the committed log could not be compared),
+    and the message is that check's operator text, remedy included.
+    """
+
+    def __init__(self, message: str, *, error_code: str, destination_ref: str, worktree_root: Path) -> None:
+        super().__init__(message, destination_ref=destination_ref, worktree_root=worktree_root)
+        self.error_code = error_code
+
+
+def _refuse_status_log_loss(worktree_root: Path, normalized_files: Sequence[str], destination_ref: str) -> None:
+    """Run the one status-history check on the files about to be committed (#8096)."""
+    from specify_cli.coordination.status_surface_guard import refuse_status_log_loss
+    from specify_cli.coordination.transaction_errors import BookkeepingError
+
+    try:
+        refuse_status_log_loss(worktree_root, [worktree_root / name for name in normalized_files])
+    except BookkeepingError as exc:
+        raise SafeCommitStatusLogRefused(str(exc), error_code=exc.error_code, destination_ref=destination_ref, worktree_root=worktree_root) from exc
+
+
 class SafeCommitPathLoopRefused(SafeCommitError):
     """A requested path is (or sits under) a symlink loop (#5671 / #5251).
 
@@ -1789,6 +1816,11 @@ def preflight_commit(
             commit_message=message,
         )
 
+    # 6d. (#8096) No commit carries a status log that lost events HEAD has committed.
+    #     Checked after the protection decision (that refusal stays the first answer)
+    #     and before any index mutation.
+    _refuse_status_log_loss(resolved_worktree_root, normalized_files, destination_ref)
+
     return normalized_files
 
 
@@ -2102,6 +2134,9 @@ def safe_commit(
             (#6750). Raised before any staging, so no commit lands.
         ProtectedBranchRefused: ``destination_ref`` is protected and ``capability``
             authorizes no protected-branch flow.
+        SafeCommitStatusLogRefused: a requested ``status.events.jsonl`` lacks events
+            its branch HEAD has committed, or the committed log cannot be compared
+            (#8096). Raised before any staging.
         SafeCommitStagedTreeUnchanged: the staged tree (scoped to ``paths``)
             matches HEAD (a genuine empty changeset — benign no-op, distinct
             from a rejecting hook).

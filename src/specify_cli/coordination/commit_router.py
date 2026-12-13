@@ -51,7 +51,7 @@ from specify_cli.coordination.coherence import is_coord_residue_churn, kind_acro
 from specify_cli.coordination.commit_outcome import PathFate, SurfaceOutcome
 from specify_cli.coordination.surface_authority import Refuse, resolve_surface_authority
 from specify_cli.git import safe_commit
-from specify_cli.git.commit_helpers import SafeCommitStagedTreeUnchanged
+from specify_cli.git.commit_helpers import SafeCommitStagedTreeUnchanged, SafeCommitStatusLogRefused
 from specify_cli.missions._read_path_resolver import mission_dir_aliases
 from specify_cli.status import FeatureStatusLockTimeoutError
 
@@ -1044,7 +1044,9 @@ def _safe_commit_group(
     except RuntimeError as exc:
         if _is_empty_changeset_error(exc):
             return _safe_commit_unchanged_result(repo_root, placement, surface_name, commit_paths)
-        return _safe_commit_error_result(repo_root, placement, surface_name, commit_paths, reason=_STATUS_ERROR, diagnostic=str(exc))
+        # #8096: a status-history refusal keeps its own code, so the operator line names it.
+        reason = exc.error_code if isinstance(exc, SafeCommitStatusLogRefused) else _STATUS_ERROR
+        return _safe_commit_error_result(repo_root, placement, surface_name, commit_paths, reason=reason, diagnostic=str(exc))
 
 
 # ---------------------------------------------------------------------------

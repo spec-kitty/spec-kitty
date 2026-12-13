@@ -59,7 +59,7 @@ record: the 2026-10-01 amendment of
 ## Coordination status writes: refusal on a diverged status log
 
 Applies to `agent status emit`, `agent tasks move-task` and every other agent command that
-records a lane transition on a Mission whose topology is `coord` or `lanes_with_coord`. The
+records a lane transition, on every topology (before #8096: `coord` and `lanes_with_coord` only). The
 rule and its recovery are stated once, in the
 [status model](../architecture/status-model.md#coordination-status-write-guard); this section
 only describes what a caller sees.
@@ -67,9 +67,10 @@ only describes what a caller sees.
 | Code | Meaning |
 |---|---|
 | `COORD_STATUS_SURFACE_DIVERGED` | The coordination worktree's status log lost events its branch HEAD has committed. |
-| `COORD_STATUS_SURFACE_UNREADABLE` | The committed status log (or the working-tree log) cannot be read or is not a valid event log, so the check cannot be answered. |
+| `STATUS_LOG_DROPS_COMMITTED_EVENTS` | The same loss on any other checkout (a Mission without a coordination topology), #8096. Any commit that carries such a log, and `agent status validate`, report it under this code on every checkout. |
+| `COORD_STATUS_SURFACE_UNREADABLE` | The committed status log (or the working-tree log) cannot be read or is not a valid event log (a malformed line, or rows that share an event id over different payloads), so the check cannot be answered. On any topology. |
 
-Both exit `1` and write nothing: the event log, `status.json` and the coordination branch are
+All three exit `1` and write nothing: the event log, `status.json` and the coordination branch are
 unchanged.
 
 - **Human mode** prints `Error: <CODE>: <message>`.
