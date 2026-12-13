@@ -45,7 +45,7 @@ forward intent that may still change. It is one of the living architecture surfa
 points at:
 
 - **Hosted collaboration lives outside open-core.** The hosted client surfaces
-  (the two client packages, hosted auth and the moment publisher) were removed from
+  (the Zeitgeist and SaaS client packages, hosted auth and the moment publisher) were removed from
   open-core (#6164; the code is preserved in `spec-kitty/event-router`), and the retired sync
   transport stays retired. See [Team Kitty and Zeitgeist](../../context/team-kitty.md).
 - **Structural finish.** One canonical event store stays the single source of lifecycle truth.
