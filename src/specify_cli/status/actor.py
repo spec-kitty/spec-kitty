@@ -69,21 +69,25 @@ class ActorRole(StrEnum):
 _REVIEWER_TARGET_LANES: frozenset[str] = frozenset({str(Lane.IN_REVIEW), str(Lane.APPROVED), str(Lane.DONE)})
 
 
-def role_for_hop(from_lane: str | Lane | None, to_lane: str | Lane) -> str:
+def role_for_hop(from_lane: str | Lane | None, to_lane: str | Lane, *, records_review_verdict: bool = False) -> str:
     """The actor role for a ``from_lane -> to_lane`` hop.
 
-    ``reviewer`` for a hop into ``in_review``, ``approved`` or ``done`` and for any hop
-    leaving ``in_review`` (a rejection, a block or a cancel during review);
-    ``implementer`` for every other hop. Lane aliases (``doing``) are resolved first.
+    ``reviewer`` for a hop into ``in_review``, ``approved`` or ``done``, for any hop
+    leaving ``in_review`` (a rejection, a block or a cancel during review), and for any
+    hop whose event records a review verdict (``records_review_verdict``): a rejection
+    straight out of ``for_review`` names its actor as the reviewer in the same event's
+    ``review_result``, so the role must agree (#8099). ``implementer`` for every other
+    hop, including a forced operator rewind that carries no verdict (#6955). Lane
+    aliases (``doing``) are resolved first.
     """
     target = resolve_lane_alias(str(to_lane))
     source = resolve_lane_alias(str(from_lane)) if from_lane is not None else None
-    if target in _REVIEWER_TARGET_LANES or source == str(Lane.IN_REVIEW):
+    if records_review_verdict or target in _REVIEWER_TARGET_LANES or source == str(Lane.IN_REVIEW):
         return str(ActorRole.REVIEWER)
     return str(ActorRole.IMPLEMENTER)
 
 
-def role_for_wp(feature_dir: Path, wp_id: str, to_lane: str | Lane | None = None) -> str:
+def role_for_wp(feature_dir: Path, wp_id: str, to_lane: str | Lane | None = None, *, records_review_verdict: bool = False) -> str:
     """The actor role for a write on ``wp_id``, read off its current lane once (FR-006).
 
     For a transition (``to_lane`` given) this is :func:`role_for_hop` from the current
@@ -96,7 +100,7 @@ def role_for_wp(feature_dir: Path, wp_id: str, to_lane: str | Lane | None = None
     except CanonicalStatusNotFoundError:
         current = None
     if to_lane is not None:
-        return role_for_hop(current, to_lane)
+        return role_for_hop(current, to_lane, records_review_verdict=records_review_verdict)
     return str(ActorRole.REVIEWER) if current == str(Lane.IN_REVIEW) else str(ActorRole.IMPLEMENTER)
 
 
