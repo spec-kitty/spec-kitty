@@ -70,7 +70,6 @@ def _registered_paths() -> set[tuple[str, ...]]:
     import specify_cli
 
     with pytest.MonkeyPatch.context() as env:
-        env.setenv("SPEC_KITTY_ENABLE_SAAS_SYNC", "1")
         env.setenv("SPEC_KITTY_NO_UPGRADE_CHECK", "1")
         app = specify_cli._build_app()
     assert isinstance(app, typer.Typer), "specify_cli._build_app() must return a Typer app"

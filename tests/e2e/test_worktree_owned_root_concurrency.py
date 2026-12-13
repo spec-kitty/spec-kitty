@@ -207,7 +207,6 @@ def _child_env(project: _WorktreeProject) -> dict[str, str]:
         "PYTHONPATH",
         "SPECIFY_REPO_ROOT",
         "SPEC_KITTY_CLI_VERSION",
-        "SPEC_KITTY_ENABLE_SAAS_SYNC",
         "SPEC_KITTY_TEMPLATE_ROOT",
         "SPEC_KITTY_TEST_MODE",
     ):

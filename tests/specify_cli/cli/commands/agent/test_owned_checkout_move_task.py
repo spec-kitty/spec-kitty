@@ -229,7 +229,6 @@ def test_owned_move_task_completes_with_sync_active(finalized_checkouts, monkeyp
     primary, owned, sibling = finalized_checkouts
     monkeypatch.chdir(owned)
     monkeypatch.setenv("SPECIFY_REPO_ROOT", str(owned))
-    monkeypatch.setenv("SPEC_KITTY_ENABLE_SAAS_SYNC", "1")
     before = tuple(snapshot(root) for root in finalized_checkouts)
 
     result = CliRunner().invoke(

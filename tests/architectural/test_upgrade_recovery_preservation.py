@@ -55,7 +55,6 @@ def git(repo: Path, *args: str) -> bytes:
         ["git", "-C", str(repo), *args],
         capture_output=True,
         check=True,
-        env={**os.environ, "SPEC_KITTY_ENABLE_SAAS_SYNC": "0"},
     ).stdout
 
 
@@ -87,7 +86,6 @@ def append_legacy(repo: Path, action: str = "wp12::inspect") -> Path:
 
 @pytest.fixture
 def archive_repo(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
-    monkeypatch.setenv("SPEC_KITTY_ENABLE_SAAS_SYNC", "0")
     repo = tmp_path / "archive"
     repo.mkdir()
     git(repo, "init", "--initial-branch=main")
@@ -462,7 +460,6 @@ def build_recovery_repo(tmp_path: Path, *, full: bool = False) -> Path:
         ["git", "clone", "--shared", "--no-checkout", str(REPO_ROOT), str(repo)],
         capture_output=True,
         check=True,
-        env={**os.environ, "SPEC_KITTY_ENABLE_SAAS_SYNC": "0"},
     )
     git(repo, "symbolic-ref", "HEAD", "refs/heads/wp12-fixture")
     git(repo, "read-tree", "--empty")
@@ -576,7 +573,6 @@ def recover(repo: Path) -> None:
 
 @pytest.fixture
 def recovery_repo(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
-    monkeypatch.setenv("SPEC_KITTY_ENABLE_SAAS_SYNC", "0")
     repo = build_recovery_repo(tmp_path)
     recover(repo)
     run_gate(repo, monkeypatch)
@@ -889,7 +885,6 @@ def test_public_next_writes_real_lifecycle_record_files(
     repo = _scaffold_project(tmp_path, mission_slug=slug, mission_type=mission_type)
     _write_three_step_input_mission(repo, mission_type=mission_type)
     monkeypatch.chdir(repo)
-    monkeypatch.setenv("SPEC_KITTY_ENABLE_SAAS_SYNC", "0")
     lifecycle = append_legacy(repo, "wp12::existing-proof")
     before = lifecycle.read_bytes()
     git(repo, "add", LIFECYCLE_LOG_RELATIVE_PATH.as_posix())

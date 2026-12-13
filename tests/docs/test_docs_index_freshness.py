@@ -127,8 +127,6 @@ def test_stale_page_does_not_red_the_aggregate(tmp_path: Path, monkeypatch: pyte
     agent_ref_path.write_text("# agent ref\n", encoding="utf-8")
 
     _isolate_unrelated_subchecks(monkeypatch)
-    monkeypatch.setattr(orchestrator, "_SAAS_SYNC_PRESET", True)
-    monkeypatch.setenv("SPEC_KITTY_ENABLE_SAAS_SYNC", "1")
 
     report_path = tmp_path / "report.json"
     rc = orchestrator.main(

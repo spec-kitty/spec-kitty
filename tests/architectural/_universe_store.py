@@ -78,8 +78,6 @@ ENV_EXCLUDED_NAMES: frozenset[str] = frozenset(
     {
         # tests/conftest.py ``pytest_configure``: ``os.environ.setdefault`` into every pytest process.
         "SPEC_KITTY_REAL_HOME_FOR_TESTS",
-        # tests/conftest.py ``pytest_configure`` and the autouse ``_enable_saas_sync_feature_flag``.
-        "SPEC_KITTY_ENABLE_SAAS_SYNC",
         # tests/conftest.py session fixture that builds the isolated test venv.
         "SPEC_KITTY_TEST_VENV",
         # ``scripts/docs/*.py`` do ``os.environ.setdefault`` on import; an architectural module

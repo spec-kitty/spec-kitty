@@ -2,9 +2,7 @@
 
 These helpers build local mission/work-package state only. Tests for hosted
 sync behavior should use the fake sync clients in this package unless a work
-package explicitly scopes a hosted path. On this computer, command paths that
-exercise SaaS, tracker, hosted auth, or sync behavior must be run with
-``SPEC_KITTY_ENABLE_SAAS_SYNC=1``.
+package explicitly scopes a hosted path.
 """
 
 from .branch import BranchDivergenceState, branch_divergence_state

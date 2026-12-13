@@ -133,8 +133,6 @@ def _stub_subchecks_clean(monkeypatch: pytest.MonkeyPatch) -> None:
 def test_happy_path_exits_0(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     workspace = _stage_clean(tmp_path)
     _stub_subchecks_clean(monkeypatch)
-    monkeypatch.setattr(orchestrator, "_SAAS_SYNC_PRESET", True)
-    monkeypatch.setenv("SPEC_KITTY_ENABLE_SAAS_SYNC", "1")
 
     with chdir(workspace):
         rc = orchestrator.main(
@@ -158,7 +156,6 @@ def test_happy_path_exits_0(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> 
 def test_happy_path_writes_report(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     workspace = _stage_clean(tmp_path)
     _stub_subchecks_clean(monkeypatch)
-    monkeypatch.setattr(orchestrator, "_SAAS_SYNC_PRESET", True)
 
     report_path = workspace / "freshness.json"
     with chdir(workspace):
@@ -182,7 +179,6 @@ def test_happy_path_writes_report(tmp_path: Path, monkeypatch: pytest.MonkeyPatc
     assert rc == 0
     payload = json.loads(report_path.read_text(encoding="utf-8"))
     assert payload["exit_code"] == 0
-    assert payload["saas_sync_flag"] is True
     assert payload["findings"] == []
 
 
@@ -193,7 +189,6 @@ def test_happy_path_writes_report(tmp_path: Path, monkeypatch: pytest.MonkeyPatc
 
 def test_one_leak_plus_one_reference_miss_exits_1(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     workspace = _stage_clean(tmp_path)
-    monkeypatch.setattr(orchestrator, "_SAAS_SYNC_PRESET", True)
 
     def _fake_leakage(argv: list[str]) -> int:
         report_path = Path(argv[argv.index("--report") + 1])
@@ -265,7 +260,6 @@ def test_one_leak_plus_one_reference_miss_exits_1(tmp_path: Path, monkeypatch: p
 
 
 def test_missing_inventory_exits_2(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr(orchestrator, "_SAAS_SYNC_PRESET", True)
     (tmp_path / "ref.md").write_text("# ref\n", encoding="utf-8")
     (tmp_path / "agent.md").write_text("# agent\n", encoding="utf-8")
 
@@ -288,7 +282,6 @@ def test_missing_inventory_exits_2(tmp_path: Path, monkeypatch: pytest.MonkeyPat
 
 
 def test_missing_reference_exits_2(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr(orchestrator, "_SAAS_SYNC_PRESET", True)
     workspace = _stage_clean(tmp_path)
     rc = orchestrator.main(
         [
@@ -309,7 +302,6 @@ def test_missing_reference_exits_2(tmp_path: Path, monkeypatch: pytest.MonkeyPat
 
 
 def test_missing_inventory_writes_report(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr(orchestrator, "_SAAS_SYNC_PRESET", True)
     (tmp_path / "ref.md").write_text("# ref\n", encoding="utf-8")
     (tmp_path / "agent.md").write_text("# agent\n", encoding="utf-8")
 
@@ -335,64 +327,6 @@ def test_missing_inventory_writes_report(tmp_path: Path, monkeypatch: pytest.Mon
     payload = json.loads(report_path.read_text(encoding="utf-8"))
     assert payload["exit_code"] == 2
     assert any(f["rule_id"] == "INPUT-MISSING" for f in payload["findings"])
-
-
-# ---------------------------------------------------------------------------
-# Exit code 3 — SaaS sync off
-# ---------------------------------------------------------------------------
-
-
-def test_saas_sync_off_exits_3(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    workspace = _stage_clean(tmp_path)
-    monkeypatch.setattr(orchestrator, "_SAAS_SYNC_PRESET", False)
-    monkeypatch.setenv("SPEC_KITTY_ENABLE_SAAS_SYNC", "0")
-
-    rc = orchestrator.main(
-        [
-            "--inventory",
-            str(workspace / "inventory.yaml"),
-            "--docs-root",
-            str(workspace / "docs"),
-            "--reference",
-            str(workspace / "ref.md"),
-            "--agent-reference",
-            str(workspace / "agent.md"),
-            "--link-check",
-            "none",
-            "--ci",
-        ]
-    )
-    assert rc == 3
-
-
-def test_saas_sync_off_writes_report(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    workspace = _stage_clean(tmp_path)
-    monkeypatch.setattr(orchestrator, "_SAAS_SYNC_PRESET", False)
-    monkeypatch.setenv("SPEC_KITTY_ENABLE_SAAS_SYNC", "0")
-
-    report_path = workspace / "report.json"
-    rc = orchestrator.main(
-        [
-            "--inventory",
-            str(workspace / "inventory.yaml"),
-            "--docs-root",
-            str(workspace / "docs"),
-            "--reference",
-            str(workspace / "ref.md"),
-            "--agent-reference",
-            str(workspace / "agent.md"),
-            "--link-check",
-            "none",
-            "--report",
-            str(report_path),
-            "--ci",
-        ]
-    )
-    assert rc == 3
-    payload = json.loads(report_path.read_text(encoding="utf-8"))
-    assert payload["exit_code"] == 3
-    assert payload["saas_sync_flag"] is False
-    assert any(f["rule_id"] == "ENV-SAAS-SYNC-OFF" for f in payload["findings"])
 
 
 # ---------------------------------------------------------------------------
@@ -665,10 +599,8 @@ def test_run_orchestrator_clean_path(tmp_path: Path, monkeypatch: pytest.MonkeyP
             agent_reference=Path("agent.md"),
             link_check="none",
             strict_mode=False,
-            saas_sync_enabled=True,
         )
     assert report.exit_code == 0
-    assert report.saas_sync_flag is True
 
 
 def test_run_orchestrator_strict_mode_flag_propagates(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -701,7 +633,6 @@ def test_run_orchestrator_strict_mode_flag_propagates(tmp_path: Path, monkeypatc
             agent_reference=Path("agent.md"),
             link_check="none",
             strict_mode=True,
-            saas_sync_enabled=True,
         )
     assert "--strict-mode" in seen_argv["ref"]
     assert report.exit_code == 0
@@ -723,7 +654,6 @@ def test_emit_report_in_ci_mode_writes_to_stdout(tmp_path: Path, capsys: pytest.
                 suggested_action="a",
             )
         ],
-        saas_sync_flag=True,
         exit_code=0,
     )
     report_path = tmp_path / "r.json"

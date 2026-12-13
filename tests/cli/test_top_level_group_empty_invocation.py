@@ -25,7 +25,6 @@ def _registered_root() -> typer.Typer:
 
 
 def test_registered_top_level_groups_default_to_help(monkeypatch) -> None:
-    monkeypatch.setenv("SPEC_KITTY_ENABLE_SAAS_SYNC", "1")
     app = _registered_root()
     command = get_command(app)
 
@@ -44,7 +43,6 @@ def test_empty_doctor_invocation_runs_the_default_checks(monkeypatch) -> None:
 
     The default-check verdict itself is pinned in ``test_doctor_default_run.py``.
     """
-    monkeypatch.setenv("SPEC_KITTY_ENABLE_SAAS_SYNC", "1")
     result = CliRunner().invoke(_registered_root(), ["doctor"])
 
     assert "Missing command" not in result.output
@@ -52,7 +50,6 @@ def test_empty_doctor_invocation_runs_the_default_checks(monkeypatch) -> None:
 
 def test_doctor_subcommand_help_is_unaffected(monkeypatch) -> None:
     """The bare-invocation guard must not intercept real subcommands (#4678)."""
-    monkeypatch.setenv("SPEC_KITTY_ENABLE_SAAS_SYNC", "1")
     result = CliRunner().invoke(_registered_root(), ["doctor", "channel", "--help"])
 
     assert result.exit_code == 0

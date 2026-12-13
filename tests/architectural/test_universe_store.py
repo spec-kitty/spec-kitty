@@ -204,7 +204,6 @@ def test_key_changes_with_the_value_of_a_switch(repo: Path) -> None:
         us.REPORT_ENV_VAR,
         "HOME",
         "SPEC_KITTY_REAL_HOME_FOR_TESTS",
-        "SPEC_KITTY_ENABLE_SAAS_SYNC",
         "SPEC_KITTY_TEST_VENV",
     ],
 )

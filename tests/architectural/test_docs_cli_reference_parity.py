@@ -33,7 +33,6 @@ docs must be added explicitly with a comment.
 
 from __future__ import annotations
 
-import os
 import re
 import sys
 from pathlib import Path
@@ -78,7 +77,6 @@ def _build_live_app() -> typer.Typer:
     # commands. Build a fresh tree so an earlier sync-off import cannot narrow
     # the documented surface. Construction performs no live sync operation.
     with pytest.MonkeyPatch.context() as env:
-        env.setenv("SPEC_KITTY_ENABLE_SAAS_SYNC", "1")
         env.setattr(sys, "argv", ["spec-kitty", "--help"])
         app = specify_cli._build_app()
     assert isinstance(app, typer.Typer), "specify_cli.app must be a Typer instance"
@@ -147,14 +145,9 @@ def test_reference_paths_are_present_and_generated() -> None:
     )
 
 
-@pytest.mark.parametrize("sync_flag", ["0", "1"])
-def test_visible_paths_match_reference(
-    reference_text: str, agent_reference_text: str, sync_flag: str, monkeypatch: pytest.MonkeyPatch
-) -> None:
+def test_visible_paths_match_reference(reference_text: str, agent_reference_text: str) -> None:
     """Every visible (non-hidden) command path must appear in one of the references."""
-    monkeypatch.setenv("SPEC_KITTY_ENABLE_SAAS_SYNC", sync_flag)
     app = _build_live_app()
-    assert os.environ["SPEC_KITTY_ENABLE_SAAS_SYNC"] == sync_flag
     entries = walk(app)
     live_visible = {e.path for e in entries if not e.hidden}
 

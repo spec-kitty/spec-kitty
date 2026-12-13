@@ -328,7 +328,6 @@ def test_preparation_has_no_transient_write_attempts(tmp_path: Path, pointer: bo
     if pointer:
         (project / "policy.yaml").write_text("metadata: {}\n", encoding="utf-8")
     env = child_environment(tmp_path / "child")
-    env["SPEC_KITTY_ENABLE_SAAS_SYNC"] = "1"  # run_process must bind zero last.
     before = snapshot({"project": project})
     code = r"""
 import json, os, sys
@@ -342,7 +341,6 @@ def deny(event, args):
         raise PermissionError("owner write attempt")
 sys.addaudithook(deny)
 from charter.activation.compiler import prepare_mission_type_activations
-assert os.environ["SPEC_KITTY_ENABLE_SAAS_SYNC"] == "0"
 try:
     prepared = prepare_mission_type_activations(Path(sys.argv[1]))
     assert prepared.write.changed and prepared.mission_type_activations
@@ -350,11 +348,11 @@ try:
         Path(sys.argv[1], "transient").write_bytes(b"forbidden")
 except PermissionError:
     assert sys.argv[2] == "True"
-print(json.dumps({"attempts": attempts, "sync": os.environ["SPEC_KITTY_ENABLE_SAAS_SYNC"]}))
+print(json.dumps({"attempts": attempts}))
 """
     result = run_process([sys.executable, "-c", code, str(project), str(negative_control)], Path(__file__).resolve().parents[2], env)
     result.require_success()
-    assert result.json() == {"attempts": ["open"] if negative_control else [], "sync": "0"}
+    assert result.json() == {"attempts": ["open"] if negative_control else []}
     assert_unchanged(before, snapshot({"project": project}))
 
 

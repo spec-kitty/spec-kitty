@@ -80,7 +80,7 @@ def _invoke_research(args: list[str], *, cwd: Path, home: Path) -> object:
         contextlib.chdir(cwd),
         mock.patch.dict(
             os.environ,
-            {"SPEC_KITTY_ENABLE_SAAS_SYNC": "0", "SPEC_KITTY_HOME": str(home), "HOME": str(home)},
+            {"SPEC_KITTY_HOME": str(home), "HOME": str(home)},
         ),
     ):
         return runner.invoke(app, args, catch_exceptions=False)

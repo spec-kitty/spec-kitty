@@ -140,8 +140,6 @@ def _stage_lockfile_workspace(root: Path, *, drift: bool) -> Path:
 def test_r3_clean_lockfile_is_green(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     root = _stage_lockfile_workspace(tmp_path / "repo", drift=False)
     _stub_external_subchecks(monkeypatch)
-    monkeypatch.setattr(orchestrator, "_SAAS_SYNC_PRESET", True)
-    monkeypatch.setenv("SPEC_KITTY_ENABLE_SAAS_SYNC", "1")
     (root / "ref.md").write_text("# ref\n", encoding="utf-8")
     (root / "agent.md").write_text("# agent\n", encoding="utf-8")
     # Run from the repo root with relative paths, exactly as the CI workflow does
@@ -175,8 +173,6 @@ def test_r3_lockfile_drift_is_reported_as_a_warning(tmp_path: Path, monkeypatch:
 
     # And it no longer reds the orchestrator.
     _stub_external_subchecks(monkeypatch)
-    monkeypatch.setattr(orchestrator, "_SAAS_SYNC_PRESET", True)
-    monkeypatch.setenv("SPEC_KITTY_ENABLE_SAAS_SYNC", "1")
     (root / "ref.md").write_text("# ref\n", encoding="utf-8")
     (root / "agent.md").write_text("# agent\n", encoding="utf-8")
     monkeypatch.chdir(root)

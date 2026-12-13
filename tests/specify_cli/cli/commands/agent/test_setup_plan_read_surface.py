@@ -133,7 +133,6 @@ def _run_setup_plan(repo_root: Path, coord_husk_dir: Path, monkeypatch: pytest.M
     # surface, not hosted-sync auth. With SAAS sync enabled in the ambient env
     # setup-plan would refuse with SAAS_SYNC_UNAUTHENTICATED before ever reaching
     # the spec read, masking the divergence we assert on.
-    monkeypatch.setenv("SPEC_KITTY_ENABLE_SAAS_SYNC", "0")
     with (
         patch.object(mission_mod, "locate_project_root", return_value=repo_root),
         patch.object(mission_mod, "_enforce_git_preflight"),

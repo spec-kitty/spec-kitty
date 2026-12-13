@@ -1211,7 +1211,6 @@ exclude = [
     "tests/docs/test_current_charter_paths.py",
     "tests/docs/test_diagram_drift_guard.py",
     "tests/docs/test_docs_query_cli.py",
-    "tests/docs/test_env_var_scope_warning.py",
     "tests/docs/test_frontmatter_backfill.py",
     "tests/docs/test_no_retrospect_preview.py",
     "tests/docs/test_readme_canonical_path.py",

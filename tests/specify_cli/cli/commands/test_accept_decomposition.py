@@ -765,7 +765,6 @@ def ready_owned_accept(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, canonica
     _git(owned, "commit", "-qm", "owned acceptance inputs")
     monkeypatch.chdir(sibling)
     monkeypatch.setenv("SPECIFY_REPO_ROOT", str(sibling))
-    monkeypatch.setenv("SPEC_KITTY_ENABLE_SAAS_SYNC", "0")
     return ReadyOwnedAccept(primary=primary, owned=owned, sibling=sibling, slug=slug)
 
 

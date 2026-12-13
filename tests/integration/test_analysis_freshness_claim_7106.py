@@ -72,7 +72,6 @@ def _env(home: Path) -> dict[str, str]:
         SPEC_KITTY_NO_UPGRADE_CHECK="1",
         SPEC_KITTY_WORKTREE_REMOVAL_DELAY="0",
         SPEC_KITTY_ALLOW_PROTECTED_BRANCH_COMMITS="1",
-        SPEC_KITTY_ENABLE_SAAS_SYNC="0",
     )
     for key in ("home", "xc", "xcache", "xd"):
         (home / key).mkdir(parents=True, exist_ok=True)

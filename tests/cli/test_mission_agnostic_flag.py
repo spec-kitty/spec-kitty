@@ -240,7 +240,6 @@ def test_reregistration_keeps_the_invariant(monkeypatch) -> None:
 
     from specify_cli.cli.commands import register_commands
 
-    monkeypatch.setenv("SPEC_KITTY_ENABLE_SAAS_SYNC", "1")
     monkeypatch.setattr(sys, "argv", ["pytest"])  # not a fast-path invocation
     root = typer.Typer()
     register_commands(root)
