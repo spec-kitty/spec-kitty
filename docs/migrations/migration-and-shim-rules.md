@@ -77,7 +77,7 @@ A compatibility shim is a Python module at an **old** import path that re-export
 
 This replaces the earlier lifecycle (a shim with `__deprecated__ = True`, a removal release and a registry entry). Every shim that lifecycle registered was deleted by 2026-09-30 and the registry stayed empty afterwards.
 
-A few older re-export modules that never carried the marker still exist (for example `src/specify_cli/missions/__init__.py` and `src/specify_cli/cli/commands/mission.py`). They are not new shims under this rule; the charter tracks their removal separately (its "pure-shim files target 0 by 4.0" standing order).
+A few older re-export modules that never carried the marker may still exist. They are not new shims under this rule; the charter tracks their removal separately (its "pure-shim files target 0 by 4.0" standing order). The re-exports in `src/specify_cli/missions/__init__.py`, `src/charter/primitives.py` and `src/specify_cli/cli/commands/mission.py` were removed in the decalcification completion round.
 
 Not covered by this rule: `src/specify_cli/shims/` (generated agent command files, a different meaning of "shim") and one-way upgrade migrations (Sections 2 and 3).
 

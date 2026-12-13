@@ -1,0 +1,1 @@
+- **Import `PrimitiveExecutionContext` and `execute_with_glossary` from `charter.offering.missions`**. The re-exports in `specify_cli.missions` and `charter.primitives` had no remaining caller and are removed. The `spec-kitty mission` command is unchanged.
