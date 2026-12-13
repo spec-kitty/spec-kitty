@@ -17,11 +17,13 @@ commission. Core base: `origin/main` at `dc5ac462`.
 
 ## PRs
 
-| PR | Branch | Change | State |
+| PR | Branch | Change | State (13 Dec, 21:50 UTC) |
 |---|---|---|---|
-| #8211 | `claude/ub2-reachability-package-root` | Reachability guard enumerates `mission_runtime` as one package; four truly-dark rows removed | Draft, 1 commit, review folded in |
-| (pending) | `claude/ub2-saas-sync-flag-residue` | Flag residue removed from docs, four docs scripts, `ci-windows.yml`, 60 test files; on top of #8203 | Local, tests running |
-| (pending) | `claude/ub2-status-without-charter` | `import specify_cli.status` loads no charter activation and reads no pack | Local, tests running; form put to the dispatcher |
+| #8211 | `claude/ub2-reachability-package-root` | Reachability guard enumerates `mission_runtime` as one package; four truly-dark rows removed | Ready, head `cea8e753`, CI green, lander told |
+| #8212 | `claude/ub2-retire-size-ratchet` | Charter 1.11.0 (Allowlist Policy) and ADR 2026-09-30-1 Amendment 2026-12-13; accepted by the operator [D] | Ready, head `4e8a0383`, CI green, lander told |
+| #8213 | `claude/ub2-status-without-charter` | `import specify_cli.status` loads no charter activation and reads no pack | Draft, CI and delegated review running |
+| #8214 | `claude/ub2-saas-sync-flag-residue` | Flag residue removed from docs, four docs scripts, `ci-windows.yml`, 60 test files; base is #8203's branch | Draft, CI and delegated review running |
+| (not open) | `claude/ub2-retire-size-ratchet-removal` | Deletes the size-ratchet meta-test, `_baselines.yaml`, the own-root ratio floor and gate-local size caps; stacked on #8212 | Local, uncommitted; see section 6 |
 
 ## 1. Reachability guard against the package-root rule (#8211)
 
@@ -77,20 +79,28 @@ They enter through two carriers:
 `assert_pack_tree_current` (#6451) still needs synced packs for any test run,
 so "status tests need no packs" is not reachable from the product side alone.
 
-**What I built** (local, not pushed while the form is with the dispatcher):
+**What landed in #8213** [D: dispatcher, relaying the operator's steer "remove
+dependencies, do not hide them behind deferred imports; separate persisted
+Mission information from governance interpretation; no Mission record
+ownership in the kernel"].
 - B: the `retrospective` package root re-exports nothing; its two source
   importers name the defining submodules. No lazy facade.
-- A: the one import in `mission_metadata` moves into
-  `resolve_mission_identity`. [I] This compensates in the consumer for the
-  seam's eagerness. The fix at the source is a seam that resolves names on
-  first access, as `charter/__init__` already does; that is an 81-row table in
-  a charter-owned module and I did not do it. A third route is to retire the
-  C-012 import-time pack read, whose named consumer test no longer exists;
-  that removes the pack reads for everyone and leaves the module load.
-- A test that imports the package in a child process and asserts no
-  `charter.activation` module is loaded and no file under `packs/` is opened,
-  with a control that the probe sees both for the seam itself. [RV] It fails
-  on the base sources (1 failed, 1 passed) and passes with the change.
+- A: `mission_metadata` reads the persisted `mission_type` field itself
+  (`_recorded_mission_type`). [RV] `read_mission_type` carries no governance
+  meaning: `meta.get` plus strip-or-None. The charter reader is unchanged; the
+  existing parity gate has a new row that holds the two to the same answer.
+  My first version deferred the import; withdrawn on that steer.
+- [RV] Emptying the root exposed `retrospective.writer.write_record`: no
+  product caller, five test files use it. Recorded in the dead-symbol list
+  with an owner and an ending condition; not deleted (a separate decision).
+- A child-process test asserts that no `charter.activation` module is loaded
+  and no file under `packs/` is opened, with a control. [RV] It fails on the
+  base sources (1 failed, 1 passed).
+- [RV] 731 passed on the final targeted set; 130 on the dead-symbol gates;
+  6,113 on the wider blast radius (run on the deferred-import version).
+- Findings for others, not done: a seam that resolves names on first access
+  (charter seam owner); the C-012 import-time pack read as a retirement
+  candidate.
 
 ## 3. SaaS-sync flag residue
 
@@ -141,7 +151,43 @@ not a pin bump, and belongs after RC9. Open Packs #402 (growth-cap wording) is
 still a draft and changes nothing in this assessment. Until then the directive
 text stays in `AGENTS.md`, which already says it moves when the pin includes it.
 
-## 5. Not started
+## 5. #7155 gate items and Doc Kitty: no code needed
 
-- #7155 tests and gates items.
-- Doc Kitty 0.8.0 assessment (#8155).
+- [O] #7155 item 5 (layer-chain direction gaps) is closed on `main`:
+  `test_kernel_does_not_import_higher_layers` and
+  `test_charter_does_not_import_its_dependents` exist. Items 1 and 6 already
+  carry a "do not add a cap" disposition on the issue.
+- [O] #8155 (Doc Kitty 0.8.0 adoption) merged on 13 December as `28626b5f`.
+  Its own Deferred list is what remains: lockfile integrity of the codeload
+  tarball form (an operator decision) and four link-debt rows.
+
+## 6. Retiring the size ratchet (item A)
+
+[D] Operator ruling "Amend and retire", then acceptance of the amendment the
+same day, both relayed by the dispatcher.
+
+- **#8212** carries the charter and ADR amendment only. Delegated review:
+  seven findings, all folded; one was a factual error of mine (the ADR said
+  the "target 0" lists had no check; the pure-shim list is pinned empty by
+  its own test).
+- **Removal, in progress.** I briefed a worker subagent; it stopped partway on
+  a usage limit, so its work is unreviewed output that I am auditing and
+  finishing myself. State when it stopped: 47 files, 2,091 lines removed.
+  [O] Beyond the 29 leaves of `_baselines.yaml` it also removed gate-local
+  size caps (loop-aware resolution ceiling, root-vacuous-denial exemption
+  ceiling, same-tier uniqueness ceiling and hard cap, the charter-pack-path
+  baseline count, and `test_global_state_allowlist_sealed.py`, a per-class
+  cap module). That matches the brief ("size caps that duplicate allowlists
+  with their own exact or stale checks") and each will be named in the PR.
+- **For escalation** (cap removed, something no longer caught):
+  - `test_egress_consent_boundary.known_ungated_files` was pinned at 0 with
+    "never record one": a new unconsented egress file can now be recorded
+    with one diff in the gate file instead of two.
+  - The retired-surface gate's `BASELINE` count made leaving the burn-down
+    one-way: a drained (page, surface) pair put back at or below its landing
+    count is no longer caught (the landing-set check allows it).
+  - `ALLOWLIST_DRAIN_BY = "2026-12-31"` is described on `main` as
+    operator-confirmed. The removal deletes it; put to the dispatcher.
+- **Subagent limits.** After 20:30 UTC subagents on this session's model were
+  refused; later reviews run on a different model of the same family, which I
+  state in each PR.
