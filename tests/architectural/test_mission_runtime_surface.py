@@ -219,6 +219,8 @@ _PUBLIC_SURFACE = sorted(
         # #8149: consolidate's runtime-record layout, read by the lifecycle-phase probe.
         "CONSOLIDATION_RECORD_FILENAME",
         "consolidation_runtime_dir",
+        # #8149: the closed-phase write gate the write seam calls before staging.
+        "assert_consolidated_write_checkout",
         "placement_seam",
         "planning_write_ref",
         # settled-placement-surface (#7595): core/paths.py and core/git_ops.py read a

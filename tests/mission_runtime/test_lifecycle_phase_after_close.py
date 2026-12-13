@@ -235,16 +235,56 @@ def test_consolidating_reads_still_probe_the_coordination_surface(repo: Path) ->
         resolve_artifact_surface(repo, slug, MissionArtifactKind.ACCEPTANCE_MATRIX)
 
 
-def test_closed_write_from_a_checkout_off_the_commit_ref_refuses_before_writing(repo: Path) -> None:
-    """No residue (#8149): ``write_dir`` refuses when the checkout it would write in is not on the commit ref."""
-    from mission_runtime import ActionContextError
+def test_the_write_gate_refuses_a_checkout_off_the_commit_ref_but_write_dir_stays_usable(repo: Path) -> None:
+    """No residue (#8149): the write seam's gate refuses before staging; probes that share ``write_dir`` do not."""
+    from mission_runtime import ActionContextError, assert_consolidated_write_checkout
 
     slug, _mission_id, target = _landed_coord_mission(repo, mid8="01KZQ4AA")
     _git(repo, "checkout", "-q", "-b", "side", target)
 
     with pytest.raises(ActionContextError) as refused:
-        placement_seam(repo, slug).write_dir(MissionArtifactKind.ACCEPTANCE_MATRIX)
+        assert_consolidated_write_checkout(repo, slug, MissionArtifactKind.ACCEPTANCE_MATRIX)
 
     assert refused.value.code == "CONSOLIDATED_CHECKOUT_MISMATCH"
     assert target in str(refused.value)
-    assert _git(repo, "status", "--porcelain").stdout == ""
+    assert placement_seam(repo, slug).write_dir(MissionArtifactKind.ACCEPTANCE_MATRIX).path == repo / "kitty-specs" / slug
+
+
+def test_a_published_status_write_location_resolves_from_a_checkout_off_the_primary_branch(repo: Path) -> None:
+    """The normal state after a pull request merge: the operator stays on the feature branch.
+
+    ``write_dir(STATUS_STATE)`` (retrospect, materialize, preflight probes) must keep resolving;
+    only the write seam's gate refuses an actual commit from the wrong checkout.
+    """
+    from mission_runtime import assert_consolidated_write_checkout
+
+    slug, _mission_id, target = _landed_coord_mission(repo, mid8="01KZQ4BB")
+    _merge_into_main(repo, target)
+    _git(repo, "checkout", "-q", target)
+
+    assert placement_seam(repo, slug).write_dir(MissionArtifactKind.STATUS_STATE).path == repo / "kitty-specs" / slug
+    assert_consolidated_write_checkout(repo, slug, MissionArtifactKind.PRIMARY_METADATA)  # a PRIMARY kind is not gated
+
+
+@pytest.mark.parametrize("publish", [False, True], ids=["consolidated", "published"])
+def test_the_decision_log_writer_takes_the_consolidated_route_after_close(repo: Path, publish: bool) -> None:
+    """The DECISION_LOG ruling reaches the one decision-log writer (the runtime bridge).
+
+    After close it wraps a ``DecisionGitLog`` on the root-checkout Mission dir, committing to the
+    consolidated ref, instead of refusing a PRIMARY surface under a coordination topology.
+    """
+    from unittest.mock import MagicMock
+
+    from runtime.next._internal_runtime.events import RuntimeEventEmitter
+    from runtime.next.runtime_bridge_decision_log import _wrap_with_decision_git_log
+    from specify_cli.events.decision_log import DecisionGitLog
+
+    slug, _mission_id, target = _landed_coord_mission(repo, mid8="01KZQ5AA")
+    if publish:
+        _merge_into_main(repo, target)
+
+    wrapped = _wrap_with_decision_git_log(MagicMock(spec=RuntimeEventEmitter), slug, repo)
+
+    assert isinstance(wrapped, DecisionGitLog)
+    assert wrapped._decisions_file == repo / "kitty-specs" / slug / "decisions.events.jsonl"
+    assert wrapped._target == CommitTarget(ref="main" if publish else target)
