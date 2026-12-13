@@ -58,6 +58,7 @@ if TYPE_CHECKING:
     from specify_cli.tool_surface.operations import FileState
     from specify_cli.tool_surface.repair import DriftPolicySummary
     from specify_cli.upgrade.migrations.base import BaseMigration
+    from specify_cli.upgrade.runner import UpgradeTargetRefusal
 from rich.markup import escape
 from rich.panel import Panel
 from rich.table import Table
@@ -2921,22 +2922,22 @@ def _run_planner_json(
         kwargs["latest_version_provider"] = latest_version_provider
 
     from specify_cli.upgrade.detector import VersionDetector
-    from specify_cli.upgrade.runner import validate_upgrade_target
+    from specify_cli.upgrade.runner import upgrade_target_refusal
 
     current_version = VersionDetector(project_path).detect_version()
-    validation_error = validate_upgrade_target(current_version, target_version, project_path)
+    target_refusal = upgrade_target_refusal(current_version, target_version, project_path)
     result = plan(invocation, read_only=True, query_latest=True, include_migrations=False, **kwargs)  # type: ignore[arg-type]
 
     payload = dict(result.rendered_json)
     semantic_code = result.exit_code
-    if validation_error:
+    if target_refusal is not None:
         payload["pending_migrations"] = []
-        semantic_code = _legacy_target_refusal(payload, validation_error, semantic_code)
+        semantic_code = _project_target_refusal(payload, target_refusal, semantic_code)
     else:
         payload["pending_migrations"] = _real_pending_migrations_contract(project_path, target_version)
 
     exit_code = 0 if dry_run and semantic_code != 5 else semantic_code
-    if dry_run and not validation_error and semantic_code not in {2, 5, 6}:
+    if dry_run and target_refusal is None and semantic_code not in {2, 5, 6}:
         notice, incomplete = _supporting_repair_preview(project_path)
         if notice:
             # Keep the diagnostic prefix within the JSON text budget even if a
@@ -2951,29 +2952,29 @@ def _run_planner_json(
     raise typer.Exit(exit_code)
 
 
-def _legacy_target_refusal(payload: dict[str, object], reason: str, semantic_code: int) -> int:
+def _project_target_refusal(payload: dict[str, object], refusal: UpgradeTargetRefusal, semantic_code: int) -> int:
     """Project a target refusal onto the preview without changing truthful schema compatibility.
 
-    A refusal by the upgrade floor (``UPGRADE_FLOOR_REFUSED``) is carried in structured
-    fields a machine consumer can branch on (#8143): its own decision and case, the
-    ``below_floor`` project state, the ``refusal_code`` and the real run's exit code.
+    A refusal by the upgrade floor (``refusal.code == UPGRADE_FLOOR_REFUSED``) is carried
+    in structured fields a machine consumer can branch on (#8143): its own decision and
+    case, the ``below_floor`` project state, the ``refusal_code`` and the real run's exit
+    code.
 
     The preview follows the real run's order. The real ``upgrade`` refuses a project
     too new for this CLI first (exit 5), then a project below the floor (exit 1),
     before it looks at the project's schema state. So the floor refusal overrides
     ``BLOCK_PROJECT_MIGRATION`` and ``BLOCK_PROJECT_CORRUPT`` (keeping the project's
     ``metadata_error``) and yields only to ``BLOCK_CLI_UPGRADE``. Any other target
-    refusal yields to all three planner blocks.
+    refusal (an unparseable version or a downgrade) yields to all three planner blocks.
     """
     from specify_cli.compat.planner import Decision, Fr023Case, ProjectState, exit_code_for
     from specify_cli.upgrade.runner import UPGRADE_FLOOR_REFUSED
 
-    floor_refusal = reason.startswith(UPGRADE_FLOOR_REFUSED)
-    if floor_refusal:
-        payload["refusal_code"] = UPGRADE_FLOOR_REFUSED
-        stronger = {str(Decision.BLOCK_CLI_UPGRADE)}
-    else:
-        stronger = {"BLOCK_PROJECT_CORRUPT", "BLOCK_CLI_UPGRADE", "BLOCK_PROJECT_MIGRATION"}
+    floor_refusal = refusal.code == UPGRADE_FLOOR_REFUSED
+    reason = refusal.message
+    if refusal.code is not None:
+        payload["refusal_code"] = refusal.code
+    stronger = {str(Decision.BLOCK_CLI_UPGRADE)} if floor_refusal else {"BLOCK_PROJECT_CORRUPT", "BLOCK_CLI_UPGRADE", "BLOCK_PROJECT_MIGRATION"}
     if payload["decision"] in stronger:
         payload["rendered_human"] = str(payload["rendered_human"])[:512] + "\n" + reason[:511]
         return semantic_code
