@@ -55,13 +55,19 @@ fix and no code PR came from this stream. Evidence pins: Core `80cb46df`
 
 Stream D's record: `stream-D.md` in this directory (commit `b653f1f6`).
 
-**Held back, pending the operator.** Two side findings from stream D's record
-have no tracker record and were not filed; the dispatcher is putting them to
-the operator first:
+## Operator response round (13 December)
 
-- the upgrade message "Held for manual review (not committed): .gitignore" on
-  a run that committed `.gitignore` and exited 0;
-- `doctor cutover` reporting the upgraded 3.2.7-born `lanes` Mission as not
-  cut over.
+| Record | New or updated | What was recorded |
+|---|---|---|
+| #8191 | new | Upgrade prints "Held for manual review (not committed): .gitignore" although its commit contains `.gitignore` and it exits 0. Confirmed defect. No milestone, no release allocation. |
+| #8192 | new | `doctor cutover` reports a 3.2.7-born `lanes` Mission as not cut over after a supported upgrade. Confirmed defect. No milestone, no release allocation. |
+| #8152 | updated | Operator ruling: establishing an absent stamp must be reported; establishing absent metadata is distinct from repairing invalid metadata; every preview interface describes the persistent changes and the eligibility decision. Stream D section 8.2: the integrity-runner branch (now draft PR #8183) meets it for the real run and the text dry-run, not for the JSON previews. |
+| #8096 | updated | Operator framing: a confirmed integrity concern; no supported producer of the damage does not excuse committing reduced history; rebuilding projections does not restore the evidence. Draft PR #8187 now references the issue. |
+| PR #8172 | updated | Operator ruling: retiring is appropriate; keep focused verification of historical rewritten rows or justify their exclusion; do not keep the transformation for its tests; obligation and implementation have different lifetimes. Stream D section 8.3 evidence. |
 
-The earlier note that #8096 was not updated no longer holds.
+The two side findings held back in the previous round are now #8191 and
+#8192. The earlier note that #8096 was not updated no longer holds.
+
+Legacy opened pull requests against records from this file after they were
+filed: #8188 (for #8176), #8187 (for #8096), #8183 (for #8152 item 2). Lab
+pull requests link #8177 (#8182) and #8178 (#8190).
