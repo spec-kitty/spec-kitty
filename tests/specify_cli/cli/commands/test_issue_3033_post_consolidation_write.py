@@ -556,7 +556,9 @@ def _e1_kept_coord_mission(repo: Path) -> tuple[str, str]:
     init = _init_git_repo(repo)
     _git(repo, "checkout", "-q", "-b", target)
     feature_dir = repo / "kitty-specs" / slug
-    _write_meta(feature_dir, mission_slug=slug, mission_id=mission_id, mid8=mid8, target_branch=target, topology="lanes_with_coord", coordination_branch=coordination)
+    _write_meta(
+        feature_dir, mission_slug=slug, mission_id=mission_id, mid8=mid8, target_branch=target, topology="lanes_with_coord", coordination_branch=coordination
+    )
     _write_wp_file(feature_dir, "WP01")
     _write_issue_matrix_file(feature_dir)
     (feature_dir / "status.events.jsonl").write_text(json.dumps(_done_event(slug, "WP01"), sort_keys=True) + "\n", encoding="utf-8")
