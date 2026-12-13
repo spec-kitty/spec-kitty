@@ -4,6 +4,7 @@ Public surface
 --------------
 MESSAGES       -- dict[Fr023Case, str] — format strings per case.
 render_human   -- render the human-readable message for a Plan.
+render_floor_refusal -- the upgrade-floor gate's message for a recorded version.
 render_json    -- render the JSON-contract dict for a Plan.
 
 Security properties
@@ -91,10 +92,29 @@ MESSAGES: dict[Fr023Case, str] = {
 # ---------------------------------------------------------------------------
 
 
-def _floor_version() -> str:
+#: The gate's text for a recorded version that does not parse. It is not a catalog case:
+#: the decision, state and case are the floor's, only the wording differs. The remedy is
+#: not a spec-kitty command, because ``upgrade`` and ``init`` refuse such a project too.
+_UNPARSEABLE_RECORDED_VERSION = (
+    "This project's .kittify/metadata.yaml records the Spec Kitty version {recorded_version}, which is not a valid version, "
+    "so the project cannot be shown to be at {floor} or later and this command cannot run.\n"
+    "Correct spec_kitty.version in that file to the release that last upgraded the project: "
+    "git log -- .kittify/metadata.yaml shows its earlier versions.\n"
+    'If that release is older than {floor}, see "Upgrading a project older than {floor}" in the Spec Kitty upgrade guide.'
+)
+
+
+def render_floor_refusal(recorded_version: object, *, parseable: bool = True) -> str:
+    """The upgrade-floor gate's message for a project that records *recorded_version* (#8132).
+
+    One text for the compat gate and ``migrate``. *recorded_version* is untrusted project
+    text and is sanitised like every interpolated value (CHK016). *parseable* is ``False``
+    for a recorded version that is not a version at all.
+    """
     from specify_cli.upgrade.floor import UPGRADE_FLOOR_VERSION  # noqa: PLC0415 - keep the catalog import-light
 
-    return UPGRADE_FLOOR_VERSION
+    template = MESSAGES[Fr023Case.PROJECT_BELOW_UPGRADE_FLOOR] if parseable else _UNPARSEABLE_RECORDED_VERSION
+    return template.format(recorded_version=_safe(recorded_version), floor=UPGRADE_FLOOR_VERSION)
 
 
 def render_human(plan: Plan) -> str:
@@ -109,6 +129,9 @@ def render_human(plan: Plan) -> str:
     Returns:
         A string suitable for printing directly to stdout.  May be empty.
     """
+    if plan.fr023_case == Fr023Case.PROJECT_BELOW_UPGRADE_FLOOR:
+        status = plan.project_status
+        return render_floor_refusal(status.recorded_version, parseable=status.recorded_version_parseable)
     template = MESSAGES.get(plan.fr023_case, "")
     if not template:
         return ""
@@ -122,8 +145,6 @@ def render_human(plan: Plan) -> str:
         "schema_version": _safe(plan.project_status.schema_version),
         "max_supported": _safe(plan.project_status.max_supported),
         "metadata_error": _safe(plan.project_status.metadata_error),
-        "recorded_version": _safe(plan.project_status.recorded_version),
-        "floor": _floor_version(),
     }
 
     try:
@@ -238,4 +259,4 @@ def render_json(plan: Plan) -> dict[str, Any]:
 
 # MESSAGES: demoted — consumed only within this module; no cross-module
 # src/ from-import callers (WP01 harden-dead-symbol-gate-01KW0RJR).
-__all__ = ["render_human", "render_json"]
+__all__ = ["render_floor_refusal", "render_human", "render_json"]

@@ -3,8 +3,8 @@
 Migrations for projects older than :data:`UPGRADE_FLOOR_VERSION` were removed, so such a
 project must be upgraded through that release first. This module is the one authority for
 that rule. ``spec-kitty upgrade`` refuses through :func:`upgrade_target_refusal`; the compat
-planner (every mutating command) and ``spec-kitty init`` refuse through
-:func:`recorded_version_below_floor`. It lives outside ``runner.py`` so a caller does not load the
+planner (every mutating command), ``spec-kitty migrate`` and ``spec-kitty init`` refuse through
+:func:`recorded_version_shortfall`. It lives outside ``runner.py`` so a caller does not load the
 migration runner's own dependencies; importing it still runs ``specify_cli.upgrade/__init__``.
 """
 
@@ -153,9 +153,11 @@ def recorded_project_version(project_path: Path) -> str | None:
     Reads ``spec_kitty.version`` alone and tolerates everything else in the file: the
     metadata loader raises on a sibling key of the wrong shape, and a project whose version
     is plainly recorded must not escape the floor because another key is malformed.
-    ``None`` covers an absent or unparseable file and a file that names no version. Such a
-    project keeps the verdict it had before the floor existed; reading it never fails a
-    command that only reports.
+    ``None`` covers an absent or unparseable file and a file that names no version (no
+    ``spec_kitty`` mapping, no ``version`` key, or a null, empty or ``unknown`` value). Such
+    a project keeps the verdict it had before the floor existed; reading it never fails a
+    command that only reports. Any other value is a recorded version and is returned as
+    text, whether or not it parses: YAML reads an unquoted ``4.0`` as a number.
     """
     try:
         data = yaml.safe_load((project_path / KITTIFY_DIR / "metadata.yaml").read_text(encoding="utf-8-sig"))
@@ -163,32 +165,69 @@ def recorded_project_version(project_path: Path) -> str | None:
         return None
     block = data.get("spec_kitty") if isinstance(data, dict) else None
     version = block.get("version") if isinstance(block, dict) else None
-    if isinstance(version, (int, float)) and not isinstance(version, bool):
-        version = str(version)  # YAML reads an unquoted ``4.0`` as a number
-    return version if isinstance(version, str) and version != "unknown" else None
+    if version is None:
+        return None
+    text = str(version).strip()
+    return text if text and text != "unknown" else None
 
 
-def recorded_version_below_floor(project_path: Path, cli_version: str) -> str | None:
-    """The project's recorded version when the floor refuses it under a CLI at *cli_version*, else ``None``.
+@dataclass(frozen=True)
+class RecordedVersionShortfall:
+    """A recorded project version that does not show the project at the upgrade floor.
 
-    The same rule ``spec-kitty upgrade`` applies (:func:`upgrade_target_refusal`), read from
-    the project's own recorded version. Any other target problem (no recorded version, a
-    version that does not parse, a downgrade) is not a floor refusal here: ``upgrade``
-    reports those itself, and ``init`` refuses an unparseable one on its own.
+    *recorded* is the version as the project records it (untrusted text). *parseable* is
+    ``False`` when it is not a PEP 440 version: it then proves nothing about the floor.
+    """
+
+    recorded: str
+    parseable: bool
+
+
+def recorded_version_shortfall(project_path: Path, cli_version: str) -> RecordedVersionShortfall | None:
+    """Why the project's recorded version keeps a CLI at *cli_version* from changing it, or ``None``.
+
+    The one rule for every command but ``upgrade`` (the compat planner, ``migrate`` and
+    ``init``). It fails closed on a recorded version: one below the floor is a shortfall,
+    and so is one that does not parse, which ``spec-kitty upgrade`` refuses too
+    (:func:`upgrade_target_refusal`). A project that records no version
+    (:func:`recorded_project_version`) has no shortfall here: ``upgrade`` judges it by its
+    migration ledger. As in :func:`upgrade_target_refusal`, a build that reports a version
+    below the floor is not a release the floor governs.
     """
     recorded = recorded_project_version(project_path)
     if recorded is None:
         return None
-    refusal = upgrade_target_refusal(recorded, cli_version, project_path)
-    return recorded if refusal is not None and refusal.code == UPGRADE_FLOOR_REFUSED else None
+    floor = Version(UPGRADE_FLOOR_VERSION)
+    try:
+        if Version(cli_version) < floor:
+            return None
+    except InvalidVersion:
+        return None
+    try:
+        below = Version(recorded) < floor
+    except InvalidVersion:
+        return RecordedVersionShortfall(recorded, parseable=False)
+    return RecordedVersionShortfall(recorded, parseable=True) if below else None
+
+
+def recorded_version_below_floor(project_path: Path, cli_version: str) -> str | None:
+    """The project's recorded version when it parses and is below the floor under a CLI at *cli_version*, else ``None``.
+
+    The narrow form of :func:`recorded_version_shortfall`, which a gate should use
+    instead: this one does not report a recorded version that does not parse.
+    """
+    shortfall = recorded_version_shortfall(project_path, cli_version)
+    return shortfall.recorded if shortfall is not None and shortfall.parseable else None
 
 
 __all__ = [
     "UPGRADE_FLOOR_REFUSED",
     "UPGRADE_FLOOR_VERSION",
+    "RecordedVersionShortfall",
     "UpgradeTargetRefusal",
     "recorded_project_version",
     "recorded_version_below_floor",
+    "recorded_version_shortfall",
     "upgrade_target_refusal",
     "validate_upgrade_target",
 ]
