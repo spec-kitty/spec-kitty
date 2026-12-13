@@ -34,7 +34,14 @@ from kernel.git.remote import (
     resolve_remote,
     tracking_ref,
 )
-from mission_runtime import ActionContextError, MissionArtifactKind, OwnedCheckout, placement_seam
+from mission_runtime import (
+    ActionContextError,
+    MissionArtifactKind,
+    OwnedCheckout,
+    PlanningCheckoutMissing,
+    PlanningWriteRefUnavailable,
+    placement_seam,
+)
 from specify_cli.coordination.status_service import StatusSurfaceRefUnreadable
 from specify_cli.coordination.surface_resolver import WorktreeRegistryUnavailable
 from specify_cli.core.constants import KITTY_SPECS_DIR
@@ -337,6 +344,9 @@ def check_branches(repo_root: Path, branches: Sequence[str]) -> list[FreshnessVe
     return _check_probes(repo_root, [_Probe(branch) for branch in branches])
 
 
+_PLANNING_WRITE_REF_UNAVAILABLE = "PLANNING_WRITE_REF_UNAVAILABLE"
+
+
 def _evidence_probe(repo_root: Path, mission_slug: str, owned: OwnedCheckout | None) -> _Probe | None:
     """Status evidence branch (side-effect-free seam read) and its alias-scoped status-log paths (ADR 2026-10-05-1).
 
@@ -344,11 +354,19 @@ def _evidence_probe(repo_root: Path, mission_slug: str, owned: OwnedCheckout | N
     example a coordination branch declared in ``meta.json`` but deleted from
     git): there is no branch to compare, and the caller's status-directory
     resolver renders that refusal with its own remedy before anything moves.
+
+    Raises:
+        OriginFreshnessRefused: the seam found no ``meta.json`` for a Mission a ref
+            records (#8176). No caller downstream renders that one, and the evidence
+            branch cannot be guessed from the checked-out branch.
     """
     try:
         branch = placement_seam(repo_root, mission_slug, owned=owned).write_target(MissionArtifactKind.STATUS_STATE).ref
     except ActionContextError:
         return None
+    except (PlanningCheckoutMissing, PlanningWriteRefUnavailable) as exc:
+        code = getattr(exc, "error_code", _PLANNING_WRITE_REF_UNAVAILABLE)
+        raise OriginFreshnessRefused(code, [code], [], str(exc)) from exc
     aliases = sorted(mission_dir_aliases(repo_root, mission_slug))
     return _Probe(branch, tuple(f"{KITTY_SPECS_DIR}/{alias}/{_STATUS_LOG}" for alias in aliases))
 

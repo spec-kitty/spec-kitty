@@ -38,6 +38,7 @@ distinguished only by its own ``feature_status_lock_busy`` reason.
 
 from __future__ import annotations
 
+import json
 import multiprocessing
 import subprocess
 import threading
@@ -89,11 +90,14 @@ def _build_fixture(repo: Path) -> None:
     """A real git repo with one WP task file -- the minimal shape
     ``create_rejected_review_cycle`` needs (mirrors ``test_cycle.py``'s own
     ``test_create_rejected_review_cycle_commits_the_written_artifact``
-    fixture; no ``meta.json``/``lanes.json`` required for a flat mission)."""
+    fixture; no ``lanes.json`` required for a flat mission)."""
     _init_repo(repo)
     tasks_dir = repo / "kitty-specs" / _MISSION / "tasks"
     tasks_dir.mkdir(parents=True)
     (tasks_dir / f"{_WP_SLUG}.md").write_text(f"# {_WP_ID}\n", encoding="utf-8")
+    # Recorded: placement refuses a write for a Mission folder nothing records (#8176).
+    meta = {"mission_slug": _MISSION, "mission_id": "01KXFXTR000000000000000000", "target_branch": "main", "topology": "single_branch"}
+    (tasks_dir.parent / "meta.json").write_text(json.dumps(meta), encoding="utf-8")
     subprocess.run(["git", "add", "-A"], cwd=repo, check=True, capture_output=True)
     subprocess.run(["git", "commit", "-m", "seed"], cwd=repo, check=True, capture_output=True)
 

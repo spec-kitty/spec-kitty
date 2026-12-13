@@ -1043,17 +1043,21 @@ def test_topology_probe_reports_unavailable_for_meta_less_mission(
         _transaction_topology_available,
     )
 
+    from mission_runtime import PlanningWriteRefUnavailable
+
     repo = _meta_less_legacy_repo(tmp_path)
-    identity = _identity_for_request(
-        TransitionRequest(
-            feature_dir=repo / "kitty-specs" / "099-lifecycle-test",
-            mission_slug="099-lifecycle-test",
-            wp_id="WP01",
-            to_lane=Lane.PLANNED,
-            actor="topology-probe",
-            repo_root=repo,
-        )
+    request = TransitionRequest(
+        feature_dir=repo / "kitty-specs" / "099-lifecycle-test",
+        mission_slug="099-lifecycle-test",
+        wp_id="WP01",
+        to_lane=Lane.PLANNED,
+        actor="topology-probe",
+        repo_root=repo,
     )
+    # #8176: the write preamble refuses a Mission folder nothing records; the read one does not.
+    with pytest.raises(PlanningWriteRefUnavailable, match="MISSION_METADATA_UNRECORDED"):
+        _identity_for_request(request)
+    identity = _identity_for_request(request, for_read=True)
 
     assert identity.mid8 == ""
     assert _transaction_topology_available(identity, "099-lifecycle-test") is False

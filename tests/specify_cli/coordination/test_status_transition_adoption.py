@@ -32,7 +32,7 @@ from pathlib import Path
 
 import pytest
 
-from mission_runtime import MissionArtifactKind
+from mission_runtime import MissionArtifactKind, PlanningWriteRefUnavailable
 from mission_runtime.resolution import resolve_placement_only
 from specify_cli.coordination.status_transition import (
     _current_branch,
@@ -288,11 +288,14 @@ def test_resolve_write_target_helper_no_meta_degrades_to_branch(
     _run_git(repo, "commit", "-q", "-m", "init")
     monkeypatch.chdir(repo)
 
-    resolved = _resolve_write_target(repo, "no-such-mission-01kv9w0x", None)
-    # No meta → the placement resolver degrades to the primary/target branch,
-    # which on this single-branch repo is the checked-out branch — the same
-    # value the prior inline selector produced (idempotency in the bootstrap
-    # window).
+    # #8176 (operator ruling 2026-12-13): a status WRITE for a Mission nothing records
+    # refuses inside a git repository; it no longer degrades to the checked-out branch.
+    with pytest.raises(PlanningWriteRefUnavailable, match="MISSION_METADATA_UNRECORDED"):
+        _resolve_write_target(repo, "no-such-mission-01kv9w0x", None)
+
+    # A status READ keeps the degrade: the primary/target branch, which on this
+    # single-branch repo is the checked-out branch.
+    resolved = _resolve_write_target(repo, "no-such-mission-01kv9w0x", None, for_read=True)
     assert resolved == TARGET_BRANCH == _current_branch(repo)
 
 

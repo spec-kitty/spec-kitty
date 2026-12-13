@@ -137,6 +137,8 @@ def test_undo_refuses_when_topic_branch_moved_past_settlement_commit(tmp_path: P
     mission = tmp_path / "kitty-specs" / "m1"
     mission.mkdir(parents=True)
     (mission / "spec.md").write_text("x\n")
+    # Recorded: placement refuses a planning write for a Mission folder nothing records (#8176).
+    (mission / "meta.json").write_text('{"mission_slug": "m1", "mission_id": "01KXFXTR000000000000000000", "target_branch": "topic", "topology": "single_branch"}')
     ctx = SimpleNamespace(repo_root=tmp_path, mission_dir_name="m1", mission_rel="kitty-specs/m1", topic="topic")
     plan = _CoordPlan(ctx=ctx, decision=None, write_lanes=lambda _p: None)  # type: ignore[arg-type]
     plan.commit_mission_dir()

@@ -344,6 +344,9 @@ def test_commit_to_branch_reports_real_hash_on_success(
     _git(tmp_path, "checkout", "-b", "feat/commit-success")
     mission_dir = tmp_path / "kitty-specs" / "commit-success-01kv8npc"
     mission_dir.mkdir(parents=True, exist_ok=True)
+    # Recorded: placement refuses a planning write for a Mission folder nothing records (#8176).
+    meta = {"mission_slug": mission_dir.name, "mission_id": "01KXFXTR000000000000000000", "target_branch": "feat/commit-success", "topology": "single_branch"}
+    (mission_dir / "meta.json").write_text(json.dumps(meta), encoding="utf-8")
     plan_file = mission_dir / "plan.md"
     plan_file.write_text("# Plan\n\nNew content.\n", encoding="utf-8")
 
@@ -438,6 +441,9 @@ def test_commit_to_branch_genuine_unchanged_stays_benign(
     _git(tmp_path, "checkout", "-b", "feat/commit-unchanged")
     mission_dir = tmp_path / "kitty-specs" / "commit-unchanged-01kv8npc"
     mission_dir.mkdir(parents=True, exist_ok=True)
+    # Recorded: placement refuses a planning write for a Mission folder nothing records (#8176).
+    meta = {"mission_slug": mission_dir.name, "mission_id": "01KXFXTR000000000000000000", "target_branch": "feat/commit-unchanged", "topology": "single_branch"}
+    (mission_dir / "meta.json").write_text(json.dumps(meta), encoding="utf-8")
     plan_file = mission_dir / "plan.md"
     plan_file.write_text("# Plan\n\nAlready committed.\n", encoding="utf-8")
     _git(tmp_path, "add", "-A")

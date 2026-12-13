@@ -30,7 +30,7 @@ from pathlib import Path
 
 import pytest
 
-from mission_runtime import MissionArtifactKind
+from mission_runtime import MissionArtifactKind, PlanningWriteRefUnavailable
 from mission_runtime.resolution import resolve_placement_only
 from specify_cli.coordination.status_transition import _resolve_write_target
 from specify_cli.core.paths import get_feature_target_branch
@@ -78,14 +78,14 @@ class TestPreGateHonorsCoordBranchInBootstrapWindow:
         mission_slug = "no-such-mission-01kwp05pregate"
         coord_branch = "kitty/mission-no-such-mission-01kwp05pregate-coord"
 
-        resolved = _resolve_write_target(repo, mission_slug, coord_branch)
+        # #8176 (operator ruling 2026-12-13): inside a git repository a status WRITE for a
+        # Mission nothing records refuses; the caller's coord_branch is not honored as a
+        # destination, and neither is the checked-out branch.
+        with pytest.raises(PlanningWriteRefUnavailable, match="MISSION_METADATA_UNRECORDED"):
+            _resolve_write_target(repo, mission_slug, coord_branch)
 
-        # Pre-fix, ``resolve_placement_only``'s silent internal degrade
-        # returns the repo's generic target/primary branch here -- NOT the
-        # caller's coord_branch. Post-fix, the pre-gate honors it directly.
-        assert resolved == coord_branch
-        # Sanity: the two candidate values genuinely differ in this fixture,
-        # so the assertion above is a real discriminator, not a coincidence.
+        # A status READ shares this preamble and keeps the degrade: the caller's ref is honored.
+        assert _resolve_write_target(repo, mission_slug, coord_branch, for_read=True) == coord_branch
         assert coord_branch != get_feature_target_branch(repo, mission_slug)
 
     def test_no_meta_json_without_coord_branch_degrades_to_target_branch(
@@ -102,7 +102,11 @@ class TestPreGateHonorsCoordBranchInBootstrapWindow:
 
         mission_slug = "no-such-mission-01kwp05pregate2"
 
-        resolved = _resolve_write_target(repo, mission_slug, None)
+        # #8176: the write refuses; only the read still degrades to the target branch.
+        with pytest.raises(PlanningWriteRefUnavailable, match="MISSION_METADATA_UNRECORDED"):
+            _resolve_write_target(repo, mission_slug, None)
+
+        resolved = _resolve_write_target(repo, mission_slug, None, for_read=True)
 
         assert resolved == get_feature_target_branch(repo, mission_slug) == TARGET_BRANCH
 
@@ -193,7 +197,8 @@ class TestDegradeRefStaysLazyOnTheHappyPath:
 
         mission_slug = "no-such-mission-01kwp05lazydegrade"
 
-        resolved = _resolve_write_target(repo, mission_slug, None)
+        # #8176: this lazy degrade is now the READ path's; a write refuses (pinned above).
+        resolved = _resolve_write_target(repo, mission_slug, None, for_read=True)
 
         assert resolved == get_feature_target_branch(repo, mission_slug) == TARGET_BRANCH
 

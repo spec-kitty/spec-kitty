@@ -120,6 +120,11 @@ def _build_mission(repo_root: Path) -> Path:
 
     feature_dir = repo_root / "kitty-specs" / _MISSION_SLUG
     (feature_dir / "tasks").mkdir(parents=True)
+    # Recorded: placement refuses a write for a Mission folder nothing records (#8176). A
+    # recorded Mission's status writes are held to branch protection, so it opts in to ``main``.
+    recorded = {"mission_slug": _MISSION_SLUG, "mission_id": f"{_MID8}000000000000000000", "target_branch": "main"}
+    recorded |= {"topology": "single_branch", "commit_to_target": True}
+    (feature_dir / "meta.json").write_text(json.dumps(recorded), encoding="utf-8")
     (feature_dir / "tasks" / "WP01-fixture.md").write_text(
         "---\n"
         "work_package_id: WP01\n"
@@ -339,7 +344,7 @@ def _build_stale_worktree_mission(root: Path) -> tuple[Path, Path]:
     forks BEFORE later status transitions land on the primary checkout.
 
     This mirrors production shape exactly (unlike ``_build_mission`` above,
-    which omits ``meta.json`` entirely and so never exercises
+    whose ``meta.json`` carries no topology and so never exercises
     ``BookkeepingTransaction``'s "legacy" branch at all):
 
     * ``meta.json`` carries a real ``mission_id`` and ``topology:

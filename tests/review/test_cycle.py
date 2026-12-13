@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from collections.abc import Sequence
 from dataclasses import dataclass, field
+import json
 import subprocess
 import threading
 from pathlib import Path
@@ -35,6 +36,13 @@ from specify_cli.status import TransitionRequest
 pytestmark = pytest.mark.git_repo
 
 
+def _record_mission(mission_dir: Path) -> None:
+    """Give the Mission its ``meta.json``: placement refuses a planning write for a folder nothing records (#8176)."""
+    mission_dir.mkdir(parents=True, exist_ok=True)
+    meta = {"mission_slug": mission_dir.name, "mission_id": "01KXCYCLE000000000000000000", "target_branch": "main", "topology": "single_branch"}
+    (mission_dir / "meta.json").write_text(json.dumps(meta), encoding="utf-8")
+
+
 def _init_repo(path: Path) -> None:
     subprocess.run(["git", "init", "-b", "main"], cwd=path, check=True, capture_output=True)
     subprocess.run(["git", "config", "user.name", "Test User"], cwd=path, check=True, capture_output=True)
@@ -47,6 +55,7 @@ def test_create_rejected_cycle_returns_canonical_pointer_and_review_result(tmp_p
     _init_repo(repo)
     tasks_dir = repo / "kitty-specs" / "001-mission" / "tasks"
     tasks_dir.mkdir(parents=True)
+    _record_mission(tasks_dir.parent)
     (tasks_dir / "WP01-core.md").write_text("# WP01\n", encoding="utf-8")
     feedback = tmp_path / "feedback.md"
     feedback.write_text("**Issue**: Fix the rejected behavior.\n", encoding="utf-8")
@@ -74,6 +83,7 @@ def _seed_wp(tmp_path: Path) -> Path:
     _init_repo(repo)
     tasks_dir = repo / "kitty-specs" / "001-mission" / "tasks"
     tasks_dir.mkdir(parents=True)
+    _record_mission(tasks_dir.parent)
     (tasks_dir / "WP01-core.md").write_text("# WP01\n", encoding="utf-8")
     return repo
 
@@ -195,6 +205,7 @@ def test_resolve_canonical_pointer_returns_valid_artifact(tmp_path: Path) -> Non
     repo = tmp_path / "repo"
     repo.mkdir()
     _init_repo(repo)
+    _record_mission(repo / "kitty-specs" / "001-mission")
     feedback = tmp_path / "feedback.md"
     feedback.write_text("**Issue**: canonical context.\n", encoding="utf-8")
     created = create_rejected_review_cycle(
@@ -298,6 +309,7 @@ def test_self_referential_feedback_source_is_rejected(tmp_path: Path) -> None:
     _init_repo(repo)
     tasks_dir = repo / "kitty-specs" / MISSION_SLUG / "tasks"
     tasks_dir.mkdir(parents=True)
+    _record_mission(tasks_dir.parent)
     (tasks_dir / f"{WP_SLUG}.md").write_text("# WP03\n", encoding="utf-8")
     wp_dir = tasks_dir / WP_SLUG
 
@@ -385,6 +397,7 @@ def test_review_prompt_feedback_path_is_accepted_as_a_feedback_source(
     _init_repo(repo)
     tasks_dir = repo / "kitty-specs" / MISSION_SLUG / "tasks"
     tasks_dir.mkdir(parents=True)
+    _record_mission(tasks_dir.parent)
     (tasks_dir / f"{WP_SLUG}.md").write_text("# WP03\n", encoding="utf-8")
     wp_dir = tasks_dir / WP_SLUG
     wp_dir.mkdir()
@@ -587,6 +600,7 @@ def test_duplicate_prose_in_an_ordinary_feedback_file_is_admitted(
     _init_repo(repo)
     tasks_dir = repo / "kitty-specs" / MISSION_SLUG / "tasks"
     tasks_dir.mkdir(parents=True)
+    _record_mission(tasks_dir.parent)
     (tasks_dir / f"{WP_SLUG}.md").write_text("# WP03\n", encoding="utf-8")
     wp_dir = tasks_dir / WP_SLUG
 
@@ -662,6 +676,7 @@ def test_a_byte_copy_of_a_stored_artifact_under_a_new_name_is_still_rejected(
     _init_repo(repo)
     tasks_dir = repo / "kitty-specs" / MISSION_SLUG / "tasks"
     tasks_dir.mkdir(parents=True)
+    _record_mission(tasks_dir.parent)
     (tasks_dir / f"{WP_SLUG}.md").write_text("# WP03\n", encoding="utf-8")
     wp_dir = tasks_dir / WP_SLUG
 
@@ -720,6 +735,7 @@ def test_hand_edited_own_path_feedback_source_is_still_rejected(tmp_path: Path) 
     _init_repo(repo)
     tasks_dir = repo / "kitty-specs" / MISSION_SLUG / "tasks"
     tasks_dir.mkdir(parents=True)
+    _record_mission(tasks_dir.parent)
     (tasks_dir / f"{WP_SLUG}.md").write_text("# WP03\n", encoding="utf-8")
     wp_dir = tasks_dir / WP_SLUG
 
@@ -781,6 +797,7 @@ def test_unreadable_prior_cycle_does_not_crash_the_provenance_scan(
     _init_repo(repo)
     tasks_dir = repo / "kitty-specs" / MISSION_SLUG / "tasks"
     tasks_dir.mkdir(parents=True)
+    _record_mission(tasks_dir.parent)
     (tasks_dir / f"{WP_SLUG}.md").write_text("# WP03\n", encoding="utf-8")
     wp_dir = tasks_dir / WP_SLUG
     wp_dir.mkdir(parents=True)
@@ -846,6 +863,7 @@ def test_frontmatter_shaped_feedback_prose_resubmitted_verbatim_is_admitted(
     _init_repo(repo)
     tasks_dir = repo / "kitty-specs" / MISSION_SLUG / "tasks"
     tasks_dir.mkdir(parents=True)
+    _record_mission(tasks_dir.parent)
     (tasks_dir / f"{WP_SLUG}.md").write_text("# WP03\n", encoding="utf-8")
     wp_dir = tasks_dir / WP_SLUG
 
@@ -915,6 +933,7 @@ def test_concurrent_verdict_writes_do_not_clobber_each_other(tmp_path: Path) -> 
     _init_repo(repo)
     tasks_dir = repo / "kitty-specs" / MISSION_SLUG / "tasks"
     tasks_dir.mkdir(parents=True)
+    _record_mission(tasks_dir.parent)
     (tasks_dir / f"{WP_SLUG}.md").write_text("# WP03\n", encoding="utf-8")
     wp_dir = tasks_dir / WP_SLUG
 
@@ -1010,6 +1029,7 @@ def test_crash_orphan_between_write_and_commit_permits_a_clean_retry(
     _init_repo(repo)
     tasks_dir = repo / "kitty-specs" / MISSION_SLUG / "tasks"
     tasks_dir.mkdir(parents=True)
+    _record_mission(tasks_dir.parent)
     (tasks_dir / f"{WP_SLUG}.md").write_text("# WP03\n", encoding="utf-8")
     wp_dir = tasks_dir / WP_SLUG
     wp_dir.mkdir(parents=True)
@@ -1063,6 +1083,7 @@ def test_create_rejected_review_cycle_with_approved_verdict(tmp_path: Path) -> N
     _init_repo(repo)
     tasks_dir = repo / "kitty-specs" / "001-mission" / "tasks"
     tasks_dir.mkdir(parents=True)
+    _record_mission(tasks_dir.parent)
     (tasks_dir / "WP01-core.md").write_text("# WP01\n", encoding="utf-8")
 
     rejection_feedback = tmp_path / "rejection-feedback.md"
@@ -1136,6 +1157,7 @@ def test_create_rejected_review_cycle_commits_the_written_artifact(tmp_path: Pat
     _init_repo(repo)
     tasks_dir = repo / "kitty-specs" / "001-mission" / "tasks"
     tasks_dir.mkdir(parents=True)
+    _record_mission(tasks_dir.parent)
     (tasks_dir / "WP01-core.md").write_text("# WP01\n", encoding="utf-8")
     subprocess.run(["git", "add", "-A"], cwd=repo, check=True, capture_output=True)
     subprocess.run(
@@ -1250,6 +1272,7 @@ def test_create_rejected_review_cycle_raises_when_commit_fails(
     _init_repo(repo)
     tasks_dir = repo / "kitty-specs" / "001-mission" / "tasks"
     tasks_dir.mkdir(parents=True)
+    _record_mission(tasks_dir.parent)
     (tasks_dir / "WP01-core.md").write_text("# WP01\n", encoding="utf-8")
     subprocess.run(["git", "add", "-A"], cwd=repo, check=True, capture_output=True)
     subprocess.run(
@@ -1373,6 +1396,7 @@ def test_raise_based_commit_failure_retains_artifact_and_returns_failure(
     _init_repo(repo)
     tasks_dir = repo / "kitty-specs" / "001-mission" / "tasks"
     tasks_dir.mkdir(parents=True)
+    _record_mission(tasks_dir.parent)
     (tasks_dir / "WP01-core.md").write_text("# WP01\n", encoding="utf-8")
     subprocess.run(["git", "add", "-A"], cwd=repo, check=True, capture_output=True)
     subprocess.run(
@@ -1430,6 +1454,7 @@ def test_validation_failure_after_write_leaves_no_orphaned_artifact(
     _init_repo(repo)
     tasks_dir = repo / "kitty-specs" / "001-mission" / "tasks"
     tasks_dir.mkdir(parents=True)
+    _record_mission(tasks_dir.parent)
     (tasks_dir / "WP01-core.md").write_text("# WP01\n", encoding="utf-8")
     feedback = tmp_path / "feedback.md"
     feedback.write_text("**Issue**: Needs another pass.\n", encoding="utf-8")
@@ -1521,6 +1546,7 @@ def test_commit_retries_on_index_lock_contention_and_then_succeeds(
     _init_repo(repo)
     tasks_dir = repo / "kitty-specs" / "001-mission" / "tasks"
     tasks_dir.mkdir(parents=True)
+    _record_mission(tasks_dir.parent)
     (tasks_dir / "WP01-core.md").write_text("# WP01\n", encoding="utf-8")
     feedback = tmp_path / "feedback.md"
     feedback.write_text("**Issue**: Needs another pass.\n", encoding="utf-8")
@@ -1604,6 +1630,7 @@ def test_commit_retries_are_bounded_and_report_exhausted_contention(
     _init_repo(repo)
     tasks_dir = repo / "kitty-specs" / "001-mission" / "tasks"
     tasks_dir.mkdir(parents=True)
+    _record_mission(tasks_dir.parent)
     (tasks_dir / "WP01-core.md").write_text("# WP01\n", encoding="utf-8")
     feedback = tmp_path / "feedback.md"
     feedback.write_text("**Issue**: Needs another pass.\n", encoding="utf-8")
@@ -1654,6 +1681,7 @@ def test_create_rejected_review_cycle_without_commit_router_is_unchanged(
     _init_repo(repo)
     tasks_dir = repo / "kitty-specs" / "001-mission" / "tasks"
     tasks_dir.mkdir(parents=True)
+    _record_mission(tasks_dir.parent)
     (tasks_dir / "WP01-core.md").write_text("# WP01\n", encoding="utf-8")
     feedback = tmp_path / "feedback.md"
     feedback.write_text("**Issue**: Fix the rejected behavior.\n", encoding="utf-8")
@@ -1705,6 +1733,7 @@ def test_create_rejected_review_cycle_completes_within_a_fixed_time_budget(
     _init_repo(repo)
     tasks_dir = repo / "kitty-specs" / "001-mission" / "tasks"
     tasks_dir.mkdir(parents=True)
+    _record_mission(tasks_dir.parent)
     (tasks_dir / "WP01-core.md").write_text("# WP01\n", encoding="utf-8")
     subprocess.run(["git", "add", "-A"], cwd=repo, check=True, capture_output=True)
     subprocess.run(
@@ -1807,6 +1836,7 @@ def test_create_rejected_review_cycle_invokes_commit_artifact_at_most_once(
     _init_repo(repo)
     tasks_dir = repo / "kitty-specs" / "001-mission" / "tasks"
     tasks_dir.mkdir(parents=True)
+    _record_mission(tasks_dir.parent)
     (tasks_dir / "WP01-core.md").write_text("# WP01\n", encoding="utf-8")
     feedback = tmp_path / "feedback.md"
     feedback.write_text("**Issue**: Needs another pass.\n", encoding="utf-8")
@@ -1884,6 +1914,7 @@ def test_committed_without_destination_readback_is_failure_and_retained(
     _init_repo(repo)
     tasks_dir = repo / "kitty-specs" / "001-mission" / "tasks"
     tasks_dir.mkdir(parents=True)
+    _record_mission(tasks_dir.parent)
     (tasks_dir / "WP01-core.md").write_text("# WP01\n", encoding="utf-8")
     subprocess.run(["git", "add", "-A"], cwd=repo, check=True, capture_output=True)
     subprocess.run(["git", "commit", "-m", "seed"], cwd=repo, check=True, capture_output=True)
@@ -1911,6 +1942,7 @@ def test_committed_with_mismatched_destination_bytes_is_failure(tmp_path: Path) 
     repo = tmp_path / "repo"
     repo.mkdir()
     _init_repo(repo)
+    _record_mission(repo / "kitty-specs" / "001-mission")
     with patch(
         "specify_cli.review.cycle._read_artifact_at_ref",
         return_value=b"different committed bytes",
@@ -1949,6 +1981,7 @@ def test_commit_timeout_is_typed_failure_with_retained_bytes(tmp_path: Path) -> 
     repo = tmp_path / "repo"
     repo.mkdir()
     _init_repo(repo)
+    _record_mission(repo / "kitty-specs" / "001-mission")
     created = create_rejected_review_cycle(
         main_repo_root=repo,
         mission_slug="001-mission",
@@ -1972,6 +2005,7 @@ def test_real_commit_is_durable_only_after_exact_ref_readback(tmp_path: Path) ->
     _init_repo(repo)
     tasks_dir = repo / "kitty-specs" / "001-mission" / "tasks"
     tasks_dir.mkdir(parents=True)
+    _record_mission(tasks_dir.parent)
     (tasks_dir / "WP01-core.md").write_text("# WP01\n", encoding="utf-8")
     subprocess.run(["git", "add", "-A"], cwd=repo, check=True, capture_output=True)
     subprocess.run(["git", "commit", "-m", "seed"], cwd=repo, check=True, capture_output=True)
@@ -2010,6 +2044,7 @@ def test_nonidentical_retry_does_not_adopt_retained_record(tmp_path: Path) -> No
     _init_repo(repo)
     tasks_dir = repo / "kitty-specs" / "001-mission" / "tasks"
     tasks_dir.mkdir(parents=True)
+    _record_mission(tasks_dir.parent)
     (tasks_dir / "WP01-core.md").write_text("# WP01\n", encoding="utf-8")
     subprocess.run(["git", "add", "-A"], cwd=repo, check=True, capture_output=True)
     subprocess.run(["git", "commit", "-m", "seed"], cwd=repo, check=True, capture_output=True)
@@ -2046,6 +2081,7 @@ def test_cycle_writer_never_acquires_verdict_save_queue(tmp_path: Path) -> None:
     _init_repo(repo)
     tasks_dir = repo / "kitty-specs" / "001-mission" / "tasks"
     tasks_dir.mkdir(parents=True)
+    _record_mission(tasks_dir.parent)
     (tasks_dir / "WP01-core.md").write_text("# WP01\n", encoding="utf-8")
     subprocess.run(["git", "add", "-A"], cwd=repo, check=True, capture_output=True)
     subprocess.run(["git", "commit", "-m", "seed"], cwd=repo, check=True, capture_output=True)
@@ -2131,6 +2167,7 @@ def test_unverified_router_noops_are_failures_with_retained_evidence(
     repo = tmp_path / "repo"
     repo.mkdir()
     _init_repo(repo)
+    _record_mission(repo / "kitty-specs" / "001-mission")
     router = _FixedStatusCommitRouter(status=status)
 
     created = create_rejected_review_cycle(
@@ -2159,6 +2196,7 @@ def test_identical_already_committed_retry_is_idempotently_durable(
     _init_repo(repo)
     tasks_dir = repo / "kitty-specs" / "001-mission" / "tasks"
     tasks_dir.mkdir(parents=True)
+    _record_mission(tasks_dir.parent)
     (tasks_dir / "WP01-core.md").write_text("# WP01\n", encoding="utf-8")
     subprocess.run(["git", "add", "-A"], cwd=repo, check=True, capture_output=True)
     subprocess.run(["git", "commit", "-m", "seed"], cwd=repo, check=True, capture_output=True)
@@ -2196,6 +2234,7 @@ def test_ambiguous_identical_pending_records_fail_without_guessing(tmp_path: Pat
     repo = tmp_path / "repo"
     repo.mkdir()
     _init_repo(repo)
+    _record_mission(repo / "kitty-specs" / "001-mission")
     first = create_rejected_review_cycle(
         main_repo_root=repo,
         mission_slug="001-mission",
@@ -2227,6 +2266,7 @@ def test_real_commit_preserves_unrelated_partially_staged_state(tmp_path: Path) 
     _init_repo(repo)
     tasks_dir = repo / "kitty-specs" / "001-mission" / "tasks"
     tasks_dir.mkdir(parents=True)
+    _record_mission(tasks_dir.parent)
     (tasks_dir / "WP01-core.md").write_text("# WP01\n", encoding="utf-8")
     unrelated = repo / "unrelated.txt"
     unrelated.write_text("base\n", encoding="utf-8")
@@ -2298,6 +2338,7 @@ def test_automatic_adoption_never_runs_git_while_feature_lock_is_held(
     repo = tmp_path / "repo"
     repo.mkdir()
     _init_repo(repo)
+    _record_mission(repo / "kitty-specs" / "001-mission")
     original_popen = subprocess.Popen
     seen_git: list[tuple[str, ...]] = []
     violations: list[tuple[str, ...]] = []
@@ -2347,6 +2388,7 @@ def test_retained_artifact_retry_preserves_unrelated_state(
     _init_repo(repo)
     tasks_dir = repo / "kitty-specs" / "001-mission" / "tasks"
     tasks_dir.mkdir(parents=True)
+    _record_mission(tasks_dir.parent)
     (tasks_dir / "WP01-core.md").write_text("# WP01\n", encoding="utf-8")
     unrelated = repo / "unrelated.txt"
     unrelated.write_text("base\n", encoding="utf-8")
@@ -2471,6 +2513,7 @@ def test_retained_artifact_retry_preserves_unrelated_staged_index_on_commit(
     _init_repo(repo)
     tasks_dir = repo / "kitty-specs" / "001-mission" / "tasks"
     tasks_dir.mkdir(parents=True)
+    _record_mission(tasks_dir.parent)
     (tasks_dir / "WP01-core.md").write_text("# WP01\n", encoding="utf-8")
     unrelated = repo / "unrelated.txt"
     unrelated.write_text("base\n", encoding="utf-8")

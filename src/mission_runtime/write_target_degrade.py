@@ -34,6 +34,7 @@ from mission_runtime.refusals import StatusReadPathNotFound
 from mission_runtime.resolution import (
     _MISSION_CONTEXT_UNRESOLVED_CODE,
     ActionContextError,
+    refuse_unplaced_mission,
     resolve_placement_only,
 )
 
@@ -68,6 +69,7 @@ def resolve_write_target_or_degrade(
     degrade_ref: str | None,
     terminus_write: bool = False,
     owned: OwnedCheckout | None = None,
+    for_read: bool = False,
 ) -> CommitTarget:
     """Resolve write target via the placement port, or degrade to a caller-supplied ref.
 
@@ -98,6 +100,9 @@ def resolve_write_target_or_degrade(
             :func:`assert_coord_write_materialized`, refusing the wrong-surface write
             #4970 exploits. Default ``False`` preserves every existing (fail-open /
             fail-closed-via-``degrade_ref``) caller byte-identically.
+        for_read: The caller only reads from the resolved surface (a status read that
+            shares the write preamble). The absent-``meta.json`` guard (#8176) is a write
+            rule and is skipped, so reading a Mission folder nothing records keeps working.
         owned: Optional validated owned-checkout fact (#6320). When given, the
             ``meta.json`` existence gate reads the OWNED checkout's meta (an
             owned-only mission has none at ``repo_root``) and the fact is
@@ -125,7 +130,9 @@ def resolve_write_target_or_degrade(
         ``CoordinationBranchDeleted`` (a ``StatusReadPathNotFound`` subclass)
         never gets flattened into a generic, chain-less error. Only failures
         *outside* the caught set (ambiguous/malformed mission, etc.) propagate
-        verbatim. Additionally raises ``ActionContextError`` (code
+        verbatim. ``PlanningCheckoutMissing`` / ``PlanningWriteRefUnavailable``
+        (#8176) when no ``meta.json`` is found inside a git repository, whether a ref
+        records the Mission or nothing does: never degraded (``for_read`` excepted). Additionally raises ``ActionContextError`` (code
         ``COORD_WRITE_SURFACE_UNMATERIALIZED``) when ``terminus_write`` is ``True``
         and the resolved coord surface is unmaterialized/unresolved (#4970).
     """
@@ -139,6 +146,14 @@ def resolve_write_target_or_degrade(
             if terminus_write:
                 assert_coord_write_materialized(repo_root, mission_slug, kind, resolved, owned=owned)
             return resolved
+    elif owned is None and not for_read:
+        # #8176: inside a git repository an absent ``meta.json`` never degrades. Either a ref
+        # records the Mission (held on another branch) or nothing does; both refuse, because
+        # the caller's ``degrade_ref`` is then a guess at the checked-out branch. Only a
+        # folder no repository holds still reaches the degrade below.
+        from specify_cli.core.paths import get_main_repo_root
+
+        refuse_unplaced_mission(get_main_repo_root(repo_root), mission_slug, refuse_unrecorded=True)
     if degrade_ref is None or terminus_write:
         raise _fail_closed_error(mission_slug, resolution_exc) from resolution_exc
     return CommitTarget(ref=degrade_ref)
