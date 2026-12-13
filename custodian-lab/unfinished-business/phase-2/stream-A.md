@@ -527,3 +527,23 @@ reachability guard (`test_src_reachability_guard.py`) reported
 `mission_runtime.refusals` as imported by no test; the vocabulary test now
 imports the defining module. Any new module below `specify_cli` needs a test
 that imports it directly.
+
+## Addendum 2: handover notes after "Retire the Scaffolding" (13 December, evening)
+
+- **#8194 rows whose ending condition is already met: none.** An AST scan of a
+  local merge of #8181 and #8189 still finds live imports for all 10
+  `mission_runtime` rows and all 22 `runtime` rows. [O] The closest are the
+  rows that hang on one or two imports: `mission_runtime` `mission_metadata`,
+  `workspace` and `retrospective` (one import each), and `runtime` `migration`,
+  `events` and `bulk_edit` (one each). Removing the last import of any of
+  them makes the stale-entry test fail until the row is deleted, which is the
+  intended signal.
+- **#8202 is handed to stream C** (draft, head `17f16e65c`, not flipped). The
+  `AGENTS.md` bullet in it is operator-approved.
+- **Ready for the landing run:** #8181 `8f03535f0`, #8189 `c87b76033`, #8194
+  `5f7222dd7` (after #8181), #8195 `237db736e`. Landing order: #8162 first.
+- **Wayfinder:** the dispatcher opened draft PR spec-kitty/wayfinder#48 from
+  the patch under `custodian-lab/pawl-and-claw/wayfinder/`.
+- **Open Packs:** proposal and patch under
+  `custodian-lab/pawl-and-claw/open-packs/`; not applied by this session.
+- **Mission record reader:** still deferred behind #8162 and #8188.

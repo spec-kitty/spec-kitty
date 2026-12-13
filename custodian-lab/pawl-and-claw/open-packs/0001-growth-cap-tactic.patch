@@ -1,0 +1,259 @@
+From 5f818f54103ebae1e6ecc922e4ae7b8cc79307af Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Sun, 13 Dec 2026 18:39:16 +0000
+Subject: [PATCH] docs(foundation): the baseline tactic is a growth cap, not a
+ shrink-only ratchet
+
+The consumer-facing tactic frozen-baseline-shrink-only-ratchet described a
+cap that can be raised with a reason as shrink-only, and required every debt
+category to shrink by a minimum per major release with an exit date verified
+at each release cut. Nothing performs that verification, so adopters end up
+with dated promises nobody reads.
+
+The tactic now separates an adjustable budget from a deliberate monotonic
+restriction, treats a reasoned raise as the ordinary response to legitimate
+growth, and asks a debt list for an owner and an ending condition. No
+shrinkage quota, no release-time check, no replacement mechanism. The
+identifier is unchanged; the title and graph label become Frozen-Baseline
+Growth Cap. The internal spec-kitty-ratchet-cost tactic is aligned.
+
+Manifests, source digests and the generated pack pages are refreshed.
+
+Co-Authored-By: Claude <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01JuXv6brrh69rCNabCiWhFe
+---
+ docs/changelog/CHANGELOG.md                   |  1 +
+ docs/packs/foundation.md                      |  2 +-
+ docs/packs/internal.md                        |  2 +-
+ packs/foundation.source.yaml                  |  2 +-
+ packs/foundation/pack-manifest.yaml           |  4 +-
+ packs/foundation/tactic.graph.yaml            |  2 +-
+ ...n-baseline-shrink-only-ratchet.tactic.yaml | 47 +++++++++++--------
+ packs/internal.source.yaml                    |  2 +-
+ packs/internal/pack-manifest.yaml             |  4 +-
+ .../spec-kitty-ratchet-cost.tactic.yaml       |  7 +--
+ 10 files changed, 41 insertions(+), 32 deletions(-)
+
+diff --git a/docs/changelog/CHANGELOG.md b/docs/changelog/CHANGELOG.md
+index 240e2bf..4feffa6 100644
+--- a/docs/changelog/CHANGELOG.md
++++ b/docs/changelog/CHANGELOG.md
+@@ -1149,6 +1149,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
+ 
+ ### 🔄 Changed
+ 
++- **The `frozen-baseline-shrink-only-ratchet` tactic is retitled "Frozen-Baseline Growth Cap" and no longer sets a shrinkage quota.** The identifier is unchanged, so existing references keep resolving. **Before:** every debt category "MUST shrink" by a minimum per major release, with an exit date verified at each release cut. **After:** the tactic separates an adjustable budget (raised with a reason when a list legitimately grows) from a deliberate monotonic restriction, and asks a debt list for an owner and an ending condition; no quota, no release-time check. The internal `spec-kitty-ratchet-cost` tactic is aligned.
+ - **The TDD and ATDD tactics state the medium they pertain to** (Open Book C, from E8's practical-use run).
+   - `tdd-red-green-refactor` pertains to source code. Its red-green cycle drives production code; quickstart
+     017 scopes it to executable code; and configuration and glue take `DIRECTIVE_034`'s evidence rule instead.
+diff --git a/docs/packs/foundation.md b/docs/packs/foundation.md
+index b5f4d45..b488df0 100644
+--- a/docs/packs/foundation.md
++++ b/docs/packs/foundation.md
+@@ -22,7 +22,7 @@ generated:
+ - **Pack directory:** `packs/foundation`
+ - **Pack level:** `built-in`
+ - **Declared version:** `3.13.0`
+-- **Content checksum (sha256):** `191dfd39623964d463490ae766ea48e1383700cc8897ef94d5f7b278c9baab3f`
++- **Content checksum (sha256):** `b6191b000dd88f94926705c1915dae6c163d0ba7775bf42ebfb21cf2cfd0289a`
+ - **Checksum recipe:** sha256 over the sorted `(relative-path + NUL + bytes + LF)` of every file in the pack directory. Re-hash a downloaded pack with the same recipe to verify integrity.
+ 
+ ## Purpose
+diff --git a/docs/packs/internal.md b/docs/packs/internal.md
+index 78875d9..1ee48f9 100644
+--- a/docs/packs/internal.md
++++ b/docs/packs/internal.md
+@@ -22,7 +22,7 @@ generated:
+ - **Pack directory:** `packs/internal`
+ - **Pack level:** `org`
+ - **Declared version:** `5.0.0`
+-- **Content checksum (sha256):** `3b2c205ed59d1aacf5fc0d635db52bae3ab34ecd6765fa24894dbaa500879894`
++- **Content checksum (sha256):** `5867e3f94281b028c872d6c8daa8b19751a4da3e3f77a55f4f89b721ec3c17f4`
+ - **Checksum recipe:** sha256 over the sorted `(relative-path + NUL + bytes + LF)` of every file in the pack directory. Re-hash a downloaded pack with the same recipe to verify integrity.
+ 
+ ## Purpose
+diff --git a/packs/foundation.source.yaml b/packs/foundation.source.yaml
+index 2fba4d2..d715f9b 100644
+--- a/packs/foundation.source.yaml
++++ b/packs/foundation.source.yaml
+@@ -4,4 +4,4 @@
+ # default `snapshot_sha256(root)`, `pack-manifest.yaml` excluded; not interchangeable with core's pin digests.
+ tree_digest:
+   algorithm: spec-kitty-snapshot-sha256
+-  value: cf7e47a3da0efde5eec0ef3af1d7ed941cf3d31ffd791f7f2d3b765bae3634c0
++  value: 6a9b17849d3d72387920269a7a59fdab219eab9044280f206988b12d6b5f31d1
+diff --git a/packs/foundation/pack-manifest.yaml b/packs/foundation/pack-manifest.yaml
+index 980c0a3..9b72622 100644
+--- a/packs/foundation/pack-manifest.yaml
++++ b/packs/foundation/pack-manifest.yaml
+@@ -1,5 +1,5 @@
+ schema_version: '1.0'
+-manifest_hash: fc4915ea207b8e4a27e0dc7eb61eb6c1073128cfb7c95347836a8ffa7cada087
++manifest_hash: 76fc018f2404d41b2706f2360737943817423cdafee3bee6ab65469a54b2d575
+ constituents:
+ - kind: agent_profile
+   id: analyst-annie
+@@ -708,7 +708,7 @@ constituents:
+ - kind: tactic
+   id: frozen-baseline-shrink-only-ratchet
+   path: tactics/frozen-baseline-shrink-only-ratchet.tactic.yaml
+-  content_hash: 81d35858a77465ad726ff3e98a73f27a4653b6333f8d519916c93192c7da4b75
++  content_hash: c4850aa2cf09fa00a843bb501a7662b16fe8b2296522522dbf03d52f9e03e6fd
+ - kind: tactic
+   id: generated-code-stewardship
+   path: tactics/generated-code-stewardship.tactic.yaml
+diff --git a/packs/foundation/tactic.graph.yaml b/packs/foundation/tactic.graph.yaml
+index ac773e4..cd5efc5 100644
+--- a/packs/foundation/tactic.graph.yaml
++++ b/packs/foundation/tactic.graph.yaml
+@@ -190,7 +190,7 @@ nodes:
+   label: Architectural Gate Non-Vacuity
+ - urn: tactic:frozen-baseline-shrink-only-ratchet
+   kind: tactic
+-  label: Frozen-Baseline Shrink-Only Ratchet
++  label: Frozen-Baseline Growth Cap
+ edges:
+ - source: tactic:acceptance-test-first
+   target: tactic:acceptance-criteria-non-vacuity
+diff --git a/packs/foundation/tactics/frozen-baseline-shrink-only-ratchet.tactic.yaml b/packs/foundation/tactics/frozen-baseline-shrink-only-ratchet.tactic.yaml
+index cf5d807..faa879e 100644
+--- a/packs/foundation/tactics/frozen-baseline-shrink-only-ratchet.tactic.yaml
++++ b/packs/foundation/tactics/frozen-baseline-shrink-only-ratchet.tactic.yaml
+@@ -1,51 +1,58 @@
+ id: frozen-baseline-shrink-only-ratchet
+ schema_version: '1.0'
+-name: Frozen-Baseline Shrink-Only Ratchet
++name: Frozen-Baseline Growth Cap
+ purpose: |
+-  Track the current count of a gated allowlist (call sites, dead symbols, legacy entries, or any other countable technical-debt category) in a committed baseline file. CI fails if the live count grows beyond the committed baseline, and warns (but does not fail) if it shrinks. The baseline is updated only by deliberate human action with a recorded rationale. The allowed direction is shrink-or-stay; growth is a gate failure.
++  Make growth of a gated allowlist (call sites, dead symbols, legacy entries, or any other countable exception category) visible and deliberate. The current count is recorded in a committed baseline file; CI fails if the live count exceeds it and notes, without failing, when it falls below. The baseline changes only by a human-authored edit with a recorded reason. This is an adjustable budget: when the list legitimately grows, the cap is raised with a reason. It becomes a monotonic restriction only where a recorded decision says the list must never grow.
+ steps:
++- title: Decide which kind of limit this is
++  description: |
++    Two different things use this mechanism, and they are governed differently. An adjustable budget makes growth cost a visible, reasoned edit; raising it is ordinary. A deliberate monotonic restriction says the list must not grow at all (a closed list of grandfathered sites, for example); a new entry is then refused, not budgeted, and the restriction rests on a recorded decision that names what it protects. Say which one applies in the baseline comment. If nobody can name the decision behind a monotonic restriction, treat the limit as a budget.
+ - title: Capture the current count in a committed baseline file
+   description: |
+-    Record the current allowlist size as a numeric entry in a shared baseline file (for example a single baselines YAML next to the architectural gate tests). Use a per-test, per-category naming scheme so multiple gates can share one baseline file without collision. Add a justification comment on any non-zero initial value naming why the entries exist and citing a burn-down policy or follow-up tracker ticket where the count represents ongoing technical debt.
++    Record the current allowlist size as a numeric entry in a shared baseline file (for example a single baselines YAML next to the architectural gate tests). Use a per-test, per-category naming scheme so multiple gates can share one baseline file without collision. Add a comment on any non-zero initial value saying why the entries exist and, where the count is debt meant to end, who owns it.
+   examples:
+   - |
+     # <architectural-tests>/_baselines.yaml
+     test_no_dead_modules:
+-      category_7_grandfathered_orphans: 6  # justification: 6 pre-existing orphans; target 0 by 4.0
++      category_7_grandfathered_orphans: 6  # justification: 6 pre-existing orphans; owner: #NNN
+ - title: Compare live count to baseline in CI and fail on growth
+   description: |
+-    In the gate test, load the baseline file and compare the live allowlist size to the recorded value. Fail the test if live_count > baseline_count. Emit a warning (not a failure) if live_count < baseline_count so legitimate cleanup is not blocked. Include a remediation hint in the failure message naming the two valid resolutions: remove the new entry from the allowlist, or update the baseline in the same PR with a justification comment.
++    In the gate test, load the baseline file and compare the live allowlist size to the recorded value. Fail the test if live_count > baseline_count. Emit a note (not a failure) if live_count < baseline_count so cleanup is not blocked. Include a remediation hint in the failure message naming the two valid resolutions: remove the new entry from the allowlist, or raise the baseline in the same PR with a justification comment. Neither is preferred by default; the right one depends on whether the new entry is legitimate.
+   examples:
+   - |
+     if live_count > baseline:
+         fail(  # gate assertion (any test runner)
+             f"Allowlist grew from {baseline} to {live_count}. "
+-            "Either remove the new entry or update _baselines.yaml "
++            "Either remove the new entry or raise _baselines.yaml "
+             "in the same PR with a '# justification:' comment."
+         )
+     elif live_count < baseline:
+-        warnings.warn(
++        note(
+             f"Allowlist shrank from {baseline} to {live_count}; "
+-            "consider locking in the new lower bound in _baselines.yaml."
++            "consider lowering the baseline to match."
+         )
+-- title: Update the baseline only with explicit rationale
++- title: Raise the baseline with a reason when growth is legitimate
+   description: |
+-    When a baseline value must grow (a new grandfathered exception is introduced), update the numeric value in the same PR as the allowlist change. Add a justification comment on the changed line naming why the growth is acceptable. For entries that represent ongoing technical debt, cite a follow-up tracker ticket. CI must never auto-update the baseline; the only valid update path is a human-authored, reviewed PR.
++    When the list must grow, update the numeric value in the same PR as the allowlist change and add a justification comment on the changed line saying what grew and why. This is the ordinary response to legitimate growth. Do not remove an unrelated entry, or reshape the change, only to stay under the number. CI must never auto-update the baseline; the only valid update path is a human-authored, reviewed PR.
+   examples:
+   - 'category_7_grandfathered_orphans: 7  # justification: +1 (6->7): new migration auto-discovered by pkgutil. Tracker: #NNN'
+-- title: Enforce a burn-down policy for technical-debt categories
++- title: Say how a debt list ends
+   description: |
+-    For entries that represent existing technical debt (grandfathered exceptions, backcompat shims, in-flight adapters), define a mandatory burn-down direction in the baseline comment: the category MUST shrink by a minimum number of entries per major release, with an explicit target of zero by a stated version. Record this policy in the baseline file comment and verify compliance at each release cut. Name an owner (a person or a tracker ticket) and an exit date for every non-zero category. A category without a burn-down policy accumulates indefinitely, which is the failure this step exists to prevent. When the count reaches zero, remove the allowlist and keep the gate as an empty-allowlist invariant rather than a zero-valued baseline entry.
++    Where the entries are debt that is meant to disappear (grandfathered exceptions, backcompat shims, in-flight adapters), name an owner (a person or a tracker ticket) and the condition under which the list ends, in the baseline comment. State a date only if someone will act when it passes; a date nothing reads is decoration. When the count reaches zero, remove the allowlist and keep the gate as an empty-allowlist invariant rather than a zero-valued baseline entry. A list that is not debt (a set of sanctioned exceptions that is expected to persist) needs no ending condition; say so instead.
+   examples:
+-  - '# Per the burn-down policy, this category MUST shrink by >= 2 entries per major release; target = 0 by 4.0.'
++  - '# Owner: #NNN. Ends when the last legacy reader moves to the read door.'
+ failure_modes:
+-- 'Baseline auto-updated by CI: the baseline drifts with the code without human review, defeating the ratchet.'
+-- 'Justification comment missing on growth: new grandfathered entries are added silently without rationale or tracker reference.'
+-- 'No burn-down policy on technical-debt categories: entries accumulate indefinitely with no stated target or review cadence.'
+-- 'Ratchet not run in CI: the comparison is only local; CI does not catch baseline violations.'
++- 'Baseline auto-updated by CI: the baseline drifts with the code without human review, so growth is no longer deliberate.'
++- 'Justification comment missing on growth: new entries are added without a reason.'
++- 'Offsetting cut to stay under the number: an unrelated entry is removed, or the change is reshaped, to avoid raising a budget that should simply have been raised.'
++- 'Budget described as a restriction: the baseline is called shrink-only when it can be raised with a reason, so a legitimate raise looks like a violation.'
++- 'Dated promise nobody reads: the comment names a release or a date by which the list will be empty, and nothing happens when it passes.'
++- 'Ratchet not run in CI: the comparison is only local; CI does not catch growth.'
+ - 'Baseline file not committed with the allowlist change: the PR adds an allowlist entry but updates the baseline in a follow-up, creating a window where CI is red.'
+-- 'Ratchet kept as a permanent fixture: a category with no owner or exit date keeps paying its per-run cost and keeps its defects alive long after the work that introduced it has ended.'
++- 'Debt list kept as a permanent fixture: a category with no owner keeps paying its per-run cost and keeps its defects alive long after the work that introduced it has ended.'
+ - 'New gate started with a populated allowlist: prefer draining the class first so the gate starts empty, or land the gate together with the work that drains it.'
+ notes: |
+-  A ratchet is debt, not a fixture. Every entry is re-checked on every run, so it has a recurring cost for as long as it lives, and each entry keeps a known defect in the codebase. Prefer draining the allowlist to empty and keeping the gate as an empty-allowlist invariant. When a transient ratchet is unavoidable, give it an owner and an exit date.
+-  Typical shape: one committed baseline file records per-test, per-category allowlist sizes, and a meta-test loads the baseline and compares live sizes, failing on growth and warning on shrinkage.
++  The identifier `frozen-baseline-shrink-only-ratchet` is kept so existing references, graph edges and selections keep resolving; the tactic was previously titled "Frozen-Baseline Shrink-Only Ratchet". The mechanism never was shrink-only: it has always allowed a reasoned raise.
++  A debt allowlist is debt, not a fixture. Every entry is re-checked on every run, so it has a recurring cost for as long as it lives, and each entry keeps a known defect in the codebase. Prefer draining such a list to empty and keeping the gate as an empty-allowlist invariant.
++  This tactic sets no shrinkage quota and no release-time check. Whether and how fast a list shrinks is its owner's decision.
++  Typical shape: one committed baseline file records per-test, per-category allowlist sizes, and a meta-test loads the baseline and compares live sizes, failing on growth and noting shrinkage.
+diff --git a/packs/internal.source.yaml b/packs/internal.source.yaml
+index f06950b..da66fe3 100644
+--- a/packs/internal.source.yaml
++++ b/packs/internal.source.yaml
+@@ -4,4 +4,4 @@
+ # default `snapshot_sha256(root)`, `pack-manifest.yaml` excluded; not interchangeable with core's pin digests.
+ tree_digest:
+   algorithm: spec-kitty-snapshot-sha256
+-  value: 39554c1a2e705fe0edb338afdf8cd207997105ba6b5adc3464035a060b652aa5
++  value: 22f92fc6a33610a325e9b0d6701389ac73b57abb4caa7eae44cf6f00959fcbb3
+diff --git a/packs/internal/pack-manifest.yaml b/packs/internal/pack-manifest.yaml
+index 965caa1..a242dca 100644
+--- a/packs/internal/pack-manifest.yaml
++++ b/packs/internal/pack-manifest.yaml
+@@ -1,5 +1,5 @@
+ schema_version: '1.0'
+-manifest_hash: 464508b02199b5cc43981665c4b070b5048781f5f4613cadada92ebb0d04c262
++manifest_hash: 4a7da08e9579f3f8f05cc6b681767fd9b438e56a77008564282608c18b3f4a16
+ constituents:
+ - kind: anti_pattern
+   id: a-report-with-no-ask
+@@ -448,7 +448,7 @@ constituents:
+ - kind: tactic
+   id: spec-kitty-ratchet-cost
+   path: tactics/spec-kitty-ratchet-cost.tactic.yaml
+-  content_hash: 3c3617357fa6dcb3d005234293cc8c3d56ac92a4fd66f4900ebc318a46b5b8d2
++  content_hash: 763b4384d28f362109ff15d6565a06264ec4d73831e834336abb5a8f0f418805
+ - kind: tactic
+   id: tracker-backlog-iterative-deepening
+   path: tactics/tracker-backlog-iterative-deepening.tactic.yaml
+diff --git a/packs/internal/tactics/spec-kitty-ratchet-cost.tactic.yaml b/packs/internal/tactics/spec-kitty-ratchet-cost.tactic.yaml
+index e3051e9..dbb2b63 100644
+--- a/packs/internal/tactics/spec-kitty-ratchet-cost.tactic.yaml
++++ b/packs/internal/tactics/spec-kitty-ratchet-cost.tactic.yaml
+@@ -2,7 +2,7 @@ id: spec-kitty-ratchet-cost
+ schema_version: '1.0'
+ name: Spec Kitty Ratchet Cost (allowlist ratchets are priced debt)
+ purpose: |
+-  Records why, in this repository, a shrink-only allowlist ratchet is expensive debt rather than a neutral safety net, and what a maintainer does about it. Refines the built-in frozen-baseline-shrink-only-ratchet tactic with the owner's ruling of 2026-09-30 and ADR docs/adr/4.x/2026-09-30-1-allowlist-ratchets-are-priced-debt.md.
++  Records why, in this repository, an allowlist of known offenders is expensive debt rather than a neutral safety net, and what a maintainer does about it. It applies to debt lists, not to every baseline: a cap that is raised with a reason when a list legitimately grows is an adjustable budget, and raising it is ordinary. Refines the built-in frozen-baseline-shrink-only-ratchet tactic (titled Frozen-Baseline Growth Cap) with the owner's ruling of 2026-09-30 and ADR docs/adr/4.x/2026-09-30-1-allowlist-ratchets-are-priced-debt.md.
+ steps:
+ - title: Price the ratchet before adding or keeping it
+   description: |
+@@ -14,9 +14,10 @@ steps:
+   - Mission git-paths-are-data-01M3SSXR ships tests/architectural/test_git_path_listing_owner.py with an empty allowlist; the non-listing git runners it could not drain became a follow-up issue (#5475), not allowlist entries.
+ - title: Drain existing ratchets as campsite work
+   description: |
+-    When a mission touches a surface covered by a non-empty ratchet, drain the entries in that surface as campsite work (charter standing order 2). A ratchet with no owner or exit date is a finding to raise, not a baseline to re-pin.
++    When a mission touches a surface covered by a non-empty ratchet, drain the entries in that surface as campsite work (charter standing order 2). A debt list with no owner or exit date is a finding to raise, not a baseline to re-pin. A passed exit date is also a finding to raise with the owner; it is not a reason for a gate to fail.
+ failure_modes:
+ - 'Ratchet shipped as the fix: a mission closes a defect class by freezing its offenders and moves on, leaving a per-run CI cost with no owner.'
+-- 'Re-pin instead of drain: a baseline is lowered or re-pinned by hand while the remaining entries have no exit date.'
++- 'Re-pin instead of drain: a baseline is re-pinned by hand to keep debt in place while the remaining entries have no owner. Lowering a cap to the live count after entries were removed is not this failure.'
++- 'Offsetting cut: an unrelated entry is removed to stay under a cap that should have been raised with a reason.'
+ notes: |
+   Relates to, and does not supersede, ADR docs/adr/3.x/2026-09-14-1-census-floor-ratchet-adjudication.md, which adjudicated four specific census ratchets. This tactic sets the standing cost rule for all of them.
+-- 
+2.43.0
+
