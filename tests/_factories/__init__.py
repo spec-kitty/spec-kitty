@@ -32,13 +32,14 @@ would. ``make_mission()`` calls it automatically; direct
 from __future__ import annotations
 
 from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
-from mission_runtime import MissionTopology
-from specify_cli.core.mission_creation import MissionCreationResult, create_mission_core
-from specify_cli.provisioning.default_charter import (
-    provision_default_mission_type_activations,
-)
+# The application imports are deferred into the two functions: this package also
+# holds helpers for the layers below ``specify_cli`` (``activation_ledger``), and
+# importing one of those must not load the CLI and ``mission_runtime``.
+if TYPE_CHECKING:
+    from mission_runtime import MissionTopology
+    from specify_cli.core.mission_creation import MissionCreationResult
 
 __all__ = ["make_mission", "provision_test_charter"]
 
@@ -59,6 +60,10 @@ def provision_test_charter(project_path: Path) -> None:
     the mission-create / mission-type-resolution boundary fails closed
     exactly as it does for a real, unprovisioned project.
     """
+    from specify_cli.provisioning.default_charter import (
+        provision_default_mission_type_activations,
+    )
+
     provision_default_mission_type_activations(project_path)
 
 
@@ -66,7 +71,7 @@ def make_mission(
     repo_root: Path,
     mission_slug: str,
     *,
-    topology: MissionTopology = MissionTopology.SINGLE_BRANCH,
+    topology: MissionTopology | None = None,
     **overrides: Any,
 ) -> MissionCreationResult:
     """Create a production-shaped test mission by delegating to ``create_mission_core()``.
@@ -85,7 +90,7 @@ def make_mission(
     mission_slug:
         Bare kebab-case mission slug (e.g. ``"my-test-mission"``).
     topology:
-        Defaults to :attr:`MissionTopology.SINGLE_BRANCH` so no coordination
+        ``None`` (the default) means :attr:`MissionTopology.SINGLE_BRANCH`, so no coordination
         branch is minted -- test fixtures overwhelmingly do not want that
         side effect. Pass an explicit ``topology`` override to opt back in.
     **overrides:
@@ -102,6 +107,11 @@ def make_mission(
     MissionCreationResult
         The same structured result ``create_mission_core()`` returns.
     """
+    from mission_runtime import MissionTopology
+    from specify_cli.core.mission_creation import create_mission_core
+
+    if topology is None:
+        topology = MissionTopology.SINGLE_BRANCH
     provision_test_charter(repo_root)
     overrides.setdefault("allow_worktree_context", True)
     title = mission_slug.replace("-", " ").strip() or "test mission"

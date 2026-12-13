@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import atexit
 import hashlib
+import importlib
 import json
 import os
 import shutil
@@ -15,6 +16,7 @@ import uuid
 from dataclasses import dataclass
 from pathlib import Path
 from collections.abc import Callable, Iterable, Iterator
+from types import ModuleType
 
 import psutil
 import pytest
@@ -22,6 +24,7 @@ import yaml
 
 from tests._support.import_origin import assert_checkout_source
 from tests._support.lock_pins import lock_pin_constraints
+from tests._support.on_import import run_when_imported
 from tests._support.pack_tree_guard import assert_pack_tree_current
 
 from kernel.clock import now_epoch
@@ -443,8 +446,44 @@ def canonical_home(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     monkeypatch.setenv("SPEC_KITTY_HOME", str(home))
 
 
+# Suites of the layers below ``specify_cli`` (the enforced chain is ``kernel <-
+# charter <- {glossary, runtime, mission_runtime} <- specify_cli``, authority:
+# ``tests/architectural/test_layer_rules.py``; ``runtime`` and
+# ``mission_runtime`` cannot be imported without ``specify_cli``, so their
+# suites are not listed). In these suites the three seams below do not import
+# the module they patch: they patch it if it is loaded, or at the moment a test
+# loads it. So the suite, run alone, does not import the application for setup,
+# and a test in it that does use the application is still covered. Every other
+# suite imports the module up front, as before.
+_SUITES_BELOW_THE_APPLICATION = frozenset({"kernel", "charter", "charter_offering", "glossary"})
+_TESTS_ROOT = Path(__file__).resolve().parent
+
+
+def _apply_seam(
+    request: pytest.FixtureRequest,
+    module_name: str,
+    apply: Callable[[ModuleType], None],
+) -> None:
+    """Patch ``module_name`` through ``apply`` for the requesting test.
+
+    Outside the lower-layer suites the module is imported and patched now. In
+    them, ``apply`` runs now when the module is already loaded and otherwise
+    right after the test first imports it (``tests/_support/on_import.py``);
+    a callback still waiting when the test ends is withdrawn.
+    """
+    try:
+        suite = Path(request.node.path).resolve().relative_to(_TESTS_ROOT).parts[0]
+    except ValueError:
+        suite = ""
+    if suite not in _SUITES_BELOW_THE_APPLICATION:
+        apply(importlib.import_module(module_name))
+        return
+    request.addfinalizer(run_when_imported(module_name, apply))
+
+
 @pytest.fixture(autouse=True)
 def _isolate_global_encoding_provenance(
+    request: pytest.FixtureRequest,
     monkeypatch: pytest.MonkeyPatch,
     tmp_path: Path,
 ) -> None:
@@ -459,18 +498,20 @@ def _isolate_global_encoding_provenance(
     the production resolver unchanged, and CLI subprocesses retain their own
     project CWD.
     """
-    import charter.activation._io as charter_io
-
-    original_route = charter_io._route_provenance_path
     isolated_sink = tmp_path / ".kittify" / "encoding-provenance" / "global.jsonl"
 
-    def _isolated_route(source_path: Path | None) -> Path:
-        routed = original_route(source_path)
-        if routed == Path(".kittify/encoding-provenance/global.jsonl"):
-            return isolated_sink
-        return routed
+    def _isolate(charter_io: ModuleType) -> None:
+        original_route = charter_io._route_provenance_path
 
-    monkeypatch.setattr(charter_io, "_route_provenance_path", _isolated_route)
+        def _isolated_route(source_path: Path | None) -> Path:
+            routed = original_route(source_path)
+            if routed == Path(".kittify/encoding-provenance/global.jsonl"):
+                return isolated_sink
+            return routed
+
+        monkeypatch.setattr(charter_io, "_route_provenance_path", _isolated_route)
+
+    _apply_seam(request, "charter.activation._io", _isolate)
 
 
 # ---------------------------------------------------------------------------
@@ -519,7 +560,7 @@ _RENDER_HEIGHT = 50
 
 
 @pytest.fixture(autouse=True)
-def _plain_cli_console_seam() -> Iterator[None]:
+def _plain_cli_console_seam(request: pytest.FixtureRequest) -> Iterator[None]:
     """Force the shared CLI console seam colourless AND wide for every test.
 
     Colour (#2632): all CLI modules render through the single ``console`` /
@@ -573,27 +614,38 @@ def _plain_cli_console_seam() -> Iterator[None]:
     Reset both colour and size afterwards, in ``finally``, so nothing but the
     test window is affected (C-002).
     """
-    # Lazy import keeps conftest's import graph free of the CLI bootstrap until
-    # the first test actually runs.
+    # Typer is third-party: pinning it needs no application import.
     import typer.rich_utils as typer_rich_utils
 
-    from specify_cli.cli.console import CliConsole, console, err_console
+    restore: list[Callable[[], None]] = []
 
-    original_typer_colour = (typer_rich_utils.FORCE_TERMINAL, typer_rich_utils.COLOR_SYSTEM)
-    original_console_size = (console._width, console._height)
-    original_err_console_size = (err_console._width, err_console._height)
-    try:
-        CliConsole.set_all_plain(True)
-        typer_rich_utils.FORCE_TERMINAL = False
-        typer_rich_utils.COLOR_SYSTEM = None
+    def _pin(console_module: ModuleType) -> None:
+        cli_console_type = console_module.CliConsole
+        console = console_module.console
+        err_console = console_module.err_console
+        original_console_size = (console._width, console._height)
+        original_err_console_size = (err_console._width, err_console._height)
+
+        def _unpin() -> None:
+            cli_console_type.set_all_plain(False)
+            console._width, console._height = original_console_size
+            err_console._width, err_console._height = original_err_console_size
+
+        restore.append(_unpin)
+        cli_console_type.set_all_plain(True)
         console.size = (_RENDER_WIDTH, _RENDER_HEIGHT)
         err_console.size = (_RENDER_WIDTH, _RENDER_HEIGHT)
+
+    original_typer_colour = (typer_rich_utils.FORCE_TERMINAL, typer_rich_utils.COLOR_SYSTEM)
+    try:
+        typer_rich_utils.FORCE_TERMINAL = False
+        typer_rich_utils.COLOR_SYSTEM = None
+        _apply_seam(request, "specify_cli.cli.console", _pin)
         yield
     finally:
-        CliConsole.set_all_plain(False)
+        for unpin in restore:
+            unpin()
         typer_rich_utils.FORCE_TERMINAL, typer_rich_utils.COLOR_SYSTEM = original_typer_colour
-        console._width, console._height = original_console_size
-        err_console._width, err_console._height = original_err_console_size
 
 
 @pytest.fixture(autouse=True)
@@ -656,24 +708,19 @@ def _neutralize_worktree_detection(request, monkeypatch: pytest.MonkeyPatch) -> 
     if "real_worktree_detection" in {m.name for m in request.node.iter_markers()}:
         return
 
-    from specify_cli.core.context_validation import (
-        CurrentContext,
-        ExecutionContext,
-    )
+    def _neutralize(context_validation: ModuleType) -> None:
+        def _always_main_repo(cwd=None):
+            return context_validation.CurrentContext(
+                location=context_validation.ExecutionContext.MAIN_REPO,
+                cwd=Path.cwd(),
+                repo_root=None,
+                worktree_name=None,
+                worktree_path=None,
+            )
 
-    def _always_main_repo(cwd=None):
-        return CurrentContext(
-            location=ExecutionContext.MAIN_REPO,
-            cwd=Path.cwd(),
-            repo_root=None,
-            worktree_name=None,
-            worktree_path=None,
-        )
+        monkeypatch.setattr(context_validation, "detect_execution_context", _always_main_repo)
 
-    monkeypatch.setattr(
-        "specify_cli.core.context_validation.detect_execution_context",
-        _always_main_repo,
-    )
+    _apply_seam(request, "specify_cli.core.context_validation", _neutralize)
 
 
 def _venv_python(venv_dir: Path) -> Path:
