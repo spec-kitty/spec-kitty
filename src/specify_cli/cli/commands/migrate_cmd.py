@@ -59,7 +59,7 @@ import typer
 from typer.core import TyperCommand
 from rich.console import Console
 from specify_cli.cli.console import console
-from specify_cli.cli.helpers import _with_ignored_mission_option, parameter_source_name
+from specify_cli.cli.helpers import ROOT_COMMAND_ARGS_META_KEY, _with_ignored_mission_option, parameter_source_name
 from specify_cli.cli.console import err_console
 
 from kernel.activation_ledger_store import ACTIVATION_LEDGER
@@ -342,12 +342,47 @@ def _render_completion(report: MigrationReport) -> None:
     )
 
 
-def _refuse_below_upgrade_floor(command_path: tuple[str, ...], *, dry_run: bool) -> None:
+def _parsed_subcommand_params(ctx: typer.Context) -> dict[str, Any] | None:
+    """The invoked subcommand's parameters as Click will parse them, or ``None`` when it will not run.
+
+    The group callback runs before the subcommand's own parse. Parsing its arguments here,
+    with the subcommand's own parser, reads ``--dry-run`` and ``--project-root`` as the
+    command will (a token test would take ``--mission --dry-run`` for a preview). A parse
+    that ends in help or a usage error returns ``None``: the real parse reports it.
+    """
+    group: Any = ctx.command
+    name = ctx.invoked_subcommand
+    command = group.get_command(ctx, name) if name else None
+    if command is None or name is None:
+        return None
+    # Click has already taken the subcommand's arguments off ``ctx``; the root group keeps
+    # the whole command line (``sys.argv`` is not the command line under an in-process runner).
+    line = list(ctx.meta.get(ROOT_COMMAND_ARGS_META_KEY, sys.argv[1:]))
+    if name not in line:
+        return None
+    try:
+        sub_ctx = command.make_context(name, line[line.index(name) + 1 :], parent=ctx)
+    except Exception:  # noqa: BLE001 - help exit or usage error, in either click era; the real parse raises it again
+        return None
+    return dict(sub_ctx.params)
+
+
+def _refuse_below_upgrade_floor(ctx: typer.Context, *, dry_run: bool) -> None:
     """The upgrade floor for ``migrate`` (#8132): the root gate never runs for this group."""
     from specify_cli.migration.gate import check_upgrade_floor_for_migrate  # noqa: PLC0415
 
-    raw_args = tuple(sys.argv[1:]) + (("--dry-run",) if dry_run else ())
-    check_upgrade_floor_for_migrate(command_path, raw_args)
+    if ctx.invoked_subcommand is None:
+        check_upgrade_floor_for_migrate(None, dry_run=dry_run, project_root=None)
+        return
+    params = _parsed_subcommand_params(ctx)
+    if params is None:
+        return
+    project_root = params.get("project_root")
+    check_upgrade_floor_for_migrate(
+        ctx.invoked_subcommand,
+        dry_run=dry_run or params.get("dry_run") is True,
+        project_root=Path(project_root) if isinstance(project_root, (str, Path)) else None,  # Click hands a path option over as text
+    )
 
 
 @app.callback(invoke_without_command=True)
@@ -388,7 +423,7 @@ def migrate(  # noqa: C901
     # (#4964), then don't run the migrate callback body.
     if ctx.invoked_subcommand is not None:
         _forward_or_refuse_group_flags(ctx)
-        _refuse_below_upgrade_floor(("migrate", ctx.invoked_subcommand), dry_run=dry_run)
+        _refuse_below_upgrade_floor(ctx, dry_run=dry_run)
         return
 
     # Windows-only: run legacy state migration BEFORE any tracker/sync/daemon reads.
@@ -413,7 +448,7 @@ def migrate(  # noqa: C901
     if not (project_dir / ".kittify").exists():
         console.print("[red]No .kittify/ directory found in current project.[/red]")
         raise typer.Exit(1)
-    _refuse_below_upgrade_floor(("migrate",), dry_run=dry_run)
+    _refuse_below_upgrade_floor(ctx, dry_run=dry_run)
 
     if not dry_run and not force:
         confirmed = typer.confirm("Migrate .kittify/ to centralized model?")

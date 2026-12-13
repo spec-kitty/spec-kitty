@@ -120,6 +120,28 @@ def test_read_only_diagnostics_still_run_below_floor_but_a_doctor_repair_does_no
     assert repair.returncode == 1 and _GATE_TEXT in repair.stdout + repair.stderr, repair.stdout + repair.stderr
 
 
+def _files(root: Path) -> dict[str, bytes]:
+    """Every file of the project outside ``.git``, ignored ones included."""
+    return {str(path.relative_to(root)): path.read_bytes() for path in sorted(root.rglob("*")) if path.is_file() and ".git" not in path.relative_to(root).parts[:1]}
+
+
+@pytest.mark.parametrize(
+    "args",
+    [("charter", "status"), ("agent", "config", "list"), ("agent", "config", "status"), ("verify-setup",), ("service", "status")],
+    ids=" ".join,
+)
+def test_a_report_that_ran_before_the_floor_still_runs_and_writes_nothing(project: tuple[Path, dict[str, str]], args: tuple[str, ...]) -> None:
+    """The floor protects project state; it does not take away reports that leave every file as it was."""
+    root, env = project
+    _record_version(root, _BELOW_FLOOR)
+    before = _files(root)
+
+    ran = _sk(root, env, *args)
+
+    assert ran.returncode == 0 and _GATE_TEXT not in ran.stdout + ran.stderr, ran.stdout + ran.stderr
+    assert _files(root) == before
+
+
 def test_migrate_subcommands_refuse_below_floor_except_reports(project: tuple[Path, dict[str, str]]) -> None:
     """``migrate`` defers the root bootstrap, so it needs its own floor check (review of #8171)."""
     root, env = project
@@ -135,7 +157,79 @@ def test_migrate_subcommands_refuse_below_floor_except_reports(project: tuple[Pa
     assert repair.returncode == 1 and _GATE_TEXT in repair.stdout + repair.stderr, repair.stdout + repair.stderr
     assert _git(root, "status", "--porcelain") == "", "a refused repair must not write"
     preview = _sk(root, env, "migrate", "backfill-identity", "--dry-run")
-    assert _GATE_TEXT not in preview.stdout + preview.stderr, preview.stdout + preview.stderr
+    assert preview.returncode == 0 and _GATE_TEXT not in preview.stdout + preview.stderr, preview.stdout + preview.stderr
+    assert _git(root, "status", "--porcelain", "--untracked-files=all") == "", "a preview must not write"
+
+
+def test_migrate_repin_hooks_runs_below_floor_and_leaves_tracked_state_alone(project: tuple[Path, dict[str, str]]) -> None:
+    """The floor protects tracked project state, not a command family: ``repin-hooks`` writes only this clone's ``.git/hooks``."""
+    root, env = project
+    _record_version(root, _BELOW_FLOOR)
+
+    repinned = _sk(root, env, "migrate", "repin-hooks")
+
+    assert repinned.returncode == 0 and _GATE_TEXT not in repinned.stdout + repinned.stderr, repinned.stdout + repinned.stderr
+    assert (root / ".git" / "hooks" / "pre-commit").is_file()
+    assert _git(root, "status", "--porcelain", "--untracked-files=all") == ""
+
+
+def test_metadata_that_records_no_version_does_not_fail_a_report_or_crash_init(project: tuple[Path, dict[str, str]]) -> None:
+    """A ``spec_kitty`` block of the wrong shape records no version, so the floor has nothing to judge.
+
+    The floor check reads the recorded version on every command. Such a project keeps the
+    verdict it had before the floor existed: a reporting command still runs and ``init``
+    does not end in a traceback.
+    """
+    root, env = project
+    (root / ".kittify" / "metadata.yaml").write_text("spec_kitty: abc\n", encoding="utf-8")
+
+    report = _sk(root, env, "agent", "tasks", "status", "--mission", "none")
+    init = _sk(root, env, "init", ".", "--ai", "claude", "--non-interactive")
+
+    reported = report.stdout + report.stderr
+    assert "internal error" not in reported and 'No mission found for handle "none"' in reported, reported
+    assert "Traceback" not in init.stdout + init.stderr and "AttributeError" not in init.stdout + init.stderr, init.stdout + init.stderr
+
+
+def test_a_recorded_version_still_binds_when_another_metadata_key_is_malformed(project: tuple[Path, dict[str, str]]) -> None:
+    """The metadata loader raises on a null ``migrations`` key; the version beside it is still recorded (review of #8171)."""
+    root, env = project
+    _record_version(root, _BELOW_FLOOR)
+    metadata = root / ".kittify" / "metadata.yaml"
+    metadata.write_text(metadata.read_text(encoding="utf-8") + "migrations:\n", encoding="utf-8")
+    _git(root, "commit", "-qam", "a null sibling key")
+
+    created = _sk(root, env, *_CREATE)
+    repair = _sk(root, env, "migrate", "normalize-lifecycle")
+    (root / ".kittify" / "config.yaml").unlink()
+    _git(root, "commit", "-qam", "no config.yaml: the shape init used to launder")
+    init = _sk(root, env, "init", ".", "--ai", "claude", "--non-interactive")
+
+    assert created.returncode == 1 and _GATE_TEXT in created.stdout + created.stderr, created.stdout + created.stderr
+    assert repair.returncode == 1 and _GATE_TEXT in repair.stdout + repair.stderr, repair.stdout + repair.stderr
+    assert init.returncode == 1 and "UPGRADE_FLOOR_REFUSED" in init.stdout + init.stderr, init.stdout + init.stderr
+    assert f"version: {_BELOW_FLOOR}" in metadata.read_text(encoding="utf-8")
+    assert _git(root, "status", "--porcelain", "--untracked-files=all") == ""
+
+
+def test_migrate_reads_dry_run_as_the_command_parses_it(project: tuple[Path, dict[str, str]]) -> None:
+    """``--dry-run`` given as another option's value is not a preview; help and usage errors are not refused (review of #8171)."""
+    root, env = project
+    _record_version(root, _BELOW_FLOOR)
+    mission = root / "kitty-specs" / "--dry-run"
+    mission.mkdir(parents=True)
+    (mission / "meta.json").write_text('{"mission_slug": "--dry-run"}\n', encoding="utf-8")
+    _git(root, "add", "-A")
+    _git(root, "commit", "-qm", "a Mission named like the flag")
+
+    as_value = _sk(root, env, "migrate", "backfill-identity", "--mission", "--dry-run")
+    usage = _sk(root, env, "migrate", "backfill-identity", "--help")
+    unknown = _sk(root, env, "migrate", "backfill-identity", "--no-such-flag")
+
+    assert as_value.returncode == 1 and _GATE_TEXT in as_value.stdout + as_value.stderr, as_value.stdout + as_value.stderr
+    assert usage.returncode == 0 and _GATE_TEXT not in usage.stdout + usage.stderr, usage.stdout + usage.stderr
+    assert unknown.returncode == 2 and _GATE_TEXT not in unknown.stdout + unknown.stderr, unknown.stdout + unknown.stderr
+    assert _git(root, "status", "--porcelain", "--untracked-files=all") == ""
 
 
 def test_migrate_project_root_names_a_below_floor_project_from_outside(project: tuple[Path, dict[str, str]], tmp_path: Path) -> None:
@@ -153,6 +247,11 @@ def test_migrate_project_root_names_a_below_floor_project_from_outside(project: 
     repair = _sk(elsewhere, env, "migrate", "charter-encoding", "--yes", "--project-root", str(root))
 
     assert repair.returncode == 1 and _GATE_TEXT in repair.stdout + repair.stderr, repair.stdout + repair.stderr
+    # The command writes the current directory by default, whatever SPECIFY_REPO_ROOT names.
+    redirected = subprocess.run(
+        [*_CLI, "migrate", "charter-encoding", "--yes"], cwd=root, env={**env, "SPECIFY_REPO_ROOT": str(elsewhere)}, capture_output=True, text=True, timeout=300
+    )
+    assert redirected.returncode == 1 and _GATE_TEXT in redirected.stdout + redirected.stderr, redirected.stdout + redirected.stderr
     assert _git(root, "status", "--porcelain", "--untracked-files=all") == "", "a refused repair must not write"
 
 

@@ -70,3 +70,20 @@ def test_mutating_orchestrator_api_verbs_are_unsafe(verb: str) -> None:
 def test_read_only_orchestrator_api_verbs_stay_safe() -> None:
     invocation = SimpleNamespace(command_path=("orchestrator-api",), raw_args=("orchestrator-api", "mission-state", "--mission", "m"))
     assert classify(invocation) is Safety.SAFE
+
+
+_READ_ONLY_REPORTS = [("charter", "status"), ("agent", "config", "list"), ("agent", "config", "status"), ("verify-setup",), ("service", "status")]
+
+
+@pytest.mark.parametrize("path", _READ_ONLY_REPORTS, ids=" ".join)
+def test_a_read_only_report_is_safe_only_where_the_project_is_readable(path: tuple[str, ...]) -> None:
+    """Below the floor on a supported schema it runs; under a schema mismatch it stays blocked, as before."""
+    invocation = SimpleNamespace(command_path=path, raw_args=path)
+    assert classify(invocation, project_readable=True) is Safety.SAFE
+    assert classify(invocation, project_readable=False) is Safety.UNSAFE
+    assert classify(invocation) is Safety.UNSAFE
+
+
+def test_an_unregistered_command_stays_unsafe_on_a_readable_project() -> None:
+    invocation = SimpleNamespace(command_path=("charter", "lint"), raw_args=("charter", "lint"))
+    assert classify(invocation, project_readable=True) is Safety.UNSAFE

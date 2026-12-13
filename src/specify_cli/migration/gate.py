@@ -155,37 +155,35 @@ def check_schema_version(
         raise SystemExit(int(result.exit_code))
 
 
-def check_upgrade_floor_for_migrate(command_path: tuple[str, ...], raw_args: tuple[str, ...]) -> None:
+#: ``migrate`` subcommands that write no tracked project state and no event log in any form.
+#: ``ledger`` only reports. ``repin-hooks`` rewrites this clone's ``.git/hooks`` alone: it is the
+#: repair for a moved interpreter, which reinstalling the CLI on the route through the floor
+#: causes. Judge a new subcommand by that condition, not by its name.
+_MIGRATE_NO_PROJECT_WRITE: frozenset[str] = frozenset({"ledger", "repin-hooks"})
+
+
+def check_upgrade_floor_for_migrate(subcommand: str | None, *, dry_run: bool, project_root: Path | None) -> None:
     """Block a ``migrate`` command that would change a project below the upgrade floor (#8132).
 
-    ``migrate`` defers the root bootstrap, so :func:`check_schema_version` never runs for it
-    (its subcommands repair schema-stale state by design). The floor still binds it: this
-    release no longer ships the steps that bring such a project to the floor, so a repair
-    here would work on files no supported upgrade produced. ``migrate ledger`` (a report)
-    and any ``--dry-run`` form write nothing and stay reachable. The rule, version and
-    message are the compat gate's (:func:`specify_cli.upgrade.floor.project_floor_refusal`,
+    ``migrate`` defers the root bootstrap, so :func:`check_schema_version` and the safety
+    registry never run for it (its subcommands repair schema-stale state by design); this is
+    the group's one floor rule. The floor still binds it: this release no longer ships the
+    steps that bring such a project to the floor, so a repair here would work on files no
+    supported upgrade produced. What writes no tracked project state and no event log stays
+    reachable: :data:`_MIGRATE_NO_PROJECT_WRITE` and a ``--dry-run`` form. *dry_run* and
+    *project_root* are the parsed values of the command, never tokens of the command line.
+    The projects judged are the one the command resolves from the current directory and the
+    one *project_root* names. The floor rule and the message are the compat gate's
+    (:func:`specify_cli.upgrade.floor.recorded_version_below_floor`,
     ``Fr023Case.PROJECT_BELOW_UPGRADE_FLOOR``).
     """
-    if command_path[:2] == ("migrate", "ledger") or "--dry-run" in raw_args:
+    if subcommand in _MIGRATE_NO_PROJECT_WRITE or dry_run:
         return
-    for repo_root in _migrate_target_roots(raw_args):
-        _refuse_root_below_floor(repo_root)
-
-
-def _migrate_target_roots(raw_args: tuple[str, ...]) -> list[Path]:
-    """The project the current directory is in, plus any ``--project-root`` a subcommand acts on."""
     from specify_cli.core.paths import locate_project_root  # noqa: PLC0415 - read-only root walk
 
-    roots: list[Path] = []
-    located = locate_project_root()
-    if located is not None:
-        roots.append(located)
-    for index, arg in enumerate(raw_args):
-        if arg == "--project-root" and index + 1 < len(raw_args):
-            roots.append(Path(raw_args[index + 1]))
-        elif arg.startswith("--project-root="):
-            roots.append(Path(arg.split("=", 1)[1]))
-    return roots
+    roots = {root.resolve() for root in (locate_project_root(), project_root) if root is not None}
+    for repo_root in sorted(roots):
+        _refuse_root_below_floor(repo_root)
 
 
 def _refuse_root_below_floor(repo_root: Path) -> None:
@@ -194,11 +192,10 @@ def _refuse_root_below_floor(repo_root: Path) -> None:
     from specify_cli import __version__  # noqa: PLC0415
     from specify_cli.compat.messages import MESSAGES  # noqa: PLC0415
     from specify_cli.compat.planner import Fr023Case  # noqa: PLC0415
-    from specify_cli.upgrade.detector import VersionDetector  # noqa: PLC0415
-    from specify_cli.upgrade.floor import UPGRADE_FLOOR_VERSION, project_floor_refusal  # noqa: PLC0415
+    from specify_cli.upgrade.floor import UPGRADE_FLOOR_VERSION, recorded_version_below_floor  # noqa: PLC0415
 
-    recorded = VersionDetector(repo_root).detect_version()
-    if recorded == "unknown" or project_floor_refusal(repo_root, __version__) is None:
+    recorded = recorded_version_below_floor(repo_root, __version__)
+    if recorded is None:
         return
     message = MESSAGES[Fr023Case.PROJECT_BELOW_UPGRADE_FLOOR].format(recorded_version=recorded, floor=UPGRADE_FLOOR_VERSION)
     typer.echo(message, err=True)

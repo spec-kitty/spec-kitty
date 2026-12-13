@@ -482,19 +482,18 @@ def _refuse_project_below_upgrade_floor(project_path: Path) -> None:
     FR-007 back-up-then-proceed case (a failed earlier init, a reset), which init keeps.
     """
     from specify_cli import __version__  # noqa: PLC0415
-    from specify_cli.upgrade.detector import VersionDetector  # noqa: PLC0415
-    from specify_cli.upgrade.floor import UPGRADE_FLOOR_VERSION, project_floor_refusal  # noqa: PLC0415
+    from specify_cli.upgrade.floor import UPGRADE_FLOOR_VERSION, recorded_project_version, recorded_version_below_floor  # noqa: PLC0415
     from packaging.version import InvalidVersion, Version  # noqa: PLC0415
 
-    recorded = VersionDetector(project_path).detect_version()
-    if recorded == "unknown":
+    recorded = recorded_project_version(project_path)
+    if recorded is None:
         return
     try:
         Version(recorded)
         unparseable = False
     except InvalidVersion:
         unparseable = True  # proves nothing about the floor; restamping it would launder the project
-    if not unparseable and project_floor_refusal(project_path, __version__) is None:
+    if not unparseable and recorded_version_below_floor(project_path, __version__) is None:
         return
     floor = UPGRADE_FLOOR_VERSION
     assert _console is not None

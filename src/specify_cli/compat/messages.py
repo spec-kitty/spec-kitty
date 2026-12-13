@@ -69,7 +69,12 @@ MESSAGES: dict[Fr023Case, str] = {
         "Upgrade your CLI: {hint_command_or_note}"
     ),
     Fr023Case.PROJECT_NOT_INITIALIZED: "This directory is not a Spec Kitty project. Run: spec-kitty init",
-    Fr023Case.PROJECT_METADATA_CORRUPT: ("This project's .kittify/metadata.yaml is unreadable: {metadata_error}.\nRun: spec-kitty doctor"),
+    # The gate blocks every command in this state, ``doctor`` included, so the remedy must
+    # not be a spec-kitty command.
+    Fr023Case.PROJECT_METADATA_CORRUPT: (
+        "This project's .kittify/metadata.yaml is unreadable: {metadata_error}.\n"
+        "Restore the file from the project's history: git log -- .kittify/metadata.yaml shows its earlier versions."
+    ),
     Fr023Case.INSTALL_METHOD_UNKNOWN: ("Spec Kitty {latest} is available; you have {installed}.\n{hint_command_or_note}"),
     # Every mutating command on a project below the upgrade floor (#8132 operator ruling
     # 2026-12-13). ``upgrade`` renders the floor refusal's own text instead (#8143).
