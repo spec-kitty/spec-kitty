@@ -630,6 +630,35 @@ class TestMergeMissionToTarget:
         assert _git_stdout(repo, "rev-parse", "main") == target_before
         assert not (repo / ".git" / "rebase-merge").exists()
 
+    def test_rebase_strategy_refuses_an_unusable_commit_signer_before_the_rebase(self, tmp_path):
+        """#5197: the rebase signs per ``commit.gpgsign``; a signer that cannot sign is refused, not met mid-rebase."""
+        from specify_cli.git.commit_signing import CommitSigningUnavailableError
+
+        repo = _make_repo(tmp_path)
+        source_branch = "kitty/mission-010-feat"
+
+        _run(["git", "branch", source_branch], repo)
+        _run(["git", "checkout", source_branch], repo)
+        _commit(repo, "src/rebased.py", "mission work\n", "mission work")
+        _run(["git", "checkout", "main"], repo)
+        _commit(repo, "src/target.py", "target work\n", "target work")
+        signer = tmp_path / "broken-signer"
+        signer.write_text("#!/bin/sh\necho 'agent refused operation' >&2\nexit 1\n", encoding="utf-8")
+        signer.chmod(0o755)
+        for key, value in (("commit.gpgsign", "true"), ("gpg.format", "ssh"), ("gpg.ssh.program", str(signer)), ("user.signingkey", "ssh-ed25519 AAAAStandIn")):
+            _run(["git", "config", key, value], repo)
+
+        source_before = _git_stdout(repo, "rev-parse", source_branch)
+        target_before = _git_stdout(repo, "rev-parse", "main")
+
+        # Without the readiness check git meets the signer mid-rebase: "Rebase of ... failed".
+        with pytest.raises(CommitSigningUnavailableError, match="agent refused operation"):
+            _merge_branch_into(repo, source_branch, "main", strategy=MergeStrategy.REBASE)
+
+        assert _git_stdout(repo, "branch", "--show-current") == "main"
+        assert _git_stdout(repo, "rev-parse", source_branch) == source_before
+        assert _git_stdout(repo, "rev-parse", "main") == target_before
+
 
 class TestSquashDoesNotLeakInfoAttributes:
     """#2709/#2711: the squash merge activates the custom drivers via
