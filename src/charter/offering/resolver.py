@@ -35,6 +35,7 @@ from __future__ import annotations
 import logging
 import sys
 import warnings
+from collections.abc import Callable, Iterable, Iterator
 from dataclasses import dataclass
 from enum import Enum
 from pathlib import Path
@@ -148,6 +149,82 @@ def _reset_migrate_nudge() -> None:
     _migrate_nudge_shown = False
 
 
+def _global_tier_home(global_home: Callable[[], Path]) -> Path | None:
+    """The user-global home, or ``None`` when it cannot be determined (the global tiers are then skipped)."""
+    try:
+        return global_home()
+    except RuntimeError:
+        return None
+
+
+def asset_tier_candidates(
+    name: str,
+    subdir: str,
+    project_dir: Path,
+    mission: str,
+    *,
+    org_roots: Callable[[], Iterable[Path]],
+    global_home: Callable[[], Path],
+) -> Iterator[tuple[ResolutionTier, Path]]:
+    """Yield, in precedence order, where a template or command asset may live above the package default.
+
+    The one statement of the order ``override > legacy > org > global-mission >
+    global`` for both asset resolvers (this module and
+    ``specify_cli.runtime.resolver``), which used to carry one hand-kept copy each.
+    The caller checks each candidate and supplies the package-default tier itself,
+    because the two resolvers reach the package assets through different doors.
+
+    *org_roots* and *global_home* are called only when the walk reaches their
+    tier, so an org-pack configuration error is raised only when no project tier
+    matched, as before. A ``RuntimeError`` from *global_home* skips both global
+    tiers.
+    """
+    kittify = project_dir / ".kittify"
+    # Mission-scoped overrides are more specific and win over the
+    # non-mission-scoped override, kept as a backward-compatible fallback.
+    yield ResolutionTier.OVERRIDE, kittify / "overrides" / "missions" / mission / subdir / name
+    yield ResolutionTier.OVERRIDE, kittify / "overrides" / subdir / name
+    yield ResolutionTier.LEGACY, kittify / subdir / name
+    # OrgPackSubdirEscapeError / OrgPackEnvVarUnsetError propagate (DEC-005,
+    # NFR-001). No org packs configured means no candidates (NFR-005).
+    for org_root in org_roots():
+        yield ResolutionTier.ORG, org_root / "missions" / mission / subdir / name
+    home = _global_tier_home(global_home)
+    if home is not None:
+        yield ResolutionTier.GLOBAL_MISSION, home / "missions" / mission / subdir / name
+        yield ResolutionTier.GLOBAL, home / subdir / name
+
+
+def mission_config_tier_candidates(
+    name: str,
+    project_dir: Path,
+    *,
+    org_roots: Callable[[], Iterable[Path]],
+    global_home: Callable[[], Path],
+) -> Iterator[tuple[ResolutionTier, Path]]:
+    """Yield, in precedence order, where a ``mission.yaml`` may live above the package default.
+
+    Same contract as :func:`asset_tier_candidates`. A mission config is
+    mission-scoped, so there is no non-mission global tier.
+    """
+    kittify = project_dir / ".kittify"
+    filename = "mission.yaml"
+    yield ResolutionTier.OVERRIDE, kittify / "overrides" / "missions" / name / filename
+    yield ResolutionTier.LEGACY, kittify / "missions" / name / filename
+    for org_root in org_roots():
+        yield ResolutionTier.ORG, org_root / "missions" / name / filename
+    home = _global_tier_home(global_home)
+    if home is not None:
+        yield ResolutionTier.GLOBAL_MISSION, home / "missions" / name / filename
+
+
+def _first_existing_tier(candidates: Iterable[tuple[ResolutionTier, Path]]) -> tuple[ResolutionTier, Path] | None:
+    for tier, path in candidates:
+        if path.is_file():
+            return tier, path
+    return None
+
+
 def _resolve_asset(
     name: str,
     subdir: str,
@@ -176,64 +253,27 @@ def _resolve_asset(
     Raises:
         FileNotFoundError: If no tier provides the requested asset.
     """
-    kittify = project_dir / ".kittify"
-
-    # Tier 1 -- override. Mission-scoped overrides
-    # (.kittify/overrides/missions/{mission}/{subdir}/{name}) are more
-    # specific and win over the global, non-mission-scoped override
-    # (.kittify/overrides/{subdir}/{name}), which is kept as a
-    # backward-compatible fallback.
-    mission_scoped_override = kittify / "overrides" / "missions" / mission / subdir / name
-    if mission_scoped_override.is_file():
-        return ResolutionResult(path=mission_scoped_override, tier=ResolutionTier.OVERRIDE, mission=mission)
-
-    override = kittify / "overrides" / subdir / name
-    if override.is_file():
-        return ResolutionResult(path=override, tier=ResolutionTier.OVERRIDE, mission=mission)
-
-    # Tier 2 -- legacy
-    legacy = kittify / subdir / name
-    if legacy.is_file():
-        _warn_legacy_asset(legacy)
-        return ResolutionResult(path=legacy, tier=ResolutionTier.LEGACY, mission=mission)
-
-    # Tier 3 -- org (sourced from configured org Charter Packs). Same-layer
-    # direct import (DEC-003: charter/offering/resolver.py needs no facade -- it is
-    # already inside charter.offering). No try/except around
-    # resolve_org_roots(): OrgPackSubdirEscapeError/OrgPackEnvVarUnsetError
-    # are deliberately raised and must propagate (DEC-005, NFR-001). With no
-    # org packs configured, resolve_org_roots() returns [] and this loop is a
-    # no-op (NFR-005). ``quiet=True``: this is a resolution hot path that may
-    # run many times per invocation -- an unparseable config.yaml with no
-    # readable org intent must not spam a UserWarning per call (see
-    # load_pack_registry's docstring). A genuinely declared-but-broken org
-    # pack still raises a loud UserWarning regardless.
+    # Same-layer direct import (DEC-003: this module is already inside
+    # charter.offering). ``quiet=True``: a resolution hot path must not repeat a
+    # UserWarning per call for an unparseable config.yaml with no readable org
+    # intent; a declared-but-broken org pack still warns and raises.
     from charter.offering.drg.org_pack_config import resolve_org_roots
 
-    for org_root in resolve_org_roots(project_dir, quiet=True):
-        org_path = org_root / "missions" / mission / subdir / name
-        if org_path.is_file():
-            return ResolutionResult(path=org_path, tier=ResolutionTier.ORG, mission=mission)
-
-    # Tier 4 -- global mission-specific (~/.kittify/missions/{mission}/...)
-    try:
-        global_home = get_kittify_home()
-
-        global_mission_path = global_home / "missions" / mission / subdir / name
-        if global_mission_path.is_file():
-            return ResolutionResult(
-                path=global_mission_path,
-                tier=ResolutionTier.GLOBAL_MISSION,
-                mission=mission,
-            )
-
-        # Tier 5 -- global non-mission (~/.kittify/{subdir}/{name})
-        global_path = global_home / subdir / name
-        if global_path.is_file():
-            return ResolutionResult(path=global_path, tier=ResolutionTier.GLOBAL, mission=mission)
-    except RuntimeError:
-        # Cannot determine home directory -- skip tiers 4 and 5
-        pass
+    hit = _first_existing_tier(
+        asset_tier_candidates(
+            name,
+            subdir,
+            project_dir,
+            mission,
+            org_roots=lambda: resolve_org_roots(project_dir, quiet=True),
+            global_home=lambda: get_kittify_home(),
+        )
+    )
+    if hit is not None:
+        tier, path = hit
+        if tier is ResolutionTier.LEGACY:
+            _warn_legacy_asset(path)
+        return ResolutionResult(path=path, tier=tier, mission=mission)
 
     # Tier 6 -- package default (via MissionTemplateRepository)
     try:
@@ -355,39 +395,21 @@ def resolve_mission(
     Raises:
         FileNotFoundError: If the mission config is not found at any tier.
     """
-    kittify = project_dir / ".kittify"
-    filename = "mission.yaml"
-
-    # Tier 1 -- override
-    override = kittify / "overrides" / "missions" / name / filename
-    if override.is_file():
-        return ResolutionResult(path=override, tier=ResolutionTier.OVERRIDE, mission=name)
-
-    # Tier 2 -- legacy
-    legacy = kittify / "missions" / name / filename
-    if legacy.is_file():
-        _warn_legacy_asset(legacy)
-        return ResolutionResult(path=legacy, tier=ResolutionTier.LEGACY, mission=name)
-
-    # Tier 3 -- org (sourced from configured org Charter Packs). Same-layer
-    # direct import (DEC-003); no try/except around resolve_org_roots() --
-    # see the identical rationale in _resolve_asset above (DEC-005, NFR-001).
-    # ``quiet=True`` -- see the identical rationale in _resolve_asset above.
     from charter.offering.drg.org_pack_config import resolve_org_roots
 
-    for org_root in resolve_org_roots(project_dir, quiet=True):
-        org_path = org_root / "missions" / name / filename
-        if org_path.is_file():
-            return ResolutionResult(path=org_path, tier=ResolutionTier.ORG, mission=name)
-
-    # Tier 4 -- global (missions are inherently mission-scoped)
-    try:
-        global_home = get_kittify_home()
-        global_path = global_home / "missions" / name / filename
-        if global_path.is_file():
-            return ResolutionResult(path=global_path, tier=ResolutionTier.GLOBAL_MISSION, mission=name)
-    except RuntimeError:
-        pass
+    hit = _first_existing_tier(
+        mission_config_tier_candidates(
+            name,
+            project_dir,
+            org_roots=lambda: resolve_org_roots(project_dir, quiet=True),
+            global_home=lambda: get_kittify_home(),
+        )
+    )
+    if hit is not None:
+        tier, path = hit
+        if tier is ResolutionTier.LEGACY:
+            _warn_legacy_asset(path)
+        return ResolutionResult(path=path, tier=tier, mission=name)
 
     # Tier 5 -- package default (via MissionTemplateRepository)
     try:

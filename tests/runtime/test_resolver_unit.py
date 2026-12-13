@@ -1274,3 +1274,92 @@ class TestExpectedArtifactManifestSchemaErrorBoundary:
 
         with pytest.raises(ManifestSchemaError):
             required_artifacts_for("specify", "typo-fixture")
+
+
+class TestEverySharedTierParity:
+    """Both asset resolvers give the same winner at every tier above the package default.
+
+    ``charter.offering.resolver`` and ``specify_cli.runtime.resolver`` walk one
+    order. The fixture fills every tier, then removes the winner and asks again,
+    so each tier is compared in the position it actually holds: the winning
+    paths must come out in the documented order, not only the tier labels.
+    """
+
+    @staticmethod
+    def _both(call_name: str, *args: object, home: Path) -> tuple[ResolutionResult, ResolutionResult]:
+        import charter.offering.resolver as offering_resolver
+        import specify_cli.runtime.resolver as cli_resolver
+
+        with (
+            patch("specify_cli.runtime.resolver.get_kittify_home", return_value=home),
+            patch("charter.offering.resolver.get_kittify_home", return_value=home),
+            warnings.catch_warnings(),
+        ):
+            warnings.simplefilter("ignore", DeprecationWarning)
+            return getattr(cli_resolver, call_name)(*args), getattr(offering_resolver, call_name)(*args)
+
+    def _winners(self, call_name: str, args: tuple[object, ...], home: Path, filled: list[Path]) -> list[str]:
+        order: list[str] = []
+        winning_paths: list[Path] = []
+        for _ in filled:
+            cli_result, offering_result = self._both(call_name, *args, home=home)
+            assert (cli_result.path, cli_result.tier) == (offering_result.path, offering_result.tier)
+            assert cli_result.path in filled, f"unexpected winner outside the fixture: {cli_result.path}"
+            order.append(cli_result.tier.name)
+            winning_paths.append(cli_result.path)
+            cli_result.path.unlink()
+        assert winning_paths == filled, "tiers answered out of the documented order"
+        return order
+
+    @pytest.mark.parametrize(
+        ("call_name", "subdir", "name"),
+        [
+            ("resolve_template", "templates", "spec-template.md"),
+            ("resolve_command", "command-templates", "plan.md"),
+        ],
+    )
+    def test_asset_tiers(self, tmp_path: Path, call_name: str, subdir: str, name: str) -> None:
+        project, home, org_root = tmp_path / "project", tmp_path / "home", tmp_path / "org-pack"
+        mission = "software-dev"
+        filled = [
+            project / ".kittify" / "overrides" / "missions" / mission / subdir / name,
+            project / ".kittify" / "overrides" / subdir / name,
+            project / ".kittify" / subdir / name,
+            org_root / "missions" / mission / subdir / name,
+            home / "missions" / mission / subdir / name,
+            home / subdir / name,
+        ]
+        for path in filled:
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text(str(path), encoding="utf-8")
+        _write_org_pack_config(project, pack_name="acme", local_path=org_root)
+
+        assert self._winners(call_name, (name, project, mission), home, filled) == [
+            "OVERRIDE",
+            "OVERRIDE",
+            "LEGACY",
+            "ORG",
+            "GLOBAL_MISSION",
+            "GLOBAL",
+        ]
+
+    def test_mission_config_tiers(self, tmp_path: Path) -> None:
+        project, home, org_root = tmp_path / "project", tmp_path / "home", tmp_path / "org-pack"
+        mission = "custom-flow"
+        filled = [
+            project / ".kittify" / "overrides" / "missions" / mission / "mission.yaml",
+            project / ".kittify" / "missions" / mission / "mission.yaml",
+            org_root / "missions" / mission / "mission.yaml",
+            home / "missions" / mission / "mission.yaml",
+        ]
+        for path in filled:
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text("name: custom\n", encoding="utf-8")
+        _write_org_pack_config(project, pack_name="acme", local_path=org_root)
+
+        assert self._winners("resolve_mission", (mission, project), home, filled) == [
+            "OVERRIDE",
+            "LEGACY",
+            "ORG",
+            "GLOBAL_MISSION",
+        ]
