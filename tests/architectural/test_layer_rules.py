@@ -84,114 +84,203 @@ _DEFINED_LAYERS: frozenset[str] = frozenset(
 )
 
 # ---------------------------------------------------------------------------
-# WP08 / FR-009 (#2327, WS1): mission_runtime -> specify_cli outbound ledger
+# WP08 / FR-009 (#2327, WS1): mission_runtime -> specify_cli subpackage allowlist
 # ---------------------------------------------------------------------------
 #
-# The landscape places ``mission_runtime`` BELOW ``specify_cli``
-# (kernel <- ... <- mission_runtime <- specify_cli), so the clean invariant is
-# "mission_runtime must NOT import specify_cli". Today ``resolution.py`` and a few
-# sibling modules carry real *lazy, in-function* upward imports
-# into the ``specify_cli.*`` subpackages named below.
+# WHAT THIS GUARANTEES. ``mission_runtime`` may import ``specify_cli`` only
+# through the first-level subpackages named below. Two checks hold that:
+#   * an import of a ``specify_cli.<sub>`` NOT named here fails
+#     ``test_mission_runtime_specify_cli_imports_within_ledger`` (proven
+#     non-vacuous by ``test_rule_rejects_out_of_ledger_import``);
+#   * a name here with no live import fails ``test_ledger_has_no_stale_entries``,
+#     so the last import of a subpackage and its row go in the same change.
+# Nothing caps the number of rows: a new row is an edit of this set
+# (Charter, Allowlist Policy), not a failing size check.
 #
-# PRE-DECIDED (research D6, renata-reviewed): these edges are a DOCUMENTED
-# allowed-exception set with recorded rationale — they are NOT violations. The
-# clean rule ``mission_runtime should_not access specify_cli`` would red on
-# existing, working code; converting the edges to hard errors is a carved-out
-# FUTURE mission (invert the dependency behind a port — infra/logic separation
-# epic #2173). This ledger is therefore bound as an outbound guard, not a purge.
+# WHAT IT DOES NOT GUARANTEE. It is keyed by subpackage, not by import site. It
+# does not bound how many imports, files or names reach a listed subpackage: a
+# new ``from specify_cli.core.paths import ...`` anywhere in ``mission_runtime``
+# passes, because ``core`` is listed. It is therefore not a count of the layer
+# inversion and does not show whether the inversion grows or shrinks. It also
+# does not make ``mission_runtime`` runnable without ``specify_cli``: the
+# imports are function-local, so the package imports alone and then needs
+# ``specify_cli`` at call time.
 #
-# The ledger is bounded by import and stale-entry checks:
-#   * ADDING a new ``specify_cli.<sub>`` edge outside this set MUST red the rule
-#     (loud additions — proven by ``test_rule_rejects_out_of_ledger_import``),
-#   * REMOVING an edge (future port work) must delete its entry here; a stale
-#     entry with no matching live import reds ``test_ledger_has_no_stale_entries``.
+# WHY THE ROWS EXIST. The landscape lists ``mission_runtime`` before
+# ``specify_cli`` (kernel <- ... <- mission_runtime <- specify_cli). The package
+# landed with these function-local upward imports (research D6); the clean rule
+# ``mission_runtime should_not access specify_cli`` has never held. Each row
+# below states what the import is for and the condition under which it goes.
+# No row has a date or an owner issue; "Ends when" names a condition, not a plan.
 #
-# Each entry is a first-level ``specify_cli.<subpackage>`` name, derived from a
-# live AST scan of ``src/mission_runtime/`` (do NOT hand-copy from the plan).
+# Entries are first-level ``specify_cli.<subpackage>`` names, checked against a
+# live AST scan of ``src/mission_runtime/``.
 _MISSION_RUNTIME_ROOT = _SRC / "mission_runtime"
 
 _MISSION_RUNTIME_ALLOWED_SPECIFY_CLI: frozenset[str] = frozenset(
     {
-        "coordination",      # resolution.py: CoordinationWorkspace, surface_resolver
-        "core",              # resolution.py, lifecycle_phase.py, landing.py, write_target_degrade.py: paths, git_ops, dependency_graph
-        # coord-trust-2841: the "lanes" allow-row (resolution.py's coord-state
-        # branch resolving the mid8 disambiguator via
-        # ``lanes.branch_naming.resolve_mid8``, GEC-3 / contract C3) is CLOSED.
-        # ``resolve_mid8`` (and its heuristic sibling ``mid8_from_slug``) was
-        # pure and is now relocated to ``mission_runtime.identity``;
-        # ``specify_cli.lanes.branch_naming`` re-exports both verbatim so
-        # existing importers are unaffected. resolution.py imports the
-        # resolver directly from its new in-layer home — no specify_cli.lanes
-        # crossing remains.
-        "migration",         # resolution.py: backfill_topology.read_topology
-        "mission",           # resolution.py: get_mission_type
-        "mission_metadata",  # resolution.py: load_meta
-        "missions",          # resolution.py: _read_path_resolver
-        # coord-primary-partition-lock WP01 (H-1, binding): the placement seam's
-        # RETROSPECTIVE read leg MUST delegate to the SINGLE home authority
-        # ``retrospective.writer.resolve_retrospective_home`` (#2119) — computing
-        # a second RETROSPECTIVE home in mission_runtime would duplicate that
-        # authority and fail its own single-authority guard. This is a sanctioned
-        # upward edge, same class as the ``missions`` read-path delegation above.
-        "retrospective",     # resolution.py: PlacementSeam.read_dir -> resolve_retrospective_home
-        "status",            # resolution.py: Lane, get_wp_lane, read_events, ...
-        "task_utils",        # resolution.py: locate_work_package, split_frontmatter
-        "workspace",         # resolution.py: resolve_workspace_for_wp
+        # Coordination surface state: the status-surface resolver, the coordination
+        # workspace path, the declared mid8 lookup (``resolve_declared_mid8``), branch
+        # probes, write-location establishment, and the two coordination refusals.
+        # Ends when the seam receives all of that through a port it owns instead of
+        # importing the coordination package.
+        "coordination",
+        # The Mission record reader (``load_meta_fail_closed``, ``MissionMetaReadError``),
+        # the checkout anchor (``get_main_repo_root``), the target- and primary-branch
+        # readers, the explicit-Mission guard (``require_explicit_feature``) and the WP
+        # dependency parser (``parse_wp_dependencies``). Ends when the record reader
+        # and the checkout anchor have an owner below ``specify_cli`` and the branch
+        # readers, the guard and the parser are passed in or owned there too.
+        "core",
+        # ``backfill_topology.read_topology`` / ``stored_topology``: the stored-or-derived
+        # topology read. Ends when that reader lives outside the migration package,
+        # at or below the seam (``stored_topology`` already delegates to
+        # ``MissionTopology.from_stored``).
+        "migration",
+        # ``get_mission_type``: the mission-type key of ``meta.json``. Ends when
+        # ``get_mission_type`` is owned below ``specify_cli`` or its result is passed in.
+        "mission",
+        # ``resolve_mission_identity``: the identity fields of ``meta.json``. Ends when
+        # ``resolve_mission_identity`` is owned below ``specify_cli`` or its result is
+        # passed in.
+        "mission_metadata",
+        # ``_read_path_resolver``: the Mission directory grammar, the coordination
+        # materialisation probe (``CoordState``, ``probe_coord_state``), the per-kind
+        # read resolution, the primary ``meta.json`` reads, and the two resolution
+        # refusals (``StatusReadPathNotFound``, ``MissionSelectorAmbiguous``). Ends
+        # when the grammar, the probe and the refusals are owned at or below the seam
+        # and the read resolution is the seam's own.
+        "missions",
+        # ``retrospective.writer.resolve_retrospective_home``: the single home
+        # authority for the RETROSPECTIVE kind (#2119; coord-primary-partition-lock
+        # WP01, H-1). A deliberate delegation: computing a second home here would
+        # duplicate that authority. Ends only if that authority moves below
+        # ``specify_cli``.
+        "retrospective",
+        # The status vocabulary (``Lane``, ``resolve_lane_alias``), the event-log
+        # read (``read_events``, ``reduce``, ``get_wp_lane``) and its errors, and the
+        # landed check (``is_mission_merged``). Ends when the vocabulary, the read and
+        # the landed check have an owner below ``specify_cli``.
+        "status",
+        # WP file lookup and frontmatter reading for action context
+        # (``locate_work_package``, ``split_frontmatter``, ``extract_scalar``). Ends
+        # when the caller passes the WP file facts in, or the lookup is owned below.
+        "task_utils",
+        # ``resolve_workspace_for_wp``: the execution workspace of a WP in action
+        # context. Ends when the caller passes the resolved workspace in.
+        "workspace",
+        # CLOSED, kept as the record of a retired row: ``lanes`` went when the pure
+        # ``resolve_mid8`` / ``mid8_from_slug`` moved to ``mission_runtime.identity``
+        # (coord-trust-2841); ``specify_cli.lanes.branch_naming`` re-exports them.
     }
 )
 
 # ---------------------------------------------------------------------------
 # post-convergence-governance-01M1TMPH / WP03 (#3522): runtime -> specify_cli
-# outbound ledger
+# subpackage allowlist
 # ---------------------------------------------------------------------------
 #
-# The landscape places ``runtime`` BELOW ``specify_cli``
-# (kernel <- ... <- runtime <- specify_cli), so a ``runtime -> specify_cli`` import
-# is a layer inversion. Before this WP the inversion was UNGATED: ``TestRuntimeBoundary``
-# (below) forbids only ``specify_cli.cli`` / ``specify_cli.next``, and the
-# runtime<->doctrine gate (``test_runtime_charter_doctrine_boundary.py``) scans only
-# the doctrine surface — so a NEW ``runtime -> specify_cli`` edge landed green. Modularity
-# SSOT audit (report 11, D5; #3522, also #2986/#3290) measured **93 such edges** across
-# **23** first-level ``specify_cli.<sub>`` subpackages.
+# Same guarantee and same limits as the ``mission_runtime`` allowlist above: it
+# bounds WHICH first-level ``specify_cli`` subpackages ``runtime`` imports, and
+# nothing about how many imports reach a listed one. Before this allowlist the
+# inversion was ungated: ``TestRuntimeBoundary`` (below) forbids only
+# ``specify_cli.cli`` / ``specify_cli.next``, so a new upward import into any
+# other subpackage landed green (#3522, also #2986/#3290).
 #
-# PRE-DECIDED (mirrors the sibling ``mission_runtime`` ledger, research D6): the clean rule
-# ``runtime should_not access specify_cli`` would red on existing, working code, so these
-# edges are a DOCUMENTED allowed-exception set. Inverting them (behind ports) is carved-out
-# future work (infra/logic epic #2173; #3522). Independent checks bound this ledger:
-#   * ADDING a ``specify_cli.<sub>`` edge outside this set MUST red the rule
-#     (proven by ``test_rule_rejects_out_of_ledger_import``),
-#   * REMOVING an edge (future port work) must delete its entry; a stale entry with no
-#     matching live import reds ``test_runtime_ledger_has_no_stale_entries``.
+# The two checks: an import outside the set fails
+# ``test_runtime_specify_cli_imports_within_ledger`` (non-vacuity:
+# ``test_rule_rejects_out_of_ledger_import``); a row with no live import fails
+# ``test_runtime_ledger_has_no_stale_entries``. Nothing caps the number of rows.
 #
-# ``specify_cli.cli`` / ``specify_cli.next`` are DELIBERATELY ABSENT — they stay
-# hard-forbidden by ``TestRuntimeBoundary``; if runtime ever imported them this ledger would
-# red too (belt-and-suspenders). Derived from a live AST scan of ``src/runtime/`` — do NOT
-# hand-copy from the plan; re-scan to refresh.
+# ``runtime`` is the control loop (``next``). Unlike ``mission_runtime`` it
+# imports ``specify_cli`` at module level in several files, so it cannot be
+# imported without ``specify_cli``. Each row states what the loop uses and the
+# condition under which the row goes. No row has a date or an owner issue.
+#
+# ``specify_cli.cli`` / ``specify_cli.next`` are deliberately absent: they stay
+# hard-forbidden by ``TestRuntimeBoundary``. Entries are checked against a live
+# AST scan of ``src/runtime/``.
 _RUNTIME_ROOT = _SRC / "runtime"
 
 _RUNTIME_ALLOWED_SPECIFY_CLI: frozenset[str] = frozenset(
     {
+        # The bulk-edit occurrence-classification gate, run as a step guard. Ends
+        # when guards are registered with the loop by their owners instead of being
+        # imported by it.
         "bulk_edit",
+        # Coordination surface refusals and the coordination workspace, for status
+        # reads and the decision log. Ends when the loop reads status only through
+        # the status read door and the placement seam, and catches refusals owned
+        # at or below ``mission_runtime``.
         "coordination",
+        # The Mission record reader, the WP dependency graph, the WP manifest,
+        # commit and subtask recipes for prompts, the structured error base, the
+        # path-segment safety error (``UnsafePathSegmentError``), the owned-charter
+        # scope and the built-in mission-type name. Ends when each of those has an
+        # owner below ``specify_cli`` or is passed to the loop.
         "core",
+        # ``events.decision_log.DecisionGitLog``: the durable decision audit log.
+        # Ends when the decision log writer is injected into the loop.
         "events",
+        # Profile-invocation lifecycle records written around each ``next`` call.
+        # Ends when the invocation recorder is injected into the loop.
         "invocation",
+        # ``lanes.json`` state (wedged or unreadable manifest, planned WPs) and the
+        # mission branch name. Ends when the loop reads lane state through a port.
         "lanes",
+        # ``backfill_topology.read_topology``: the stored-or-derived topology read.
+        # Ends with the same row of the ``mission_runtime`` allowlist.
         "migration",
+        # ``get_mission_type``. Ends when it is owned below ``specify_cli`` or its
+        # result is passed to the loop.
         "mission",
+        # Step-contract registry and synthesis for composed missions. Ends when the
+        # contract registry is passed to the composition seam.
         "mission_loader",
+        # Identity and metadata fields of ``meta.json`` (``resolve_mission_identity``,
+        # ``mission_identity_fields``, ``load_meta_or_empty``). Ends when those three
+        # are owned below ``specify_cli`` or their results are passed to the loop.
         "mission_metadata",
+        # The step-contract executor that runs a composed step. Ends when the
+        # executor is injected into the composition seam.
         "mission_step_contracts",
+        # The legacy ``mission-events.jsonl`` writer (``MissionNextInvoked``). Ends
+        # when that event log is retired or its writer is injected.
         "mission_v1",
+        # ``_read_path_resolver``: handle-to-read-path resolution, the status read
+        # root and the two resolution refusals (``StatusReadPathNotFound``,
+        # ``MissionSelectorAmbiguous``). Ends when the loop resolves through the
+        # placement seam only and the refusals are owned at or below ``mission_runtime``.
         "missions",
+        # Requirement-reference checks, run as step guards. Ends with ``bulk_edit``.
         "requirement_mapping",
+        # Retrospective generation, policy and lifecycle events at mission end.
+        # Ends when the retrospective step is registered with the loop by its owner.
         "retrospective",
+        # Review prompt content: the review context block, the WP review range and
+        # the anti-pattern checklist. Ends when prompt sections are supplied by
+        # their owners instead of being imported by the prompt builder.
         "review",
-        "runtime",           # specify_cli.runtime (installed-runtime assets), not the top-level pkg
+        # ``specify_cli.runtime`` (installed-runtime assets, not this top-level
+        # package): command and mission template resolution. Ends when one asset
+        # resolver is owned below ``specify_cli``.
+        "runtime",
+        # The consumer-skill registry (which commands are CLI- or prompt-driven).
+        # Ends when the registry is owned below ``specify_cli`` or passed in.
         "shims",
+        # The status vocabulary, the status read door (``resolve_status_read``),
+        # the event-log readers and reducer, WP state and progress. Ends when the
+        # vocabulary and the read door have an owner below ``specify_cli``.
         "status",
+        # Lane acceptability rules for the terminal gate (``is_acceptable_ending``,
+        # operator provenance). Ends with the status vocabulary (``status``).
         "status_lanes",
+        # WP frontmatter reading for the claimable-WP preview. Ends when the preview
+        # reads WP identity through the status read door or receives it.
         "task_utils",
+        # ``resolve_workspace_for_wp``: the execution workspace named in decisions
+        # and prompts. Ends when the workspace resolver is owned below
+        # ``specify_cli`` or its result is passed in.
         "workspace",
     }
 )
@@ -973,18 +1062,19 @@ class TestUnifiedMissionStepBoundary:
 
 
 class TestMissionRuntimeBoundary:
-    """WP08 / FR-009 (#2327, WS1): bind the mission_runtime -> specify_cli edge.
+    """WP08 / FR-009 (#2327, WS1): the mission_runtime -> specify_cli subpackage allowlist.
 
-    ``mission_runtime`` sits BELOW ``specify_cli`` in the landscape, so importing
-    upward is a layer inversion. The clean ``should_not access specify_cli`` rule
-    (as used by the sibling ``TestCharterBoundary`` / ``TestGlossaryBoundary``
-    classes) would red on existing, working code, so — per research D6 — the real
-    upward edges are pinned as a named allowed-exception ledger
-    (:data:`_MISSION_RUNTIME_ALLOWED_SPECIFY_CLI`). This class binds the
-    previously missing outbound rule and proves it is non-vacuous.
+    ``mission_runtime`` is listed before ``specify_cli`` in the landscape, but it
+    imports ``specify_cli`` inside functions and has imported it since it landed. The clean
+    ``should_not access specify_cli`` rule (as used by the sibling
+    ``TestCharterBoundary`` / ``TestGlossaryBoundary`` classes) would red on
+    working code, so the subpackages it may reach are pinned by name
+    (:data:`_MISSION_RUNTIME_ALLOWED_SPECIFY_CLI`). This class checks that
+    allowlist and proves the check is non-vacuous. It bounds which subpackages
+    are imported, not how many imports reach them.
 
-    See :data:`_MISSION_RUNTIME_ALLOWED_SPECIFY_CLI` for the full decision record
-    and the future-mission carve-out.
+    See :data:`_MISSION_RUNTIME_ALLOWED_SPECIFY_CLI` for what the allowlist does
+    and does not guarantee, and for each row's purpose and ending condition.
     """
 
     def test_mission_runtime_specify_cli_imports_within_ledger(self) -> None:
@@ -1049,16 +1139,18 @@ class TestMissionRuntimeBoundary:
 
 
 class TestRuntimeSpecifyCliLedger:
-    """post-convergence-governance-01M1TMPH / WP03 (#3522): bind runtime -> specify_cli.
+    """post-convergence-governance-01M1TMPH / WP03 (#3522): the runtime -> specify_cli subpackage allowlist.
 
-    ``runtime`` sits BELOW ``specify_cli`` in the landscape, so importing upward is a
-    layer inversion. The clean ``should_not access specify_cli`` rule would red on the 93
-    existing, working edges, so — mirroring the sibling ``TestMissionRuntimeBoundary`` — the
-    real upward edges are pinned as a named allowed-exception ledger
-    (:data:`_RUNTIME_ALLOWED_SPECIFY_CLI`). This class binds the previously-missing outbound
-    rule (the #3522 hole: a new runtime->specify_cli edge used to land green) and proves it
-    is non-vacuous. Reuses the same matcher/collector helpers as the
-    mission_runtime ledger so the two boundaries stay behaviourally identical.
+    ``runtime`` is listed before ``specify_cli`` in the landscape, but it imports
+    ``specify_cli`` and has since it landed. The clean ``should_not access specify_cli``
+    rule would red on working code, so, like the sibling
+    ``TestMissionRuntimeBoundary``, the subpackages it may reach are pinned by
+    name (:data:`_RUNTIME_ALLOWED_SPECIFY_CLI`). This class checks that allowlist
+    (the #3522 hole: an import of a new subpackage used to land green) and proves
+    the check is non-vacuous. It bounds which subpackages are imported, not how
+    many imports reach them, and nothing caps the number of rows. It reuses the
+    same matcher and collector helpers as the mission_runtime allowlist, so the
+    two checks behave identically.
     """
 
     @pytest.mark.parametrize("lazy", [False, True], ids=["top-level", "lazy"])

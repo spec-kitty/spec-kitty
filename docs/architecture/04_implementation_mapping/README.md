@@ -3,7 +3,7 @@ title: Implementation Mapping (living)
 description: 'Living implementation mapping (C4 level 4): where each architecture concept lives in the source tree today. A derived view of the enforced module map.'
 doc_status: active
 kind: Hub
-updated: '2026-10-12T00:00:00Z'
+updated: '2026-12-13T00:00:00Z'
 audience:
 - profile: internal/system-architect
   guidance_text: Written for the System Architect reader.
@@ -85,11 +85,12 @@ documented layer chain is
 
 `kernel`, `charter`, and `glossary` are gate-enforced by `tests/architectural/test_layer_rules.py`
 pytestarch `LayerRule`s. `mission_runtime` and `runtime` are gate-enforced by that same suite's
-shrink-only outbound-import ledgers (`TestMissionRuntimeBoundary` /
+subpackage allowlists (`TestMissionRuntimeBoundary` /
 `_MISSION_RUNTIME_ALLOWED_SPECIFY_CLI`, `TestRuntimeSpecifyCliLedger` /
 `_RUNTIME_ALLOWED_SPECIFY_CLI`) rather than a clean `LayerRule`, since a strict
-"should not access specify_cli" rule would red on existing, working code — new
-imports outside the named ledger still red the gate. Only the remaining container boundaries
+"should not access specify_cli" rule would red on existing, working code. An import of a
+`specify_cli` subpackage that is not listed fails the gate; the allowlists do not bound how many
+imports reach a listed one. Only the remaining container boundaries
 are module-level conventions enforced by architectural gates and code review.
 
 ### Retired hosted transports and clients
