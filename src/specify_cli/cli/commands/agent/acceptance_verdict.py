@@ -68,14 +68,14 @@ from specify_cli.cli.commands._owned_checkout import (
     OwnedCheckoutOption,
     resolve_owned_or_refuse,
 )
-from specify_cli.cli.console import console
+from specify_cli.cli.console import console, err_console
 from specify_cli.cli.selector_resolution import resolve_mission_handle
 from specify_cli.coordination.commit_outcome import (
     commit_outcome_exit_code,
     commit_outcome_payload,
     render_commit_outcome,
 )
-from specify_cli.coordination.write_seam import WriteSeamResult
+from specify_cli.coordination.write_seam import WriteSeamResult, open_consolidation_record_warning
 from specify_cli.core.owned_mission import LIFECYCLE_OWNED_TOPOLOGIES
 from kernel.clock import now_utc_iso
 from specify_cli.status import FeatureStatusLockTimeoutError
@@ -294,8 +294,8 @@ def _emit_outcome_error(write_result: WriteSeamResult, message: str, *, json_out
         console.print(f"{_RED_ERROR_PREFIX}{escape(message)}")
 
 
-def _emit_write_outcome(write_result: WriteSeamResult, *, mission_slug: str, json_output: bool) -> None:
-    """Report a refused/error write outcome and exit; a no-op on success.
+def _emit_write_outcome(write_result: WriteSeamResult, *, repo_root: Path, mission_slug: str, json_output: bool) -> None:
+    """Report a refused/error write outcome and exit; on success, only the #8149 open-record warning (stderr).
 
     Shared by both the criterion and the negative-invariant mode — the two
     non-success ``WriteSeamResult`` statuses mean the same thing regardless
@@ -334,6 +334,9 @@ def _emit_write_outcome(write_result: WriteSeamResult, *, mission_slug: str, jso
             json_output=json_output,
         )
         raise typer.Exit(1)
+    warning = open_consolidation_record_warning(repo_root, mission_slug, write_result)
+    if warning is not None:
+        err_console.print(warning, markup=False, soft_wrap=True)
 
 
 def _validate_deferral_flags(result: str, text: CriterionText, *, json_output: bool) -> None:
@@ -450,7 +453,7 @@ def _run_criterion_mode(
         owned=owned,
     )
     write_result = _require_write_seam_result(raw_write_result)
-    _emit_write_outcome(write_result, mission_slug=mission_slug, json_output=json_output)
+    _emit_write_outcome(write_result, repo_root=repo_root, mission_slug=mission_slug, json_output=json_output)
 
     payload = {
         _PAYLOAD_KEY_SUCCESS: True,
@@ -541,7 +544,7 @@ def _run_negative_invariant_mode(
         owned=owned,
     )
     write_result = _require_write_seam_result(raw_write_result)
-    _emit_write_outcome(write_result, mission_slug=mission_slug, json_output=json_output)
+    _emit_write_outcome(write_result, repo_root=repo_root, mission_slug=mission_slug, json_output=json_output)
 
     payload = {
         _PAYLOAD_KEY_SUCCESS: True,

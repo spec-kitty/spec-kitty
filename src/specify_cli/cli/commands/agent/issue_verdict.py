@@ -54,11 +54,11 @@ from specify_cli.cli.commands._owned_checkout import (
     OwnedCheckoutOption,
     resolve_owned_or_refuse,
 )
-from specify_cli.cli.console import console
+from specify_cli.cli.console import console, err_console
 from specify_cli.cli.selector_resolution import resolve_mission_handle
 from specify_cli.core.owned_mission import LIFECYCLE_OWNED_TOPOLOGIES
 from specify_cli.core.paths import locate_project_root
-from specify_cli.coordination.write_seam import WRITE_SUCCESS_STATUSES, restore_uncommitted_write
+from specify_cli.coordination.write_seam import WRITE_SUCCESS_STATUSES, open_consolidation_record_warning, restore_uncommitted_write
 from specify_cli.git.protection_policy import ProtectionPolicy
 from specify_cli.status import (
     BOUNDED_STATUS_LOCK_TIMEOUT_SECONDS,
@@ -516,6 +516,9 @@ def do_issue_verdict(
         payload["ok"] = False
         payload["status"] = _STATUS_STRANDED
         payload["stranded"] = stranded
+    warning = open_consolidation_record_warning(root, mission_slug, result)
+    if warning is not None:
+        err_console.print(warning, markup=False, soft_wrap=True)
     return payload
 
 

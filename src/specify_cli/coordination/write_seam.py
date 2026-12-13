@@ -114,6 +114,7 @@ from mission_runtime import (
     MissionArtifactKind,
     OwnedCheckout,
     assert_coord_write_materialized,
+    open_consolidation_record_after_landing,
     placement_seam,
 )
 from kernel.git import GitCommandError, status_entries
@@ -334,6 +335,30 @@ def restore_uncommitted_write(path: Path, prior: bytes | None) -> bool:
     else:
         path.write_bytes(prior)
     return True
+
+
+def open_consolidation_record_warning(repo_root: Path, mission_slug: str, result: WriteSeamResult) -> str | None:
+    """#8149: the warning for a write committed off the target while a landed Mission's consolidation record is open.
+
+    ``None`` unless the write committed somewhere other than the Mission's target branch and
+    :func:`mission_runtime.open_consolidation_record_after_landing` names a record. The placement
+    itself is right for an interrupted run, so it is reported, not changed.
+    """
+    from specify_cli.core.paths import get_feature_target_branch
+
+    destination = result.destination_surface
+    if result.status != _STATUS_COMMITTED or not destination or destination == get_feature_target_branch(repo_root, mission_slug):
+        return None
+    record = open_consolidation_record_after_landing(mission_slug, repo_root)
+    if record is None:
+        return None
+    return (
+        f"Warning: mission {mission_slug!r} has landed, but its consolidation record {record} is still open, so this "
+        f"write was committed to {destination!r}, as during a consolidation. It reaches the target branch only when "
+        f"`spec-kitty consolidate --resume --mission {mission_slug}` finishes that run. If the run was abandoned, clear "
+        f"the record with `spec-kitty consolidate --abort --mission {mission_slug}`, then record this again from a topic "
+        "branch that carries the landing."
+    )
 
 
 def _refused_result(*, mission_slug: str, kind: MissionArtifactKind, entry_id: str, cause: Exception) -> WriteSeamResult:

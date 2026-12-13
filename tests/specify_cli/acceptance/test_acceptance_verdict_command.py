@@ -1256,14 +1256,14 @@ class TestEmitWriteOutcomeMixedSurfaces:
         from specify_cli.cli.commands.agent.acceptance_verdict import _emit_write_outcome
 
         with pytest.raises(typer.Exit) as exc_info:
-            _emit_write_outcome(self._mixed_result(), mission_slug="demo", json_output=True)  # type: ignore[arg-type]
+            _emit_write_outcome(self._mixed_result(), repo_root=Path("."), mission_slug="demo", json_output=True)  # type: ignore[arg-type]
         assert exc_info.value.exit_code == 1
 
     def test_text_mode_renders_every_surface_line_and_exits_nonzero(self, capsys: pytest.CaptureFixture[str]) -> None:
         from specify_cli.cli.commands.agent.acceptance_verdict import _emit_write_outcome
 
         with pytest.raises(typer.Exit) as exc_info:
-            _emit_write_outcome(self._mixed_result(), mission_slug="demo", json_output=False)  # type: ignore[arg-type]
+            _emit_write_outcome(self._mixed_result(), repo_root=Path("."), mission_slug="demo", json_output=False)  # type: ignore[arg-type]
         assert exc_info.value.exit_code == 1
         out = capsys.readouterr().out
         assert "primary (topic): committed" in out
@@ -1281,7 +1281,7 @@ class TestEmitWriteOutcomeMixedSurfaces:
             commit_hash="abc1234",
             surfaces=(SurfaceOutcome(surface="primary", branch="topic", status="committed", commit_hash="abc1234"),),
         )
-        _emit_write_outcome(clean, mission_slug="demo", json_output=False)  # must not raise
+        _emit_write_outcome(clean, repo_root=Path("."), mission_slug="demo", json_output=False)  # must not raise
 
 
 # ---------------------------------------------------------------------------
@@ -1326,7 +1326,7 @@ class TestEmitWriteOutcomeErrorAndRefusedArms:
         from specify_cli.cli.commands.agent.acceptance_verdict import _emit_write_outcome
 
         with pytest.raises(typer.Exit) as exc_info:
-            _emit_write_outcome(self._error_result_with_markup_like_reason(), mission_slug="demo", json_output=False)  # type: ignore[arg-type]
+            _emit_write_outcome(self._error_result_with_markup_like_reason(), repo_root=Path("."), mission_slug="demo", json_output=False)  # type: ignore[arg-type]
         assert exc_info.value.exit_code == 1
         out = capsys.readouterr().out
         assert "closing tag [/red] found unexpectedly" in out
@@ -1335,7 +1335,7 @@ class TestEmitWriteOutcomeErrorAndRefusedArms:
         from specify_cli.cli.commands.agent.acceptance_verdict import _emit_write_outcome
 
         with pytest.raises(typer.Exit) as exc_info:
-            _emit_write_outcome(self._refused_result_with_markup_like_diagnostic(), mission_slug="demo", json_output=False)  # type: ignore[arg-type]
+            _emit_write_outcome(self._refused_result_with_markup_like_diagnostic(), repo_root=Path("."), mission_slug="demo", json_output=False)  # type: ignore[arg-type]
         assert exc_info.value.exit_code == 1
 
     def test_error_arm_exposes_named_reason_in_json(self, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -1346,7 +1346,7 @@ class TestEmitWriteOutcomeErrorAndRefusedArms:
         printed: list[str] = []
         monkeypatch.setattr("builtins.print", lambda *a, **k: printed.append(a[0]))
         with pytest.raises(typer.Exit) as exc_info:
-            _emit_write_outcome(self._error_result_with_markup_like_reason(), mission_slug="demo", json_output=True)  # type: ignore[arg-type]
+            _emit_write_outcome(self._error_result_with_markup_like_reason(), repo_root=Path("."), mission_slug="demo", json_output=True)  # type: ignore[arg-type]
         assert exc_info.value.exit_code == 1
         payload = json.loads(printed[0])
         assert "surfaces" in payload
@@ -1360,7 +1360,7 @@ class TestEmitWriteOutcomeErrorAndRefusedArms:
         printed: list[str] = []
         monkeypatch.setattr("builtins.print", lambda *a, **k: printed.append(a[0]))
         with pytest.raises(typer.Exit) as exc_info:
-            _emit_write_outcome(self._refused_result_with_markup_like_diagnostic(), mission_slug="demo", json_output=True)  # type: ignore[arg-type]
+            _emit_write_outcome(self._refused_result_with_markup_like_diagnostic(), repo_root=Path("."), mission_slug="demo", json_output=True)  # type: ignore[arg-type]
         assert exc_info.value.exit_code == 1
         payload = json.loads(printed[0])
         assert payload["surfaces"] == []
