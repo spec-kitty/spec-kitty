@@ -91,6 +91,15 @@ The refusal reads the version from `.kittify/metadata.yaml`. If that file is out
 example, it was restored from an old commit), restore the current file from your project's
 history instead of reinstalling 3.2.7.
 
+## If the refusal says the recorded version is not a valid version
+
+A `spec_kitty.version` that is not a version (for example `abc`, or `3.2.6` with text after it)
+does not show that the project is at 3.2.7 or later. `spec-kitty upgrade`, `spec-kitty init`
+and every command that changes the project refuse it; the commands listed above still run.
+Correct the value in `.kittify/metadata.yaml` to the release that last upgraded the project:
+`git log -- .kittify/metadata.yaml` shows the file's earlier versions. If that release is older
+than 3.2.7, follow the two hops above.
+
 ## If the refusal says the project records no version
 
 When `.kittify/metadata.yaml` is missing, `spec-kitty upgrade` falls back to the project's

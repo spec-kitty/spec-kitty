@@ -174,8 +174,8 @@ def check_upgrade_floor_for_migrate(subcommand: str | None, *, dry_run: bool, pr
     *project_root* are the parsed values of the command, never tokens of the command line.
     The projects judged are the one the command resolves from the current directory and the
     one *project_root* names. The floor rule and the message are the compat gate's
-    (:func:`specify_cli.upgrade.floor.recorded_version_below_floor`,
-    ``Fr023Case.PROJECT_BELOW_UPGRADE_FLOOR``).
+    (:func:`specify_cli.upgrade.floor.recorded_version_shortfall`,
+    :func:`specify_cli.compat.messages.render_floor_refusal`).
     """
     if subcommand in _MIGRATE_NO_PROJECT_WRITE or dry_run:
         return
@@ -190,13 +190,12 @@ def _refuse_root_below_floor(repo_root: Path) -> None:
     if not (repo_root / ".kittify").is_dir():
         return
     from specify_cli import __version__  # noqa: PLC0415
-    from specify_cli.compat.messages import MESSAGES  # noqa: PLC0415
-    from specify_cli.compat.planner import Fr023Case  # noqa: PLC0415
-    from specify_cli.upgrade.floor import UPGRADE_FLOOR_VERSION, recorded_version_below_floor  # noqa: PLC0415
+    from specify_cli.compat.messages import render_floor_refusal  # noqa: PLC0415
+    from specify_cli.upgrade.floor import recorded_version_shortfall  # noqa: PLC0415
 
-    recorded = recorded_version_below_floor(repo_root, __version__)
-    if recorded is None:
+    shortfall = recorded_version_shortfall(repo_root, __version__)
+    if shortfall is None:
         return
-    message = MESSAGES[Fr023Case.PROJECT_BELOW_UPGRADE_FLOOR].format(recorded_version=recorded, floor=UPGRADE_FLOOR_VERSION)
-    typer.echo(message, err=True)
+    # The recorded version is untrusted project text: the renderer sanitises it.
+    typer.echo(render_floor_refusal(shortfall.recorded, parseable=shortfall.parseable), err=True)
     raise SystemExit(1)

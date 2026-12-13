@@ -274,6 +274,48 @@ def test_a_project_at_the_floor_is_not_gated(project: tuple[Path, dict[str, str]
     assert _GATE_TEXT not in created.stdout + created.stderr
 
 
+@pytest.mark.parametrize("recorded", ["abc", "3.2.6-legacy"])
+def test_an_unparseable_recorded_version_refuses_changes_but_not_reports(project: tuple[Path, dict[str, str]], recorded: str) -> None:
+    """A recorded version that does not parse proves nothing about the floor, so the gate fails closed on it.
+
+    ``upgrade`` and ``init`` already refuse such a project; a mutating command and a
+    ``migrate`` repair must not run where they do not (review of #8171).
+    """
+    root, env = project
+    _record_version(root, recorded)
+    mission = root / "kitty-specs" / "001-old"
+    mission.mkdir(parents=True)
+    (mission / "meta.json").write_text('{"mission_slug": "001-old"}\n', encoding="utf-8")
+    _git(root, "add", "-A")
+    _git(root, "commit", "-qm", "a Mission without identity")
+    before = _files(root)
+
+    changed = _sk(root, env, "agent", "config", "add", "codex")
+    repair = _sk(root, env, "migrate", "backfill-identity")
+    report = _sk(root, env, "agent", "config", "list")
+
+    for refused in (changed, repair):
+        out = refused.stdout + refused.stderr
+        assert refused.returncode == 1 and _GATE_TEXT in out, out
+        assert f"records the Spec Kitty version {recorded}" in out and "git log -- .kittify/metadata.yaml" in out, out
+    assert report.returncode == 0 and _GATE_TEXT not in report.stdout + report.stderr, report.stdout + report.stderr
+    assert _files(root) == before, "a refused command must not write"
+
+
+def test_an_empty_recorded_version_is_no_recorded_version(project: tuple[Path, dict[str, str]]) -> None:
+    """An empty ``version`` key names no version: the project keeps its schema verdict (operator ruling 2026-12-13)."""
+    root, env = project
+    metadata = root / ".kittify" / "metadata.yaml"
+    text = metadata.read_text(encoding="utf-8")
+    current = next(line for line in text.splitlines() if line.strip().startswith("version:"))
+    metadata.write_text(text.replace(current, current.split(":", 1)[0] + ': ""', 1), encoding="utf-8")
+    _git(root, "commit", "-qam", "an empty version key")
+
+    created = _sk(root, env, *_CREATE)
+
+    assert created.returncode == 0 and _GATE_TEXT not in created.stdout + created.stderr, created.stdout + created.stderr
+
+
 @pytest.mark.parametrize("recorded", [_BELOW_FLOOR, "3.2.6-legacy"], ids=["below-floor", "unparseable"])
 def test_init_refuses_a_below_floor_project_and_writes_nothing(tmp_path: Path, recorded: str) -> None:
     """The laundering route: ``.kittify/`` content without ``config.yaml`` used to fall through to a fresh init.

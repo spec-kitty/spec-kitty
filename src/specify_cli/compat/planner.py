@@ -156,7 +156,8 @@ class ProjectState(StrEnum):
     COMPATIBLE = "compatible"
     TOO_NEW = "too_new"
     CORRUPT = "corrupt"
-    #: Recorded version below the upgrade floor, or unknown with no ledger evidence of the floor (#8143).
+    #: Recorded version below the upgrade floor or not a version at all (#8132), or unknown
+    #: with no ledger evidence of the floor (#8143).
     BELOW_FLOOR = "below_floor"
 
 
@@ -197,6 +198,8 @@ class ProjectStatus:
         metadata_error: Short human description when state == CORRUPT.
         recorded_version: The project's recorded Spec Kitty version when
             state == BELOW_FLOOR (for the human message; not in the JSON contract).
+        recorded_version_parseable: False when that recorded version is not a
+            version at all, which is gated like one below the floor.
     """
 
     state: ProjectState
@@ -206,6 +209,7 @@ class ProjectStatus:
     max_supported: int
     metadata_error: str | None
     recorded_version: str | None = None
+    recorded_version_parseable: bool = True
 
 
 @dataclass(frozen=True)
@@ -580,7 +584,7 @@ def _scan_project(
         max_supported: Maximum supported schema version.
         cli_version: The installed CLI version. When given, a readable project
             (LEGACY, STALE or COMPATIBLE schema) below the upgrade floor is
-            reported as BELOW_FLOOR (:func:`specify_cli.upgrade.floor.recorded_version_below_floor`).
+            reported as BELOW_FLOOR (:func:`specify_cli.upgrade.floor.recorded_version_shortfall`).
 
     Returns:
         A :class:`ProjectStatus`.
@@ -708,17 +712,18 @@ def _below_floor_or(status: ProjectStatus, cli_version: str | None) -> ProjectSt
     Applies to a readable project only (LEGACY, STALE, COMPATIBLE); a corrupt or too-new
     project keeps its own, stronger block. The floor overrides STALE and LEGACY because
     ``spec-kitty upgrade``, the remedy those states name, refuses such a project. Only a
-    recorded version decides here: a project whose metadata names no version keeps its
-    schema verdict, and ``spec-kitty upgrade`` reports its own unknown-version refusal.
+    recorded version decides here, below the floor or not a version at all: a project whose
+    metadata names no version keeps its schema verdict, and ``spec-kitty upgrade`` reports
+    its own unknown-version refusal.
     """
     if cli_version is None or status.project_root is None:
         return status
-    from specify_cli.upgrade.floor import recorded_version_below_floor  # noqa: PLC0415 - off the no-project path
+    from specify_cli.upgrade.floor import recorded_version_shortfall  # noqa: PLC0415 - off the no-project path
 
-    recorded = recorded_version_below_floor(status.project_root, cli_version)
-    if recorded is None:
+    shortfall = recorded_version_shortfall(status.project_root, cli_version)
+    if shortfall is None:
         return status
-    return replace(status, state=ProjectState.BELOW_FLOOR, recorded_version=recorded)
+    return replace(status, state=ProjectState.BELOW_FLOOR, recorded_version=shortfall.recorded, recorded_version_parseable=shortfall.parseable)
 
 
 def _migration_step_from(migration: Any) -> MigrationStep:
