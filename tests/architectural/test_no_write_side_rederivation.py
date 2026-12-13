@@ -1870,6 +1870,10 @@ def test_pre_split_qualnames_only_re_point_live_census_pairs() -> None:
 # ---------------------------------------------------------------------------
 
 
+def test_coord_writer_allow_list_is_empty() -> None:
+    assert not _COORD_WRITER_ALLOW_LIST_SEED, "operator ruling Q4: the coordination-writer allow-list stays empty; migrate the writer to write_dir"
+
+
 def test_coord_writer_allow_list_entries_are_still_live() -> None:
     """Staleness twin: every seeded descriptor still resolves to its live finding.
 
