@@ -3,7 +3,7 @@ title: Functional Ownership Map (demoted — narrative only)
 description: 'Historical functional-ownership narrative. Not authoritative: module boundaries are owned by the enforced pyproject wheel packages plus the test_layer_rules layer chain.'
 doc_status: superseded
 kind: Explanation
-updated: '2026-10-19T00:00:00Z'
+updated: '2026-12-13T00:00:00Z'
 audience:
 - profile: internal/system-architect
   guidance_text: Written for the System Architect reader.
@@ -22,7 +22,7 @@ external_references:
 > machine-readable companion `05_ownership_manifest.yaml` and that manifest's schema gate
 > (`tests/architecture/test_ownership_manifest_schema.py`) were **deleted** by mission
 > `post-convergence-governance-01M1TMPH` (2026-09-06): the manifest had drifted from reality
-> (it named the deleted `src/doctrine/`, `src/specify_cli/sync/`, `src/specify_cli/saas/`
+> (it named the deleted doctrine, sync and SaaS source
 > trees and the never-created `src/lifecycle/` / `src/orchestrator/` targets), and its schema
 > gate *pinned* that stale vocabulary — so correcting the manifest reddened the gate. Rather
 > than perpetuate a self-declared authority that contradicted the code, both were removed.
@@ -46,8 +46,8 @@ The enforced layer chain is:
 kernel <- charter <- {glossary, runtime, mission_runtime} <- specify_cli
 ```
 
-`charter.offering` holds the doctrine code the former top-level `src/doctrine/` package was
-relocated into (Convergence #3881); the `src/doctrine.py` deprecation shim was removed (#805).
+`charter.offering` holds the doctrine code the former top-level doctrine package was
+relocated into (Convergence #3881); its deprecation shim was removed (#805).
 
 > **Direction (2026-10-12):** `charter` is slated to leave this in-tree layer chain and become
 > an external contract package **in its own repository**, consumed through `charter.offering.api`
@@ -65,7 +65,7 @@ relocated into (Convergence #3881); the `src/doctrine.py` deprecation shim was r
 
 ## Hosted client packages were removed
 
-The former `zeitgeist_client/` and `saas_client/` packages were removed from open-core (#6164; the code is preserved in `spec-kitty/event-router`). See ADR
+The former hosted client packages were removed from open-core (#6164; the code is preserved in `spec-kitty/event-router`). See ADR
 [`2026-09-06-1-convergence-retirement-and-client-repo-inversion`](../adr/3.x/2026-09-06-1-convergence-retirement-and-client-repo-inversion.md)
 and the precedent ADR
 [`2026-04-25-1-shared-package-boundary`](../adr/3.x/2026-04-25-1-shared-package-boundary.md).

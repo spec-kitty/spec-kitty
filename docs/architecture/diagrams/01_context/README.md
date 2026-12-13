@@ -3,7 +3,7 @@ title: System Context (living)
 description: 'Living system context (C4 level 1): current and planned external actors and system boundaries of Spec Kitty, including the charter read-service transition.'
 doc_status: active
 kind: Hub
-updated: '2026-11-04T00:00:00Z'
+updated: '2026-12-13T00:00:00Z'
 audience:
 - profile: internal/system-architect
   guidance_text: Written for the System Architect reader.
@@ -60,7 +60,7 @@ flowchart LR
 ```
 
 Team Kitty SaaS and the Zeitgeist relay are **not** part of the current boundary: their client
-code (auth, `zeitgeist_client/`, `saas_client/`, the drain posture) was removed from this
+code (auth, the two hosted client packages, the drain posture) was removed from this
 repository in #6164. The rows below record them only as history.
 
 ## Planned Charter Read and Write Transition

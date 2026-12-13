@@ -3,7 +3,7 @@ title: Mission-Type Resolution — the doctrine → charter → core seam
 description: "Why per-mission-type behaviour resolves through one doctrine → charter → core seam keyed off mission_type in meta.json."
 doc_status: active
 kind: Explanation
-updated: '2026-10-08T00:00:00Z'
+updated: '2026-12-13T00:00:00Z'
 audience:
 - profile: internal/lead-developer
   guidance_text: Written for the Lead Developer reader.
@@ -32,7 +32,7 @@ doctrine (offers)  →  charter (activates & customises)  →  core FSM (consume
 ```
 
 - **Doctrine offers.** The canonical catalogue of mission types lives in
-  `packs/built-in/missions/<type>/` (relocated from `src/doctrine/missions/<type>/`
+  `packs/built-in/missions/<type>/` (relocated out of the source tree
   by mission `doctrine-consumer-surface-missions-extraction`). It *offers* a
   mission type's governance, action indices, step contracts, and templates.
 - **Charter activates and customises.** The charter layer selects a mission type
@@ -52,8 +52,7 @@ property of any one state (see [Governance is a sibling, not a property](#govern
 Before this decision, per-mission-type behaviour resolved through **two parallel
 mission trees and three competing governance surfaces**:
 
-- `packs/built-in/missions/<type>/` — the canonical catalogue (the source of truth;
-  relocated from `src/doctrine/missions/<type>/`).
+- `packs/built-in/missions/<type>/` — the canonical catalogue (the source of truth).
 - `src/specify_cli/missions/<type>/` — **derived copies** that several core
   readers still bind to directly. The two trees drifted with no parity guard.
 - Three governance surfaces per type: an inert-and-dangling `governance_refs`
