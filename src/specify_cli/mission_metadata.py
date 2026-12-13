@@ -292,8 +292,8 @@ def _recorded_mission_type(meta: Mapping[str, Any]) -> str | None:
     rule for governance readers. This module does not import it: the only door
     to it is the activation seam, which loads the whole activation layer and
     reads the built-in pack, and ``specify_cli.status`` imports this module.
-    ``tests/architectural/test_mission_type_reader_invariants.py`` holds the two
-    readers to the same answer for every case.
+    ``tests/architectural/test_mission_type_reader_invariants.py`` compares the
+    two readers over its case matrix.
     """
     raw = meta.get("mission_type")
     if not isinstance(raw, str):
