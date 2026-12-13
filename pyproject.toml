@@ -327,10 +327,9 @@ line-length = 164
 # checked/formatted unless `--force-exclude` is given — always use
 # `make format-check-files FILES=...` (or `--force-exclude`) for per-file
 # invocations so ratchet-listed files don't report false "would reformat" hits.
-# Shrink-only ratchet enforced by tests/architectural/test_ruff_format_exclude_ratchet.py
-# (issue #559): the entry count may not exceed the pinned baseline, every entry
-# must exist on disk, and every entry must still genuinely reformat under the
-# live config. The three `kitty-specs/isolated-home-pin-guard-r1a-01KZNMA3/research/`
+# Guarded by tests/architectural/test_ruff_format_exclude_ratchet.py
+# (issue #559): every entry must exist on disk and must still genuinely reformat
+# under the live config. A new entry is judged in review; no count is pinned. The three `kitty-specs/isolated-home-pin-guard-r1a-01KZNMA3/research/`
 # entries this baseline used to carry were removed here (#559) as dead weight:
 # `ruff.toml`'s `extend-exclude = ["kitty-specs/*/research/**"]` already drops
 # that whole tree from lint/format collection independently.
