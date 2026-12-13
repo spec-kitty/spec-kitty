@@ -34,15 +34,23 @@ UPGRADE_FLOOR_VERSION = "3.2.7"
 #: Error code that starts the refusal for a project below the upgrade floor.
 UPGRADE_FLOOR_REFUSED = "UPGRADE_FLOOR_REFUSED"
 
+#: Code of the refusal for a project whose schema is newer than this CLI supports.
+PROJECT_TOO_NEW = "PROJECT_TOO_NEW"
+
+#: Code of the refusal for a recorded project version that is not PEP 440.
+INVALID_PROJECT_VERSION = "INVALID_PROJECT_VERSION"
+
 
 @dataclass(frozen=True)
 class UpgradeTargetRefusal:
     """Why an upgrade from one version to a target is refused.
 
-    *code* is the stable machine code of the refusal, ``UPGRADE_FLOOR_REFUSED`` for
-    a project below the upgrade floor, and ``None`` for a version that does not parse
-    or a downgrade. *message* is the operator-facing text; a coded refusal's message
-    starts with its code. Callers branch on *code*, never on the message (#8143).
+    *code* is the stable machine code of the refusal: ``PROJECT_TOO_NEW`` for a
+    project newer than this CLI, ``UPGRADE_FLOOR_REFUSED`` for a project below the
+    upgrade floor, ``INVALID_PROJECT_VERSION`` for a recorded project version that
+    does not parse, and ``None`` for a target that does not parse or a downgrade.
+    *message* is the operator-facing text; the too-new and floor messages start with
+    their code. Callers branch on *code*, never on the message (#8143).
     """
 
     message: str
@@ -133,12 +141,44 @@ def upgrade_target_refusal(from_version: str, target_version: str, project_path:
     try:
         current = Version(from_version)
     except InvalidVersion:
-        return UpgradeTargetRefusal(f"Invalid project metadata version: {_display_version(from_version)}")
+        return UpgradeTargetRefusal(f"Invalid project metadata version: {_display_version(from_version)}", INVALID_PROJECT_VERSION)
     if floor_applies and current < Version(UPGRADE_FLOOR_VERSION):
         return UpgradeTargetRefusal(_below_floor_refusal(from_version), UPGRADE_FLOOR_REFUSED)
     if requested < current:
         return UpgradeTargetRefusal(f"Refusing to downgrade project metadata from {_display_version(from_version)} to {_display_version(target_version)}")
     return None
+
+
+def project_schema_too_new(project_path: Path) -> int | None:
+    """The project's ``schema_version`` when it is newer than this CLI supports, else ``None``.
+
+    A missing or non-integer schema is not "too new": the schema-state checks own it.
+    """
+    from specify_cli.migration.schema_version import MAX_SUPPORTED_SCHEMA, get_project_schema_version
+
+    schema = get_project_schema_version(project_path)
+    return schema if isinstance(schema, int) and schema > MAX_SUPPORTED_SCHEMA else None
+
+
+def upgrade_eligibility_refusal(project_path: Path, from_version: str, target_version: str) -> UpgradeTargetRefusal | None:
+    """The one upgrade-eligibility verdict, in the order the real ``upgrade`` applies it.
+
+    A project too new for this CLI is refused first (``PROJECT_TOO_NEW``; ``--yes``
+    never bypasses it), then :func:`upgrade_target_refusal` decides the floor, the
+    version parse and a downgrade. Both previews consume this verdict, so neither
+    orders the refusals itself (#8152). The real run applies the same two legs in
+    the same order but not through this function: its early check reads
+    :func:`project_schema_too_new`, and :func:`validate_upgrade_target` runs later.
+    """
+    from specify_cli.migration.schema_version import MAX_SUPPORTED_SCHEMA
+
+    schema = project_schema_too_new(project_path)
+    if schema is not None:
+        return UpgradeTargetRefusal(
+            f"{PROJECT_TOO_NEW}: this project uses Spec Kitty project schema {schema}, but this CLI supports up to schema {MAX_SUPPORTED_SCHEMA}.",
+            PROJECT_TOO_NEW,
+        )
+    return upgrade_target_refusal(from_version, target_version, project_path)
 
 
 def validate_upgrade_target(from_version: str, target_version: str, project_path: Path | None = None) -> str | None:
@@ -216,10 +256,14 @@ def recorded_version_shortfall(project_path: Path, cli_version: str) -> Recorded
 
 
 __all__ = [
+    "INVALID_PROJECT_VERSION",
+    "PROJECT_TOO_NEW",
     "UPGRADE_FLOOR_REFUSED",
     "UPGRADE_FLOOR_VERSION",
     "UpgradeTargetRefusal",
+    "project_schema_too_new",
     "recorded_version_shortfall",
+    "upgrade_eligibility_refusal",
     "upgrade_target_refusal",
     "validate_upgrade_target",
 ]

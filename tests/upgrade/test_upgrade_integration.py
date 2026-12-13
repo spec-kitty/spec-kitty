@@ -108,15 +108,18 @@ def test_target_validator_refuses_an_unknown_version_project_without_a_ledger(tm
         ("3.2.6", "4.0.0", False, "UPGRADE_FLOOR_REFUSED"),
         ("unknown", "4.0.0", True, "UPGRADE_FLOOR_REFUSED"),
         ("4.0.0", "3.2.7", False, None),
-        ("broken", "4.0.0", False, None),
+        ("broken", "4.0.0", False, "INVALID_PROJECT_VERSION"),
         ("4.0.0", "not-a-version", False, None),
     ],
     ids=["below-floor", "unknown-without-ledger", "downgrade", "bad-current", "bad-target"],
 )
-def test_a_target_refusal_carries_a_code_only_for_the_floor(tmp_path: Path, current: str, target: str, with_kittify: bool, code: str | None) -> None:
-    """Callers branch on the refusal's code, not its text (#8143): only the floor refusal is coded.
+def test_a_target_refusal_carries_the_code_callers_branch_on(tmp_path: Path, current: str, target: str, with_kittify: bool, code: str | None) -> None:
+    """Callers branch on the refusal's code, not its text (#8143).
 
-    The text a caller shows is unchanged: ``validate_upgrade_target`` returns the same message.
+    The floor refusal and an unparseable recorded version are coded (#8152); a bad
+    target and a downgrade are not. The text a caller shows is unchanged:
+    ``validate_upgrade_target`` returns the same message, and only the floor's
+    starts with its code.
     """
     from specify_cli.upgrade.floor import upgrade_target_refusal, validate_upgrade_target
 
@@ -128,7 +131,7 @@ def test_a_target_refusal_carries_a_code_only_for_the_floor(tmp_path: Path, curr
     assert refusal is not None
     assert refusal.code == code
     assert validate_upgrade_target(current, target, tmp_path) == refusal.message
-    if code is not None:
+    if code == "UPGRADE_FLOOR_REFUSED":
         assert refusal.message.startswith(f"{code}: ")
 
 
