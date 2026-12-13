@@ -67,8 +67,6 @@ __all__ = [
     "CompatibilityStatus",
     "CompatibilityResult",
     "get_project_schema_version",
-    "SCHEMA_STAMP_ESTABLISHED",
-    "SCHEMA_STAMP_REPLACED",
     "SchemaStampChange",
     "invalid_schema_stamp",
     "metadata_parse_error",
@@ -179,8 +177,8 @@ def metadata_parse_error(repo_root: Path) -> str | None:
 _ABSENT: object = object()
 
 #: Stable codes of the two stamp changes ``spec-kitty upgrade`` reports (#8152).
-SCHEMA_STAMP_ESTABLISHED = "SCHEMA_STAMP_ESTABLISHED"
-SCHEMA_STAMP_REPLACED = "SCHEMA_STAMP_REPLACED"
+_SCHEMA_STAMP_ESTABLISHED = "SCHEMA_STAMP_ESTABLISHED"
+_SCHEMA_STAMP_REPLACED = "SCHEMA_STAMP_REPLACED"
 
 _METADATA_FILE = ".kittify/metadata.yaml"
 
@@ -256,17 +254,17 @@ class SchemaStampChange:
     @property
     def severity(self) -> str:
         """``info`` for an established stamp (nothing was wrong), ``warning`` for a replaced one."""
-        return "info" if self.code == SCHEMA_STAMP_ESTABLISHED else "warning"
+        return "info" if self.code == _SCHEMA_STAMP_ESTABLISHED else "warning"
 
     def preview_line(self) -> str:
         """What a preview says the upgrade would do."""
-        if self.code == SCHEMA_STAMP_ESTABLISHED:
+        if self.code == _SCHEMA_STAMP_ESTABLISHED:
             return f"No schema_version is recorded in {_METADATA_FILE}; the upgrade would record {self.stamp}."
         return f"schema_version {self._recorded_text} in {_METADATA_FILE} is not a valid schema stamp; the upgrade would replace it with {self.stamp}."
 
     def applied_line(self) -> str:
         """What the real run says it did."""
-        if self.code == SCHEMA_STAMP_ESTABLISHED:
+        if self.code == _SCHEMA_STAMP_ESTABLISHED:
             return f"No schema_version was recorded in {_METADATA_FILE}; recorded {self.stamp}."
         return f"schema_version {self._recorded_text} in {_METADATA_FILE} was not a valid schema stamp; replaced with {self.stamp}."
 
@@ -285,8 +283,8 @@ def pending_schema_stamp_change(repo_root: Path) -> SchemaStampChange | None:
     if raw is None or _is_schema_stamp(raw):
         return None
     if raw is _ABSENT:
-        return SchemaStampChange(code=SCHEMA_STAMP_ESTABLISHED, recorded=None, stamp=REQUIRED_SCHEMA_VERSION)
-    return SchemaStampChange(code=SCHEMA_STAMP_REPLACED, recorded=raw, stamp=REQUIRED_SCHEMA_VERSION)
+        return SchemaStampChange(code=_SCHEMA_STAMP_ESTABLISHED, recorded=None, stamp=REQUIRED_SCHEMA_VERSION)
+    return SchemaStampChange(code=_SCHEMA_STAMP_REPLACED, recorded=raw, stamp=REQUIRED_SCHEMA_VERSION)
 
 
 def check_compatibility(
