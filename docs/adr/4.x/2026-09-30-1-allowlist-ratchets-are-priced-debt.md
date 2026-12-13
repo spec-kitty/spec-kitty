@@ -1,6 +1,6 @@
 ---
 title: 'ADR: allowlist ratchets are priced debt'
-description: 'Accepted: an allowlist ratchet costs CI money on every run and keeps a known defect alive, so it is owned, time-boxed and drained; a defect-class gate closes with no allowlist.'
+description: 'Accepted: an allowlist costs CI on every run and keeps a known defect alive, so each entry has an owner and an ending condition; a defect-class gate closes with no allowlist.'
 status: Accepted
 doc_status: active
 kind: ADR
@@ -173,6 +173,8 @@ or in the mission that drains it. Existing lists are drained as campsite work.
 - A transient allowlist is **not** recorded in `tests/architectural/_baselines.yaml`.
   That file and its size caps are retired. Each allowlist is held by its own gate: a new
   site fails. A gate that also fails on a stale entry keeps that check; none is added.
+  The file and its meta-test (`tests/architectural/test_ratchet_baselines.py`) are removed
+  by a follow-up change; until that lands they stay a mandatory check.
 - An entry names **an owner and the condition under which it ends**. It carries a date
   only where someone will act on that date. The tracker-issue and "exit date" requirements
   of the decision above are withdrawn, and its last bullet reads: a list with no owner or
