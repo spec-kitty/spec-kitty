@@ -212,3 +212,31 @@ def test_decision_log_after_close_refuses_instead_of_committing_to_coordination(
         placement_seam(repo, slug).write_dir(MissionArtifactKind.DECISION_LOG)
 
     assert placement.value.code == location.value.code == "COORDINATION_SURFACE_CONSOLIDATED"
+
+
+@pytest.mark.parametrize("publish", [False, True], ids=["consolidated", "published"])
+@pytest.mark.parametrize("kind", [MissionArtifactKind.ACCEPTANCE_MATRIX, MissionArtifactKind.ISSUE_MATRIX, MissionArtifactKind.REVIEW_CYCLE], ids=lambda k: k.value)
+def test_closed_reads_follow_the_writes_to_the_consolidated_surface(repo: Path, kind: MissionArtifactKind, publish: bool) -> None:
+    """Reads resolve where ``write_dir`` writes once consolidation has closed, never the retained coordination surface."""
+    from mission_runtime import TopologySurface, resolve_artifact_surface
+
+    slug, _mission_id, target = _landed_coord_mission(repo, mid8="01KZQ3AA")
+    if publish:
+        _merge_into_main(repo, target)
+
+    resolved = resolve_artifact_surface(repo, slug, kind)
+
+    assert resolved.surface_kind is TopologySurface.CONSOLIDATED
+    assert resolved.path == placement_seam(repo, slug).write_dir(kind).path == repo / "kitty-specs" / slug
+
+
+def test_consolidating_reads_still_probe_the_coordination_surface(repo: Path) -> None:
+    """consolidate's own window is unchanged: an unmaterialised coordination worktree still fails loud (#4959)."""
+    from mission_runtime import resolve_artifact_surface
+    from specify_cli.coordination.surface_resolver import CoordinationWorktreeUnmaterialized
+
+    slug, mission_id, _target = _landed_coord_mission(repo, mid8="01KZQ3BB")
+    _open_record(repo, mission_id)
+
+    with pytest.raises(CoordinationWorktreeUnmaterialized):
+        resolve_artifact_surface(repo, slug, MissionArtifactKind.ACCEPTANCE_MATRIX)
