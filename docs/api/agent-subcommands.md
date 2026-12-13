@@ -1110,6 +1110,69 @@ _Mission lifecycle commands for AI agents_
 ╰──────────────────────────────────────────────────────────────────────────────╯
 ```
 
+## spec-kitty agent mission consolidate
+
+```
+ Usage: spec-kitty agent mission consolidate [OPTIONS]
+
+ Consolidate an accepted Mission into its target branch.
+
+ A wrapper around ``spec-kitty consolidate`` with agent-side flag names: it
+ resolves the Mission and its target branch, then runs the same
+ consolidation with the given strategy, cleanup choices, ``--push`` and
+ ``--dry-run``. Use ``spec-kitty consolidate`` directly for ``--resume``,
+ ``--abort`` and the attestation options.
+
+ With ``--auto-retry``, a run from the wrong location retries from a
+ deterministic Mission worktree; that needs ``--mission``.
+
+ Examples:
+     # Consolidate into the recorded target branch
+     spec-kitty agent mission consolidate --mission 077-my-mission
+
+     # Consolidate into a named branch
+     spec-kitty agent mission consolidate --mission 077-my-mission --target
+ develop
+
+     # Forecast only
+     spec-kitty agent mission consolidate --mission 077-my-mission --dry-run
+
+     # Keep the worktree and branch afterwards
+     spec-kitty agent mission consolidate --mission 077-my-mission
+ --keep-worktree --keep-branch
+
+╭─ Options ────────────────────────────────────────────────────────────────────╮
+│ --mission                                 <str>  Mission slug (required in   │
+│                                                  multi-mission repos)        │
+│ --target                                  <str>  Target branch for the       │
+│                                                  branch-integration step     │
+│                                                  (required in multi-mission  │
+│                                                  repos)                      │
+│ --strategy                                <str>  Strategy for the            │
+│                                                  branch-integration step:    │
+│                                                  merge, squash, rebase       │
+│                                                  [default: merge]            │
+│ --push                                           Publish to origin after the │
+│                                                  local merge (the operator   │
+│                                                  publish step)               │
+│ --dry-run                                        Show actions without        │
+│                                                  executing                   │
+│ --keep-branch        --delete-branch             Keep or delete mission      │
+│                                                  branch after merge          │
+│                                                  (default: retain-gate       │
+│                                                  choice)                     │
+│ --keep-worktree      --remove-worktree           Keep or remove worktree     │
+│                                                  after merge (default:       │
+│                                                  retain-gate choice)         │
+│ --auto-retry         --no-auto-retry             Auto-navigate to a          │
+│                                                  deterministic mission       │
+│                                                  worktree if in the wrong    │
+│                                                  location                    │
+│                                                  [default: no-auto-retry]    │
+│ --help           -h                              Show this message and exit. │
+╰──────────────────────────────────────────────────────────────────────────────╯
+```
+
 ## spec-kitty agent mission create
 
 ```
@@ -1412,73 +1475,6 @@ _Mission lifecycle commands for AI agents_
 │                                            object -- investigate that        │
 │                                            divergence manually.              │
 │ --help                     -h              Show this message and exit.       │
-╰──────────────────────────────────────────────────────────────────────────────╯
-```
-
-## spec-kitty agent mission merge
-
-```
- Usage: spec-kitty agent mission merge [OPTIONS]
-
- Merge mission branch into target branch.
-
- This command:
- 1. Validates the mission is accepted
- 2. Merges the mission branch into target (usually 'main')
- 3. Cleans up worktree
- 4. Deletes the mission branch
-
- Auto-retry logic:
- If current branch doesn't match feature pattern and auto-retry is enabled,
- it retries only when --mission is provided so worktree selection is
- deterministic.
-
- Delegates to existing tasks_cli.py merge implementation.
-
- Examples:
-     # Merge into main branch
-     spec-kitty agent mission merge --mission 077-my-mission
-
-     # Merge into specific branch with push
-     spec-kitty agent mission merge --mission 077-my-mission --target develop
- --push
-
-     # Dry-run mode
-     spec-kitty agent mission merge --mission 077-my-mission --dry-run
-
-     # Keep worktree and branch after merge
-     spec-kitty agent mission merge --mission 077-my-mission --keep-worktree
- --keep-branch
-
-╭─ Options ────────────────────────────────────────────────────────────────────╮
-│ --mission                                 <str>  Mission slug (required in   │
-│                                                  multi-mission repos)        │
-│ --target                                  <str>  Target branch for the       │
-│                                                  branch-integration step     │
-│                                                  (required in multi-mission  │
-│                                                  repos)                      │
-│ --strategy                                <str>  Strategy for the            │
-│                                                  branch-integration step:    │
-│                                                  merge, squash, rebase       │
-│                                                  [default: merge]            │
-│ --push                                           Publish to origin after the │
-│                                                  local merge (the operator   │
-│                                                  publish step)               │
-│ --dry-run                                        Show actions without        │
-│                                                  executing                   │
-│ --keep-branch        --delete-branch             Keep or delete mission      │
-│                                                  branch after merge          │
-│                                                  (default: retain-gate       │
-│                                                  choice)                     │
-│ --keep-worktree      --remove-worktree           Keep or remove worktree     │
-│                                                  after merge (default:       │
-│                                                  retain-gate choice)         │
-│ --auto-retry         --no-auto-retry             Auto-navigate to a          │
-│                                                  deterministic mission       │
-│                                                  worktree if in the wrong    │
-│                                                  location                    │
-│                                                  [default: no-auto-retry]    │
-│ --help           -h                              Show this message and exit. │
 ╰──────────────────────────────────────────────────────────────────────────────╯
 ```
 

@@ -42,7 +42,7 @@ In your terminal:
 spec-kitty consolidate --mission 015-user-authentication
 ```
 
-`--mission` names the Mission; it accepts the slug, the `mid8` or the Mission ID. The command was renamed from `spec-kitty merge`, and the old name now exits with an error. Replace it in scripts and notes.
+`--mission` names the Mission; it accepts the slug, the `mid8` or the Mission ID. The command used to be called `merge`; that name no longer exists. Replace it in scripts and notes.
 
 If a run stops, see [How to Troubleshoot Merge Issues](../recovery/troubleshoot-merge.md).
 

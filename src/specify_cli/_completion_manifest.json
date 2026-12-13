@@ -115,8 +115,8 @@
        "hidden": false,
        "deprecated": false
       },
-      "merge": {
-       "help": "Merge mission branch into target branch.\n\nThis command:\n1. Validates the mission is accepted\n2. Merges the mission branch into target (usually 'main')\n3. Cleans up worktree\n4. Deletes the mission branch\n\nAuto-retry logic:\nIf current branch doesn't match feature pattern and auto-retry is enabled,\nit retries only when --mission is provided so worktree selection is deterministic.\n\nDelegates to existing tasks_cli.py merge implementation.\n\nExamples:\n    # Merge into main branch\n    spec-kitty agent mission merge --mission 077-my-mission\n\n    # Merge into specific branch with push\n    spec-kitty agent mission merge --mission 077-my-mission --target develop --push\n\n    # Dry-run mode\n    spec-kitty agent mission merge --mission 077-my-mission --dry-run\n\n    # Keep worktree and branch after merge\n    spec-kitty agent mission merge --mission 077-my-mission --keep-worktree --keep-branch",
+      "consolidate": {
+       "help": "Consolidate an accepted Mission into its target branch.\n\nA wrapper around ``spec-kitty consolidate`` with agent-side flag names: it\nresolves the Mission and its target branch, then runs the same\nconsolidation with the given strategy, cleanup choices, ``--push`` and\n``--dry-run``. Use ``spec-kitty consolidate`` directly for ``--resume``,\n``--abort`` and the attestation options.\n\nWith ``--auto-retry``, a run from the wrong location retries from a\ndeterministic Mission worktree; that needs ``--mission``.\n\nExamples:\n    # Consolidate into the recorded target branch\n    spec-kitty agent mission consolidate --mission 077-my-mission\n\n    # Consolidate into a named branch\n    spec-kitty agent mission consolidate --mission 077-my-mission --target develop\n\n    # Forecast only\n    spec-kitty agent mission consolidate --mission 077-my-mission --dry-run\n\n    # Keep the worktree and branch afterwards\n    spec-kitty agent mission consolidate --mission 077-my-mission --keep-worktree --keep-branch",
        "hidden": false,
        "deprecated": false
       },
@@ -864,11 +864,6 @@
    "help": "Regenerate all derived views from the canonical event log.\n\nFor each feature (or a single feature when --mission is given),\nwrites the following files to ``.kittify/derived/<slug>/``:\n\n- ``status.json`` — full StatusSnapshot\n- ``board-summary.json`` — lane counts and WP lists\n- ``progress.json`` — lane-weighted progress percentage\n- ``lifecycle.json`` — canonical active/recent/stale/abandoned mission state\n\nA coordination-routed Mission is reduced from its coordination surface's\nevent log. To find that log this command may create the coordination\nworktree (one ``git worktree add`` per coordination-routed Mission, done\nonce) and, for a Mission created before the coordination surface was\nseeded, seed it. ``lanes`` and ``single_branch`` Missions are reduced from\nthe repository root checkout exactly as before. A Mission whose coordination\nbranch exists only on a remote, or whose logs diverged, is reported in the\nerror summary and the remaining Missions are still processed.\n\nExamples::\n\n    spec-kitty materialize\n    spec-kitty materialize --mission 034-my-feature\n    spec-kitty materialize --json",
    "hidden": false,
    "deprecated": false
-  },
-  "merge": {
-   "help": "[REMOVED] Renamed to ``spec-kitty consolidate`` -- this stub always fails.",
-   "hidden": true,
-   "deprecated": true
   },
   "merge-driver-acceptance-matrix": {
    "help": "Row-aware, 3-way merge of ``acceptance-matrix.json``; write result to ``ours`` (FR-008).",

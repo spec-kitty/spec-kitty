@@ -331,7 +331,7 @@ app.command(name="create")(create_mission)
 app.command(name="check-prerequisites")(check_prerequisites)
 app.command(name="setup-plan")(setup_plan)
 app.command(name="accept")(accept_feature)
-app.command(name="merge")(merge_feature)
+app.command(name="consolidate")(merge_feature)
 app.command(name="finalize-tasks")(finalize_tasks)
 app.command(name="repair")(repair_mission)
 

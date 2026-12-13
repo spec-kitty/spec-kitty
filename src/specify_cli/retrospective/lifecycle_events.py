@@ -248,10 +248,11 @@ class RetrospectiveCaptureFailed:
 
 @dataclass
 class RetrospectiveSkipped:
-    """Emitted when the strict gate is bypassed via ``--skip-retrospective``.
+    """Emitted when a retrospective is skipped with a recorded reason.
 
-    Only emitted under strict policy (``timing: before_completion + failure_policy: block``
-    AND ``enabled: true``). Never emitted under default policy (no gate to skip).
+    The ``--skip-retrospective`` flag this event was written for no longer exists;
+    today the backfill of ``spec-kitty retrospect`` emits it, with ``--emit-skipped``,
+    for a Mission it skips.
 
     Contract: contracts/retrospective-events.contract.md § RetrospectiveSkipped
 
@@ -588,7 +589,7 @@ def emit_skipped(
         skip_reason: Operator-provided reason for the bypass. MUST be non-empty.
         skip_reason_source: Where the reason came from.
         policy_source: Resolver source-map snapshot.
-        actor: The human (or automation) who invoked ``--skip-retrospective``.
+        actor: The human (or automation) on whose behalf the retrospective was skipped.
         would_have_attempted: True if the runtime had loaded policy and was ready
             to dispatch. Always True today; reserved for future paths.
         execution_mode: Execution context.

@@ -168,7 +168,7 @@ def test_agent_mission_merge_reaches_consolidate_with_real_option_values(
 
     result = runner.invoke(
         app,
-        ["merge", "--mission", "077-mission-terminology-cleanup", "--dry-run"],
+        ["consolidate", "--mission", "077-mission-terminology-cleanup", "--dry-run"],
     )
 
     assert result.exit_code == 0, result.output
