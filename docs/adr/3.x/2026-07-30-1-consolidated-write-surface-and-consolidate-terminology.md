@@ -333,9 +333,14 @@ the Primary Branch up to date when the merge happened on the remote.
   supported route on a protected Primary Branch.
 - A Mission with a baseline but no `merged_at` (a legacy one, or reopened) and an abandoned
   consolidation record both stay CONSOLIDATING, on the old route.
-- `accept --mode pr --merge-commit` records the landing in the middle of its run. On a
-  coordination topology, its residual commit of coordination-side files written earlier in that
-  run is now refused instead of committed to the coordination branch.
+- `accept --mode pr --merge-commit` records the landing in the middle of its run (#8161). On a
+  default Mission settled to `lanes_with_coord`, the residual this amendment predicted does not
+  occur. `accept` exits 0 with clean checkouts,
+  commits its records (the landing record in `meta.json` included) on the Mission branch, which is
+  also its coordination branch, and names `spec-kitty consolidate` as the route, which lands them
+  on the target. Why the residual commit does not take the closed-phase route there is not
+  established. Pinned through the real CLI by
+  `tests/integration/test_8161_accept_pr_merge_commit_coordination.py`.
 
 **Consequence.** An E1 Mission that was consolidated before this change, kept its coordination
 branch and received coordination writes after the close has those commits stranded there. They
