@@ -96,14 +96,16 @@ def test_in_span_commit_keeps_unrelated_staged_content_out_and_staged(repo: Path
     assert _git(repo, "diff", "--cached", "--name-only") == "other.txt"
 
 
-def test_in_span_commit_stays_unsigned_like_the_porcelain_path(repo: Path) -> None:
+def test_in_span_commit_honours_signing_like_the_porcelain_path(repo: Path) -> None:
+    """#5197: the in-span path no longer forces signing off; a broken signer refuses it and nothing lands."""
     _git(repo, "config", "commit.gpgsign", "true")
     _git(repo, "config", "gpg.program", "false")  # any signing attempt fails
+    before = _tip(repo)
 
-    with reporting_advance_intents(lambda *_: None):
-        result = _commit_status(repo)
+    with reporting_advance_intents(lambda *_: None), pytest.raises(RuntimeError, match=r"commit\.gpgsign"):
+        _commit_status(repo)
 
-    assert _tip(repo) == result.sha
+    assert _tip(repo) == before
 
 
 def test_in_span_unchanged_content_is_the_benign_no_op(repo: Path) -> None:

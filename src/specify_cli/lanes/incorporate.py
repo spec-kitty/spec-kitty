@@ -573,7 +573,7 @@ def incorporate_sibling(checkout: Path, sibling: SiblingStamp) -> IncorporateOut
     if sha_reachable_from(checkout, sibling.stamp, "HEAD"):
         return IncorporateOutcome(sibling, merged=False, already_present=True, merge_sha=None, conflicted_paths=(), checkout=checkout)
     _guard_merge_attributes(checkout, sibling, env)
-    result = run_committing_op(checkout, "merge", ["--no-ff", "-m", merge_message(sibling), sibling.stamp], env=env, disable_gpgsign=False)
+    result = run_committing_op(checkout, "merge", ["--no-ff", "-m", merge_message(sibling), sibling.stamp], env=env)
     if result.returncode == 0:
         try:
             head = resolve_commit(checkout, "HEAD")
