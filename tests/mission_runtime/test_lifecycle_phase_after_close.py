@@ -279,36 +279,67 @@ def test_a_published_status_write_location_resolves_from_a_checkout_off_the_prim
     assert_consolidated_write_checkout(repo, slug, MissionArtifactKind.PRIMARY_METADATA)  # a PRIMARY kind is not gated
 
 
+def _record_one_decision(slug: str, repo: Path) -> None:
+    """Record one answered decision through the runtime's decision-log writer, as ``next`` does."""
+    from spec_kitty_events.mission_next import DecisionInputAnsweredPayload, RuntimeActorIdentity
+
+    from runtime.next._internal_runtime.events import NullEmitter
+    from runtime.next.runtime_bridge_decision_log import _wrap_with_decision_git_log
+
+    actor = RuntimeActorIdentity(actor_id="test-agent", actor_type="llm")
+    wrapped = _wrap_with_decision_git_log(NullEmitter(), slug, repo)
+    wrapped.emit_decision_input_answered(DecisionInputAnsweredPayload(run_id="run-001", decision_id="dec-001", answer="A", actor=actor))
+
+
 @pytest.mark.parametrize("publish", [False, True], ids=["consolidated", "published"])
-def test_the_decision_log_writer_takes_the_consolidated_route_after_close(repo: Path, publish: bool) -> None:
-    """The DECISION_LOG ruling reaches the one decision-log writer (the runtime bridge).
+def test_a_decision_recorded_after_close_is_committed_on_the_invoking_branch(repo: Path, publish: bool) -> None:
+    """The DECISION_LOG ruling, end to end through the one decision-log writer (the runtime bridge).
 
-    After close it wraps a ``DecisionGitLog`` in the invoking checkout, committing to its branch,
-    instead of refusing a PRIMARY surface under a coordination topology. Published and run on
-    protected ``main``, it refuses before any event is appended (the one closed-phase gate), and a
-    topic branch made from ``main`` takes the log.
+    After close a recorded decision is appended in the invoking checkout and committed on its
+    branch, never on the coordination branch. Published and run on protected ``main``, the writer
+    refuses before any event is appended, and a topic branch made from ``main`` takes the log.
     """
-    from unittest.mock import MagicMock
-
-    from runtime.next._internal_runtime.events import RuntimeEventEmitter
-    from runtime.next.runtime_bridge_decision_log import DecisionGitLogUnavailable, _wrap_with_decision_git_log
-    from specify_cli.events.decision_log import DecisionGitLog
+    from runtime.next.runtime_bridge_decision_log import DecisionGitLogUnavailable
 
     slug, _mission_id, target = _landed_coord_mission(repo, mid8="01KZQ5AA")
-    decisions = repo / "kitty-specs" / slug / "decisions.events.jsonl"
+    relative = f"kitty-specs/{slug}/decisions.events.jsonl"
+    branch = target
     if publish:
         _merge_into_main(repo, target)
-        assert _git(repo, "rev-parse", "--abbrev-ref", "HEAD").stdout.strip() == "main"
         with pytest.raises(DecisionGitLogUnavailable, match="PROTECTED_BRANCH_REFUSED"):
-            _wrap_with_decision_git_log(MagicMock(spec=RuntimeEventEmitter), slug, repo)
-        assert not decisions.exists()
-        _git(repo, "switch", "-q", "-c", "decisions/topic")
+            _record_one_decision(slug, repo)
+        assert not (repo / relative).exists()
+        branch = "decisions/topic"
+        _git(repo, "switch", "-q", "-c", branch)
+    others_before = _git(repo, "for-each-ref", "--format=%(refname) %(objectname)", "--exclude", f"refs/heads/{branch}").stdout
+    tip_before = _git(repo, "rev-parse", branch).stdout.strip()
 
-    wrapped = _wrap_with_decision_git_log(MagicMock(spec=RuntimeEventEmitter), slug, repo)
+    _record_one_decision(slug, repo)
 
-    assert isinstance(wrapped, DecisionGitLog)
-    assert wrapped._decisions_file == decisions
-    assert wrapped._target == CommitTarget(ref="decisions/topic" if publish else target)
+    assert _git(repo, "rev-parse", f"{branch}~1").stdout.strip() == tip_before
+    assert _git(repo, "show", "--name-only", "--format=", branch).stdout.split() == [relative]
+    assert '"DecisionInputAnswered"' in _git(repo, "show", f"{branch}:{relative}").stdout
+    assert _git(repo, "status", "--porcelain", "--untracked-files=all").stdout.strip() == ""
+    assert _git(repo, "for-each-ref", "--format=%(refname) %(objectname)", "--exclude", f"refs/heads/{branch}").stdout == others_before
+
+
+def test_a_decision_from_a_checkout_without_the_landing_is_refused_and_nothing_is_appended(repo: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """The stale-checkout row: ``CONSOLIDATED_CHECKOUT_MISMATCH`` before any event is appended."""
+    from runtime.next.runtime_bridge_decision_log import DecisionGitLogUnavailable
+
+    slug, _mission_id, target = _landed_coord_mission(repo, mid8="01KZQ5BB")
+    stale = repo.parent / "stale"
+    _git(repo, "worktree", "add", "-q", "-b", "stale", str(stale), f"{target}~1")
+    refs_before = _git(repo, "for-each-ref", "--format=%(refname) %(objectname)").stdout
+    monkeypatch.chdir(stale)
+
+    with pytest.raises(DecisionGitLogUnavailable, match="CONSOLIDATED_CHECKOUT_MISMATCH"):
+        _record_one_decision(slug, repo)
+
+    for checkout in (repo, stale):
+        assert not (checkout / "kitty-specs" / slug / "decisions.events.jsonl").exists()
+        assert _git(checkout, "status", "--porcelain", "--untracked-files=all").stdout.strip() == ""
+    assert _git(repo, "for-each-ref", "--format=%(refname) %(objectname)").stdout == refs_before
 
 
 def test_a_consolidate_run_keeps_its_whole_window_open(repo: Path) -> None:
