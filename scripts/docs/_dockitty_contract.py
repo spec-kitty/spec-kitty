@@ -38,7 +38,7 @@ re-checks this copy. Not mirrored (they need inputs core does not have, or only
 add advisories): the charter overrides (core's ``docs/_meta/charter.yaml`` declares only the
 ``adr.id`` axis, which no frontmatter rule reads), the path-derived ``type`` advisory, the
 generated-page exemptions (core has no generated pages), the shape errors of optional fields
-core does not use (``tom_classification`` entries, ``sidebar_child_cap``), the
+core does not use (``tom_classification`` entries, ``sidebar_child_cap``, ``hub_page_size``), the
 ``tom_classification`` key-spelling advisory and the ``required_fields.when_status`` rule (its
 charter declares no such rule), the OKF advisories (``okf_version``, actor shapes), and the written-out
 date forms upstream still accepts for old pages (``October 1, 2026``), which this
@@ -333,7 +333,7 @@ def is_immutable(rel_under_docs: str) -> bool:
 # ---------------------------------------------------------------------------
 
 #: The doc-kitty commit the rules below are copied from; ``site/package.json`` pins the same one.
-DOCKITTY_PIN: Final[str] = "c43678ef2d58149530b472b3bd3f5300a8fcd295"
+DOCKITTY_PIN: Final[str] = "b570498c8857e597ed9d1f650d0c435b6b6301c8"
 
 #: ``CANONICAL_REQUIRED``: an absent (or empty) member is an error.
 REQUIRED_FIELDS: Final[tuple[str, ...]] = ("title", "description", "doc_status", "updated", "kind")
