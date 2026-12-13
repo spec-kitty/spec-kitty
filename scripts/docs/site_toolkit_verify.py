@@ -6,14 +6,18 @@ the pinned commit. This check restores that: it fetches the pinned commit with g
 (git verifies every object it receives against its hash, so the commit's tree is
 content-addressed) and requires every file pnpm installed to have exactly the git
 blob id the commit records for it under ``src/``. A file the commit does not hold, or
-holds with other content, fails the check.
+holds with other content, fails the check. A published file that is missing is not
+detected (an import of it then fails).
 
 pnpm installs only the files the toolkit's ``package.json`` publishes, so files of
-``src/`` that are not installed are not an error. The toolkit's own ``node_modules/``
-(pnpm's links) is not part of the package and is skipped.
+``src/`` that are not installed are not an error. pnpm's bin links,
+``node_modules/.bin/``, are skipped; anything else under the package's
+``node_modules/`` must match the commit like any other file.
 
-Run it after ``pnpm install --frozen-lockfile`` and before anything executes toolkit
-code (the frontmatter gate, the build). Standard library and the ``git`` binary only.
+Run it after ``pnpm install --frozen-lockfile --ignore-scripts`` and before anything
+executes toolkit code (``pnpm rebuild``, the frontmatter gate, the build): without
+``--ignore-scripts`` a tampered tarball could run its own ``prepare`` script during the
+install by naming itself after an allowed build. Standard library and ``git`` only.
 """
 
 from __future__ import annotations
@@ -79,7 +83,7 @@ def _installed_files(package_dir: Path) -> list[str]:
     files = [
         path.relative_to(package_dir).as_posix()
         for path in package_dir.rglob("*")
-        if (path.is_file() or path.is_symlink()) and path.relative_to(package_dir).parts[0] != "node_modules"
+        if (path.is_file() or path.is_symlink()) and path.relative_to(package_dir).parts[:2] != ("node_modules", ".bin")
     ]
     return sorted(files)
 

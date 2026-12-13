@@ -549,13 +549,14 @@ _VERIFY = "scripts.docs.site_toolkit_verify"
 
 
 def _verify_order_violations(lines: list[str]) -> list[str]:
-    """The verify step follows the frozen install and precedes every line that runs toolkit code."""
+    """The install runs no package script, and the verify follows it and precedes every line that runs package code."""
     install = next((i for i, line in enumerate(lines) if "pnpm install --frozen-lockfile" in line), None)
     verify = next((i for i, line in enumerate(lines) if _VERIFY in line), None)
     if install is None or verify is None:
         return ["missing: " + ("frozen install" if install is None else "toolkit verify")]
-    toolkit = [i for i, line in enumerate(lines) if "pnpm exec" in line or "pnpm run" in line or "pnpm --dir site exec" in line]
-    found = [] if install < verify else ["the toolkit verify runs before the install"]
+    toolkit = [i for i, line in enumerate(lines) if any(call in line for call in ("pnpm exec", "pnpm run", "pnpm --dir site exec", "pnpm rebuild"))]
+    found = [] if "--ignore-scripts" in lines[install] else ["the install runs package scripts before the verify (no --ignore-scripts)"]
+    found += [] if install < verify else ["the toolkit verify runs before the install"]
     return found + [f"toolkit code runs before the verify: {lines[i].strip()}" for i in toolkit if i < verify]
 
 
@@ -569,8 +570,9 @@ def test_make_docs_site_verifies_the_toolkit_before_running_it() -> None:
 
 
 def test_a_missing_or_late_toolkit_verify_is_caught() -> None:
-    good = ["pnpm install --frozen-lockfile", f"python3 -m {_VERIFY}", "pnpm exec dockitty-validate-frontmatter"]
+    good = ["pnpm install --frozen-lockfile --ignore-scripts", f"python3 -m {_VERIFY}", "pnpm rebuild", "pnpm exec dockitty-validate-frontmatter"]
 
     assert _verify_order_violations(good) == []
-    assert _verify_order_violations([good[0], good[2]]) == ["missing: toolkit verify"]
-    assert _verify_order_violations([good[0], good[2], good[1]]) == ["toolkit code runs before the verify: pnpm exec dockitty-validate-frontmatter"]
+    assert _verify_order_violations([good[0], good[3]]) == ["missing: toolkit verify"]
+    assert _verify_order_violations([good[0], good[2], good[1]]) == ["toolkit code runs before the verify: pnpm rebuild"]
+    assert _verify_order_violations(["pnpm install --frozen-lockfile", good[1]]) == ["the install runs package scripts before the verify (no --ignore-scripts)"]

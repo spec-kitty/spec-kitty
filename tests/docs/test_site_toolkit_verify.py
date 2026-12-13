@@ -47,7 +47,7 @@ def setup(tmp_path: Path) -> tuple[Path, str, Path]:
     for name in ("package.json", "index.ts", "lib/a.mjs"):
         (installed / name).parent.mkdir(parents=True, exist_ok=True)
         shutil.copy(upstream / "src" / name, installed / name)
-    (installed / "node_modules" / ".bin").mkdir(parents=True)  # pnpm's links, not part of the package
+    (installed / "node_modules" / ".bin").mkdir(parents=True)  # pnpm's bin links, not part of the package
     (installed / "node_modules" / ".bin" / "tool").write_text("#!/bin/sh\n")
     return site, f"file://{upstream}", installed
 
@@ -96,3 +96,12 @@ def test_the_cli_reports_and_exits_nonzero_on_a_mismatch(setup: tuple[Path, str,
     (installed / "index.ts").write_text("tampered\n")
     assert verify_mod.main(["--site-dir", str(site), "--repo-url", url]) == 1
     assert "content differs:   index.ts" in capsys.readouterr().err
+
+
+def test_a_module_planted_in_the_package_node_modules_fails(setup: tuple[Path, str, Path]) -> None:
+    """Only pnpm's ``node_modules/.bin`` links are skipped; Node resolves bare imports from the rest first."""
+    site, url, installed = setup
+    (installed / "node_modules" / "astro").mkdir(parents=True)
+    (installed / "node_modules" / "astro" / "index.js").write_text("// shadows the real astro\n")
+    with pytest.raises(verify_mod.VerifyError, match=r"not in the commit: node_modules/astro/index\.js"):
+        verify_mod.verify(site, repo_url=url)
