@@ -55,7 +55,7 @@ _DOCTOR_UNSAFE_FLAGS: frozenset[str] = frozenset({"--fix", "--apply", "--prune",
 
 #: Every ``doctor`` subcommand that is SAFE in its report form and UNSAFE with a flag of
 #: :data:`_DOCTOR_UNSAFE_FLAGS` (#8132: the diagnostics must stay reachable on a project the
-#: gate blocks). ``tests/specify_cli/compat/test_safety_modes_coverage.py`` fails when a
+#: gate blocks). ``tests/specify_cli/compat/test_safety_modes_classify_every_command.py`` fails when a
 #: doctor subcommand is missing, so a new one is classified on purpose, never by default.
 _DOCTOR_REPORT_SUBCOMMANDS: frozenset[str] = frozenset(
     {
@@ -120,7 +120,7 @@ def _mission_state_predicate(invocation: _InvocationProtocol) -> Safety:
 # ---------------------------------------------------------------------------
 # Read-only API verbs and parser/usage errors must keep their JSON contract.
 # State-mutating verbs are unsafe under a schema mismatch or the upgrade floor.
-# ``tests/specify_cli/compat/test_safety_modes_coverage.py`` requires every verb of the
+# ``tests/specify_cli/compat/test_safety_modes_classify_every_command.py`` requires every verb of the
 # orchestrator-api app to be in exactly one of the two sets (#8132: the mutating list had
 # gone stale, naming ``merge-mission`` and missing a dozen verbs).
 _ORCHESTRATOR_API_READ_ONLY_SUBCOMMANDS: frozenset[str] = frozenset(
