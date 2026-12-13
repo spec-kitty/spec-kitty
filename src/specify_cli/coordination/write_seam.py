@@ -120,10 +120,9 @@ from kernel.git import GitCommandError, status_entries
 from specify_cli.coordination.commit_outcome import SurfaceOutcome
 from specify_cli.coordination.commit_router import (
     CommitRouterResult,
-    ClosedPhaseWriteRefused,
-    closed_phase_write_destination,
     commit_for_mission,
 )
+from specify_cli.coordination import commit_router as _commit_router
 from specify_cli.core.commit_guard import GuardCapability
 from specify_cli.missions._read_path_resolver import StatusReadPathNotFound
 
@@ -478,10 +477,13 @@ def _consolidated_write_or_refusal(
     asserts a protected-flow capability, so protection is checked here, honouring the
     operator hatch the policy folds in.
     """
+    # Looked up on the module at call time, so the gate and its exception always come from the
+    # same module object (a test that reloads ``commit_router`` must not split them).
     try:
-        return closed_phase_write_destination(repo_root, mission_slug, kind, policy)
-    except ClosedPhaseWriteRefused as exc:
+        destination: tuple[Path, str] | None = _commit_router.closed_phase_write_destination(repo_root, mission_slug, kind, policy)
+    except _commit_router.ClosedPhaseWriteRefused as exc:
         return WriteSeamResult(status=_STATUS_REFUSED, entry_id=entry_id, destination_surface=None, diagnostic=str(exc))
+    return destination
 
 
 def _commit_post_consolidation_write(
