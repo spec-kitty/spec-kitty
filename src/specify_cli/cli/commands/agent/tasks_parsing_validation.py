@@ -33,6 +33,7 @@ without re-importing the god-module.
 from __future__ import annotations
 
 import logging
+import shlex
 import subprocess
 from collections.abc import Callable, Mapping, Sequence
 from kernel.git import StatusEntry, status_entries
@@ -54,6 +55,7 @@ from specify_cli.core.constants import (
     MISSION_TYPE_RESEARCH,
 )
 from specify_cli.lanes._git import lane_has_commit_beyond_base
+from specify_cli.lanes.lane_specs_hygiene import LaneArtifactHome, carried_to_home, present_at, resolve_lane_artifact_home
 from specify_cli.meta_keys import TOPOLOGY_SOURCE_KEY, TopologySource
 from specify_cli.status import (
     Lane,
@@ -814,50 +816,85 @@ def _check_kitty_specs_contamination(
             feature_dir=feature_dir,
             retry=f"spec-kitty agent tasks move-task {wp_id} --to {target_lane}",
         )
+    home = resolve_lane_artifact_home(repo_root, mission_slug) if repo_root is not None and mission_slug else None
+    if home is not None and home.branch != _guard_base and contamination_files:
+        # A file already carried to the lane artifact home is preserved there (#5744).
+        carried = carried_to_home(worktree_path, contamination_files, home.branch)
+        contamination_files = [path for path in contamination_files if path not in carried]
     if not contamination_files:
         return None
+    return _lane_specs_refusal(
+        contamination_files,
+        worktree_path=worktree_path,
+        guard_base=_guard_base,
+        planning_branch=_planning_branch,
+        home=home,
+        wp_id=wp_id,
+        target_lane=target_lane,
+    )
 
-    guidance: list[str] = []
-    guidance.append("Committed kitty-specs files on this lane branch:")
-    for path in contamination_files[:5]:
-        guidance.append(f"  {path}")
-    if len(contamination_files) > 5:
-        guidance.append(f"  ... and {len(contamination_files) - 5} more")
-    guidance.append("")
-    if _planning_branch:
-        _first_planning_path = contamination_files[0] if contamination_files else f"{KITTY_SPECS_DIR}/<path-to-file>"
-        guidance.append(
-            f"{KITTY_SPECS_DIR}/ changes are not allowed on lane branches.\n"
-            f"Planning artifacts must live on: {_planning_branch}\n\n"
-            f"To verify a file exists on the planning branch:\n"
-            f"  git show {_planning_branch}:{_first_planning_path}"
-        )
-    else:
-        guidance.append(f"{KITTY_SPECS_DIR}/ changes are not allowed on lane branches (planning branch unknown — check {KITTY_SPECS_DIR}/ on the base branch).")
-    guidance.append("")
-    guidance.append(f"Clean the branch before moving to {target_lane}:")
-    guidance.append(f"  cd {worktree_path}")
-    # #3931 F-30 (P0, data-loss): scope the restore to the NAMED offending files
-    # and source it from the MERGE-BASE of this lane and its planning branch --
-    # never `--source <planning-tip> -- kitty-specs/`. A directory-scoped restore
-    # from the planning tip pulls every other mission's advanced planning content
-    # into the lane AND deletes lane-local files the planning branch does not
-    # carry (issue-matrix.json, acceptance-matrix.json; PR #4881, epic #4915).
+
+def _lane_specs_refusal(
+    files: list[str],
+    *,
+    worktree_path: Path,
+    guard_base: str,
+    planning_branch: str | None,
+    home: LaneArtifactHome | None,
+    wp_id: str,
+    target_lane: str,
+) -> list[str]:
+    """Refusal text whose remedy loses nothing (#5744).
+
+    A file the lane holds is carried to the Mission's lane artifact home (the
+    coordination branch, else the planning branch); a copy equal to the home's is not
+    counted, so the lane copy may stay. Only a file the lane deleted is restored, from
+    the lane's merge-base with the planning branch, which brings it back. The former
+    remedy restored every file from that merge-base, which deleted a file the lane
+    created and reverted a lane edit (#3931 F-30 follow-up).
+    """
+    from specify_cli.core.git_ops import get_current_branch
     from specify_cli.core.vcs.git import git_merge_base
 
-    _restore_base = git_merge_base(worktree_path, "HEAD", _guard_base) or f"$(git merge-base HEAD {_guard_base})"
-    guidance.append(f"  {restore_recipe(contamination_files, source=_restore_base)}")
-    # FR-018 (WP03 review cycle 1, #1): --to-branch must name worktree_path's
-    # OWN checked-out branch, resolved here with one extra git call -- never
-    # check_branch/_guard_base, which is the comparison BASE this lane
-    # diverges from, not the destination the commit must land on. Naming
-    # check_branch would print a recipe safe-commit's own HEAD-match guard
-    # then refuses to run.
-    from specify_cli.core.git_ops import get_current_branch as _get_branch_for_cleanup
+    lane_branch = get_current_branch(worktree_path) or "HEAD"
+    restore_base = git_merge_base(worktree_path, "HEAD", guard_base)
+    deleted = [path for path in files if not present_at(worktree_path, "HEAD", path) and restore_base and present_at(worktree_path, restore_base, path)]
+    held = [path for path in files if path not in deleted]
 
-    _cleanup_branch = _get_branch_for_cleanup(worktree_path)
-    _cleanup_recipe = safe_commit_recipe([f"{KITTY_SPECS_DIR}/"], "chore: remove planning artifacts from lane branch", _cleanup_branch)
-    guidance.append(f"  {_cleanup_recipe}")
+    guidance = ["Committed kitty-specs files on this lane branch:"]
+    guidance.extend(f"  {path}" for path in files[:5])
+    if len(files) > 5:
+        guidance.append(f"  ... and {len(files) - 5} more")
+    guidance.append("")
+    if home is not None:
+        kind = "the coordination branch" if home.is_coordination else "the Mission's planning branch"
+        guidance.append(f"{KITTY_SPECS_DIR}/ changes are not allowed on lane branches. They belong on {home.branch} ({kind}).")
+    elif planning_branch:
+        guidance.append(f"{KITTY_SPECS_DIR}/ changes are not allowed on lane branches. Planning artifacts must live on: {planning_branch}")
+        guidance.append(f"To see a file on the planning branch: git show {planning_branch}:{files[0]}")
+    else:
+        guidance.append(f"{KITTY_SPECS_DIR}/ changes are not allowed on lane branches (planning branch unknown — check {KITTY_SPECS_DIR}/ on the base branch).")
+    if held:
+        target = home.branch if home is not None else (planning_branch or guard_base)
+        guidance.append("")
+        guidance.append(f"Keep each file by carrying the lane's change to {target}; nothing is deleted, and the lane copy may stay:")
+        if home is not None and home.checkout is not None:
+            guidance.append(f"  cd {home.checkout}")
+        else:
+            guidance.append(f"  cd <a checkout of {target}>   # no checkout holds it; `git worktree add <path> {target}`")
+        # A three-way apply of the lane's own change: a newer edit on the home survives, and
+        # an overlap stops with conflict markers instead of overwriting either side.
+        base = restore_base or f"$(git merge-base {lane_branch} {guard_base})"
+        for path in held:
+            guidance.append(f"  git diff --binary {base} {shlex.quote(lane_branch)} -- {shlex.quote(path)} | git apply --3way")
+        guidance.append(f"  {safe_commit_recipe(held, f'chore({wp_id}): carry lane kitty-specs files', target)}")
+        guidance.append("If git apply reports a conflict, resolve it in that file (keep both sides' content), then run the safe-commit line.")
+    if deleted:
+        guidance.append("")
+        guidance.append("Bring back the kitty-specs files this lane deleted:")
+        guidance.append(f"  cd {worktree_path}")
+        guidance.append(f"  {restore_recipe(deleted, source=restore_base)}")
+        guidance.append(f"  {safe_commit_recipe(deleted, 'chore: restore kitty-specs files deleted on the lane', lane_branch)}")
     guidance.append("")
     guidance.append(f"Then retry: spec-kitty agent tasks move-task {wp_id} --to {target_lane}")
     return guidance
