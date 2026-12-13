@@ -417,7 +417,7 @@ def test_upgrade_invariant_every_touched_checkout_ends_clean(tmp_path: Path) -> 
     `from_version != target_version`, making the test vacuous.
     """
     root = tmp_path / "repo"
-    _init_repo(root)
+    _init_repo(root, version="3.2.7")  # at the upgrade floor, below the stub's 3.2.9
     wt = _add_worktree(root, "m-lane-e", f"{NON_INTEGRATING_PREFIX}m-lane-e")
 
     # Pre-existing dirt in the lane worktree (must survive uncommitted).
@@ -682,32 +682,6 @@ def test_upgrade_commit_taints_explicit_transformed_relocation(tmp_path: Path) -
 
     assert (committed, paths, warning) == (False, [], None)
     assert _dirty(root), "transformed operator content must remain for manual review"
-
-
-def test_legacy_lane_migration_preserves_dirty_source_ownership(tmp_path: Path) -> None:
-    """The production 0.9.0 rewrite declares its transformed move provenance."""
-    from specify_cli.upgrade import autocommit
-    from specify_cli.upgrade.migrations.m_0_9_0_frontmatter_only_lanes import (
-        FrontmatterOnlyLanesMigration,
-    )
-
-    root = tmp_path / "repo"
-    _init_repo(root)
-    source = root / "kitty-specs" / "001-feature" / "tasks" / "planned" / "WP01.md"
-    source.parent.mkdir(parents=True)
-    source.write_text("---\ntitle: Original\n---\n", encoding="utf-8")
-    _git(root, "add", ".")
-    _git(root, "commit", "-q", "-m", "track legacy lane")
-
-    source.write_text("---\ntitle: Operator edit\n---\n", encoding="utf-8")
-    baseline = autocommit.capture_upgrade_baseline(root)
-    result = FrontmatterOnlyLanesMigration().apply(root)
-    assert result.success
-
-    committed, paths, warning = autocommit.commit_touched_checkout(root, baseline, "0.8.0", "0.9.0")
-
-    assert (committed, paths, warning) == (False, [], None)
-    assert _dirty(root), "the transformed operator edit must remain for review"
 
 
 def test_upgrade_commit_detects_new_file_beneath_preexisting_untracked_directory(

@@ -29,9 +29,9 @@ from specify_cli.upgrade.migrations.m_4_0_0rc8_backfill_migration_ledger import 
 )
 from specify_cli.upgrade.registry import MigrationRegistry, _within_target, migration_settled
 
-_RECORDED_VERSION = "3.2.0"
-_BELOW = "0.2.0_specify_to_kittify"
-_LISTED_SKIPPED = "0.4.8_gitignore_agents"
+_RECORDED_VERSION = "3.2.7"  # the upgrade floor: the oldest version a project can upgrade from
+_BELOW = "0.9.1_complete_migration"
+_LISTED_SKIPPED = "3.1.2_globalize_commands"
 _ABOVE = "4_0_0rc5_heal_run_index_paths"
 _CLONE_LOCAL_BELOW = "0.13.1_exclude_worktrees"
 _RC8_LATER = "4.0.0rc8_project_intent_directive_rename"
@@ -81,8 +81,8 @@ def test_empty_applied_list_settles_every_tracked_migration_below_the_version(tm
 
 def test_a_migration_at_the_recorded_version_stays_pending(tmp_path: Path) -> None:
     """The retired window still selected a same-version migration when its detect() held."""
-    at_version = next(m for m in MigrationRegistry.get_all() if m.target_version == "3.2.4" and not m.clone_local_effect)
-    project = _project(tmp_path, version="3.2.4")
+    at_version = next(m for m in MigrationRegistry.get_all() if m.target_version == "4.0.0rc7" and not m.clone_local_effect)
+    project = _project(tmp_path, version="4.0.0rc7")
 
     BackfillMigrationLedgerMigration().apply(project)
 

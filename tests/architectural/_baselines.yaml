@@ -168,7 +168,10 @@ test_migration_chain_integrity:
   # in _KNOWN_LINE_JUMPS. Pre-1.0 era (0.2->0.4, 0.4->0.6), the
   # intentional skip of 1.x (0.14->2.0a5), and the canonical-context
   # rewrite (2.2->3.0).
-  known_line_jumps: 4
+  # justification: +2 (0.9.1->0.13.1, 0.13.1->3.1.1) are the gaps left by
+  # removing the migrations below the 3.2.7 upgrade floor; the survivors are
+  # kept for helpers or clone-local effects, not as an upgrade path.
+  known_line_jumps: 6
 
 # tests/contract/test_example_round_trip.py
 # Populated by WP03 after the legacy-contract-allowlist discovery

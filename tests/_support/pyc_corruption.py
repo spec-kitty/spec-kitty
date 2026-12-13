@@ -1,7 +1,7 @@
 """Shared ``.pyc`` corruption constructors for the #4124/#4130 bytecode suites.
 
 Both ``tests/specify_cli/test_bytecode_heal.py`` (the heal-and-retry half)
-and ``tests/specify_cli/cli/commands/test_bytecode_doctor.py`` (the
+and ``tests/specify_cli/cli/commands/unit/test_bytecode_doctor.py`` (the
 read-only detection half) need to build a ``.pyc`` with an intact header
 Python's import machinery would trust, but a body that fails to unmarshal
 -- the interrupted-write shape from #4124. They independently grew their

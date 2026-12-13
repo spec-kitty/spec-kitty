@@ -406,8 +406,8 @@ def _cleanup_merge_workspaces_for_state(
     *,
     mission_slug: str | None,
     state_entry: tuple[str | None, ConsolidationState] | None,
-) -> None:
-    """Clean every runtime workspace key that could belong to a merge state."""
+) -> tuple[str, ...]:
+    """Clean every runtime workspace key that could belong to a merge state; return the kept-commit lines to print (#7302)."""
     cleanup_keys: list[str] = []
     if state_entry is not None:
         source_key, state = state_entry
@@ -419,6 +419,7 @@ def _cleanup_merge_workspaces_for_state(
         cleanup_keys.extend(_merge_state_key_candidates(repo_root, mission_slug))
         cleanup_keys.append(mission_slug)
 
+    kept: list[str] = []
     for key in dict.fromkeys(key for key in cleanup_keys if key):
         if state_entry is None:
             # #5111: no state exists for this mission, so a reconciliation marker
@@ -426,7 +427,8 @@ def _cleanup_merge_workspaces_for_state(
             # survives workspace cleanup like state.json). Drop it through the
             # single record-clear owner so the runtime dir can be removed.
             clear_state(repo_root, key)
-        cleanup_merge_workspace(key, repo_root)
+        kept.extend(cleanup_merge_workspace(key, repo_root))
+    return tuple(kept)
 
 
 def _persisted_merge_target(repo_root: Path, mission_slug: str | None) -> str | None:

@@ -2,7 +2,7 @@
 
 Families 6 and 7 of the writer census (data-model.md section 2):
 
-* ``verdict_provenance_backfill.backfill_verdict_provenance`` -- the
+* ``verdict_provenance_backfill._backfill_verdict_provenance`` -- the
   ``slot_present`` event-log read and the append now share ONE lock
   acquisition (T004).
 * ``backfill_runtime_state.backfill_runtime_state`` -- the claim-anchor read,
@@ -89,7 +89,7 @@ def verdict_feature_dir(tmp_path: Path) -> Path:
 
 def test_verdict_backfill_reads_and_appends_under_one_lock(verdict_feature_dir: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     observer = _LockObserver(monkeypatch, vpb, ("event_sourced_review_result",))
-    outcome = vpb.backfill_verdict_provenance(verdict_feature_dir)
+    outcome = vpb._backfill_verdict_provenance(verdict_feature_dir)
     assert outcome.appended_wp_ids == ("WP01",)
     expected = _expected_lock(verdict_feature_dir)
     assert observer.at_read["event_sourced_review_result"], "slot_present read never ran"
@@ -99,8 +99,8 @@ def test_verdict_backfill_reads_and_appends_under_one_lock(verdict_feature_dir: 
 
 
 def test_verdict_backfill_is_idempotent(verdict_feature_dir: Path) -> None:
-    assert vpb.backfill_verdict_provenance(verdict_feature_dir).appended_count == 1
-    assert vpb.backfill_verdict_provenance(verdict_feature_dir).appended_count == 0
+    assert vpb._backfill_verdict_provenance(verdict_feature_dir).appended_count == 1
+    assert vpb._backfill_verdict_provenance(verdict_feature_dir).appended_count == 0
 
 
 def test_verdict_backfill_waits_for_a_concurrent_lock_holder(verdict_feature_dir: Path) -> None:
@@ -118,7 +118,7 @@ def test_verdict_backfill_waits_for_a_concurrent_lock_holder(verdict_feature_dir
     holder.start()
     try:
         assert ready.wait(timeout=5)
-        outcome = vpb.backfill_verdict_provenance(verdict_feature_dir)
+        outcome = vpb._backfill_verdict_provenance(verdict_feature_dir)
         finished_at = time.monotonic()
     finally:
         holder.join(timeout=10)

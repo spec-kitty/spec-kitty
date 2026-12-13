@@ -192,10 +192,13 @@ def test_lead_block_length_is_the_annotated_prefix(tmp_path: Path, body: str, ex
     assert lead_block_length(load_manifest_entries(path)) == expected
 
 
-def test_real_lead_block_is_the_backfill_bundle_v2_then_the_cutover() -> None:
-    """ADR 2026-10-17-1 §2, Amendment 2026-10-22: the ledger adoption leads, the v1 bundle
-    upgrade follows (the cutover parses the synthesis manifest as v2/v3), then the
-    charter-pack cutover runs before every other pending migration (FR-012, #3732)."""
+def test_real_lead_block_is_the_backfill_then_the_cutover() -> None:
+    """ADR 2026-10-17-1 §2, Amendment 2026-10-22: the ledger adoption leads, then the
+    charter-pack cutover runs before every other pending migration (FR-012, #3732).
+
+    The v1 bundle upgrade (``3.2.0rc35_charter_bundle_v2``) that once sat between them was
+    removed with the migrations below the 3.2.7 upgrade floor: every project the CLI still
+    upgrades already ran it, so its bundle is v2 or later when the cutover parses it."""
     entries = load_manifest_entries(MANIFEST_PATH)
     lead = [entry.id for entry in entries[: lead_block_length(entries)]]
-    assert lead == ["4.0.0rc8_backfill_migration_ledger", "3.2.0rc35_charter_bundle_v2", "charter_pack_cutover"]
+    assert lead == ["4.0.0rc8_backfill_migration_ledger", "charter_pack_cutover"]

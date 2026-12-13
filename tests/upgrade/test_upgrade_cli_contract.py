@@ -45,7 +45,7 @@ def test_project_json_downgrade_refuses_without_dry_run(tmp_path: Path, target: 
     case.retain(evidence / ("project-json-" + target), result, before, after)
 
     payload = result.json()
-    schema_path = CHECKOUT / ("kitty-specs/cli-upgrade-nag-lazy-project-migrations-01KQ6YDN/contracts/compat-planner.json")
+    schema_path = CHECKOUT / "src/specify_cli/compat/compat-planner.json"
     jsonschema.Draft202012Validator(json.loads(schema_path.read_text())).validate(payload)
     assert payload["project"]["state"] == "compatible", payload
     assert payload["decision"] == "BLOCK_INCOMPATIBLE_FLAGS", payload
@@ -71,7 +71,7 @@ def test_implicit_project_preview_rejects_hidden_operations(tmp_path: Path, hidd
     evidence = Path(os.environ.get("WP10_EVIDENCE_ROOT", str(tmp_path / "evidence")))
     case.retain(evidence / ("implicit-hidden-" + hidden[0].removeprefix("--")), result, before, after)
     payload = result.json()
-    schema_path = CHECKOUT / "kitty-specs/cli-upgrade-nag-lazy-project-migrations-01KQ6YDN/contracts/compat-planner.json"
+    schema_path = CHECKOUT / "src/specify_cli/compat/compat-planner.json"
     jsonschema.Draft202012Validator(json.loads(schema_path.read_text())).validate(payload)
     assert payload["decision"] == "BLOCK_INCOMPATIBLE_FLAGS"
     assert payload["case"] == "none"

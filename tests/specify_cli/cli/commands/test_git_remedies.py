@@ -1,7 +1,7 @@
 """No module under ``src/specify_cli`` prints a *destructive* git command
-line inline: every such recipe is rendered from
-``cli.commands._git_remedies`` (#3931, following the #5078 commit-recipe
-precedent).
+line inline: every such recipe is rendered from ``core.git_remedies``
+(#3931, following the #5078 commit-recipe precedent; CLI callers import it
+through ``cli.commands._git_remedies``, #8118).
 
 Background (#3931 F-30, P0 after a real data-loss repro in PR #4881): the
 move-task lane gate printed ``git restore --source <planning-tip> --staged
@@ -27,9 +27,9 @@ git) and docstrings (prose) are excluded, as in #5078.
 
 **The allowlist is empty and must stay empty** (operator ruling, Stijn,
 2026-09-30: allowlist ratchets are expensive CI debt). Every printed
-destructive recipe goes through ``_git_remedies``; the one module that legally
-holds the rendered text -- ``_git_remedies.py`` itself -- is excluded from the
-scan because it is that canonical home. A genuinely un-renderable site is
+destructive recipe goes through ``git_remedies``; the one module that legally
+holds the rendered text -- ``core/git_remedies.py`` itself -- is excluded from
+the scan because it is that canonical home. A genuinely un-renderable site is
 escalated, not parked here.
 """
 
@@ -49,7 +49,7 @@ pytestmark = [pytest.mark.unit, pytest.mark.fast]
 _SRC_ROOT = Path(__file__).resolve().parents[4] / "src" / "specify_cli"
 # The canonical home of destructive-recipe text; it is excluded from the scan
 # precisely because it is the single module allowed to build that text.
-_RENDERER_MODULE = "cli/commands/_git_remedies.py"
+_RENDERER_MODULE = "core/git_remedies.py"
 
 # A destructive git subcommand invoked directly off the ``git`` executable
 # (optionally via ``git -C <path>``). ``checkout -- `` targets the pathspec
@@ -173,14 +173,14 @@ def _scan_src_specify_cli() -> list[tuple[str, str]]:
 def test_no_inline_destructive_git_advice_in_src() -> None:
     """Empty-allowlist gate: no destructive git command line is printed inline.
 
-    Any hit is a regression -- render it from ``_git_remedies`` (or, if a site
+    Any hit is a regression -- render it from ``core.git_remedies`` (or, if a site
     genuinely cannot be rendered, escalate to the operator; do NOT add an
     allowlist here).
     """
     hits = _scan_src_specify_cli()
     assert not hits, (
         "Inline destructive git command line(s) found -- route through "
-        "specify_cli.cli.commands._git_remedies instead of printing them "
+        "specify_cli.core.git_remedies (CLI callers: specify_cli.cli.commands._git_remedies) instead of printing them "
         f"inline: {[(path, text[:80]) for path, text in hits]}"
     )
 

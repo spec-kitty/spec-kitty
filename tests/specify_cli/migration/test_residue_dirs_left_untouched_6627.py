@@ -2,18 +2,16 @@
 
 A residue directory holds only untracked leftovers (here ``decisions/index.json``
 and its ``.lock`` after a branch switch): no ``spec.md`` or ``meta.json`` on disk,
-and :func:`is_mission_dir` rejects it (:func:`is_kitty_specs_residue`). The shipped
-migrations ``2.0.6_consistency_sweep``, ``3.2.0a4_normalize_mission_lifecycle`` and
-``runtime_state_backfill`` enumerate every directory, so the guard lives in the
-shared helpers they call; their own module files stay byte-identical. A real
-Mission that was never committed must still be repaired.
+and :func:`is_mission_dir` rejects it (:func:`is_kitty_specs_residue`). The shared
+helpers that enumerate every directory (lifecycle normalization, the runtime-state
+cutover, the cutover doctor) carry the guard. A real Mission that was never
+committed must still be repaired.
 """
 
 from __future__ import annotations
 
 import json
 import subprocess
-from collections.abc import Callable
 from pathlib import Path
 
 import pytest
@@ -21,13 +19,9 @@ import pytest
 from specify_cli.cli.commands._cutover_doctor import collect_cutover_audit
 from kernel.git import GitCommandError
 from specify_cli.context.mission_resolver import is_kitty_specs_residue, residue_notice, residue_notice_path, tracked_mission_paths
-from specify_cli.migration.backfill_identity import backfill_mission
 from specify_cli.migration.backfill_runtime_state import residue_mission_dirs
 from specify_cli.migration.normalize_mission_lifecycle import _repo_relative, normalize_repo
 from specify_cli.migration.runtime_state_cutover import cutover_mission, cutover_repo
-from specify_cli.upgrade.feature_meta import build_baseline_feature_meta, write_feature_meta
-from specify_cli.upgrade.migrations.m_2_0_6_consistency_sweep import ConsistencySweepMigration
-from specify_cli.upgrade.migrations.m_zz_runtime_state_backfill import RuntimeStateBackfillMigration
 
 pytestmark = [pytest.mark.git_repo]
 
@@ -125,42 +119,6 @@ def test_residue_rule_degrades_to_the_existence_rule_without_git(tmp_path: Path,
     assert cutover_mission(residue.parent).residue
 
 
-def test_baseline_meta_is_none_for_residue(repo: Path) -> None:
-    assert build_baseline_feature_meta(_residue(repo), repo) is None
-
-
-@pytest.mark.parametrize("make_mission", [_tracked_legacy_mission, _untracked_legacy_mission])
-def test_baseline_meta_still_built_for_a_legacy_mission(repo: Path, make_mission: Callable[[Path], Path]) -> None:
-    mission = make_mission(repo)
-
-    meta = build_baseline_feature_meta(mission, repo)
-
-    assert meta is not None
-    assert meta["mission_slug"] == mission.name
-
-
-def test_write_feature_meta_none_writes_nothing(repo: Path) -> None:
-    residue = _residue(repo)
-
-    write_feature_meta(residue, None)
-
-    assert _files(residue) == _LEFTOVERS
-
-
-def test_consistency_sweep_writes_no_baseline_into_residue(repo: Path) -> None:
-    residue = _residue(repo)
-    tracked = _tracked_legacy_mission(repo)
-    untracked = _untracked_legacy_mission(repo)
-
-    result = ConsistencySweepMigration().apply(repo)
-
-    assert result.success, result.errors
-    assert _files(residue) == _LEFTOVERS
-    assert not any(_RESIDUE in change for change in result.changes_made)
-    assert (tracked / "meta.json").is_file(), "a committed legacy Mission still gets its baseline meta.json"
-    assert (untracked / "meta.json").is_file(), "an uncommitted legacy Mission still gets its baseline meta.json"
-
-
 def test_normalize_repo_reports_residue_and_writes_nothing(repo: Path) -> None:
     residue = _residue(repo)
 
@@ -214,18 +172,6 @@ def test_repo_relative_falls_back_to_the_absolute_path_outside_the_repo(tmp_path
     assert _repo_relative(tmp_path / "elsewhere" / "x", tmp_path / "a") == (tmp_path / "elsewhere" / "x").as_posix()
 
 
-def test_upgrade_chain_mints_no_identity_into_residue_but_does_for_an_uncommitted_mission(repo: Path) -> None:
-    residue = _residue(repo)
-    mission = _untracked_legacy_mission(repo)
-
-    assert ConsistencySweepMigration().apply(repo).success
-    normalize_repo(repo)
-
-    assert _files(residue) == _LEFTOVERS
-    assert json.loads((mission / "meta.json").read_text(encoding="utf-8"))["mission_id"]
-    assert backfill_mission(mission).action == "skip", "normalize_repo already minted the uncommitted Mission's identity"
-
-
 def test_cutover_mission_skips_residue(repo: Path) -> None:
     residue = _residue(repo)
 
@@ -241,15 +187,6 @@ def test_cutover_repo_reports_residue_without_writing(repo: Path) -> None:
     results = cutover_repo(repo)
 
     assert [(r.slug, r.residue, r.flipped) for r in results] == [(_RESIDUE, True, False)]
-    assert _files(residue) == _LEFTOVERS
-
-
-def test_runtime_state_backfill_migration_leaves_residue_alone(repo: Path) -> None:
-    residue = _residue(repo)
-
-    result = RuntimeStateBackfillMigration().apply(repo)
-
-    assert result.success, result.errors
     assert _files(residue) == _LEFTOVERS
 
 

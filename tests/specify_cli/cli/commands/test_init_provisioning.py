@@ -19,9 +19,8 @@ Covers:
   roster; the provisioned config must match the *fixture*, not
   ``builtin_mission_type_id_set()``. This is what pins D-07/I-10 (copy, not
   re-derive) and fails a re-scan implementation.
-* T017 — migration-parity regression: the rc35
-  ``m_3_2_0rc35_activate_builtin_mission_types`` migration is unchanged in
-  identity and remains idempotent (operator decision D-05).
+* T017 — the rc35 migration-parity regression was removed with
+  ``m_3_2_0rc35_activate_builtin_mission_types`` (below the 3.2.7 upgrade floor).
 
 Fixture presets live in a tmp copy of ``packs/built-in`` that
 ``SPEC_KITTY_PACKS_ROOT`` points at.
@@ -296,41 +295,3 @@ def test_authored_empty_activations_not_overwritten(
     assert after == before
     data = _load_config(config_file)
     assert data["mission_type_activations"] == []
-
-
-# ---------------------------------------------------------------------------
-# T017 — migration-parity regression (operator decision: keep BOTH rc35
-# migrations unchanged; no consolidation, D-05). Reads/imports only — no
-# migration file is edited by this WP.
-# ---------------------------------------------------------------------------
-
-
-def test_rc35_activate_builtin_mission_types_migration_identity_and_idempotence_unchanged(
-    tmp_path: Path,
-) -> None:
-    """m_3_2_0rc35_activate_builtin_mission_types: identity + idempotence pinned."""
-    from specify_cli.upgrade.migrations.m_3_2_0rc35_activate_builtin_mission_types import (
-        ActivateBuiltinMissionTypesMigration,
-    )
-
-    migration = ActivateBuiltinMissionTypesMigration()
-    assert migration.migration_id == "3.2.0rc35_activate_builtin_mission_types"
-    assert migration.target_version == "3.2.0rc35"
-
-    # Fail-open on absent config.yaml is an unchanged, deliberate operator
-    # decision (D-05): absent config = not yet a spec-kitty project.
-    assert migration.detect(tmp_path) is False
-
-    kittify = tmp_path / ".kittify"
-    kittify.mkdir()
-    (kittify / "config.yaml").write_text("agents:\n  available: []\n", encoding="utf-8")
-
-    first = migration.apply(tmp_path)
-    assert first.success is True
-    assert first.changes_made
-
-    second = migration.apply(tmp_path)
-    assert second.success is True
-    assert second.changes_made == [
-        "mission_type_activations already present; no changes needed"
-    ]

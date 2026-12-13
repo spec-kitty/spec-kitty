@@ -18,8 +18,8 @@ actually reached:
   ``core/wps_manifest.py`` via ``agent mission finalize-tasks``): driven
   through the real top-level Typer ``app`` + ``specify_cli.
   _run_app_with_error_hook`` — the SAME seam
-  ``tests/specify_cli/cli/commands/test_mission_close_guard.py`` and
-  ``tests/specify_cli/cli/commands/test_workflow_guard.py`` use — because
+  ``tests/specify_cli/cli/commands/unit/test_mission_close_guard.py`` and
+  ``tests/specify_cli/cli/commands/unit/test_workflow_guard.py`` use — because
   ``typer.testing.CliRunner`` never passes through that hook (it calls the
   Click app object directly; the hook wraps ``app()`` one layer up, in
   ``specify_cli.main()``).

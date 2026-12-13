@@ -151,7 +151,7 @@ def _verdict_backfill(tmp_path: Path, _mp: pytest.MonkeyPatch) -> list[Any]:
     from tests.unit.migration.test_system_actor_6722 import _verdict_mission
 
     feature_dir = _verdict_mission(tmp_path)
-    assert verdict_provenance_backfill.backfill_verdict_provenance(feature_dir).appended_count == 1
+    assert verdict_provenance_backfill._backfill_verdict_provenance(feature_dir).appended_count == 1
     return [e.actor for e in read_event_stream(feature_dir).transitions if is_migration_actor(e.actor)]
 
 

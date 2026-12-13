@@ -157,35 +157,6 @@ def test_fr012_cutover_runs_first(tmp_path: Path) -> None:
     assert ahead == [step for step in CUTOVER_PREREQUISITES if step in ahead], pending
 
 
-@covers("FR-012")
-def test_fr012_v1_synthesis_manifest_upgrades_through_the_cutover(tmp_path: Path) -> None:
-    """A pre-rc35 project with a v1 bundle: the cutover reads the manifest only after bundle_v2."""
-    project = build("pre_rc35", tmp_path)
-    write_text(project / ".kittify" / "doctrine" / "directives" / "x.directive.yaml", "id: X\n")
-    write_text(project / ".kittify" / "charter" / "synthesis-manifest.yaml", _V1_SYNTHESIS_MANIFEST)
-    git_init_commit(project, "fixture: v1 synthesis manifest")
-    result, payload = upgrade(project)
-    assert result.exit_code == 0, describe(result)
-    assert not cutover_report(payload)["errors"]
-    manifest = (project / ".kittify" / "charter" / "synthesis-manifest.yaml").read_text(encoding="utf-8")
-    assert ".kittify/charter-packs/directives/x.directive.yaml" in manifest and ".kittify/doctrine" not in manifest
-
-
-@covers("FR-012", "US2-6")
-def test_fr012_rc35_and_normalizer_recorded_skipped(tmp_path: Path) -> None:
-    project = build("pre_rc35", tmp_path)
-    result, payload = upgrade(project)
-    assert result.exit_code == 0, describe(result)
-    skipped = set(payload["migrations_skipped"])
-    assert {"3.2.0rc35_default_charter_pack", "normalize_activation_absence"} <= skipped, sorted(skipped)
-    # The migration ledger, not metadata.yaml, records what ran (ADR 2026-10-17-1).
-    ledger = run_cli(["migrate", "ledger", "--json"], project)
-    assert ledger.exit_code == 0, describe(ledger)
-    results = {step["id"]: step["result"] for step in read_json_output(ledger)["steps"]}
-    assert results["3.2.0rc35_default_charter_pack"] == results["normalize_activation_absence"] == "skipped", results
-    assert "activated_tactics" not in active_charter(project), "the rc35 copy of default.yaml was written"
-
-
 # --------------------------------------------------------------------------------------
 # Keys, project root and path references (WP11)
 # --------------------------------------------------------------------------------------
@@ -552,8 +523,6 @@ def _kept_kinds(name: str, relation: str) -> set[str]:
         return {k.removeprefix("activated_") for k in STALE_KEYS_KEPT.get(name, ())}
     if relation == "minimal_equal":
         return {"directives", "tactics"}
-    if relation == "pre_rc35":
-        return set()
     raise ValueError(f"{name}: unknown EXPECTED_RELATION {relation!r}")
 
 
@@ -574,8 +543,14 @@ def _default_preset_mission_types() -> list[str]:
     return sorted(data["mission_type_activations"])
 
 
+#: The NFR-001 fixtures a supported project can be in. ``pre_rc35`` records 3.2.0rc30, below the
+#: 3.2.7 upgrade floor: such a project is refused before any migration runs
+#: (test_us2_6_pre_rc35_project_is_refused_below_the_upgrade_floor), so it has no after-set.
+SUPPORTED_NFR001_FIXTURES: tuple[str, ...] = tuple(name for name in NFR001_FIXTURES if name != "pre_rc35")
+
+
 @covers("NFR-001", "SC-002", "US2-1")
-@pytest.mark.parametrize("name", NFR001_FIXTURES)
+@pytest.mark.parametrize("name", SUPPORTED_NFR001_FIXTURES)
 def test_nfr001_effective_set_preserved(name: str, tmp_path: Path) -> None:
     record = _golden(name)["effective"]
     project, outcome, payload = first_upgrade(name, tmp_path)
@@ -587,11 +562,7 @@ def test_nfr001_effective_set_preserved(name: str, tmp_path: Path) -> None:
     lost = {k: sorted(before[k] - after[k]) for k in before if before[k] - after[k]}
     assert not lost, f"artifacts lost: {lost}"
     assert after == expected_after(name, record, builtin_now)
-    if EXPECTED_RELATION[name] == "pre_rc35":
-        assert after_record["mission_types"] == _default_preset_mission_types()
-        assert all(entry["form"] == ALL_BUILTIN for entry in after_record["kinds"].values())
-    else:
-        assert after_record["mission_types"] == record["mission_types"]
+    assert after_record["mission_types"] == record["mission_types"]
     assert after_record["skills"] == record["skills"]
     _assert_charter_list_agrees(project, after_record)
 
@@ -608,13 +579,13 @@ def _assert_charter_list_agrees(project: Path, record: dict[str, Any]) -> None:
 
 
 #: NFR-001 fixtures whose ``detect()`` is false by contract (no item of the FR-012 inventory:
-#: canonical keys and layout, or a pre-rc35 project with no activation keys at all). The
+#: canonical keys and layout). The
 #: cutover has nothing to migrate there, so only the digest control applies.
-CUTOVER_NOT_APPLICABLE = frozenset({"two_org_packs", "pre_rc35"})
+CUTOVER_NOT_APPLICABLE = frozenset({"two_org_packs"})
 
 
 @covers("NFR-004", "US2-4")
-@pytest.mark.parametrize("name", NFR001_FIXTURES)
+@pytest.mark.parametrize("name", SUPPORTED_NFR001_FIXTURES)
 def test_nfr004_second_upgrade_changes_zero_bytes(name: str, tmp_path: Path) -> None:
     project, first, first_payload = first_upgrade(name, tmp_path)
     before = tree_digest(first.pristine)
@@ -631,15 +602,14 @@ def test_nfr004_second_upgrade_changes_zero_bytes(name: str, tmp_path: Path) -> 
 
 
 @covers("US2-6", "NFR-001")
-def test_us2_6_pre_rc35_upgrade_has_zero_errors(tmp_path: Path) -> None:
+def test_us2_6_pre_rc35_project_is_refused_below_the_upgrade_floor(tmp_path: Path) -> None:
+    """A pre-rc35 project (3.2.0rc30) is below the 3.2.7 floor: refused, and left byte-identical."""
     project = build("pre_rc35", tmp_path)
+    before = tree_digest(project)
     result, payload = upgrade(project)
-    assert result.exit_code == 0, describe(result)
-    assert payload["errors"] == [] and payload["failure_reasons"] == []
-    record = effective_set(project)
-    assert record["mission_types"] == _default_preset_mission_types()
-    assert all(entry["form"] == ALL_BUILTIN for entry in record["kinds"].values())
-    assert CUTOVER_ID in json.dumps(payload["migrations"])
+    assert result.exit_code != 0, describe(result)
+    assert any("UPGRADE_FLOOR_REFUSED" in error for error in payload["errors"]), payload["errors"]
+    assert tree_digest(project) == before
 
 
 @covers("US2-7", "EC:Lane worktrees created before the upgrade")

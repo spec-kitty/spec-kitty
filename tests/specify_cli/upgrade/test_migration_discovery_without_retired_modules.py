@@ -82,8 +82,10 @@ def test_discovery_succeeds_without_retired_modules() -> None:
     assert outcome["ok"] is True, outcome
     ids = outcome["ids"]
     assert isinstance(ids, list)
-    assert "3.2.0rc35_default_charter_pack" in ids
-    assert "normalize_activation_absence" in ids
+    # Charter-pack migrations that still ship (the earlier probes, 3.2.0rc35_default_charter_pack
+    # and normalize_activation_absence, were removed below the 3.2.7 upgrade floor).
+    assert "charter_pack_cutover" in ids
+    assert "4.0.0rc7_pack_level_backfill" in ids
 
 
 def test_harness_sees_a_module_level_import_of_a_retired_module(tmp_path: Path) -> None:

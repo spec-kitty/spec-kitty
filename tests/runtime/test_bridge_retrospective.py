@@ -43,27 +43,6 @@ def test_gate_refusal_keeps_its_cause_and_message() -> None:
 
 
 # ---------------------------------------------------------------------------
-# 1b. _rich_hic_prompt
-# ---------------------------------------------------------------------------
-
-
-def test_rich_hic_prompt_returns_run_now(monkeypatch: pytest.MonkeyPatch) -> None:
-    from rich.prompt import Confirm
-
-    monkeypatch.setattr(Confirm, "ask", lambda *args, **kwargs: True)
-    assert retro._rich_hic_prompt() == (True, None)
-
-
-def test_rich_hic_prompt_requires_non_empty_skip_reason(monkeypatch: pytest.MonkeyPatch) -> None:
-    from rich.prompt import Confirm, Prompt
-
-    answers = iter(["", "  needs operator review  "])
-    monkeypatch.setattr(Confirm, "ask", lambda *args, **kwargs: False)
-    monkeypatch.setattr(Prompt, "ask", lambda *args, **kwargs: next(answers))
-    assert retro._rich_hic_prompt() == (False, "needs operator review")
-
-
-# ---------------------------------------------------------------------------
 # 1c. _resolve_mission_id_for_terminus
 # ---------------------------------------------------------------------------
 

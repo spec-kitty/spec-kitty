@@ -345,7 +345,7 @@ def _family_6_verdict_backfill(tmp_path: Path) -> Path:
     ).write(path)
     text = path.read_text(encoding="utf-8")
     path.write_text(f"---\nverdict: rejected\n{text[4:]}", encoding="utf-8")
-    assert vpb.backfill_verdict_provenance(fd).appended_count == 1
+    assert vpb._backfill_verdict_provenance(fd).appended_count == 1
     return fd
 
 

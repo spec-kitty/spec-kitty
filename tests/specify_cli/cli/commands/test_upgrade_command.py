@@ -60,7 +60,7 @@ def _strip_ansi(text: str) -> str:
 
 
 _WORKTREE_ROOT = Path(__file__).parent.parent.parent.parent.parent  # repo root
-_CONTRACT_PATH = _WORKTREE_ROOT / "kitty-specs" / "cli-upgrade-nag-lazy-project-migrations-01KQ6YDN" / "contracts" / "compat-planner.json"
+_CONTRACT_PATH = _WORKTREE_ROOT / "src" / "specify_cli" / "compat" / "compat-planner.json"
 
 
 def _load_contract(contract_path: Path) -> dict[str, Any]:
@@ -94,6 +94,7 @@ _REQUIRED_TOP_LEVEL_KEYS = {
     "install_method",
     "upgrade_hint",
     "pending_migrations",
+    "refusal_code",
     "rendered_human",
 }
 
@@ -130,8 +131,8 @@ def _validate_json_contract(payload: dict[str, Any]) -> None:
     missing = _REQUIRED_TOP_LEVEL_KEYS - set(payload.keys())
     assert not missing, f"JSON output missing required keys: {missing}"
 
-    # schema_version must be 1
-    assert payload["schema_version"] == 1, f"Expected schema_version=1, got {payload['schema_version']!r}"
+    # schema_version must be 2 (#8143)
+    assert payload["schema_version"] == 2, f"Expected schema_version=2, got {payload['schema_version']!r}"
 
     # case must be one of the enumerated tokens
     valid_cases = {
@@ -142,6 +143,7 @@ def _validate_json_contract(payload: dict[str, Any]) -> None:
         "project_not_initialized",
         "project_metadata_corrupt",
         "install_method_unknown",
+        "project_below_upgrade_floor",
     }
     assert payload["case"] in valid_cases, f"case {payload['case']!r} not in {valid_cases}"
 
@@ -175,11 +177,15 @@ def _validate_json_contract(payload: dict[str, Any]) -> None:
 
 
 def _make_compatible_project(tmp_path: Path, schema_version: int = 3) -> Path:
-    """Create a minimal Spec Kitty project with the given schema version."""
+    """Create a minimal Spec Kitty project with the given schema version.
+
+    It records 3.2.7, the upgrade floor: an unversioned project with no migration
+    ledger is refused before the plan is built.
+    """
     kittify = tmp_path / ".kittify"
     kittify.mkdir(parents=True, exist_ok=True)
     (kittify / "metadata.yaml").write_text(
-        f"spec_kitty:\n  schema_version: {schema_version}\n",
+        f"spec_kitty:\n  version: 3.2.7\n  schema_version: {schema_version}\n",
         encoding="utf-8",
     )
     return tmp_path
@@ -406,7 +412,7 @@ def test_cli_update_available_json_contract(tmp_path: Path) -> None:
     assert result.exit_code == 0, f"Exit {result.exit_code}; output: {result.output}"
     payload = json.loads(result.output)
     _validate_json_contract(payload)
-    assert payload["schema_version"] == 1
+    assert payload["schema_version"] == 2
     assert payload["cli"]["is_outdated"] is True
 
 
@@ -1136,7 +1142,7 @@ def test_contract_loads_from_a_simulated_non_worktrees_layout(tmp_path: Path) ->
     fake_test_file.parent.mkdir(parents=True, exist_ok=True)
     fake_test_file.write_text("# stub\n", encoding="utf-8")
 
-    fake_contract_dir = fake_repo_root / "kitty-specs" / "cli-upgrade-nag-lazy-project-migrations-01KQ6YDN" / "contracts"
+    fake_contract_dir = fake_repo_root / "src" / "specify_cli" / "compat"
     fake_contract_dir.mkdir(parents=True, exist_ok=True)
     fake_contract_path = fake_contract_dir / "compat-planner.json"
     fake_contract_path.write_text(_CONTRACT_PATH.read_text(encoding="utf-8"), encoding="utf-8")
@@ -1144,7 +1150,7 @@ def test_contract_loads_from_a_simulated_non_worktrees_layout(tmp_path: Path) ->
     assert ".worktrees" not in str(fake_repo_root)
 
     resolved_root = fake_test_file.parent.parent.parent.parent.parent
-    resolved_contract_path = resolved_root / "kitty-specs" / "cli-upgrade-nag-lazy-project-migrations-01KQ6YDN" / "contracts" / "compat-planner.json"
+    resolved_contract_path = resolved_root / "src" / "specify_cli" / "compat" / "compat-planner.json"
     assert resolved_root == fake_repo_root
     assert resolved_contract_path == fake_contract_path
 
@@ -1204,7 +1210,7 @@ def test_no_op_upgrade_stamps_last_upgraded_at_as_aware_utc(tmp_path: Path) -> N
     kittify = tmp_path / ".kittify"
     kittify.mkdir(parents=True, exist_ok=True)
     (kittify / "metadata.yaml").write_text(
-        "spec_kitty:\n  schema_version: 3\n  version: 0.1.0\n  initialized_at: '2020-01-01T00:00:00+00:00'\n",
+        "spec_kitty:\n  schema_version: 3\n  version: 3.2.7\n  initialized_at: '2020-01-01T00:00:00+00:00'\n",
         encoding="utf-8",
     )
 

@@ -15,11 +15,11 @@ write-seam rule counted ``tasks/``, the event log and the snapshot as Mission co
 mid8 and synthesized ``status.json``, the lane migrations moved or rewrote the leftover work
 package, and the upgrade auto-commit committed the result.
 
-One ``upgrade --yes`` run over a scratch git repository holds every shape at once, plus two
-controls that must still be repaired: a real Mission with an identity, and a committed legacy
-Mission (tracked ``spec.md``, no ``meta.json``, tracked ``tasks/doing/WP01-x.md``) that proves
-the git-aware residue rule did not turn pre-identity Missions into residue. The same run proves
-each residue folder is named once in the upgrade output. Runs the real ``upgrade`` CLI in-process.
+One ``upgrade --yes`` run over a scratch git repository at the 3.2.7 upgrade floor holds every
+shape at once, beside a real Mission whose identity must survive. The migrations that repaired
+a committed pre-identity Mission were removed below the floor (a 3.2.7 project has had that
+repair; ``spec-kitty migrate backfill-identity`` covers a stray one), so that control is gone.
+Runs the real ``upgrade`` CLI in-process.
 """
 
 from __future__ import annotations
@@ -131,6 +131,8 @@ def _build_project(root: Path) -> dict[str, Path]:
     """Two committed Missions plus one untracked leftover per shape; returns the residue folders by slug."""
     root.mkdir(parents=True)
     (root / ".kittify").mkdir()
+    # A project at the 3.2.7 upgrade floor: an unversioned one is refused before any migration runs.
+    (root / ".kittify" / "metadata.yaml").write_text("spec_kitty:\n  version: 3.2.7\n  initialized_at: '2026-01-01T00:00:00'\n", encoding="utf-8")
     _git(root, "init", "-q", "-b", "main")
     _git(root, "config", "user.email", "test@example.com")
     _git(root, "config", "user.name", "Test")
@@ -170,24 +172,11 @@ def test_upgrade_leaves_every_mission_shaped_residue_untouched_and_still_repairs
         assert after == before[slug], f"upgrade changed residue folder {slug}: added {added}, moved or rewrote {moved_or_rewritten}"
         tracked = _git(project, "ls-files", f"kitty-specs/{slug}").split()
         assert not tracked, f"upgrade committed residue files: {tracked}"
+        # The migrations that walked every kitty-specs/ folder, and so named each residue folder, were
+        # removed below the 3.2.7 upgrade floor; whichever step still names one names it once
+        # (the collapse itself is pinned in tests/upgrade/test_residue_notice_collapse.py).
         notice = residue_notice(f"kitty-specs/{slug}")
-        assert flat_output.count(notice) == 1, f"residue folder {slug} must be named exactly once in the upgrade output"
+        assert flat_output.count(notice) <= 1, f"residue folder {slug} must be named at most once in the upgrade output"
 
     real_meta = json.loads((project / "kitty-specs" / _REAL / "meta.json").read_text(encoding="utf-8"))
     assert real_meta["mission_id"] == _REAL_ID
-
-
-def test_upgrade_still_migrates_a_committed_legacy_mission_beside_residue(tmp_path: Path) -> None:
-    """Control: tracked ``spec.md`` makes the folder a Mission, so identity is minted and the lane file moves."""
-    project = tmp_path / "proj"
-    _build_project(project)
-    legacy = project / "kitty-specs" / _LEGACY
-
-    exit_code, output = _upgrade(project)
-
-    assert exit_code == 0, output
-    meta = json.loads((legacy / "meta.json").read_text(encoding="utf-8"))
-    assert isinstance(meta.get("mission_id"), str) and meta["mission_id"], "a committed legacy Mission must get an identity"
-    assert (legacy / "tasks" / _LEGACY_WP).is_file(), "the legacy lane file must be flattened out of tasks/doing/"
-    assert not (legacy / "tasks" / "doing").exists()
-    assert residue_notice(f"kitty-specs/{_LEGACY}") not in " ".join(output.split())

@@ -48,7 +48,7 @@ from __future__ import annotations
 import hashlib
 import inspect
 import json
-from collections.abc import Iterator
+from collections.abc import Iterator, Sequence
 from contextlib import contextmanager
 from dataclasses import dataclass, replace
 from pathlib import Path
@@ -274,6 +274,41 @@ def _parse_records(lines: list[str]) -> list[LedgerRecord]:
     return records
 
 
+class LedgerEvidenceError(ValueError):
+    """A ledger partition is present but cannot serve as evidence of what wrote it."""
+
+
+def recorded_cli_versions(project_root: Path | str) -> list[str] | None:
+    """The ``cli_version`` of every record in both partitions, read strictly.
+
+    Returns ``None`` when neither partition exists. Unlike the selection read,
+    which skips a malformed line, this read raises :class:`LedgerEvidenceError`
+    when a present partition cannot be read or holds a line that is not a
+    well-formed record: such a file says nothing reliable about the release
+    that wrote it.
+    """
+    ledger = MigrationLedger(project_root)
+    paths = [path for path in (ledger.tracked_path, ledger.clone_local_path) if path.exists()]
+    if not paths:
+        return None
+    versions: list[str] = []
+    for path in paths:
+        try:
+            text = path.read_text(encoding="utf-8")
+        except (OSError, UnicodeDecodeError) as exc:
+            raise LedgerEvidenceError(f"{path.name} cannot be read: {exc}") from exc
+        for number, line in enumerate(text.splitlines(), start=1):
+            if not line.strip():
+                continue
+            try:
+                data = json.loads(line)
+                record = LedgerRecord.from_dict(data)
+            except (ValueError, KeyError, TypeError, AttributeError) as exc:
+                raise LedgerEvidenceError(f"line {number} of {path.name} is not a ledger record") from exc
+            versions.append(record.cli_version)
+    return versions
+
+
 def _normalize_records(records: list[LedgerRecord]) -> list[LedgerRecord]:
     """Apply legacy-id normalization on read and collapse aliases to one record (FR-009)."""
     by_id: dict[str, LedgerRecord] = {}
@@ -428,7 +463,7 @@ def clone_local_effect_in_place(migration: object, project_root: Path | str) -> 
         return False
 
 
-def assemble_report(migrations: list[object], project_root: Path | str) -> list[LedgerReportRow]:
+def assemble_report(migrations: Sequence[object], project_root: Path | str) -> list[LedgerReportRow]:
     """Assemble declared/applied/partition/in-place/drift rows for the read surface (D2).
 
     ``in_place_here`` is meaningful only for a clone-local migration: ``detect()``
@@ -456,4 +491,35 @@ def assemble_report(migrations: list[object], project_root: Path | str) -> list[
                 in_place_here=(not _safe_detect(migration, root)) if clone_local else None,
             )
         )
+    return rows
+
+
+@dataclass(frozen=True)
+class RetiredLedgerRow:
+    """A ledger record whose migration this release no longer ships.
+
+    Its history stays readable: the record names the step, the partition it
+    was written to, its result and the CLI release that wrote it.
+    """
+
+    id: str
+    partition: str
+    result: str
+    cli_version: str
+
+
+def retired_records(migrations: Sequence[object], project_root: Path | str) -> list[RetiredLedgerRow]:
+    """Records, in both partitions, of migrations no longer declared (removed below the upgrade floor).
+
+    A record matches a declared migration by its id or its drift identity; every
+    other record is reported as retired, never dropped or treated as an error.
+    """
+    declared = {_migration_id_of(m) for m in migrations} | {_identity_of(m) for m in migrations}
+    ledger = MigrationLedger(project_root)
+    rows: list[RetiredLedgerRow] = []
+    for partition, records in ((_PARTITION_TRACKED, ledger.read_tracked()), (_PARTITION_CLONE_LOCAL, ledger.read_clone_local())):
+        for record in records:
+            if record.id in declared or record.identity in declared:
+                continue
+            rows.append(RetiredLedgerRow(id=record.id, partition=partition, result=record.result, cli_version=record.cli_version))
     return rows

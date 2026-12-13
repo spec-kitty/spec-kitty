@@ -69,7 +69,6 @@ REMOVED: dict[str, tuple[str, ...]] = {
     ),
     "engine": ("_advance_run_state_after_composition",),
     "retrospective": (
-        "_rich_hic_prompt",
         "_resolve_mission_id_for_terminus",
         "_build_retrospective_facilitator_callback",
         "_resolve_retrospective_policy_for_runtime",
@@ -176,7 +175,9 @@ _SEAMS = tuple(REMOVED)
 #: ``_BufferingRuntimeEmitter``, which is a live seam-owned class on
 #: ``runtime_bridge_retrospective`` (the decision-log emitter replay, ADR
 #: 2026-09-06-2 (c)) rather than a retired bridge name, so it is not a row here.
-_EXPECTED_TOTAL = 91
+#: ``_rich_hic_prompt`` left the table when it was deleted (no production caller after the
+#: retrospective terminus went, #8082): 90.
+_EXPECTED_TOTAL = 90
 
 # Floor and uniqueness: a shrinking or duplicated table must not make the gate vacuous.
 _ALL_REMOVED = [_n for _names_ in REMOVED.values() for _n in _names_]

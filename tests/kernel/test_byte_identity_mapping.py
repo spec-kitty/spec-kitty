@@ -468,21 +468,6 @@ REGISTRY: dict[str, RegisteredSite] = {
         producer=now_utc_stamp,
         prior_signature=lambda instant: instant.strftime("%Y-%m-%dT%H:%M:%SZ"),
     ),
-    # upgrade/migrations/m_2_0_6_consistency_sweep.py's orphan-snapshot /
-    # unreadable-events backup filename suffixes (2 identical call sites,
-    # one representative entry). Prior: `datetime.now(UTC).strftime(
-    # "%Y%m%dT%H%M%SZ")` -> now_utc_compact_stamp().
-    "specify_cli.upgrade.migrations.m_2_0_6_consistency_sweep#backup_ts": RegisteredSite(
-        producer=now_utc_compact_stamp,
-        prior_signature=lambda instant: instant.strftime("%Y%m%dT%H%M%SZ"),
-    ),
-    # upgrade/migrations/m_unify_charter_activation_finalize.py's persisted
-    # `charter.yaml` bundle `metadata.generated_at`. Prior: `datetime.now(UTC)
-    # .strftime("%Y-%m-%dT%H:%M:%SZ")` -> now_utc_stamp().
-    "specify_cli.upgrade.migrations.m_unify_charter_activation_finalize#generated_at": RegisteredSite(
-        producer=now_utc_stamp,
-        prior_signature=lambda instant: instant.strftime("%Y-%m-%dT%H:%M:%SZ"),
-    ),
     # retrospective/tracer_writer.py's coord-file entry date stamp (persisted
     # `.kittify/coordination/<category>.md`, date-only -- no time component).
     # Prior: `datetime.now(UTC).date()` -> `now_utc().date()`.

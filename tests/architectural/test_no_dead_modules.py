@@ -122,99 +122,19 @@ _SKIP_FILENAME_PREFIXES: tuple[str, ...] = ("_compat",)
 # `from .base import BaseMigration`).
 _CATEGORY_1_AUTO_DISCOVERED_MIGRATIONS: frozenset[str] = frozenset(
     {
-        "specify_cli.upgrade.migrations.m_0_10_0_python_only",
-        "specify_cli.upgrade.migrations.m_0_10_12_charter_cleanup",
-        "specify_cli.upgrade.migrations.m_0_10_14_update_implement_slash_command",
-        "specify_cli.upgrade.migrations.m_0_10_1_populate_slash_commands",
-        "specify_cli.upgrade.migrations.m_0_10_2_update_slash_commands",
-        "specify_cli.upgrade.migrations.m_0_10_6_workflow_simplification",
-        "specify_cli.upgrade.migrations.m_0_10_8_fix_memory_structure",
-        "specify_cli.upgrade.migrations.m_0_10_9_repair_templates",
-        "specify_cli.upgrade.migrations.m_0_11_1_improved_workflow_templates",
-        "specify_cli.upgrade.migrations.m_0_11_1_update_implement_slash_command",
-        "specify_cli.upgrade.migrations.m_0_11_2_improved_workflow_templates",
-        "specify_cli.upgrade.migrations.m_0_11_3_workflow_agent_flag",
-        "specify_cli.upgrade.migrations.m_0_12_0_documentation_mission",
-        "specify_cli.upgrade.migrations.m_0_12_1_remove_kitty_specs_from_gitignore",
-        "specify_cli.upgrade.migrations.m_0_13_0_research_csv_schema_check",
-        "specify_cli.upgrade.migrations.m_0_13_0_update_charter_templates",
-        "specify_cli.upgrade.migrations.m_0_13_0_update_research_implement_templates",
         "specify_cli.upgrade.migrations.m_0_13_1_exclude_worktrees",
-        "specify_cli.upgrade.migrations.m_0_13_5_add_commit_workflow_to_templates",
-        "specify_cli.upgrade.migrations.m_0_13_8_target_branch",
-        "specify_cli.upgrade.migrations.m_0_14_0_centralized_feature_detection",
-        "specify_cli.upgrade.migrations.m_0_16_2_remove_wp_status_gitignore_rule",
-        "specify_cli.upgrade.migrations.m_0_2_0_specify_to_kittify",
-        "specify_cli.upgrade.migrations.m_0_4_8_gitignore_agents",
-        "specify_cli.upgrade.migrations.m_0_6_5_commands_rename",
-        "specify_cli.upgrade.migrations.m_0_6_7_ensure_missions",
-        "specify_cli.upgrade.migrations.m_0_7_2_worktree_commands_dedup",
-        "specify_cli.upgrade.migrations.m_0_7_3_update_scripts",
-        "specify_cli.upgrade.migrations.m_0_8_0_remove_active_mission",
-        "specify_cli.upgrade.migrations.m_0_8_0_worktree_agents_symlink",
-        "specify_cli.upgrade.migrations.m_0_9_0_residue_safe_frontmatter_only_lanes",  # #6669: residue-aware successor; auto-discovered, never statically imported
-        "specify_cli.upgrade.migrations.m_0_9_1_residue_safe_complete_migration",  # #6669: residue-aware successor; auto-discovered, never statically imported
-        "specify_cli.upgrade.migrations.m_0_9_2_research_mission_templates",
-        "specify_cli.upgrade.migrations.m_0_9_3_surface_repair_wiring",  # WP01: auto-discovered sentinel migration
-        "specify_cli.upgrade.migrations.m_0_9_4_roo_deprecation",  # WP07: Roo Code deprecation; auto-discovered, never statically imported
-        "specify_cli.upgrade.migrations.m_2_0_0_charter_directory",
-        "specify_cli.upgrade.migrations.m_2_0_0_historical_status_migration",
-        "specify_cli.upgrade.migrations.m_2_0_0_retire_git_hooks",
-        "specify_cli.upgrade.migrations.m_2_0_11_install_skills",
-        "specify_cli.upgrade.migrations.m_2_0_11_remove_clarify_command",
-        "specify_cli.upgrade.migrations.m_2_0_1_fix_generated_command_templates",
-        "specify_cli.upgrade.migrations.m_2_0_1_tool_config_key_rename",
-        "specify_cli.upgrade.migrations.m_2_0_2_charter_context_bootstrap",
-        "specify_cli.upgrade.migrations.m_2_0_6_residue_safe_consistency_sweep",  # #6669: residue-aware successor; auto-discovered, never statically imported
-        "specify_cli.upgrade.migrations.m_2_0_7_fix_stale_overrides",
-        "specify_cli.upgrade.migrations.m_2_0_9_state_gitignore",
-        "specify_cli.upgrade.migrations.m_2_1_1_repair_skill_pack",
-        "specify_cli.upgrade.migrations.m_2_1_2_fix_charter_doctrine_skill",
-        "specify_cli.upgrade.migrations.m_2_1_2_fix_glossary_context_skill",
-        "specify_cli.upgrade.migrations.m_2_1_2_fix_orchestrator_api_skill",
-        "specify_cli.upgrade.migrations.m_2_1_2_fix_runtime_next_skill",
-        "specify_cli.upgrade.migrations.m_2_1_2_install_git_workflow_skill",
-        "specify_cli.upgrade.migrations.m_2_1_2_install_mission_system_skill",
-        "specify_cli.upgrade.migrations.m_2_1_2_remove_release_skill",
-        "specify_cli.upgrade.migrations.m_2_1_3_fix_planning_repository_terminology",
-        "specify_cli.upgrade.migrations.m_2_1_4_enforce_command_file_state",
-        "specify_cli.upgrade.migrations.m_2_2_0_profile_context_deployment",
-        "specify_cli.upgrade.migrations.m_3_0_0_canonical_context",
-        "specify_cli.upgrade.migrations.m_3_0_2_restore_prompt_commands",
-        "specify_cli.upgrade.migrations.m_3_0_3_globalize_skill_pack",
-        "specify_cli.upgrade.migrations.m_3_1_1_charter_rename",
-        "specify_cli.upgrade.migrations.m_3_1_1_direct_canonical_commands",
         "specify_cli.upgrade.migrations.m_3_1_1_event_log_merge_driver",
-        "specify_cli.upgrade.migrations.m_3_1_1_residue_safe_normalize_status_json",  # #6669: residue-aware successor; auto-discovered, never statically imported
-        "specify_cli.upgrade.migrations.m_3_2_0rc35_codex_to_skills",
-        "specify_cli.upgrade.migrations.m_3_2_0rc35_update_planning_templates",
-        "specify_cli.upgrade.migrations.m_3_2_0a4_normalize_mission_lifecycle",
-        "specify_cli.upgrade.migrations.m_3_2_0a4_safe_globalize_commands",
-        "specify_cli.upgrade.migrations.m_3_2_0rc35_strip_selection_config",
-        "specify_cli.upgrade.migrations.m_3_2_0rc35_unified_bundle",
-        "specify_cli.upgrade.migrations.m_3_2_0rc35_kittify_profile_handoff",
-        "specify_cli.upgrade.migrations.m_3_2_0rc35_repository_root_checkout_terminology",
-        "specify_cli.upgrade.migrations.m_3_2_0rc35_fix_prompt_file_workaround",
-        "specify_cli.upgrade.migrations.m_3_2_0rc35_charter_bundle_v2",
-        "specify_cli.upgrade.migrations.m_3_2_0rc35_charter_manifest_defaults_repair",
         "specify_cli.upgrade.migrations.m_unify_charter_activation",  # auto-discovered; its last static importer (charter interview) was removed by #4400
-        "specify_cli.upgrade.migrations.m_unify_charter_activation_finalize",
-        "specify_cli.upgrade.migrations.m_3_2_0rc43_retire_profile_context_command",
         # #5530: removes the retired dashboard command files and runtime state;
         # auto-discovered, never statically imported.
         "specify_cli.upgrade.migrations.m_4_0_0rc5_retire_bundled_dashboard",
         # doctrine-drg-silent-drop-boundary (#3629): consumer-project migration
         # that consolidates context-sources.* onto the *-references fields;
         # auto-discovered, never statically imported.
-        "specify_cli.upgrade.migrations.m_3_3_1_context_sources_consolidation",
         # NOTE: WP01 (charter-pack-activation-layer-01KSYE4V) was expected to
         # add the three entries below.  They are added here as a WP01 gap fix
         # so the WP05 architectural gate passes before lanes are merged.
-        "specify_cli.upgrade.migrations.m_3_2_0rc28_github_diff_attributes",
-        "specify_cli.upgrade.migrations.m_3_2_0rc30_fix_runtime_next_result_default",
-        "specify_cli.upgrade.migrations.m_3_2_0rc35_activate_builtin_mission_types",
         # WP05 (charter-pack-activation-layer-01KSYE4V) migration added here.
-        "specify_cli.upgrade.migrations.m_3_2_0rc35_default_charter_pack",
         # NOTE: m_3_2_0rc35_sync_state_gitignore was removed from this allowlist
         # (2026-07-04 campsite) — it is now statically imported by
         # m_3_2_3_encoding_provenance_gitignore_backfill (below), so it has a
@@ -222,10 +142,8 @@ _CATEGORY_1_AUTO_DISCOVERED_MIGRATIONS: frozenset[str] = frozenset(
         # pi-and-letta-agent-support-01KT4Q26 WP01: backfill migration for
         # .pi/ and .letta/ gitignore entries and skill-pack repair.
         # Auto-discovered via pkgutil.iter_modules; never statically imported.
-        "specify_cli.upgrade.migrations.m_3_2_0rc35_pi_letta_backfill",
         # 3.2.0rc35 skill-pack migration: auto-discovered via
         # pkgutil.iter_modules; never statically imported by design.
-        "specify_cli.upgrade.migrations.m_3_2_0rc35_spk_skill_pack",
         # 3.3.0 session-presence migrations: auto-discovered via
         # pkgutil.iter_modules in migrations/__init__.py; never statically
         # imported by runtime code — the @MigrationRegistry.register
@@ -234,38 +152,30 @@ _CATEGORY_1_AUTO_DISCOVERED_MIGRATIONS: frozenset[str] = frozenset(
         # filter was not triggered there, so the allowlist gap went
         # undetected until this mission's status/ changes triggered the
         # core-misc suite. Pre-existing upstream debt, not a mission regression.
-        "specify_cli.upgrade.migrations.m_3_3_0_session_presence_all_harnesses",
-        "specify_cli.upgrade.migrations.m_3_3_0_session_presence_claude_code",
         # 3.2.0rc39 orientation-block refresh migration: auto-discovered via
         # pkgutil.iter_modules; never statically imported by runtime code.
-        "specify_cli.upgrade.migrations.m_3_2_0rc39_refresh_orientation_block",
         # do-dispatch-open-op-lifecycle-01KTSJ2H WP05 (FR-011): Op record
         # schema v2 migration. Auto-discovered via pkgutil.iter_modules in
         # migrations/__init__.py and registered through
         # @MigrationRegistry.register at import time; never statically
         # imported by runtime code. Test-exercised by
         # tests/upgrade/test_op_record_schema_v2_migration.py.
-        "specify_cli.upgrade.migrations.m_3_3_0_op_record_schema_v2",
         # 3.2.0rc45 standalone governance skill retirement migration:
         # auto-discovered via pkgutil.iter_modules in migrations/__init__.py.
-        "specify_cli.upgrade.migrations.m_3_2_0rc45_retire_standalone_skill_surface",
         # 3.2.3 encoding-provenance/gitignore backfill migration: auto-discovered
         # via pkgutil.iter_modules + @MigrationRegistry.register; never statically
         # imported by runtime code. (It statically imports
         # m_3_2_0rc35_sync_state_gitignore, which is why that module is no longer
         # an orphan and was removed from this allowlist.)
-        "specify_cli.upgrade.migrations.m_3_2_3_encoding_provenance_gitignore_backfill",
         # 3.2.4 derived-mission-views gitignore backfill migration (#2370):
         # auto-discovered via pkgutil.iter_modules + @MigrationRegistry.register;
         # never statically imported by runtime code. Landed in #2370 without its
         # allowlist entry (the core-misc path filter was not triggered there);
         # the gap surfaced here. Same sibling shape as the m_3_2_3 backfill above.
-        "specify_cli.upgrade.migrations.m_3_2_4_derived_views_gitignore_backfill",
         # 3.2.4 runtime-dirs (.kittify/migrations/ + .kittify/logs/) gitignore
         # backfill migration (#2384): auto-discovered via pkgutil.iter_modules +
         # @MigrationRegistry.register; never statically imported by runtime code.
         # Same sibling shape as the m_3_2_3/m_3_2_4 backfills above.
-        "specify_cli.upgrade.migrations.m_3_2_4_runtime_dirs_gitignore_backfill",
         # 3.2.5 .agents/skills/ + skills-manifest gitignore backfill migration
         # (#2412): auto-discovered via pkgutil.iter_modules +
         # @MigrationRegistry.register; never statically imported by runtime
@@ -274,7 +184,6 @@ _CATEGORY_1_AUTO_DISCOVERED_MIGRATIONS: frozenset[str] = frozenset(
         # auto-discovered via pkgutil.iter_modules + @MigrationRegistry.register;
         # never statically imported by runtime code. Same sibling shape as the
         # gitignore backfills above.
-        "specify_cli.upgrade.migrations.m_3_2_6rc3_worktrees_gitignore_backfill",
         # 3.2.6rc3 blanket-.cursor/ gitignore narrowing migration (#2498):
         # auto-discovered via pkgutil.iter_modules + @MigrationRegistry.register;
         # never statically imported by runtime code. Same sibling shape as the
@@ -283,11 +192,8 @@ _CATEGORY_1_AUTO_DISCOVERED_MIGRATIONS: frozenset[str] = frozenset(
         # (#3435): auto-discovered via pkgutil.iter_modules +
         # @MigrationRegistry.register; never statically imported by runtime
         # code. Same sibling shape as the gitignore backfills above.
-        "specify_cli.upgrade.migrations.m_3_2_6rc3_lint_report_gitignore_backfill",
-        "specify_cli.upgrade.migrations.m_3_2_6_gate_artifact_merge_drivers",  # auto-discovered (#2804)
         "specify_cli.upgrade.migrations.m_3_2_6_meta_traces_merge_drivers",  # auto-discovered (#2709)
         "specify_cli.upgrade.migrations.m_3_2_6_decisions_event_log_merge_driver",  # auto-discovered (#2709)
-        "specify_cli.upgrade.migrations.m_3_2_6_retire_rtk_search_tooling",  # auto-discovered (#3009)
         # The #7217 successor that supersedes the gate-artifact seeding migration, keeps the two
         # .json gate-artifact drivers and removes the retired issue-matrix.md row. Auto-discovered
         # via pkgutil.iter_modules + @MigrationRegistry.register; never statically imported by
@@ -310,14 +216,12 @@ _CATEGORY_1_AUTO_DISCOVERED_MIGRATIONS: frozenset[str] = frozenset(
         # .register (decorator on NormalizeActivationAbsenceMigration); never
         # statically imported by runtime code -- same sibling shape as the
         # m_3_2_6_* migrations above.
-        "specify_cli.upgrade.migrations.m_3_2_x_normalize_activation_absence",
         # runtime-state-corpus-cutover-01KXZ0AX WP02 (FR-010, #2816): auto-discovered
         # corpus cutover migration for existing deployments. Auto-discovered via
         # pkgutil.iter_modules + @MigrationRegistry.register; never statically
         # imported by runtime code. Named m_zz_* (not a numeric-prefix name) so it
         # sorts alphabetically AFTER the m_unify_charter_activation* folds at the
         # same tied target_version="3.2.6rc1" (see the module docstring).
-        "specify_cli.upgrade.migrations.m_zz_runtime_state_backfill",
         # verdict-seam-write-unification-01KZ9Q35 pre-merge remediation (#3236,
         # FR-012/SC-008): auto-discovered upgrade migration that backfills each
         # kitty-specs/ mission's stranded terminal review-cycle .md verdict into
@@ -325,7 +229,6 @@ _CATEGORY_1_AUTO_DISCOVERED_MIGRATIONS: frozenset[str] = frozenset(
         # @MigrationRegistry.register; never statically imported by runtime code.
         # Named m_zz_* (same ordering rationale as the runtime-state sibling
         # above) at the tied target_version="3.2.6rc1".
-        "specify_cli.upgrade.migrations.m_zz_verdict_provenance_backfill",
         # review-cycle-verdict-seam-rebuild-01KZ2W7W WP18/T079 (T017): installs
         # the review-cycle-*.md fail-closed merge driver for already-init'd
         # clones. Auto-discovered via pkgutil.iter_modules + @MigrationRegistry

@@ -718,37 +718,6 @@ def test_repair_lane_mismatch_reads_and_writes_in_one_hold(monkeypatch: pytest.M
     assert "lane: doing" in legacy.read_text(encoding="utf-8")
 
 
-def test_sweep_rebuilds_meta_normalizes_and_rewrites_in_one_hold(monkeypatch: pytest.MonkeyPatch, mission: tuple[Path, Path, Path]) -> None:
-    from specify_cli.upgrade.migrations import m_2_0_6_consistency_sweep as sweep
-
-    repo, primary, _wp = mission
-    _legacy_wp(primary)
-    (primary / "tasks.md").write_text("**Prompt**: `tasks/planned/WP01-test.md`\n", encoding="utf-8")
-    meta_seen = _probe_before(monkeypatch, sweep, "build_baseline_feature_meta", primary, repo)
-    render_seen = _probe_before(monkeypatch, sweep, "_render_frontmatter", primary, repo)
-
-    changes, _warnings = sweep._repair_feature(primary, repo, dry_run=False)
-
-    assert meta_seen == [True]  # the meta.json read, rebuild and write are one hold
-    assert render_seen and all(render_seen)  # each work package is normalized inside its own hold
-    assert (primary / "tasks.md").read_text(encoding="utf-8") == "**Prompt**: `tasks/WP01-test.md`\n"
-    assert any("legacy prompt" in change for change in changes)
-
-
-def test_sweep_dry_run_changes_nothing(mission: tuple[Path, Path, Path]) -> None:
-    from specify_cli.upgrade.migrations import m_2_0_6_consistency_sweep as sweep
-
-    repo, primary, wp_file = mission
-    legacy = _legacy_wp(primary)
-    tasks_md = primary / "tasks.md"
-    tasks_md.write_text("**Prompt**: `tasks/planned/WP01-test.md`\n", encoding="utf-8")
-    before = (wp_file.read_bytes(), legacy.read_bytes(), tasks_md.read_bytes(), (primary / "meta.json").read_bytes())
-
-    sweep._repair_feature(primary, repo, dry_run=True)
-
-    assert (wp_file.read_bytes(), legacy.read_bytes(), tasks_md.read_bytes(), (primary / "meta.json").read_bytes()) == before
-
-
 def test_finalize_tasks_md_regeneration_writes_inside_the_hold(monkeypatch: pytest.MonkeyPatch, mission: tuple[Path, Path, Path]) -> None:
     from specify_cli.core.wps_manifest import WorkPackageEntry, WpsManifest
 

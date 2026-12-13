@@ -134,7 +134,7 @@ def _write_wedged_artifact(project_path: Path) -> Path:
 
 def _build_wedged_project(project_path: Path, schema_version: int) -> Path:
     """Create a project with a below-target schema and the invalid artifact."""
-    _write_metadata(project_path / ".kittify", version="3.0.0", schema_version=schema_version)
+    _write_metadata(project_path / ".kittify", version="3.2.7", schema_version=schema_version)
     return _write_wedged_artifact(project_path)
 
 

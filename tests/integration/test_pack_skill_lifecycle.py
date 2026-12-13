@@ -4,8 +4,8 @@ Drives the real paths end to end (mission ``pack-skills-kind-01M43419``, WP04,
 issue #5193):
 
 ``spec-kitty charter activate skill`` -> project skill roots of the configured
-agents -> each of the four skill-installing migrations and the verifier repair
-(all of which retire what the catalog no longer lists) -> still present ->
+agents -> the verifier repair (which retires what the catalog no longer
+lists) -> still present ->
 ``charter deactivate skill`` -> removed, with everything else byte-identical.
 """
 
@@ -25,10 +25,6 @@ from specify_cli.skills.manifest import ORIGIN_PACK, load_manifest, save_manifes
 from specify_cli.skills.verifier import repair_skills, verify_installed_skills
 from specify_cli.tool_surface.operations import ApplyConsent
 from specify_cli.upgrade.assessment import prepare_upgrade_repairs
-from specify_cli.upgrade.migrations.m_2_0_11_install_skills import InstallSkillsMigration
-from specify_cli.upgrade.migrations.m_2_1_1_repair_skill_pack import RepairSkillPackMigration
-from specify_cli.upgrade.migrations.m_3_0_3_globalize_skill_pack import GlobalizeSkillPackMigration
-from specify_cli.upgrade.migrations.m_3_2_0rc35_spk_skill_pack import SpkSkillPackMigration
 from tests.charter import skill_pack_support as support
 
 pytestmark = [pytest.mark.integration]
@@ -127,12 +123,6 @@ def test_pack_skill_lifecycle_survives_every_retiring_path(project: Path, home: 
     assert "spec-kitty charter context --include procedure:release-proc" in body
     assert PROCEDURE_TEXT not in body
     assert "allowed-tools" not in body
-
-    # Each skill-installing migration (retire semantics) leaves the pack skill in place.
-    for migration in (InstallSkillsMigration(), RepairSkillPackMigration(), GlobalizeSkillPackMigration(), SpkSkillPackMigration()):
-        result = migration.apply(project)
-        assert result.success, (migration.migration_id, result.errors)
-        _assert_projected(project)
 
     # The verifier repair path (retire=True) restores a deleted pack file and keeps the rest.
     _rendered_path(project, ".claude/skills").unlink()

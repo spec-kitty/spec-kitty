@@ -70,8 +70,8 @@ def _last_json_line(output: str) -> dict[str, Any]:
     return decoded
 
 
-_FROM_VERSION = "3.2.0"
-_TARGET_VERSION = "3.2.1"
+_FROM_VERSION = "3.2.7"
+_TARGET_VERSION = "3.2.8"
 
 _METADATA_YAML = (
     "spec_kitty:\n"
@@ -336,7 +336,7 @@ def test_worktree_migration_that_raises_is_a_fatal_worktree_failure(tmp_path: Pa
 # ---------------------------------------------------------------------------
 
 
-def _init_no_migrations_project(root: Path, *, version: str = "1.0.0a1") -> None:
+def _init_no_migrations_project(root: Path, *, version: str = "3.2.7") -> None:
     """A minimal, real git-backed project already at *version* (no migrations
     pending) -- mirrors ``tests/upgrade/test_upgrade_integration.py``'s
     ``_init_project`` fixture, kept local here so this file's worktree-stamp
@@ -423,7 +423,7 @@ def test_no_migrations_worktree_stamp_failure_surfaces_in_json_errors(tmp_path: 
 
     monkeypatch.setattr(MigrationRunner, "upgrade_worktrees_only", _fake_upgrade_worktrees_only)
 
-    result = _invoke_upgrade(["--target", "1.0.0a1", "--yes", "--json"], cwd=project)
+    result = _invoke_upgrade(["--target", "3.2.7", "--yes", "--json"], cwd=project)
 
     assert result.exit_code == 1, result.output
     payload = _last_json_line(result.output)

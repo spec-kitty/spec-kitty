@@ -21,7 +21,7 @@ import pytest
 import typer
 
 from specify_cli.cli.commands.accept import _stranded_verdict_provenance_note, accept
-from specify_cli.migration.verdict_provenance_backfill import backfill_verdict_provenance
+from specify_cli.migration.verdict_provenance_backfill import _backfill_verdict_provenance
 from specify_cli.review.artifacts import ReviewCycleArtifact
 
 pytestmark = [pytest.mark.unit, pytest.mark.fast]
@@ -66,7 +66,7 @@ def test_note_reports_stranded_wp(tmp_path: Path) -> None:
 
 def test_note_none_after_backfill(tmp_path: Path) -> None:
     feature_dir = _write_stranded_mission(tmp_path)
-    backfill_verdict_provenance(feature_dir)
+    _backfill_verdict_provenance(feature_dir)
 
     assert _stranded_verdict_provenance_note(feature_dir) is None
 
@@ -149,7 +149,7 @@ def test_accept_json_advisories_empty_when_converged(
     empty -- the key must always exist so JSON consumers never need a
     conditional presence check."""
     feature_dir = _write_stranded_mission(tmp_path)
-    backfill_verdict_provenance(feature_dir)
+    _backfill_verdict_provenance(feature_dir)
     slug = feature_dir.name
 
     payload = _run_accept_json(tmp_path, monkeypatch, capsys, slug)

@@ -152,6 +152,8 @@ document but process code 0; the too-new-project exception remains process code
 
 **My agent command directories changed but I want the old templates** — Run `git diff .claude/` (or the relevant agent path) to inspect. If you maintained local customizations on top of generated files, restore them and consider opening an issue so the upstream templates can incorporate the change.
 
+**`spec-kitty upgrade` refuses with `UPGRADE_FLOOR_REFUSED`** — Spec Kitty older than 3.2.7 last upgraded the project, and the current release no longer carries the migrations for it. Upgrade through 3.2.7 first: see [Upgrading a project older than 3.2.7](../../../migrations/upgrade-floor.md).
+
 **`spec-kitty upgrade` says my project schema is too new** — The installed CLI is older than the schema in `.kittify/metadata.yaml`. Upgrade the CLI: `pipx upgrade --pip-args=--pre spec-kitty-cli`.
 
 **I want to skip a specific migration** — Migrations are non-optional; they exist because the runtime depends on the new layout. Investigate the root cause instead.

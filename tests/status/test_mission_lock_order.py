@@ -141,7 +141,7 @@ def _drive_verdict_backfill(repo: Path, primary: Path, coord: Path, mp: pytest.M
 
     mp.setattr(module, "_resolve_mission_id", lambda *_a, **_k: "m")
     mp.setattr(module, "_collect_backfill_events", lambda *_a, **_k: ([], []))
-    module.backfill_verdict_provenance(primary)
+    module._backfill_verdict_provenance(primary)
 
 
 def _drive_runtime_backfill(repo: Path, primary: Path, coord: Path, mp: pytest.MonkeyPatch) -> None:

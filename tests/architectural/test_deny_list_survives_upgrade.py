@@ -358,7 +358,7 @@ def activation_touching_modules() -> set[str]:
 def test_the_classifier_finds_the_activation_touching_migrations() -> None:
     touching = activation_touching_modules()
     assert touching
-    assert {"_charter_pack_cutover_snapshots", "m_4_0_0rc8_activation_ledger", "m_3_2_x_normalize_activation_absence"} <= touching, sorted(touching)
+    assert {"_charter_pack_cutover_snapshots", "m_4_0_0rc8_activation_ledger", "m_unify_charter_activation"} <= touching, sorted(touching)
 
 
 def test_a_migration_ledger_mention_is_not_activation() -> None:
@@ -391,7 +391,7 @@ def _write(path: Path, text: str) -> None:
     path.write_text(text, encoding="utf-8")
 
 
-def post_ledger_fixture(root: Path, *, omit: tuple[str, ...] = ()) -> Path:
+def post_ledger_fixture(root: Path) -> Path:
     """A ledger project: the #66 reset-shape allow lists (frozen default snapshots), the default kind gate and deny entries."""
     subprocess.run(["git", "init", "-q", str(root)], check=True)
     _write(root / ".kittify" / "config.yaml", "{}\n")
@@ -402,7 +402,7 @@ def post_ledger_fixture(root: Path, *, omit: tuple[str, ...] = ()) -> Path:
         **{key: sorted(snapshots[0]) for key, snapshots in DEFAULT_SNAPSHOTS.items()},
         **FIXTURE_DENY,
     }
-    seed_activation_ledger(root, **{key: value for key, value in values.items() if key not in omit})
+    seed_activation_ledger(root, **values)
     return root
 
 
@@ -428,19 +428,6 @@ def _references(root: Path, ref_id: str, kind: str) -> None:
     _write(root / ".kittify" / "charter" / "references.yaml", yaml.safe_dump({"references": [{"id": ref_id, "kind": kind}]}))
 
 
-def _build_plain(root: Path) -> None:
-    post_ledger_fixture(root)
-
-
-def _build_mission_types_missing(root: Path) -> None:
-    post_ledger_fixture(root, omit=("mission_type_activations",))
-
-
-def _build_retired_toolguide(root: Path) -> None:
-    post_ledger_fixture(root)
-    _references(root, "TOOLGUIDE:rtk-search-tooling", "toolguide")
-
-
 def _build_retired_tactic(root: Path) -> None:
     post_ledger_fixture(root)
     _references(root, "TACTIC:bug-fixing-checklist", "tactic")
@@ -451,11 +438,6 @@ def _build_answers_only_selection(root: Path) -> None:
     post_ledger_fixture(root)
     _write(root / ".kittify" / "config.yaml", "agents:\n  available: [claude]\n")
     _write(root / ".kittify" / "charter" / "interview" / "answers.yaml", "selected_directives:\n- DIRECTIVE_024\n- DIRECTIVE_003\n")
-
-
-def _build_legacy_bundle_file(root: Path) -> None:
-    post_ledger_fixture(root)
-    _write(root / ".kittify" / "charter" / "governance.yaml", "doctrine: {}\n")
 
 
 def _build_absolute_provenance(root: Path) -> None:
@@ -490,11 +472,7 @@ def _build_legacy_project_intent_stem(root: Path) -> None:
 
 #: migration id -> builder of a post-ledger fixture on which its ``detect()`` is True.
 BUILDERS: Mapping[str, Callable[[Path], None]] = {
-    "3.2.0rc35_activate_builtin_mission_types": _build_mission_types_missing,
-    "3.2.0rc35_unified_bundle": _build_plain,
-    "3.2.6_retire_rtk_search_tooling": _build_retired_toolguide,
     "4.0.0rc8_promote_interview_selections": _build_answers_only_selection,
-    "consolidate_charter_bundle_fold": _build_legacy_bundle_file,
     "3.2.7_heal_provenance_paths": _build_absolute_provenance,
     "4_0_0rc5_heal_template_set_provenance": _build_absolute_template_set,
     "4.0.0rc5_retire_single_owner_doctrine_ids": _build_retired_tactic,
@@ -505,7 +483,6 @@ BUILDERS: Mapping[str, Callable[[Path], None]] = {
 
 #: Exempt by ordering (M3): ``detect()`` cannot be made True once a ledger exists (proven below).
 ORDER_EXEMPT: Mapping[str, str] = {
-    "normalize_activation_absence": "SupersededMigration: detect() is always False",
     "unify_charter_activation_promote_answers": "SupersededMigration: detect() is always False",
 }
 

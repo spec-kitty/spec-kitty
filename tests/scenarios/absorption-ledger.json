@@ -297,11 +297,10 @@
     {
       "retired": "tests/integration/retrospective/test_hic_terminus_e2e.py",
       "replaced_by": [
-        "tests/runtime/test_bridge_retrospective.py::test_rich_hic_prompt_returns_run_now",
-        "tests/runtime/test_bridge_retrospective.py::test_rich_hic_prompt_requires_non_empty_skip_reason"
+        "tests/runtime/test_terminal_gate_before_completion.py::test_allowed_terminal_step_completes_after_the_gate"
       ],
       "issue": 6101,
-      "note": "Was folded into test_lifecycle_hook.py (human-in-command run and skip through run_terminus). That terminus was later removed as production-unreachable; the listed tests cover the human-in-command prompt helper (run now, and a skip needs a non-empty reason), which itself has no production caller left."
+      "note": "Was folded into test_lifecycle_hook.py (human-in-command run and skip through run_terminus). That terminus was later removed as production-unreachable, and so was its prompt helper (_rich_hic_prompt): no production path asks an operator to run or skip a retrospective. Not an absorption: the listed test covers the live terminal step, which captures the retrospective without a prompt."
     },
     {
       "retired": "tests/integration/sparse_checkout/test_implement_preflight_blocks.py",
@@ -830,11 +829,10 @@
       "replaced_by": [
         "tests/runtime/test_terminal_gate_before_completion.py::test_refused_terminal_step_runs_gate_before_anything_is_written",
         "tests/runtime/test_terminal_gate_before_completion.py::test_allowed_terminal_step_completes_after_the_gate",
-        "tests/runtime/test_terminal_gate_before_completion.py::test_legacy_refusal_is_a_typed_retrospective_gate_decision",
-        "tests/runtime/test_bridge_retrospective.py::test_rich_hic_prompt_requires_non_empty_skip_reason"
+        "tests/runtime/test_terminal_gate_before_completion.py::test_legacy_refusal_is_a_typed_retrospective_gate_decision"
       ],
       "issue": 8032,
-      "note": "Its subject was removed as production-unreachable: the run_terminus matrix (autonomous, human-in-command run and skip, missing callback) exercised a terminus no production code called. Not an absorption of the same assertions: the listed tests cover the live gate's refuse and allow paths and the human-in-command prompt's non-empty skip reason."
+      "note": "Its subject was removed as production-unreachable: the run_terminus matrix (autonomous, human-in-command run and skip, missing callback) exercised a terminus no production code called. Not an absorption of the same assertions: the listed tests cover the live gate's refuse and allow paths."
     },
     {
       "retired": "tests/integration/retrospective/test_next_mission_sees_change.py",

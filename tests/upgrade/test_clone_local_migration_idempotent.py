@@ -26,18 +26,14 @@ from specify_cli.upgrade.metadata import ProjectMetadata
 from specify_cli.upgrade.migrations._merge_driver_seeding import MergeDriverSeedingMigration
 from specify_cli.upgrade.migrations.base import BaseMigration
 from specify_cli.upgrade.migrations.m_0_13_1_exclude_worktrees import ExcludeWorktreesMigration
-from specify_cli.upgrade.migrations.m_2_1_2_fix_glossary_context_skill import FixGlossaryContextSkillMigration
+from specify_cli.upgrade.migrations.m_0_9_1_complete_lane_migration import CompleteLaneMigration
 from specify_cli.upgrade.registry import MigrationRegistry
 from specify_cli.upgrade.runner import MigrationRunner
-from specify_cli.upgrade.migrations.m_2_0_0_retire_git_hooks import RetireGitHooksMigration
-from specify_cli.upgrade.migrations.m_3_0_3_globalize_skill_pack import GlobalizeSkillPackMigration
 from specify_cli.upgrade.migrations.m_3_1_1_event_log_merge_driver import EventLogMergeDriverMigration
 from specify_cli.upgrade.migrations.m_3_1_2_globalize_commands import GlobalizeCommandsMigration
-from specify_cli.upgrade.migrations.m_3_2_0a4_safe_globalize_commands import SafeGlobalizeCommandsMigration
 from specify_cli.upgrade.migrations.m_3_2_6_decisions_event_log_merge_driver import (
     DecisionsEventLogMergeDriverMigration,
 )
-from specify_cli.upgrade.migrations.m_3_2_6_gate_artifact_merge_drivers import GateArtifactMergeDriverMigration
 from specify_cli.upgrade.migrations.m_3_2_6_issue_matrix_driver_repoint import IssueMatrixDriverRepointMigration
 from specify_cli.upgrade.migrations.m_3_2_6_meta_traces_merge_drivers import MetaTracesMergeDriverMigration
 from specify_cli.upgrade.migrations.m_3_2_7_review_cycle_merge_driver import ReviewCycleMergeDriverMigration
@@ -52,7 +48,6 @@ CLONE_LOCAL_MIGRATIONS: tuple[type[BaseMigration], ...] = (
     InstallLaneTipRecorderMigration,
     MergeDriverSeedingMigration,
     DecisionsEventLogMergeDriverMigration,
-    GateArtifactMergeDriverMigration,
     MetaTracesMergeDriverMigration,
     IssueMatrixDriverRepointMigration,
     ReviewCycleMergeDriverMigration,
@@ -61,12 +56,7 @@ CLONE_LOCAL_MIGRATIONS: tuple[type[BaseMigration], ...] = (
 )
 
 #: Deliberately NOT clone-local (removals / per-machine, fail-safe-guarded).
-TRACKED_OR_EXCLUDED_MIGRATIONS: tuple[type[BaseMigration], ...] = (
-    RetireGitHooksMigration,
-    GlobalizeSkillPackMigration,
-    GlobalizeCommandsMigration,
-    SafeGlobalizeCommandsMigration,
-)
+TRACKED_OR_EXCLUDED_MIGRATIONS: tuple[type[BaseMigration], ...] = (GlobalizeCommandsMigration,)
 
 
 @pytest.mark.unit
@@ -183,9 +173,9 @@ def test_superseded_migration_records_skipped_once_and_never_refires(only_regist
     """FR-008: a SupersededMigration (``detect()``==False) is selected by ledger-diff, the
     runner's ``detect()`` idempotency guard records it ``skipped``, and that skipped record
     keeps it from re-firing. It never applies and never fails the run."""
-    only_registry.register(FixGlossaryContextSkillMigration)
-    project = _bare_project(tmp_path, FixGlossaryContextSkillMigration.target_version)
-    migration_id = FixGlossaryContextSkillMigration.migration_id
+    only_registry.register(CompleteLaneMigration)  # superseded: registered as a recorded no-op
+    project = _bare_project(tmp_path, "4.0.0rc7")
+    migration_id = CompleteLaneMigration.migration_id
 
     first = MigrationRunner(project).upgrade("4.0.0rc7", include_worktrees=False)
     assert first.success, first.errors

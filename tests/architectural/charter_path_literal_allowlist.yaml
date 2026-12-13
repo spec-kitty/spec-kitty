@@ -72,7 +72,10 @@
 # ActiveCharterManager.merge_defaults (and the pack_manager _CHARTER_FILENAME
 # constant only it used) were deleted, so both pack_manager.py sites are gone
 # from the census, not relocated.
-charter_path_literal_baseline: 42
+# DRAINED 2026-12-11 (upgrade floor 3.2.7): 42 -> 29. The 102 migrations below
+# the floor were deleted with their 13 allow-listed charter path literals, so
+# those sites are gone from the census, not relocated. FLOOR lowered to match.
+charter_path_literal_baseline: 29
 
 charter_path_literals:
 - file: src/charter/activation/compiler.py
@@ -194,97 +197,6 @@ charter_path_literals:
   clause: "a"
   token: "_CHARTER_BUNDLE_PATH = Path ( )"
   rationale: "Deliberate non-import documented in place: this module only ever calls .exists() on the bundle path, so it avoids importing charter.bundle and pulling that module's pydantic-backed manifest machinery in for a single literal."
-- file: src/specify_cli/upgrade/migrations/m_0_10_8_fix_memory_structure.py
-  qualname: FixMemoryStructureMigration.apply
-  line: 142
-  literal: "charter.md"
-  clause: "a"
-  token: "template_path = missions_dir / /"
-  rationale: "HISTORICAL DETERMINISM: locates the legacy command-template charter.md during the 0.10.8 memory-structure fix; migration path behaviour is frozen and must never change to match what old projects actually had on disk."
-- file: src/specify_cli/upgrade/migrations/m_0_10_8_fix_memory_structure.py
-  qualname: FixMemoryStructureMigration.apply
-  line: 143
-  literal: "charter.md"
-  clause: "b"
-  token: "if not template_path . exists ( ) :"
-  rationale: "HISTORICAL DETERMINISM: template-absence branch paired with :142; the 0.10.8 migration's on-disk probing sequence is frozen."
-- file: src/specify_cli/upgrade/migrations/m_0_10_8_fix_memory_structure.py
-  qualname: FixMemoryStructureMigration.apply
-  line: 144
-  literal: "charter.md"
-  clause: "a"
-  token: "template_path = kittify_dir / / /"
-  rationale: "HISTORICAL DETERMINISM: legacy fallback template location probed when :142 misses; frozen 0.10.8 migration path."
-- file: src/specify_cli/upgrade/migrations/m_0_10_8_fix_memory_structure.py
-  qualname: FixMemoryStructureMigration.apply
-  line: 145
-  literal: "charter.md"
-  clause: "b"
-  token: "if template_path . exists ( ) :"
-  rationale: "HISTORICAL DETERMINISM: presence branch for the :144 fallback template; frozen 0.10.8 migration path."
-- file: src/specify_cli/upgrade/migrations/m_0_10_8_fix_memory_structure.py
-  qualname: FixMemoryStructureMigration.apply
-  line: 153
-  literal: "charter.md"
-  clause: "a"
-  token: "charter_dest = kittify_memory /"
-  rationale: "HISTORICAL DETERMINISM: destination for the migrated charter.md under the legacy .kittify/memory layout; frozen 0.10.8 migration path."
-- file: src/specify_cli/upgrade/migrations/m_3_1_1_charter_rename.py
-  qualname: CharterRenameMigration._normalize_layouts
-  line: 153
-  literal: "charter.md"
-  clause: "a"
-  token: "if charter_dir . exists ( ) and ( charter_dir / ) . exists ( ) :"
-  rationale: "HISTORICAL DETERMINISM: detects an already-normalized charter.md during the 3.1.1 constitution->charter rename; frozen migration path."
-- file: src/specify_cli/upgrade/migrations/m_3_1_1_charter_rename.py
-  qualname: CharterRenameMigration._normalize_layouts
-  line: 153
-  literal: "charter.md"
-  clause: "b"
-  token: "if charter_dir . exists ( ) and ( charter_dir / ) . exists ( ) :"
-  rationale: "HISTORICAL DETERMINISM: the presence half of the same :153 already-normalized check in the 3.1.1 rename; frozen migration path."
-- file: src/specify_cli/upgrade/migrations/m_3_1_1_charter_rename.py
-  qualname: CharterRenameMigration._normalize_layouts
-  line: 170
-  literal: "charter.md"
-  clause: "a"
-  token: "shutil . move ( str ( memory_constitution ) , str ( charter_dir / ) )"
-  rationale: "HISTORICAL DETERMINISM: move destination renaming legacy memory/constitution.md to charter.md; frozen 3.1.1 migration path."
-- file: src/specify_cli/upgrade/migrations/m_3_1_1_charter_rename.py
-  qualname: CharterRenameMigration._normalize_layouts
-  line: 211
-  literal: "charter.md"
-  clause: "a"
-  token: "new_md = charter_dir /"
-  rationale: "HISTORICAL DETERMINISM: new-location charter.md target in the 3.1.1 layout normalization; frozen migration path."
-- file: src/specify_cli/upgrade/migrations/m_3_1_1_charter_rename.py
-  qualname: CharterRenameMigration._normalize_layouts
-  line: 212
-  literal: "charter.md"
-  clause: "b"
-  token: "if old_md . exists ( ) and not new_md . exists ( ) :"
-  rationale: "HISTORICAL DETERMINISM: old/new presence comparison guarding the :211 rename so it never clobbers; frozen 3.1.1 migration path."
-- file: src/specify_cli/upgrade/migrations/m_3_2_0rc35_unified_bundle.py
-  qualname: UnifiedBundleMigration.apply
-  line: 159
-  literal: "charter.md"
-  clause: "a"
-  token: "charter_md = charter_dir /"
-  rationale: "HISTORICAL DETERMINISM: resolves charter.md while migrating projects onto the unified bundle layout; frozen 3.2.0rc35 migration path."
-- file: src/specify_cli/upgrade/migrations/m_3_2_0rc35_unified_bundle.py
-  qualname: UnifiedBundleMigration.apply
-  line: 160
-  literal: "charter.md"
-  clause: "b"
-  token: "charter_present = charter_md . exists ( )"
-  rationale: "HISTORICAL DETERMINISM: records pre-migration charter.md presence to decide bundle seeding; frozen 3.2.0rc35 migration path."
-- file: src/specify_cli/upgrade/migrations/m_unify_charter_activation_finalize.py
-  qualname: <module>
-  line: 79
-  literal: "charter.yaml"
-  clause: "a"
-  token: "_CHARTER_YAML ="
-  rationale: "HISTORICAL DETERMINISM: charter.yaml filename constant for the activation-finalize migration; frozen migration path."
 
 # --- 2026-08-03 landing-fold: clause (b) Name-form blind spot closed ---------
 # Two independent adversarial review lenses (architectural + implementation-

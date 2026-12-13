@@ -350,7 +350,8 @@ _FACADE_TABLE: dict[str, list[tuple[str, str]]] = {
         ("CURRENT_BUNDLE_SCHEMA_VERSION", "charter.offering.versioning"),
         ("check_bundle_compatibility", "charter.offering.versioning"),
         ("get_bundle_schema_version", "charter.offering.versioning"),
-        ("run_migration", "charter.offering.versioning"),
+        # ``run_migration`` left the facade with the migrations below the 3.2.7 upgrade floor:
+        # its only caller was removed, and the offering keeps it private (``_run_migration``).
         # Tabled during the #3321 landing squad (inverse-containment hardening):
         # advertised in ``__all__`` but previously identity-unchecked.
         ("repair_v2_synthesis_manifest_defaults", "charter.offering.versioning"),

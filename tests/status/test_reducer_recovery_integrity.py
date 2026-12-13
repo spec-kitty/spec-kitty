@@ -13,12 +13,9 @@ must satisfy two invariants:
    :func:`~specify_cli.status.reducer.reduce`), so recovery ordering cannot move
    the snapshot — and a *duplicated* committed batch (what a crash-then-retry
    could leave) folds to the identical snapshot.
-2. **Idempotent re-run appends no duplicate transitions.** After the partial
-   backfill, ``detect()``/``_mission_needs_cutover`` skips the already-cut-over
-   mission (it is at snapshot authority), and even the always-executed
-   ``cutover_mission`` seed step is byte-idempotent — so a second migration run
-   appends **zero** new rows to the recovered mission's log (the #3334
-   regression assertion).
+2. **Idempotent re-run appends no duplicate transitions.** The ``cutover_mission``
+   seed step is byte-idempotent, so re-running the backfill appends **zero** new
+   rows to the recovered mission's log (the #3334 regression assertion).
 
 This suite composes shipped behaviour (WP01 schema-preserve + WP05
 report-on-abort + WP03 reducer de-dup); it must PASS once both dependencies are
@@ -40,16 +37,13 @@ from pathlib import Path
 import pytest
 
 from specify_cli.migration.backfill_runtime_state import backfill_runtime_state
+from specify_cli.migration.runtime_state_cutover import cutover_mission
 from specify_cli.status.reducer import reduce
 from specify_cli.status.store import (
     EventStream,
     read_event_stream,
     read_event_stream_from_text,
     read_events_raw,
-)
-from specify_cli.upgrade.migrations.m_zz_runtime_state_backfill import (
-    RuntimeStateBackfillMigration,
-    _mission_needs_cutover,
 )
 from tests.unit.migration._backfill_fixture import build_mission, corrupt_seed_value
 
@@ -104,9 +98,9 @@ class _HalfApplied:
 def _seed_half_applied_backfill(tmp_path: Path) -> _HalfApplied:
     """Build a half-applied backfill and return the recovered corpus handles.
 
-    Reuses WP05's report-on-abort path: ``alpha`` cuts over, then ``beta``'s
-    fault-injected divergent seed trips the fail-closed verify and aborts the
-    walk, leaving the corpus half-applied (``gamma`` untouched).
+    The shape a walk that aborts on its first failure leaves: ``alpha`` is cut
+    over, ``beta`` carries a fault-injected divergent seed whose fail-closed
+    verify is red, and ``gamma`` is untouched.
     """
     alpha = build_mission(tmp_path, slug="alpha")
     beta = build_mission(tmp_path, slug="beta")
@@ -120,12 +114,14 @@ def _seed_half_applied_backfill(tmp_path: Path) -> _HalfApplied:
     backfill_runtime_state(beta)
     _inject_conflicting_seed(beta)
 
-    result = RuntimeStateBackfillMigration().apply(tmp_path)
+    alpha_result = cutover_mission(alpha)
+    beta_result = cutover_mission(beta)
 
-    # Sanity: the walk really was half-applied (WP05 contract).
-    assert result.success is False, "fixture must abort mid-walk (beta verify red)"
-    assert not _has_status_phase(gamma), "gamma sorts after beta -> never visited"
-    assert _has_status_phase(alpha), "alpha sorts before beta -> cut over pre-abort"
+    # Sanity: the corpus really is half-applied.
+    assert alpha_result.flipped and alpha_result.error is None, alpha_result
+    assert not beta_result.flipped, "beta's divergent seed must keep its fail-closed verify red"
+    assert not _has_status_phase(gamma), "gamma is never visited"
+    assert _has_status_phase(alpha), "alpha is cut over"
 
     return _HalfApplied(
         alpha=alpha,
@@ -223,31 +219,18 @@ def test_duplicated_committed_batch_folds_to_the_same_snapshot(tmp_path: Path) -
 
 
 def test_rerun_after_partial_backfill_appends_no_duplicate_transitions(tmp_path: Path) -> None:
-    """AC2: a second migration run appends NO new rows to the cut-over mission's log.
+    """AC2: re-running the backfill appends NO new rows to the cut-over mission's log.
 
-    Two cooperating mechanisms guarantee this: ``_mission_needs_cutover`` reports
-    alpha as no-longer-needing cutover (it is at snapshot authority), and the
-    always-executed ``cutover_mission`` seed step is byte-idempotent (deterministic
-    seed ids already on disk). Together they mean the recovered mission's event log
-    is byte-identical across the re-run — no duplicate transitions, ever.
+    The cutover seed step is byte-idempotent (deterministic seed ids already on
+    disk), so the recovered mission's event log is byte-identical across the
+    re-run: no duplicate transitions, ever.
     """
     fixture = _seed_half_applied_backfill(tmp_path)
     recovered_text = (fixture.alpha / _STATUS_EVENTS_FILENAME).read_text(encoding="utf-8")
-
-    # detect()-gating: the cut-over mission is skipped; the still-corrupt one is not.
-    assert _mission_needs_cutover(fixture.alpha) is False, (
-        "already-cut-over mission must be skipped by the idempotency gate"
-    )
-    assert _mission_needs_cutover(fixture.beta) is True, (
-        "the aborted (never-flipped) mission still needs cutover"
-    )
-
     before_snapshot = _snapshot_dict(read_event_stream(fixture.alpha))
 
-    # Re-run the whole migration. It walks alpha (a no-op cutover) then aborts on
-    # beta again (still corrupt) -- deterministic.
-    second_result = RuntimeStateBackfillMigration().apply(tmp_path)
-    assert second_result.success is False, "beta is still corrupt -> the re-run still aborts"
+    cutover_mission(fixture.alpha)
+    assert not cutover_mission(fixture.beta).flipped, "beta is still corrupt -> still refused"
 
     # No new rows appended for alpha: the on-disk log is byte-identical.
     assert (fixture.alpha / _STATUS_EVENTS_FILENAME).read_text(encoding="utf-8") == recovered_text, (

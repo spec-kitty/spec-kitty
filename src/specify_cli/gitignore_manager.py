@@ -90,11 +90,6 @@ _WORKTREES_ENTRY = f"{WORKTREES_DIR}/"
 _WORKTREES_PROBE = f"{WORKTREES_DIR}/.spec-kitty-ignore-probe"
 
 
-# Kept as a compatibility alias for migrations that predate the manager-wide
-# name consolidation; both names signal the same fail-closed condition.
-IgnoreFilePathError = GitignorePathError
-
-
 def _get_umask() -> int:
     """Return the process umask without permanently changing it.
 

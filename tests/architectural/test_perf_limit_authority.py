@@ -1,4 +1,4 @@
-"""One authority for start-up limits, and the pure parts of the relative measure (FR-007, FR-012).
+"""One authority for start-up limits, and the pure parts of the relative measure (FR-012).
 
 ``tests/_perf_helpers.py`` holds every start-up limit, every sample count and
 the interleaved measuring helper. This file checks that, and unit-tests the
@@ -7,13 +7,10 @@ pure parts of the helper with injected timings. It lives in
 unmarked test in ``tests/performance``: the architectural jobs run this file on
 every pull request.
 
-Three groups of tests:
+Two groups of tests:
 
 * the helper's pairing, medians, ratios, failure naming and plant mechanics,
   all with injected timings or tiny real subprocesses;
-* the FR-007 positive control: the six nightly rows of ``code-grounding.md``
-  section 4.2 fed through the helper, showing the previous absolute assertion
-  red where the ratio assertion is green;
 * the FR-012 single-authority check: no test file that spawns a fresh CLI
   interpreter for timing defines its own numeric limit, either beside the test
   (a module-level constant) or inline (a numeric literal passed as the limit of
@@ -49,7 +46,6 @@ from tests._perf_helpers import (
     WARM_LEAF_RATIO_LIMIT,
     Sample,
     Series,
-    assert_timing_budget,
     expect_budget_exceeded,
     fixed_workload_argv,
     measure_group,
@@ -319,47 +315,6 @@ def test_the_startup_plant_band_always_detects_and_still_bounds_the_limit() -> N
     assert STARTUP_LOWEST_CLEAN_RATIO * (1 + STARTUP_PLANT_MIN_FRACTION_OF_CLEAN) > STARTUP_RATIO_LIMIT
     widest_detected_limit = STARTUP_LOWEST_CLEAN_RATIO * (1 + STARTUP_PLANT_MAX_FRACTION_OF_CLEAN)
     assert widest_detected_limit < 1.6 * STARTUP_RATIO_LIMIT
-
-
-# --------------------------------------------------------------------------- FR-007 positive control
-
-#: The absolute budget the owned-checkout tests asserted before this change
-#: (``CLI_COLD_START_BUDGET_SECONDS``). Kept here only as historical test data
-#: for the positive control below; it is not a live limit.
-_HISTORICAL_ABSOLUTE_BUDGET_SECONDS = 2.5
-
-#: ``code-grounding.md`` section 4.2: nightly run id, ``--help`` median (the
-#: start-up floor of that run), the owned-command medians, whether the nightly
-#: reported the previous absolute assertion red. "About" figures are the junit
-#: time divided by five.
-_NIGHTLY_ROWS: tuple[tuple[str, float, tuple[float, ...], bool], ...] = (
-    ("36811585861", 1.95, (2.71, 2.85, 2.76), True),
-    ("36920764277", 1.83, (2.65, 2.72, 2.62), True),
-    ("36960774283", 1.14, (1.54,), False),
-    ("37094126479", 1.76, (1.88,), False),
-    ("37177460494", 1.94, (2.60, 2.70, 2.60), True),
-    ("37225822329", 1.72, (2.52, 2.59, 2.54), True),
-)
-
-
-@pytest.mark.parametrize(("run_id", "floor_seconds", "owned_medians", "was_red"), _NIGHTLY_ROWS)
-def test_the_ratio_assertion_is_green_on_every_nightly_row_where_the_absolute_one_was_red(
-    run_id: str, floor_seconds: float, owned_medians: tuple[float, ...], was_red: bool
-) -> None:
-    for owned_seconds in owned_medians:
-        measurement = measure_interleaved(_scripted([owned_seconds] * SAMPLE_RUNS), _scripted([floor_seconds] * SAMPLE_RUNS))
-        command_median = measurement.variants["command"].median
-        if was_red:
-            with pytest.raises(AssertionError, match="budget exceeded"):
-                assert_timing_budget(command_median, _HISTORICAL_ABSOLUTE_BUDGET_SECONDS, name=f"run {run_id} absolute")
-        else:
-            assert_timing_budget(command_median, _HISTORICAL_ABSOLUTE_BUDGET_SECONDS, name=f"run {run_id} absolute")
-        assert_timing_budget(measurement.ratio("command"), OWNED_CHECKOUT_RATIO_LIMIT, name=f"run {run_id} ratio")
-
-
-def test_the_nightly_rows_are_the_six_recorded_runs_four_of_them_red() -> None:
-    assert len(_NIGHTLY_ROWS) == 6
-    assert sum(1 for *_, was_red in _NIGHTLY_ROWS if was_red) == 4
 
 
 # --------------------------------------------------------------------------- FR-012 single authority

@@ -671,7 +671,7 @@ def _setup_upgrade_project(tmp_path: Path) -> Path:
     metadata_file = kittify_dir / "metadata.yaml"
     metadata_file.write_text(
         "spec_kitty:\n"
-        "  version: '1.0.0a1'\n"
+        "  version: '3.2.7'\n"
         "  initialized_at: '2026-01-01T00:00:00'\n"
         "environment:\n"
         "  python_version: '3.12'\n"
@@ -768,7 +768,7 @@ def test_upgrade_no_migrations_json_includes_auto_commit_fields(
     _run_upgrade(
         dry_run=False,
         force=True,
-        target="1.0.0a1",  # same as metadata → no migrations
+        target="3.2.7",  # same as metadata → no migrations
         json_output=True,
         verbose=False,
         no_worktrees=True,
@@ -801,7 +801,7 @@ def test_upgrade_no_migrations_stamps_missing_schema_version(
     metadata_path = project_path / ".kittify" / "metadata.yaml"
     metadata_path.write_text(
         "spec_kitty:\n"
-        "  version: 3.2.0rc14\n"
+        "  version: 3.2.8\n"
         "  initialized_at: '2026-01-01T00:00:00'\n"
         "environment:\n"
         "  python_version: '3.14'\n"
@@ -843,7 +843,7 @@ def test_upgrade_no_migrations_stamps_missing_schema_version(
     _run_upgrade(
         dry_run=False,
         force=True,
-        target="3.2.0rc14",
+        target="3.2.8",
         json_output=True,
         verbose=False,
         no_worktrees=True,
@@ -898,7 +898,7 @@ def test_upgrade_no_migrations_stamp_refreshes_environment_fields(
     _run_upgrade(
         dry_run=False,
         force=True,
-        target="9.9.9",  # differs from the recorded '1.0.0a1' -> stamp leg fires
+        target="9.9.9",  # differs from the recorded '3.2.7' -> stamp leg fires
         json_output=True,
         verbose=False,
         no_worktrees=True,
@@ -931,7 +931,7 @@ def test_upgrade_no_migrations_stamps_existing_worktree_schema_version(
     worktree_kittify.mkdir(parents=True)
     (worktree_kittify / "metadata.yaml").write_text(
         "spec_kitty:\n"
-        "  version: '1.0.0a1'\n"
+        "  version: '3.2.7'\n"
         "  initialized_at: '2026-01-01T00:00:00'\n"
         "environment:\n"
         "  python_version: '3.12'\n"
@@ -967,7 +967,7 @@ def test_upgrade_no_migrations_stamps_existing_worktree_schema_version(
     _run_upgrade(
         dry_run=False,
         force=True,
-        target="1.0.0a1",
+        target="3.2.7",
         json_output=True,
         verbose=False,
         no_worktrees=False,
@@ -1035,7 +1035,7 @@ def test_upgrade_no_migrations_keeps_current_worktree_metadata_clean(
     _run_upgrade(
         dry_run=False,
         force=True,
-        target="1.0.0a1",
+        target="3.2.7",
         json_output=True,
         verbose=False,
         no_worktrees=False,
@@ -1065,7 +1065,7 @@ def test_upgrade_no_migrations_respects_no_worktrees_for_schema_stamp(
     worktree_kittify.mkdir(parents=True)
     (worktree_kittify / "metadata.yaml").write_text(
         "spec_kitty:\n"
-        "  version: '1.0.0a1'\n"
+        "  version: '3.2.7'\n"
         "  initialized_at: '2026-01-01T00:00:00'\n"
         "environment:\n"
         "  python_version: '3.12'\n"
@@ -1083,7 +1083,7 @@ def test_upgrade_no_migrations_respects_no_worktrees_for_schema_stamp(
     _run_upgrade(
         dry_run=False,
         force=True,
-        target="1.0.0a1",
+        target="3.2.7",
         json_output=True,
         verbose=False,
         no_worktrees=True,
@@ -1122,7 +1122,7 @@ def test_upgrade_no_migrations_surfaces_teamspace_mission_state_report(
     _run_upgrade(
         dry_run=False,
         force=True,
-        target="1.0.0a1",
+        target="3.2.7",
         json_output=False,
         verbose=False,
         no_worktrees=True,
@@ -1162,7 +1162,7 @@ def test_upgrade_dry_run_skips_auto_commit(
     _run_upgrade(
         dry_run=True,
         force=True,
-        target="1.0.0a1",
+        target="3.2.7",
         json_output=False,
         verbose=False,
         no_worktrees=True,
@@ -1197,7 +1197,7 @@ def test_upgrade_dry_run_json_output_exits_before_auto_commit(
         _run_upgrade(
             dry_run=True,
             force=True,
-            target="1.0.0a1",
+            target="3.2.7",
             json_output=True,
             verbose=False,
             no_worktrees=True,
@@ -1232,7 +1232,7 @@ def test_upgrade_baseline_failure_skips_auto_commit(
     _run_upgrade(
         dry_run=False,
         force=True,
-        target="1.0.0a1",
+        target="3.2.7",
         json_output=True,
         verbose=False,
         no_worktrees=True,
@@ -1280,7 +1280,7 @@ def test_upgrade_no_migrations_rich_output_shows_auto_commit(
     _run_upgrade(
         dry_run=False,
         force=True,
-        target="1.0.0a1",
+        target="3.2.7",
         json_output=False,
         verbose=False,
         no_worktrees=True,
@@ -1320,7 +1320,7 @@ def test_upgrade_no_migrations_safe_commit_failure_shows_warning(
     _run_upgrade(
         dry_run=False,
         force=True,
-        target="1.0.0a1",
+        target="3.2.7",
         json_output=True,
         verbose=False,
         no_worktrees=True,
@@ -1348,7 +1348,7 @@ def test_upgrade_rejects_downgrade_target_in_json_mode(
         _run_upgrade(
             dry_run=False,
             force=True,
-            target="0.9.0",
+            target="3.2.6",
             json_output=True,
             verbose=False,
             no_worktrees=True,
@@ -1360,7 +1360,7 @@ def test_upgrade_rejects_downgrade_target_in_json_mode(
     assert exc.value.exit_code == 1
     assert data["status"] == "failed"
     assert data["success"] is False
-    assert data["errors"] == ["Refusing to downgrade project metadata from 1.0.0a1 to 0.9.0"]
+    assert data["errors"] == ["Refusing to downgrade project metadata from 3.2.7 to 3.2.6"]
 
 
 def test_upgrade_suppresses_auto_commit_when_manual_review_required(
@@ -1373,9 +1373,9 @@ def test_upgrade_suppresses_auto_commit_when_manual_review_required(
     monkeypatch.setattr(autocommit, "git_status_paths", lambda _rp: set())
 
     fake_migration = MagicMock(
-        migration_id="3.2.0a4_safe_globalize_commands",
-        description="Safely remove lingering per-project spec-kitty command files",
-        target_version="3.2.0a4",
+        migration_id="4.0.0rc8_stamp_globalize_commands",
+        description="Remove generated project-local command files using the project stamp, not the operator home",
+        target_version="4.0.0rc8",
     )
     monkeypatch.setattr(
         "specify_cli.upgrade.registry.MigrationRegistry.get_applicable",
@@ -1385,11 +1385,11 @@ def test_upgrade_suppresses_auto_commit_when_manual_review_required(
         "specify_cli.upgrade.runner.MigrationRunner.upgrade",
         lambda self, *args, **kwargs: UpgradeResult(
             success=True,
-            from_version="1.0.0a1",
-            to_version="3.2.0a4",
-            migrations_applied=["3.2.0a4_safe_globalize_commands"],
+            from_version="3.2.7",
+            to_version="4.0.0rc8",
+            migrations_applied=["4.0.0rc8_stamp_globalize_commands"],
             migration_results={
-                "3.2.0a4_safe_globalize_commands": MigrationResult(
+                "4.0.0rc8_stamp_globalize_commands": MigrationResult(
                     success=True,
                     manual_review_required=True,
                     preserved_paths=[".claude/commands/spec-kitty.implement.md"],
@@ -1409,7 +1409,7 @@ def test_upgrade_suppresses_auto_commit_when_manual_review_required(
     _run_upgrade(
         dry_run=False,
         force=True,
-        target="3.2.0a4",
+        target="4.0.0rc8",
         json_output=True,
         verbose=False,
         no_worktrees=True,
@@ -1438,9 +1438,9 @@ def test_upgrade_auto_commits_clean_run_when_no_manual_review(
     monkeypatch.setattr(autocommit, "git_status_paths", lambda _rp: set())
 
     fake_migration = MagicMock(
-        migration_id="3.2.0a4_safe_globalize_commands",
-        description="Safely remove lingering per-project spec-kitty command files",
-        target_version="3.2.0a4",
+        migration_id="4.0.0rc8_stamp_globalize_commands",
+        description="Remove generated project-local command files using the project stamp, not the operator home",
+        target_version="4.0.0rc8",
     )
     monkeypatch.setattr(
         "specify_cli.upgrade.registry.MigrationRegistry.get_applicable",
@@ -1450,10 +1450,10 @@ def test_upgrade_auto_commits_clean_run_when_no_manual_review(
         "specify_cli.upgrade.runner.MigrationRunner.upgrade",
         lambda self, *args, **kwargs: UpgradeResult(
             success=True,
-            from_version="1.0.0a1",
-            to_version="3.2.0a4",
-            migrations_applied=["3.2.0a4_safe_globalize_commands"],
-            migration_results={"3.2.0a4_safe_globalize_commands": MigrationResult(success=True)},
+            from_version="3.2.7",
+            to_version="4.0.0rc8",
+            migrations_applied=["4.0.0rc8_stamp_globalize_commands"],
+            migration_results={"4.0.0rc8_stamp_globalize_commands": MigrationResult(success=True)},
         ),
     )
     monkeypatch.setattr(
@@ -1465,7 +1465,7 @@ def test_upgrade_auto_commits_clean_run_when_no_manual_review(
     _run_upgrade(
         dry_run=False,
         force=True,
-        target="3.2.0a4",
+        target="4.0.0rc8",
         json_output=True,
         verbose=False,
         no_worktrees=True,

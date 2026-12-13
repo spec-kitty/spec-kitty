@@ -336,12 +336,17 @@ def _worktree_removal_delay() -> float:
     return 2.0 if sys.platform == "darwin" else 0.0
 
 
-def cleanup_merge_workspace(mission_id: str, repo_root: Path) -> None:
-    """Remove the dedicated merge worktree and non-state runtime artifacts.
+def cleanup_merge_workspace(mission_id: str, repo_root: Path) -> tuple[str, ...]:
+    """Remove the dedicated merge worktree and non-state runtime artifacts; return the lines to print.
 
     Preserves ``state.json`` and ``lock`` files in the runtime directory so
     that interrupted merges can be resumed.  Call :func:`clear_state` after
     confirmed full completion to remove the state file.
+
+    #7302 item 2: the worktree goes through the destructive guard, never a raw ``git worktree
+    remove``, so a commit only its own refs (``refs/worktree/*``, ``refs/bisect/*``) held is kept
+    under ``refs/spec-kitty/discarded/worktree-ref/<sha>`` first; each kept commit is one returned
+    line with its restore command. A removal the guard refuses keeps the worktree (logged).
 
     Args:
         mission_id: Mission/feature slug identifier
@@ -350,16 +355,14 @@ def cleanup_merge_workspace(mission_id: str, repo_root: Path) -> None:
     workspace_path = get_merge_workspace_path(mission_id, repo_root)
     runtime_dir = get_merge_runtime_dir(mission_id, repo_root)
 
+    kept: tuple[str, ...] = ()
     if workspace_path.exists():
-        # Try graceful removal first, then force
-        result = subprocess.run(
-            ["git", "worktree", "remove", str(workspace_path)],
-            cwd=str(repo_root),
-            capture_output=True,
-            check=False,
-        )
-        if result.returncode != 0:
-            remove_scratch_worktree(workspace_path)
+        # The tool-owned scratch goes through the guard (the old graceful-then-force pair ended forced anyway).
+        try:
+            removed = guarded_worktree_remove(workspace_path, retain=False, context=_TOOL_OWNED)
+            kept = tuple(record.line() for record in removed.kept_worktree_refs)
+        except (DestructiveOpRefused, RuntimeError, OSError) as exc:
+            logger.debug("Merge workspace %s was not removed: %s", workspace_path, exc)
     elif logger.isEnabledFor(logging.DEBUG):
         logger.debug("Workspace %s does not exist, skipping worktree removal", workspace_path)
 
@@ -377,6 +380,7 @@ def cleanup_merge_workspace(mission_id: str, repo_root: Path) -> None:
         remaining = list(runtime_dir.iterdir())
         if not remaining:
             runtime_dir.rmdir()
+    return kept
 
 
 def get_merge_workspace(mission_id: str, repo_root: Path) -> Path | None:

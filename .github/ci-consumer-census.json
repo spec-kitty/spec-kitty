@@ -368,11 +368,6 @@
           "via": "tests/upgrade/migrations/test_m_4_0_0rc8_repair_historical_sweep_overrides.py [template_repository]"
         },
         {
-          "path": "packs/built-in/missions/documentation/expected-artifacts.yaml",
-          "provenance": "runtime",
-          "via": "tests/upgrade/migrations/test_m_3_0_3_globalize_skill_pack.py [dossier_manifest]"
-        },
-        {
           "path": "packs/built-in/missions/documentation/mission-runtime.yaml",
           "provenance": "runtime",
           "via": "tests/upgrade/migrations/test_m_4_0_0rc8_repair_historical_sweep_overrides.py [template_repository]"
@@ -391,11 +386,6 @@
           "path": "packs/built-in/missions/mission-steps/documentation/accept/guidelines.md",
           "provenance": "runtime",
           "via": "tests/upgrade/migrations/test_m_4_0_0rc8_repair_historical_sweep_overrides.py [template_repository]"
-        },
-        {
-          "path": "packs/built-in/missions/mission_types/documentation.yaml",
-          "provenance": "runtime",
-          "via": "tests/upgrade/test_activate_builtin_types_migration.py [mission_type_repository]"
         }
       ]
     }

@@ -2,7 +2,7 @@
 
 Drives the REAL ``implement()`` CLI entry point (wrapped in a throwaway
 ``typer.Typer()``, the established pattern for this command --
-``tests/specify_cli/cli/commands/test_implement_bulk_edit_flag.py``) against
+``tests/specify_cli/cli/commands/unit/test_implement_bulk_edit_flag.py``) against
 a hand-written single_branch repo-root manifest. Covers the contract's
 refusal order (``contracts/single-branch-execution.md``, "Implement:
 refusals") 2-4: wrong branch, occupied, dirty -- plus the resume exemption

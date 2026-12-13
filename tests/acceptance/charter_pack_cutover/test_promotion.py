@@ -90,7 +90,8 @@ def _upgrade_unify(project: Path) -> Result:
             "selected_paradigms": [],
         },
     )
-    finish(project, load_yaml(project / ".kittify" / "config.yaml"), version="3.2.5")
+    # 3.2.7, the upgrade floor: 4.0.0rc8_promote_interview_selections does the promotion.
+    finish(project, load_yaml(project / ".kittify" / "config.yaml"), version="3.2.7")
     return run_cli(["upgrade", "--yes", "--no-worktrees"], project)
 
 
@@ -228,8 +229,14 @@ def test_fr015_promotion_preserves_effective_set(caller: str, tmp_path: Path, ch
 
 
 @covers("FR-015", "US5-1")
-def test_fr015_upgrade_promotion_appends_to_present_key(tmp_path: Path, charter_cwd_isolation: Callable[..., Path]) -> None:
-    """With the key present, the upgrade promotion appends the interview selection it lacks (#6629)."""
+def test_fr015_upgrade_keeps_a_present_key_of_a_floor_project_as_it_is(tmp_path: Path, charter_cwd_isolation: Callable[..., Path]) -> None:
+    """A 3.2.7 project's present list survives the upgrade and gains no interview id back (#6499).
+
+    The interview promotion ran on every project at the 3.2.7 upgrade floor (3.2.6rc1's
+    ``unify_charter_activation_promote_answers``), so an interview id a present list lacks was
+    removed by the operator and 4.0.0rc8_promote_interview_selections does not append it. The
+    append path (#6629) belongs to projects below the floor, which the upgrade now refuses.
+    """
     project = _fixture(tmp_path)
     charter_cwd_isolation(project)
     config = load_yaml(project / ".kittify" / "config.yaml")
@@ -239,7 +246,7 @@ def test_fr015_upgrade_promotion_appends_to_present_key(tmp_path: Path, charter_
     assert result.exit_code == 0, describe(result)
     written = active_charter(project).get("activated_directives")
     assert isinstance(written, list), written
-    assert {PRESENT_DIRECTIVE, PROMOTED_DIRECTIVE} <= {str(i) for i in written}, written
+    assert {str(i) for i in written} == {PRESENT_DIRECTIVE}, written
 
 
 @covers("FR-015", "US5-2")

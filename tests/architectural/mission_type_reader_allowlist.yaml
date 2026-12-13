@@ -30,17 +30,6 @@ exemptions:
       reader's correctness is guarded separately by the Part-A parity registry,
       so exempting the literal scan here does not weaken the reader invariant.
 
-  - path: src/specify_cli/upgrade/feature_meta.py
-    kinds: [default]
-    issue: "#3598"
-    rationale: >-
-      `infer_mission` is an INFERENCE-on-upgrade writer: for a mission whose
-      meta.json predates the mission_type field, it heuristically assigns
-      "research" (research/ dir present) else "software-dev", then _set_if_blank
-      persists it. This is a write/backfill default, not a runtime reader — the
-      canonical typed backfill is `spec-kitty migrate backfill-mission-type` (M0),
-      which resolves by governance profile. Changing infer_mission's upgrade
-      default is a separate upgrade-behavior decision, out of M5's reader scope.
 
   - path: src/specify_cli/cli/commands/agent/mission_check_prerequisites.py
     kinds: [default]
@@ -122,13 +111,3 @@ domain_exempt_notes:
       feature_meta.infer_mission. Not a runtime resolver; recorded for census
       completeness (AC-7). Re-pointed (#5634): mission_creation.py was split
       verbatim into the module family; function names replace stale line numbers.
-  - path: src/specify_cli/upgrade/migrations/m_0_13_0_research_csv_schema_check.py
-    issue: "#3598 / census completeness"
-    rationale: >-
-      Lines 56 and 113 read `meta.get("mission") != "research"` — a legacy `mission`
-      field read inside a FROZEN migration that, by design, inspects pre-migration
-      meta.json (which predates the canonical `mission_type` field) to decide whether
-      a legacy research mission needs the CSV schema check. Reading the legacy field
-      is correct for a frozen migration operating on old projects; it is not a runtime
-      resolver. Same class as migration/mission_state.py. Not in IN_SCOPE_READER_MODULES;
-      recorded here for census completeness (AC-7).

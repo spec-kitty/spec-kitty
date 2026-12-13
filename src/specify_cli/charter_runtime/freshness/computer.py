@@ -145,14 +145,14 @@ _REMEDIATE_GENERATE_NO_INTERVIEW = "spec-kitty charter generate --no-from-interv
 #: ``spec-kitty charter generate --no-from-interview`` generates a DEFAULT
 #: charter.yaml from scratch — it does not read the legacy bundle at all, so
 #: an operator with real governance content silently loses it (the operator
-#: is told "fixed" while their governance intent is discarded). ``spec-kitty
-#: upgrade --yes`` (the non-interactive alias for ``--force``) reaches
-#: ``ConsolidateCharterBundleMigration``, which composes ``charter.yaml``
+#: is told "fixed" while their governance intent is discarded). An F2 project
+#: predates the 3.2.7 upgrade floor, so ``spec-kitty upgrade --yes`` refuses
+#: it and names the route through 3.2.7, whose upgrade composes ``charter.yaml``
 #: FROM the legacy bundle — the content-preserving path. See
 #: ``tests/architectural/test_remediation_effectiveness.py::
-#: test_assert_remediation_effective_recognizes_a_genuinely_effective_remediation``
-#: for the proof that this command reaches ``fresh`` against a realistic F2
-#: fixture.
+#: _assert_remediation_routes_through_upgrade_floor``
+#: for the proof that the refusal names that route and leaves the bundle
+#: untouched.
 _REMEDIATE_UPGRADE_YES = "spec-kitty upgrade --yes"
 
 

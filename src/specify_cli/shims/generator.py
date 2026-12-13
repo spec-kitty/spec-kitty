@@ -54,7 +54,7 @@ def _get_cli_version() -> str:
 # Claude Code passes slash-command arguments as $ARGUMENTS.
 # Codex passes the prompt text as $PROMPT.
 # All other agents default to $ARGUMENTS.
-AGENT_ARG_PLACEHOLDERS: dict[str, str] = {
+_AGENT_ARG_PLACEHOLDERS: dict[str, str] = {
     "claude": "$ARGUMENTS",
     "codex": "$PROMPT",
 }

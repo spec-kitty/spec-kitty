@@ -30,9 +30,9 @@ from specify_cli.upgrade.version_stamp_boundary import version_stamp_boundary
 pytestmark = [pytest.mark.integration, pytest.mark.git_repo]
 
 _APPLY = "apply_upgrade_repairs"
-_CURRENT_VERSION = "3.2.0rc37"
-_NEXT_VERSION = "3.2.0rc38"
-_STALE_VERSION = "3.2.0rc30"
+_CURRENT_VERSION = "3.2.8"
+_NEXT_VERSION = "3.2.9"
+_STALE_VERSION = "3.2.7"
 
 _test_app = typer.Typer(add_completion=False)
 _test_app.command()(upgrade_module.upgrade)

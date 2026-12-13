@@ -5,7 +5,7 @@ every holder relies on: the code, the message, the ``details`` keys (the
 orchestrator-api ``data`` shape, contract 1.19.0) and that the refusal is retryable and
 recognised by exactly one predicate. The command-level rows that render it live beside
 each command (``tests/decisions/test_decisions_reconciler.py``,
-``tests/specify_cli/cli/commands/test_next_owned_lock_timeout.py``,
+``tests/specify_cli/cli/commands/unit/test_next_owned_lock_timeout.py``,
 ``tests/integration/test_owned_decision_runtime_lock.py``).
 """
 

@@ -33,7 +33,7 @@ nothing (NFR-005).
 This test drives the REAL ``spec-kitty specify`` command through
 ``specify_cli._run_app_with_error_hook`` (mirrors
 ``tests/specify_cli/test_error_hook.py`` and
-``tests/specify_cli/cli/commands/test_mission_close_guard.py``'s pattern) --
+``tests/specify_cli/cli/commands/unit/test_mission_close_guard.py``'s pattern) --
 not bare ``typer.testing.CliRunner``, which calls the Click app object
 directly and never passes through the hook (that wrapping happens one layer
 up, in ``specify_cli.main()``).

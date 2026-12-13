@@ -133,7 +133,6 @@ _CORPUS_MARKED_MODULES = frozenset(
         "tests/contract/test_mission_status_project.py",
         "tests/contract/test_mission_status_reality.py",
         "tests/charter_offering/agent_profiles/test_builtin_document_memo.py",
-        "tests/charter_offering/agent_profiles/test_context_sources_migration.py",
         "tests/charter_offering/agent_profiles/test_doctrine_daphne_canonical_structure.py",
         "tests/charter_offering/agent_profiles/test_drupal_dries_profile.py",
         "tests/charter_offering/agent_profiles/test_profile_resolution.py",

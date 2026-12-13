@@ -13,8 +13,10 @@ related:
 # Migration: Verdict-Provenance Backfill
 
 **Status**: Shipped with mission `verdict-seam-write-unification-01KZ9Q35`.
-**Migration id**: `verdict_provenance_backfill`
-(`src/specify_cli/upgrade/migrations/m_zz_verdict_provenance_backfill.py`).
+**Migration id**: `verdict_provenance_backfill`. Releases after 4.0.0rc9 no longer
+carry it: they upgrade only projects that Spec Kitty 3.2.7 or later last upgraded,
+and 3.2.7 already runs this backfill. See
+[Upgrading a project older than 3.2.7](upgrade-floor.md).
 **Audience**: Operators upgrading existing Spec Kitty projects across the
 verdict single-authority cutover.
 

@@ -37,14 +37,20 @@ from specify_cli.cli.commands.upgrade import upgrade
 from specify_cli.migration.schema_version import MAX_SUPPORTED_SCHEMA
 from specify_cli.upgrade.migrations import auto_discover_migrations
 from specify_cli.upgrade.registry import MigrationRegistry
+from specify_cli.upgrade.runner import UPGRADE_FLOOR_REFUSED, UPGRADE_FLOOR_VERSION
 
 pytestmark = [pytest.mark.unit, pytest.mark.fast]
 
 # A version far enough behind the CLI that ``get_applicable`` selects a
 # non-empty window of real migrations, yet with a *current* schema_version so
 # the planner's block decision stays ALLOW (schema-compatible) — the exact
-# shape that exposed divergence #1.
-_STALE_VERSION = "0.0.1"
+# shape that exposed divergence #1. It sits at the upgrade floor: the oldest
+# version this release upgrades from (#8132); a project below it is refused.
+_STALE_VERSION = UPGRADE_FLOOR_VERSION
+
+# A version below the upgrade floor: a real run refuses it, so the honest
+# preview has nothing pending either.
+_BELOW_FLOOR_VERSION = "0.0.1"
 
 _test_app = typer.Typer(add_completion=False)
 _test_app.command()(upgrade)
@@ -134,6 +140,30 @@ def test_dry_run_json_pending_set_equals_real_applied_set(tmp_path: Path, monkey
     preview_ids = sorted(step["migration_id"] for step in payload["pending_migrations"])
 
     assert preview_ids == real_ids
+
+
+def test_a_below_floor_project_is_refused_by_the_real_run_and_by_the_preview(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Below the upgrade floor the real run applies nothing and the preview says so.
+
+    The real ``upgrade`` refuses with ``UPGRADE_FLOOR_REFUSED`` before selecting a
+    migration, so the ``--json`` preview must report an empty pending set and the
+    same refusal, not the window ``get_applicable`` would list for that version.
+    """
+    project = tmp_path / "below-floor"
+    config_body = "vcs:\n  type: git\nmission_type_activations:\n  - software-development\n"
+    _write_project(project, version=_BELOW_FLOOR_VERSION, config_body=config_body)
+
+    real = _invoke_upgrade(project, ["--json", "--no-nag", "--no-worktrees", "--yes"], monkeypatch)
+    assert real.exit_code != 0, real.output
+    report = json.loads(real.output)
+    assert report["success"] is False
+    assert any(error.startswith(UPGRADE_FLOOR_REFUSED) for error in report["errors"]), report["errors"]
+    assert not report.get("migrations"), "a refused run applies no migration"
+
+    payload = _run_dry_run_json(project, monkeypatch)
+    assert payload["pending_migrations"] == []
+    assert payload["exit_code"] != 0, "the preview must not report a refused upgrade as allowed"
+    assert str(payload["rendered_human"]).startswith(UPGRADE_FLOOR_REFUSED)
 
 
 # ---------------------------------------------------------------------------

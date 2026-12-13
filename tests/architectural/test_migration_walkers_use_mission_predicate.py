@@ -16,14 +16,8 @@ The rule (#6669): a ``kitty-specs/`` child with ``spec.md`` or ``meta.json`` on
 disk is never residue, while one holding only ``status.json``, an event log or
 ``tasks/`` is residue wherever git tracks some Mission path. A walker is
 therefore only safe when it requires ``meta.json`` itself, filters through the
-predicate, or is a shipped migration whose registered class is a no-op because
-a residue-aware successor walks instead (``_SUPERSEDED``).
-
-Two successors (0.9.0, 0.9.1) take a third route: they SUBCLASS the shipped class, so the shipped walk
-still runs and is made safe only by the per-folder predicates and the frontmatter collector they override.
-Those entries are ``_SUBCLASS_GUARDED``; each override is pinned in ``_GUARDED_SEAMS`` to reach the residue
-predicate (through the inherited ``ResidueSafeLaneSuccessorMixin._is_residue``, itself pinned), and
-``test_subclass_guarded_classification_is_true`` fails if an override disappears.
+predicate, or is a shipped migration whose registered class is a no-op, so its
+walk never runs (``_SUPERSEDED``).
 
 Blind spots of the detector (``_find_raw_walker_calls``), so a walker can hide
 from the inventory below:
@@ -34,7 +28,8 @@ from the inventory below:
   name assigned from ``KITTY_SPECS_DIR`` / ``"kitty-specs"``), so any other
   variable name hides an ``iterdir`` or ``glob``;
 * a module constant such as ``_KITTY_SPECS_DIRNAME`` is neither of those, so a
-  walk built from it is invisible (``_UNDETECTED_WALKERS`` lists them by hand).
+  walk built from it is invisible (none remains on the migration surface; the
+  last one left with the migrations below the 3.2.7 upgrade floor).
 
 Name every new walker variable from the vocabulary so this gate sees it.
 """
@@ -56,29 +51,14 @@ _FILTERS = "filters with is_mission_dir"
 _REQUIRES_META = "touches only a directory that already has meta.json, which is never residue (is_kitty_specs_residue)"
 _READ_ONLY = "read-only"
 _GUARDED_DOWNSTREAM = "the shared seam it writes through checks is_mission_dir"
-_SUPERSEDED = "shipped migration registered as a no-op; its residue-aware successor walks instead"
-_SUBCLASS_GUARDED = "shipped walker live via subclass; guarded by the successor's overridden predicate"
+_SUPERSEDED = "shipped migration registered as a no-op; its walk never runs"
 
 #: (module, enclosing function) -> how a residue directory is handled.
 _WALKER_INVENTORY: dict[tuple[str, str], str] = {
-    ("src/specify_cli/upgrade/migrations/m_0_13_0_research_csv_schema_check.py", "apply"): _READ_ONLY,
-    ("src/specify_cli/upgrade/migrations/m_0_13_0_research_csv_schema_check.py", "detect"): _READ_ONLY,
-    ("src/specify_cli/upgrade/migrations/m_0_13_8_target_branch.py", "apply"): _REQUIRES_META,
-    ("src/specify_cli/upgrade/migrations/m_0_13_8_target_branch.py", "detect"): _READ_ONLY,
-    # The four shipped walkers below were _REQUIRES_STATE / _GUARDED_IDENTITY_ONLY ("rewrites only pre-existing
-    # mission state"). Under the #6669 rule a folder holding only status.json or tasks/ is residue, so that claim is
-    # false for them. 2.0.6 / 3.1.1: the registered class is a recorded no-op and the successor walks through
-    # partition_kitty_specs. 0.9.0 / 0.9.1: the successor SUBCLASSES the shipped class, so the shipped walk below
-    # still runs; it is safe only because the successor overrides _is_legacy_format / _has_remaining_lane_dirs
-    # (and, for 0.9.1, _normalize_all_frontmatter) to decide residue (see _SUBCLASS_SUCCESSORS).
-    ("src/specify_cli/upgrade/migrations/m_0_9_0_frontmatter_only_lanes.py", "_find_features_to_migrate"): _SUBCLASS_GUARDED,
-    ("src/specify_cli/upgrade/migrations/m_0_9_0_frontmatter_only_lanes.py", "detect"): _SUBCLASS_GUARDED,
-    ("src/specify_cli/upgrade/migrations/m_0_9_1_complete_lane_migration.py", "_find_features_with_lanes"): _SUBCLASS_GUARDED,
-    ("src/specify_cli/upgrade/migrations/m_0_9_1_complete_lane_migration.py", "detect"): _SUBCLASS_GUARDED,
-    ("src/specify_cli/upgrade/migrations/m_2_0_6_consistency_sweep.py", "_iter_feature_dirs"): _SUPERSEDED,
-    ("src/specify_cli/upgrade/migrations/m_3_1_1_normalize_status_json.py", "_iter_feature_dirs"): _SUPERSEDED,
-    # The one walk every successor shares (WP02): it splits the children through is_kitty_specs_residue.
-    ("src/specify_cli/upgrade/migrations/_residue_successor.py", "partition_kitty_specs"): _FILTERS,
+    # 0.9.1: the registered class is a recorded no-op (SUPERSEDED_MIGRATIONS), so the shipped walk never runs.
+    # The module stays only because kept migrations import its helpers.
+    ("src/specify_cli/upgrade/migrations/m_0_9_1_complete_lane_migration.py", "_find_features_with_lanes"): _SUPERSEDED,
+    ("src/specify_cli/upgrade/migrations/m_0_9_1_complete_lane_migration.py", "detect"): _SUPERSEDED,
     # Unchanged under the new rule: each reads meta.json first (a folder with meta.json is never residue).
     ("src/specify_cli/migration/backfill_merged_at.py", "_mission_dirs"): _FILTERS,
     ("src/specify_cli/migration/backfill_identity.py", "backfill_mission_ids"): _REQUIRES_META,
@@ -96,33 +76,15 @@ _WALKER_INVENTORY: dict[tuple[str, str], str] = {
     ("src/specify_cli/migration/runtime_state_cutover.py", "cutover_repo"): _FILTERS,
 }
 
-#: Walkers the detector cannot see (they enumerate through a module constant, not a tainted name), listed by hand.
-#: (module, function) -> why a residue directory is safe.
-_UNDETECTED_WALKERS: dict[tuple[str, str], str] = {
-    # Walks ``project / _KITTY_SPECS_DIRNAME``; every directory it returns goes through cutover_mission
-    # (a guarded seam below), whose is_kitty_specs_residue check leaves residue untouched.
-    ("src/specify_cli/upgrade/migrations/m_zz_runtime_state_backfill.py", "_iter_mission_dirs"): _GUARDED_DOWNSTREAM,
-}
-
 #: The canonical predicate and its one single-directory wrapper.
 _PREDICATES = frozenset({"is_mission_dir", "is_kitty_specs_residue"})
 
 #: Shared seams that write (or mint an identity into) a directory a walker hands them; each must decide residue.
 _GUARDED_SEAMS = (
-    ("src/specify_cli/upgrade/feature_meta.py", "build_baseline_feature_meta"),
     ("src/specify_cli/migration/normalize_mission_lifecycle.py", "normalize_repo"),
     ("src/specify_cli/migration/runtime_state_cutover.py", "cutover_mission"),
     ("src/specify_cli/migration/mission_state.py", "_select_mission_dirs"),
     ("src/specify_cli/context/mission_resolver.py", "is_kitty_specs_residue"),
-    ("src/specify_cli/upgrade/migrations/_residue_successor.py", "partition_kitty_specs"),
-    ("src/specify_cli/upgrade/migrations/_residue_successor.py", "partition_checkout_specs"),
-    ("src/specify_cli/upgrade/migrations/_residue_successor.py", "is_residue"),
-    # ResidueSafeLaneSuccessorMixin's residue decision; an override reaches it as an inherited ``self._is_residue``.
-    ("src/specify_cli/upgrade/migrations/_residue_successor.py", "_is_residue"),
-    # Overrides that make the subclassed shipped 0.9.0 / 0.9.1 walks residue-safe (_SUBCLASS_GUARDED).
-    ("src/specify_cli/upgrade/migrations/m_0_9_0_residue_safe_frontmatter_only_lanes.py", "_is_legacy_format"),
-    ("src/specify_cli/upgrade/migrations/m_0_9_1_residue_safe_complete_migration.py", "_has_remaining_lane_dirs"),
-    ("src/specify_cli/upgrade/migrations/m_0_9_1_residue_safe_complete_migration.py", "_normalize_all_frontmatter"),
     ("src/specify_cli/migration/backfill_runtime_state.py", "_without_residue"),
 )
 
@@ -193,47 +155,10 @@ def _imported_seam_names(tree: ast.AST) -> frozenset[str]:
     return frozenset(names)
 
 
-_SEAM_MODULES = {module.rsplit("/", 1)[-1].removesuffix(".py"): module for module, _function in _GUARDED_SEAMS}
-
-
-def _inherited_seam_methods(tree: ast.AST, fn: ast.AST) -> frozenset[str]:
-    """Methods ``_GUARDED_SEAMS`` pins that *fn*'s class inherits from a base imported from the pinning module.
-
-    Only a method the imported base class itself defines counts, only when *fn*'s own class lists that
-    base, and never when that class defines the method itself (a local override shadows the seam), so a
-    ``self.<name>`` call vouches only through a pinned seam the class really inherits.
-    """
-    owner = next((node for node in ast.walk(tree) if isinstance(node, ast.ClassDef) and fn in node.body), None)
-    if owner is None:
-        return frozenset()
-    bases = {base.id for base in owner.bases if isinstance(base, ast.Name)}
-    names: set[str] = set()
-    for node in ast.walk(tree):
-        if not isinstance(node, ast.ImportFrom) or not node.module:
-            continue
-        stem = node.module.rsplit(".", 1)[-1]
-        if stem not in _SEAM_MODULES:
-            continue
-        imported = {alias.name for alias in node.names if (alias.asname or alias.name) in bases}
-        seam_tree = ast.parse((_REPO_ROOT / _SEAM_MODULES[stem]).read_text(encoding="utf-8"))
-        for cls in ast.walk(seam_tree):
-            if isinstance(cls, ast.ClassDef) and cls.name in imported:
-                names.update(f.name for f in cls.body if isinstance(f, ast.FunctionDef) and (stem, f.name) in _SEAM_STEMS)
-    # A method the class defines itself shadows the inherited seam, so it earns no credit from the base.
-    names -= {f.name for f in owner.body if isinstance(f, ast.FunctionDef | ast.AsyncFunctionDef)}
-    return frozenset(names)
-
-
-def _is_self_call(call: ast.Call, names: frozenset[str]) -> bool:
-    func = call.func
-    return isinstance(func, ast.Attribute) and isinstance(func.value, ast.Name) and func.value.id == "self" and func.attr in names
-
-
 def _reaches_predicate(tree: ast.AST, fn: ast.AST, seen: frozenset[int] = frozenset()) -> bool:
     """True when *fn* calls a predicate, directly or through a ``_GUARDED_SEAMS`` function.
 
-    A function imported from the module that pins it in ``_GUARDED_SEAMS`` counts as reaching it, and so
-    does a ``self.<method>`` call to a pinned method of an imported base class (``_inherited_seam_methods``).
+    A function imported from the module that pins it in ``_GUARDED_SEAMS`` counts as reaching it.
 
     A same-module hop is followed only into a function listed in ``_GUARDED_SEAMS``: those are
     individually pinned to call the predicate, so an arbitrary helper that happens to share a name
@@ -244,12 +169,11 @@ def _reaches_predicate(tree: ast.AST, fn: ast.AST, seen: frozenset[int] = frozen
     seen = seen | {id(fn)}
     local = {f.name: f for f in _functions(tree) if f.name in _GUARDED_SEAM_NAMES}
     imported = _imported_seam_names(tree)
-    inherited = _inherited_seam_methods(tree, fn)
     for node in ast.walk(fn):
         if not isinstance(node, ast.Call):
             continue
         name = _called_name(node)
-        if name in _PREDICATES or name in imported or _is_self_call(node, inherited):
+        if name in _PREDICATES or name in imported:
             return True
         if name in local and _reaches_predicate(tree, local[name], seen):
             return True
@@ -304,113 +228,15 @@ def test_superseded_classification_is_true() -> None:
         assert ids <= SUPERSEDED_MIGRATIONS.keys(), f"{module}: {sorted(ids - SUPERSEDED_MIGRATIONS.keys())} is not in SUPERSEDED_MIGRATIONS"
 
 
-#: shipped module -> (successor module, methods the successor overrides).
-_SUBCLASS_SUCCESSORS: dict[str, tuple[str, tuple[str, ...]]] = {
-    "src/specify_cli/upgrade/migrations/m_0_9_0_frontmatter_only_lanes.py": (
-        "src/specify_cli/upgrade/migrations/m_0_9_0_residue_safe_frontmatter_only_lanes.py",
-        ("_is_legacy_format",),
-    ),
-    "src/specify_cli/upgrade/migrations/m_0_9_1_complete_lane_migration.py": (
-        "src/specify_cli/upgrade/migrations/m_0_9_1_residue_safe_complete_migration.py",
-        ("_has_remaining_lane_dirs", "_normalize_all_frontmatter"),
-    ),
-}
-
-
-def _subclasses_module(tree: ast.AST, shipped_module: str) -> list[ast.ClassDef]:
-    """Classes whose base is an attribute of an alias bound to *shipped_module* (``from . import <shipped> as _x``)."""
-    stem = shipped_module.rsplit("/", 1)[-1].removesuffix(".py")
-    aliases = {alias.asname or alias.name for node in ast.walk(tree) if isinstance(node, ast.ImportFrom) for alias in node.names if alias.name == stem}
-    return [
-        node
-        for node in ast.walk(tree)
-        if isinstance(node, ast.ClassDef) and any(isinstance(b, ast.Attribute) and isinstance(b.value, ast.Name) and b.value.id in aliases for b in node.bases)
-    ]
-
-
-def _overridden_methods(source: str, shipped_module: str) -> set[str]:
-    return {fn.name for cls in _subclasses_module(ast.parse(source), shipped_module) for fn in cls.body if isinstance(fn, ast.FunctionDef)}
-
-
-def test_subclass_guarded_classification_is_true() -> None:
-    """A _SUBCLASS_GUARDED shipped walker runs live through a subclass that overrides, and pins, its residue predicates."""
-    modules = {module for (module, _function), how in _WALKER_INVENTORY.items() if how == _SUBCLASS_GUARDED}
-    assert modules == set(_SUBCLASS_SUCCESSORS), "every _SUBCLASS_GUARDED module needs a _SUBCLASS_SUCCESSORS row, and no other"
-    for shipped, (successor, overrides) in _SUBCLASS_SUCCESSORS.items():
-        source = (_REPO_ROOT / successor).read_text(encoding="utf-8")
-        defined = _overridden_methods(source, shipped)
-        assert defined >= set(overrides), f"{successor} must keep overriding {sorted(set(overrides) - defined)}"
-        for override in overrides:
-            assert (successor, override) in _GUARDED_SEAMS, f"{successor}::{override} must be pinned in _GUARDED_SEAMS"
-
-
-def test_subclass_detector_notices_a_dropped_override() -> None:
-    """Self-mutation: a subclass without the override, or without the shipped base, no longer vouches."""
-    shipped = "src/specify_cli/upgrade/migrations/m_0_9_0_frontmatter_only_lanes.py"
-    kept = "from . import m_0_9_0_frontmatter_only_lanes as _s\nclass A(_s.X):\n    def _is_legacy_format(self, p):\n        return 1\n"
-    dropped = "from . import m_0_9_0_frontmatter_only_lanes as _s\nclass A(_s.X):\n    def other(self, p):\n        return 1\n"
-    unrelated = "class A(X):\n    def _is_legacy_format(self, p):\n        return 1\n"
-    assert "_is_legacy_format" in _overridden_methods(kept, shipped)
-    assert "_is_legacy_format" not in _overridden_methods(dropped, shipped)
-    assert not _overridden_methods(unrelated, shipped)
-
-
 def test_override_dropping_its_predicate_call_fails_the_gate() -> None:
-    """Self-mutation: an override that stops reaching the predicate (directly or through its seam) is caught."""
-    legacy = "def _is_legacy_format(self, p):\n    return super()._is_legacy_format(p){}\n\n"
-    seam = "def _is_residue(self, p):\n    return {}\n"
-    keeps = legacy.format(" and not self._is_residue(p)") + seam.format("is_kitty_specs_residue(p)")
-    drops_call = legacy.format("") + seam.format("is_kitty_specs_residue(p)")
-    drops_seam_body = legacy.format(" and not self._is_residue(p)") + seam.format("False")
-    imports_seam = "from ._residue_successor import partition_checkout_specs\ndef _normalize_all_frontmatter(self, p):\n    return partition_checkout_specs(p)\n"
-    mixin = "from ._residue_successor import ResidueSafeLaneSuccessorMixin as _M\nclass A({}):\n    def _is_legacy_format(self, p):\n        return {}\n"
+    """Self-mutation: a function that stops reaching the predicate (directly or through its seam) is caught."""
+    legacy = "def _is_legacy_format(self, p):\n    return _without_residue(p){}\n\n"
+    seam = "def _without_residue(p):\n    return {}\n"
+    keeps = legacy.format("") + seam.format("is_kitty_specs_residue(p)")
+    drops_seam_body = legacy.format("") + seam.format("False")
+    drops_call = "def _is_legacy_format(self, p):\n    return p\n\n" + seam.format("is_kitty_specs_residue(p)")
+    imports_seam = "from specify_cli.migration.normalize_mission_lifecycle import normalize_repo\ndef walk(p):\n    return normalize_repo(p)\n"
     assert _reaches_predicate(*_parse_fn(keeps, "_is_legacy_format"))
     assert not _reaches_predicate(*_parse_fn(drops_call, "_is_legacy_format"))
     assert not _reaches_predicate(*_parse_fn(drops_seam_body, "_is_legacy_format"))
-    assert _reaches_predicate(*_parse_fn(imports_seam, "_normalize_all_frontmatter"))
-    # The inherited mixin seam vouches only for a class that lists the mixin, and only through the pinned method.
-    assert _reaches_predicate(*_parse_fn(mixin.format("_M, _s.X", "not self._is_residue(p)"), "_is_legacy_format"))
-    assert not _reaches_predicate(*_parse_fn(mixin.format("_M, _s.X", "True"), "_is_legacy_format"))
-    assert not _reaches_predicate(*_parse_fn(mixin.format("_s.X", "not self._is_residue(p)"), "_is_legacy_format"))
-    assert not _reaches_predicate(*_parse_fn(mixin.format("_M, _s.X", "not self.detect(p)"), "_is_legacy_format"))
-    shadowed = mixin.format("_M, _s.X", "not self._is_residue(p)") + "    def _is_residue(self, p):\n        return False\n"
-    assert not _reaches_predicate(*_parse_fn(shadowed, "_is_legacy_format")), "a local _is_residue must not inherit the mixin's credit"
-
-
-#: The guarded seam each hand-listed walker's directories reach through its writing caller (``apply``).
-_UNDETECTED_WALKER_SEAMS: dict[tuple[str, str], tuple[str, str]] = {
-    ("src/specify_cli/upgrade/migrations/m_zz_runtime_state_backfill.py", "_iter_mission_dirs"): (
-        "src/specify_cli/migration/runtime_state_cutover.py",
-        "cutover_mission",
-    ),
-}
-
-
-def _calls_reaching(tree: ast.AST, fn: ast.AST, target: str, seen: frozenset[int] = frozenset()) -> bool:
-    """True when *fn* calls *target*, directly or through same-module functions."""
-    if id(fn) in seen:
-        return False
-    seen = seen | {id(fn)}
-    local = {f.name: f for f in _functions(tree)}
-    for node in ast.walk(fn):
-        if isinstance(node, ast.Call):
-            name = _called_name(node)
-            if name == target or (name in local and _calls_reaching(tree, local[name], target, seen)):
-                return True
-    return False
-
-
-@pytest.mark.parametrize(("module", "function"), sorted(_UNDETECTED_WALKERS))
-def test_undetected_walker_still_exists_and_is_guarded(module: str, function: str) -> None:
-    tree = ast.parse((_REPO_ROOT / module).read_text(encoding="utf-8"))
-    assert any(fn.name == function for fn in _functions(tree)), f"{module}::{function} is gone; remove it from _UNDETECTED_WALKERS"
-    seam = _UNDETECTED_WALKER_SEAMS[(module, function)]
-    assert seam in _GUARDED_SEAMS
-    writers = [fn for fn in _functions(tree) if fn.name == "apply" and _calls_reaching(tree, fn, function)]
-    assert writers, f"{module}: no apply() walks through {function}; re-check the classification"
-    assert all(_calls_reaching(tree, fn, seam[1]) for fn in writers), f"{module}: apply() must hand {function}'s directories to {seam[1]}"
-
-
-def test_detector_blind_spots_stay_blind_to_hand_listed_walkers() -> None:
-    """If the detector ever learns to see a hand-listed walker, it belongs in _WALKER_INVENTORY instead."""
-    assert not set(_UNDETECTED_WALKERS) & _walker_sites()
+    assert _reaches_predicate(*_parse_fn(imports_seam, "walk"))

@@ -39,20 +39,14 @@ from specify_cli.upgrade.manifest import load_order_manifest
 from specify_cli.upgrade.metadata import ProjectMetadata
 from specify_cli.upgrade.migrations import auto_discover_migrations
 from specify_cli.upgrade.migrations.base import BaseMigration, SupersededMigration
-from specify_cli.upgrade.migrations.m_0_9_0_frontmatter_only_lanes import FrontmatterOnlyLanesMigration
 from specify_cli.upgrade.migrations.m_0_9_1_complete_lane_migration import CompleteLaneMigration
-from specify_cli.upgrade.migrations.m_2_0_6_consistency_sweep import ConsistencySweepMigration
-from specify_cli.upgrade.migrations.m_2_1_4_enforce_command_file_state import EnforceCommandFileStateMigration
-from specify_cli.upgrade.migrations.m_3_0_2_restore_prompt_commands import RestorePromptCommandsMigration302
-from specify_cli.upgrade.migrations.m_3_1_1_normalize_status_json import NormalizeStatusJsonMigration
 from specify_cli.upgrade.migrations.m_3_1_2_globalize_commands import GlobalizeCommandsMigration
-from specify_cli.upgrade.migrations.m_3_2_6_gate_artifact_merge_drivers import GateArtifactMergeDriverMigration
 from specify_cli.upgrade.migrations.m_4_0_0rc8_narrow_agent_gitignore import NarrowAgentGitignoreMigration
 from specify_cli.upgrade.migrations.m_4_0_0rc9_report_newly_visible_agent_files import ReportNewlyVisibleAgentFilesMigration
 from specify_cli.upgrade.migrations.m_unify_charter_activation import UnifyCharterActivationMigration
 from specify_cli.upgrade.registry import MigrationRegistry
 from specify_cli.upgrade.runner import MigrationRunner
-from specify_cli.upgrade.supersession import SUPERSEDED_MIGRATIONS
+from specify_cli.upgrade.supersession import _REMOVED_SUCCESSORS, SUPERSEDED_MIGRATIONS
 
 pytestmark = [pytest.mark.integration, pytest.mark.git_repo]
 
@@ -73,20 +67,14 @@ NARROW = NarrowAgentGitignoreMigration.migration_id
 TARGET = "4.0.0rc8"
 
 #: Every shipped class in SUPERSEDED_MIGRATIONS (the #6589 gitignore backfills, the #6669 residue-aware
-#: pairs, the #6547 pre-globalize command writers, the #6954 command-globalization predecessor and the
-#: #7217 stale issue-matrix driver row, and the #7878 agent-folder notice).
+#: lane migration, the #6629 charter-activation promotion, the #6954 command-globalization predecessor
+#: and the #7878 agent-folder notice).
 SHIPPED_SUPERSEDED: dict[str, type[BaseMigration]] = {
     cls.migration_id: cls
     for cls in (
-        FrontmatterOnlyLanesMigration,
         CompleteLaneMigration,
-        ConsistencySweepMigration,
-        NormalizeStatusJsonMigration,
         UnifyCharterActivationMigration,
-        EnforceCommandFileStateMigration,
-        RestorePromptCommandsMigration302,
         GlobalizeCommandsMigration,
-        GateArtifactMergeDriverMigration,
         ReportNewlyVisibleAgentFilesMigration,
     )
 }
@@ -195,6 +183,10 @@ def test_every_supersession_entry_names_registered_manifest_migrations() -> None
     assert SUPERSEDED_MIGRATIONS
     for superseded, successor in SUPERSEDED_MIGRATIONS.items():
         assert MigrationRegistry.get_by_id(superseded) is not None, superseded
+        if successor in _REMOVED_SUCCESSORS:
+            # Removed below the upgrade floor; the superseded no-op keeps its note.
+            assert MigrationRegistry.get_by_id(successor) is None, successor
+            continue
         assert MigrationRegistry.get_by_id(successor) is not None, successor
         assert manifest.index(superseded) < manifest.index(successor), (superseded, successor)
         assert successor not in SUPERSEDED_MIGRATIONS

@@ -57,8 +57,6 @@ from tests.architectural._content_identity import (
     partition_findings,
     render_descriptor_line,
     resolve_allowlist,
-    with_blank_line_at_top,
-    with_probe_above_statement,
 )
 from tests.architectural._loop_aware_resolution_scan import Violation
 from tests.architectural._ratchet_keys import CompositeKey, ContentDescriptor, composite_key
@@ -87,56 +85,9 @@ ALLOWLIST: tuple[ContentDescriptor, ...] = (
     # ceiling dropped again, from 8 to 6. `_commit_analysis_report` was
     # kept clean the same way, by resolving the policy outside its commit
     # `try:`.)
-    # `detect()`'s two symlink-health probes (`.kittify/memory`, then
-    # `.kittify/AGENTS.md`) treat any `(OSError, RuntimeError)` from
-    # `.resolve()` as "broken symlink, migration needed". On 3.11/3.12 a loop
-    # raises `RuntimeError` into that arm; on 3.13+ `resolve()` returns a path
-    # still inside the loop, and the following `not resolved.exists()` check
-    # (a loop never exists) reaches the same verdict. `detect()` has exactly
-    # two `try:` statements, one per probe -- `occurrence=0`/`1` select them
-    # in source order.
-    ContentDescriptor(
-        "src/specify_cli/upgrade/migrations/m_0_10_8_fix_memory_structure.py",
-        "FixMemoryStructureMigration.detect",
-        "try :",
-        0,
-        "3.11/12 loop raises RuntimeError (caught here); on 3.13+ resolve() returns a path still "
-        "inside the loop and the next `not resolved.exists()` check treats it as broken -- both "
-        "interpreters converge on the same 'needs migrating' verdict (kittify_memory probe).",
-    ),
-    ContentDescriptor(
-        "src/specify_cli/upgrade/migrations/m_0_10_8_fix_memory_structure.py",
-        "FixMemoryStructureMigration.detect",
-        "try :",
-        1,
-        "Same convergent-verdict reasoning as the kittify_memory probe above, applied to the "
-        ".kittify/AGENTS.md symlink-health probe: both interpreters converge on 'needs migrating'.",
-    ),
-    # `apply()`'s worktree cleanup mirrors `detect()` exactly: a loop is
-    # either caught (3.11/12 `RuntimeError`) or fails the following
-    # `not resolved.exists()` check (3.13+), so both interpreters converge on
-    # "remove the broken worktree symlink". `apply()` has six `try:`
-    # statements in total (most are unrelated shutil.move/copytree fallback
-    # handling); the two symlink-health probes are `occurrence=2` and
-    # `occurrence=4` in source order.
-    ContentDescriptor(
-        "src/specify_cli/upgrade/migrations/m_0_10_8_fix_memory_structure.py",
-        "FixMemoryStructureMigration.apply",
-        "try :",
-        2,
-        "Same convergent-verdict reasoning as detect() above, applied to the worktree memory "
-        "symlink cleanup in apply(): both interpreters converge on 'remove the broken worktree "
-        "symlink'.",
-    ),
-    ContentDescriptor(
-        "src/specify_cli/upgrade/migrations/m_0_10_8_fix_memory_structure.py",
-        "FixMemoryStructureMigration.apply",
-        "try :",
-        4,
-        "Same convergent-verdict reasoning as detect() above, applied to the worktree AGENTS.md "
-        "symlink cleanup in apply(): both interpreters converge on 'remove the broken worktree "
-        "symlink'.",
-    ),
+    # (The last four entries, the symlink-health probes of the 0.10.8
+    # memory-structure migration, left with the migrations below the 3.2.7
+    # upgrade floor; `_ALLOWLIST_CEILING` dropped from 4 to 0.)
 )
 
 #: T018.2 floor: observed via `count_resolution_call_sites` on the real tree
@@ -154,7 +105,7 @@ MIN_RESOLUTION_CALL_SITES = 452
 MIN_RESOLVE_REJECTING_LOOPS_CALL_SITES = 13
 
 #: Lower this when an entry is migrated; never raise it without an ownership decision.
-_ALLOWLIST_CEILING = 4
+_ALLOWLIST_CEILING = 0
 
 
 def _parse(path: Path) -> ast.AST:
@@ -305,73 +256,6 @@ def test_resolution_call_site_floor_is_met() -> None:
     assert total >= MIN_RESOLUTION_CALL_SITES, (
         f"resolve()/realpath() call sites dropped to {total}, below the 90% floor of {MIN_RESOLUTION_CALL_SITES} (observed 503 at T016/T017 landing time)."
     )
-
-
-# ---------------------------------------------------------------------------
-# Drift tolerance (mirrors test_os_detection_ban.py / test_lock_primitive_ban.py).
-# ---------------------------------------------------------------------------
-
-
-#: The distinct files ALLOWLIST names -- the drift proof's parameters.
-_DRIFT_FILES: tuple[str, ...] = tuple(sorted({descriptor.rel_path for descriptor in ALLOWLIST}))
-
-#: Floor on ``_DRIFT_FILES`` so the drift proof cannot pass over a shrunken set.
-_DRIFT_FILES_FLOOR = 1
-
-
-def _exemption_count_for(relpath: str) -> int:
-    return sum(1 for descriptor in ALLOWLIST if descriptor.rel_path == relpath)
-
-
-def _probe_every_site(source: str, linenos: list[int]) -> str:
-    """Insert a drift probe above each site's statement, bottom-up so lines stay valid."""
-    for lineno in sorted(set(linenos), reverse=True):
-        source = with_probe_above_statement(source, lineno)
-    return source
-
-
-def test_loop_aware_drift_files_meet_floor() -> None:
-    """NFR-002: the drift parameter set is non-trivial and every file in it is live."""
-    assert len(_DRIFT_FILES) >= _DRIFT_FILES_FLOOR
-    sources = _scanned_sources()
-    allowed, errors = _resolved_allowlist(sources)
-    assert errors == []
-    _unexpected, suppressed, _unused = _split_findings(sources, allowed)
-    suppressed_relpaths = Counter(v.relpath for v in suppressed)
-    empty = [relpath for relpath in _DRIFT_FILES if suppressed_relpaths[relpath] < 1]
-    assert not empty, f"Drift files with no suppressed finding on the unmutated tree: {empty}"
-
-
-@pytest.mark.parametrize("relpath", _DRIFT_FILES)
-def test_loop_aware_allowlist_survives_line_drift(relpath: str) -> None:
-    """NFR-001: line drift above or around the allowlisted sites changes nothing the gate sees.
-
-    Two mutations of ``relpath``, each rescanned: (i) a blank line at the top
-    of the file, (ii) a ``# drift-probe`` / ``pass`` pair above every
-    allowlisted site's statement. The ``(unexpected, suppressed)`` counts must
-    be unchanged and the per-file suppressed count must equal the per-file
-    allowlist-entry count.
-    """
-    sources = _scanned_sources()
-    baseline_allowed, baseline_errors = _resolved_allowlist(sources)
-    assert baseline_errors == []
-    baseline_unexpected, baseline_suppressed, _unused = _split_findings(sources, baseline_allowed)
-    expected = _exemption_count_for(relpath)
-    site_lines = [v.lineno for v in baseline_suppressed if v.relpath == relpath]
-
-    mutations = {
-        "blank line at top": with_blank_line_at_top(sources[relpath]),
-        "probe above each site": _probe_every_site(sources[relpath], site_lines),
-    }
-    for label, mutated_source in mutations.items():
-        mutated = dict(sources)
-        mutated[relpath] = mutated_source
-        allowed, errors = _resolved_allowlist(mutated)
-        assert errors == [], f"{relpath} ({label}): an allowlist descriptor stopped resolving: {errors}"
-        unexpected, suppressed, _unused = _split_findings(mutated, allowed)
-        assert len(unexpected) == len(baseline_unexpected), f"{relpath} ({label}): drift changed the unexpected-finding count"
-        drifted_count = sum(1 for v in suppressed if v.relpath == relpath)
-        assert drifted_count == expected, f"{relpath} ({label}): {drifted_count} suppressed finding(s), expected {expected}"
 
 
 # --- T018.4: self-mutation (non-vacuity) ------------------------------------

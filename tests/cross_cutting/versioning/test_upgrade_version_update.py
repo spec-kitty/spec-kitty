@@ -8,12 +8,16 @@ import yaml
 
 from specify_cli.migration.schema_version import REQUIRED_SCHEMA_VERSION
 from specify_cli.upgrade.metadata import ProjectMetadata
-from specify_cli.upgrade.runner import MigrationRunner
+from specify_cli.upgrade.runner import UPGRADE_FLOOR_VERSION, MigrationRunner
 
 
 import pytest
 
 pytestmark = [pytest.mark.integration, pytest.mark.git_repo]
+
+#: The version the fixture projects start at: the upgrade floor, the oldest version this
+#: release upgrades from (a project below it is refused, #8132).
+_START_VERSION = UPGRADE_FLOOR_VERSION
 
 def _init_git_repo(root):
     """Initialize a git repo so upgrade migrations can resolve canonical roots."""
@@ -42,16 +46,17 @@ def test_upgrade_updates_metadata_to_correct_version(tmp_path):
     kittify_dir.mkdir()
 
     # Create initial metadata with old version
-    metadata = ProjectMetadata(version="0.12.0", initialized_at=parse_iso("2026-01-01T00:00:00"))
+    metadata = ProjectMetadata(version=_START_VERSION, initialized_at=parse_iso("2026-01-01T00:00:00"))
     metadata.save(kittify_dir)
 
     # Verify initial state
     initial = ProjectMetadata.load(kittify_dir)
-    assert initial.version == "0.12.0", "Initial version should be 0.12.0"
+    assert initial.version == _START_VERSION
 
     # Run upgrade to current version
     runner = MigrationRunner(tmp_path)
-    runner.upgrade(__version__, dry_run=False, include_worktrees=False)
+    result = runner.upgrade(__version__, dry_run=False, include_worktrees=False)
+    assert result.success is True, f"Upgrade failed: errors={result.errors}"
 
     # Load updated metadata
     updated = ProjectMetadata.load(kittify_dir)
@@ -78,7 +83,7 @@ def test_upgrade_dry_run_does_not_update_version(tmp_path):
     kittify_dir = tmp_path / ".kittify"
     kittify_dir.mkdir()
 
-    metadata = ProjectMetadata(version="0.12.0", initialized_at=now_utc())
+    metadata = ProjectMetadata(version=_START_VERSION, initialized_at=now_utc())
     metadata.save(kittify_dir)
 
     # Run upgrade in dry-run mode
@@ -89,7 +94,7 @@ def test_upgrade_dry_run_does_not_update_version(tmp_path):
     after_dry_run = ProjectMetadata.load(kittify_dir)
 
     # Version should NOT have changed
-    assert after_dry_run.version == "0.12.0", "Dry run should not update version"
+    assert after_dry_run.version == _START_VERSION, "Dry run should not update version"
 
 
 def test_upgrade_persists_schema_version(tmp_path: Path) -> None:
@@ -113,7 +118,7 @@ def test_upgrade_persists_schema_version(tmp_path: Path) -> None:
 
     # Pre-fix-era metadata: spec_kitty.version present but no schema_version.
     metadata = ProjectMetadata(
-        version="0.12.0",
+        version=_START_VERSION,
         initialized_at=parse_iso("2026-01-01T00:00:00"),
     )
     metadata.save(kittify_dir)

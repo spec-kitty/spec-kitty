@@ -29,8 +29,8 @@ from specify_cli.upgrade.runner import MigrationRunner, UpgradeResult
 
 pytestmark = [pytest.mark.integration, pytest.mark.git_repo]
 
-_CURRENT_VERSION = "3.2.0rc37"
-_STALE_VERSION = "0.0.1"
+_CURRENT_VERSION = "3.2.7"
+_STALE_VERSION = "3.2.7"
 _PREPARE = "prepare_upgrade_repairs"
 _APPLY = "apply_upgrade_repairs"
 
@@ -143,7 +143,7 @@ def test_surface_repair_is_skipped_after_a_failed_migration(tmp_path: Path, monk
 
     monkeypatch.setattr(MigrationRunner, "upgrade", _failed_upgrade)
 
-    result = _invoke(project, _real_run_args("3.2.0rc38"))
+    result = _invoke(project, _real_run_args("3.2.8"))
 
     assert result.exit_code == 1, result.output
     assert spies.apply_calls == 0

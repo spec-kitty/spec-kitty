@@ -26,9 +26,6 @@ from specify_cli.migration import backfill_runtime_state as b
 from specify_cli.migration import runtime_state_cutover
 from specify_cli.migration.runtime_state_cutover import stamp_accept_cutover
 from specify_cli.migration.strip_frontmatter import strip_mutable_fields
-from specify_cli.upgrade.migrations.m_zz_runtime_state_backfill import (
-    RuntimeStateBackfillMigration,
-)
 from specify_cli.status.models import Lane
 from specify_cli.status.reducer import materialize_snapshot
 from tests.unit.migration._backfill_fixture import build_mission, corrupt_seed_value
@@ -194,20 +191,6 @@ def test_accept_stamp_preserves_terminal_lane(
     assert materialize_snapshot(feature_dir).work_packages["WP01"]["lane"] == "done"
 
 
-def test_upgrade_migration_preserves_terminal_lane(
-    tmp_path: Path,
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    feature_dir = _build_issue_2985_terminal_mission(
-        tmp_path,
-        slug="upgrade-terminal",
-    )
-    _pin_synthetic_primary(monkeypatch)
-
-    result = RuntimeStateBackfillMigration().apply(tmp_path)
-
-    assert result.success
-    assert materialize_snapshot(feature_dir).work_packages["WP01"]["lane"] == "done"
 
 
 def test_migrate_cli_single_then_corpus_preserves_terminal_lanes(

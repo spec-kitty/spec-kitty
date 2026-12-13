@@ -1,8 +1,8 @@
 """Tests for the 4.0.0rc8 stale mission template fork retirement (#5280).
 
 The stale content these tests plant is the real frozen fork under
-``src/specify_cli/missions/<type>/templates/`` (the bytes the shipped
-``0.9.2`` / ``0.12.0`` migrations copy today), and the expected replacement is
+``src/specify_cli/missions/<type>/templates/`` (the bytes the retired
+``0.9.2`` / ``0.12.0`` migrations copied), and the expected replacement is
 the real packs copy from ``get_package_asset_root()``.
 """
 
@@ -17,8 +17,6 @@ import specify_cli
 from specify_cli.runtime.home import get_package_asset_root
 from specify_cli.runtime.resolver import ResolutionTier, resolve_template
 from specify_cli.upgrade.migrations import m_4_0_0rc8_retire_stale_mission_template_forks as module
-from specify_cli.upgrade.migrations.m_0_9_2_research_mission_templates import ResearchMissionTemplatesMigration
-from specify_cli.upgrade.migrations.m_0_12_0_documentation_mission import InstallDocumentationMission
 from specify_cli.upgrade.migrations.m_4_0_0rc8_retire_stale_mission_template_forks import (
     RetireStaleMissionTemplateForksMigration,
     kept_warning,
@@ -90,15 +88,6 @@ def test_legacy_tree_stale_copy_is_replaced_with_pack_copy(project: Path) -> Non
     assert divio.read_bytes() == _pack("documentation", "divio/tutorial-template.md")
     assert len(result.changes_made) == 2
     assert all(change.startswith("Replaced stale .kittify/missions/") for change in result.changes_made)
-
-
-def test_replacing_keeps_the_0_9_2_migration_quiet(project: Path) -> None:
-    """Removing the research task prompt would re-arm 0.9.2, which would copy the fork back."""
-    _plant(project, "missions", "research", TASK_PROMPT, _fork("research", TASK_PROMPT))
-
-    RetireStaleMissionTemplateForksMigration().apply(project)
-
-    assert ResearchMissionTemplatesMigration().detect(project) is False
 
 
 @pytest.mark.parametrize("mission_type", ["documentation", "research"])
@@ -253,15 +242,21 @@ def test_can_apply_with_shipped_templates(project: Path) -> None:
 
 
 def _run_shipped_fork_writers(project: Path) -> Path:
-    """Run the real 0.12.0 and 0.9.2 migrations on a pre-2.x project; return its research mission dir."""
+    """Plant what the retired 0.12.0 and 0.9.2 migrations copied into a project; return its research mission dir.
+
+    0.12.0 copied the whole documentation template fork; 0.9.2 added the research task prompt fork.
+    """
+    import shutil
+
     research_mission = project / ".kittify" / "missions" / "research"
     research_mission.mkdir(parents=True)
     (research_mission / "mission.yaml").write_bytes((get_package_asset_root() / "research" / "mission.yaml").read_bytes())
-    for shipped in (InstallDocumentationMission(), ResearchMissionTemplatesMigration()):
-        assert shipped.detect(project) is True
-        assert shipped.can_apply(project) == (True, "")
-        assert shipped.apply(project).success
-    assert (research_mission / "templates" / TASK_PROMPT).read_bytes() == _fork("research", TASK_PROMPT)
+    documentation_mission = project / ".kittify" / "missions" / "documentation"
+    documentation_mission.mkdir(parents=True)
+    (documentation_mission / "mission.yaml").write_bytes((get_package_asset_root() / "documentation" / "mission.yaml").read_bytes())
+    shutil.copytree(FROZEN_ROOT / "documentation" / "templates", documentation_mission / "templates")
+    (research_mission / "templates").mkdir()
+    (research_mission / "templates" / TASK_PROMPT).write_bytes(_fork("research", TASK_PROMPT))
     return research_mission
 
 
@@ -271,10 +266,10 @@ def _overrides(project: Path) -> list[str]:
 
 
 def test_upgrade_chain_of_shipped_migrations_then_repair_resolves_pack_copies(project: Path) -> None:
-    """The real upgrade chain, end to end (#5280 10-20 evidence, #6548).
+    """The upgrade chain, end to end (#5280 10-20 evidence, #6548).
 
-    0.12.0 copies the documentation fork into a pre-2.x project and 0.9.2 adds
-    the research task prompt fork. The 2.0.6 runtime-asset move used to put
+    0.12.0 copied the documentation fork into a pre-2.x project and 0.9.2 added
+    the research task prompt fork (planted here as they wrote it). The 2.0.6 runtime-asset move used to put
     those copies into ``overrides/``, where they won; it now compares a project
     mission copy with the package mission, so it removes the pack-identical
     files and leaves the differing forks in place, where no resolver tier

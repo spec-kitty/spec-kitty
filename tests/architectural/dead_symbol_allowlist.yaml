@@ -785,14 +785,10 @@ entries:
 - module: specify_cli.upgrade.migrations
   name: MigrationDiscoveryError
   category: category_b_grandfathered_legacy
-- module: specify_cli.upgrade.migrations.m_3_2_0rc35_unified_bundle
-  name: MIGRATION_ID
-  category: category_b_grandfathered_legacy
-- module: specify_cli.upgrade.migrations.m_3_2_0rc35_unified_bundle
-  name: TARGET_VERSION
-  category: category_b_grandfathered_legacy
-- module: specify_cli.validators.csv_schema
-  name: CSVSchemaValidation
+# A shipped migration module (never edited, DIRECTIVE_044) still exports it; its last src
+# caller (cli.commands.agent.config) now reads agent_utils.directories, which is the authority.
+- module: specify_cli.upgrade.migrations.m_0_9_1_complete_lane_migration
+  name: AGENT_DIR_TO_KEY
   category: category_b_grandfathered_legacy
 - module: specify_cli.validators.paths
   name: PathValidationResult
@@ -1343,9 +1339,3 @@ widened_grandfathered_470:
     name: lint_docs_directory
   - module: specify_cli.upgrade.migrations.m_3_2_8_provision_kitty_env
     name: NEVER_SEED_VARS
-  - module: specify_cli.upgrade.skill_update
-    name: apply_text_replacements
-  - module: specify_cli.upgrade.skill_update
-    name: exclude_paths
-  - module: specify_cli.upgrade.skill_update
-    name: replace_skill_file

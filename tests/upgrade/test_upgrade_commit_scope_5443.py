@@ -83,7 +83,7 @@ def test_upgrade_never_commits_operator_work(tmp_path: Path) -> None:
     assert ".gitignore" not in committed_paths
     on_disk = (project / ".gitignore").read_text(encoding="utf-8")
     assert "operator-only/" in on_disk
-    assert ".kittify/derived/" in on_disk
+    assert "# >>> Spec Kitty agent files" in on_disk
     # (f) the upgrade's own work is committed, with the schema stamp
     assert ".kittify/metadata.yaml" in committed_paths
     assert _committed_schema_version(project, env) == CURRENT_SCHEMA_VERSION

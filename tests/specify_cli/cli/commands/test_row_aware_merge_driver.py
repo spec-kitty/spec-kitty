@@ -732,26 +732,6 @@ from specify_cli.upgrade.migrations.m_3_2_6_issue_matrix_driver_repoint import (
 _ISSUE_MATRIX_JSON_ENTRY = "kitty-specs/**/issue-matrix.json merge=spec-kitty-issue-matrix"
 
 
-def test_m_3_2_6_issue_matrix_driver_repoint_is_a_new_file_not_a_mutation_of_gate_artifact() -> None:
-    """Reviewer guidance: verify the migration is a NEW file, not an edit of
-    the historical ``m_3_2_6_gate_artifact_merge_drivers``."""
-    import specify_cli.upgrade.migrations.m_3_2_6_gate_artifact_merge_drivers as m_3_2_6_gate
-    import specify_cli.upgrade.migrations.m_3_2_6_issue_matrix_driver_repoint as m_3_2_6_repoint
-
-    assert m_3_2_6_gate.__file__ != m_3_2_6_repoint.__file__
-    assert m_3_2_6_gate.GateArtifactMergeDriverMigration.migration_id == "3.2.6_gate_artifact_merge_drivers"
-    assert m_3_2_6_repoint.IssueMatrixDriverRepointMigration.migration_id == "3.2.6_issue_matrix_driver_repoint"
-    # The historical migration's issue-matrix.md driver entry is untouched
-    # (inert on repos that already ran it -- WP05 means no .md is ever
-    # written any more, but the historical record is not rewritten).
-    assert any(
-        d.pattern == "kitty-specs/**/issue-matrix.md" for d in m_3_2_6_gate._DRIVERS
-    )
-    assert any(
-        d.pattern == "kitty-specs/**/issue-matrix.json" for d in m_3_2_6_repoint._DRIVERS
-    )
-
-
 def test_m_3_2_6_issue_matrix_driver_repoint_migration_detects_and_applies_json_attribute(tmp_path: Path) -> None:
     subprocess.run(["git", "init", "-q", "-b", "main"], cwd=str(tmp_path), check=True)
     migration = IssueMatrixDriverRepointMigration()
@@ -773,11 +753,19 @@ def test_m_3_2_6_issue_matrix_driver_repoint_migration_repoints_a_repo_still_on_
     config + attribute) still needs repointing -- ``detect`` must see the
     stale config/attribute mismatch, not just "config present"."""
     subprocess.run(["git", "init", "-q", "-b", "main"], cwd=str(tmp_path), check=True)
-    from specify_cli.upgrade.migrations.m_3_2_6_gate_artifact_merge_drivers import (
-        GateArtifactMergeDriverMigration,
+    # The state the retired ``3.2.6_gate_artifact_merge_drivers`` left: the stale ``.md`` driver.
+    (tmp_path / ".gitattributes").write_text(
+        "kitty-specs/**/acceptance-matrix.json merge=spec-kitty-acceptance-matrix\n"
+        "kitty-specs/**/issue-matrix.md merge=spec-kitty-issue-matrix\n",
+        encoding="utf-8",
     )
-
-    GateArtifactMergeDriverMigration().apply(tmp_path)  # seeds the stale .md driver
+    for key, value in (
+        ("merge.spec-kitty-acceptance-matrix.name", "Spec Kitty acceptance matrix filled-side merge"),
+        ("merge.spec-kitty-acceptance-matrix.driver", "spec-kitty merge-driver-acceptance-matrix %O %A %B"),
+        ("merge.spec-kitty-issue-matrix.name", "Spec Kitty issue matrix filled-side merge"),
+        ("merge.spec-kitty-issue-matrix.driver", "spec-kitty merge-driver-issue-matrix %O %A %B"),
+    ):
+        subprocess.run(["git", "config", "--local", key, value], cwd=str(tmp_path), check=True)
 
     migration = IssueMatrixDriverRepointMigration()
     assert migration.detect(tmp_path) is True  # stale .md config != new .json driver

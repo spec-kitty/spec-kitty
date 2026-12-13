@@ -1,4 +1,4 @@
-"""#6673: the tracked ``meta.json`` read and the baseline seed that keeps the Mission's identity.
+"""#6673: the tracked ``meta.json`` read that keeps a Mission's identity.
 
 The defect these tests pin: a Mission's ``meta.json`` is tracked by git but absent from the
 working tree (an accidental ``rm``, a sparse/partial checkout). The upgrade used to rebuild a
@@ -6,8 +6,7 @@ baseline from the directory name and then mint a fresh ``mission_id`` into it, s
 silently acquired a second identity and its history was orphaned.
 
 :func:`specify_cli.mission_metadata.read_tracked_meta` is the one answer to "what does git hold
-for this Mission's ``meta.json``"; :func:`specify_cli.upgrade.feature_meta.build_baseline_feature_meta`
-seeds itself from it. Every absence assertion here is paired with a positive control on the same
+for this Mission's ``meta.json``". Every absence assertion here is paired with a positive control on the same
 fixture (a readable tracked copy), so a probe that cannot see anything cannot pass by accident.
 """
 
@@ -22,7 +21,6 @@ from typing import Any
 import pytest
 
 from specify_cli.mission_metadata import TrackedMeta, read_tracked_meta
-from specify_cli.upgrade.feature_meta import build_baseline_feature_meta
 
 pytestmark = [pytest.mark.unit, pytest.mark.git_repo]
 
@@ -197,77 +195,6 @@ def test_a_nested_mission_reads_its_own_tracked_path(tmp_path: Path) -> None:
     assert tracked.unavailable is False
     assert tracked.meta is not None
     assert tracked.meta["mission_id"] == _MISSION_ID
-
-
-def test_the_baseline_builder_keeps_the_tracked_identity(tmp_path: Path) -> None:
-    root = _repo(tmp_path)
-    mission_dir = _commit_meta(root)
-    (mission_dir / "meta.json").unlink()
-
-    built = build_baseline_feature_meta(mission_dir, root)
-
-    assert built is not None
-    assert built["mission_id"] == _MISSION_ID
-    assert built["target_branch"] == "main"
-    assert built["created_at"] == _META["created_at"]
-
-
-def test_the_baseline_builder_writes_nothing_for_an_unreadable_tracked_meta(tmp_path: Path) -> None:
-    root = _repo(tmp_path)
-    mission_dir = root / "kitty-specs" / _SLUG
-    mission_dir.mkdir(parents=True)
-    (mission_dir / "meta.json").write_text("{not json\n", encoding="utf-8")
-    (mission_dir / "spec.md").write_text("# spec\n", encoding="utf-8")
-    _git(root, "add", "-A")
-    _git(root, "commit", "-q", "-m", "corrupt")
-    (mission_dir / "meta.json").unlink()
-
-    assert build_baseline_feature_meta(mission_dir, root) is None
-
-
-def test_the_baseline_builder_still_repairs_a_pre_identity_mission(tmp_path: Path) -> None:
-    root = _repo(tmp_path)
-    legacy = root / "kitty-specs" / "legacy-mission"
-    legacy.mkdir(parents=True)
-    (legacy / "spec.md").write_text("# legacy\n", encoding="utf-8")
-    _git(root, "add", "-A")
-    _git(root, "commit", "-q", "-m", "legacy")
-
-    built = build_baseline_feature_meta(legacy, root)
-
-    assert built is not None
-    assert "mission_id" not in built  # identity minting stays with the backfill step
-    assert built["slug"] == "legacy-mission"
-    assert built["mission_type"] == "software-dev"
-
-
-def test_a_present_copy_that_lost_its_identity_gets_the_tracked_one_back(tmp_path: Path) -> None:
-    root = _repo(tmp_path)
-    mission_dir = _commit_meta(root)
-    present = dict(_META)
-    present.pop("mission_id")
-    present["friendly_name"] = "locally edited"
-    (mission_dir / "meta.json").write_text(json.dumps(present, sort_keys=True, indent=2) + "\n", encoding="utf-8")
-
-    # `existing_meta` is what the sweep passes in from the working-tree copy.
-    built = build_baseline_feature_meta(mission_dir, root, existing_meta=present)
-
-    assert built is not None
-    assert built["mission_id"] == _MISSION_ID
-    assert built["friendly_name"] == "locally edited"  # only the identity is taken from git
-
-
-def test_a_present_copy_with_its_identity_is_left_alone(tmp_path: Path) -> None:
-    root = _repo(tmp_path)
-    mission_dir = _commit_meta(root)
-    local_id = "01LOCALONLYZZZZZZZZZZZZZZZ"
-    present = dict(_META, mission_id=local_id)
-    (mission_dir / "meta.json").write_text(json.dumps(present, sort_keys=True, indent=2) + "\n", encoding="utf-8")
-
-    built = build_baseline_feature_meta(mission_dir, root, existing_meta=present)
-
-    assert built is not None
-    assert built["mission_id"] == local_id
 
 
 def test_a_path_component_with_leading_space_still_reads_the_tracked_copy(tmp_path: Path) -> None:
@@ -472,7 +399,6 @@ def test_residue_git_above_a_mission_is_not_a_refusal(tmp_path: Path, monkeypatc
         (ancestor / ".git" / entry).mkdir()
 
     assert read_tracked_meta(mission_dir) == TrackedMeta(None, unavailable=False), "residue was read as a refusal"
-    assert build_baseline_feature_meta(mission_dir, ancestor) is not None, "the shared repair refused a folder it can rebuild"
 
 
 def test_a_pointer_file_git_cannot_follow_is_a_repository_and_refuses(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:

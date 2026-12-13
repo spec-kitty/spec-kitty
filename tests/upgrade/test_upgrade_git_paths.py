@@ -15,7 +15,6 @@ import pytest
 
 from specify_cli.migration.mission_state import MissionStateRepairError, _assert_git_safe
 from specify_cli.upgrade import autocommit
-from specify_cli.upgrade.migrations.m_3_2_0rc35_sync_state_gitignore import _is_tracked
 from specify_cli.upgrade.migrations.m_4_0_0rc5_heal_template_set_provenance import (
     _checkout_tracks_mission,
     _source_path_snapshot,
@@ -103,17 +102,6 @@ def test_prepare_upgrade_commit_files_names_quoted_paths(tmp_path: Path) -> None
 # ---------------------------------------------------------------------------
 # migrations: tracked probes
 # ---------------------------------------------------------------------------
-
-
-def test_rc35_is_tracked_with_spaced_and_non_ascii_path(tmp_path: Path) -> None:
-    repo = _init(tmp_path / "repo")
-    _write(repo, "kitty-ops/café ops.jsonl")
-    _commit(repo)
-    _write(repo, "kitty-ops/untracked one.jsonl")
-
-    assert _is_tracked(repo, "kitty-ops/café ops.jsonl") is True
-    assert _is_tracked(repo, "kitty-ops/untracked one.jsonl") is False
-    assert _is_tracked(tmp_path / "not-a-repo", "kitty-ops/café ops.jsonl") is False
 
 
 def _checkout_with_mission_source(root: Path, relative: PurePosixPath) -> tuple[Path, PurePosixPath]:

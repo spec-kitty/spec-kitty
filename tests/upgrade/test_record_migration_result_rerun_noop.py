@@ -12,7 +12,7 @@ from pathlib import Path
 from kernel.clock import now_utc
 
 from specify_cli.upgrade.metadata import ProjectMetadata
-from specify_cli.upgrade.migrations.m_3_1_1_charter_rename import CharterRenameMigration
+from specify_cli.upgrade.migrations.m_4_0_0_retired_hosted_target import RetiredHostedTargetMigration
 from specify_cli.upgrade.runner import MigrationRunner
 
 
@@ -25,9 +25,9 @@ def _load(project: Path) -> ProjectMetadata:
 def test_second_run_recording_same_skip_returns_false_and_leaves_metadata_bytes(tmp_path: Path) -> None:
     kittify = tmp_path / ".kittify"
     kittify.mkdir()
-    ProjectMetadata(version="3.0.0", initialized_at=now_utc()).save(kittify)
+    ProjectMetadata(version="4.0.0rc8", initialized_at=now_utc()).save(kittify)
     runner = MigrationRunner(tmp_path)
-    migration = CharterRenameMigration()
+    migration = RetiredHostedTargetMigration()
 
     first = runner._record_migration_result(_load(tmp_path), tmp_path, migration, "skipped")
     after_first = (kittify / "metadata.yaml").read_bytes()

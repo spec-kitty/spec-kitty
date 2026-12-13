@@ -443,8 +443,6 @@
   module: charter.activation.pack_manager
 - file: src/specify_cli/upgrade/migrations/_retired_activation.py
   module: charter.activation.layer_roots
-- file: src/specify_cli/upgrade/migrations/m_3_2_0rc35_unified_bundle.py
-  module: charter.activation.sync
 - file: src/specify_cli/upgrade/migrations/m_3_2_7_heal_provenance_paths.py
   module: charter.activation.charter_yaml_io
 - file: src/specify_cli/upgrade/migrations/m_4_0_0rc5_heal_template_set_provenance.py
@@ -461,9 +459,3 @@
   module: charter.activation.effective_set
 - file: src/specify_cli/upgrade/migrations/m_unify_charter_activation.py
   module: charter.activation.kind_vocabulary
-- file: src/specify_cli/upgrade/migrations/m_unify_charter_activation_finalize.py
-  module: charter.activation.charter_yaml_io
-- file: src/specify_cli/upgrade/migrations/m_unify_charter_activation_finalize.py
-  module: charter.activation.pack_manager
-- file: src/specify_cli/upgrade/migrations/m_unify_charter_activation_finalize.py
-  module: charter.activation.schemas

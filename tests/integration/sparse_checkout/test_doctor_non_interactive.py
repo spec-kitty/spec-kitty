@@ -97,7 +97,7 @@ def test_non_interactive_via_helper_level(
     hatches (#2912) are cleared up front so the baseline does not depend on the
     ambient shell — agent harnesses and cloud sessions export
     ``SPEC_KITTY_NON_INTERACTIVE=1`` (#5872). Hatch precedence itself is pinned in
-    ``tests/specify_cli/cli/commands/test_doctor_shared.py``.
+    ``tests/specify_cli/cli/commands/unit/test_doctor_shared.py``.
     """
     from specify_cli.cli.commands import doctor as doctor_mod
 

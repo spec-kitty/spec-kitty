@@ -19,12 +19,15 @@ from tests.upgrade._legacy_upgrade_fixture import build_legacy, flat, git, run_u
 
 pytestmark = [pytest.mark.git_repo, pytest.mark.non_sandbox, pytest.mark.regression]
 
-_LEGACY_ID = "3.0.0_canonical_context"
+_LEGACY_ID = "4.0.0rc8_backfill_migration_ledger"
 _OPERATOR_COMMENT = "# operator: do not remove this team note"
+_PROJECT_UUID = "0b9e3f4c-7d1a-4e2b-9c5f-3a8d6e1f2b7c"
 
 
 def _legacy_metadata(**extra_spec_kitty: object) -> dict[str, object]:
-    block: dict[str, object] = {"version": "2.1.0", "initialized_at": "2026-01-01T00:00:00", "custom_flag": True}
+    # A project upgraded through 3.0 carries the project_uuid that release's identity backfill
+    # wrote; the upgrade must keep it (the backfill itself is below the 3.2.7 floor).
+    block: dict[str, object] = {"version": "3.2.7", "initialized_at": "2026-01-01T00:00:00", "custom_flag": True, "project_uuid": _PROJECT_UUID}
     block.update(extra_spec_kitty)
     return {"spec_kitty": block, "operator_note": "keep-me"}
 
@@ -71,12 +74,13 @@ def test_final_metadata_after_legacy_upgrade_is_canonical_and_keeps_operator_key
     data = _final(project)
     spec_kitty = data["spec_kitty"]
     assert isinstance(spec_kitty, dict)
-    # The legacy migration really ran (a red below is about the final file, not the fixture).
+    # A migration really ran (a red below is about the final file, not the fixture): the
+    # ledger backfill is selected on every pre-ledger project such as this one.
     assert _applied(project).get(_LEGACY_ID) == "success"
     assert spec_kitty["schema_version"] == CURRENT_SCHEMA_VERSION
     assert isinstance(spec_kitty["schema_capabilities"], dict), spec_kitty.get("schema_capabilities")
     assert dict(spec_kitty["schema_capabilities"]) == CURRENT_SCHEMA_CAPABILITIES
-    assert isinstance(spec_kitty["project_uuid"], str) and spec_kitty["project_uuid"]
+    assert spec_kitty["project_uuid"] == _PROJECT_UUID
     assert data["operator_note"] == "keep-me"
     assert spec_kitty["custom_flag"] is True
 

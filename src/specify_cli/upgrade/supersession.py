@@ -31,29 +31,16 @@ SUPERSEDED_MIGRATIONS: dict[str, str] = {
     # synthesis then read as an operator's activation (#6629); the successor
     # never writes an absent key and promotes through the activation ledger.
     "unify_charter_activation_promote_answers": "4.0.0rc8_promote_interview_selections",
-    # These four rewrote a ``kitty-specs/`` residue folder (a child with no
-    # ``spec.md`` / ``meta.json`` that git does not recognise as a Mission);
-    # each successor repairs the same Missions and leaves residue untouched.
-    "0.9.0_frontmatter_only_lanes": "0.9.0_residue_safe_frontmatter_only_lanes",  # #6669: residue-aware successor
-    "0.9.1_complete_migration": "0.9.1_residue_safe_complete_migration",  # #6669: residue-aware successor
-    "2.0.6_consistency_sweep": "2.0.6_residue_safe_consistency_sweep",  # #6669: residue-aware successor
-    "3.1.1_normalize_status_json": "3.1.1_residue_safe_normalize_status_json",  # #6669: residue-aware successor
-    # Both wrote the per-project ``spec-kitty.*`` command files that 3.1.2 made
-    # global; the successor removes them, so a ledger that does not settle the
-    # writers (#6547: a cutover before the #6431 adoption floor) re-selected them
-    # after 3.1.2 and wrote 14 files back while the retirees were skipped.
-    "2.1.4_enforce_command_file_state": "3.2.0a4_safe_globalize_commands",  # #6547
-    "3.0.2_restore_prompt_commands": "3.2.0a4_safe_globalize_commands",  # #6547
+    # It rewrote a ``kitty-specs/`` residue folder (a child with no ``spec.md`` /
+    # ``meta.json`` that git does not recognise as a Mission). Its residue-aware
+    # successor (#6669) was removed with the migrations below the 3.2.7 upgrade
+    # floor; the module stays because kept migrations import its helpers, and
+    # this entry keeps it a recorded no-op.
+    "0.9.1_complete_migration": "0.9.1_residue_safe_complete_migration",  # #6669
     # The shipped migration decided keep/remove from the operator's home. The
     # successor reads the project's stamp first and leaves the shipped bytes
     # frozen (#6954).
     "3.1.2_globalize_commands": "4.0.0rc8_stamp_globalize_commands",
-    # It seeded ``kitty-specs/**/issue-matrix.md merge=spec-kitty-issue-matrix``, a row whose
-    # artifact no canonical path writes any more (WP05, C-008) and whose mapped driver merges
-    # the ``.json`` rows array. Being clone-local, it was re-selected and re-applied on every
-    # fresh clone, re-appending the retired row to a committed ``.gitattributes`` (#7174,
-    # #7217); the successor keeps both ``.json`` gate-artifact drivers and removes the row.
-    "3.2.6_gate_artifact_merge_drivers": "4.0.0rc8_retire_issue_matrix_md_row",
     # It settled only when it found a file to list, and its detect() ran before upgrade's finalizer
     # wrote the session-presence files: with auto-commit off the second upgrade listed those files
     # and recorded a success row, so it changed bytes (#7878). The successor leaves them out.
@@ -72,6 +59,13 @@ _CARRIED_ATTRIBUTES = (
     "identity",
     "content_hash_sources",
 )
+
+
+#: Successors named above that were themselves removed below the 3.2.7 upgrade
+#: floor. The superseded migration stays a recorded no-op under the same
+#: ``superseded_by`` text, so the ledger records it already wrote keep reading
+#: the same; only the successor no longer ships.
+_REMOVED_SUCCESSORS: frozenset[str] = frozenset({"0.9.1_residue_safe_complete_migration"})
 
 
 def superseded_note(successor_id: str) -> str:

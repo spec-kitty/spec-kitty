@@ -10,8 +10,13 @@ squash-landing proof (#7747, 582) it starts 488 (#7848).
 This test builds that scenario with the real CLI (this checkout's ``src``), runs ``consolidate``
 in a shim that counts every ``git`` process the CLI starts, and requires the count to stay under
 :data:`SPAWN_CEILING`. Losing the cache (671) or adding a new repeated read goes red here, on any
-OS, instead of as a Windows-only nightly timeout. Raise the ceiling only for a deliberate new read,
-with the measured count in the commit message.
+OS, instead of as a Windows-only nightly timeout.
+
+The ceiling follows legitimate integrity cost (operator ruling 2026-12-12, #8060). When a change
+adds reads that an integrity guarantee needs, raise the ceiling to the newly measured count plus a
+small headroom and name the change below; do not add compensating complexity only to keep an old
+number. A jump with no integrity reason behind it (a lost cache, a repeated read) is what this
+test exists to catch. The per-PR job that runs it is advisory (#8060).
 """
 
 from __future__ import annotations
@@ -45,8 +50,15 @@ _TOPIC = "work"
 #: and the auto-rebase record) to 498: one live ``merge.*`` config read per guard call, batched
 #: record deletes, and single ``cat-file`` reads for the tips and the recorded merge. #7989 (the
 #: explicit planning-branch holder) took it to 834, one ``worktree list`` per PRIMARY read; #8003
-#: reads those through one checkout projection cached on the checkouts alone, back to 497.
-SPAWN_CEILING = 500
+#: reads those through one checkout projection cached on the checkouts alone, back to 497 (#8003).
+#: Integrity work since then, each measured by bisecting main: #8047 (R-7, refuse a landing that
+#: changes another Mission's files outside its scope) 500 -> 503; #8102 (#7302, keep commits only a
+#: removed worktree's own refs held) 503 -> 515; #8101 (#8097 killed-consolidate recovery, #5334
+#: resume finishes an earlier landing) 515 -> 516, and 517 on main at de5e35cb (three identical runs).
+#: Headroom 13 (about 2.5%): enough for the next ordinary change (+1 to +3) or one more check the
+#: size of #7302's, while the regressions this test was written for (671 with the read cache lost,
+#: 834 with one ``worktree list`` per read) stay far above it.
+SPAWN_CEILING = 530
 
 #: Runs the CLI with every git process start counted; the count lands in ``SPAWN_COUNT_FILE``.
 _COUNTING_SHIM = """

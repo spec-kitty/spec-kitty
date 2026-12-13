@@ -1,9 +1,11 @@
 """The upgrade runner must not crash for a project outside any git repository (#6437).
 
-``3.2.0rc35_unified_bundle`` resolves the charter bundle through the git
-common dir, which raises ``NotInsideRepositoryError`` outside a repository.
-The runner treats that as "not applicable here" (skip, no ledger record)
-rather than letting the exception abort the whole upgrade.
+A migration that resolves the canonical repo root raises
+``NotInsideRepositoryError`` outside a repository. The runner treats that as
+"not applicable here" (skip, no ledger record) rather than letting the exception
+abort the whole upgrade. ``4.0.0rc8_backfill_merged_at`` is the registry's
+flagged migration (``requires_git_repository``) since the migrations below the
+3.2.7 upgrade floor, ``3.2.0rc35_unified_bundle`` among them, were removed.
 """
 
 from __future__ import annotations
@@ -24,7 +26,7 @@ from specify_cli.upgrade.runner import MigrationRunner
 
 pytestmark = [pytest.mark.unit, pytest.mark.fast]
 
-MIGRATION_ID = "3.2.0rc35_unified_bundle"
+MIGRATION_ID = "4.0.0rc8_backfill_merged_at"
 
 
 @pytest.fixture(autouse=True)
@@ -36,7 +38,8 @@ def _confine_git_discovery(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> N
 def _make_project(root: Path) -> Path:
     kittify = root / ".kittify"
     kittify.mkdir(parents=True)
-    (kittify / "metadata.yaml").write_text("spec_kitty:\n  schema_version: 3\n", encoding="utf-8")
+    # At the 3.2.7 upgrade floor: an older or unversioned project is refused before selection.
+    (kittify / "metadata.yaml").write_text("spec_kitty:\n  version: 3.2.7\n  schema_version: 3\n", encoding="utf-8")
     return root
 
 
@@ -48,7 +51,7 @@ def _ledger_ids(project: Path) -> list[str]:
 
 
 @pytest.mark.parametrize("dry_run", [True, False])
-def test_upgrade_outside_git_repository_skips_unified_bundle(tmp_path: Path, dry_run: bool) -> None:
+def test_upgrade_outside_git_repository_skips_the_flagged_migration(tmp_path: Path, dry_run: bool) -> None:
     auto_discover_migrations()
     project = _make_project(tmp_path)
     probes: list[Path] = []
@@ -59,7 +62,7 @@ def test_upgrade_outside_git_repository_skips_unified_bundle(tmp_path: Path, dry
         return real_probe(path)
 
     with patch.object(runner_module, "project_is_inside_git_repository", _counting_probe):
-        result = MigrationRunner(project).upgrade("3.2.0rc35", dry_run=dry_run, include_worktrees=False)
+        result = MigrationRunner(project).upgrade("4.0.0rc8", dry_run=dry_run, include_worktrees=False)
         # The one flagged migration in the registry triggers exactly one git probe.
         assert len(probes) == 1
         # Memoised: a second question to the same probe does not run git again.

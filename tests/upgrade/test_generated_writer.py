@@ -18,11 +18,9 @@ across branches and helper calls — fragile and easy to get subtly wrong in
 a text-based guard. Instead this file uses the two-part strategy the FR-002
 research explicitly allows as a fallback:
 
-1. **Known in-scope list** (``_IN_SCOPE_GENERATED_SURFACE_MIGRATIONS``):
-   every migration confirmed (by manual research + the #3679 adversarial
-   review that found the 5 missed sites) to write a generated agent
-   command/skill file. Each must contain zero bare ``.write_text(`` calls
-   and must use ``write_generated_file``.
+1. **Known in-scope list**: the 21 migrations once confirmed to write a
+   generated agent command/skill file were all removed with the migrations
+   below the 3.2.7 upgrade floor, so this list no longer exists.
 2. **Full-scan anti-pattern net** (``test_no_unrouted_bare_write_text_on_agent_surface_paths``):
    every migration file under ``_MIGRATIONS_DIR`` — not just the known
    list — is scanned for the *combination* of (a) a bare ``.write_text(``
@@ -34,7 +32,7 @@ research explicitly allows as a fallback:
    rationale-carrying entry in ``_EXEMPT_AGENT_DIR_REFERENCING_WRITERS``,
    never a silent miss. This is the part of the guard that catches a
    *future* migration nobody enumerated yet — "cannot be forgotten again"
-   for the whole class, not just the 21 files known today.
+   for the whole class.
 
 The exemption set requires a one-line rationale per entry (never bare
 omission) and the test asserts *exact* set equality against what the scan
@@ -127,61 +125,10 @@ def test_default_encoding_is_utf8(tmp_path: Path) -> None:
 
 
 # ---------------------------------------------------------------------------
-# T004 — mechanical architectural guard: no bare write_text in in-scope
-# migrations (see kitty-specs/.../research.md, "FR-002 write-site
-# enumeration" for the classification rule and confirmed in-scope list).
+# T004 — mechanical architectural guard over the migrations directory.
 # ---------------------------------------------------------------------------
 
 _MIGRATIONS_DIR = Path(__file__).resolve().parents[2] / "src" / "specify_cli" / "upgrade" / "migrations"
-
-# Every migration confirmed in-scope by research.md's FR-002 enumeration: its
-# write target is a generated command/skill file the generation layer later
-# makes read-only. Each must route its write(s) through write_generated_file
-# instead of a bare Path.write_text(...) call.
-_IN_SCOPE_GENERATED_SURFACE_MIGRATIONS = [
-    "m_2_1_4_enforce_command_file_state.py",
-    "m_2_1_2_install_git_workflow_skill.py",
-    "m_2_1_2_install_mission_system_skill.py",
-    "m_2_1_3_restore_prompt_commands.py",
-    "m_0_10_2_update_slash_commands.py",
-    "m_0_10_1_populate_slash_commands.py",
-    "m_0_10_14_update_implement_slash_command.py",
-    "m_0_11_1_update_implement_slash_command.py",
-    "m_0_13_0_update_research_implement_templates.py",
-    "m_0_13_5_add_commit_workflow_to_templates.py",
-    "m_3_2_0rc35_update_planning_templates.py",
-    "m_2_0_1_fix_generated_command_templates.py",
-    "m_0_10_0_python_only.py",
-    "m_0_10_6_workflow_simplification.py",
-    "m_0_11_1_improved_workflow_templates.py",
-    "m_0_11_2_improved_workflow_templates.py",
-    # --- routed by the #3679 adversarial-review follow-up (5 missed sites) ---
-    "m_3_2_0rc35_kittify_profile_handoff.py",
-    "m_0_11_3_workflow_agent_flag.py",
-    "m_2_1_3_fix_planning_repository_terminology.py",
-    "m_3_2_0rc35_repository_root_checkout_terminology.py",
-    "m_3_1_1_charter_rename.py",
-]
-
-
-@pytest.mark.parametrize("filename", _IN_SCOPE_GENERATED_SURFACE_MIGRATIONS)
-def test_in_scope_migration_has_no_bare_write_text(filename: str) -> None:
-    """An in-scope generated-surface migration must not reintroduce #3651.
-
-    A bare ``.write_text(`` call on a read-only-destined path is exactly the
-    pattern that caused #3651: it bypasses the canonical writer's
-    restore-before-write step. Every confirmed in-scope migration must route
-    through ``write_generated_file`` instead.
-    """
-    module_path = _MIGRATIONS_DIR / filename
-    assert module_path.is_file(), f"expected migration file at {module_path}"
-
-    source = module_path.read_text(encoding="utf-8")
-    assert ".write_text(" not in source, f"{filename} contains a bare '.write_text(' call — route it through write_generated_file() instead (see FR-002 / #3651)"
-    assert "write_generated_file" in source, (
-        f"{filename} is in-scope for the canonical writer but does not import/use write_generated_file — has its write site been converted?"
-    )
-
 
 # ---------------------------------------------------------------------------
 # T004 (full scan) — anti-pattern net over every migration, not just the
@@ -201,20 +148,6 @@ _EXEMPT_AGENT_DIR_REFERENCING_WRITERS: dict[str, str] = {
         ".write_text() call targets a kitty-specs WP task file during "
         "lane-flattening (`target = tasks_dir / item.name`), not a "
         "generated agent command/skill surface."
-    ),
-    "m_0_9_3_surface_repair_wiring.py": (
-        "Mentions get_agent_dirs_for_project() only in a docstring "
-        "describing C-005 compliance elsewhere in the codebase; its own "
-        ".write_text() call writes a sentinel marker at "
-        "`.kittify/surface_repair_wired`, not a generated agent "
-        "command/skill surface."
-    ),
-    "m_2_0_6_consistency_sweep.py": (
-        "Imports AGENT_DIRS only to unlink/rmtree stale worktree agent-"
-        "command symlinks/dirs during cleanup (no write_text on any agent "
-        "surface); its two .write_text() calls target a kitty-specs WP "
-        "task file (frontmatter-lane normalization) and tasks.md (prompt-"
-        "path rewrite), neither a generated agent command/skill surface."
     ),
 }
 

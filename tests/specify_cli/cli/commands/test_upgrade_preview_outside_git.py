@@ -32,7 +32,7 @@ _runner = CliRunner()
 def _legacy_project(root: Path) -> Path:
     kittify = root / ".kittify"
     kittify.mkdir(parents=True)
-    (kittify / "metadata.yaml").write_text("spec_kitty:\n  version: 3.1.0\n  schema_version: 3\n", encoding="utf-8")
+    (kittify / "metadata.yaml").write_text("spec_kitty:\n  version: 3.2.7\n  schema_version: 3\n", encoding="utf-8")
     return root
 
 
@@ -44,7 +44,8 @@ def test_dry_run_verbose_outside_git_reports_repository_bound_migration_as_skipp
 
     output = _ANSI_RE.sub("", result.output)
     assert result.exit_code == 0, output
-    assert "3.2.0rc35_unified_bundle: skipped" in output
+    # The kept migration that resolves the canonical repo root (4.0.0rc8, pending for a 3.2.7 project).
+    assert "4.0.0rc8_backfill_merged_at: skipped" in output
     assert "not inside a git repository" in output
 
 

@@ -26,7 +26,7 @@ Mutual exclusion:
 
 JSON contract (--json with --cli or --project):
   Emits the compat-planner contract from
-  ``contracts/compat-planner.json`` (schema_version: 1).  See R-09.
+  ``src/specify_cli/compat/compat-planner.json`` (schema_version: 2, #8143).  See R-09.
 
 Exit codes (R-08):
   0  ALLOW / ALLOW_WITH_NAG / a completed ``--dry-run`` preview
@@ -1989,8 +1989,18 @@ def _reject_downgrade_target(validation_error: str | None, *, current_version: s
     raise typer.Exit(1)
 
 
+#: ``schema_version`` of the compat-planner envelope inside the frozen ``upgrade-plan``
+#: contract, which references compat-planner version 1 by ``$id`` (#8143).
+_FULL_PLAN_COMPAT_SCHEMA_VERSION = 1
+
+
 def _full_plan_compatibility(project_path: Path) -> tuple[dict[str, object], int]:
-    """Return the frozen compatibility envelope without network or writes."""
+    """Return the frozen compatibility envelope without network or writes.
+
+    The frozen ``upgrade-plan`` contract embeds compat-planner version 1, so the
+    envelope keeps that shape: the planner never decides the version-2-only
+    floor refusal here, and version 1 has no ``refusal_code`` field (#8143).
+    """
     from specify_cli.compat.planner import Invocation, plan
 
     result = plan(
@@ -2007,7 +2017,10 @@ def _full_plan_compatibility(project_path: Path) -> tuple[dict[str, object], int
         project_root_resolver=lambda _path: project_path,
         include_migrations=False,
     )
-    return dict(result.rendered_json), result.exit_code
+    envelope = dict(result.rendered_json)
+    envelope.pop("refusal_code", None)
+    envelope["schema_version"] = _FULL_PLAN_COMPAT_SCHEMA_VERSION
+    return envelope, result.exit_code
 
 
 def _empty_full_plan(
@@ -2138,7 +2151,7 @@ def _run_full_plan_json(
         relation = "unknown" if current == "unknown" else ("lower" if requested_v < Version(current) else "equal" if requested_v == Version(current) else "higher")
     except InvalidVersion:
         relation = "invalid"
-    target_error = validate_upgrade_target(current, target)
+    target_error = validate_upgrade_target(current, target, project_path)
     payload["target"] = {
         "current": current,
         "requested": target,
@@ -2521,7 +2534,7 @@ def upgrade(
 
     # T037 — --json with compat-planner contract (for --project or default with --json)
     # When --json is passed (with or without --dry-run), we emit the contract
-    # from contracts/compat-planner.json in addition to (or instead of) the
+    # from compat/compat-planner.json in addition to (or instead of) the
     # old project-upgrade JSON.  For --project mode, the planner is always
     # consulted; for default mode, the planner runs only when --json is used.
     if json_output and (project or dry_run):
@@ -2553,7 +2566,7 @@ def upgrade(
     # Determine target version
     target_version = _resolve_upgrade_target(target)
 
-    validation_error = validate_upgrade_target(current_version, target_version)
+    validation_error = validate_upgrade_target(current_version, target_version, project_path)
     _reject_downgrade_target(
         validation_error,
         current_version=current_version,
@@ -2911,7 +2924,7 @@ def _run_planner_json(
     from specify_cli.upgrade.runner import validate_upgrade_target
 
     current_version = VersionDetector(project_path).detect_version()
-    validation_error = validate_upgrade_target(current_version, target_version)
+    validation_error = validate_upgrade_target(current_version, target_version, project_path)
     result = plan(invocation, read_only=True, query_latest=True, include_migrations=False, **kwargs)  # type: ignore[arg-type]
 
     payload = dict(result.rendered_json)
@@ -2939,11 +2952,46 @@ def _run_planner_json(
 
 
 def _legacy_target_refusal(payload: dict[str, object], reason: str, semantic_code: int) -> int:
-    """Project target refusal without changing truthful schema compatibility."""
-    stronger = {"BLOCK_PROJECT_CORRUPT", "BLOCK_CLI_UPGRADE", "BLOCK_PROJECT_MIGRATION"}
+    """Project a target refusal onto the preview without changing truthful schema compatibility.
+
+    A refusal by the upgrade floor (``UPGRADE_FLOOR_REFUSED``) is carried in structured
+    fields a machine consumer can branch on (#8143): its own decision and case, the
+    ``below_floor`` project state, the ``refusal_code`` and the real run's exit code.
+
+    The preview follows the real run's order. The real ``upgrade`` refuses a project
+    too new for this CLI first (exit 5), then a project below the floor (exit 1),
+    before it looks at the project's schema state. So the floor refusal overrides
+    ``BLOCK_PROJECT_MIGRATION`` and ``BLOCK_PROJECT_CORRUPT`` (keeping the project's
+    ``metadata_error``) and yields only to ``BLOCK_CLI_UPGRADE``. Any other target
+    refusal yields to all three planner blocks.
+    """
+    from specify_cli.compat.planner import Decision, Fr023Case, ProjectState, exit_code_for
+    from specify_cli.upgrade.runner import UPGRADE_FLOOR_REFUSED
+
+    floor_refusal = reason.startswith(UPGRADE_FLOOR_REFUSED)
+    if floor_refusal:
+        payload["refusal_code"] = UPGRADE_FLOOR_REFUSED
+        stronger = {str(Decision.BLOCK_CLI_UPGRADE)}
+    else:
+        stronger = {"BLOCK_PROJECT_CORRUPT", "BLOCK_CLI_UPGRADE", "BLOCK_PROJECT_MIGRATION"}
     if payload["decision"] in stronger:
         payload["rendered_human"] = str(payload["rendered_human"])[:512] + "\n" + reason[:511]
         return semantic_code
+    if floor_refusal:
+        exit_code = exit_code_for(Decision.BLOCK_UPGRADE_FLOOR)
+        current_project = payload["project"]
+        project = dict(current_project) if isinstance(current_project, dict) else {}
+        project["state"] = str(ProjectState.BELOW_FLOOR)
+        payload.update(
+            decision=str(Decision.BLOCK_UPGRADE_FLOOR),
+            case=str(Fr023Case.PROJECT_BELOW_UPGRADE_FLOOR),
+            exit_code=exit_code,
+            project=project,
+            # The real run applies nothing, whatever the planner listed (#8143).
+            pending_migrations=[],
+            rendered_human=reason[:1024],
+        )
+        return exit_code
     payload.update(decision="BLOCK_INCOMPATIBLE_FLAGS", case="none", exit_code=2, rendered_human=reason)
     return 2
 

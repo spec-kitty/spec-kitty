@@ -35,7 +35,7 @@ _PRE_LEDGER_METADATA = """# Spec Kitty Project Metadata
 # DO NOT EDIT MANUALLY
 
 spec_kitty:
-  version: 3.2.0
+  version: 3.2.7
   initialized_at: '2026-01-01T00:00:00+00:00'
   last_upgraded_at: null
 environment:
@@ -131,7 +131,7 @@ def test_version_schema_stamp_survives_block_strip(tmp_path: Path) -> None:
     ProjectMetadata.load(kittify).save(kittify)  # type: ignore[union-attr]
     reloaded = ProjectMetadata.load(kittify)
     assert reloaded is not None
-    assert reloaded.version == "3.2.0"
+    assert reloaded.version == "3.2.7"
 
 
 def test_rerun_no_op_control(tmp_path: Path) -> None:
@@ -173,7 +173,7 @@ def test_first_adoption_also_settles_the_version_floor(tmp_path: Path) -> None:
 
     tracked = {r.id: r for r in MigrationLedger(project).read_tracked()}
     assert _PRIOR_ID in tracked
-    assert "0.2.0_specify_to_kittify" in tracked, "a migration below the recorded 3.2.0 is settled"
+    assert "migrate_lifecycle_envelope" in tracked, "a migration below the recorded 3.2.7 is settled"
     assert all(record.result == "success" for record in tracked.values())
     assert "4_0_0rc5_heal_run_index_paths" not in tracked, "a migration above the recorded version stays pending"
 

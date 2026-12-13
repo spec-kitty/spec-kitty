@@ -23,9 +23,7 @@ pytestmark = [pytest.mark.unit]
 
 STAMP = "4.0.0rc8_stamp_globalize_commands"
 STAMP_PREDECESSOR = "3.1.2_globalize_commands"
-RESIDUE_SUCCESSOR = "0.9.0_residue_safe_frontmatter_only_lanes"
-RESIDUE_PREDECESSOR = "0.9.0_frontmatter_only_lanes"
-FOREIGN_PREDECESSOR = "3.2.6_gate_artifact_merge_drivers"
+FOREIGN_PREDECESSOR = "unify_charter_activation_promote_answers"
 
 
 @pytest.fixture(autouse=True)
@@ -99,11 +97,21 @@ def test_a_predecessor_superseded_by_a_different_migration_still_needs_success(p
     assert migration_settled_in_view(project, successor) is True
 
 
-def test_an_adoption_eligible_residue_successor_keeps_the_6688_rule(project: Path) -> None:
-    """Adoption can stamp a residue successor's ``success``, so it is not proof the repair ran."""
-    successor = _get(RESIDUE_SUCCESSOR)
-    assert SUPERSEDED_MIGRATIONS[RESIDUE_PREDECESSOR] == RESIDUE_SUCCESSOR
-    _record(project, _get(RESIDUE_PREDECESSOR), "skipped")
+def test_an_adoption_eligible_successor_keeps_the_6688_rule(project: Path) -> None:
+    """Adoption can stamp a successor's ``success`` below its ceiling, so it is not proof the repair ran.
+
+    The residue-safe successors of #6669 that this pinned were removed below the 3.2.7 upgrade
+    floor, so a double stands in: it is the stamp's superseding successor in every respect but
+    its ``target_version``, which the adoption backfill can stamp.
+    """
+
+    class _AdoptionEligible(_ForeignSuccessor):
+        migration_id = STAMP
+        target_version = "3.2.7"
+        predecessor_id: ClassVar[str] = STAMP_PREDECESSOR
+
+    successor = _AdoptionEligible()
+    _record(project, _get(STAMP_PREDECESSOR), "skipped")
     _record(project, successor, "success")
 
     assert migration_settled_in_view(project, successor) is False
