@@ -48,3 +48,5 @@ See dispatcher readiness report.
   required for establishing an absent schema stamp, distinct from repairing invalid metadata; #8096
   is a confirmed integrity concern; #8172 retires the migration but keeps verification of historical
   rewritten rows unless their exclusion from support is justified; the floor stays 3.2.7.
+
+- 13 Dec 2026 (operator): Events integration is not a priority unless new evidence reopens it. Option A parked as draft spec-kitty-events#331. Captain's current focus: RC9/core cleanup and disentanglement, and charter-service progress.
