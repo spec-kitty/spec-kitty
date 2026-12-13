@@ -1986,6 +1986,64 @@ def _reject_downgrade_target(validation_error: str | None, *, current_version: s
     raise typer.Exit(1)
 
 
+def _schema_stamp_repair_notice(project_path: Path, pre_run_stamp: object | None, *, dry_run: bool, success: bool) -> str | None:
+    """The line that reports an invalid ``schema_version`` the run replaced, or would replace (#8152).
+
+    ``upgrade`` records the schema it supports on every run, so a value that was not a
+    valid stamp (a negative number, a string) is overwritten. The operator ruled that
+    this repair stays and is reported. The real run reports it only when the value on
+    disk is valid now, so the line states what happened.
+    """
+    if pre_run_stamp is None or not success:
+        return None
+    from specify_cli.migration.schema_version import get_project_schema_version, invalid_schema_stamp
+
+    if dry_run:
+        return f"schema_version {pre_run_stamp!r} in .kittify/metadata.yaml is not a valid schema stamp; the upgrade would replace it."
+    if invalid_schema_stamp(project_path) is not None:
+        return None
+    return f"schema_version {pre_run_stamp!r} in .kittify/metadata.yaml was not a valid schema stamp; replaced with {get_project_schema_version(project_path)}."
+
+
+def _reject_unreadable_metadata(project_path: Path, *, current_version: str, target_version: str, json_output: bool) -> None:
+    """Refuse, exit 6, a project whose ``.kittify/metadata.yaml`` cannot be read (#8152).
+
+    Checked after the too-new and floor refusals (the real run's order) and before any
+    migration. Without it the run applied migrations and then failed with a traceback
+    when it saved the metadata, while both previews reported the upgrade as ready; the
+    previews and this refusal now read the same answer
+    (:func:`~specify_cli.migration.schema_version.metadata_parse_error`).
+    """
+    from specify_cli.migration.schema_version import metadata_parse_error
+
+    reason = metadata_parse_error(project_path)
+    if reason is None:
+        return
+    message = (
+        f"BLOCK_PROJECT_CORRUPT: {reason}. Nothing was changed. Restore .kittify/metadata.yaml "
+        f"from the project's history (for example `git checkout HEAD -- .kittify/metadata.yaml`) "
+        f"or repair the YAML by hand, then run `spec-kitty upgrade` again."
+    )
+    if json_output:
+        print(
+            json.dumps(
+                {
+                    "status": "failed",
+                    "current_version": current_version,
+                    "target_version": target_version,
+                    "success": False,
+                    "errors": [message],
+                    "warnings": [],
+                    "auto_committed": False,
+                    "auto_commit_paths": [],
+                }
+            )
+        )
+    else:
+        console.print(f"[red]Error:[/red] {message}")
+    raise typer.Exit(6)
+
+
 #: ``schema_version`` of the compat-planner envelope inside the frozen ``upgrade-plan``
 #: contract, which references compat-planner version 1 by ``$id`` (#8143).
 _FULL_PLAN_COMPAT_SCHEMA_VERSION = 1
@@ -2632,6 +2690,7 @@ def upgrade(
         target_version=target_version,
         json_output=json_output,
     )
+    _reject_unreadable_metadata(project_path, current_version=current_version, target_version=target_version, json_output=json_output)
 
     if not json_output:
         console.print(f"[cyan]Current version:[/cyan] {current_version}")
@@ -2654,6 +2713,9 @@ def upgrade(
     )
 
     manual_review_paths: list[str] = []
+    from specify_cli.migration.schema_version import invalid_schema_stamp
+
+    pre_run_invalid_stamp = invalid_schema_stamp(project_path)
     # #4275: every write of the version trio below (runner, no-migrations stamp, final
     # surface repair) happens inside one boundary that puts the pre-run stamp back when
     # the run fails or raises, so a failed upgrade never leaves the new version recorded.
@@ -2757,6 +2819,9 @@ def upgrade(
     surface_repair_summary = render_ctx.surface_repair_summary
     if render_ctx.commit_warning:
         outcome.result.warnings.append(render_ctx.commit_warning)
+    schema_notice = _schema_stamp_repair_notice(project_path, pre_run_invalid_stamp, dry_run=dry_run, success=outcome.result.success)
+    if schema_notice:
+        outcome.result.warnings.append(schema_notice)
     _report_commit_outcome(
         outcome,
         dry_run=dry_run,

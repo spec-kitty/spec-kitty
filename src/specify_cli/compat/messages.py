@@ -32,6 +32,20 @@ _SAFE_VALUE_RE = re.compile(r"^[A-Za-z0-9.\-+_ /=:]{1,256}$")
 _UNAVAILABLE = "<unavailable>"
 
 
+#: The contract's bounds on ``project.schema_version`` (``compat-planner.json``).
+_CONTRACT_SCHEMA_RANGE = range(0, 1001)
+
+
+def _contract_schema_version(value: int | None) -> int | None:
+    """``project.schema_version`` as the contract bounds it; ``null`` for a recorded value outside them (#8152).
+
+    The planner keeps the recorded integer (a too-new ``1001``, a negative stamp the
+    upgrade replaces) for its decision and its human message; the frozen contract field
+    carries only values in ``[0, 1000]``.
+    """
+    return value if value is None or value in _CONTRACT_SCHEMA_RANGE else None
+
+
 def _safe(value: object) -> str:
     """Sanitise *value* for interpolation into user-visible strings.
 
@@ -237,7 +251,7 @@ def render_json(plan: Plan) -> dict[str, Any]:
         "project": {
             "state": str(proj.state),
             "project_root": project_root_str,
-            "schema_version": proj.schema_version,
+            "schema_version": _contract_schema_version(proj.schema_version),
             "min_supported": int(proj.min_supported),
             "max_supported": int(proj.max_supported),
             "metadata_error": proj.metadata_error,

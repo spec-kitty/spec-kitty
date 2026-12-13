@@ -10,6 +10,7 @@ scan would flag are assembled from fragments.
 
 from __future__ import annotations
 
+import contextlib
 import copy
 import json
 import re
@@ -196,12 +197,11 @@ def row1_problems(env: Env) -> list[str]:
     for label, text in RAISING_SHAPES.items():
         repo = env.fresh()
         kittify = _write_project(repo, text)
-        try:
+        # #8152: ``ProjectMetadata.load`` now reads a non-mapping document or ``spec_kitty`` value as
+        # no metadata instead of raising, so the plants no longer prove that the load raises; they
+        # still prove the builder answers each shape as below, and the load never raises anything else.
+        with contextlib.suppress(AttributeError, TypeError, OverflowError):
             ProjectMetadata.load(kittify)
-        except (AttributeError, TypeError, OverflowError):
-            pass
-        else:
-            problems.append(f"{label}: the unguarded load did not raise, so the plant is not real")
         built = _built_or_problem(env, repo, label, problems)
         if built is not None:
             problems += _differs(label, built, _expect())

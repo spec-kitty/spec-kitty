@@ -649,8 +649,20 @@ def _scan_project(
 
     # Read schema version
     try:
-        from specify_cli.migration.schema_version import get_project_schema_version
+        from specify_cli.migration.schema_version import get_project_schema_version, metadata_parse_error
 
+        # #8152: a file that is not valid YAML is unreadable, not a project with no
+        # schema field; ``upgrade`` refuses it before any migration, exit 6.
+        parse_error = metadata_parse_error(project_root)
+        if parse_error is not None:
+            return ProjectStatus(
+                state=ProjectState.CORRUPT,
+                project_root=project_root,
+                schema_version=None,
+                min_supported=min_supported,
+                max_supported=max_supported,
+                metadata_error=parse_error,
+            )
         schema_version = get_project_schema_version(project_root)
     except Exception as exc:  # noqa: BLE001
         return ProjectStatus(
@@ -676,18 +688,11 @@ def _scan_project(
             cli_version,
         )
 
-    # Validate integer in [0, 1000] (CHK021)
-    if not isinstance(schema_version, int) or not (0 <= schema_version <= 1000):
-        return ProjectStatus(
-            state=ProjectState.CORRUPT,
-            project_root=project_root,
-            schema_version=None,
-            min_supported=min_supported,
-            max_supported=max_supported,
-            metadata_error=f"schema_version out of range: {schema_version!r}",
-        )
-
-    # Map to ProjectState
+    # Map to ProjectState (#8152): ``upgrade`` is the authority on a recorded integer.
+    # Above the supported range it refuses the project as too new (exit 5); below it
+    # (a negative value included) it migrates and records the schema it supports,
+    # reporting a value that was not a valid stamp. The former CHK021 [0, 1000]
+    # "corrupt" band made the previews refuse what the real run does.
     if schema_version < min_supported:
         state = ProjectState.STALE
     elif schema_version > max_supported:
