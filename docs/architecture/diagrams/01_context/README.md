@@ -60,7 +60,7 @@ flowchart LR
 ```
 
 Team Kitty SaaS and the Zeitgeist relay are **not** part of the current boundary: their client
-code (auth, the two hosted client packages, the drain posture) was removed from this
+code (auth, the Zeitgeist and SaaS client packages, the drain posture) was removed from this
 repository in #6164. The rows below record them only as history.
 
 ## Planned Charter Read and Write Transition
