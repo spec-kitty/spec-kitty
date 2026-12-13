@@ -19,7 +19,7 @@ planning tip); GREEN after (named files from the merge-base).
 #5744 follow-up: restoring from the merge-base still deleted a file the lane
 created, so a file the lane holds is now carried to the Mission's lane artifact
 home instead and the remedy prints no restore for it (see
-``test_issue_5744_lane_specs_remedy_is_lossless.py``).
+``test_lane_specs_remedy_is_lossless.py``).
 """
 
 from __future__ import annotations
