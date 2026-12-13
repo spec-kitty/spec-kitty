@@ -476,3 +476,129 @@ Control on a `coord` Mission: cut three rows from
 hash the tree outside `.git`, hash the refs, local config, `info/exclude` and
 hook names, run `$K9 migrate <sub>`, hash again, then `git status --porcelain`.
 On the 3.2.7 copy, commit any change and run `$K9 upgrade --yes`.
+
+## 8. Addendum: real-install evidence for Legacy (relay form)
+
+Added after operator guidance of 13 December, relayed by the lab dispatcher.
+Same fixtures as section 0. Each Legacy branch was installed editable in its
+own venv after `make sync-packs`. All results are [RV] unless marked.
+
+| Legacy work | Revision tested |
+|---|---|
+| Draft PR #8180, `claude/plan-json-floor-precedence` | `f75124b1f9` |
+| Branch `fix/8152-corrupt-schema-one-answer` (no pull request yet) | `8ec4505b61` |
+| Draft PR #8172, `claude/retire-lifecycle-envelope` | `d68e2d51bc` |
+
+### 8.1 Draft PR #8180: confirmed on a real 3.2.6 project
+
+**Ran:** the four upgrade forms on `low` (made by real 3.2.6), with
+`schema_version` 3 and then -5, under #8180 and under `main`; the same on
+`base` (real 3.2.7) to check nothing else moved. 32 runs.
+
+| Project | Form | `main` | #8180 |
+|---|---|---|---|
+| 3.2.6, schema 3 | `--plan-json` | exit 2, `invalid_target` | **exit 1, `upgrade_floor_refused`** |
+| 3.2.6, schema -5 | `--plan-json` | exit 6, `project_corrupt` | **exit 1, `upgrade_floor_refused`** |
+| 3.2.6, either | `upgrade --yes`, `--dry-run` | exit 1 | exit 1 |
+| 3.2.6, either | `--dry-run --json` | exit 0, body `BLOCK_UPGRADE_FLOOR` / 1 | unchanged |
+| 3.2.7, schema 3 or -5 | all four | as in section 3.1 | identical to `main` |
+
+- **Verdict: confirms #8180.** Its first and third table rows hold on a real
+  3.2.6 install, which the PR lists as not verified. No form mutated the
+  project. Behaviour at the floor is unchanged.
+- **Not run:** its "metadata unparseable" and "too new and below the floor"
+  rows.
+- **Two things #8180 leaves as they are** (both stated or implied in the PR;
+  recorded so they are not read as fixed):
+  1. The embedded compatibility block inside `--plan-json` still says
+     `ALLOW` / `none` (schema 3) or `BLOCK_PROJECT_CORRUPT` (schema -5) for a
+     project the top level refuses for the floor.
+  2. `--dry-run --json` still exits 0 for the same refusal. Three of the four
+     forms now exit 1; this one reports 1 in its body only.
+
+### 8.2 Invalid schema versions, judged against "repair and report"
+
+The rule: the real run repairs and says so; every preview describes that same
+operation.
+
+**On `main`: the rule is not met, for `-5` and for `abc`.**
+
+| Value | Real run | Reported? | Previews describe a repair? |
+|---|---|---|---|
+| `-5` | exit 0, re-stamps 3 | no | no: `--plan-json` refuses (exit 6); `--dry-run --json` says corrupt; `--dry-run` says nothing |
+| `abc` | exit 0, re-stamps 3 | no | no: all three proceed and none mentions the value |
+
+So `-5` fails on both halves (the previews contradict the run, and the run is
+silent). `abc` fails on the report half only: its previews agree with the run
+about proceeding, which is why it looked like "no divergence".
+
+**On the integrity-runner branch (`8ec4505b61`), on real 3.2.7.** 24 matrix
+runs plus the output of `-5`, `abc` and `"3"`.
+
+| Value | `--dry-run` (text) | Real run | `--plan-json` | `--dry-run --json` |
+|---|---|---|---|---|
+| `-5`, `abc`, `"3"` | "schema_version -5 in .kittify/metadata.yaml is not a valid schema stamp; the upgrade would replace it." | "... was not a valid schema stamp; replaced with 3." Exit 0. | exit 0, ready; **no mention** | exit 0, `BLOCK_PROJECT_MIGRATION`, `schema_version: null`; **no mention** |
+| `3.5` | reported (matrix flag only; wording not captured) | reported, re-stamps 3 | not inspected | not inspected |
+| absent | no line | re-stamps 3, no line | ready | `BLOCK_PROJECT_MIGRATION` |
+| `1001` | exit 5 | exit 5 | exit 5 (was 6) | exit 5, body 5 (was 6) |
+
+- **Met:** the real run repairs and reports; the text preview names the same
+  operation; no preview refuses what the run performs; `1001` now has one
+  answer (5) on all four forms.
+- **Not yet met:** the two JSON previews do not describe the repair. For `-5`
+  they are indistinguishable from an absent stamp. A consumer of
+  `--plan-json` or `--dry-run --json` cannot learn that a recorded value will
+  be replaced.
+- **For a ruling, not a defect:** an absent stamp is re-stamped without a
+  line. That reads as an ordinary pre-schema project rather than an invalid
+  value, but the rule as relayed does not say.
+- The message says "replaced with 3" for the string `"3"`, quoting it as
+  `'3'`. Accurate, slightly odd to read.
+
+### 8.3 Draft PR #8172: postconditions, and what the retirement must keep
+
+**Ran under #8172:**
+
+| Case | Result |
+|---|---|
+| A. Real 3.2.7 project, `upgrade --yes` | Exit 0. 24 tracked ledger rows (25 on `main`); no `migrate_lifecycle_envelope` row. Second run: exit 0, `HEAD` unchanged. Both 3.2.7-born Missions read; `status validate` PASS. |
+| B. Project already upgraded by `main` (holds the old `success` row) | `migrate ledger` lists it under "Recorded steps this release no longer ships (history kept): 1 ... success with spec-kitty 4.0.0rc9". `upgrade` exits 0, tree clean. |
+| C. Project whose rows the migration really rewrote (I called `apply()` on `main`, then committed) | `upgrade` exits 0; `tasks status` works. `--resume-probe` on the rewritten Mission: `MISSION_RESUME_MALFORMED`. `doctor mission-state --audit`: `FORBIDDEN_KEY: 'event_type'` on each rewritten row and "TeamSpace blockers: 2"; the same audit on un-rewritten data gives informational `UNKNOWN_SHAPE` only and 0 blockers. |
+
+**Verdict:** #8172 does what it says for cases A and B. It removes the false
+record for new ledgers and explains the old one. Case C behaves the same on
+`main`; #8172 neither causes nor addresses it.
+
+**What the migration carried, and whether #8172 keeps it.**
+
+| Responsibility | Carried how | After #8172 |
+|---|---|---|
+| 1. The transformation itself (9-key `5.0.0` to 14-key `3.0.0`) | The migration | Dropped. Correct: nothing reads the result (section 2). |
+| 2. Mixed-shape logs stay readable | Tests of the rewrite module: `test_compat2_migration_does_not_change_materialized_snapshot` and `test_compat1_doctor_reviewer_self_approval_check_survives_migration`. They were the only tests that fed a `3.0.0` row to the snapshot reducer and to the doctor's lifecycle reader. | **Dropped with the module.** [O] The obligation outlives the migration wherever rewritten rows exist on disk; nothing rewrites them back. Case C shows two readers already treat such rows as bad (resume probe, mission-state audit). |
+| 3. A failed migration is retried | `test_issue_4872_lifecycle_migration_retry.py` | Kept elsewhere. [O] The two tests the PR names exist (`test_failed_migration_can_retry`, `test_a_listed_failed_record_stays_retriable`). I did not run them. |
+| 4. Unclocked rows are written as `lamport_clock: null`, never `0` (#6414) | `test_optional_lamport_clock_migration.py` | Dropped. Correct: the migration was the only writer of that field on lifecycle rows. The rewritten rows I produced carry `null`. |
+| 5. Safe whole-file rewrite of an event log (symlink refusal, crash between backup and replace, line-numbered error on a torn line) | The rewrite module and its tests | Dropped with the only caller. [O] Not needed unless another log rewriter appears; `dup_key_repair.py` is a separate one and was not examined. |
+| 6. `.pre-migration.bak` sidecars beside each rewritten log | Written by the rewrite; the stale-snapshot refusal read them | Nothing reads or removes them after #8172. Inert files. In case C they were untracked until committed by hand. |
+| 7. An honest ledger | The false `success` row | Kept for old rows by a report line (case B) and a paragraph in `upgrade-floor.md`. New ledgers no longer get the row (case A). |
+
+**[R] What #8172 should keep or state before it lands.**
+
+1. **Decide responsibility 2 explicitly.** Either the population with
+   rewritten rows is empty, and the PR says how that is known; or the readers
+   accept both shapes, with one test that feeds a `3.0.0` `MissionCreated`
+   row (no `aggregate_type`) to the resume probe, the snapshot reducer and the
+   mission-state audit. I could only produce that state by calling `apply()`;
+   whether any pre-release user has it is [H]. The population is at most
+   projects that a 4.0.0 pre-release upgraded from below 3.2.6rc2.
+2. **Correct one sentence.** The PR's `upgrade-floor.md` text says "Your
+   lifecycle logs keep the format the current release writes; nothing is
+   missing." True for every project at 3.2.7 or later, which is the page's
+   audience. The PR body's "no observed impact" should be scoped the same
+   way: it holds for projects where the migration never ran.
+3. **Name the `.bak` files** in that paragraph if responsibility 2 is kept
+   open: a project that has them is the project that has rewritten rows.
+4. Nothing else is owed. Responsibilities 1, 4 and 5 end with the migration;
+   3 and 7 are preserved.
+
+**Not verified:** #8172's own test run; any platform but Linux; a project
+that reached the rewritten state through a real pre-release install.
