@@ -178,6 +178,23 @@ def test_every_count_mutant_is_reported(site: tuple[Path, Path], mutate: Callabl
     assert sorted(findings) == sorted(f"diagrams: {FLOWS} ({FLOWS_HTML}: {reason})" for reason in reasons)
 
 
+def test_a_section_print_document_is_held_to_its_sections_published_fences(site: tuple[Path, Path]) -> None:
+    """``/print/<section>/`` (doc-kitty 0.8.0) renders the section's published pages on one route.
+
+    architecture/ publishes 3 + 1 fences, so its print document must hold 4 figures; guides/ has
+    only a draft diagram, so its print document must hold none. A short one is still reported.
+    """
+    docs, dist = site
+    _write(dist, "print/architecture/index.html", _html(FIGURE * 4))
+    _write(dist, "print/guides/index.html", _html("<p>No diagrams.</p>"))
+
+    assert _findings(docs, dist) == []
+
+    _write(dist, "print/architecture/index.html", _html(FIGURE * 3))
+
+    assert _findings(docs, dist) == ["diagrams: /print/architecture/ (print/architecture/index.html: 4 diagram block(s) in the source, 3 rendered figure(s))"]
+
+
 def test_a_short_count_on_every_published_page_is_reported_per_route(site: tuple[Path, Path]) -> None:
     """Each published route is judged on its own: two short pages give two findings, one per route."""
     docs, dist = site
