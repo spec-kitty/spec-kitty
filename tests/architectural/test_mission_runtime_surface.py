@@ -223,6 +223,7 @@ _PUBLIC_SURFACE = sorted(
         "consolidation_run_in_progress",
         # #8149: the closed-phase write gate the write seam calls before staging.
         "assert_consolidated_write_checkout",
+        "CONSOLIDATED_CHECKOUT_MISMATCH",
         # #8149: lets the verdict commands warn about a consolidation record left open after the landing.
         "open_consolidation_record_after_landing",
         "placement_seam",
