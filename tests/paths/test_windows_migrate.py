@@ -46,13 +46,14 @@ def _setup_win32_env(
     localappdata.mkdir(parents=True, exist_ok=True)
 
     monkeypatch.setattr(sys, "platform", "win32")
+    monkeypatch.setattr("kernel.paths.is_windows", lambda: True)
     monkeypatch.setattr(Path, "home", classmethod(lambda cls: home))
     monkeypatch.setenv("LOCALAPPDATA", str(localappdata))
 
     # Patch platformdirs so get_runtime_root() resolves inside our tmp tree.
     spec_kitty_root = localappdata / "spec-kitty"
     monkeypatch.setattr(
-        "specify_cli.paths.windows_paths.platformdirs.user_data_dir",
+        "platformdirs.user_data_dir",
         lambda *a, **kw: str(spec_kitty_root),
     )
     # Ensure the lock context manager is a no-op even though platform=="win32"

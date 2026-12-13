@@ -1,0 +1,1 @@
+- **One resolver for the runtime state root.** `specify_cli.paths.get_runtime_root()` now takes its `base` from `kernel.paths.get_runtime_state_root()` instead of holding a second copy of the rule that a parity test kept equal. The resolved directory is unchanged on every branch.

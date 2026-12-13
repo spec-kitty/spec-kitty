@@ -321,10 +321,8 @@ def get_runtime_state_root() -> Path:
     (e.g. a future ``.kitty.env`` reader) can resolve the runtime state root
     using stdlib + ``kernel.paths`` only, without importing ``specify_cli``.
 
-    Resolution order (mirrors
-    ``specify_cli.paths.windows_paths.get_runtime_root().base`` exactly, so
-    both resolve to the same directory on every branch, including the
-    platformdirs-failure fallback):
+    Resolution order (``specify_cli.paths.windows_paths.get_runtime_root()``
+    delegates here for its ``base``, so there is one rule):
 
     1. ``SPEC_KITTY_HOME`` environment variable, used verbatim (all
        platforms).
@@ -332,9 +330,7 @@ def get_runtime_state_root() -> Path:
        roaming=False)`` (non-roaming ``%LOCALAPPDATA%\\spec-kitty``), falling
        back to ``Path.home() / ".spec-kitty"`` if the platformdirs call
        raises (e.g. a constrained/simulated Windows runtime where the
-       underlying ctypes/registry lookup is unavailable) -- the same
-       fallback ``get_runtime_root()`` applies, so the two resolvers agree
-       on this branch too.
+       underlying ctypes/registry lookup is unavailable).
     3. POSIX: ``~/.spec-kitty``.
 
     This function is pure -- it performs no I/O and creates no directories.
@@ -352,8 +348,7 @@ def get_runtime_state_root() -> Path:
         try:
             return Path(str(user_data_dir("spec-kitty", appauthor=False, roaming=False)))
         except Exception:
-            # Mirrors specify_cli.paths.windows_paths.get_runtime_root(): keep
-            # a constrained/simulated Windows runtime (ctypes/registry lookup
+            # Keep a constrained/simulated Windows runtime (ctypes/registry lookup
             # unavailable) from crashing before callers can patch or inspect
             # this resolver.
             return Path.home() / RUNTIME_STATE_DIR_NAME

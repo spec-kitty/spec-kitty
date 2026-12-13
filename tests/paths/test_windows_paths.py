@@ -17,9 +17,10 @@ pytestmark = [pytest.mark.unit, pytest.mark.fast]
 
 def test_get_runtime_root_on_windows(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(sys, "platform", "win32")
+    monkeypatch.setattr("kernel.paths.is_windows", lambda: True)
     fake_localappdata = tmp_path / "LocalAppData"
     with patch(
-        "specify_cli.paths.windows_paths.platformdirs.user_data_dir",
+        "platformdirs.user_data_dir",
         return_value=str(fake_localappdata / "spec-kitty"),
     ):
         root = get_runtime_root()
@@ -32,15 +33,18 @@ def test_get_runtime_root_on_windows(tmp_path: Path, monkeypatch: pytest.MonkeyP
 
 def test_get_runtime_root_on_windows_falls_back_when_platformdirs_breaks(
     monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
 ) -> None:
     monkeypatch.setattr(sys, "platform", "win32")
+    monkeypatch.setattr("kernel.paths.is_windows", lambda: True)
+    monkeypatch.setattr(Path, "home", classmethod(lambda _cls: tmp_path / "home"))
     with patch(
-        "specify_cli.paths.windows_paths.platformdirs.user_data_dir",
+        "platformdirs.user_data_dir",
         side_effect=ImportError("ctypes HRESULT unavailable"),
     ):
         root = get_runtime_root()
     assert root.platform == "win32"
-    assert root.base == Path.home() / ".spec-kitty"
+    assert root.base == tmp_path / "home" / ".spec-kitty"
 
 
 def test_get_runtime_root_on_linux(monkeypatch: pytest.MonkeyPatch) -> None:
