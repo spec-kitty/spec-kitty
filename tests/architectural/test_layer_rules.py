@@ -89,8 +89,8 @@ _DEFINED_LAYERS: frozenset[str] = frozenset(
 #
 # The landscape places ``mission_runtime`` BELOW ``specify_cli``
 # (kernel <- ... <- mission_runtime <- specify_cli), so the clean invariant is
-# "mission_runtime must NOT import specify_cli". Today ``resolution.py`` (plus a
-# single edge in ``artifacts.py``) carry real *lazy, in-function* upward imports
+# "mission_runtime must NOT import specify_cli". Today ``resolution.py`` and a few
+# sibling modules carry real *lazy, in-function* upward imports
 # into the ``specify_cli.*`` subpackages named below.
 #
 # PRE-DECIDED (research D6, renata-reviewed): these edges are a DOCUMENTED
@@ -115,7 +115,7 @@ _MISSION_RUNTIME_ROOT = _SRC / "mission_runtime"
 _MISSION_RUNTIME_ALLOWED_SPECIFY_CLI: frozenset[str] = frozenset(
     {
         "coordination",      # resolution.py: CoordinationWorkspace, surface_resolver
-        "core",              # artifacts.py + resolution.py: constants, paths, dependency_graph
+        "core",              # resolution.py, lifecycle_phase.py: paths, git_ops, dependency_graph
         # coord-trust-2841: the "lanes" allow-row (resolution.py's coord-state
         # branch resolving the mid8 disambiguator via
         # ``lanes.branch_naming.resolve_mid8``, GEC-3 / contract C3) is CLOSED.
