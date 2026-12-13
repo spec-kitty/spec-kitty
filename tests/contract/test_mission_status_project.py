@@ -10,7 +10,6 @@ scan would flag are assembled from fragments.
 
 from __future__ import annotations
 
-import contextlib
 import copy
 import json
 import re
@@ -170,12 +169,16 @@ def _differs(label: str, got: Mapping[str, Any], want: Mapping[str, Any]) -> lis
 # AC-PROJECT 1: a metadata file of the wrong shape is null, and the reader never raises
 # ---------------------------------------------------------------------------
 
-RAISING_SHAPES = {
+# #8152: ``ProjectMetadata.load`` reads these as no metadata (``None``) instead of raising.
+NO_METADATA_SHAPES = {
     "a list at the top level": "- a\n- b\n",
     "a scalar at the top level": "just some text\n",
     "spec_kitty a list": "spec_kitty:\n  - 1\n",
     "spec_kitty a scalar": "spec_kitty: 4.0.0\n",
     "spec_kitty empty": "spec_kitty:\n",
+}
+# The unguarded load still raises on these, so the builder's own guard is what answers them.
+RAISING_SHAPES = {
     "environment a list": f"spec_kitty:\n  version: {VERSION_OK}\nenvironment:\n  - x\n",
     "migrations a list": f"spec_kitty:\n  version: {VERSION_OK}\nmigrations:\n  - x\n",
     "an infinite schema version": f"spec_kitty:\n  version: {VERSION_OK}\n  schema_version: .inf\n",
@@ -194,14 +197,19 @@ def _built_or_problem(env: Env, repo: Path, label: str, problems: list[str]) -> 
 
 def row1_problems(env: Env) -> list[str]:
     problems: list[str] = []
-    for label, text in RAISING_SHAPES.items():
+    for label, text in {**NO_METADATA_SHAPES, **RAISING_SHAPES}.items():
         repo = env.fresh()
         kittify = _write_project(repo, text)
-        # #8152: ``ProjectMetadata.load`` now reads a non-mapping document or ``spec_kitty`` value as
-        # no metadata instead of raising, so the plants no longer prove that the load raises; they
-        # still prove the builder answers each shape as below, and the load never raises anything else.
-        with contextlib.suppress(AttributeError, TypeError, OverflowError):
-            ProjectMetadata.load(kittify)
+        try:
+            loaded = ProjectMetadata.load(kittify)
+        except (AttributeError, TypeError, OverflowError):
+            if label not in RAISING_SHAPES:
+                problems.append(f"{label}: the load raised, where it reads this shape as no metadata")
+        else:
+            if label in RAISING_SHAPES:
+                problems.append(f"{label}: the unguarded load did not raise, so the plant is not real")
+            elif loaded is not None:
+                problems.append(f"{label}: the load answered {loaded!r}, where it reads this shape as no metadata")
         built = _built_or_problem(env, repo, label, problems)
         if built is not None:
             problems += _differs(label, built, _expect())
