@@ -1,6 +1,6 @@
 # kernel
 
-Zero-dependency shared utilities for the spec-kitty ecosystem.
+Shared utilities for the spec-kitty ecosystem, with no first-party imports. `kernel` ships inside the `spec-kitty-cli` wheel and is not distributed on its own. Some modules import third-party packages (`ruamel.yaml`, `platformdirs`, `re2`) that `spec-kitty-cli` declares.
 
 ## What it is
 

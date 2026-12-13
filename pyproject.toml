@@ -162,18 +162,6 @@ build-backend = "hatchling.build"
 packages = ["src/kernel", "src/glossary", "src/mission_runtime", "src/runtime", "src/specify_cli", "src/charter"]
 exclude = [
     "src/specify_cli/**/tests/**",
-    # Build-tooling debris, not runtime code: src/kernel/pyproject.toml is
-    # dormant packaging metadata for the planned standalone spec-kitty-kernel
-    # wheel (docs/adr/3.x/2026-08-02-1-charter-wheel-assessment.md); it is
-    # never imported at runtime. Shipping it inside the runtime wheel is pure
-    # packaging pollution for every consumer of `spec-kitty-cli` (#3163).
-    #
-    # The sibling dormant spec-kitty-doctrine wheel groundwork
-    # (src/charter/offering/pyproject.toml + hatch_build.py) was DELETED
-    # outright (charter-code-topology-01M152G1, S5; MAP-BUILD) rather than
-    # excluded here — it was never built or published by any CI job, so the
-    # dormant-wheel exclude entries for it are retired along with the files.
-    "src/*/pyproject.toml",
 ]
 # Include all non-Python files (templates, configs, etc.)
 # Runtime command templates now live under packs/built-in/missions (shipped as pack

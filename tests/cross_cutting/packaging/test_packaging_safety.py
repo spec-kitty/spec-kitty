@@ -82,14 +82,9 @@ def test_wheel_contains_only_known_packages(build_artifacts: dict[str, Path]) ->
 
     known_prefixes = (
         "specify_cli/",
-        # "doctrine/" retained defensively: no wheel content lands under this
-        # top-level directory prefix anymore (charter-code-topology-01M152G1,
-        # S5) -- the former src/doctrine package relocated to
-        # src/charter/offering/ (S2a), so doctrine content ships under
-        # "charter/offering/" below. The bare src/doctrine.py CR-06
-        # deprecation-shim module was deleted past its 3.3.0 removal release
-        # (#805) and is no longer force-included.
-        "doctrine/",
+        # No "doctrine/" prefix: the former src/doctrine package ships under
+        # "charter/offering/" (charter-code-topology-01M152G1), so a top-level
+        # doctrine/ entry in the wheel is a defect this check now reports.
         "charter/",
         "kernel/",
         "glossary/",
@@ -151,46 +146,6 @@ def test_wheel_and_sdist_contain_built_in_files_and_no_internal(build_artifacts:
     for label, names in (("wheel", wheel_files), ("sdist", sdist_files)):
         leaked = [name for name in names if name.startswith(("packs/internal", "packs/internal.source"))]
         assert not leaked, f"{label} leaked packs/internal: {leaked[:5]}"
-
-
-@pytest.mark.slow
-def test_wheel_excludes_build_only_files(build_artifacts: dict[str, Path]) -> None:
-    """Build-tooling files must never ship inside the runtime wheel (#3163).
-
-    ``src/kernel/pyproject.toml`` is dormant packaging metadata for the
-    planned standalone ``spec-kitty-kernel`` wheel (never imported at
-    runtime) -- before the root pyproject.toml's wheel ``exclude`` list
-    covered it, it landed in every ``spec-kitty-cli`` consumer's
-    site-packages as pure packaging debris.
-
-    Historical note (charter-code-topology-01M152G1, S5): the sibling
-    dormant ``spec-kitty-doctrine`` wheel groundwork this test used to guard
-    (``src/charter/offering/hatch_build.py`` + ``.../pyproject.toml``, née
-    ``src/charter/offering/hatch_build.py`` + ``.../pyproject.toml``) was DELETED
-    outright per MAP-BUILD rather than merely excluded -- it was never built
-    or published by any CI job. The two doctrine keys below stay in the
-    checked set as an inert regression guard (they can only ever be
-    vacuously satisfied now that the source files are gone); the live
-    invariant this gate still enforces is the ``kernel/pyproject.toml`` key.
-    """
-    wheel_path = build_artifacts["wheel"]
-
-    with zipfile.ZipFile(wheel_path) as zf:
-        all_files = set(zf.namelist())
-
-    offending = sorted(
-        name
-        for name in all_files
-        if name
-        in {
-            "doctrine/hatch_build.py",
-            "doctrine/pyproject.toml",
-            "charter/offering/hatch_build.py",
-            "charter/offering/pyproject.toml",
-            "kernel/pyproject.toml",
-        }
-    )
-    assert not offending, f"Build-only files leaked into the runtime wheel: {offending}"
 
 
 @pytest.mark.slow

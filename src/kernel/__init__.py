@@ -1,8 +1,10 @@
-"""Kernel — zero-dependency shared utilities and primitive types.
+"""Kernel — shared utilities and primitive types with no first-party imports.
 
 This package contains primitives shared by ``specify_cli`` and ``charter``
 (including the ``charter.offering`` package).  It has **no imports from any
-of those packages**, keeping the dependency direction clean:
+of those packages**, keeping the dependency direction clean. It is not
+dependency-free: some modules import third-party packages (``ruamel.yaml``,
+``platformdirs``, ``re2``) that ``spec-kitty-cli`` declares.
 
     kernel  <-  charter
     kernel  <-  specify_cli
