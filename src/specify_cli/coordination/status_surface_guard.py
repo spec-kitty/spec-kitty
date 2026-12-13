@@ -67,14 +67,29 @@ def _is_seed(payload: Any) -> bool:
     return isinstance(actor, (str, dict)) and is_migration_actor(actor)
 
 
-def _seed_conflict_remedy(mission: str) -> str:
-    """How to repair rows of one seed ``event_id`` that two clones or releases wrote differently."""
-    return (
-        f". Both rows are migration seeds: two clones, or two releases, restated the same legacy state differently "
-        f"under one seed id, and both rows were kept in a merge. In the checkout that holds this log, run "
-        f"`spec-kitty doctor mission-state --fix --mission {mission}`: it keeps one row for the id (the same row "
-        f"in every clone, whatever the order of the rows) and saves each dropped row verbatim under "
-        f".kittify/mission-state-audit/quarantine/. Commit the repaired log and the audit trail, then retry"
+def _seed_conflict_remedy(worktree_root: Path, mission: str) -> str:
+    """How to repair rows of one seed ``event_id`` that two clones or releases wrote differently.
+
+    ``doctor mission-state --fix`` repairs the repository root checkout only, so the
+    command is named only for a log that lives there. For a log in a linked worktree
+    (a coordination worktree) the same rule is given as steps.
+    """
+    cause = (
+        ". Both rows are migration seeds: two clones, or two releases, restated the same legacy state differently "
+        "under one seed id, and both rows were kept in a merge. "
+    )
+    if (worktree_root / ".git").is_dir():
+        return cause + (
+            f"Run `spec-kitty doctor mission-state --fix --mission {mission}` in {worktree_root} (it refuses while "
+            f"the Mission directory has uncommitted changes): it keeps one row for the id, the same row in every "
+            f"clone whatever the order of the rows, and saves each dropped row verbatim under "
+            f".kittify/mission-state-audit/quarantine/. Commit the repaired log and the audit trail, then retry"
+        )
+    return cause + (
+        f"No command repairs a log in a linked worktree such as {worktree_root} "
+        f"(`spec-kitty doctor mission-state --fix` repairs the repository root checkout only). By hand, in that "
+        f"worktree: for the id, keep the row whose JSON with sorted keys sorts first (so every clone keeps the same "
+        f"row), save the other rows outside the log, commit the log there, then retry"
     )
 
 
@@ -242,7 +257,7 @@ def _committed_events_missing(worktree_root: Path, events_path: Path, *, strict:
     try:
         committed = _committed_events(committed_blob.decode("utf-8", "replace"), strict=strict)
     except _InvalidCommittedLog as exc:
-        remedy = _seed_conflict_remedy(events_path.parent.name) if exc.seed_conflict else ""
+        remedy = _seed_conflict_remedy(worktree_root, events_path.parent.name) if exc.seed_conflict else ""
         raise _unreadable(f"the log committed at HEAD is not a valid event log ({exc}){remedy}") from exc
     if moved_to is not None:
         return [event_id for event_id, payload in committed.items() if moved_to.get(event_id) != payload]

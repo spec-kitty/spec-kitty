@@ -1665,7 +1665,7 @@ def _canonicalize_status_rows(
 
         event_id = _event_id(result.row)
         actions = list(result.actions)
-        survivor = survivors.get(event_id or "")
+        survivor = survivors.get(event_id) if event_id else None
         if event_id in seen_event_ids or (survivor is not None and _seed_row_key(result.row) != survivor):
             actions.append("duplicate_event_id_dropped")
             # Quarantine before dropping: duplicates observed so far have been
@@ -1704,10 +1704,10 @@ def _canonicalize_status_rows(
 def _seed_row_key(row: Mapping[str, Any]) -> str:
     """Content key that orders reconstruction-seed rows sharing one ``event_id``.
 
-    The reducer's own key (``spec_kitty_events.diary``: sorted JSON of the typed
-    event), so the row this repair keeps is the row every read already folded.
-    A row that is not a lane event (an annotation) has no typed form there and
-    is keyed on its own sorted JSON.
+    For a lane event it is the reducer's own key (``spec_kitty_events.diary``: sorted
+    JSON of the typed event), so the row this repair keeps is the row every read
+    already folded. The reducer has no such rule for an annotation; it is keyed on
+    its own sorted JSON.
     """
     payload: Mapping[str, Any] = row
     if "kind" not in row:
@@ -1731,7 +1731,9 @@ def _duplicate_seed_survivors(rows: Sequence[Mapping[str, Any]]) -> dict[str, st
     keys_by_id: dict[str, set[str]] = {}
     all_seeds: dict[str, bool] = {}
     for row in rows:
-        event_id = _event_id(row) or ""
+        event_id = _event_id(row)
+        if not event_id:
+            continue  # rows without an id are never duplicates of each other
         actor = row.get("actor")
         is_seed = isinstance(actor, (str, dict)) and is_migration_actor(actor)
         keys_by_id.setdefault(event_id, set()).add(_seed_row_key(row))

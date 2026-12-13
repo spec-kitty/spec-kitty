@@ -113,3 +113,25 @@ def test_conflicting_rows_a_live_actor_wrote_get_no_seed_repair_advice(tmp_path:
     message = _flat(refused.output)
     assert _CODE in message and "different payload" in message
     assert "migration seeds" not in message and "doctor mission-state" not in message
+
+
+def test_on_a_coordination_worktree_the_refusal_gives_steps_and_not_a_command_that_cannot_reach_it(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """``doctor mission-state --fix`` repairs the repository root checkout only, so it is not offered here."""
+    from specify_cli.coordination.status_surface_guard import committed_events_missing_from_worktree
+    from specify_cli.coordination.transaction_errors import BookkeepingStatusSurfaceUnreadable
+
+    mission = _claimed_mission(tmp_path, monkeypatch, "lanes")
+    linked = tmp_path / "linked"
+    git(mission.root, "worktree", "add", "-q", "--detach", str(linked))
+    log = linked / _log(mission).relative_to(mission.root)
+    rows = log.read_text(encoding="utf-8").splitlines()
+    seeds = [json.dumps(_seed(mission, shell_pid=pid), sort_keys=True) for pid in (4242, 7777)]
+    log.write_text("\n".join([*rows, *seeds]) + "\n", encoding="utf-8")
+    git(linked, "commit", "-qam", "merge kept both seed rows")
+
+    with pytest.raises(BookkeepingStatusSurfaceUnreadable) as refused:
+        committed_events_missing_from_worktree(linked, log)
+
+    message = str(refused.value)
+    assert "Both rows are migration seeds" in message and "By hand" in message
+    assert "Run `spec-kitty doctor mission-state" not in message

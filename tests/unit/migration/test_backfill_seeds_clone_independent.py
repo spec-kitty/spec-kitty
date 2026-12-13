@@ -10,8 +10,9 @@ clone's WP frontmatter into the claim seed, and to derive every seed's ``at`` fr
 that had each claimed the work package then wrote rows that could not be merged.
 
 These tests build the two clones as two directories that differ only in those two
-frontmatter fields, the way two checkouts of one commit differ after each ran its
-own claim.
+frontmatter fields. They do not cover clones whose ``agent`` or earliest lane event
+differ: those still write different rows, and the repair route exists for them
+(``tests/coordination/test_seed_conflict_repair_route.py``).
 """
 
 from __future__ import annotations
