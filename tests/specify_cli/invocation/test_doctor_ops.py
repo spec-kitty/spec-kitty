@@ -253,68 +253,6 @@ def test_sweep_writes_closed_by_and_outcome_verbatim(tmp_path: Path) -> None:
     assert completed.closed_by == "doctor_sweep"
 
 
-def test_sweep_propagates_completed_event_when_sync_enabled(tmp_path: Path) -> None:
-    """D1/R1 fix: sweep closes go through the shared SaaS propagator (FR-008 parity)."""
-    from unittest.mock import patch
-
-    from specify_cli.invocation.propagator import InvocationSaaSPropagator
-
-    ops_dir = _ops_dir(tmp_path)
-    stale = ops_dir / "01KTBE0RQY9XKTV0PE49PJD030.jsonl"
-    _write_op(stale, completed=False, started_at=_iso(_NOW - timedelta(hours=48)))
-    submitted: list[object] = []
-
-    def _spy_submit(self: object, record: object) -> None:
-        submitted.append(record)
-
-    with patch.object(InvocationSaaSPropagator, "submit", _spy_submit):
-        report = close_stale_ops(tmp_path, threshold_hours=24.0, now=_NOW)
-
-    assert report.swept == 1
-    assert len(submitted) == 1, "exactly one (completed) event must be submitted"
-    record = submitted[0]
-    assert isinstance(record, OpCompletedEvent)
-    assert record.invocation_id == stale.stem
-    assert record.outcome == "abandoned"
-    assert record.closed_by == "doctor_sweep"
-
-
-def test_sweep_without_a_transport_closes_locally_without_propagation(tmp_path: Path) -> None:
-    """LOCAL-FIRST invariant: with no transport registered, nothing is sent but
-    the swept Op is still closed locally."""
-    from unittest.mock import MagicMock, patch
-
-    from specify_cli.invocation import propagator as propagator_mod
-
-    ops_dir = _ops_dir(tmp_path)
-    stale = ops_dir / "01KTBE0RQY9XKTV0PE49PJD031.jsonl"
-    _write_op(stale, completed=False, started_at=_iso(_NOW - timedelta(hours=48)))
-
-    # Run propagation synchronously so the no-transport path is exercised in-test.
-    def _sync_submit(
-        self: propagator_mod.InvocationSaaSPropagator, record: object
-    ) -> None:
-        propagator_mod._propagate_one(record, tmp_path)  # type: ignore[arg-type]
-
-    client_spy = MagicMock(return_value=None)
-    with (
-        patch.object(propagator_mod.InvocationSaaSPropagator, "submit", _sync_submit),
-        patch.object(propagator_mod, "_get_saas_client", client_spy),
-    ):
-        report = close_stale_ops(tmp_path, threshold_hours=24.0, now=_NOW)
-
-    assert report.swept == 1
-    client_spy.assert_called_once()  # consulted, answered "no transport"
-    # #4397: the local closure is the spine append — the per-record file is
-    # never touched — and it is written even with nothing to send through.
-    closures = read_op_closures(tmp_path)
-    assert [event.invocation_id for event in closures] == [stale.stem]
-    assert [event["event"] for event in _read_events(stale)] == ["started"]
-    assert not (tmp_path / propagator_mod.PROPAGATION_ERRORS_PATH).exists(), (
-        "a transport-less close is not an error and must not be logged as one"
-    )
-
-
 def test_sweep_fires_auto_commit_per_close(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:

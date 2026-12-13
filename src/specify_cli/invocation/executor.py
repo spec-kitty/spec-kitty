@@ -62,7 +62,6 @@ from specify_cli.invocation.op_commit_policy import (
     op_commit_skip_reason,
     probe_primary_tracking,
 )
-from specify_cli.invocation.propagator import InvocationSaaSPropagator
 from specify_cli.invocation.record import OpCompletedEvent, OpStartedEvent, promote_to_evidence
 from specify_cli.invocation.registry import ProfileRegistry
 from specify_cli.invocation.router import ActionRouter, RouterDecision  # WP02: router implemented
@@ -192,7 +191,7 @@ def classify_mode_of_work(raw: object) -> ModeOfWork | None | _UndeterminedMode:
     - ``None`` → **absent**. Pre-v2 records legitimately carry no
       ``mode_of_work``; its documented legacy default is ``task_execution``
       (see the WP05 migration ``m_3_3_0_op_record_schema_v2``, which backfills
-      exactly that, and ``propagator._projection_rule_for``). Absence must keep
+      exactly that). Absence must keep
       meaning absence — refusing on it would strand every legacy Op.
     - a :class:`ModeOfWork` value → that mode.
     - anything else → :class:`_UndeterminedMode`. Note the empty string is
@@ -418,7 +417,7 @@ class _RoutingResolution:
     half: resolved profile/action, the advisory model-routing recommendation,
     the assembled governance context, and the glossary chokepoint scan
     result. It carries NOTHING from the write half -- no started-record
-    construction, no writer/propagator calls -- those stay in ``invoke()``
+    construction, no writer calls -- those stay in ``invoke()``
     only, entirely after the duplicated region this type replaces.
     """
 
@@ -446,7 +445,6 @@ class ProfileInvocationExecutor:
         self,
         repo_root: Path,
         router: ActionRouter | None = None,
-        propagator: InvocationSaaSPropagator | None = None,
         *,
         record_root: Path | None = None,
     ) -> None:
@@ -459,7 +457,6 @@ class ProfileInvocationExecutor:
         self._registry = ProfileRegistry(repo_root)
         self._writer = InvocationWriter(self._record_root)
         self._router = router
-        self._propagator = propagator
         self._chokepoint: GlossaryChokepoint | None = None  # lazy-loaded on first invoke
         #: Outcome of the most recent Op-record auto-commit performed by this
         #: executor (``None`` before the first close). Read by the doctor sweep
@@ -574,10 +571,6 @@ class ProfileInvocationExecutor:
         except Exception:  # noqa: BLE001
             pass
 
-        # Propagate started event (non-blocking, best-effort)
-        if self._propagator is not None:
-            self._propagator.submit(record)
-
         return InvocationPayload(
             invocation_id=invocation_id,
             profile_id=profile.profile_id,
@@ -613,10 +606,9 @@ class ProfileInvocationExecutor:
         the glossary chokepoint scan. Returns a :class:`_RoutingResolution`.
 
         Deliberately does NOT: mint an ``invocation_id`` (the caller supplies
-        one), construct an ``OpStartedEvent``, call
-        ``self._writer.write_started``/``write_glossary_observation``, or
-        call ``self._propagator.submit``. All of that write-side behaviour
-        stays in ``invoke()`` only, entirely after this helper returns — so
+        one), construct an ``OpStartedEvent``, or call
+        ``self._writer.write_started``/``write_glossary_observation``. All of
+        that write-side behaviour stays in ``invoke()`` only, entirely after this helper returns — so
         this extraction cannot couple the write path to ``dry_run()``.
 
         ``invocation_id`` is passed straight through to the glossary
@@ -745,9 +737,8 @@ class ProfileInvocationExecutor:
         existing ``if not invocation_id: return None`` gate (chokepoint.py,
         unchanged by this mission) suppresses the persisted
         ``TermCandidateObserved`` write before it is ever attempted. This
-        method never calls ``self._writer.write_started``,
-        ``self._writer.write_glossary_observation``, or
-        ``self._propagator.submit`` anywhere in its body.
+        method never calls ``self._writer.write_started`` or
+        ``self._writer.write_glossary_observation`` anywhere in its body.
 
         ``RouterAmbiguityError`` propagates unchanged out of ``route()`` --
         no internal catch, exactly as ``invoke()`` does today -- covering all
@@ -775,7 +766,7 @@ class ProfileInvocationExecutor:
         )
 
         # No write_started, no write_glossary_observation, no
-        # propagator.submit, no invocation_id minted anywhere above -- this
+        # invocation_id minted anywhere above -- this
         # is dry_run()'s entire reason to exist.
         return InvocationPayload(
             invocation_id="",
@@ -804,10 +795,10 @@ class ProfileInvocationExecutor:
         closed_by: Literal["agent", "doctor_sweep"],
         co_author: str | None = None,
     ) -> OpCompletedEvent:
-        """Close an open invocation record and propagate the completed event.
+        """Close an open invocation record.
 
-        Wraps ``InvocationWriter.write_completed`` so that the completed record
-        is also submitted to the SaaS propagator (non-blocking, best-effort).
+        Wraps ``InvocationWriter.write_completed``; the completed record stays
+        local to this checkout.
 
         ``outcome`` is required (schema v2): callers must be explicit; a missing
         outcome is a usage error at the CLI boundary, never silently "done".
@@ -921,18 +912,6 @@ class ProfileInvocationExecutor:
 
         # Step 6 (NEW): Append commit_link event (FR-007).
         self._append_commit_link(invocation_id, commit_sha)
-
-        # Step 7: Propagate completed event (non-blocking, best-effort; existing behaviour).
-        # Correlation events (artifact_link, commit_link) are locally written by
-        # append_correlation_link() above but are NOT submitted to the propagator in
-        # this release. The policy gate in projection_policy.py is implemented (and
-        # POLICY_TABLE assigns project=True for task_execution/mission_step correlation
-        # events), but the dict-record submission path in _propagate_one is not yet
-        # wired. SaaS projection of correlation events is deferred consistent with the
-        # ADR-004 local-only stance for Tier 2 content in the 3.2.x line. See
-        # propagator.py NOTE and docs/trail-model.md "Correlation Links" section.
-        if self._propagator is not None:
-            self._propagator.submit(completed)
 
         self._commit_op_record(invocation_id, closed_by=closed_by, explicit_trailer=explicit_trailer)
         return completed

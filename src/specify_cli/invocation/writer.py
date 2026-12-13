@@ -33,9 +33,11 @@ OP_CLOSURES_RELATIVE_PATH = Path(EVENTS_DIR) / OP_CLOSURES_FILENAME
 _RECORD_MODE = 0o600
 
 #: ``kitty-ops/`` entries that are not per-Op records: the Op index (the
-#: performance cache), the lifecycle pairing log, the propagation-error log and
-#: the closure spine. Their owners are this module, ``invocation.lifecycle`` and
-#: the propagator; none of them names an Op.
+#: performance cache), the lifecycle pairing log, the closure spine and the
+#: legacy ``propagation-errors.jsonl``. The first three are owned by this module
+#: and ``invocation.lifecycle``; the legacy name is no longer written, but older
+#: checkouts may still hold the file and it must never be read as an Op. None of
+#: them names an Op.
 _NON_OP_FILENAMES = frozenset(
     {
         Path(INDEX_PATH).name,
@@ -134,8 +136,8 @@ def open_invocation_ids(repo_root: Path) -> set[str]:
 
     A record that cannot be read counts as open: an unreadable file is not
     evidence that the Op's work is over. Files under ``kitty-ops/`` that are not
-    per-Op records (the index, the lifecycle log, the propagation log and the
-    closure spine) contribute no ids.
+    per-Op records (the index, the lifecycle log, the closure spine and the
+    legacy propagation-error log) contribute no ids.
 
     Args:
         repo_root: The project root holding ``kitty-ops/``.

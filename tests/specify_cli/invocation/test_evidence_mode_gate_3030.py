@@ -20,10 +20,9 @@ would fail on the permitted rows.
 
 Absence keeps meaning absence: a pre-v2 record has no ``mode_of_work`` because
 the field did not exist, its documented default is ``task_execution`` (see the
-WP05 migration ``m_3_3_0_op_record_schema_v2`` and ``propagator``'s
-``_projection_rule_for``), and that default is evidence-eligible.  Refusing on
-absence would strand every legacy Op — a fail-closed answer to a question
-nobody asked.
+WP05 migration ``m_3_3_0_op_record_schema_v2``), and that default is
+evidence-eligible.  Refusing on absence would strand every legacy Op — a
+fail-closed answer to a question nobody asked.
 """
 
 from __future__ import annotations
@@ -237,7 +236,7 @@ def test_undeterminable_mode_still_lets_the_op_close_without_evidence(tmp_path: 
     """The refusal is scoped to evidence promotion — it never strands an Op.
 
     Refusing to *close* a record whose mode cannot be read would be fail-closed
-    on a question nobody asked (the same trap ``_projection_rule_for`` calls out
+    on a question nobody asked (the same trap the module docstring calls out
     for absence).  Only the promotion is a permission; closing is not.
     """
     project = _setup_minimal_project(tmp_path)
