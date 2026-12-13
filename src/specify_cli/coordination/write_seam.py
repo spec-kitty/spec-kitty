@@ -688,7 +688,9 @@ def write_artifact(
                     mission_slug=mission_slug,
                     kind=kind,
                     entry_id=entry_id,
-                    cause=ActionContextError("CONSOLIDATED_DESTINATION_DIVERGED", f"placement resolved {probed.ref!r}, the invoking checkout is on {branch!r}"),
+                    cause=ActionContextError(
+                        _commit_router.CONSOLIDATED_DESTINATION_DIVERGED, f"placement resolved {probed.ref!r}, the invoking checkout is on {branch!r}"
+                    ),
                 )
             return _commit_post_consolidation_write(
                 repo_root=checkout,

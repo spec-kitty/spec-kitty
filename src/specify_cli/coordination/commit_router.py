@@ -622,16 +622,25 @@ def protected_consolidated_branch_refusal(*, mission_slug: str, kind: MissionArt
     return _PROTECTED_CONSOLIDATED_BRANCH_TEMPLATE.format(mission_slug=mission_slug, kind_value=kind.value, branch=branch, checkout=checkout)
 
 
+#: #8149: the placement probe and the closed-phase gate named different branches. They read one
+#: rule, so this is a defect signal, never an operator state. The one definition (the write seam
+#: imports it).
+CONSOLIDATED_DESTINATION_DIVERGED = "CONSOLIDATED_DESTINATION_DIVERGED"
+
+
 class ClosedPhaseWriteRefused(RuntimeError):
     """#8149: a closed Mission's coordination write cannot land in the invoking checkout.
 
     ``code`` is ``CONSOLIDATED_CHECKOUT_MISMATCH`` (its branch does not carry the landing) or
     ``PROTECTED_BRANCH_REFUSED`` (its branch is protected); ``str(exc)`` is the rendered text.
+    ``branch`` is the invoking checkout's branch when the gate got as far as reading it (the
+    protected refusal), else ``""``.
     """
 
-    def __init__(self, code: str, diagnostic: str) -> None:
+    def __init__(self, code: str, diagnostic: str, *, branch: str = "") -> None:
         super().__init__(diagnostic)
         self.code = code
+        self.branch = branch
 
 
 def closed_phase_write_destination(
@@ -650,12 +659,12 @@ def closed_phase_write_destination(
     for every entry point: the write seam, the commit router, ``safe-commit`` and the runtime
     decision log.
     """
-    from mission_runtime import ActionContextError, assert_consolidated_write_checkout
+    from mission_runtime import CONSOLIDATED_CHECKOUT_MISMATCH, ActionContextError, assert_consolidated_write_checkout
 
     try:
         destination = assert_consolidated_write_checkout(repo_root, mission_slug, kind)
     except ActionContextError as exc:
-        code = exc.code or "CONSOLIDATED_CHECKOUT_MISMATCH"
+        code = exc.code or CONSOLIDATED_CHECKOUT_MISMATCH
         text = str(exc)
         raise ClosedPhaseWriteRefused(code, text if text.startswith(code) else f"{code}: {text}") from exc
     if destination is None:
@@ -669,6 +678,7 @@ def closed_phase_write_destination(
         raise ClosedPhaseWriteRefused(
             commit_outcome.PROTECTED_BRANCH_REFUSED,
             protected_consolidated_branch_refusal(mission_slug=mission_slug, kind=kind, branch=branch, checkout=checkout),
+            branch=branch,
         )
     return destination
 
@@ -703,7 +713,7 @@ def _closed_phase_group(
         return None
     if refusal is not None:
         reason = commit_outcome.PROTECTED_BRANCH_REFUSED if refusal.code == commit_outcome.PROTECTED_BRANCH_REFUSED else commit_outcome.WRONG_SURFACE
-        return _closed_phase_refusal(repo_root, files, branch="", reason=reason, diagnostic=str(refusal))
+        return _closed_phase_refusal(repo_root, files, branch=refusal.branch, reason=reason, diagnostic=str(refusal))
     if destination is None:  # unreachable: no refusal and no destination returned above
         return None
     checkout, branch = destination
@@ -714,7 +724,7 @@ def _closed_phase_group(
         return _closed_phase_refusal(repo_root, files, branch=branch, reason=commit_outcome.WRONG_SURFACE, diagnostic=diagnostic)
     placement = resolve_placement_only(repo_root, mission_slug, kind=kind)
     if placement.ref != branch:
-        diagnostic = f"CONSOLIDATED_DESTINATION_DIVERGED: the {kind.value} write resolved {placement.ref!r}, but the checkout {checkout} is on {branch!r}."
+        diagnostic = f"{CONSOLIDATED_DESTINATION_DIVERGED}: the {kind.value} write resolved {placement.ref!r}, but the checkout {checkout} is on {branch!r}."
         return _closed_phase_refusal(repo_root, files, branch=branch, reason=commit_outcome.WRONG_SURFACE, diagnostic=diagnostic)
     return placement, checkout
 

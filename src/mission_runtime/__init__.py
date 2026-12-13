@@ -87,6 +87,7 @@ from mission_runtime.landing import (
     mission_has_landed,
 )
 from mission_runtime.resolution import (
+    CONSOLIDATED_CHECKOUT_MISMATCH,
     ActionContextError,
     IssueMatrixRefReadError,
     PlacementSeam,
@@ -152,6 +153,8 @@ from mission_runtime.coord_remedy import (
 
 __all__ = [
     "ActionContextError",
+    # #8149: the refusal code of a closed-phase write from a checkout that does not carry the landing.
+    "CONSOLIDATED_CHECKOUT_MISMATCH",
     # #8149: consolidate's runtime-record file name; its one home is ``landing.py``.
     "CONSOLIDATION_RECORD_FILENAME",
     "CheckoutIdentityError",

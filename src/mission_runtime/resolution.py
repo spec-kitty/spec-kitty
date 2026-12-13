@@ -266,9 +266,10 @@ def _is_closed_write_kind(kind: MissionArtifactKind) -> bool:
     return _is_published_write_short_circuit_kind(kind) or kind is MissionArtifactKind.DECISION_LOG
 
 
-#: #8149: the ``ActionContextError`` code of a closed-phase write whose checkout is not on its
-#: commit ref (:func:`assert_consolidated_write_checkout`).
-_CONSOLIDATED_CHECKOUT_MISMATCH_CODE = "CONSOLIDATED_CHECKOUT_MISMATCH"
+#: #8149: the ``ActionContextError`` code of a closed-phase write whose invoking checkout does not
+#: carry the Mission's landing (:func:`assert_consolidated_write_checkout`). The one definition;
+#: exported from the package root for the callers that render or branch on it.
+CONSOLIDATED_CHECKOUT_MISMATCH = "CONSOLIDATED_CHECKOUT_MISMATCH"
 
 
 def _git_out(cwd: Path, *args: str) -> str:
@@ -329,8 +330,8 @@ def _consolidated_destination(repo_root: Path, mission_slug: str, kind: MissionA
     carrier = resolve_primary_branch(get_main_repo_root(repo_root), bias=False) if published else get_feature_target_branch(repo_root, mission_slug)
     current = repr(branch) if branch else "no branch (a detached HEAD)"
     raise ActionContextError(
-        _CONSOLIDATED_CHECKOUT_MISMATCH_CODE,
-        f"{_CONSOLIDATED_CHECKOUT_MISMATCH_CODE}: mission {mission_slug!r} has finished consolidating, so "
+        CONSOLIDATED_CHECKOUT_MISMATCH,
+        f"{CONSOLIDATED_CHECKOUT_MISMATCH}: mission {mission_slug!r} has finished consolidating, so "
         f"its {kind.value} write lands on the branch of the checkout you run it from, and that branch "
         f"must carry the Mission's landing. The checkout {checkout} is on {current}, which does not. "
         f"Nothing was written. Run it from a checkout of {carrier!r} or of a branch made from it "

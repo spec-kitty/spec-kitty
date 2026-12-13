@@ -715,3 +715,26 @@ def test_safe_commit_of_a_primary_kind_on_a_closed_coordination_mission_still_co
     assert _current_branch(repo) == "main"
     assert _git(repo, "rev-parse", "main~1").stdout.strip() == head_before
     assert _git(repo, "status", "--porcelain").stdout.strip() == ""
+
+
+def test_commit_router_protected_refusal_names_the_branch_it_refused(tmp_path: Path) -> None:
+    """#8149: a closed coordination group refused on protected ``main`` reports ``main`` as its placement.
+
+    Callers decide what to tell the operator from ``is_protected(result.placement_ref)`` (the
+    retrospective auto-commit, for one), so an empty placement would read as "not protected".
+    """
+    from specify_cli.coordination.commit_router import commit_for_mission
+
+    repo = tmp_path / "repo"
+    slug, _target, _coordination = _build_e2_mission_coord(repo)
+    matrix = repo / "kitty-specs" / slug / "issue-matrix.json"
+    matrix.write_text(matrix.read_text(encoding="utf-8") + "\n", encoding="utf-8")
+    head_before = _git(repo, "rev-parse", "HEAD").stdout.strip()
+
+    result = commit_for_mission(repo, slug, (matrix,), "record issue matrix", ProtectionPolicy.resolve(repo), kind=MissionArtifactKind.ISSUE_MATRIX)
+
+    assert result.status == "no_op_wrong_surface", result
+    assert "PROTECTED_BRANCH_REFUSED" in (result.diagnostic or ""), result
+    assert result.placement_ref == "main", result
+    assert [surface.branch for surface in result.surfaces] == ["main"], result
+    assert _git(repo, "rev-parse", "HEAD").stdout.strip() == head_before

@@ -673,10 +673,12 @@ def acceptance_verdict(
     try:
         matrix_dir = _matrix_write_dir(repo_root, mission_slug, owned=owned)
     except ActionContextError as exc:
-        # #8149: the write location refuses BEFORE anything is written (for one, a
-        # consolidated Mission whose checkout is not on the commit ref); render it with its
-        # code and route instead of a traceback.
-        _emit_error(f"{exc.code}: {exc}", json_output=json_output)
+        # The write location can refuse before anything is written (an unavailable coordination
+        # workspace, for one). Render the refusal with its code instead of a traceback. A closed
+        # Mission's checkout mismatch is not raised here: ``write_dir`` never refuses for it, the
+        # write seam does.
+        rendered = str(exc)
+        _emit_error(rendered if rendered.startswith(exc.code) else f"{exc.code}: {rendered}", json_output=json_output)
         raise typer.Exit(1) from None
     matrix = read_acceptance_matrix(matrix_dir)
     if matrix is None:
