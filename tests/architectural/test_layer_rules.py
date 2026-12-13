@@ -115,7 +115,7 @@ _MISSION_RUNTIME_ROOT = _SRC / "mission_runtime"
 _MISSION_RUNTIME_ALLOWED_SPECIFY_CLI: frozenset[str] = frozenset(
     {
         "coordination",      # resolution.py: CoordinationWorkspace, surface_resolver
-        "core",              # resolution.py, lifecycle_phase.py: paths, git_ops, dependency_graph
+        "core",              # resolution.py, lifecycle_phase.py, landing.py, write_target_degrade.py: paths, git_ops, dependency_graph
         # coord-trust-2841: the "lanes" allow-row (resolution.py's coord-state
         # branch resolving the mid8 disambiguator via
         # ``lanes.branch_naming.resolve_mid8``, GEC-3 / contract C3) is CLOSED.
