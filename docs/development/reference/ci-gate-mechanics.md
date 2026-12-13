@@ -388,7 +388,7 @@ Never weaken the gate to get past it.
 
 ### The `ruff format` exclude ratchet has a twin
 
-`[tool.ruff.format].exclude` in `pyproject.toml` is a large, shrink-only
+`[tool.ruff.format].exclude` in `pyproject.toml` is a large
 formatter-debt allowlist (that is why a whole-repo `ruff format --check .` passes
 on `main` — excluded files are skipped). Two checks guard it:
 
