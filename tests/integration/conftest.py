@@ -26,21 +26,6 @@ from tests.integration.conftest_coord_topology import (  # noqa: F401
 from tests._owned_fixtures import RSnapshotter
 
 
-@pytest.fixture(autouse=True)
-def _disable_saas_sync_for_integration_tests(monkeypatch: pytest.MonkeyPatch) -> None:
-    """Disable the SaaS sync boundary preflight for integration tests.
-
-    The root conftest enables SPEC_KITTY_ENABLE_SAAS_SYNC=1 to keep legacy
-    sync/auth tests live, but the planning/commit-boundary integration tests
-    invoke ``setup-plan`` which gates on the boundary preflight with
-    ``require_auth=True``. Tests run without hosted auth credentials, so the
-    gate refuses with SAAS_SYNC_UNAUTHENTICATED before the actual behavior
-    being tested can run. These tests don't intentionally test the boundary
-    preflight, so we disable the gate here.
-    """
-    monkeypatch.setenv("SPEC_KITTY_ENABLE_SAAS_SYNC", "0")
-
-
 # ---------------------------------------------------------------------------
 # owned-checkout-lifecycle-authority WP02 (T011): shared owned-checkout
 # integration fixtures. Every owned acceptance test (WP08, WP09, WP11-WP13,

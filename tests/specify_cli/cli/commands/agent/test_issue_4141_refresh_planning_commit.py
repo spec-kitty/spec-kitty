@@ -168,12 +168,6 @@ def _base_patches(tmp_path: Path, mission_slug: str, feature_dir: Path) -> dict[
     return patches
 
 
-@pytest.fixture(autouse=True)
-def _disable_saas_sync(monkeypatch: pytest.MonkeyPatch) -> None:
-    """Keep finalize-tasks on the offline path (mirrors sibling finalize tests)."""
-    monkeypatch.setenv("SPEC_KITTY_ENABLE_SAAS_SYNC", "0")
-
-
 def test_refresh_repoints_recorded_sha_to_amended_tip(tmp_path: Path) -> None:
     mission_slug = "064-lane-feature"
     feature_dir = _setup_lane_based_feature(tmp_path, mission_slug)

@@ -32,12 +32,6 @@ _EXPECTED_LANES = [
 ]
 
 
-@pytest.fixture(autouse=True)
-def _disable_saas_sync(monkeypatch: pytest.MonkeyPatch) -> None:
-    """Keep the command on its local finalization path for this contract suite."""
-    monkeypatch.setenv("SPEC_KITTY_ENABLE_SAAS_SYNC", "0")
-
-
 def _write_cyclic_mission(
     repo_root: Path,
     *,

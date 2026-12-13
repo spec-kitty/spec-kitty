@@ -241,24 +241,6 @@ def pytest_configure(config: pytest.Config) -> None:
 
     os.environ.setdefault(_REAL_HOME_ENV_VAR, str(Path.home()))
 
-    # History (#3213): set the SaaS-sync feature flag ONCE, collection-wide,
-    # before any test module is imported. The flag is now a process-global
-    # runtime kill switch read by ``saas_sync_config.py`` / ``saas_readiness.py``
-    # — a module-level ``os.environ.setdefault`` anywhere else would pollute
-    # every later test in the same worker process with whatever value that
-    # module happened to set, regardless of what the current selection
-    # actually collected. Previously six docs/architectural modules set it at
-    # import via their own ``os.environ.setdefault``, so whether a given
-    # test saw the flag enabled depended on whether one of those modules
-    # happened to be collected first — ``pytest tests/ -m regression``
-    # enforced it, ``pytest tests/regression`` did not. Setting it here is the
-    # single collection-time authority, so every test sees the same value
-    # regardless of selection. (Historically this also re-exposed the
-    # then-open #2782 P0 red under ``pytest tests/regression``; #2782 has
-    # since been resolved and its reproduction retired, so nothing in
-    # ``tests/regression`` is red today.)
-    os.environ.setdefault("SPEC_KITTY_ENABLE_SAAS_SYNC", "1")
-
     # WP04: isolate this worker's home BEFORE collection so modules that bind a
     # home-derived path at import time (e.g. ``daemon.SPEC_KITTY_DIR`` at
     # ``daemon.py:94``) resolve into the per-worker isolated home, never the
@@ -414,7 +396,7 @@ def _isolated_worker_home(
     ``SPEC_KITTY_*`` env namespace around the test (see
     ``_SPEC_KITTY_ENV_PREFIX`` above) — session-scoped ``SPEC_KITTY_*`` setup
     already in place before this fixture's first invocation
-    (``SPEC_KITTY_ENABLE_SAAS_SYNC``, ``SPEC_KITTY_TEST_VENV``, ...) survives
+    (``SPEC_KITTY_TEST_VENV``, ...) survives
     unchanged across every test; only per-test additions/removals within the
     namespace are undone at teardown, regardless of shard order.
     """
@@ -459,12 +441,6 @@ def canonical_home(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     home = tmp_path / "home"
     home.mkdir(parents=True, exist_ok=True)
     monkeypatch.setenv("SPEC_KITTY_HOME", str(home))
-
-
-@pytest.fixture(autouse=True)
-def _enable_saas_sync_feature_flag(monkeypatch: pytest.MonkeyPatch) -> None:
-    """Keep legacy sync/auth tests enabled unless a test opts out explicitly."""
-    monkeypatch.setenv("SPEC_KITTY_ENABLE_SAAS_SYNC", "1")
 
 
 @pytest.fixture(autouse=True)
