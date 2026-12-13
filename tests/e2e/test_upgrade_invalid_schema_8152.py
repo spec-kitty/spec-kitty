@@ -117,6 +117,25 @@ def test_the_stamp_write_is_reported_by_the_real_run_and_described_by_every_prev
     assert stamped["spec_kitty"]["schema_version"] == REQUIRED_SCHEMA_VERSION
 
 
+def test_an_empty_metadata_file_gets_the_established_line_on_every_surface(tmp_path: Path, run_cli) -> None:
+    """The upgrade writes a missing or empty ``metadata.yaml``, stamp included; that write is reported like any established stamp."""
+    project = _project(tmp_path / "p", "", ledger=True)
+    preview_line = f"No schema_version is recorded in .kittify/metadata.yaml; the upgrade would record {REQUIRED_SCHEMA_VERSION}."
+
+    preview = _preview(run_cli, project)
+    plan = json.loads(run_cli(project, "upgrade", "--plan-json", "--no-nag").stdout)
+    text_preview = run_cli(project, "upgrade", "--dry-run", "--no-nag")
+    real = run_cli(project, "upgrade", "--yes")
+
+    assert preview_line in str(preview["rendered_human"]).splitlines()
+    assert [item["code"] for item in plan["diagnostics"] if item["code"].startswith("SCHEMA_STAMP_")] == ["SCHEMA_STAMP_ESTABLISHED"]
+    assert preview_line in _unwrapped(text_preview.stdout)
+    assert real.returncode == 0, real.stdout + real.stderr
+    assert f"No schema_version was recorded in .kittify/metadata.yaml; recorded {REQUIRED_SCHEMA_VERSION}." in _unwrapped(real.stdout)
+    stamped = yaml.safe_load((project / ".kittify" / "metadata.yaml").read_text(encoding="utf-8"))
+    assert stamped["spec_kitty"]["schema_version"] == REQUIRED_SCHEMA_VERSION
+
+
 def test_a_refused_upgrade_promises_no_stamp_write(tmp_path: Path, run_cli) -> None:
     """Below the upgrade floor the real run writes nothing, so no preview names a stamp it would record."""
     project = _project(tmp_path / "p", 'spec_kitty:\n  version: "3.2.6"\n')
