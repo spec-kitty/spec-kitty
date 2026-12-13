@@ -63,7 +63,7 @@ from runtime.next._internal_runtime.workflow_registry import (
 )
 from runtime.next._internal_runtime.workflow_schema import ActionStep, WorkflowSequence
 from runtime.next.decision import DecisionKind
-from specify_cli.core.constants import KITTY_SPECS_DIR
+from kernel.project_layout import KITTY_SPECS_DIR
 from specify_cli.core.paths import load_meta_fail_closed
 
 # No __all__ declaration here: the workflow-resolver additions (PlanResult,
