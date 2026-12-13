@@ -381,10 +381,7 @@ the name. No body hash is stored
 - **Adding an entry** needs a declared `category_*`, a rationale (its own or
   inherited from the category -- see
   [declaring a new category](../how-to/add-architectural-gate-exemption.md#declaring-a-new-category)),
-  an `issue` where the category sets `requires_issue: true`, and a raised
-  `test_no_dead_symbols` leaf in `tests/architectural/_baselines.yaml`
-  (`allowlist_entries`, or `widened_grandfathered_470` for the widened section).
-  Both leaves are shrink-only caps. Try wiring the symbol, dropping it from
+  and an `issue` where the category sets `requires_issue: true`. Try wiring the symbol, dropping it from
   `__all__` or deleting it first.
 
 Never weaken the gate to get past it.

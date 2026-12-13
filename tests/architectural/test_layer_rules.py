@@ -100,13 +100,11 @@ _DEFINED_LAYERS: frozenset[str] = frozenset(
 # FUTURE mission (invert the dependency behind a port — infra/logic separation
 # epic #2173). This ledger is therefore bound as an outbound guard, not a purge.
 #
-# The ledger is bounded by import, stale-entry, and independent size checks:
+# The ledger is bounded by import and stale-entry checks:
 #   * ADDING a new ``specify_cli.<sub>`` edge outside this set MUST red the rule
 #     (loud additions — proven by ``test_rule_rejects_out_of_ledger_import``),
 #   * REMOVING an edge (future port work) must delete its entry here; a stale
 #     entry with no matching live import reds ``test_ledger_has_no_stale_entries``.
-#   * GROWING the ledger alongside an import fails its independent
-#     ``mission_runtime_allowed_specify_cli`` cap in ``_baselines.yaml``.
 #
 # Each entry is a first-level ``specify_cli.<subpackage>`` name, derived from a
 # live AST scan of ``src/mission_runtime/`` (do NOT hand-copy from the plan).
@@ -164,9 +162,6 @@ _MISSION_RUNTIME_ALLOWED_SPECIFY_CLI: frozenset[str] = frozenset(
 #     (proven by ``test_rule_rejects_out_of_ledger_import``),
 #   * REMOVING an edge (future port work) must delete its entry; a stale entry with no
 #     matching live import reds ``test_runtime_ledger_has_no_stale_entries``.
-#   * GROWING the ledger alongside a new import fails the independent size cap in
-#     ``_baselines.yaml`` / ``test_ratchet_baselines.py``. A stale-entry check alone
-#     cannot prevent growth; raising the cap requires a justified baseline edit.
 #
 # ``specify_cli.cli`` / ``specify_cli.next`` are DELIBERATELY ABSENT — they stay
 # hard-forbidden by ``TestRuntimeBoundary``; if runtime ever imported them this ledger would
@@ -612,10 +607,8 @@ class TestRuntimeBoundary:
 # ``tasks/`` -> ``cli.commands`` (C-008 scope note): those are out of scope
 # for this rule.
 #
-# No ``_baselines.yaml`` row for this ledger (C-002/C-007 deferral): the
-# named ledger + its own stale-entry guard below is the shrink-only
-# mechanism, mirroring the sibling mission_runtime/runtime ledgers but
-# without touching the ratchet-owned baseline file.
+# The named ledger + its own stale-entry guard below is the shrink-only
+# mechanism, mirroring the sibling mission_runtime/runtime ledgers.
 
 _MERGE_ROOT = _SRC / "specify_cli" / "consolidation"
 
@@ -1010,8 +1003,8 @@ class TestMissionRuntimeBoundary:
             "documented allowed-exception ledger "
             "(_MISSION_RUNTIME_ALLOWED_SPECIFY_CLI):\n  "
             + "\n  ".join(offenders)
-            + "\nInvert the dependency (preferred). A sanctioned ledger expansion also "
-            "requires a justified independent _baselines.yaml update."
+            + "\nInvert the dependency (preferred). A sanctioned ledger expansion is an "
+            "entry in the ledger itself, with its reason next to it."
         )
 
     def test_rule_rejects_out_of_ledger_import(self) -> None:
@@ -1048,7 +1041,7 @@ class TestMissionRuntimeBoundary:
         stale = _MISSION_RUNTIME_ALLOWED_SPECIFY_CLI - live_subpackages
         assert not stale, (
             f"allowed-exception ledger has entries with no live edge: {sorted(stale)!r}. "
-            "Remove them and lower the independent _baselines.yaml cap."
+            "Remove them."
         )
 
 
@@ -1064,8 +1057,7 @@ class TestRuntimeSpecifyCliLedger:
     real upward edges are pinned as a named allowed-exception ledger
     (:data:`_RUNTIME_ALLOWED_SPECIFY_CLI`). This class binds the previously-missing outbound
     rule (the #3522 hole: a new runtime->specify_cli edge used to land green) and proves it
-    is non-vacuous. Its size is independently capped by ``_baselines.yaml`` and
-    ``test_ratchet_baselines.py``. Reuses the same matcher/collector helpers as the
+    is non-vacuous. Reuses the same matcher/collector helpers as the
     mission_runtime ledger so the two boundaries stay behaviourally identical.
     """
 
@@ -1163,8 +1155,8 @@ class TestRuntimeSpecifyCliLedger:
             "runtime imports specify_cli subpackages outside the documented "
             "allowed-exception ledger (_RUNTIME_ALLOWED_SPECIFY_CLI):\n  "
             + "\n  ".join(offenders)
-            + "\nInvert the dependency (preferred). A sanctioned ledger expansion also "
-            "requires a justified independent _baselines.yaml update. Note: specify_cli.cli / "
+            + "\nInvert the dependency (preferred). A sanctioned ledger expansion is an "
+            "entry in the ledger itself, with its reason next to it. Note: specify_cli.cli / "
             "specify_cli.next are hard-forbidden (TestRuntimeBoundary) and must NOT be added."
         )
 
@@ -1199,5 +1191,5 @@ class TestRuntimeSpecifyCliLedger:
         stale = _RUNTIME_ALLOWED_SPECIFY_CLI - live_subpackages
         assert not stale, (
             f"allowed-exception ledger has entries with no live edge: {sorted(stale)!r}. "
-            "Remove them and lower the independent _baselines.yaml cap."
+            "Remove them."
         )

@@ -11,8 +11,7 @@ schema-enforcing loader of ``tests/architectural/dead_symbol_allowlist.yaml``
   frozenset union silently collapsed).
 * a valid minimal document loads into the documented in-memory model;
 * real-file invariants that must survive the gate switch (WP12). The allowlist
-  *size* is deliberately not asserted here: it lives only in
-  ``_baselines.yaml``.
+  *size* is deliberately not asserted.
 
 The loader is imported **inside** every test (through :func:`_loader`), never
 at module scope, so this file collects cleanly before the loader exists and

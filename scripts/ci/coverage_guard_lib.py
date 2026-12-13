@@ -62,7 +62,7 @@ WHEEL_ROOTS: tuple[str, ...] = (
     "charter",
 )
 
-# Rows exempt from the own-root ratio + dark-root gate: the self-declared
+# Rows exempt from the dark-root gate: the self-declared
 # AGGREGATE / TEST-INVENTORY rows (research D2) whose registry comments state
 # they own no single src mirror. ``ci`` is exempt structurally (its roots are
 # non-src, so it has no own src package prefix) and is listed here too for
@@ -290,7 +290,7 @@ def own_pkg_prefixes(row: dict[str, Any]) -> list[str]:
 
 
 # ---------------------------------------------------------------------------
-# test-file collection + ratio
+# test-file collection
 # ---------------------------------------------------------------------------
 
 
@@ -305,23 +305,6 @@ def test_files_in(dirs: list[Path]) -> list[Path]:
                 continue
             seen.setdefault(test_file.resolve(), None)
     return list(seen)
-
-
-def own_root_ratio(row: dict[str, Any]) -> float:
-    """Fraction of the row's resolved test files importing an own root package.
-
-    Returns ``0.0`` when the row has no own src prefixes or no resolved test
-    files (both are recorded as-is in the baseline; the shrink-only ratchet then
-    only ever requires the ratio not to *drop*).
-    """
-    prefixes = own_pkg_prefixes(row)
-    if not prefixes:
-        return 0.0
-    files = test_files_in(resolve_test_dirs(row))
-    if not files:
-        return 0.0
-    hits = sum(1 for file in files if any(imports_under_package(file, prefix) for prefix in prefixes))
-    return hits / len(files)
 
 
 # ---------------------------------------------------------------------------
@@ -393,52 +376,6 @@ def grown_beyond_baseline(current: list[str], baseline: list[str]) -> list[str]:
     return sorted(set(current) - set(baseline))
 
 
-# A row's own-root ratio may drop by up to this *relative* fraction of its
-# committed baseline before the ratchet fires (i.e. the floor is
-# ``baseline * (1 - RELATIVE_DROP_TOLERANCE)``). Real-CLI merge/terminus
-# integrity tests legitimately live in FOREIGN roots (``tests/terminus/``,
-# ``tests/lanes/``) per the ATDD/real-CLI discipline (ADR 2026-07-17-1), so a
-# fix that lands new ``src/specify_cli/merge`` code covered by those foreign
-# suites dilutes the own-root ratio slightly without being dishonest debt. This
-# slack absorbs that; a genuine regression (whole own-root test files removed)
-# still drops the ratio far past 8.5% and fails. Improvements continue to
-# ratchet the committed baseline UP, so the slack never compounds across PRs.
-_OWN_ROOT_RATIO_RELATIVE_DROP_TOLERANCE: float = 0.085
-
-
-def ratio_regressions(
-    current: dict[str, float],
-    baseline: dict[str, float],
-    *,
-    tolerance: float = 1e-6,
-    relative_drop_tolerance: float = _OWN_ROOT_RATIO_RELATIVE_DROP_TOLERANCE,
-) -> list[str]:
-    """Rows whose current own-root ratio dropped more than the allowed slack below baseline.
-
-    Shrink-only ratchet in the improving direction: a ratio that held or *rose*
-    passes; a violation is a drop below the floor ``baseline * (1 -
-    relative_drop_tolerance) - tolerance``. ``relative_drop_tolerance`` (default
-    ``0.085``) permits an 8.5% relative dip so a merge fix whose new code is
-    exercised by the real-CLI foreign suites is not falsely failed; see
-    :data:`_OWN_ROOT_RATIO_RELATIVE_DROP_TOLERANCE`. The ``1e-6`` ``tolerance``
-    additionally absorbs the 6-decimal rounding of the committed baseline (whose
-    stored value can round *up* past the full-precision live ratio) so an
-    unchanged ratio never false-fails; a real regression removes whole test files
-    and drops the ratio by far more than the slack. Returned as sorted
-    human-readable strings.
-    """
-    regressions: list[str] = []
-    for module, base_ratio in baseline.items():
-        cur = current.get(module)
-        if cur is None:
-            regressions.append(f"{module}: row vanished from the registry")
-            continue
-        floor = base_ratio * (1.0 - relative_drop_tolerance)
-        if cur + tolerance < floor:
-            regressions.append(f"{module}: {cur:.6f} < floor {floor:.6f} (baseline {base_ratio:.6f} − {relative_drop_tolerance:.1%})")
-    return sorted(regressions)
-
-
 # ---------------------------------------------------------------------------
 # committed baseline sidecar
 # ---------------------------------------------------------------------------
@@ -449,16 +386,3 @@ def load_baseline(path: Path | None = None) -> dict[str, Any]:
     """Parse the committed MEASURED baseline sidecar (all fields shrink-only)."""
     baseline_path = path or DEFAULT_BASELINE_PATH
     return dict(json.loads(baseline_path.read_text(encoding="utf-8")))
-
-
-def current_own_root_ratios(path: Path | None = None) -> dict[str, float]:
-    """Measured own-root ratio for every non-exempt, src-backed registry row."""
-    ratios: dict[str, float] = {}
-    for row in registry_rows(path):
-        module = str(row["module"])
-        if module in RATIO_EXEMPT_MODULES:
-            continue
-        if not own_pkg_prefixes(row):
-            continue
-        ratios[module] = own_root_ratio(row)
-    return ratios

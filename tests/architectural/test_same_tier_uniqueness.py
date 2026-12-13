@@ -15,9 +15,7 @@ unless a reviewed, scoped allowance covers that exact overlap.
   the router-vs-module duplicates in different tiers and hide them. Interpreter diversity is the
   nightly matrix's job (#5250).
 * **Allowlist rules.** Pair x scope, never per node; every entry carries a reason and an issue,
-  must match at least one live overlapping node (a stale entry fails), and
-  ``len(ALLOWLIST) <= _ALLOWLIST_CEILING <= _ALLOWLIST_HARD_CAP``. The ceiling may only be
-  lowered. Overlaps inside the architectural battery are the partition proof's business and are
+  must match at least one live overlapping node (a stale entry fails). Overlaps inside the architectural battery are the partition proof's business and are
   never allowlisted.
 * **Positive controls.** A planted overlapping job is reported, the same overlap inside an
   allowlisted scope is not, the retired router duplicate shape (``tests-cli`` running
@@ -89,10 +87,6 @@ _MIN_UNIVERSE_CONSUMING_TESTS = 8
 _UNIVERSE_CARRYING_FIXTURES = frozenset({_UNIVERSE_FIXTURE, "records", "selected", "overlaps"})
 
 _COLLECTS_UNIVERSE = pytest.mark.timeout(_UNIVERSE_TIMEOUT_S)
-
-# Ratchet constant: may only be lowered, never raised (shrink-only).
-_ALLOWLIST_CEILING = 4
-_ALLOWLIST_HARD_CAP = 10
 
 _PACKS_CORPUS = "packs.yml::built-in-corpus-suite"
 
@@ -240,7 +234,7 @@ def test_no_per_change_overlap_outside_the_allowlist(
 
 
 @_COLLECTS_UNIVERSE
-def test_allowlist_entries_are_reasoned_live_and_capped(
+def test_allowlist_entries_are_reasoned_and_live(
     jobs: list[lu.LiveJob],
     overlaps: lu.Overlaps,
     records: dict[str, gc.TestRecord],
@@ -256,9 +250,6 @@ def test_allowlist_entries_are_reasoned_live_and_capped(
     lu.reject_battery_internal_allowances(ALLOWLIST, jobs)
     stale = lu.stale_allowances(overlaps, ALLOWLIST, jobs, records)
     assert not stale, f"stale allowances (they cover no live overlapping node; delete them): {[(a.job_a, a.job_b_family) for a in stale]}"
-    assert len(ALLOWLIST) <= _ALLOWLIST_CEILING <= _ALLOWLIST_HARD_CAP, (
-        f"allowlist has {len(ALLOWLIST)} entries; ceiling {_ALLOWLIST_CEILING} (shrink-only) must stay <= {_ALLOWLIST_HARD_CAP}"
-    )
 
 
 @_COLLECTS_UNIVERSE

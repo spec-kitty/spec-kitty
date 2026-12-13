@@ -1,7 +1,7 @@
 # The retired-surface burn-down as it stood when scripts/docs/retired_surface_gate.py landed (#7520):
 # page -> surface -> number of lines naming it. Frozen: the burn-down may only shrink from here, so
 # the gate fails (REFILL) on a pair this file does not list, or a count above the one recorded here.
-# That catches a swap (drain one pair, add another, same pair count) that the pair count alone cannot.
+# That catches a swap (drain one pair, add another).
 # Never edit this file to make the gate pass; fix the page instead.
 kind: retired-surface-landing
 version: 1

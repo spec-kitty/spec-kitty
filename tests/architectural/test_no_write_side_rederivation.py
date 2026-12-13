@@ -1357,7 +1357,7 @@ def test_same_qualname_sibling_offender_reds_the_twin_guard() -> None:
 # squad finding P10). Non-vacuity (charter Standing Order 5): a concrete census
 # FLOOR whose every pair must resolve to a live definition, a planted-mutation
 # bite test, and a shrink-only allow-list that starts EMPTY (operator ruling
-# Q4) and whose cap of 0 lives in ``_baselines.yaml``.
+# Q4).
 #
 # Legacy root-staging copy (post-tasks squad P-M2): the commit router's legacy
 # ``shutil.copy2`` root-staging copy is a recorded in-mission closeout fold
@@ -1487,9 +1487,7 @@ _SCAN_ROOT_ENV = "SPEC_KITTY_GATE_SCAN_ROOT"
 #: Shrink-only allow-list for the third grammar. It starts EMPTY (operator
 #: ruling Q4: the consolidation executor and ``materialize`` writers migrated
 #: instead). Adding an entry is a deliberate scope decision that needs a
-#: per-descriptor ``rationale`` AND grows the ``test_no_write_side_rederivation:
-#: coord_writer_allowlist`` cap in ``_baselines.yaml`` (currently 0) -- which
-#: ``test_ratchet_baselines.py`` reds. A COORD writer that still derives its
+#: per-descriptor ``rationale``. A COORD writer that still derives its
 #: location from a read resolver is a real finding for the owning WP's lane,
 #: not an allow-list candidate.
 _COORD_WRITER_ALLOW_LIST_SEED: tuple[ContentDescriptor, ...] = ()

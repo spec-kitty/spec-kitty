@@ -14,7 +14,7 @@ the function that needs it, never at module level, so a future cold-import
 caller of this module never drags the whole status/coordination stack in
 just to read a type.
 
-**Review cycle 2 note (dead-symbol governance, charter Burn-down Policy a):**
+**Review cycle 2 note (dead-symbol governance, charter Allowlist Policy):**
 ``SeedRequest`` / ``seed_coord_surface`` are module-private (``_SeedRequest`` /
 ``_seed_coord_surface``) because, by contract design, their only caller is
 this module (``establish_coord_write_location``); tests import the private

@@ -44,7 +44,7 @@ org-pack exemption is scoped to the ``effective_root`` *name* for G5, so the
 charter layer cannot hide an owned root from this gate.
 
 There is no ledger and no allowlist (operator decision 01M3M65D): the
-allowlist below is empty and its ratchet leaf in ``_baselines.yaml`` is 0.
+allowlist below is empty and this gate asserts that it stays empty.
 """
 
 from __future__ import annotations
@@ -78,8 +78,7 @@ _SRC = _REPO_ROOT / "src"
 _THIS_FILE = Path(__file__).resolve()
 
 #: Entries (``"<rel_path>:<lineno>"``) that G4/G5 tolerate.  Empty by operator
-#: decision 01M3M65D; ``_baselines.yaml`` pins the leaf at 0 and
-#: ``test_ratchet_baselines.py`` enforces it.  Growth is a gate evasion.
+#: decision 01M3M65D; the gate itself asserts it.  Growth is a gate evasion.
 _OWNED_ROOT_BARE_PATH_ALLOWLIST: frozenset[str] = frozenset()
 
 _CLAIM_DEFINITION = "src/specify_cli/core/checkout_ownership.py"
