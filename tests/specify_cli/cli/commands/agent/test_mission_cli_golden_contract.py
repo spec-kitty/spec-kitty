@@ -82,7 +82,7 @@ _EXPECTED_COMMANDS: frozenset[str] = frozenset(
         "record-analysis",
         "setup-plan",
         "accept",
-        "merge",
+        "consolidate",
         "finalize-tasks",
         "repair",
         "acceptance-verdict",
@@ -164,7 +164,7 @@ _EXPECTED_FLAGS: dict[str, frozenset[str]] = {
             "--waive-reason",
         }
     ),
-    "merge": frozenset(
+    "consolidate": frozenset(
         {
             "--mission",
             "--target",
