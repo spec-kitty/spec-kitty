@@ -965,9 +965,14 @@ def _revert_recorded_sha(coord_worktree: Path, sha: str, env: dict[str, str]) ->
     """
     # Function-local, like ``make_merge_env`` below: ``specify_cli.git`` imports
     # ``coordination`` back (report_transaction -> commit_router), see the module docstring.
-    from specify_cli.git.merge_conclusion import run_committing_op
+    from specify_cli.git.merge_conclusion import MergeConclusionRefused, run_committing_op
 
-    revert = run_committing_op(coord_worktree, "revert", ["--no-edit", sha], env=env)
+    try:
+        revert = run_committing_op(coord_worktree, "revert", ["--no-edit", sha], env=env)
+    except MergeConclusionRefused as exc:
+        # Refused before git started (for example, an unusable commit signer, #5197):
+        # nothing is in progress, so there is nothing to abort.
+        return str(exc) or _REVERT_FAILED_MSG
     if revert.returncode == 0:
         return None
     subprocess.run(
@@ -978,6 +983,22 @@ def _revert_recorded_sha(coord_worktree: Path, sha: str, env: dict[str, str]) ->
         env=env,
     )
     return (revert.stderr or revert.stdout or "").strip() or _REVERT_FAILED_MSG
+
+
+def _commit_signing_refusal(coord_worktree: Path, env: dict[str, str]) -> str | None:
+    """Why a revert commit cannot be made here, or ``None`` when it can (#5197).
+
+    Asked BEFORE the scoped clean-to-HEAD, so an unusable signer leaves the
+    coordination worktree exactly as found.
+    """
+    # Function-local for the same import cycle as ``_revert_recorded_sha``.
+    from specify_cli.git.commit_signing import ensure_commit_signing_ready
+
+    try:
+        ensure_commit_signing_ready(coord_worktree, env=env)
+    except RuntimeError as exc:  # the signer cannot sign, or the setting could not be read
+        return str(exc)
+    return None
 
 
 def repair_coord_strand(
@@ -1030,7 +1051,8 @@ def repair_coord_strand(
        ``captured_sha..HEAD``; if the marker recorded none (``legacy_marker=True``) or
        the range holds any other status-log commit (``strand_mismatch=True`` — e.g. a
        reviewer's later reopen) the repair refuses BEFORE any mutation: no
-       clean-to-HEAD, no revert.
+       clean-to-HEAD, no revert. An unusable commit signer (``commit.gpgsign`` true,
+       #5197) refuses at the same point, with the signer's refusal on ``error``.
     6. **SHA-scoped revert (#4973 / D4 S-B):** each recorded commit is reverted
        individually via :func:`_revert_recorded_sha`, newest-first. It is NEVER a
        content-blind ``git revert captured_sha..HEAD`` RANGE revert, which would also
@@ -1109,6 +1131,11 @@ def repair_coord_strand(
             strand_mismatch=selection.mismatch,
             foreign_status_commits=list(selection.foreign),
         )
+
+    if selection.revert:
+        signing_refusal = _commit_signing_refusal(coord_worktree, env)
+        if signing_refusal is not None:
+            return CoordRepairOutcome(healed=False, stranded_wp_ids=stranded, error=signing_refusal)
 
     # Scoped clean-to-HEAD (after the gates, before the revert) so the forward
     # revert applies over the byte-restored (dirty) coord worktree.
