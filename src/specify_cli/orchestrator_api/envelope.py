@@ -288,7 +288,13 @@ from kernel.clock import now_utc_iso
 # ``experimental`` (``opt_in_env``, ``opted_in``, ``refused``, ``labelled``). ``accept-mission``
 # is labelled experimental and still runs. A call that ran can now refuse, so a minor bump; no
 # field or ``error_code`` is removed or renamed.
-CONTRACT_VERSION = "1.37.0"
+# 1.38.0 (#5197): the declared ``allowed_error_codes`` set admits ``COMMIT_SIGNING_UNAVAILABLE``,
+# the ``error_code`` of ``SafeCommitSigningUnavailable``. Safe commit now honours the user's
+# ``commit.gpgsign``; when it is true and the signer cannot sign without a prompt, the commit is
+# refused BEFORE anything is staged or committed (the index and every ref are unchanged). A new
+# ``error_code`` value on existing verbs, so a minor bump; no field or ``error_code`` is removed
+# or renamed.
+CONTRACT_VERSION = "1.38.0"
 MIN_PROVIDER_VERSION = "0.1.0"
 
 # Banned flags: enforced by parse_and_validate_policy() below (a policy whose
