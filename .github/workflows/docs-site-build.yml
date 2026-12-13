@@ -104,6 +104,13 @@ jobs:
       - name: Install the site with the frozen lockfile (no token)
         working-directory: site
         run: pnpm install --frozen-lockfile
+      # pnpm fetches the doc-kitty pin as a codeload tarball with no integrity hash; check
+      # every installed file against the pinned commit's git tree before any toolkit code
+      # runs (ADR 2026-10-31-1, Amendment 2026-12-13). Standard library plus git.
+      - name: Verify the installed doc-kitty toolkit against its pinned commit
+        env:
+          PYTHONPATH: .:src
+        run: python3 -m scripts.docs.site_toolkit_verify
       - name: Frontmatter gate (doc-kitty, published and draft pages)
         working-directory: site
         run: pnpm exec dockitty-validate-frontmatter ../docs --astro-config astro.config.mjs
