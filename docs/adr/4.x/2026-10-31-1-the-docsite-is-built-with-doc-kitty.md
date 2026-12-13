@@ -471,3 +471,12 @@ Recorded with #6939. D-1's, D-5's, D-7's and D-13's text above is unchanged. Thi
 - **A known gap upstream.** The built-in pack's docs lint (`packs/built-in/assets/docs_structural_lint.py`, sourced from spec-kitty-open-packs) still reads a section's landing page as `index.md`. Its `check_index_completeness` skips a section without one, so the curated-complete check on `docs/architecture/` does not run until the asset reads `README.md`. Packs are not edited here; the fix belongs upstream.
 - **Generated surfaces.** The retrieval index and the page inventory are not edited in the pull request; the post-merge `ci/regen-docs-index` bot regenerates them on the new paths.
 - **D-1 and D-13 are complete.**
+
+## Amendment 2026-12-13 (D-2: the lockfile resolves doc-kitty as a codeload tarball)
+
+D-2's text above is unchanged. This section records how the pin now resolves and the operator's ruling on it.
+
+- **What changed.** Since the bump to doc-kitty v0.8.0 ([#8155](https://github.com/spec-kitty/spec-kitty/pull/8155)), `site/pnpm-lock.yaml` resolves the `github:` specifier as a codeload tarball: `resolution: {path: /src, tarball: https://codeload.github.com/spec-kitty/doc-kitty/tar.gz/<commit>}`. Before, it was a git resolution (`resolution: {commit: <commit>, path: /src, repo: https://github.com/spec-kitty/doc-kitty.git, type: git}`), which fetched the commit with git. The specifier in `site/package.json` is unchanged: `github:spec-kitty/doc-kitty#<40-character commit SHA>&path:/src`.
+- **Trade-off.** A git fetch checks the bytes against the commit on the client: the content has to hash to the pinned commit. The tarball entry carries no integrity hash, so the install trusts GitHub's archive service to return that commit's content for the commit URL. Both forms reach GitHub over TLS, and a compromise on GitHub's side defeats both equally.
+- **Ruling (operator, 2026-12-13).** Accepted. The operator's basis: "we can assume the github archive / published release returns the actual proper dockitty artefacts".
+- **What is unchanged.** The pin authority is still the lockfile, in one place, with the commit in the tarball URL. CI still installs with `pnpm install --frozen-lockfile`. The bump procedure in D-2 is unchanged.
