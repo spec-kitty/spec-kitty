@@ -702,7 +702,9 @@ def test_issue_2985_birth_cutover_preserves_every_wp_lane_and_repairs_old_seed(
     assert snapshot.work_packages["WP01"]["shell_pid"] == 4201
     assert snapshot.work_packages["WP01"]["agent"] == "later-legitimate-agent"
     assert snapshot.work_packages["WP02"]["agent"] == "legacy-agent-2"
-    assert snapshot.work_packages["WP03"]["shell_pid_created_at"] == "1735689603.0"
+    # WP03 is seeded by this run: its ``agent`` is, its host-local pid pair is not.
+    assert snapshot.work_packages["WP03"]["agent"] == "legacy-agent-3"
+    assert snapshot.work_packages["WP03"].get("shell_pid_created_at") is None
 
     from specify_cli.migration.backfill_runtime_state import (
         BACKFILL_ACTOR,

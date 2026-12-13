@@ -188,6 +188,22 @@ Writer-first opens the exact B3 clobber window and is prohibited.
   runtime fields into seed events; idempotent by construction (deterministic
   ids).
 
+**Amendment 2026-12-13 (operator ruling).** Deterministic ids need
+clone-independent payloads: the event-log merge and the status write guard
+refuse two rows that share an `event_id` over different payloads, seed rows
+included. The backfill copied the claiming process's `shell_pid` and
+`shell_pid_created_at` into the claim seed, so two clones that had each claimed
+a work package wrote rows that could not be merged. The claim seed now carries
+`agent` only. The two process fields are stripped and not migrated, which
+narrows the "no data loss" criterion (AC-6, and the #2985 claim-slot witness)
+to `agent` for the claim; liveness of a claim that was in flight at migration
+time falls back to the existing "not provably alive" path. A seed's payload is
+a function of committed content only: the Mission's `meta.json`, the work
+package frontmatter fields named above, `tasks.md` and the earliest recorded
+lane event. Two clones that run the backfill at different commits can still
+differ; `spec-kitty doctor mission-state --fix --mission <slug>` keeps one row
+per seed id (the same row in every clone) and quarantines the others.
+
 ### Decision 4 — #2093 / #2400 relationship + delete legacy resolver fallbacks (scope §C5, §C8.4)
 
 **This mission lands under #2400 as charter-completion, not as a rival ruling.**

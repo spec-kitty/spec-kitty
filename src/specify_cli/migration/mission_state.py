@@ -58,7 +58,7 @@ from specify_cli.migration.canonicalization import (
     MigrationContext,
     apply_rules,
 )
-from specify_cli.status import ULID_PATTERN, Lane, StatusEvent, extend_mission_write_lock_to_moved_key, mission_write_lock
+from specify_cli.status import ULID_PATTERN, Lane, StatusEvent, extend_mission_write_lock_to_moved_key, is_migration_actor, mission_write_lock
 from specify_cli.status import materialize_snapshot, materialize_to_json
 from specify_cli.status import (
     ANNOTATION_KIND,
@@ -1632,14 +1632,19 @@ def _canonicalize_status_rows(
     seen_event_ids: set[str] = set()
     rel = _repo_relpath(repo_root, mission_dir / EVENTS_FILENAME)
 
-    for row in rows:
-        result = _canonicalize_status_row(
+    results = [
+        _canonicalize_status_row(
             row.data,
             mission_slug=mission_slug,
             mission_id=mission_id,
             line_number=row.line_number,
             generated_ids=generated_ids,
         )
+        for row in rows
+    ]
+    survivors = _duplicate_seed_survivors([result.row for result in results if result.error is None and result.row is not None])
+
+    for row, result in zip(rows, results, strict=True):
         old_sha = _sha256_text(row.text)
         if result.error is not None:
             errors.append(f"{rel}:{row.line_number}: {result.error}")
@@ -1660,7 +1665,8 @@ def _canonicalize_status_rows(
 
         event_id = _event_id(result.row)
         actions = list(result.actions)
-        if event_id in seen_event_ids:
+        survivor = survivors.get(event_id or "")
+        if event_id in seen_event_ids or (survivor is not None and _seed_row_key(result.row) != survivor):
             actions.append("duplicate_event_id_dropped")
             # Quarantine before dropping: duplicates observed so far have been
             # byte-identical to their survivor, but a *divergent* duplicate would
@@ -1693,6 +1699,44 @@ def _canonicalize_status_rows(
             )
 
     return canonical_lines, row_changes, quarantine_lines, errors, seen_event_ids
+
+
+def _seed_row_key(row: Mapping[str, Any]) -> str:
+    """Content key that orders reconstruction-seed rows sharing one ``event_id``.
+
+    The reducer's own key (``spec_kitty_events.diary``: sorted JSON of the typed
+    event), so the row this repair keeps is the row every read already folded.
+    A row that is not a lane event (an annotation) has no typed form there and
+    is keyed on its own sorted JSON.
+    """
+    payload: Mapping[str, Any] = row
+    if "kind" not in row:
+        try:
+            payload = StatusEvent.from_dict(dict(row)).to_dict()
+        except (KeyError, ValueError, TypeError, AttributeError):
+            payload = row
+    return json.dumps(payload, sort_keys=True, default=str)
+
+
+def _duplicate_seed_survivors(rows: Sequence[Mapping[str, Any]]) -> dict[str, str]:
+    """The row to keep, by ``event_id``, where every row sharing that id is a reconstruction seed.
+
+    A seed's ``event_id`` is derived from its Mission, work package and field, not
+    from its content, so two clones (or two releases) can write different rows under
+    one id. Keeping the first row in file order would make the result depend on which
+    clone merged which; the smallest content key (:func:`_seed_row_key`) is the same
+    in every clone. An id with one content, or with any row a live actor wrote, is
+    absent: the caller keeps the first occurrence, as before.
+    """
+    keys_by_id: dict[str, set[str]] = {}
+    all_seeds: dict[str, bool] = {}
+    for row in rows:
+        event_id = _event_id(row) or ""
+        actor = row.get("actor")
+        is_seed = isinstance(actor, (str, dict)) and is_migration_actor(actor)
+        keys_by_id.setdefault(event_id, set()).add(_seed_row_key(row))
+        all_seeds[event_id] = all_seeds.get(event_id, True) and is_seed
+    return {event_id: min(keys) for event_id, keys in keys_by_id.items() if len(keys) > 1 and all_seeds[event_id]}
 
 
 # ---------------------------------------------------------------------------

@@ -97,8 +97,9 @@ def test_sc006_first_run_seeds_and_matches_old_reader(tmp_path: Path) -> None:
     assert verify_result.ok is True
 
     snap = _snapshot_runtime(feature_dir)
-    # Count + value parity against the OLD frontmatter/checkbox reader.
-    assert snap["shell_pid"] == legacy.shell_pid
+    # Count + value parity against the OLD frontmatter/checkbox reader, for every
+    # seeded slot. The claiming process's ``shell_pid`` is host-local and not seeded.
+    assert legacy.shell_pid is not None and snap["shell_pid"] is None
     assert snap["agent"] == legacy.agent
     assert snap["assignee"] == legacy.assignee
     assert snap["tracker_refs"] == sorted(legacy.tracker_refs)
@@ -125,8 +126,8 @@ def test_sc006_corrupt_seed_aborts_before_cutover(tmp_path: Path) -> None:
     corrupt_seed_value(
         feature_dir,
         field_name="claim",
-        slot_name="shell_pid",
-        value=1,
+        slot_name="agent",
+        value="someone-else",
     )
     with pytest.raises(b.BackfillVerificationError):
         b.run_backfill_and_verify(feature_dir)
@@ -147,7 +148,7 @@ def test_strip_then_backfill_round_trips_to_pre_strip_parity(tmp_path: Path) -> 
     post_strip_snapshot = _snapshot_runtime(feature_dir)
 
     assert seeded_snapshot == post_strip_snapshot
-    assert post_strip_snapshot["shell_pid"] == pre_strip_legacy.shell_pid
+    assert post_strip_snapshot["agent"] == pre_strip_legacy.agent
     assert post_strip_snapshot["subtasks"] == {
         sid: str(status) for sid, status in pre_strip_legacy.subtasks.items()
     }
