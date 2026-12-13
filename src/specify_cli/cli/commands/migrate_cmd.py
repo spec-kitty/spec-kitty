@@ -349,6 +349,11 @@ def _parsed_subcommand_params(ctx: typer.Context) -> dict[str, Any] | None:
     with the subcommand's own parser, reads ``--dry-run`` and ``--project-root`` as the
     command will (a token test would take ``--mission --dry-run`` for a preview). A parse
     that ends in help or a usage error returns ``None``: the real parse reports it.
+
+    It fails closed. When the subcommand's arguments cannot be told from the command line
+    (its name is not on it, or it is there more than once and the first reading does not
+    parse), the result is the empty mapping: no ``--dry-run`` and no ``--project-root``, so
+    the caller judges the current directory's project as a real run.
     """
     group: Any = ctx.command
     name = ctx.invoked_subcommand
@@ -358,13 +363,18 @@ def _parsed_subcommand_params(ctx: typer.Context) -> dict[str, Any] | None:
     # Click has already taken the subcommand's arguments off ``ctx``; the root group keeps
     # the whole command line (``sys.argv`` is not the command line under an in-process runner).
     line = list(ctx.meta.get(ROOT_COMMAND_ARGS_META_KEY, sys.argv[1:]))
-    if name not in line:
-        return None
-    try:
-        sub_ctx = command.make_context(name, line[line.index(name) + 1 :], parent=ctx)
-    except Exception:  # noqa: BLE001 - help exit or usage error, in either click era; the real parse raises it again
-        return None
-    return dict(sub_ctx.params)
+    positions = [index for index, token in enumerate(line) if token == name]
+    for position in positions:
+        try:
+            sub_ctx = command.make_context(name, line[position + 1 :], parent=ctx)
+        except Exception as exc:  # noqa: BLE001 - help exit or usage error, in either click era; the real parse raises it again
+            if getattr(exc, "exit_code", None) == 0:
+                return None  # help: an eager exit, whichever token is the subcommand
+            continue
+        return dict(sub_ctx.params)
+    # One occurrence that does not parse is the command's own usage error. Anything else
+    # leaves the arguments unknown.
+    return None if len(positions) == 1 else {}
 
 
 def _refuse_below_upgrade_floor(ctx: typer.Context, *, dry_run: bool) -> None:
