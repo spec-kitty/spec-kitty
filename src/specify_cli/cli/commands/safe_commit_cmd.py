@@ -40,6 +40,10 @@ whose Target Ref has been deleted (published to trunk), now resolving to the
 repository-root checkout on the Primary Branch. Every other commit this
 command performs (mission-aware or generic) keeps asserting ``STANDARD`` --
 refused on a protected destination, exactly as before.
+#8149 (operator ruling 2026-12-13) narrows that for COORDINATION kinds: a
+closed Mission's coordination file on a protected branch refuses with the
+write seam's own ``PROTECTED_BRANCH_REFUSED`` text instead of asserting the
+capability. PRIMARY kinds keep the #3033 path.
 
 **T016 (FR-006 / SC-004).** When the mission-aware seam signals its
 structured off-checkout refusal (``ActionContextError`` code
@@ -71,14 +75,19 @@ from kernel.git import GitCommandError, GitPath, StatusEntry, is_tracked, status
 from kernel.resolution import resolve_commit_path
 from mission_runtime import (
     CommitTarget,
+    assert_consolidated_write_checkout,
     MissionArtifactKind,
     kind_for_mission_file,
 )
 from specify_cli.core.commit_guard import GuardCapability
 from specify_cli.core.constants import KITTY_SPECS_DIR
 from specify_cli.core.git_ops import get_current_branch
-from specify_cli.coordination.write_seam import is_post_consolidation_write_target
+from specify_cli.coordination.write_seam import (
+    is_post_consolidation_write_target,
+    protected_consolidated_branch_refusal,
+)
 from specify_cli.git import ProtectedBranchCommitError, safe_commit
+from specify_cli.git.protection_policy import ProtectionPolicy
 from specify_cli.git.commit_helpers import (
     SafeCommitBackstopError,
     SafeCommitError,
@@ -461,9 +470,20 @@ def _resolve_capability_for_target(
     kind = _mission_file_kind(repo_root, files, mission_slug)
     if kind is None:
         return GuardCapability.STANDARD
-    if is_post_consolidation_write_target(repo_root, mission_slug, kind, target):
-        return GuardCapability.POST_CONSOLIDATION_WRITE
-    return GuardCapability.STANDARD
+    if not is_post_consolidation_write_target(repo_root, mission_slug, kind, target):
+        return GuardCapability.STANDARD
+    # #8149 (operator ruling 2026-12-13, superseding #3033's direct-to-main
+    # write): a closed Mission's COORDINATION write never lands on a protected
+    # branch; it refuses with the same text the write seam renders. PRIMARY
+    # kinds keep #3033's direct path (``assert_consolidated_write_checkout``
+    # answers ``None`` for them).
+    if assert_consolidated_write_checkout(repo_root, mission_slug, kind) is not None and ProtectionPolicy.resolve_for_mission(
+        repo_root, mission_slug
+    ).is_protected(target.ref):
+        raise ValueError(
+            protected_consolidated_branch_refusal(mission_slug=mission_slug, kind=kind, branch=target.ref, checkout=repo_root)
+        )
+    return GuardCapability.POST_CONSOLIDATION_WRITE
 
 
 def _resolve_file_argument(repo_root: Path, candidate: Path) -> Path:

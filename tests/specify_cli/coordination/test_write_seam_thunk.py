@@ -26,8 +26,8 @@ from typer.testing import CliRunner
 from mission_runtime import MissionArtifactKind
 from specify_cli import app as cli_app
 from specify_cli.coordination.write_seam import (
+    WriteSeamResult,
     WriteSeamUsageError,
-    is_post_consolidation_write_target,
     write_artifact,
 )
 from specify_cli.core.git_ops import resolve_primary_branch
@@ -492,16 +492,16 @@ def test_off_checkout_safe_commit_cli_exits_nonzero_with_no_checkout(
 # ---------------------------------------------------------------------------
 
 
-def test_e2_consolidated_coord_kind_write_commits_and_agrees_with_probe(
+def test_e2_consolidated_coord_kind_write_lands_on_the_invoking_branch_and_agrees_with_probe(
     tmp_path: Path,
 ) -> None:
-    """A genuine E2 write (with content that GENUINELY differs from what is
-    already on 'main' -- FR-012 idempotence means a byte-identical write
-    correctly reports "unchanged", not "committed") lands as ``committed`` on
-    the resolved Primary Branch, and the probe-time recognition
-    (:func:`is_post_consolidation_write_target`) agrees with the actual
-    commit-time destination (NFR-001 -- the probe and the materialiser never
-    disagree about where a write lands).
+    """A genuine E2 write follows the invoking checkout's branch (#8149).
+
+    Operator ruling 2026-12-13 (superseding #3033's direct-to-main write): run
+    on protected ``main`` the write refuses before staging, with no residue;
+    run on a topic branch carrying the landing it commits there, and the
+    probe-time ``write_target`` names exactly that branch (NFR-001 -- the probe
+    and the materialiser never disagree about where a write lands).
     """
     repo = tmp_path / "repo"
     mission_slug, wp_path, target_branch = _build_e2_mission(
@@ -521,49 +521,41 @@ def test_e2_consolidated_coord_kind_write_commits_and_agrees_with_probe(
         )
         return (trace_path,)
 
-    # Probe-time recognition, computed independently of the write below --
-    # NFR-001's "identical phase" invariant means this must equal the ACTUAL
-    # committed destination.
+    def _write() -> WriteSeamResult:
+        return write_artifact(
+            repo_root=repo,
+            mission_slug=mission_slug,
+            kind=MissionArtifactKind.TRACER_FILE,
+            stage=_stage,
+            message=f"chore({mission_slug}): record tracer finding (E2)",
+            policy=policy,
+            entry_id="tooling-friction-1",
+        )
+
+    def _residue() -> list[str]:
+        status = _git(repo, "status", "--porcelain", "--untracked-files=all")
+        return [
+            line[3:].strip()
+            for line in status.stdout.splitlines()
+            if line.strip() and not line[3:].strip().endswith(".kittify/sync-state.json")
+        ]
+
     from mission_runtime import placement_seam
 
-    probed = placement_seam(repo, mission_slug).write_target(MissionArtifactKind.TRACER_FILE)
-    assert is_post_consolidation_write_target(
-        repo, mission_slug, MissionArtifactKind.TRACER_FILE, probed
-    ), probed
-
-    result = write_artifact(
-        repo_root=repo,
-        mission_slug=mission_slug,
-        kind=MissionArtifactKind.TRACER_FILE,
-        stage=_stage,
-        message=f"chore({mission_slug}): record tracer finding (E2)",
-        policy=policy,
-        entry_id="tooling-friction-1",
-    )
-
-    expected_branch = resolve_primary_branch(get_main_repo_root(repo), bias=False)
-    assert result.status == "committed", result
-    assert result.destination_surface == expected_branch, result
-    # Probe/commit phase agreement (NFR-001): the SAME ref the probe
-    # recognised is exactly what the write landed on -- no split-brain.
-    assert probed.ref == result.destination_surface == expected_branch
-    assert result.commit_hash is not None, result
+    refused = _write()
+    assert refused.status == "refused", refused
+    assert "PROTECTED_BRANCH_REFUSED" in (refused.diagnostic or ""), refused
+    assert _residue() == [], "a refused write must leave no residue"
     assert _current_branch_or_head(repo) == "main"
-    # The committed artifact itself must leave no residue at its OWN path
-    # (SC-003's guarantee extends to the success path too: the thunk wrote
-    # exactly once, and that write is now committed, not untracked).
-    # ``.kittify/sync-state.json`` is unrelated, pre-existing spec-kitty sync
-    # bookkeeping noise (emitted by safe_commit's own local-commit
-    # notification for any kitty-specs/ write) -- not residue this WP's
-    # thunk contract is about, so it is excluded rather than asserted away.
-    status = _git(repo, "status", "--porcelain", "--untracked-files=all")
-    residual_paths = [
-        line[3:].strip()
-        for line in status.stdout.splitlines()
-        if line.strip() and not line[3:].strip().endswith(".kittify/sync-state.json")
-    ]
-    assert residual_paths == [], f"expected no artifact residue, got: {residual_paths!r}"
-    assert not trace_path.exists() or _git(
+
+    _git(repo, "switch", "-q", "-c", "verdict/post-close")
+    probed = placement_seam(repo, mission_slug).write_target(MissionArtifactKind.TRACER_FILE)
+    result = _write()
+    assert result.status == "committed", result
+    assert probed.ref == result.destination_surface == "verdict/post-close"
+    assert result.commit_hash is not None, result
+    assert _residue() == [], f"expected no artifact residue, got: {_residue()!r}"
+    assert _git(
         repo, "log", "--oneline", "-1", "--", str(trace_path.relative_to(repo))
     ).stdout.strip(), "trace_path must be committed, not left as untracked residue"
 

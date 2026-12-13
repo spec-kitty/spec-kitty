@@ -283,7 +283,12 @@ and the readers agree, as before):
     names a branch that does: the target, or the Primary Branch once published.
   - `PROTECTED_BRANCH_REFUSED` when the invoking branch is protected (for example `main`
     itself). It names the route: `git switch -c <topic>`, run again, integrate by pull request.
-    The protected-flow capability of the direct commit path never bypasses this.
+    The protected-flow capability of the direct commit path never bypasses this, and
+    `spec-kitty safe-commit` of a coordination-kind file refuses with the same text.
+  - **This reverses #3033's direct-to-`main` write for coordination kinds** (operator ruling
+    2026-12-13, asked again once the conflict was found). Since #3033 a published Mission's
+    coordination write committed onto protected `main` through `POST_CONSOLIDATION_WRITE`.
+    It now refuses there. PRIMARY kinds keep that path unchanged.
   - `write_dir` and the readers never refuse. When the invoking branch does not carry the
     landing they fall back to the repository root checkout's consolidated surface.
 - A commit the router refuses after staging restores the acceptance matrix, through the

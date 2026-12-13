@@ -467,6 +467,11 @@ _PROTECTED_CONSOLIDATED_BRANCH_TEMPLATE = (
 )
 
 
+def protected_consolidated_branch_refusal(*, mission_slug: str, kind: MissionArtifactKind, branch: str, checkout: Path) -> str:
+    """#8149: the one refusal text for a closed-phase coordination write on a protected branch."""
+    return _PROTECTED_CONSOLIDATED_BRANCH_TEMPLATE.format(mission_slug=mission_slug, kind_value=kind.value, branch=branch, checkout=checkout)
+
+
 def _consolidated_write_or_refusal(
     repo_root: Path,
     mission_slug: str,
@@ -495,7 +500,7 @@ def _consolidated_write_or_refusal(
             status=_STATUS_REFUSED,
             entry_id=entry_id,
             destination_surface=None,
-            diagnostic=_PROTECTED_CONSOLIDATED_BRANCH_TEMPLATE.format(mission_slug=mission_slug, kind_value=kind.value, branch=branch, checkout=checkout),
+            diagnostic=protected_consolidated_branch_refusal(mission_slug=mission_slug, kind=kind, branch=branch, checkout=checkout),
         )
     return consolidated
 
