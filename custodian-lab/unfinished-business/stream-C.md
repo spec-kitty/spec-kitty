@@ -382,3 +382,90 @@ planned use. [R] Removing the manifest, its exclude line and the five checked
 paths is behaviour-preserving for the shipped wheel, but it touches packaging
 gates and contradicts an Accepted ADR's text, so it needs the ADR amended or
 superseded first. Not prepared.
+
+## Addendum 2: classifications requested by stream B
+
+Stream B (`stream-B.md` §5.3 and §7) asked for the nine repository-root entry
+points and the two `meta.json` reader paths on the five-way scale.
+
+### The nine repository-root entry points
+
+[RV] I ran seven of them from six starting points in a disposable fixture
+(main checkout root and subdirectory, linked worktree, a submodule without
+`.kittify`, a plain git repository without `.kittify`, a `.kittify` directory
+with no git), with `SPECIFY_REPO_ROOT` unset. The other two were read only.
+
+| Entry point | What it answers | Class |
+|---|---|---|
+| `core.paths.locate_project_root` | Which project am I in? Env override, then `.git` pointer walk, then `.kittify` marker. Returns `None`. | (1) |
+| `core.paths.resolve_canonical_root` | Same question from the file system only, no env override, no marker fallback. Raises. | (3), see below |
+| `charter.resolution.resolve_canonical_repo_root` | Which main checkout owns this git common directory? Asks git. Raises outside a repository. | (1) for charter's layer; (5) where it disagrees, see below |
+| `core.paths.get_main_repo_root` | Given a checkout root, follow its worktree pointer. No walk: from a subdirectory it returns the subdirectory [RV]. | (1), a primitive under the others |
+| `kernel.git_topology.git_common_dir` | The shared `.git` directory, not a root. | (1), a primitive |
+| `task_utils.find_repo_root` | `locate_project_root` plus a plain-git fallback, raising the task CLI's error type. | (4), adapter |
+| `core.project_resolver.locate_project_root` | A deferred-import delegate to the `core.paths` function, kept for import-cycle safety. 4 src importers. | (4) |
+| `workspace.root_resolver` (re-export of `resolve_canonical_root`) | Re-export left after its own duplicate parser was collapsed. Its docstring states the exit: "re-point before delete". 5 import sites still use it. | (3), exit stated and not taken |
+| `charter.activation._project_root_candidates.resolve_project_root` | Not a repository root at all: the project pack layer directory. | (1), name collision only |
+
+`get_status_read_root` is not on B's list but belongs beside them: it
+returns the current worktree on purpose (#984). Class (1).
+
+**Where they agree.** [RV] From a main checkout, its subdirectory, a linked
+worktree and a plain git repository, every discovery function returned the
+same root.
+
+**Where they disagree.**
+- [RV] **Submodule without `.kittify` inside a project.** The file walkers
+  (`locate_project_root`, `resolve_canonical_root`, `find_repo_root`) returned
+  the superproject. `charter.resolution.resolve_canonical_repo_root` returned
+  the submodule. Both are documented choices: `core/paths.py:419-423` keeps
+  walking past a non-worktree pointer without a marker;
+  `charter/resolution.py:102-110` says "never the superproject" (#2011,
+  #5353). Two root authorities with opposite rules for one case.
+- [RV] **`.kittify` with no git.** The marker-based functions return the
+  directory; the git-based ones raise. [I] Different questions, and the
+  migration runner already models it (`requires_git_repository`). Not a
+  defect.
+
+[I] So the nine are **three real resolvers, two primitives, three adapters or
+re-exports and one unrelated function**. The hypothesis holds for the pair
+`core.paths` vs `charter.resolution`: the charter layer cannot import
+`specify_cli`, so it grew its own canonical-root resolver on a different
+mechanism (git, not file parsing). The layer rule generated the duplicate, as
+with the SPDD activation reader (§4). The two `core.paths` functions are a
+transition inside one module: `resolve_canonical_root` is called "the single
+worktree-pointer parser" while `locate_project_root` still walks beside it
+with an env override and a marker fallback the other lacks.
+
+[H] The plain-git fallback in `find_repo_root` may be unreachable, because
+`locate_project_root` already returned the plain repository in the probe. Not
+verified against every input.
+
+[R] The submodule disagreement needs a ruling on which answer is intended
+before any consolidation. The two class (4) adapters and the class (3)
+re-export are safe to drain mechanically, but that is import-path churn across
+status and migration modules that RC9 work also touches. Not prepared.
+
+*Fixture note:* a seventh starting point (a worktree subdirectory) used a
+directory that did not exist in the worktree; its row is discarded.
+
+### The two `meta.json` reader paths
+
+- [O] `core.paths.load_meta_fail_closed` answers "decode this directory's
+  `meta.json`, typed error on corruption, `None` when absent". It delegates to
+  the one parser `mission_metadata.load_meta`, which delegates to the one
+  decoder `kernel.meta_decode`.
+- [O] `_read_path_resolver.read_primary_meta` answers "which directory holds
+  this Mission's primary `meta.json`" (root checkout, topic-branch holder,
+  planning-branch holder, canonicalised handle) and then **calls
+  `load_meta_fail_closed`** (`_read_path_resolver.py:869,886`).
+- [O] `literal_primary_meta` in the same module uses the silent adapter
+  `load_meta_or_empty` on purpose: the write-lock key must never raise.
+- [O] `task_utils.support.load_meta` is a path-signature adapter over the same
+  parser and says so.
+
+[I] **Class (1). Not parallel tracks.** One decoder, one parser, and adapters
+that differ by stated error contract; the second "reader path" is a locator
+stacked on the first. This disproves the hypothesis for `meta.json`. The cost
+stream B saw is real but different: location logic and decoding are imported
+from two hub modules, which is B's finding, not a duplicate.
