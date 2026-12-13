@@ -30,38 +30,39 @@ wrote this synthesis. Labels: **[O]** observation (cited), **[I]** interpretatio
 
 ## 1. Immediate rc9 concerns
 
-1. **#8149 is confirmed, on the default flow too.** [O] Run through the real CLI
-   (`agent mission acceptance-verdict`) on synthetic consolidated state, built
-   with the #3033 test helpers and real git:
-   - **Coordination branch kept:** the command exits 0 and reports `committed`,
-     but the verdict lands on the coordination branch only. `main` still reads
-     `deferred`.
-   - **Coordination branch removed:** the command exits 1 with a raw
-     `CoordinationBranchDeleted` traceback. That is the normal end state after
-     `consolidate`.
-   - **A Mission targeting `main` never becomes PUBLISHED:**
-     `lifecycle_phase.py:294-300` treats a Mission as CONSOLIDATED while its
-     target ref exists, and `main` always exists.
-   - **The refusal's remedy is false:** it tells the operator to stamp
-     `merged_at`, but `surface_resolver.py:216-230` never reads `merged_at`.
+1. **#8149 is confirmed, but narrower than first reported** (corrected after the
+   independent reviewer ran the full `consolidate` flow). [O]
+   - **Coordination branch kept (`consolidate --keep-branch`):** the verdict exits
+     0 with `committed` but lands on the coordination branch only; the target
+     still reads the old result. Silent divergence, confirmed.
+   - **Plain `consolidate` (default):** the branch is deleted and `meta.json`
+     flattened; a later verdict commits correctly on the target. The earlier
+     default-flow traceback claim is **refuted**.
+   - **Traceback:** only when `meta.json` still names a removed coordination
+     branch (older Missions, manual deletion). Found from source, not run on
+     real state. Its remedy text about `merged_at` is false
+     (`surface_resolver.py:216-230`).
+   - **Never PUBLISHED while the target ref exists:** confirmed at runtime
+     (`lifecycle_phase.py:294-300`).
 
-   [R] Classify a landed Mission by the landing marker, or by the target tip
-   being contained in the primary branch, not by the target ref being absent.
-   Render the deleted-branch case as a refusal. The first regression test is the
-   real default flow: consolidate to `main`, teardown, then `acceptance-verdict`.
-   Check #4169 and #7991 against the same fix. No fix PR exists.
+   [R] Classify a landed Mission by the landing marker, not target-ref absence.
+   Render the deleted-branch case as a refusal with a correct remedy. The first
+   regression test is the `--keep-branch` flow (fails today; the default flow
+   passes). Check #4169 and #7991. No fix PR exists.
 2. **#8098 is real but not integrity.** [O]
    - An upgrade from 3.2.7 reports success and leaves no `charter.yaml`.
    - `accept.py:107-110` tells users to run `upgrade` for a migration that no
      longer exists.
 
    [R] Correct the text with rc9; any repair command is 4.x work.
-3. **#8152 item 2: the two workers disagree.** [O] The triage runner reproduced a
-   preview/apply divergence on a 3.2.7 project with a corrupt `schema_version`:
-   the preview blocks, and `upgrade --yes` exits 0 and re-stamps the schema.
-   Stream D did not reproduce it at 4.0.0rc8. [I] The difference is probably the
-   starting version. Still open. PR #8156 types the refusal code only and should
-   not close #8152.
+3. **#8152 item 2: reproduced** (settled by the independent reviewer). [O]
+   With `schema_version: -5`, `upgrade --plan-json` blocks (exit 6,
+   `project_corrupt`), `--dry-run` does not, and `upgrade --yes` exits 0 and
+   re-stamps the schema as 3. With `"abc"` there is no divergence (treated as
+   absent), though the triage runner reported a block for it; unreconciled.
+   Identical on 3.2.7- and rc8-stamped projects, so the start-version
+   explanation is refuted. PR #8156 types the refusal code only and should not
+   close #8152.
 4. **#8051 is an rc9 utility item.** [O] A re-run after a gate-FAIL rollback
    refuses `COORD_LATE_PROJECTION_REFUSED`. Nothing is lost, and
    `consolidate --abort` recovers. [R] Name the workaround in the rc9 notes
@@ -206,7 +207,7 @@ actual extractability holds for kernel and charter only.
 6. Only after steps 3 and 5: route offering reads and delete the matching Core
    modules in the same increment.
 7. If the runtime packages should stand alone: move `_read_path_resolver` and the
-   `core.paths` subset down. [H] Removes most of the 93 edges.
+   `core.paths` subset down. [H] Removes most of the 93 edges (90 function-local, 3 module-level).
 
 ## 6. Legacy ownership (stream E)
 
@@ -231,15 +232,15 @@ actual extractability holds for kernel and charter only.
 3. Upgrade floor: whether "3.7x" was a slip for 3.2.7; whether the floor should
    also gate `migrate` subcommands (F3); whether an ADR should record it.
 4. F1: whether `migrate_lifecycle_envelope` is meant to run on 3.2.7 projects.
-5. #8096 ruling; #8152 item 2 fixture.
+5. #8096 ruling.
 6. #8155: lockfile integrity posture and PDF weight.
 7. Whether Wayfinder corrections and the open allocation in §5 step 1 go to the
    Architect now.
 
 ## 8. Limitations
 
-- **Workflow fixtures were synthetic.** No full `consolidate` run was used for
-  #8149, and the two-hop path from a pre-3.2.7 project was not exercised.
+- **#8149 was corrected by a full `consolidate` run** (reviewer; target `topic`, not
+  `main`). The two-hop path from a pre-3.2.7 project was not exercised.
 - **Shallow history.** Clones had 50 commits, so history came from the GitHub
   API and ADRs.
 - **Stream A could not attach Wayfinder.** Its findings were not de-duplicated
