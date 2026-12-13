@@ -2,7 +2,10 @@
 
 from __future__ import annotations
 
-KITTY_SPECS_DIR = "kitty-specs"
+# Owned by ``kernel.project_layout`` so the layers below ``specify_cli`` can name
+# the Mission base location without importing upward; re-exported here.
+from kernel.project_layout import KITTY_SPECS_DIR
+
 KITTIFY_DIR = ".kittify"
 WORKTREES_DIR = ".worktrees"
 

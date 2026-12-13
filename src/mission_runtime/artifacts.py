@@ -16,7 +16,7 @@ from mission_runtime.context import (
     MissionTopology,
     routes_through_coordination,
 )
-from specify_cli.core.constants import KITTY_SPECS_DIR
+from kernel.project_layout import KITTY_SPECS_DIR
 from kernel.paths import to_posix
 
 
