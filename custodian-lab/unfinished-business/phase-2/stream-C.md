@@ -361,3 +361,54 @@ a manual `CI Modules` run in `full` mode before landing; #8196 says so.
 The first commit of #8196 carries the session's standard co-author trailer,
 which names the assistant product. An amend was refused in this session.
 Every later commit omits the product name.
+
+## Addendum: after the final summary (same day)
+
+Later dispatcher messages added the "Paw and Claw" commission (retire
+compensating mechanisms instead of tuning them). What I did and did not do:
+
+- [relayed] #8196 and #8198 were flipped to ready by the dispatcher; the
+  lander squashes at landing. #8203 goes to the lander's review squad.
+- [RV] #8202 (stream A's header rewording, handed to me) is consistent with
+  #8198 and not redundant; a trial merge of the two heads is clean. Unchanged.
+- [RV] Open Packs pin: core pins built-in at `a79c3631`; open-packs `main` is
+  804 commits ahead (300 or more changed files). The Purpose-before-proxy
+  directive is on open-packs `main` and absent from core's fetched trees;
+  open-packs #402 is an open draft. [R] Bump later, as its own allocated PR:
+  the content ships to every consumer, and core already binds the directive
+  through `CLAUDE.md`. Not verified: digest, `requires_core`, a trial vendor.
+- Status to charter chain, for allocation: carrier one is
+  `status/models.py` -> `mission_metadata` -> `charter.activation.api`
+  (`read_mission_type`, one use). Carrier two is `status/models.py` ->
+  `retrospective.schema`, whose package root imports `generator.py`, which
+  imports the activation API. [RV] Deferring carrier one alone changed nothing;
+  both together were not tried.
+
+**Retiring the size ratchet: stopped before starting, escalated.** The
+dispatcher approved one PR deleting `tests/architectural/test_ratchet_baselines.py`,
+`_baselines.yaml`, `own_root_ratios`, the stale drain promises and the quota
+text, as routine removal. Scoping it showed it is not routine [O]:
+
+- The charter's **"Burn-down Policy (binding per HiC §5a.2 / C-004)"**
+  (`.kittify/charter/charter.md`, about line 788) says every mutable
+  architectural allowlist "is governed by a baseline in
+  `tests/architectural/_baselines.yaml`. Growth above baseline FAILS CI", and
+  clause (b) sets the Cat-7 quota ("shrinks by >= 2 entries per major release;
+  target 0 by 4.0"). Deleting the file and the quota text removes what a
+  binding charter section requires.
+- ADR `2026-09-30-1` (allowlist ratchets are priced debt) is built on the same
+  file.
+- 49 files outside reports and archives name the file or the meta-test,
+  among them five gate modules, a how-to and the CI gate reference.
+
+[I] This is a change to a governance contract. The commission itself says to
+escalate those, and the charter can only be amended by the operator. No branch
+was created and nothing was changed. [R] The operator decides whether to amend
+the Burn-down Policy; the removal PR follows that amendment, on top of #8198.
+Reducing #8202 to its `AGENTS.md` bullet depends on the same decision and was
+not done.
+
+Handed to a fresh runner with this file as the brief: the flag-residue
+follow-up PR (§4), the retire-first baseline work once the charter question is
+answered, the reachability guard against the package-root rule, the #7155
+items, the Doc Kitty #8155 assessment.
