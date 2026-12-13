@@ -94,6 +94,7 @@ _WP_STATUS_MANIFEST_HELP = (
     "Applies only to WPs seeded in the same run, so it must be complete on the first live run."
 )
 _WP_STATUS_JSON_HELP = "Emit the per-Mission repair result and summary as structured JSON."
+_VERDICT_PROVENANCE_CMD = "backfill-verdict-provenance"
 _DRY_RUN_FLAG = "--dry-run"
 _MISSION_FLAG = "--mission"
 _MISSION_METAVAR = "HANDLE"
@@ -1625,6 +1626,54 @@ def backfill_wp_status_cmd(
         evidence_manifest=evidence_manifest,
         json_output=json_output,
     )
+    if exit_code != 0:
+        raise typer.Exit(exit_code)
+
+
+@app.command(name=_VERDICT_PROVENANCE_CMD)
+def backfill_verdict_provenance_cmd(
+    dry_run: Annotated[bool, typer.Option(_DRY_RUN_FLAG, help="Report the work packages that would be backfilled; write nothing.")] = False,
+    mission: Annotated[
+        str | None,
+        typer.Option(_MISSION_FLAG, help=_MISSION_HELP, metavar=_MISSION_METAVAR),
+    ] = None,
+    json_output: Annotated[bool, typer.Option(_JSON_FLAG, help="Emit the per-Mission result as structured JSON.")] = False,
+) -> None:
+    """Backfill stranded review verdicts into the event log (#8098).
+
+    A work package whose terminal ``review-cycle-N.md`` carries a legacy
+    frontmatter verdict, while ``status.events.jsonl`` has no ``review_result``
+    for it, is *stranded*: the event log is the only verdict authority, so the
+    verdict is invisible. ``spec-kitty accept`` reports it. This command appends
+    the historical ``review_result`` event (timestamped with the artifact's own
+    ``reviewed_at``) to the Mission's event log. It is idempotent: a re-run
+    appends nothing. Nothing is committed; commit the changed event logs.
+
+    A Mission whose status log lives on a live coordination surface is refused
+    (``COORD_SURFACE_LIVE``, nothing written): consolidate it first.
+
+    Exit codes: ``0`` when every visited Mission was repaired, needed nothing or
+    was refused as ``COORD_SURFACE_LIVE``; ``1`` on a per-Mission error or a
+    refused selector; ``2`` for an unknown or ambiguous ``--mission`` handle
+    (human output; ``1`` under ``--json``).
+
+    Examples:
+
+        spec-kitty migrate backfill-verdict-provenance --dry-run
+
+        spec-kitty migrate backfill-verdict-provenance --mission my-mission
+    """
+    from specify_cli.cli.commands.migrate.backfill_verdict_provenance import run_backfill_verdict_provenance
+
+    repo_root = locate_project_root()
+    if repo_root is None:
+        if json_output:
+            console.emit_json({"success": False, "error_code": _NO_PROJECT_ROOT_CODE, "error": _NO_PROJECT_ROOT})
+        else:
+            _error(_NO_PROJECT_ROOT)
+        raise typer.Exit(1)
+
+    exit_code = run_backfill_verdict_provenance(repo_root, mission=mission, dry_run=dry_run, json_output=json_output)
     if exit_code != 0:
         raise typer.Exit(exit_code)
 

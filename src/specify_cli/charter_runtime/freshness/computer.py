@@ -140,20 +140,25 @@ _REMEDIATE_CHARTER_SYNTHESIZE = "spec-kitty charter synthesize"
 _REMEDIATE_GENERATE_NO_INTERVIEW = "spec-kitty charter generate --no-from-interview"
 
 #: F2 (a legacy ``governance.yaml``/``directives.yaml``/``metadata.yaml``/
-#: ``references.yaml`` bundle present, ``charter.yaml`` not yet generated)
-#: remediation for the same ``missing`` state (H3, #2831 HIGH finding).
-#: ``spec-kitty charter generate --no-from-interview`` generates a DEFAULT
-#: charter.yaml from scratch — it does not read the legacy bundle at all, so
-#: an operator with real governance content silently loses it (the operator
-#: is told "fixed" while their governance intent is discarded). An F2 project
-#: predates the 3.2.7 upgrade floor, so ``spec-kitty upgrade --yes`` refuses
-#: it and names the route through 3.2.7, whose upgrade composes ``charter.yaml``
-#: FROM the legacy bundle — the content-preserving path. See
-#: ``tests/architectural/test_remediation_effectiveness.py::
-#: _assert_remediation_routes_through_upgrade_floor``
-#: for the proof that the refusal names that route and leaves the bundle
-#: untouched.
-_REMEDIATE_UPGRADE_YES = "spec-kitty upgrade --yes"
+#: ``references.yaml`` bundle present, ``charter.yaml`` not yet generated) has no
+#: command remediation (#8098). The fold that composed ``charter.yaml`` from the
+#: bundle (``consolidate_charter_bundle_fold``) ran on every upgrade into 3.2.6rc1
+#: or later and was removed with the migrations below the 3.2.7 upgrade floor, so
+#: ``spec-kitty upgrade`` no longer reaches it: on a project recorded at 3.2.7 or
+#: later it exits 0 and leaves the bundle as it is. ``spec-kitty charter generate
+#: --no-from-interview`` never reads the bundle, so naming it would silently drop
+#: the governance content (H3, #2831), and preflight runs a remediation by itself.
+#: The state is a reviewed exemption (``_EXEMPT_STATES``); its ``detail`` names the
+#: two routes that work: the 3.2.7 upgrade for a project not yet upgraded through
+#: it, and a semi-manual port otherwise (operator ruling 2026-12-13: a semi-manual
+#: step is acceptable for 4.0).
+_F2_ROUTE_DETAIL = (
+    "Spec Kitty 4.0 no longer folds a legacy bundle into charter.yaml. If this project was "
+    "never upgraded through 3.2.7, upgrade it with spec-kitty-cli==3.2.7 first: that upgrade "
+    "composes charter.yaml from these files. Otherwise carry their governance into charter.yaml "
+    "by hand (for example `spec-kitty charter interview`, then `spec-kitty charter generate`), "
+    "keeping the files as reference until it is done."
+)
 
 
 # ---------------------------------------------------------------------------
@@ -477,6 +482,21 @@ def _latest_mtime(paths: list[Path]) -> str | None:
 # ---------------------------------------------------------------------------
 
 
+def _legacy_bundle_unfolded_state(repo_root: Path) -> FreshnessSubState:
+    """The F2 ``missing`` state: a legacy bundle, no ``charter.yaml``, and no command that folds it (#8098).
+
+    One construction for both producers that report it (``charter_source`` and
+    ``synced_bundle``), so the reviewed exemption is one ``(function, state)`` pair,
+    disjoint from the F1 ``missing`` sites that keep their command.
+    """
+    return FreshnessSubState(
+        state="missing",
+        last_change=None,
+        remediation=None,
+        detail=f"{_missing_charter_source_detail(repo_root)}. {_F2_ROUTE_DETAIL}",
+    )
+
+
 def _compute_charter_source(repo_root: Path) -> FreshnessSubState:
     """Report presence/parseability of the resolving charter source.
 
@@ -513,21 +533,16 @@ def _compute_charter_source(repo_root: Path) -> FreshnessSubState:
     :data:`_REMEDIATE_GENERATE_NO_INTERVIEW` even though that command
     generates a DEFAULT charter and never reads the legacy bundle — an
     operator with real governance content in F2 silently lost it. F2 (a
-    legacy bundle detected via :func:`_legacy_bundle_present`) now gets
-    :data:`_REMEDIATE_UPGRADE_YES`, which reaches
-    ``ConsolidateCharterBundleMigration`` and composes ``charter.yaml`` FROM
-    the legacy bundle instead of overwriting it with a blank one.
+    legacy bundle detected via :func:`_legacy_bundle_present`) gets no command
+    (#8098: the fold that composed ``charter.yaml`` from the bundle is gone, see
+    :data:`_F2_ROUTE_DETAIL`), only a detail naming the routes that work, never a
+    blank ``charter.yaml`` over the operator's content.
     """
     charter_yaml_path = repo_root / _CHARTER_DIR / _CHARTER_YAML_FILENAME
 
     if not charter_yaml_path.exists():
         if _legacy_bundle_present(repo_root):
-            return FreshnessSubState(
-                state="missing",
-                last_change=None,
-                remediation=_REMEDIATE_UPGRADE_YES,
-                detail=_missing_charter_source_detail(repo_root),
-            )
+            return _legacy_bundle_unfolded_state(repo_root)
         return FreshnessSubState(
             state="missing",
             last_change=None,
@@ -612,12 +627,7 @@ def _compute_synced_bundle(
     existing = [p for p in bundle_paths if p.exists()]
     if not existing:
         if _legacy_bundle_present(repo_root):
-            return FreshnessSubState(
-                state="missing",
-                last_change=None,
-                remediation=_REMEDIATE_UPGRADE_YES,
-                detail=charter_source.detail,
-            )
+            return _legacy_bundle_unfolded_state(repo_root)
         return FreshnessSubState(
             state="missing",
             last_change=None,

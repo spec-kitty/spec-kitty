@@ -3598,34 +3598,36 @@ _Migration commands: update .kittify/ layout and backfill identity fields in leg
 │ --help     -h        Show this message and exit.                             │
 ╰──────────────────────────────────────────────────────────────────────────────╯
 ╭─ Commands ───────────────────────────────────────────────────────────────────╮
-│ backfill-identity          Write a ULID mission_id into any meta.json that   │
-│                            lacks one.                                        │
-│ backfill-merge-commit      Record a GitHub PR's real merge commit as a       │
-│                            mission's review baseline (#4231).                │
-│ backfill-topology          Persist each legacy mission's MissionTopology     │
-│                            into its meta.json.                               │
-│ backfill-mission-type      Mint a profile-resolving ``mission_type`` into    │
-│                            legacy ``meta.json`` (rc3 M0).                    │
-│ charter-encoding           Scan charter content for non-UTF-8 encodings;     │
-│                            normalize-or-fail-loud.                           │
-│ backfill-provenance        FR-014: backfill provenance onto legacy           │
-│                            acceptance-matrix.json invariants.                │
-│ normalize-lifecycle        Normalize legacy ``kitty-specs`` missions for the │
-│                            MVP lifecycle model.                              │
-│ rewrite-opposed-by         Rewrite a pack's legacy ``opposed_by`` entries    │
-│                            into DRG edges.                                   │
-│ backfill-runtime-state     Seed legacy runtime state as events, verify       │
-│                            fail-closed, and flip status_phase.               │
-│ backfill-wp-status         Seed the lane events a Mission's WP files lack,   │
-│                            so the status snapshot counts every WP (#5579).   │
-│ rebaseline-dossier-hashes  One-time re-baseline of recorded dossier snapshot │
-│                            hashes (FR-009, WP05).                            │
-│ repin-hooks                Re-pin this repository's pre-commit hook to the   │
-│                            current interpreter (#254).                       │
-│ ledger                     Report the migration ledger: which setup steps    │
-│                            have run, and their state.                        │
-│ activation-ledger          Move charter activation keys into the activation  │
-│                            ledger, and nothing else.                         │
+│ backfill-identity            Write a ULID mission_id into any meta.json that │
+│                              lacks one.                                      │
+│ backfill-merge-commit        Record a GitHub PR's real merge commit as a     │
+│                              mission's review baseline (#4231).              │
+│ backfill-topology            Persist each legacy mission's MissionTopology   │
+│                              into its meta.json.                             │
+│ backfill-mission-type        Mint a profile-resolving ``mission_type`` into  │
+│                              legacy ``meta.json`` (rc3 M0).                  │
+│ charter-encoding             Scan charter content for non-UTF-8 encodings;   │
+│                              normalize-or-fail-loud.                         │
+│ backfill-provenance          FR-014: backfill provenance onto legacy         │
+│                              acceptance-matrix.json invariants.              │
+│ normalize-lifecycle          Normalize legacy ``kitty-specs`` missions for   │
+│                              the MVP lifecycle model.                        │
+│ rewrite-opposed-by           Rewrite a pack's legacy ``opposed_by`` entries  │
+│                              into DRG edges.                                 │
+│ backfill-runtime-state       Seed legacy runtime state as events, verify     │
+│                              fail-closed, and flip status_phase.             │
+│ backfill-wp-status           Seed the lane events a Mission's WP files lack, │
+│                              so the status snapshot counts every WP (#5579). │
+│ backfill-verdict-provenance  Backfill stranded review verdicts into the      │
+│                              event log (#8098).                              │
+│ rebaseline-dossier-hashes    One-time re-baseline of recorded dossier        │
+│                              snapshot hashes (FR-009, WP05).                 │
+│ repin-hooks                  Re-pin this repository's pre-commit hook to the │
+│                              current interpreter (#254).                     │
+│ ledger                       Report the migration ledger: which setup steps  │
+│                              have run, and their state.                      │
+│ activation-ledger            Move charter activation keys into the           │
+│                              activation ledger, and nothing else.            │
 ╰──────────────────────────────────────────────────────────────────────────────╯
 ```
 
@@ -4257,6 +4259,46 @@ _Migration commands: update .kittify/ layout and backfill identity fields in leg
 │ --mission          SLUG  Scope to a single mission slug (e.g. 083-foo-bar).  │
 │                          Omit to process all.                                │
 │ --help     -h            Show this message and exit.                         │
+╰──────────────────────────────────────────────────────────────────────────────╯
+```
+
+## spec-kitty migrate backfill-verdict-provenance
+
+```
+ Usage: spec-kitty migrate backfill-verdict-provenance
+            [OPTIONS]
+
+ Backfill stranded review verdicts into the event log (#8098).
+
+ A work package whose terminal ``review-cycle-N.md`` carries a legacy
+ frontmatter verdict, while ``status.events.jsonl`` has no ``review_result``
+ for it, is *stranded*: the event log is the only verdict authority, so the
+ verdict is invisible. ``spec-kitty accept`` reports it. This command appends
+ the historical ``review_result`` event (timestamped with the artifact's own
+ ``reviewed_at``) to the Mission's event log. It is idempotent: a re-run
+ appends nothing. Nothing is committed; commit the changed event logs.
+
+ A Mission whose status log lives on a live coordination surface is refused
+ (``COORD_SURFACE_LIVE``, nothing written): consolidate it first.
+
+ Exit codes: ``0`` when every visited Mission was repaired, needed nothing or
+ was refused as ``COORD_SURFACE_LIVE``; ``1`` on a per-Mission error or a
+ refused selector; ``2`` for an unknown or ambiguous ``--mission`` handle
+ (human output; ``1`` under ``--json``).
+
+ Examples:
+
+     spec-kitty migrate backfill-verdict-provenance --dry-run
+
+     spec-kitty migrate backfill-verdict-provenance --mission my-mission
+
+╭─ Options ────────────────────────────────────────────────────────────────────╮
+│ --dry-run                  Report the work packages that would be            │
+│                            backfilled; write nothing.                        │
+│ --mission          HANDLE  Scope to a single mission (mission_id / mid8 /    │
+│                            slug). Omit to process the whole corpus.          │
+│ --json                     Emit the per-Mission result as structured JSON.   │
+│ --help     -h              Show this message and exit.                       │
 ╰──────────────────────────────────────────────────────────────────────────────╯
 ```
 
