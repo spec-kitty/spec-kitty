@@ -3448,6 +3448,16 @@ def resolve_artifact_surface(
     if recovered is not None:
         primary_dir = recovered
     canonical_slug = primary_dir.name
+    phase = resolve_lifecycle_phase(canonical_slug, primary_root, resolver=resolver)
+    # #8149: reads follow writes. Once consolidation has closed, the coordination kinds the
+    # consolidated surface takes are written to the root-checkout Mission dir
+    # (``PlacementSeam.write_dir``), so a read of them resolves there too -- stamped
+    # CONSOLIDATED, never the coordination dir a retained coordination worktree still holds,
+    # and without probing a coordination branch consolidation may have torn down.
+    # STATUS_STATE / DECISION_LOG reads stay unchanged (SC-005; the status read door owns
+    # STATUS_STATE's landed source).
+    if phase in _CONSOLIDATION_CLOSED_PHASES and kind in _E2_CONSOLIDATED_ELIGIBLE_KINDS and not is_primary_artifact_kind(kind):
+        return ResolvedSurface(path=primary_dir, surface_kind=TopologySurface.CONSOLIDATED)
     surface_kind, coord_dir = _classify_artifact_surface(
         primary_root,
         canonical_slug,
@@ -3471,7 +3481,6 @@ def resolve_artifact_surface(
     # leaves ``consolidated`` ``None`` — "n/a" per data-model.md — so
     # ``translate_surface(CONSOLIDATED, …)`` keeps refusing with its
     # existing "no resolved location" guard before any consolidation exists.
-    phase = resolve_lifecycle_phase(canonical_slug, primary_root, resolver=resolver)
     consolidated_dir = None if phase is LifecyclePhase.PRE_CONSOLIDATION else primary_dir
     locations = SurfaceLocations(primary=primary_dir, coord=coord_dir, consolidated=consolidated_dir)
     return ResolvedSurface(

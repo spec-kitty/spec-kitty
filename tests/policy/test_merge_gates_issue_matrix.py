@@ -53,6 +53,7 @@ from specify_cli.policy.config import MergeGateConfig, load_policy_config
 from specify_cli.policy.merge_gates import GateVerdict, evaluate_merge_gates
 from specify_cli.tasks.issue_reference_discovery import gating_issue_numbers
 from tests._factories.coord_mission import CoordMission, make_coord_mission
+from tests.mission_runtime.test_issue_matrix_ref_read import _open_consolidation_record
 
 pytestmark = [pytest.mark.unit, pytest.mark.git_repo]
 
@@ -222,6 +223,9 @@ def _build_coord_mission(
     # retained REF; there is no coord worktree materialized on disk (the
     # post-consolidation case FR-005 threads through).
     _git(repo, "checkout", "-q", target_branch)
+    # The merge gates run inside ``consolidate``, whose record is open while they read
+    # (CONSOLIDATING): the coordination ref is still the read source then (#8149).
+    _open_consolidation_record(repo, mission_id)
 
     return mission_slug, feature_dir
 

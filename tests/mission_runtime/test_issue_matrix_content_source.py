@@ -38,6 +38,7 @@ from mission_runtime.issue_matrix_partition import resolve_issue_matrix_partitio
 from specify_cli.cli.commands.review._issue_matrix import IssueMatrixVerdict, validate_issue_matrix
 from specify_cli.mission_metadata import load_meta, write_meta
 from specify_cli.status.doctor import check_issue_matrix
+from tests.mission_runtime.test_issue_matrix_ref_read import _open_consolidation_record
 from specify_cli.tasks.issue_matrix_migration import (
     issue_matrix_artifact_present,
     load_issue_matrix,
@@ -133,7 +134,10 @@ def _build_post_consolidation_coord_mission(repo: Path, *, mid8: str) -> tuple[s
     real ``fixed`` verdict -- proving a read that resolves the coord ref, not
     the primary residue. Mirrors
     ``tests/mission_runtime/test_issue_matrix_ref_read.py::
-    _build_consolidated_coord_mission``.
+    _build_consolidated_coord_mission``: consolidate's record stays open
+    (CONSOLIDATING), the one phase in which the coordination ref is still the
+    read source (#8149; once consolidation closes, the read follows writes to
+    the Target Ref).
     """
     from specify_cli.consolidation.baseline import record_baseline_merge_commit
 
@@ -176,6 +180,7 @@ def _build_post_consolidation_coord_mission(repo: Path, *, mid8: str) -> tuple[s
     # HEAD returns to the target branch -- the coordination branch is only a
     # retained REF; there is no coord worktree materialized on disk.
     _git(repo, "checkout", "-q", target_branch)
+    _open_consolidation_record(repo, mission_id)
 
     return mission_slug, feature_dir
 

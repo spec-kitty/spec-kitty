@@ -268,14 +268,28 @@ and `PlacementSeam.write_dir` agree, as before):
   instead of committing to the retained coordination branch or raising `CoordinationBranchDeleted`.
 - Invariant: a write whose destination is a coordination branch that no later step integrates
   never reports `committed`.
-- Reads follow writes. The issue-matrix ref read (`read_issue_matrix_ref_content`) resolves
-  through the same placement, so a Mission whose consolidation closed reads the Target Ref or the
-  Primary Branch, never a retained coordination branch. Coordination content written before the
-  close is on the target already, through consolidate's projection.
+- Reads follow writes. `resolve_artifact_surface` (and through it `PlacementSeam.read_dir` and
+  the accept gates) resolves those kinds to the same root-checkout Mission dir `write_dir`
+  writes, stamped `CONSOLIDATED`, without probing the coordination surface. The issue-matrix ref
+  read (`read_issue_matrix_ref_content`) resolves through `resolve_placement_only`, so it reads
+  the Target Ref or the Primary Branch. Neither reads a retained coordination branch.
+  Coordination content written before the close is on the target already, through
+  consolidate's projection. `STATUS_STATE` and `DECISION_LOG` reads are unchanged (SC-005).
 
 **Not changed.** `PRE_CONSOLIDATION`, the Target-Ref-absent rules, an owned Mission's commit ref
 (its fact reads no phase), and the off-checkout refusal (§5). The refusal now also says to bring
 the Primary Branch up to date when the merge happened on the remote.
+
+**Residuals.**
+- The publish probe reads only the local Primary Branch and its `origin` tracking ref. A merge
+  into an intermediate branch, a remote with another name, or no fetch keeps the Mission
+  CONSOLIDATED. A write then goes to the kept Target Ref, and commits only where it is checked
+  out.
+- A Mission with a baseline but no `merged_at` (a legacy one, or reopened) and an abandoned
+  consolidation record both stay CONSOLIDATING, on the old route.
+- `accept --mode pr --merge-commit` records the landing in the middle of its run. On a
+  coordination topology, its residual commit of coordination-side files written earlier in that
+  run is now refused instead of committed to the coordination branch.
 
 **Consequence.** An E1 Mission that was consolidated before this change, kept its coordination
 branch and received coordination writes after the close has those commits stranded there. They
