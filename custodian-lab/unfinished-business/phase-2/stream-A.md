@@ -213,3 +213,292 @@ touches Legacy's integrity work.
 - The commit that deleted the doctrine manifest was not located (the clone is
   shallow); the deletion is cited from the kernel manifest's own comment and
   the packaging test's docstring.
+
+## Addendum, 13 December (after review and operator guidance)
+
+This section supersedes the PR heads and the "Decisions" list above where they
+differ. Reviews were fresh-context runs on the same model family: the
+dispatcher's on #8181, #8189, #8194 and #8195, and one pre-PR reviewer of my
+own on #8181, #8189 and #8195. That is not independent review.
+
+### Closeout state
+
+- `main` moved 12 commits (to `230580366`). Each branch now carries a merge of
+  `main`. A rebased, squashed history was prepared and qualified locally, but
+  the force-push it needs was refused in this environment, so the branches keep
+  their original commits plus the merge and the review commits. The trees are
+  identical to the rebased ones that were tested (`git diff` empty). [RV]
+- #8194 is stacked on #8181 (it merges that branch). Land #8181 first.
+- Operator landing order (relayed): #8162 first, then #8181 and #8189 are
+  rebased and qualified against the resulting `main`; where they conflict,
+  #8162's integrity correction is kept.
+- The operator accepted the kernel-manifest removal in #8195 (relayed by the
+  dispatcher). The ADR amendment stays Proposed.
+- Import counts in this record are observations, not targets. No allowance was
+  retired, and none was manufactured.
+
+Review findings folded in: stale `artifacts.py` wording in two ledger comments;
+the deliberate absence of a tier marker on the subprocess test; row conditions
+in #8194 that did not cover every listed import; "shrink-only" in
+`docs/architecture/04_implementation_mapping/README.md`; `kernel.project_layout`
+no longer claims `charter` uses the constant (it still spells its own
+literal); the amendment's tense and its "body unchanged" claim; the
+packs-extraction plan's reference to the removed manifest.
+
+**What the cold-import test proves, exactly:** `import mission_runtime` loads
+no `specify_cli` module. It does not show that any submodule is independent:
+submodules still import `specify_cli` inside functions and need it at call
+time.
+
+Requalification on the merged state [RV]:
+
+| Branch | Runs |
+|---|---|
+| #8181 + #8194 (ledger branch contains both) | `make test-fast` 3,288 passed, 7 skipped; kernel, mission_runtime, core, runtime, next, docs and seven gate files 9,036 passed, 13 skipped; ruff, format, mypy clean |
+| #8195 | `make test-fast` 3,288 passed, 7 skipped; docs, packaging, pyproject shape, kernel 3,735 passed, 6 skipped; ruff, format, spelling clean |
+| #8189 | `make test-fast` 3,288 passed, 7 skipped; mission_runtime, missions, coordination, runtime, next, status, docs and five gate files 11,121 passed, 22 skipped; ruff, format, mypy clean |
+
+### Guidance items checked and not duplicated
+
+- **Upgrade floor 3.2.7.** Already recorded on `main` in
+  `docs/migrations/upgrade-floor.md` (updated 2026-12-11); Legacy #8171 and
+  #8128 edit the same page. Nothing added. [O]
+- **#7155 item 3 (hosted-surface docs).** Already remediated on `main`: the
+  context diagram marks Team Kitty SaaS and the Zeitgeist relay as removed in
+  #6164; `docs/architecture/index.md` and `zeitgeist-session-identity.md` no
+  longer exist. [O]
+- **#7155 item 5 (missing layer pairs).** `test_layer_rules.py` already checks
+  that kernel and charter import none of the layers above them. [O]
+- **#7155 item 6.** The description half is #8194. The "mass caps" half was not
+  done, per the operator's preference for disentanglement over finer
+  administration.
+
+## ADR 2026-08-02-1: proposed wording and evidence, for the Navigator
+
+Status: **Proposed**. The text below is the amendment as it stands on
+`claude/ub2-cancelled-wheel-residue` (#8195).
+
+### Evidence
+
+| Claim | Evidence | Label |
+|---|---|---|
+| The cutover was deferred as one unit | ADR `2026-08-02-1`, Decision (b) | [HE] |
+| The doctrine wheel groundwork was deleted | Comment block of the former `src/kernel/pyproject.toml`; docstring of the former `test_wheel_excludes_build_only_files`; `src/doctrine` now `src/charter/offering` | [HE] |
+| The charter-repository extension was superseded | ADR `2026-10-12-2`, status Superseded 2026-10-19, citing `spec-kitty-charter` ADR-0008 and ADR-0010 (not read directly) | [HE] |
+| #3101 closed as not planned | GitHub: closed 2026-10-22, `state_reason: not_planned`, closing comment "no longer the direction" | [HE] |
+| No builder, publisher or reader of the kernel manifest in core | `git grep` over `.github`, `scripts`, `Makefile`, `tests`: no hit besides the packaging test that kept it out of the wheel | [O] |
+| No reference in any other org repository | Dispatcher's org-wide code search: `spec-kitty-kernel` and `kernel/pyproject.toml` hit `spec-kitty/spec-kitty` only | [RV, dispatcher] |
+| The manifest was inaccurate | It declared `dependencies = []`; `kernel` imports `ruamel.yaml` (8 statements), `platformdirs` (4) and `re2` (1) | [O] |
+| A wheel built from it installed and some submodules failed to import | Phase I stream B, probe B (10 of 44). My reviewer counted 43 non-init modules and 8 with direct third-party imports; the exact figure was not re-run, so the amendment says "some" | [RV, stream B; count unverified] |
+| The import-edge claim (a) still holds | `tests/architectural/test_charter_no_specify_cli_import.py` exists and passes | [RV] |
+
+### Three things kept apart
+
+- **Logical modularity.** `kernel` is the lowest layer; its rule (no
+  first-party imports) and its gates are unchanged by the amendment.
+- **Independent utility.** `kernel` imports and tests without the layers above
+  it (Phase I stream B probe A: 44 of 44 submodules; stream D: 1,136 of 1,185
+  tests with higher layers blocked). That is unaffected.
+- **Distribution topology.** `kernel` ships inside `spec-kitty-cli` and
+  nowhere else. Only this is the amendment's subject. [I] Having no wheel
+  consumer is not evidence against the boundary.
+
+### Proposed wording
+
+> ## Amendment 2026-12-13: the wheel cutover was canceled; what stays and what goes
+> 
+> **Status of this amendment:** Proposed (2026-12-13). The rest of this record stays Accepted
+> and its body is unchanged apart from two links to the deleted kernel manifest, which are
+> now code spans. Prepared by the Custodian Laboratory (Operation Unfinished
+> Business, Phase II, stream A) for the operator's decision; it is not an operator ruling.
+> 
+> **What happened after this record.** The cutover this record sequenced did not happen and is
+> no longer planned:
+> 
+> - The `spec-kitty-doctrine` manifest and its build hook were deleted, and `src/doctrine` moved
+>   to `src/charter/offering` (mission `charter-code-topology-01M152G1`, S2a and S5). The
+>   closure test `test_doctrine_wheel_closure.py` went with them.
+> - ADR [2026-10-12-2](../4.x/2026-10-12-2-charter-extraction-to-its-own-repository.md) extended
+>   this record towards a charter package in its own repository, and was Superseded on
+>   2026-10-19 by `spec-kitty-charter` ADR-0008 and ADR-0010: the Python charter stays in core
+>   until it is retired, and nothing Python moves out.
+> - [#3101](https://github.com/spec-kitty/spec-kitty/issues/3101), the parent of the deferred
+>   issue set in (d), was closed as not planned on 2026-10-22 with that reason.
+> 
+> **What still holds.**
+> 
+> - **(a) The extractability claim, as scoped.** `src/charter` has no static `specify_cli`
+>   import, and `tests/architectural/test_charter_no_specify_cli_import.py` still enforces it.
+>   The claim is about import edges only, as (a) already says.
+> - **The no-partial rule** of ADR 2026-04-25-1 (C-007). It is a rule of that record and does
+>   not depend on this cutover.
+> 
+> **What this amendment proposes to withdraw.**
+> 
+> - **(b) and (c): the kernel, doctrine, charter publish sequence and its enforcement
+>   analogues.** There is no doctrine wheel and no planned charter wheel, so there is no
+>   sequence to keep. The extensions to `test_pyproject_shape.py` and to a clean-install job
+>   that (c) describes are not owed.
+> - **(d) as a set owned by "the cutover follow-on".** The follow-on does not exist. Each
+>   issue stands or falls on its own record.
+> - **The Confirmation section.** Its test (three published wheels installed into a fresh
+>   environment) cannot be run and is not planned.
+> - **Option C is the present state in fact**, although by a different route than the one this
+>   record weighed: kernel and charter stay in the root wheel, and the charter is replaced in
+>   place by a service behind `charter.offering.api` (ADR
+>   [2026-10-03-1](../4.x/2026-10-03-1-charter-read-write-service-strangler.md)).
+> 
+> **The kernel manifest.** `src/kernel/pyproject.toml` was minted as the root of the
+> three-wheel chain. With the chain gone it had no consumer: no workflow built or published
+> it, the root wheel excluded it, and nothing imported or read it. It was also inaccurate. It
+> declared `dependencies = []` and called the package "zero-dependency", while `kernel`
+> imports three third-party packages (`ruamel.yaml`, `platformdirs`, `re2`); a wheel built
+> from it installed and some of its submodules then failed to import (Custodian Laboratory,
+> stream B, probe B). The change that carries this amendment removes the manifest, the root
+> wheel's exclude entry that existed only for it, and the packaging test that existed only
+> to keep it out of the wheel.
+> 
+> **Three things this amendment keeps apart.** *Logical modularity*: `kernel` stays the
+> lowest layer, with its rule (no first-party imports) and its gates unchanged. *Independent
+> utility*: `kernel` can be imported and tested without the layers above it, and that stays
+> true. *Distribution topology*: `kernel` ships inside the `spec-kitty-cli` wheel and nowhere
+> else. Only the third is the subject here. Having no wheel of its own says nothing against
+> the kernel boundary.
+> 
+> **What this amendment does not decide.** Whether any part of core should be distributed
+> separately in future. No current record asks for it. If that changes, a new record should
+> start from the dependencies `kernel` has then, not from the deleted manifest.
+> 
+> **Alternative for the operator.** Keep the kernel manifest as dormant groundwork. It would
+> then need its dependencies declared and a build check, or it stays wrong; and it needs a
+> named consumer, which no current record provides.
+
+## Mission record reader: recovered responsibility and a bounded proposal
+
+Investigation only. Nothing was implemented; implementation is deferred until
+#8162 and the placement fix (#8176 / #8188) settle. Source read at
+`origin/main` `230580366`.
+
+### The responsibility
+
+"Read this Mission's `meta.json`, or tell me precisely why you could not."
+Three layers carry it today [O]:
+
+| Layer | Where | What it owns | Imports |
+|---|---|---|---|
+| L1 decode | `kernel.meta_decode.decode_meta` | What "malformed" means (bad JSON, bad UTF-8, non-object top level). Pure, no file access. | standard library, `kernel.errors` |
+| L2 file read | `specify_cli.mission_metadata.load_meta`, `_parse_meta_text`, `parse_meta_file`, `load_meta_strict`, `load_meta_or_empty` | Opening the file, the missing-file contract, the path-named error message | standard library, `kernel.meta_decode`, one filename constant |
+| L3 fail-closed contract | `specify_cli.core.paths.load_meta_fail_closed`, `MissionMetaReadError` | Absent file returns `None`; a corrupt or unreadable one raises the typed error | L2, `kernel.errors.GuardedReadError` |
+
+[O] The read functions themselves need nothing from `specify_cli`. What ties
+them to the top layer is their host modules:
+
+- `mission_metadata.py` (1,419 lines) also holds the writers, the identity
+  types and the git-tracked restore. Its module-level imports are
+  `charter.activation.api`, `mission_runtime`, `specify_cli.core.atomic`,
+  `specify_cli.core.paths` and `specify_cli.meta_keys`. None is used by the
+  read functions.
+- `core.paths` and `mission_metadata` import each other. Both sides document a
+  "load-bearing" function-local import to survive that cycle, and
+  `mission_metadata._load_meta_fail_closed` exists only as a wrapper around it.
+
+### Consumers [O]
+
+| Name | `specify_cli` files | `mission_runtime` | `runtime` | `charter` |
+|---|---|---|---|---|
+| `load_meta_fail_closed` | 56 | 3 | 4 | 0 |
+| `MissionMetaReadError` | 67 | 3 | 6 | 0 |
+| `load_meta_or_empty` | 41 | 0 | 3 | 0 |
+| `load_meta` (direct) | 32 | 1 | 0 | 0 |
+
+Consumer contracts that must survive any move:
+
+1. `MissionMetaReadError` is both a `GuardedReadError` and a `RuntimeError`,
+   with `meta_path`, `cause` and `path`; its message text is asserted by tests.
+2. `exc.cause.__cause__` is the raw `OSError` or `UnicodeDecodeError`
+   (documented in `_parse_meta_text`).
+3. L2's path-named `ValueError` messages are pinned by regression tests.
+4. Tests patch `Path.read_text` to simulate an unreadable file, so the read
+   must stay a single `read_text` call.
+5. Two architectural gates name these functions: the inline-meta-read gate
+   (`test_inline_meta_read_gate.py`) and the `load_meta` call-site census
+   (`_load_meta_census.py`).
+
+### Redundant readers
+
+- **Two hand-rolled readers in `charter`** [O]:
+  `charter/activation/_io.py::_resolve_mission_id` and
+  `charter/activation/mission_type_profiles.py::_read_meta_mission_type` each
+  do `json.loads(meta_path.read_text(...))`. They are the only two rows of
+  `tests/architectural/inline_meta_read_allowlist.yaml`. The recorded reason
+  (#2480) is that `charter` may not import `specify_cli.mission_metadata`.
+  [I] These are the clearest evidence that the reader sits one layer too high:
+  a lower layer re-implemented it because it could not reach it. Both are
+  best-effort readers (absent or corrupt gives `None`), so they map onto the
+  existing `on_malformed="none"` contract.
+- **`mission_metadata._load_meta_fail_closed`**: a private wrapper that exists
+  only because of the import cycle. It goes if the cycle goes. [O]
+- **Not redundant**, although they look it: `task_utils.support.load_meta` (a
+  path-signature adapter that turns a missing file into `TaskCliError`),
+  `load_meta_strict`, `load_meta_or_empty`, and
+  `_read_path_resolver.read_primary_meta` (it resolves *which* directory, then
+  calls the fail-closed reader). Each is a thin adapter over the one parser.
+  Phase I stream C reached the same conclusion. [O]
+
+### Ownership question
+
+[I] The reader is a storage operation on a Mission record. Two candidate
+owners, and neither is obviously right:
+
+- **`kernel`.** L1 already lives there; `charter` could then drop its two
+  hand-rolled readers; nothing in the read path needs more than the standard
+  library. Against: `kernel` would name a Mission-domain file and error
+  (`MissionMetaReadError`). It already names `.kittify` paths and the
+  activation ledger file, so there is precedent, but it widens the kernel's
+  domain vocabulary.
+- **`mission_runtime`.** It is the Mission domain's lower package and the
+  largest lower consumer. Against: `charter` sits below it and still could not
+  reach the reader, so the two hand-rolled readers would stay.
+
+This needs an Architect ruling. [R] `kernel`, because only that choice removes
+the duplicate readers, and the kernel already owns the decode half.
+
+### Bounded proposal (not to be started before #8162 and #8176 / #8188 settle)
+
+One PR, read path only. No writer, identity type or git-restore code moves.
+
+1. New module beside `kernel.meta_decode` holding: the file read
+   (`load_meta` with its three contracts, `parse_meta_file`), the fail-closed
+   function and `MissionMetaReadError`. Bodies moved unchanged.
+2. `specify_cli.mission_metadata` and `specify_cli.core.paths` re-export every
+   moved name. Class identity is preserved, so the 67 files with `except
+   MissionMetaReadError` are untouched. `load_meta_strict` and
+   `load_meta_or_empty` stay where they are as adapters, or move with it;
+   either is safe.
+3. The `core.paths` and `mission_metadata` function-local imports of each
+   other for this purpose, and `_load_meta_fail_closed`, are removed.
+4. `mission_runtime` and `runtime` import the reader and the error from the
+   new owner (about 22 names).
+5. The two `charter` readers call the shared reader with
+   `on_malformed="none"`; the inline-read allowlist drops to zero rows and its
+   floor to 0.
+6. The two gates are updated to name the new home. Their checks are unchanged.
+
+What it does not do: it does not touch `get_main_repo_root` (stream B), the
+target-branch readers, `read_primary_meta`, or any placement decision.
+
+Verification that would be owed: the message-pinned regressions, the
+`Path.read_text` patch tests, both gates, a plant-and-catch for the
+fail-closed path (corrupt file must raise, absent file must not), and the
+`charter` readers' best-effort behaviour on absent and corrupt files.
+
+Risks: (a) the read is integrity-critical and Legacy's placement fix changes
+what an absent `meta.json` means to callers, so this must follow that fix, not
+race it; (b) tests patch names by module path (`specify_cli.core.paths`
+appears in string patches at 25 sites, per Phase I stream D), and a re-export
+keeps `import` working but a patch of the old module attribute would no
+longer affect a caller that imports from the new home. Those sites must be
+enumerated first.
+
+No ledger row would be retired by this alone: `core` and `mission_metadata`
+keep other imports from both packages.
