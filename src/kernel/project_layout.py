@@ -1,8 +1,9 @@
 """Names of the directories a Spec Kitty project keeps at its repository root.
 
-``kernel`` owns these names because every layer composes paths under them:
-``charter``, ``mission_runtime``, ``runtime`` and ``specify_cli`` all address
-Mission directories, and only ``kernel`` is importable from all four.
+``kernel`` owns these names because layers on both sides of ``specify_cli``
+compose paths under them, and only ``kernel`` is importable from all of them.
+``mission_runtime``, ``runtime`` and ``specify_cli`` take the name from here;
+``charter`` may, and today still spells its own literal.
 ``specify_cli.core.constants`` re-exports :data:`KITTY_SPECS_DIR`, so existing
 imports keep working.
 
