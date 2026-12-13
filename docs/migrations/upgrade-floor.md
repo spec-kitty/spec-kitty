@@ -88,6 +88,25 @@ project, and `spec-kitty init` on it records the current release's version. `spe
 is the command that judges such a project, by its migration ledger (see below), so run it
 before you rely on a project in that state.
 
+## After the two hops: check the charter's languages
+
+The 3.2.7 upgrade can record `catalog.languages: []` in `.kittify/charter/charter.yaml` for a
+project whose older charter files named no languages (#5335). An empty list means "no
+language-scoped guidance applies", so language-specific styleguides and toolguides stay off. If
+you did not choose that, regenerate the charter from your interview answers with the current
+release:
+
+```bash
+spec-kitty charter generate --force
+```
+
+If the project has no charter interview answers, that command refuses; run
+`spec-kitty charter interview` first, then `spec-kitty charter generate --force`.
+(`charter generate --no-from-interview` keeps the empty list.)
+
+The regenerated charter no longer records an empty list, so language-scoped guidance is admitted
+again. The current release itself never turns missing languages into an empty list.
+
 ## Projects from very old releases
 
 Some early releases (for example 0.2.0 and the 2.0.x line) were never published on PyPI.
