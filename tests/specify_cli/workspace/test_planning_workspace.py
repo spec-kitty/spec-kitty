@@ -466,6 +466,20 @@ def test_the_dependency_alert_keeps_todays_lines_for_other_shapes(tmp_path: Path
     assert "git rebase" not in other_lane  # #7927
 
 
+def test_a_dependent_sharing_the_repository_root_checkout_needs_no_separate_sync(tmp_path: Path) -> None:
+    """#7332 (2026-12-12 report): two WPs of a single_branch Mission share the repository root checkout."""
+    from dataclasses import replace
+
+    from specify_cli.cli.commands.agent.tasks_dependency_graph import _dependent_rebase_lines
+
+    current = replace(_mission_branch_workspace(tmp_path, "WP01"), resolution_kind="repo_root", branch_name=None)
+    dependent = replace(_mission_branch_workspace(tmp_path, _CODE_WP), resolution_kind="repo_root", branch_name=_MISSION_BRANCH)
+
+    lines = _dependent_rebase_lines(_CODE_WP, dependent, current, **_ALERT_ARGS)
+
+    assert lines == [f"     {_CODE_WP}: shares the checkout of WP01 ({tmp_path}) — no separate rebase needed"]
+
+
 @pytest.mark.integration
 @pytest.mark.git_repo
 def test_the_topology_names_the_mission_branch_for_the_planning_entry(tmp_path: Path) -> None:
