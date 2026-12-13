@@ -1225,10 +1225,15 @@ def init(  # noqa: C901
             _console.print(f"[red]Error:[/red] Invalid AI assistant(s): {', '.join(invalid_agents)}. Choose from: {', '.join(AI_CHOICES.keys())}")
             raise typer.Exit(1)
 
-    # #8132 operator ruling 2026-12-13: an existing project below the upgrade floor is
-    # refused before anything is written. Re-running init there used to stamp this
-    # release's version and seed the migration ledger, which let `spec-kitty upgrade`
-    # pass the floor without the transformations this release no longer ships.
+    # #8132 operator ruling 2026-12-13: an existing project whose recorded version is
+    # below the upgrade floor, or is not a version at all, is refused before anything is
+    # written. Re-running init there used to stamp this release's version and seed the
+    # migration ledger, which let `spec-kitty upgrade` pass the floor without the
+    # transformations this release no longer ships.
+    # Not closed (accepted residual, same ruling): a project that records NO version
+    # (metadata.yaml missing, or no usable spec_kitty.version) is not refused here, and
+    # init on it still stamps this release's version. Only `spec-kitty upgrade` judges
+    # such a project, by its migration ledger.
     _refuse_project_below_upgrade_floor(project_path)
 
     # T004 — Idempotency check: exit 0 cleanly if already initialized.
