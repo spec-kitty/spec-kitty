@@ -54,13 +54,24 @@ installed Spec Kitty, then the current release.
 
 ## What still works before you upgrade
 
-On a project below 3.2.7, the current release runs only commands that report without changing
-anything: `spec-kitty doctor` checks without a repair flag (`--fix`, `--apply`, `--prune`,
-`--repair`, `--close-stale`), `spec-kitty migrate ledger` and the `--dry-run` form of the other
-`spec-kitty migrate` commands, `spec-kitty agent tasks status`, the read-only
-`spec-kitty orchestrator-api` queries (for example `mission-state`), help and version.
-Every command that would change the project refuses until it is upgraded through 3.2.7, because
-it would work on files that no supported upgrade produced.
+On a project below 3.2.7, the current release runs only commands that it knows leave your
+tracked project files and event logs alone:
+
+- `spec-kitty doctor` checks without a repair flag (`--fix`, `--apply`, `--prune`, `--repair`,
+  `--close-stale`);
+- `spec-kitty migrate ledger`, and the `--dry-run` form of the other `spec-kitty migrate`
+  commands;
+- `spec-kitty migrate repin-hooks`, which rewrites only this clone's `.git/hooks`. Use it if
+  commits fail after you reinstalled Spec Kitty;
+- `spec-kitty agent tasks status`, `spec-kitty charter status`, `spec-kitty agent config list`,
+  `spec-kitty agent config status`, `spec-kitty verify-setup` and `spec-kitty service status`;
+- the read-only `spec-kitty orchestrator-api` queries (for example `mission-state`);
+- help and version.
+
+Every other command refuses until the project is upgraded through 3.2.7. A command that
+changes the project would work on files that no supported upgrade produced. A command runs
+here only once it is known to write nothing, so a few commands that write only local files
+are refused as well (for example `spec-kitty charter lint`, which saves a report).
 
 `spec-kitty init` refuses too. Running it on an existing project below 3.2.7 used to record the
 current release's version without upgrading anything, after which `spec-kitty upgrade` skipped

@@ -4,7 +4,7 @@ Migrations for projects older than :data:`UPGRADE_FLOOR_VERSION` were removed, s
 project must be upgraded through that release first. This module is the one authority for
 that rule. ``spec-kitty upgrade`` refuses through :func:`upgrade_target_refusal`; the compat
 planner (every mutating command) and ``spec-kitty init`` refuse through
-:func:`project_floor_refusal`. It lives outside ``runner.py`` so a caller does not load the
+:func:`recorded_version_below_floor`. It lives outside ``runner.py`` so a caller does not load the
 migration runner's own dependencies; importing it still runs ``specify_cli.upgrade/__init__``.
 """
 
@@ -13,11 +13,11 @@ from __future__ import annotations
 from dataclasses import dataclass
 from pathlib import Path
 
+import yaml
 from packaging.version import InvalidVersion, Version
 
 from specify_cli.core.constants import KITTIFY_DIR
 
-from .detector import VersionDetector
 from .ledger import LedgerEvidenceError, recorded_cli_versions
 
 
@@ -147,24 +147,48 @@ def validate_upgrade_target(from_version: str, target_version: str, project_path
     return refusal.message if refusal is not None else None
 
 
-def project_floor_refusal(project_path: Path, cli_version: str) -> UpgradeTargetRefusal | None:
-    """The floor refusal for the project at *project_path* under a CLI at *cli_version*, else ``None``.
+def recorded_project_version(project_path: Path) -> str | None:
+    """The Spec Kitty version ``.kittify/metadata.yaml`` records, or ``None`` when it records none.
 
-    The same rule ``spec-kitty upgrade`` applies, read from the project's own recorded
-    version: a recorded version below the floor, or an unknown version the migration
-    ledger does not show at the floor. Any other target problem (an unparseable
-    version, a downgrade) is not a floor refusal and returns ``None``; ``upgrade``
+    Reads ``spec_kitty.version`` alone and tolerates everything else in the file: the
+    metadata loader raises on a sibling key of the wrong shape, and a project whose version
+    is plainly recorded must not escape the floor because another key is malformed.
+    ``None`` covers an absent or unparseable file and a file that names no version. Such a
+    project keeps the verdict it had before the floor existed; reading it never fails a
+    command that only reports.
+    """
+    try:
+        data = yaml.safe_load((project_path / KITTIFY_DIR / "metadata.yaml").read_text(encoding="utf-8-sig"))
+    except (OSError, UnicodeDecodeError, yaml.YAMLError):
+        return None
+    block = data.get("spec_kitty") if isinstance(data, dict) else None
+    version = block.get("version") if isinstance(block, dict) else None
+    if isinstance(version, (int, float)) and not isinstance(version, bool):
+        version = str(version)  # YAML reads an unquoted ``4.0`` as a number
+    return version if isinstance(version, str) and version != "unknown" else None
+
+
+def recorded_version_below_floor(project_path: Path, cli_version: str) -> str | None:
+    """The project's recorded version when the floor refuses it under a CLI at *cli_version*, else ``None``.
+
+    The same rule ``spec-kitty upgrade`` applies (:func:`upgrade_target_refusal`), read from
+    the project's own recorded version. Any other target problem (no recorded version, a
+    version that does not parse, a downgrade) is not a floor refusal here: ``upgrade``
     reports those itself, and ``init`` refuses an unparseable one on its own.
     """
-    refusal = upgrade_target_refusal(VersionDetector(project_path).detect_version(), cli_version, project_path)
-    return refusal if refusal is not None and refusal.code == UPGRADE_FLOOR_REFUSED else None
+    recorded = recorded_project_version(project_path)
+    if recorded is None:
+        return None
+    refusal = upgrade_target_refusal(recorded, cli_version, project_path)
+    return recorded if refusal is not None and refusal.code == UPGRADE_FLOOR_REFUSED else None
 
 
 __all__ = [
     "UPGRADE_FLOOR_REFUSED",
     "UPGRADE_FLOOR_VERSION",
     "UpgradeTargetRefusal",
-    "project_floor_refusal",
+    "recorded_project_version",
+    "recorded_version_below_floor",
     "upgrade_target_refusal",
     "validate_upgrade_target",
 ]

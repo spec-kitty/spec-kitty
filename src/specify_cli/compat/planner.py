@@ -580,7 +580,7 @@ def _scan_project(
         max_supported: Maximum supported schema version.
         cli_version: The installed CLI version. When given, a readable project
             (LEGACY, STALE or COMPATIBLE schema) below the upgrade floor is
-            reported as BELOW_FLOOR (:func:`specify_cli.upgrade.floor.project_floor_refusal`).
+            reported as BELOW_FLOOR (:func:`specify_cli.upgrade.floor.recorded_version_below_floor`).
 
     Returns:
         A :class:`ProjectStatus`.
@@ -713,11 +713,10 @@ def _below_floor_or(status: ProjectStatus, cli_version: str | None) -> ProjectSt
     """
     if cli_version is None or status.project_root is None:
         return status
-    from specify_cli.upgrade.detector import VersionDetector  # noqa: PLC0415 - light; off the no-project path
-    from specify_cli.upgrade.floor import project_floor_refusal  # noqa: PLC0415
+    from specify_cli.upgrade.floor import recorded_version_below_floor  # noqa: PLC0415 - off the no-project path
 
-    recorded = VersionDetector(status.project_root).detect_version()
-    if recorded == "unknown" or project_floor_refusal(status.project_root, cli_version) is None:
+    recorded = recorded_version_below_floor(status.project_root, cli_version)
+    if recorded is None:
         return status
     return replace(status, state=ProjectState.BELOW_FLOOR, recorded_version=recorded)
 
@@ -1212,7 +1211,8 @@ def _plan_impl(
     project_status = _scan_project(project_root_resolver, min_supported, max_supported, cli_version=_stamping_version)
 
     # --- Step 3: Classify safety ---
-    safety = classify(invocation)
+    schema = project_status.schema_version
+    safety = classify(invocation, project_readable=schema is not None and min_supported <= schema <= max_supported)
 
     # --- Step 4: Detect install method ---
     install_method = detect_runtime().install_method
