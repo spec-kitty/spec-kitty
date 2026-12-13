@@ -173,24 +173,16 @@ def test_a_signed_auto_rebase_merge_is_recorded_with_log_show_signature(tmp_path
     """R1 red-first: with ``log.showSignature=true`` and a signed merge commit, ``git show -s --format=%T`` printed gpg's
     verification before the tree id; the record step's tree comparison failed and the merge was undone.
 
-    The tool's own commit disables signing today, so the merge is signed here through the merge-conclusion
-    seam (a signing setup the read must survive, whoever signs).
+    The tool's own merge commit honours ``commit.gpgsign`` (#5197), so the production call signs it.
     """
     import subprocess
 
-    from specify_cli.git.merge_conclusion import conclude_in_progress_op
     from tests._support.gpg_signing import sign_commits_and_show_signatures, use_throwaway_signing_key
     from tests.lanes.test_auto_rebase_record import _clean_shape
 
     use_throwaway_signing_key(tmp_path, monkeypatch)
     root, worktree = _clean_shape(tmp_path)
     sign_commits_and_show_signatures(root)
-
-    def _signed(checkout: Path, *, env: dict[str, str] | None, message: str | None = None) -> subprocess.CompletedProcess[str]:
-        result: subprocess.CompletedProcess[str] = conclude_in_progress_op(checkout, env=env, message=message)
-        return result
-
-    monkeypatch.setattr("specify_cli.lanes.auto_rebase.conclude_in_progress_op", _signed)
 
     report = _rebase(root, worktree)
 
