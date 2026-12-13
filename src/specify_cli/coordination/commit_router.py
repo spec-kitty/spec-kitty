@@ -688,18 +688,23 @@ def _closed_phase_group(
     ``WRONG_SURFACE`` for a file outside that checkout. The commit itself asserts no elevated
     capability, so the embedded guard enforces protection a second time.
     """
+    refusal: ClosedPhaseWriteRefused | None = None
+    try:
+        destination = closed_phase_write_destination(repo_root, mission_slug, kind, policy)
+    except ClosedPhaseWriteRefused as exc:
+        destination, refusal = None, exc
+    if destination is None and refusal is None:
+        return None
     if not routes_through_coordination(resolve_topology(repo_root, mission_slug)):
         # A topology with no coordination branch has nothing to strand: its coordination kinds
         # already commit through the ordinary route (as before this arm existed). ``accept
         # --mode pr --merge-commit`` relies on that, because it records the landing mid-run, before
         # the branch it commits on carries it.
         return None
-    try:
-        destination = closed_phase_write_destination(repo_root, mission_slug, kind, policy)
-    except ClosedPhaseWriteRefused as exc:
-        reason = commit_outcome.PROTECTED_BRANCH_REFUSED if exc.code == commit_outcome.PROTECTED_BRANCH_REFUSED else commit_outcome.WRONG_SURFACE
-        return _closed_phase_refusal(repo_root, files, branch="", reason=reason, diagnostic=str(exc))
-    if destination is None:
+    if refusal is not None:
+        reason = commit_outcome.PROTECTED_BRANCH_REFUSED if refusal.code == commit_outcome.PROTECTED_BRANCH_REFUSED else commit_outcome.WRONG_SURFACE
+        return _closed_phase_refusal(repo_root, files, branch="", reason=reason, diagnostic=str(refusal))
+    if destination is None:  # unreachable: no refusal and no destination returned above
         return None
     checkout, branch = destination
     outside = [f for f in files if not f.resolve().is_relative_to(checkout.resolve())]
