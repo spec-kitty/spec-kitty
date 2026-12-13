@@ -36,6 +36,7 @@ from tests.terminus.conftest import _git as git
 from tests.terminus.conftest import _git_out as git_out
 from tests.terminus.mixed_lane_support import transition
 from specify_cli.consolidation import coord_strand
+from specify_cli.coordination.coherence import repair_coord_strand
 
 pytestmark = [pytest.mark.integration, pytest.mark.git_repo]
 
@@ -157,6 +158,37 @@ def test_5572_positive_control_strand_only_range_still_heals(tmp_path: Path, mon
     assert state is not None and state.pending_coord_reconcile is None
     # The revert appended a commit; the stranded done stays in history (append-only log).
     git(mission.repo, "merge-base", "--is-ancestor", strand_sha, mission.coord_branch)
+
+
+def test_5197_an_unusable_signer_refuses_the_heal_and_leaves_the_worktree_as_found(tmp_path: Path) -> None:
+    """With ``commit.gpgsign`` true and a signer that cannot sign, no status path is touched."""
+    mission = build_coord_mission(tmp_path, wps=_WPS, mid8="01M5197A")
+    captured_sha, strand_sha = _strand_commit(mission)
+    coord_worktree = _coord_worktree(mission)
+    # The state a rolled-back consolidation leaves: the working log differs from HEAD.
+    events = coord_worktree / "kitty-specs" / mission.slug / "status.events.jsonl"
+    rolled_back = events.read_bytes().rsplit(b"\n", 2)[0] + b"\n"
+    events.write_bytes(rolled_back)
+    signer = tmp_path / "broken-signer"
+    signer.write_text("#!/bin/sh\necho 'agent refused operation' >&2\nexit 1\n")
+    signer.chmod(0o755)
+    for key, value in (("commit.gpgsign", "true"), ("gpg.format", "ssh"), ("gpg.ssh.program", str(signer)), ("user.signingkey", "ssh-ed25519 AAAAStandIn")):
+        git(mission.repo, "config", key, value)
+
+    outcome = repair_coord_strand(
+        coord_ref=mission.coord_branch,
+        captured_sha=captured_sha,
+        coord_worktree=coord_worktree,
+        candidate_wps=[_STRANDED_WP],
+        repo_root=mission.repo,
+        feature_dir=mission.feature_dir,
+        strand_shas=[strand_sha],
+    )
+
+    assert not outcome.healed
+    assert outcome.error is not None and "agent refused operation" in outcome.error
+    assert events.read_bytes() == rolled_back, "a refused heal must not restore the status log to HEAD"
+    assert mission.rev(mission.coord_branch) == strand_sha, "a refused heal must not add a revert commit"
 
 
 def test_5572_marker_writer_records_the_strands_own_commit_shas(tmp_path: Path) -> None:

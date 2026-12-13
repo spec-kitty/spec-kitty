@@ -321,11 +321,11 @@ def test_recorded_strand_revert_refuses_over_a_stray_staged_file(tmp_path: Path)
 
 
 def test_recorded_strand_revert_honours_signing(tmp_path: Path) -> None:
-    """A broken signer is refused before the revert starts; nothing is reverted (#5197)."""
+    """A broken signer is refused before the revert starts: the refusal is the diagnostic, nothing is reverted (#5197)."""
     repo, sha = _coord_repo(tmp_path)
     _break_signing(repo)
-    with pytest.raises(RuntimeError, match=r"commit\.gpgsign"):
-        _revert_recorded_sha(repo, sha, make_merge_env())
+    diagnostic = _revert_recorded_sha(repo, sha, make_merge_env())
+    assert diagnostic is not None and "commit.gpgsign" in diagnostic
     assert _out(repo, "rev-parse", "HEAD") == sha
 
 
