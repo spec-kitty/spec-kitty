@@ -26,7 +26,12 @@ from pathlib import Path
 # Charter facade re-exports for charter.offering.resolver — see mission
 # charter-mediated-doctrine-selection-01KRTZCA, contract
 # contracts/charter-facade-modules.md.
-from charter.offering.resolver import ResolutionResult, ResolutionTier
+from charter.offering.resolver import (
+    ResolutionResult,
+    ResolutionTier,
+    asset_tier_candidates,
+    mission_config_tier_candidates,
+)
 
 # The single git-topology probe (mission write-path-integrity-01KZZD69 WP01,
 # #3373). This resolver is the richest historical copy — cached, classifying
@@ -149,5 +154,7 @@ __all__ = [
     "NotInsideRepositoryError",
     "ResolutionResult",
     "ResolutionTier",
+    "asset_tier_candidates",
+    "mission_config_tier_candidates",
     "resolve_canonical_repo_root",
 ]
