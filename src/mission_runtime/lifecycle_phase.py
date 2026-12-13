@@ -41,6 +41,7 @@ _logger = logging.getLogger(__name__)
 # module path (demoted, never deleted -- dead-port-disposition-01M1TZVN, FR-014).
 __all__ = [
     "LifecyclePhase",
+    "landing_carried_by",
     "resolve_lifecycle_phase",
 ]
 
@@ -335,6 +336,31 @@ def _landing_reached_primary(main_root: Path, target_branch: str, feature_dir: P
         if isinstance(published, dict) and _baseline_of(published) == baseline:
             return True
     return False
+
+
+def landing_carried_by(mission_slug: str, repo_root: Path, checkout: Path, *, resolver: MissionResolver | None = None) -> bool:
+    """#8149: does *checkout*'s ``HEAD`` carry this Mission's landing?
+
+    True when the commit checked out in *checkout* holds the Mission's ``meta.json`` with the
+    same recorded ``baseline_merge_commit``. Content presence, not ref existence, so any branch
+    made from the landed target or the Primary Branch qualifies, whatever its name.
+    """
+    import json
+
+    from specify_cli.core.constants import KITTY_SPECS_DIR
+
+    feature_dir = _primary_feature_dir(mission_slug, repo_root, resolver=resolver)
+    baseline = _baseline_of(_read_landing_meta(feature_dir))
+    if not baseline:
+        return False
+    text = _meta_blob_at(checkout, "HEAD", f"{KITTY_SPECS_DIR}/{feature_dir.name}/meta.json")
+    if text is None:
+        return False
+    try:
+        carried = json.loads(text)
+    except ValueError:
+        return False
+    return isinstance(carried, dict) and _baseline_of(carried) == baseline
 
 
 def resolve_lifecycle_phase(

@@ -26,6 +26,7 @@ import pytest
 
 from tests.integration.test_6715_consolidate_lane_evidence import (
     _BANNER,
+    _CLI,
     _commit_specs,
     _env,
     _git,
@@ -145,12 +146,23 @@ def test_retained_coordination_branch_is_never_the_destination_after_consolidati
     assert deferred["_rc"] == 0 and deferred["destination_surface"] == _TARGET, deferred
     assert _fr002_on(mission, _TARGET) == "deferred"
 
-    # A checkout that holds the Mission dir but is not on the commit ref refuses before writing.
-    _git(mission.repo, "checkout", "-q", "-b", "side", _TARGET)
-    refused = _verdict(mission, "pass")
-    assert refused["_rc"] != 0 and "CONSOLIDATED_CHECKOUT_MISMATCH" in json.dumps(refused), refused
-    assert _git(mission.repo, "status", "--porcelain") == "", "a refused write must leave no residue"
+    # A checkout whose branch does not carry the landing (the pre-landing planning commit) refuses
+    # before writing, naming a branch that does; nothing is left behind.
+    planning = _git(mission.repo, "log", "--format=%H", "-1", "--grep=^planning$", _TARGET)
+    stale = mission.repo.parent / "stale"
+    _git(mission.repo, "worktree", "add", "-q", "-b", "stale", str(stale), planning)
+    refused = subprocess.run(
+        [*_CLI, *("agent", "acceptance-verdict", "--mission", mission.slug, "--criterion", "FR-002", "--result", "pass", "--json")],
+        cwd=stale,
+        env=mission.env,
+        capture_output=True,
+        text=True,
+        timeout=400,
+    )
+    assert refused.returncode != 0 and "CONSOLIDATED_CHECKOUT_MISMATCH" in refused.stdout, refused.stdout[-2000:] + refused.stderr[-2000:]
+    assert _git(stale, "status", "--porcelain") == "" and _git(mission.repo, "status", "--porcelain") == "", "a refused write leaves no residue"
     assert _fr002_on(mission, _TARGET) == "deferred"
+    _git(mission.repo, "worktree", "remove", "--force", str(stale))
 
     _merge_pr_keep_branch(mission)
     _assert_landed_on_main(mission, _verdict(mission, "pass"))
@@ -187,3 +199,95 @@ def test_discard_after_the_kept_target_merged_commits_its_flatten_on_main(tmp_pa
     assert "could not commit it" not in output, output[-3000:]
     assert _git(mission.repo, "status", "--porcelain", "--", "kitty-specs") == "", output[-3000:]
     assert "flatten discarded mission metadata" in _git(mission.repo, "log", "-1", "--format=%s", "main")
+
+
+def _setup_default_on_protected_main(tmp_path: Path) -> _Mission:
+    """The supported default journey: a Mission targeting ``main`` with no ``--topology`` and NO protection override."""
+    env = _env(tmp_path)
+    env.pop("SPEC_KITTY_ALLOW_PROTECTED_BRANCH_COMMITS", None)
+    repo = tmp_path / "repo"
+    repo.mkdir()
+    _git(repo, "init", "-q", "-b", "main")
+    _git(repo, "config", "user.name", "QA")
+    _git(repo, "config", "user.email", "qa@example.invalid")
+    _git(repo, "config", "commit.gpgsign", "false")
+    _sk((repo, env), "init", "--ai", "claude", "--non-interactive", check=True)
+    (repo / "src").mkdir(exist_ok=True)
+    (repo / "src" / "shared.py").write_text("A = 1\n", encoding="utf-8")
+    _git(repo, "add", "-A")
+    _git(repo, "commit", "-qm", "init")
+    created = _sk(
+        (repo, env),
+        *("agent", "mission", "create", "fx", "--mission-type", "software-dev", "--branch-strategy", "already-confirmed"),
+        *("--target-branch", "main", "--friendly-name", "fx", "--purpose-tldr", "fx", "--purpose-context", "QA fixture.", "--json"),
+        check=True,
+    )
+    slug = json.loads(created.stdout)["mission_slug"]
+    fd = repo / "kitty-specs" / slug
+    (fd / "spec.md").write_text("# Spec\n\n## Requirements\n\n- **FR-001**: things work.\n- **FR-002**: proven in production.\n", encoding="utf-8")
+    (fd / "plan.md").write_text("# Plan\n\nModules.\n", encoding="utf-8")
+    (fd / "tasks").mkdir(exist_ok=True)
+    (fd / "tasks.md").write_text(
+        "# Tasks\n\n## Work Package WP01: WP01\n\n**Dependencies**: None\n\nRequirement refs: FR-001, FR-002\n\n- [ ] T1 do\n\n",
+        encoding="utf-8",
+    )
+    (fd / "tasks" / "WP01-m1.md").write_text(_wp_file("WP01", "T1", "src/m1/**").replace("[FR-001]", "[FR-001, FR-002]"), encoding="utf-8")
+    _git(repo, "add", "-A")
+    _git(repo, "commit", "-qm", "planning")
+    mission = _Mission(repo, env, slug, fd)
+    _sk(mission, "agent", "mission", "finalize-tasks", "--mission", slug, "--json", check=True)
+    (tmp_path / "analysis.md").write_text("# Analysis\n\nNo blocking findings.\n", encoding="utf-8")
+    _sk(mission, "agent", "mission", "record-analysis", "--mission", slug, "--input-file", str(tmp_path / "analysis.md"))
+    _commit_specs(repo)
+    return mission
+
+
+def test_default_journey_on_protected_main_records_the_later_verdict_on_a_topic_branch(tmp_path: Path) -> None:
+    """The supported journey end to end (operator ruling 2026-12-13: the invoking checkout's branch).
+
+    Execute a Mission targeting protected ``main``, leave FR-002 legitimately deferred, consolidate with
+    the normal teardown, then record the later verdict: refused on protected ``main`` itself (clean, the
+    topic-branch route named), recorded on a topic branch made from ``main`` (root checkout or a linked
+    worktree), and the authoritative record on ``main`` reflects it once that branch is integrated.
+    """
+    mission = _setup_default_on_protected_main(tmp_path)
+    drive(mission, "WP01", "T1", implementer="alice", reviewer="bob", owned_path="src/m1/real.py")
+    _sk(
+        mission,
+        *("agent", "acceptance-verdict", "--mission", mission.slug, "--criterion", "FR-001", "--result", "pass"),
+        *("--actor", "operator", "--evidence", "qa"),
+        check=True,
+    )
+    deferred = _verdict(mission, "deferred", "--reason", "needs production data", "--follow-up", "#8149")
+    assert deferred["_rc"] == 0, deferred
+    _commit_specs(mission.repo)
+    consolidated = _sk(mission, "consolidate", "--mission", mission.slug)
+    assert consolidated.returncode == 0 and _BANNER in consolidated.stdout + consolidated.stderr, (consolidated.stdout + consolidated.stderr)[-3000:]
+    assert _git(mission.repo, "rev-parse", "--abbrev-ref", "HEAD") == "main"
+    assert _fr002_on(mission, "main") == "deferred"
+
+    on_main = _verdict(mission, "pass")
+    assert on_main["_rc"] != 0 and "PROTECTED_BRANCH_REFUSED" in json.dumps(on_main) and "switch -c" in json.dumps(on_main), on_main
+    assert _git(mission.repo, "status", "--porcelain") == ""
+
+    # A linked worktree on a topic branch made from main.
+    worktree = tmp_path / "x"
+    _git(mission.repo, "worktree", "add", "-q", "-b", "docs/x", str(worktree), "main")
+    in_worktree = subprocess.run(
+        [*_CLI, *("agent", "acceptance-verdict", "--mission", mission.slug, "--criterion", "FR-002", "--result", "pass")],
+        cwd=worktree,
+        env=mission.env,
+        capture_output=True,
+        text=True,
+        timeout=400,
+    )
+    assert in_worktree.returncode == 0, in_worktree.stdout[-2000:] + in_worktree.stderr[-2000:]
+    assert _fr002_on(mission, "docs/x") == "pass" and _git(worktree, "status", "--porcelain") == ""
+
+    # The root checkout on its own topic branch, then integration into main (the PR).
+    _git(mission.repo, "switch", "-q", "-c", "verdict/fr-002")
+    recorded = _verdict(mission, "pass", "--notes", "proved in production")
+    assert recorded["_rc"] == 0 and recorded["destination_surface"] == "verdict/fr-002", recorded
+    _git(mission.repo, "switch", "-q", "main")
+    subprocess.run(["git", "merge", "-q", "--no-ff", "verdict/fr-002", "-m", "Merge pull request: verdict"], cwd=mission.repo, check=True, capture_output=True)
+    assert _fr002_on(mission, "main") == "pass"
