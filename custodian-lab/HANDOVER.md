@@ -1,0 +1,36 @@
+# Custodian lab — environment briefing and handover
+
+Branch-only record (`claude/jolly-noether-nsp4d6`); not for merge. Updated 2026-12-13.
+
+## Roles
+| Role | Session | Notes |
+|---|---|---|
+| Dispatcher | `session_01JuXv6eDSzeQRZrSUUsSdWi` (DISPATCHER::Kitty-Lab) | Receives operator-approved commissions, spawns bounded workers |
+| TRIAGE&PLAN::core | spawned child, tags `role:triage repo:spec-kitty dispatcher:<above>` | Stream D owner; idle between commissions |
+| Workers / reviewers | fresh `create_session` children per bounded task | Reviewer = separate session, fresh context, never the producer |
+
+Isolation: each actor is a separate cloud session (own container, own context). Handover is via this file, GitHub issues/PRs and `send_message`; no new coordination service.
+
+## Environment
+- Cloud env `SpecKitty` (personal). Network already allows `spec-kitty.github.io` and `*.sddevelopment.be` (patterns.sddevelopment.be → 200).
+- Setup executed: env setup script (JDK 25, codegraph, uv, CLI editable install) + `scripts/dev/cloud-session-setup.sh` (exit 0: uv sync, packs, service extras rc.4, CLI).
+- CLI `spec-kitty-cli 4.0.0rc9`; charter status FRESH. `gh` push/admin on all repos below.
+
+## Repositories (checked-out revision at bootstrap)
+| Repo | SHA | Role |
+|---|---|---|
+| spec-kitty/spec-kitty | 07efe7d464f1 | Core CLI (primary scope) |
+| spec-kitty/wayfinder | 47f7d41f4ffb | Domain architecture; pages https://spec-kitty.github.io/wayfinder/ |
+| spec-kitty/spec-kitty-charter | 9e5949a23be7 | Charter service (canonical name confirmed) |
+| spec-kitty/spec-kitty-events | 86df42496c94 | Events package + Java services (core pins `>=11.5.0,<12`) |
+| spec-kitty/spec-kitty-open-packs | c36da6cac161 | Packs source (K4 owns constructive changes) |
+| spec-kitty/doc-kitty | 8f9366b60e46 | Docs tooling (v0.8.0 candidate) |
+| spec-kitty/event-router | 8f4bb647fcfe | Preserved hosted/sync code (#6164) |
+
+Access gaps: ChatGPT Central Databank pages (not reachable; need operator export).
+
+## Existing work (not taken over)
+Open core PRs at bootstrap: #8156 (draft, decalc2 typed upgrade refusal), #8155 (draft, doc-kitty v0.8.0 docsite adoption — relevant to stream D), #8150 (shard timings), #8128 (draft, rc9 notes / B10), #8115, #7975. Owned by the Legacy stack unless transferred.
+
+## Open operator decisions
+See dispatcher readiness report.
