@@ -972,11 +972,14 @@ def _collect_status_validation_findings(feature_dir: Path, result: Any) -> bool:
         validate_transition_legality,
     )
 
+    history_findings = _committed_history_findings(feature_dir)
     try:
         raw_events = read_events_raw(feature_dir)
 
         if not raw_events:
-            return False
+            # An emptied or deleted log has no events to validate, but it may have lost all of them (#8096).
+            result.errors.extend(history_findings)
+            return bool(history_findings)
 
         status_events = [event.to_dict() for event in read_events(feature_dir)]
 
@@ -996,7 +999,30 @@ def _collect_status_validation_findings(feature_dir: Path, result: Any) -> bool:
     except StoreError as exc:
         result.errors.append(f"status.events.jsonl is corrupt: {exc}")
 
+    result.errors.extend(history_findings)
     return True
+
+
+def _committed_history_findings(feature_dir: Path) -> list[str]:
+    """An error when the working-tree log lacks events its checkout's HEAD has committed (#8096).
+
+    The continuity check cannot tell a missing event from clock skew; committed history can.
+    The question is answered by the predicate every status write asks before it commits.
+    A directory outside a git checkout has no committed history to compare and yields nothing.
+    """
+    from specify_cli.coordination.status_surface_guard import committed_events_missing_from_checkout
+    from specify_cli.coordination.transaction_errors import BookkeepingStatusSurfaceUnreadable, StatusLogDropsCommittedEvents
+    from specify_cli.status import EVENTS_FILENAME
+
+    events_path = feature_dir / EVENTS_FILENAME
+    try:
+        loss = committed_events_missing_from_checkout(events_path)
+    except BookkeepingStatusSurfaceUnreadable as exc:
+        return [f"Committed history could not be compared: {exc.reason}"]
+    if loss is None:
+        return []
+    root, missing = loss
+    return [str(StatusLogDropsCommittedEvents(worktree_root=root, events_path=events_path.resolve(), missing_event_ids=missing))]
 
 
 @app.command()

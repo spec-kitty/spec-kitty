@@ -15,44 +15,139 @@ interrupted write the surgical truncate rollback owns) is not a divergence here.
 
 Fail closed (#5613): a committed log that cannot be read or parsed is refused
 (:class:`BookkeepingStatusSurfaceUnreadable`), never reported as "nothing missing".
+
+Repeated event ids in the committed log follow the event-log merge contract
+(``status.event_log_merge.merge_event_payloads``): rows that repeat one ``event_id``
+with the same payload are one event (the merge already collapses them, and the
+reducer keeps one), so they never block a write; rows that share an ``event_id``
+over different payloads refuse a status write, because which row is the event cannot be decided.
+
+Since #8096 the question is asked on every surface, not only a coordination worktree:
+by the transactional door before any status write, and by the commit door
+(``git.commit_helpers.preflight_commit``, through :func:`refuse_status_log_loss`) for
+every commit that carries a status log, whichever command built it. The commit door
+checks loss of events only: it passes over a committed line that is not an event row
+instead of refusing, so it never blocks a commit over damage that commit does not add.
 """
 
 from __future__ import annotations
 
+import contextlib
 import json
+import re
+from collections.abc import Iterable
 from pathlib import Path
+from typing import Any
 
-from kernel.git import GitCommandError, blob_at
-from specify_cli.coordination.event_prefix import DuplicateEventIdError, MalformedEventLogLineError, event_ids_of
-from specify_cli.coordination.transaction_errors import BookkeepingStatusSurfaceUnreadable
-from specify_cli.status import jsonl_lines
+from kernel.git import GitCommandError, blob_at, tree_paths
+from specify_cli.coordination.transaction_errors import BookkeepingStatusSurfaceUnreadable, StatusLogDropsCommittedEvents
+from specify_cli.core.constants import KITTY_SPECS_DIR
+from specify_cli.status import EVENTS_FILENAME, jsonl_lines
 
-__all__ = ["committed_events_missing_from_worktree"]
+__all__ = ["committed_events_missing_from_checkout", "committed_events_missing_from_worktree", "refuse_status_log_loss"]
 
 
-def _working_tree_event_ids(raw: bytes) -> set[str]:
-    """Event ids present in the working-tree log, read tolerantly: a torn trailing line from an interrupted append is legitimate there."""
-    ids: set[str] = set()
-    for _, line in jsonl_lines(raw.decode("utf-8", "replace")):
-        try:
-            event = json.loads(line)
-        except (ValueError, RecursionError):
+class _InvalidCommittedLog(ValueError):
+    """The committed log is not a valid event log; the message says why."""
+
+
+def _event_of(line: str) -> tuple[str, Any] | None:
+    """The ``event_id`` and payload of one log line, or ``None`` when the line is not an event row.
+
+    An event row is a JSON object whose ``event_id`` is a non-empty string, as the
+    event-log merge reads it (``read_event_log_text``).
+    """
+    try:
+        payload = json.loads(line)
+    except (ValueError, RecursionError):  # JSONDecodeError, and the decode limits (#7439)
+        return None
+    if isinstance(payload, dict) and isinstance(payload.get("event_id"), str) and payload["event_id"].strip():
+        return payload["event_id"], payload
+    return None
+
+
+def _committed_events(text: str, *, strict: bool) -> dict[str, Any]:
+    """The events of a committed log by id, in first-occurrence order, each with its payload.
+
+    A row that repeats an earlier ``event_id`` is the same event and is counted once.
+    With *strict* (a status write is about to build on this log) the log must be a valid
+    event log: a line that is not an event row, or a repeat of an ``event_id`` over a
+    different payload (the merge contract, ``merge_event_payloads``), raises. Without it
+    (a commit that only carries the log) a line that is not an event row is passed over:
+    it is no event, and the store refuses to read a log that holds one.
+    """
+    seen: dict[str, Any] = {}
+    for line_number, line in jsonl_lines(text):
+        if not line.strip():
             continue
-        if isinstance(event, dict) and "event_id" in event:
-            ids.add(str(event["event_id"]))
-    return ids
+        event = _event_of(line)
+        if event is None:
+            if strict:
+                raise _InvalidCommittedLog(f"malformed event-log line {line_number}: {line!r}")
+            continue
+        event_id, payload = event
+        if strict and event_id in seen and seen[event_id] != payload:
+            raise _InvalidCommittedLog(f"line {line_number} repeats event_id {event_id!r} with a different payload (conflicting rows for one event)")
+        seen.setdefault(event_id, payload)
+    return seen
+
+
+def _working_tree_events(path: Path) -> dict[str, Any]:
+    """The events the working-tree log at *path* holds, by id, read tolerantly.
+
+    A torn trailing line from an interrupted append is legitimate there and is passed
+    over. Only a regular file holds events: a missing path, a directory or a symlink
+    (whose target is not what git would commit) holds none.
+    """
+    if path.is_symlink() or not path.is_file():
+        return {}
+    events: dict[str, Any] = {}
+    for _, line in jsonl_lines(path.read_bytes().decode("utf-8", "replace")):
+        event = _event_of(line)
+        if event is not None:
+            events.setdefault(event[0], event[1])
+    return events
+
+
+def _head_is_unborn(worktree_root: Path) -> bool:
+    """Whether HEAD names a branch with no commit yet (a fresh repository), as opposed to a broken ref.
+
+    ``for-each-ref`` lists a ref that points at a missing object but not a branch that does
+    not exist yet, so an unborn HEAD is told apart from a corrupt one. Any git failure
+    answers ``False``: the caller then refuses, failing closed.
+    """
+    from kernel.git import run_git
+
+    try:
+        branch = run_git(worktree_root, "symbolic-ref", "-q", "HEAD").stdout.decode("utf-8", "replace").strip()
+        if not branch:
+            return False
+        listed = run_git(worktree_root, "for-each-ref", "--format=%(refname)", branch).stdout.decode("utf-8", "replace").strip()
+    except (GitCommandError, OSError):
+        return False
+    return listed == ""
 
 
 def committed_events_missing_from_worktree(worktree_root: Path, events_path: Path) -> list[str]:
     """Event ids committed at the worktree's HEAD but absent from its working-tree log.
 
-    Empty when the log is absent at HEAD (nothing committed to lose) or the working
-    tree still holds every committed event.
+    The question a status write asks before it builds on the log. Empty when the log is
+    absent at HEAD (nothing committed to lose) or the working tree still holds every
+    committed event.
 
     Raises:
         BookkeepingStatusSurfaceUnreadable: HEAD or its committed log could not be read,
-            the committed log is malformed or repeats an event id, or the working-tree
-            log could not be read. The loss check cannot be answered, so nothing may be written.
+            the committed log is malformed or holds conflicting rows for one event id,
+            or the working-tree log could not be read. The loss check cannot be answered, so nothing may be written.
+    """
+    return _committed_events_missing(worktree_root, events_path, strict=True)
+
+
+def _committed_events_missing(worktree_root: Path, events_path: Path, *, strict: bool, moved_to: dict[str, Any] | None = None) -> list[str]:
+    """Event ids committed at HEAD that the working-tree log lacks (see :func:`_committed_events`).
+
+    With *moved_to* (the events of the log this one moved into), a committed event is
+    kept only when that log holds it with an equal payload.
     """
     try:
         relative = events_path.relative_to(worktree_root).as_posix()
@@ -63,18 +158,136 @@ def committed_events_missing_from_worktree(worktree_root: Path, events_path: Pat
         return BookkeepingStatusSurfaceUnreadable(worktree_root=worktree_root, events_path=events_path, reason=reason)
 
     try:
-        committed = blob_at(worktree_root, "HEAD", relative)
+        committed_blob = blob_at(worktree_root, "HEAD", relative)
     except GitCommandError as exc:
+        if _head_is_unborn(worktree_root):
+            return []  # no commit yet: nothing committed, nothing to lose (#8096)
         raise _unreadable(f"the log at HEAD could not be read ({exc})") from exc
-    if committed is None:
+    if committed_blob is None:
         return []
     try:
-        # The single strict parser (``event_prefix``): a committed log is never torn.
-        committed_ids = event_ids_of(line for _, line in jsonl_lines(committed.decode("utf-8", "replace")))
-    except (MalformedEventLogLineError, DuplicateEventIdError) as exc:
+        committed = _committed_events(committed_blob.decode("utf-8", "replace"), strict=strict)
+    except _InvalidCommittedLog as exc:
         raise _unreadable(f"the log committed at HEAD is not a valid event log ({exc})") from exc
+    if moved_to is not None:
+        return [event_id for event_id, payload in committed.items() if moved_to.get(event_id) != payload]
     try:
-        present = _working_tree_event_ids(events_path.read_bytes()) if events_path.exists() else set()
+        present = _working_tree_events(events_path)
     except OSError as exc:
         raise _unreadable(f"the working-tree log could not be read ({exc})") from exc
-    return [event_id for event_id in committed_ids if event_id not in present]
+    return [event_id for event_id in committed if event_id not in present]
+
+
+def committed_events_missing_from_checkout(events_path: Path) -> tuple[Path, list[str]] | None:
+    """The checkout holding *events_path* and the committed events its working-tree log lacks (#8096).
+
+    For a caller that inspects a status log outside ``BookkeepingTransaction``
+    (``agent status validate``, and ``finalize-tasks`` ahead of its two-surface commit): the
+    checkout is the git top level of the log's directory, the commit the log would land
+    on. ``None`` when the directory is not inside a git checkout, or nothing is missing.
+
+    Raises:
+        BookkeepingStatusSurfaceUnreadable: as :func:`committed_events_missing_from_worktree`.
+    """
+    from kernel.git import run_git
+
+    try:
+        toplevel = run_git(events_path.parent, "rev-parse", "--show-toplevel").stdout.decode("utf-8", "replace").strip()
+    except (GitCommandError, OSError):
+        return None
+    root = Path(toplevel).resolve()
+    missing = committed_events_missing_from_worktree(root, events_path.resolve())
+    return (root, missing) if missing else None
+
+
+def _may_hide_a_log(worktree_root: Path, path: Path) -> bool:
+    """Whether committing *path* could remove a log HEAD holds beneath it.
+
+    True for a path that is no longer a directory tree on disk where HEAD may have one:
+    a path that is gone, a symlink, or a regular file standing where a Mission directory
+    (or ``kitty-specs`` itself) was. Git commits such a path as the deletion of
+    everything HEAD has below it.
+    """
+    if path.is_symlink() or not path.exists():
+        return True
+    if not path.is_file():
+        return False  # a real directory is refused earlier by the commit door (#6750)
+    try:
+        parts = path.relative_to(worktree_root).parts
+    except ValueError:
+        return False
+    return len(parts) <= 2 and parts[0] == KITTY_SPECS_DIR
+
+
+def _status_logs_among(worktree_root: Path, paths: Iterable[Path]) -> list[Path]:
+    """The status logs a commit of *paths* would carry.
+
+    A requested ``status.events.jsonl`` itself, and every log HEAD holds under a requested
+    path that no longer is a directory on disk (:func:`_may_hide_a_log`): removing or
+    replacing a Mission directory removes its log.
+    """
+    logs = [path for path in paths if path.name == EVENTS_FILENAME]
+    hiding: list[str] = []
+    for path in paths:
+        if path.name != EVENTS_FILENAME and _may_hide_a_log(worktree_root, path):
+            with contextlib.suppress(ValueError):  # a path outside the checkout
+                hiding.append(path.relative_to(worktree_root).as_posix())
+    if hiding:
+        try:
+            beneath = tree_paths(worktree_root, "HEAD", pathspecs=hiding)
+        except (GitCommandError, OSError):
+            return logs  # no HEAD tree to expand (an unborn branch)
+        hidden = sorted(worktree_root.joinpath(*entry.parts) for entry in beneath if entry.parts and entry.parts[-1] == EVENTS_FILENAME)
+        logs.extend(log for log in hidden if log not in logs)
+    return logs
+
+
+_COMPOSED_SUFFIX = re.compile(r"-[0-9A-Za-z]{8}", re.ASCII)
+
+
+def _moved_into(removed: Path, logs: Iterable[Path]) -> dict[str, Any]:
+    """The events of the log *removed* may have moved into, among the *logs* of the same commit.
+
+    Only one move is recognised: consolidation folding a Mission's composed directory
+    ``<slug>-<mid8>`` into its canonical directory ``<slug>`` (or back). A log in any other
+    directory is not this Mission's log, so it keeps nothing of it.
+    """
+    events: dict[str, Any] = {}
+    for other in logs:
+        if other == removed or other.parent.parent != removed.parent.parent:
+            continue
+        longer, shorter = sorted((removed.parent.name, other.parent.name), key=len, reverse=True)
+        if longer.startswith(shorter) and _COMPOSED_SUFFIX.fullmatch(longer[len(shorter) :]):
+            with contextlib.suppress(OSError):
+                for event_id, payload in _working_tree_events(other).items():
+                    events.setdefault(event_id, payload)
+    return events
+
+
+def refuse_status_log_loss(worktree_root: Path, paths: Iterable[Path]) -> None:
+    """Refuse a commit that carries a status log which lost events its HEAD has committed (#8096).
+
+    The one check the commit door runs for every commit, so no command that commits a
+    status log has to remember it. *paths* are the files about to be committed in
+    *worktree_root*; only a ``status.events.jsonl`` among them, or under a requested
+    path that no longer is a directory on disk, is examined. A log that is gone from
+    disk keeps the events its Mission's other directory holds in the same commit, with
+    equal payloads (:func:`_moved_into`), so consolidation's directory fold is not a loss.
+
+    The door protects recorded events and does not judge the log: a committed line that
+    is not an event row is passed over instead of refusing the commit, and a repeated
+    ``event_id`` counts once. Validity is the status write's question
+    (:func:`committed_events_missing_from_worktree`).
+
+    Raises:
+        StatusLogDropsCommittedEvents: a working-tree log lacks events committed at HEAD.
+        BookkeepingStatusSurfaceUnreadable: HEAD, its committed log or the working-tree
+            log could not be read.
+    """
+    logs = _status_logs_among(worktree_root, paths)
+    for path in logs:
+        # A log that is gone from disk may have moved into its Mission's other directory.
+        gone = not path.exists() and not path.is_symlink()
+        missing = _committed_events_missing(worktree_root, path, strict=False, moved_to=_moved_into(path, logs) if gone else None)
+        if missing:
+            raise StatusLogDropsCommittedEvents(worktree_root=worktree_root, events_path=path, missing_event_ids=missing)

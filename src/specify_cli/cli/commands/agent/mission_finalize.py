@@ -321,6 +321,7 @@ from specify_cli.cli.commands.agent.mission_finalize_commit import (
     _resolve_finalize_commit_candidates as _resolve_finalize_commit_candidates,
     FINALIZE_WRITES_UNCOMMITTED as FINALIZE_WRITES_UNCOMMITTED,
     _planning_checkout_root as _planning_checkout_root,
+    _refuse_status_log_loss as _refuse_status_log_loss,
     _refuse_uncommitted_finalize_writes as _refuse_uncommitted_finalize_writes,
     _uncommitted_finalize_writes as _uncommitted_finalize_writes,
     _restore_mission_write_scope as _restore_mission_write_scope,

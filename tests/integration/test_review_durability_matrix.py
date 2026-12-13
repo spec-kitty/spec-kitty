@@ -2964,27 +2964,23 @@ def test_sc004_event_serialization_mutant_reports_missing_authoritative_event(
         release_b.set()
         pair = [first, output.get(timeout=30)]
         diagnostics = _sc004_pair_diagnostics(pair)
-        assert all(result.exit_code == 0 and result.payload for result in pair), diagnostics
-        assert all({"lock:tasks", "lock:transaction"}.issubset(result.seam_hits) for result in pair), diagnostics
-        assert (
-            _sc004_complete_evidence_leg(
-                coord.repo,
-                coord.slug,
-                coord_expected,
-                pair,
-            )
-            == "committed_evidence"
-        ), diagnostics
-        assert (
-            _sc004_oracle(
-                coord.repo,
-                coord.slug,
-                coord_expected,
-                pair,
-                event_feature_dir=coord.coord_feature_dir,
-            )
-            == "missing_authoritative_event"
-        ), diagnostics
+        # Re-pinned for #8096: on the coordination topology the stale replace no longer
+        # lands. The second worker's log lacks the event the first one committed, so the
+        # commit door refuses it instead of the oracle finding the event missing afterwards.
+        assert all(result.payload for result in pair), diagnostics
+        assert sorted(result.exit_code for result in pair) == [0, 1], diagnostics
+        refused = next(result for result in pair if result.exit_code == 1)
+        assert "STATUS_LOG_DROPS_COMMITTED_EVENTS" in str(refused.payload.get("error")), diagnostics
+        landed = next(result for result in pair if result.exit_code == 0)
+        assert {"lock:tasks", "lock:transaction"}.issubset(landed.seam_hits), diagnostics
+        committed_log = subprocess.run(
+            ["git", "show", f"HEAD:kitty-specs/{coord.slug}/status.events.jsonl"],
+            cwd=coord_root,
+            check=True,
+            capture_output=True,
+            text=True,
+        ).stdout
+        assert str(landed.payload["event_id"]) in committed_log, diagnostics
     finally:
         release_b.set()
         _sc004_stop(processes, inputs)

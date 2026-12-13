@@ -294,7 +294,8 @@ def make_owned_range_unavailable(owned_root: Path, mission_dir: Path, mission_sl
     claim-base ref, so neither end of the range has a recorded value or a claim-base ref; then its
     ``claimed`` and ``for_review`` events lose their event commits:
 
-    * default: their ids are rewritten to ids no commit introduced (left uncommitted);
+    * default: their lines are removed in a commit, then re-added with ids no commit introduced
+      (left uncommitted);
     * ``ambiguous=True``: their lines are removed and re-added in two commits, so several commits
       introduced each event.
 
@@ -318,6 +319,10 @@ def make_owned_range_unavailable(owned_root: Path, mission_dir: Path, mission_sl
         _write_rows(log, rows)
         sb.git(owned_root, "commit", "-qam", f"test: re-add {wp_id}'s claim and submission lines")
         return
+    # The old ids leave committed history first (#8096: a working-tree log that merely lacks
+    # events HEAD has committed is refused by every status write and commit).
+    _write_rows(log, [row for row in rows if row not in ends])
+    sb.git(owned_root, "commit", "-qam", f"test: remove {wp_id}'s claim and submission lines")
     fresh = iter(("01KW2E7B0NCMMTC1A1MZZZZZZ1", "01KW2E7B0NCMMTC1A1MZZZZZZ2"))
     for row in ends:
         row["event_id"] = next(fresh, row["event_id"])
