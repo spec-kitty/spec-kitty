@@ -250,7 +250,7 @@ it reports a result. `doctor ops --close-stale` closes the rest:
 
 ## SaaS Read-Model Policy
 
-**Op records are local only.** Nothing in open-core projects an Op record, a correlation event or an evidence artifact off the machine: there is no projection path and no projection policy table. The former invocation SaaS propagator was removed; it never sent anything, because no package ever registered a SaaS client for it.
+**Op records are local only.** Nothing in open-core projects an Op record, a correlation event or an evidence artifact off the machine: there is no projection path and no projection policy table. The former invocation SaaS propagator was removed; it never sent anything, because no registered factory ever returned a SaaS client for it.
 
 ## Tier 2 SaaS Projection — Deferred
 

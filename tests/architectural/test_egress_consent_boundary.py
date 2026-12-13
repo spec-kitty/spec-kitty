@@ -74,10 +74,11 @@ It is empty today. It was authored holding E1
 (``sync/history_import/upload.py``, FR-028), E2 (``tracker/saas_client.py``,
 FR-029) and E3 (``saas_client/client.py``, FR-030) — the three ungated
 sink-bearing files the enumeration found — and all three were closed by their
-own work packages while this gate was being written. Each is now allowlisted
-against the seam that closed it, and each seam is re-checked on every run by
-``test_seam_allowances_name_a_live_seam``: if a fix is reverted, the allowance
-stops being true and this module reds rather than staying quietly exempt.
+own work packages while this gate was being written. Each was then allowlisted
+against the seam that closed it; those files, and the last seam allowance (the
+invocation propagator), have since been removed, so no ``SEAM`` allowance exists
+today. ``test_seam_allowances_name_a_live_seam`` therefore checks nothing until
+one is added, and then re-checks its seam on every run.
 
 The work-list of open paths is asserted **empty** by this module, so recording
 a new open path is a red build; the intended response to a new finding is to
