@@ -66,6 +66,8 @@ __all__ = [
     "CompatibilityStatus",
     "CompatibilityResult",
     "get_project_schema_version",
+    "invalid_schema_stamp",
+    "metadata_parse_error",
     "check_compatibility",
 ]
 
@@ -130,6 +132,62 @@ def get_project_schema_version(repo_root: Path) -> int | None:
         return int(raw)
     except (TypeError, ValueError):
         return None
+
+
+def _load_spec_kitty_mapping(metadata_path: Path) -> object:
+    """The parsed ``spec_kitty`` value of *metadata_path*; raises on unreadable YAML."""
+    with open(metadata_path, encoding="utf-8-sig") as fh:
+        data = yaml.safe_load(fh)
+    return data.get("spec_kitty") if isinstance(data, dict) else None
+
+
+def metadata_parse_error(repo_root: Path) -> str | None:
+    """Why ``.kittify/metadata.yaml`` cannot be read as metadata, or ``None`` (#8152).
+
+    :func:`get_project_schema_version` answers ``None`` both for an absent field and
+    for a file that is not valid YAML, so a reader that needs the difference asks
+    this. ``None`` when the file is absent or parses to a mapping (an empty file
+    included); a description when it cannot be read or parsed, or parses to
+    something other than a mapping.
+    """
+    metadata_path = repo_root / ".kittify" / "metadata.yaml"
+    if not metadata_path.exists():
+        return None
+    try:
+        with open(metadata_path, encoding="utf-8-sig") as fh:
+            data = yaml.safe_load(fh)
+    except OSError as exc:
+        return f"metadata.yaml could not be read ({exc})"
+    except yaml.YAMLError as exc:
+        first_line = str(exc).splitlines()[0] if str(exc) else type(exc).__name__
+        return f"metadata.yaml is not valid YAML ({first_line})"
+    if data is not None and not isinstance(data, dict):
+        return "metadata.yaml is not a mapping"
+    if isinstance(data, dict) and "spec_kitty" in data and not isinstance(data["spec_kitty"], dict):
+        return "metadata.yaml has a spec_kitty value that is not a mapping"
+    return None
+
+
+def invalid_schema_stamp(repo_root: Path) -> object | None:
+    """The recorded ``spec_kitty.schema_version`` when it is present but not a schema stamp (#8152).
+
+    A stamp is a non-negative integer. ``None`` when the field is absent, valid, or the
+    file cannot be read (:func:`metadata_parse_error` answers that). ``spec-kitty
+    upgrade`` replaces such a value with the schema it records, and reports it.
+    """
+    metadata_path = repo_root / ".kittify" / "metadata.yaml"
+    if not metadata_path.exists():
+        return None
+    try:
+        spec_kitty = _load_spec_kitty_mapping(metadata_path)
+    except (OSError, yaml.YAMLError):
+        return None
+    if not isinstance(spec_kitty, dict):
+        return None
+    raw: object = spec_kitty.get("schema_version")
+    if raw is None or (isinstance(raw, int) and not isinstance(raw, bool) and raw >= 0):
+        return None
+    return raw
 
 
 def check_compatibility(

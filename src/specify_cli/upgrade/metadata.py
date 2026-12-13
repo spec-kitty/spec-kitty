@@ -97,10 +97,14 @@ class ProjectMetadata:
         except (OSError, yaml.YAMLError):
             return None
 
-        if not data:
+        # #8152: a document that is not a mapping, or a ``spec_kitty`` value that is not one,
+        # is as unreadable as invalid YAML; read either as no metadata rather than crash.
+        if not data or not isinstance(data, dict):
             return None
 
         spec_kitty = data.get("spec_kitty", {})
+        if not isinstance(spec_kitty, dict):
+            return None
         env = data.get("environment", {})
         migrations_data = data.get("migrations", {}).get("applied", [])
 
