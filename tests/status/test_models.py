@@ -362,3 +362,37 @@ class TestSharedValueTypesHaveOneDefinition:
         import specify_cli.status as status
 
         assert getattr(status, name) is getattr(diary, name)
+
+
+class TestSharedValueTypesKeepTheirWireShape:
+    """The on-disk shape of evidence and review records, stated literally.
+
+    These classes now come from the Events package, so a later release in the allowed
+    range could change what Core writes to ``status.events.jsonl`` or what it can read
+    back. The round-trip tests compare a class with itself and would not notice.
+    """
+
+    def test_review_result_writes_and_reads_the_recorded_keys(self) -> None:
+        from specify_cli.status import ReviewResult
+
+        approval = ReviewResult(reviewer="rev", verdict="approved", reference="review-cycle://m/WP01/1")
+        assert approval.to_dict() == {"reviewer": "rev", "verdict": "approved", "reference": "review-cycle://m/WP01/1"}
+
+        rejection = {"reviewer": "rev", "verdict": "changes_requested", "reference": "feedback://m/WP01/1", "feedback_path": "f.md"}
+        assert ReviewResult.from_dict(rejection).to_dict() == rejection
+
+    def test_done_evidence_writes_and_reads_the_recorded_keys(self) -> None:
+        from specify_cli.status import DoneEvidence
+
+        review = {"reviewer": "rev", "verdict": "approved", "reference": "PR#1"}
+        minimal = DoneEvidence.from_dict({"review": review})
+        assert minimal.repos == []
+        assert minimal.verification == []
+        assert minimal.to_dict() == {"review": review}
+
+        full = {
+            "review": review,
+            "repos": [{"repo": "o/r", "branch": "b", "commit": "abc1234"}],
+            "verification": [{"command": "pytest", "result": "pass", "summary": "ok"}],
+        }
+        assert DoneEvidence.from_dict(full).to_dict() == full
