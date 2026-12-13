@@ -146,7 +146,19 @@ Your migration ledger keeps the records of migrations this release no longer shi
 `spec-kitty migrate ledger` lists them separately, as steps this release no longer ships. They
 are history, not errors, and `spec-kitty upgrade` ignores them.
 
-One such record does not describe a run: `migrate_lifecycle_envelope`. The migration ledger
-recorded it as successful when your project adopted the ledger (or at `spec-kitty init`), but it
-never ran on a project at 3.2.7 or later, and it is now removed (#8095). Your lifecycle logs
-keep the format the current release writes; nothing is missing.
+One such record may not describe a run: `migrate_lifecycle_envelope`. On a project that was at
+3.2.7 or later, the migration ledger recorded it as successful when the project adopted the
+ledger (or at `spec-kitty init`), but the migration never ran there. It is now removed (#8095).
+On such a project the lifecycle logs keep the format the current release writes, and nothing is
+missing.
+
+The migration did run if a 4.0.0 pre-release upgraded the project from a version below
+3.2.6rc2, before the upgrade floor existed. We know of no project in that state. You can tell
+by the files it left: a `status.events.jsonl.pre-migration.bak` beside a Mission's
+`status.events.jsonl`, or a `canonical-events.jsonl.pre-migration.bak` in `.kittify/`. On such
+a project some lifecycle rows carry an older envelope (`"schema_version": "3.0.0"`, no
+`aggregate_type`). The current release reads those rows as they are and does not rewrite them.
+Nothing reads the `.pre-migration.bak` files any more; they are copies of the logs from before
+the rewrite, and you may delete them once the project works as you expect. While they are
+untracked, `spec-kitty doctor mission-state --fix` refuses to run, because it wants those
+directories clean; delete or commit them first.

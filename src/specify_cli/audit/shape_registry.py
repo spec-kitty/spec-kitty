@@ -24,7 +24,7 @@ from typing import Any
 
 from specify_cli.mission_metadata import MissionMetaOptional, MissionMetaRequired
 from specify_cli.meta_keys import COORDINATION_KEYS, IDENTITY_KEYS
-from specify_cli.status import StatusSnapshot
+from specify_cli.status import StatusSnapshot, is_rewritten_lifecycle_envelope
 
 from .detectors import FORBIDDEN_KEYS, LEGACY_KEYS
 from .models import MissionFinding, Severity
@@ -280,7 +280,9 @@ def is_mission_lifecycle_row(row: Mapping[str, Any]) -> bool:
     if STATUS_TRANSITION_DISCRIMINATORS.intersection(row):
         return False
     aggregate_type = row.get("aggregate_type")
-    if aggregate_type not in LIFECYCLE_AGGREGATE_TYPES:
+    if aggregate_type not in LIFECYCLE_AGGREGATE_TYPES and not is_rewritten_lifecycle_envelope(row):
+        # The one row without ``aggregate_type`` that is still a lifecycle row is the
+        # historical shape the retired envelope migration wrote (#8095).
         return False
     event_type = row.get("event_type")
     return isinstance(event_type, str) and bool(event_type)
