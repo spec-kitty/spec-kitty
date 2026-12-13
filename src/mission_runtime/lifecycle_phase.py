@@ -268,14 +268,18 @@ def _all_work_packages_done(feature_dir: Path) -> bool:
 def _consolidation_still_open(meta: dict[str, object], feature_dir: Path, main_root: Path) -> bool:
     """Whether this landed Mission's consolidation has NOT closed yet (#8149).
 
-    Open while consolidate's transaction record exists (keyed like consolidate keys it,
+    Open while a ``consolidate`` run executes in this process (its pre-claim steps and a re-run
+    that finishes a refused teardown integrate the coordination branch too), while consolidate's
+    transaction record exists (keyed like consolidate keys it,
     ``record_key_for_identity``: the ``mission_id``, else the Mission directory name), and while
     the Mission does not read as landed (:func:`mission_runtime.landing.mission_has_landed`, the
     reopen-aware ``merged_at`` marker): ``mission reopen`` clears that marker but keeps
     ``baseline_merge_commit``, and a reopened Mission works on its coordination branch again.
     """
-    from mission_runtime.landing import consolidation_record_open, mission_has_landed
+    from mission_runtime.landing import consolidation_record_open, consolidation_run_in_progress, mission_has_landed
 
+    if consolidation_run_in_progress():
+        return True
     mission_id = meta.get("mission_id")
     key = mission_id.strip() if isinstance(mission_id, str) and mission_id.strip() else feature_dir.name
     return consolidation_record_open(key, main_root) or not mission_has_landed(feature_dir)

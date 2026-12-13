@@ -288,3 +288,21 @@ def test_the_decision_log_writer_takes_the_consolidated_route_after_close(repo: 
     assert isinstance(wrapped, DecisionGitLog)
     assert wrapped._decisions_file == repo / "kitty-specs" / slug / "decisions.events.jsonl"
     assert wrapped._target == CommitTarget(ref="main" if publish else target)
+
+
+def test_a_consolidate_run_keeps_its_whole_window_open(repo: Path) -> None:
+    """A consolidate run (a re-run that finishes a refused teardown, say) still integrates the coordination branch.
+
+    Before its claim opens the record, the run's own steps must not see the Mission as closed.
+    """
+    from mission_runtime import consolidation_run
+
+    slug, _mission_id, _target = _landed_coord_mission(repo, mid8="01KZQ6AA")
+    assert resolve_lifecycle_phase(slug, repo) is LifecyclePhase.CONSOLIDATED
+
+    @consolidation_run
+    def _inside() -> LifecyclePhase:
+        return resolve_lifecycle_phase(slug, repo)
+
+    assert _inside() is LifecyclePhase.CONSOLIDATING
+    assert resolve_lifecycle_phase(slug, repo) is LifecyclePhase.CONSOLIDATED
