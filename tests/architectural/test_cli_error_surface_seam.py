@@ -100,9 +100,9 @@ _IN_SCOPE_MODULES: tuple[str, ...] = (
 # The justified residuals. Each entry is
 # ``"<module>::<function>"`` for a raw read/decode call this scan finds
 # outside read_guarded's one-hop coverage, individually justified because it
-# legitimately cannot route through the primitive. Growth beyond this exact
-# set means either a NEW unguarded read (fix it) or a genuinely new
-# exception (argue it here AND bump the YAML baseline in the same PR).
+# legitimately cannot route through the primitive. A read outside this set
+# is either a NEW unguarded read (fix it) or a genuinely new exception
+# (argue it here, next to its entry).
 # ---------------------------------------------------------------------------
 _JUSTIFIED_RESIDUALS: frozenset[str] = frozenset(
     {

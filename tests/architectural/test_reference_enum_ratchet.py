@@ -183,8 +183,6 @@ _BASELINE: dict[str, frozenset[str]] = {
 }
 
 
-
-
 def _enum_members(schema_path: Path, definition_key: str) -> frozenset[str]:
     """Return the ``<definition_key>.properties.type.enum`` member set from *schema_path*.
 

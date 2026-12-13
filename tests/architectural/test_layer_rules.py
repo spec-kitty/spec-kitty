@@ -1032,7 +1032,7 @@ class TestMissionRuntimeBoundary:
         When future port work removes an upward edge, its ledger entry must be
         deleted too. A stale entry (no matching import under
         ``src/mission_runtime/``) reds here, keeping the exception set honestly
-        minimal. Independent baseline comparisons enforce the size cap.
+        minimal.
         """
         live_subpackages = {
             _specify_cli_subpackage(module)
@@ -1182,7 +1182,7 @@ class TestRuntimeSpecifyCliLedger:
 
         When future port work removes an upward edge, its ledger entry must be deleted too.
         A stale entry (no matching import under ``src/runtime/``) reds here, keeping the
-        exception set minimal. Independent baseline comparisons enforce the size cap.
+        exception set minimal.
         """
         live_subpackages = {
             _specify_cli_subpackage(module)

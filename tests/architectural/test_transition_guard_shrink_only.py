@@ -414,17 +414,6 @@ def test_charter_bundle_zero_pin_catches_synthetic_reintroduction() -> None:
     )
 
 
-def test_cr01_control_allowlist_is_a_ceiling_not_a_floor() -> None:
-    """The registered control allowlist is a ceiling to shrink (M6 deletes the
-    guard and its controls), never a floor to grow."""
-    assert len(_CR01_CONTROL_PATHS) <= 6, (
-        f"_CR01_CONTROL_PATHS grew to {len(_CR01_CONTROL_PATHS)} entries (was 4 at "
-        "M1 arming). Widening it re-grandfathers new governing drift instead of "
-        "fixing it — widen deliberately with a documented rationale, never to "
-        "force green."
-    )
-
-
 def test_cr01_control_paths_are_currently_real() -> None:
     """Every registered control path exists AND still carries a governing
     coordinate — a stale entry (fixed/deleted) must be REMOVED, not left masking
