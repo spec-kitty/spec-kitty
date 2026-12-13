@@ -25,7 +25,12 @@ built output, one rule each:
 
 A published page with diagram fences and no built page is a finding, not a pass. A
 legacy ``.html`` redirect stub shares its page's route and is skipped, as the bin
-skips it. Standard library only (``html.parser``), like ``site_built_check.py``.
+skips it.
+
+A section's print document (doc-kitty 0.8.0, upstream ADR-0081: ``/print/<section>/``, the
+source of the section PDF ``dockitty-pdf`` prints) renders every published page of the
+section on one route, so it is held to the sum of their fences. A whole-site print
+document (``/print/``) is not counted for: the site builds none, and one would be reported. Standard library only (``html.parser``), like ``site_built_check.py``.
 """
 
 from __future__ import annotations
@@ -55,6 +60,7 @@ _MD_SUFFIX: Final[str] = ".md"
 _HTML_SUFFIX: Final[str] = ".html"
 _INDEX_HTML: Final[str] = "index.html"
 _FIGURE_CLASS: Final[str] = "dk-diagram"
+_PRINT_SECTION: Final[re.Pattern[str]] = re.compile(r"^/print/(?P<section>[^/]+)/$")
 _FENCE: Final[re.Pattern[str]] = re.compile(r"^[ \t]*(?P<fence>`{3,}|~{3,})(?P<info>[^\n]*)$")
 
 
@@ -147,6 +153,15 @@ def page_defects(html: str, expected: int) -> Iterator[str]:
         yield f"{expected} diagram block(s) in the source, {page.figures} rendered figure(s)"
 
 
+def _expected_on(route: str, expected: dict[str, int]) -> int:
+    """The figures the built page at *route* must hold: its own fences, or for a section print document its section's."""
+    match = _PRINT_SECTION.match(route)
+    if match is None:
+        return expected.get(route, 0)
+    prefix = f"/{match['section']}/"
+    return sum(count for page, count in expected.items() if page.startswith(prefix))
+
+
 def _built_rel(route: str) -> str:
     clean = route.strip("/")
     return f"{clean}/{_INDEX_HTML}" if clean else _INDEX_HTML
@@ -165,7 +180,7 @@ def findings(dist: Path, *, docs: Path) -> Iterator[Finding]:
         rel = page.relative_to(dist).as_posix()
         route = own_url(rel, "")
         built.add(route)
-        for defect in page_defects(html, expected.get(route, 0)):
+        for defect in page_defects(html, _expected_on(route, expected)):
             yield Finding(SURFACE, route, f"{rel}: {defect}")
     for route, count in sorted(expected.items()):
         if route not in built:
