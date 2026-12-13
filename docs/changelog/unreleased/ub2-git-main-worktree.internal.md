@@ -1,0 +1,1 @@
+- The rule "main working tree of the git repository that owns a path" now lives in `kernel.git_topology.git_main_worktree`; `charter.resolution.resolve_canonical_repo_root` keeps its signature and error types and delegates to it. Its docstring now says it answers a git question and never reads `.kittify/` (#5411).
