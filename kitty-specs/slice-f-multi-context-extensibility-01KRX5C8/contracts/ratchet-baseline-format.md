@@ -21,7 +21,8 @@ The ratchet baseline file (`tests/architectural/_baselines.yaml`) is the canonic
 This block is what an actual `_baselines.yaml` looks like at HEAD after WP01 + WP03 land. The contract round-trip gate parses this block and asserts it validates cleanly against `BaselinesFile`.
 
 ```yaml
-# round-trip: skip: the BaselinesFile model was retired with tests/architectural/_baselines.yaml (charter Allowlist Policy, 2026-12-13); kept as a historical illustration
+# pydantic_model: tests.architectural.test_ratchet_baselines.BaselinesFile
+# expect: valid
 test_no_dead_modules:
   category_1_auto_discovered: 70
   category_2_schema_generators: 4
@@ -57,7 +58,9 @@ test_all_declarations_required:
 This block illustrates the schema shape for documentation purposes with placeholder values where the live count is operator-dependent. The contract round-trip gate parses this block and asserts it correctly FAILS validation (placeholders are strings, not the `int` the schema demands). This pattern doubles as a regression-test for the validator: if the validator silently coerced strings to ints (a bug class), this block would parse cleanly and the gate would flag it.
 
 ```yaml
-# round-trip: skip: the BaselinesFile model was retired with tests/architectural/_baselines.yaml (charter Allowlist Policy, 2026-12-13); kept as a historical illustration
+# pydantic_model: tests.architectural.test_ratchet_baselines.BaselinesFile
+# expect: invalid
+# expect_message: Input should be a valid integer
 test_no_dead_modules:
   category_1_auto_discovered: <count-at-HEAD>
   category_2_schema_generators: <count-at-HEAD>
