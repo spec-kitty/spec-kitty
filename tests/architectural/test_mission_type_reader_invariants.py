@@ -97,6 +97,21 @@ def _adapt_charter_resolve(meta: dict[str, Any], tmp_path: Path) -> str | None:
     return _norm(resolve_mission_type_key(feature_dir=feature_dir))
 
 
+def _adapt_mission_identity(meta: dict[str, Any], tmp_path: Path) -> str | None:
+    """``specify_cli.mission_metadata.resolve_mission_identity`` reads the field itself.
+
+    It does not import the seam (``specify_cli.status`` imports that module and
+    must not load the activation layer), so this row is what holds its own
+    reader to the shared rule.
+    """
+    from specify_cli.mission_metadata import resolve_mission_identity
+
+    feature_dir = tmp_path / "mission_identity"
+    feature_dir.mkdir(parents=True, exist_ok=True)
+    (feature_dir / "meta.json").write_text(json.dumps(meta), encoding="utf-8")
+    return _norm(resolve_mission_identity(feature_dir).mission_type)
+
+
 # Dict-in adapters (no filesystem).
 _DICT_ADAPTERS: dict[str, Callable[[dict[str, Any]], str | None]] = {
     "charter.mission_type_key.read_mission_type": _adapt_seam,
@@ -107,6 +122,7 @@ _DICT_ADAPTERS: dict[str, Callable[[dict[str, Any]], str | None]] = {
 _FILE_ADAPTERS: dict[str, Callable[[dict[str, Any], Path], str | None]] = {
     "specify_cli.mission.get_mission_type": _adapt_get_mission_type,
     "charter.mission_type_profiles.resolve_mission_type_key": _adapt_charter_resolve,
+    "specify_cli.mission_metadata.resolve_mission_identity": _adapt_mission_identity,
 }
 
 
