@@ -3,7 +3,7 @@ title: Managing the Issue Tracker
 description: 'Conventions for the Spec Kitty issue tracker: epics vs meta-trackers, sub-issue parenting, dependencies, triage, the label taxonomy, and the label-driven fleet workflow.'
 doc_status: active
 kind: How-To
-updated: '2026-11-12T00:00:00Z'
+updated: '2026-12-13T00:00:00Z'
 audience:
 - profile: internal/maintainer
   guidance_text: Written for the Maintainer reader.
@@ -412,8 +412,8 @@ below.
 
 `legacy:sync` (the local sync transport, deleted in The Convergence, ADR
 [`2026-09-06-1-convergence-retirement-and-client-repo-inversion`](../../adr/3.x/2026-09-06-1-convergence-retirement-and-client-repo-inversion.md))
-and `legacy:hosted` (the hosted Team Kitty clients `saas_client/`,
-`zeitgeist_client/` and `auth/`, removed in #6164; formerly `domain:hosted`) mark
+and `legacy:hosted` (the hosted Team Kitty client packages and the auth
+package, removed in #6164; formerly `domain:hosted`) mark
 closed issues for history. Never apply them; re-home any live issue to the
 `domain:*` label whose code the fix edits. The earlier renames of the
 non-namespaced labels (`dashboard`, `saas`, `agent-profiles`,

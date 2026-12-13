@@ -3,7 +3,7 @@ title: Set up Post-Edit Lint Hooks
 description: Configure your AI agent harness to automatically run ruff and mypy after every code edit using spec-kitty lint.
 doc_status: active
 kind: How-To
-updated: '2026-09-28T00:00:00Z'
+updated: '2026-12-13T00:00:00Z'
 audience:
 - profile: external/project-owner
   guidance_text: Written for the Project Owner reader.
@@ -93,7 +93,7 @@ After every file edit, you MUST run `spec-kitty lint <file_path>` and fix any re
 
 ### "`.claude/settings.json` is not valid UTF-8"
 
-`spec-kitty agent config sync --sync-hooks` and `spec-kitty live-work install` decode `.claude/settings.json` before merging in the lint/session hooks. They only decode an encoding they can *prove*: plain UTF-8, or a byte-order mark (BOM) for UTF-8, UTF-16, or UTF-32. If the file was saved in a single-byte code page (for example, Windows ANSI/cp1252 — common when an editor auto-saves non-ASCII values such as `"OWNER": "José"` without a BOM), the command refuses rather than guessing:
+`spec-kitty agent config sync --sync-hooks` decodes `.claude/settings.json` before merging in the lint hooks. It only decodes an encoding it can *prove*: plain UTF-8, or a byte-order mark (BOM) for UTF-8, UTF-16, or UTF-32. If the file was saved in a single-byte code page (for example, Windows ANSI/cp1252 — common when an editor auto-saves non-ASCII values such as `"OWNER": "José"` without a BOM), the command refuses rather than guessing:
 
 - The file is left **byte-identical** — nothing is written.
 - The command exits non-zero and names the file plus the fix: re-save it as UTF-8.

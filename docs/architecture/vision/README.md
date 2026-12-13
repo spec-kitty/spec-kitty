@@ -3,7 +3,7 @@ title: Architecture Vision (living)
 description: 'Landing page for the living architecture vision: the current and future, still-changeable forward intent for Spec Kitty, above the per-era history slots.'
 doc_status: active
 kind: Hub
-updated: '2026-10-03T00:00:00Z'
+updated: '2026-12-13T00:00:00Z'
 audience:
 - profile: internal/system-architect
   guidance_text: Written for the System Architect reader.
@@ -45,7 +45,7 @@ forward intent that may still change. It is one of the living architecture surfa
 points at:
 
 - **Hosted collaboration lives outside open-core.** The hosted client surfaces
-  (`zeitgeist_client/`, `saas_client/`, hosted auth and the moment publisher) were removed from
+  (the two client packages, hosted auth and the moment publisher) were removed from
   open-core (#6164; the code is preserved in `spec-kitty/event-router`), and the retired sync
   transport stays retired. See [Team Kitty and Zeitgeist](../../context/team-kitty.md).
 - **Structural finish.** One canonical event store stays the single source of lifecycle truth.

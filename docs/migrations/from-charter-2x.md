@@ -3,7 +3,7 @@ title: Migrating from 2.x / Early 3.x Charter Projects
 description: What changed when upgrading from Spec Kitty 2.x or early 3.x to current Charter-era 3.x, migration steps, and known failure modes.
 doc_status: active
 kind: How-To
-updated: '2026-10-08T00:00:00Z'
+updated: '2026-12-13T00:00:00Z'
 related:
 - context
 - changelog/2x
@@ -22,7 +22,7 @@ the Charter era) to the current Charter-era 3.x.
 | Area | 2.x behavior | 3.x Charter behavior |
 |---|---|---|
 | Governance file location | `.kittify/charter/charter.md` — same location, but no DRG-backed synthesis | `.kittify/charter/charter.md` — same file, now drives the full synthesis pipeline |
-| Governance artifacts | Repository-native doctrine artifacts in `src/doctrine/` (directives, tactics, styleguides) | Project layer in `.kittify/charter-packs/` promoted by `charter synthesize`; the built-in Charter Pack in `packs/built-in/` is the fallback |
+| Governance artifacts | Doctrine artifacts shipped inside the CLI source tree (directives, tactics, styleguides) | Project layer in `.kittify/charter-packs/` promoted by `charter synthesize`; the built-in Charter Pack in `packs/built-in/` is the fallback |
 | Synthesis command | `charter sync` (sync only — charter.md to YAML config) | `charter synthesize` (full DRG-backed doctrine promotion) + `charter bundle validate` |
 | Partial synthesis | Not available | `charter resynthesize --topic <selector>` |
 | Bundle validation | Not available | `charter bundle validate` |
