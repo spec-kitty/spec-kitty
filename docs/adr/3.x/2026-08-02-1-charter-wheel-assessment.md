@@ -35,7 +35,7 @@ the sequencing decision, so the follow-on is mechanical rather than exploratory:
   block, so it was invisible to that specific blind spot, not to function-scope imports in
   general. A gate that cannot fail on the one violation it nominally guards is worse than no
   gate: it manufactures false confidence.
-- **WP12 / FR-009+FR-010** minted [`src/kernel/pyproject.toml`](../../../src/kernel/pyproject.toml)
+- **WP12 / FR-009+FR-010** minted `src/kernel/pyproject.toml`
   (`spec-kitty-kernel`, zero first-party dependencies — the true root of the chain) and
   closed `src/doctrine/pyproject.toml` with its real
   `spec-kitty-kernel` dependency plus a working hatchling build hook for the **out-of-tree**
@@ -291,7 +291,7 @@ decision rather than a footnote.
   - [`tests/architectural/test_charter_no_specify_cli_import.py`](../../../tests/architectural/test_charter_no_specify_cli_import.py) — the AST-walk gate this ADR's claim rests on
   - [`tests/architectural/test_layer_rules.py`](../../../tests/architectural/test_layer_rules.py) — the pytestarch layer rule; does not catch imports nested inside `try`/`except` handlers (the exact shape of the deleted edge), so it stayed green with the violation present
   - `tests/architectural/test_doctrine_wheel_closure.py` — non-vacuous doctrine manifest closure (removed along with the rest of this dormant wheel groundwork by mission `charter-code-topology-01M152G1`)
-  - [`src/kernel/pyproject.toml`](../../../src/kernel/pyproject.toml), `src/doctrine/pyproject.toml`, `src/doctrine/hatch_build.py`
+  - `src/kernel/pyproject.toml`, `src/doctrine/pyproject.toml`, `src/doctrine/hatch_build.py`
 - Runbook precedent: [`docs/migrations/shared-package-boundary-cutover.md`](../../migrations/shared-package-boundary-cutover.md)
 
 ## Amendment 2026-12-13: the wheel cutover was cancelled; what stays and what goes

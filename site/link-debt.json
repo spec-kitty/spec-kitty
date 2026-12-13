@@ -400,12 +400,6 @@
     {
       "gate": "built-links",
       "source": "adr/3.x/2026-08-02-1-charter-wheel-assessment.md",
-      "target": "../../../src/kernel/pyproject.toml",
-      "reason": "broken link inside an immutable history body (pre-existing); the body is never rewritten"
-    },
-    {
-      "gate": "built-links",
-      "source": "adr/3.x/2026-08-02-1-charter-wheel-assessment.md",
       "target": "../../../tests/architectural/test_charter_no_specify_cli_import.py",
       "reason": "broken link inside an immutable history body (pre-existing); the body is never rewritten"
     },
