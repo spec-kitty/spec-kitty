@@ -333,6 +333,15 @@ the Primary Branch up to date when the merge happened on the remote.
   supported route on a protected Primary Branch.
 - A Mission with a baseline but no `merged_at` (a legacy one, or reopened) and an abandoned
   consolidation record both stay CONSOLIDATING, on the old route.
+- The CLI status writers (`move-task`, `agent status emit`) still cannot record after close. They
+  refuse cleanly before writing (`DESTINATION_REF_NOT_FOUND`, a root-checkout protection check, or
+  an "unregistered husk" message on E1), which predates this amendment (#8186).
+- A raw `commit_for_mission` caller that writes its file before committing keeps it modified
+  when the closed-phase gate refuses; the acceptance matrix and issue-verdict writers restore it.
+- A mixed PRIMARY plus coordination batch still splits into one commit per partition. Its
+  top-level status reports the caller-partition group's outcome, and the per-group outcomes are in
+  `surfaces`. After close the coordination group lands on the invoking branch, while the PRIMARY
+  group keeps §2/§3 routing and may be refused.
 - `accept --mode pr --merge-commit` records the landing in the middle of its run (#8161). On a
   default Mission settled to `lanes_with_coord`, the residual this amendment predicted does not
   occur. `accept` exits 0 with clean checkouts,
