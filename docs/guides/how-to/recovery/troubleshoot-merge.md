@@ -236,7 +236,7 @@ Every branch the run moved is back at its pre-run commit, so nothing of that att
 
 ### Coordination Missions: clear the record before you re-run
 
-A rebaselined record keeps one thing on a Mission with a coordination branch (`lanes_with_coord` or `coord` topology): the coordination anchor, the coordination tip from before the failed attempt. The next plain `consolidate`, or `--resume`, picks the record up and judges the coordination branch's late window from that old anchor. The rework you did after the FAIL (moving the work package back, implementing, review, approval) committed status records on the coordination branch, so that window now covers them. The landing still verifies, but the teardown can then refuse over the Mission's own planning files, for example:
+A rebaselined record keeps one thing on a Mission with a coordination branch (`lanes_with_coord` or `coord` topology): the coordination anchor, the coordination tip from before the failed attempt. The next plain `consolidate`, or `--resume`, picks the record up and judges the coordination branch's late window from that old anchor instead of the coordination tip it captured itself. The window then reaches back to before the failed attempt, and a Mission planning file the target finalized on its side (for example `tasks/WP01-<name>.md`) reads as a late change the target does not carry. The landing still verifies, but the teardown can then refuse over that file, for example:
 
 ```text
 Error: coordination teardown incomplete: ... the target authors its own copy: kitty-specs/<slug>/tasks/WP01-<name>.md ... this is a spec-kitty defect, report it with this output. ... Error code: COORD_LATE_PROJECTION_REFUSED.
@@ -249,7 +249,7 @@ spec-kitty consolidate --abort --mission <slug>   # clears the rolled-back attem
 spec-kitty consolidate --mission <slug>
 ```
 
-The `--abort` is safe here: the rollback already restored every branch, so it restores nothing, prints `Aborted ... state and workspace cleaned up` and exits 0. The re-run then starts fresh and judges only what it captured itself. The recovery that `OTHER_MISSION_STATUS_CHANGED` prints already includes this step.
+The `--abort` is safe here: the rollback already restored every branch, so it restores nothing. It prints a notice that the record holds no pre-mutation snapshot (`aborting without restoring branches`, which is expected after a rebaseline), then `Aborted merge for <slug>. State and workspace cleaned up.`, and exits 0. It exits non-zero only when another consolidation holds the lock, or when the coordination worktree holds the only copy of files; that refusal names them, and you save them and run `--abort` again. The re-run then starts fresh and judges only what it captured itself. The recovery that `OTHER_MISSION_STATUS_CHANGED` prints already includes this step.
 
 **If you already re-ran without `--abort` and got this refusal**, nothing is lost: the approved work is on the target, the work packages are `done`, and the coordination branch, its worktree and the lane branch are kept. No command clears the state yet: `--resume` and a re-run refuse the same way, and `--abort` refuses because the landing is verified (it then points at `--resume`). This is a known defect, [#8051](https://github.com/spec-kitty/spec-kitty/issues/8051). Do not delete the coordination branch or worktree by hand; add the refusal output to that issue.
 

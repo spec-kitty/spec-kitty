@@ -153,8 +153,9 @@ When the refusal names the Mission's own planning file (for example
 `tasks/WP01-<name>.md`) and says it is a spec-kitty defect, the run resumed the
 record of an earlier attempt that a reconciliation FAIL rolled back; see
 [Coordination Missions: clear the record before you re-run](troubleshoot-merge.md#coordination-missions-clear-the-record-before-you-re-run)
-(#8051).
-What to do depends on the refusal, and each one names its own repair:
+(#8051). That refusal names no repair, and no command clears it yet; nothing
+is lost meanwhile.
+Every other refusal names its own repair:
 
 - **A coordination copy that would drop or overturn a judgment the target
   holds:** fix the copy **on the coordination branch** — commit the newer
