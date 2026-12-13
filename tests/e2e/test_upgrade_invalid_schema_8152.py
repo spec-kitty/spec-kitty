@@ -193,3 +193,29 @@ def test_unreadable_metadata_is_refused_before_any_migration_and_the_previews_sa
     assert "Traceback" not in real.stdout + real.stderr
     assert _git(project, "status", "--porcelain", "--ignored") == "", "the refused run changed the checkout"
     assert (exclude.read_bytes() if exclude.exists() else b"") == exclude_before, "a clone-local migration ran"
+
+
+def test_metadata_that_is_not_utf8_is_refused_like_any_unreadable_file_on_every_surface(tmp_path: Path, run_cli) -> None:
+    """A stray Latin-1 byte makes the file unreadable: every surface answers exit 6, none with a traceback, and nothing is written."""
+    project = _project(tmp_path / "p", 'spec_kitty:\n  version: "4.0.0rc8"\n  schema_version: 3\n', ledger=True)
+    metadata = project / ".kittify" / "metadata.yaml"
+    not_utf8 = b'spec_kitty:\n  version: "4.0.0rc8"\n  schema_version: 3\n  note: caf\xe9\n'
+    metadata.write_bytes(not_utf8)
+    _git(project, "commit", "-qam", "a Latin-1 byte")
+
+    preview = _preview(run_cli, project)
+    assert (preview["decision"], preview["exit_code"]) == ("BLOCK_PROJECT_CORRUPT", 6), preview
+    runs = {
+        "--plan-json": run_cli(project, "upgrade", "--plan-json", "--no-nag"),
+        "--dry-run": run_cli(project, "upgrade", "--dry-run", "--no-nag"),
+        "upgrade": run_cli(project, "upgrade", "--yes"),
+        "a mutating command": run_cli(project, "agent", "config", "add", "codex"),
+        "doctor": run_cli(project, "doctor"),
+    }
+
+    for surface, run in runs.items():
+        assert run.returncode == 6, f"{surface}: {run.stdout}{run.stderr}"
+        assert "Traceback" not in run.stdout + run.stderr, surface
+    assert "BLOCK_PROJECT_CORRUPT" in runs["upgrade"].stdout
+    assert metadata.read_bytes() == not_utf8
+    assert _git(project, "status", "--porcelain", "--ignored") == "", "a refused run changed the checkout"

@@ -94,7 +94,7 @@ class ProjectMetadata:
         try:
             with open(metadata_path, encoding="utf-8-sig") as f:
                 data = yaml.safe_load(f)
-        except (OSError, yaml.YAMLError):
+        except (OSError, UnicodeDecodeError, yaml.YAMLError):
             return None
 
         # #8152: a document that is not a mapping, or a ``spec_kitty`` value that is not one,
