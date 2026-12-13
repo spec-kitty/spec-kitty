@@ -162,6 +162,20 @@ UPGRADE_FLOOR_VERSION = "3.2.7"
 UPGRADE_FLOOR_REFUSED = "UPGRADE_FLOOR_REFUSED"
 
 
+@dataclass(frozen=True)
+class UpgradeTargetRefusal:
+    """Why an upgrade from one version to a target is refused.
+
+    *code* is the stable machine code of the refusal, ``UPGRADE_FLOOR_REFUSED`` for
+    a project below the upgrade floor, and ``None`` for a version that does not parse
+    or a downgrade. *message* is the operator-facing text; a coded refusal's message
+    starts with its code. Callers branch on *code*, never on the message (#8143).
+    """
+
+    message: str
+    code: str | None = None
+
+
 def _below_floor_refusal(from_version: str) -> str:
     floor = UPGRADE_FLOOR_VERSION
     return (
@@ -222,7 +236,7 @@ def _unknown_version_refusal(project_path: Path | None) -> str | None:
     )
 
 
-def validate_upgrade_target(from_version: str, target_version: str, project_path: Path | None = None) -> str | None:
+def upgrade_target_refusal(from_version: str, target_version: str, project_path: Path | None = None) -> UpgradeTargetRefusal | None:
     """Validate PEP 440 before selection; equal and future targets remain eligible.
 
     A project whose recorded version is below :data:`UPGRADE_FLOOR_VERSION` is
@@ -238,19 +252,26 @@ def validate_upgrade_target(from_version: str, target_version: str, project_path
     try:
         requested = Version(target_version)
     except InvalidVersion:
-        return f"Invalid upgrade target version: {_display_version(target_version)}"
+        return UpgradeTargetRefusal(f"Invalid upgrade target version: {_display_version(target_version)}")
     floor_applies = requested >= Version(UPGRADE_FLOOR_VERSION)
     if from_version == "unknown":
-        return _unknown_version_refusal(project_path) if floor_applies else None
+        unknown = _unknown_version_refusal(project_path) if floor_applies else None
+        return UpgradeTargetRefusal(unknown, UPGRADE_FLOOR_REFUSED) if unknown else None
     try:
         current = Version(from_version)
     except InvalidVersion:
-        return f"Invalid project metadata version: {_display_version(from_version)}"
+        return UpgradeTargetRefusal(f"Invalid project metadata version: {_display_version(from_version)}")
     if floor_applies and current < Version(UPGRADE_FLOOR_VERSION):
-        return _below_floor_refusal(from_version)
+        return UpgradeTargetRefusal(_below_floor_refusal(from_version), UPGRADE_FLOOR_REFUSED)
     if requested < current:
-        return f"Refusing to downgrade project metadata from {_display_version(from_version)} to {_display_version(target_version)}"
+        return UpgradeTargetRefusal(f"Refusing to downgrade project metadata from {_display_version(from_version)} to {_display_version(target_version)}")
     return None
+
+
+def validate_upgrade_target(from_version: str, target_version: str, project_path: Path | None = None) -> str | None:
+    """The message of :func:`upgrade_target_refusal`, or ``None`` when the upgrade is allowed."""
+    refusal = upgrade_target_refusal(from_version, target_version, project_path)
+    return refusal.message if refusal is not None else None
 
 
 #: The no-commit reason for a worktree whose upgrade changes were all already uncommitted

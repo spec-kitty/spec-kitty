@@ -102,6 +102,36 @@ def test_target_validator_refuses_an_unknown_version_project_without_a_ledger(tm
     assert ".kittify/metadata.yaml" in error
 
 
+@pytest.mark.parametrize(
+    ("current", "target", "with_kittify", "code"),
+    [
+        ("3.2.6", "4.0.0", False, "UPGRADE_FLOOR_REFUSED"),
+        ("unknown", "4.0.0", True, "UPGRADE_FLOOR_REFUSED"),
+        ("4.0.0", "3.2.7", False, None),
+        ("broken", "4.0.0", False, None),
+        ("4.0.0", "not-a-version", False, None),
+    ],
+    ids=["below-floor", "unknown-without-ledger", "downgrade", "bad-current", "bad-target"],
+)
+def test_a_target_refusal_carries_a_code_only_for_the_floor(tmp_path: Path, current: str, target: str, with_kittify: bool, code: str | None) -> None:
+    """Callers branch on the refusal's code, not its text (#8143): only the floor refusal is coded.
+
+    The text a caller shows is unchanged: ``validate_upgrade_target`` returns the same message.
+    """
+    from specify_cli.upgrade.runner import upgrade_target_refusal, validate_upgrade_target
+
+    if with_kittify:
+        (tmp_path / ".kittify").mkdir()
+
+    refusal = upgrade_target_refusal(current, target, tmp_path)
+
+    assert refusal is not None
+    assert refusal.code == code
+    assert validate_upgrade_target(current, target, tmp_path) == refusal.message
+    if code is not None:
+        assert refusal.message.startswith(f"{code}: ")
+
+
 _LEDGER_PARTITIONS = [".kittify/migration-ledger.jsonl", ".kittify/migrations/clone-local.jsonl"]
 
 
