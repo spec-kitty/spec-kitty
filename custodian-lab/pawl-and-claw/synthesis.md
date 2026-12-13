@@ -17,12 +17,43 @@ observation. [RV] run here. [I] interpretation. [H] hypothesis. [R]
 recommendation.
 
 **Limits.** One runner, no delegate. The clone's history starts 2026-11-02
-(3,003 commits), so "over time" means the last six weeks plus what comments
-and ADRs record of earlier changes. Core only; Open Packs, Charter, Events and
-Doc Kitty were not examined. Crime Scene, Counterflow and Decalcification
-records are not in this repository and were not read; prior findings come from
-the Unfinished Business records under `custodian-lab/`. No experiment was run
-beyond one already-made observation on PR #8189.
+(3,003 commits), so "over time" means the last six weeks plus what comments,
+ADRs and Crime Scene record of earlier changes. Core, plus the two pack trees
+as fetched into Core (`packs/built-in`, `packs/internal`); the Open Packs
+repository's own tooling, Charter, Events and Doc Kitty were not examined.
+Wayfinder was read at `c915394` for prior findings: Crime Scene has a record
+(`docs/research/crime-scene/`); Counterflow is a stream of Evolutionary Bridge
+(`docs/research/evolutionary-bridge-2026-12/`); Decalcification has no
+research record of its own there and is only referred to. No experiment was
+run beyond one already-made observation on PR #8189.
+
+## Prior rulings and research this builds on
+
+- **ADR `2026-09-14-1` (census-floor ratchet adjudication), Accepted.** Four
+  census ratchets were judged one by one: a count floor deleted outright, a
+  golden-count ban retired, a marker baseline already gone, shard maps kept
+  for their partition properties only. [HE] The precedent for judging a
+  ratchet by what it protects already exists.
+- **ADR `2026-09-30-1` (allowlist ratchets are priced debt), Accepted.** An
+  allowlist ratchet costs CI on every run and keeps a known defect alive. The
+  default end state of a defect-class gate is an empty allowlist; a transient
+  allowlist needs an issue, an owner and an exit date; "a ratchet with no
+  owner or exit date is a finding, not a baseline to re-pin". [HE] Its
+  confirmation clause expects the count of non-zero baseline entries to go
+  down over 4.x.
+- **Crime Scene, Core report** (Wayfinder). It counted 52 commits touching
+  `_baselines.yaml` over the full history and noted that entries carry long
+  narrative justifications; its synthesis says shrink-only baselines "stop
+  growth and leave the stock"; it flagged the git-spawn ceiling as a proxy
+  cost paid inside data-loss fixes (E-3) and corroborated an earlier
+  "Incentives" table naming helper tests, diff-cover, red-first and shrink-only
+  ratchets. [HE] This synthesis agrees with all four and adds what happened
+  since: the spawn ceiling was demoted to advisory (section G).
+
+[I] So the question "are ratchets good?" is already settled in governance:
+they are priced debt, judged case by case. What this assessment adds is how
+the mechanisms have behaved since those rulings, and where the rulings' own
+requirements (owner, exit date) have turned into unread text.
 
 ## Answer in brief
 
@@ -231,14 +262,55 @@ verification and guidance that teaches "add a test the gate can see".
   edit `_baselines.yaml` with a justification"); the header says "growth
   requires ... a comment naming why growth is acceptable", which reads as
   exceptional.
-- **The new stale-row check is new enforcement.** `test_every_recorded_dark_
-  package_is_still_dark` makes the dark-package lists exact in both
-  directions: a change that gives a dark package its first test must also
-  delete its row. [O] It closes a real hole (a package could go dark again
-  under a stale row). It also adds an obligation to exactly the changes one
-  wants to encourage. [I] Acceptable, because the failure names the row to
-  delete; worth stating as a deliberate choice in the PR, not as housekeeping.
+- **The stale-row hard fail.** The PR as first written added
+  `test_every_recorded_dark_package_is_still_dark`, which makes the
+  dark-package lists exact in both directions: a change that gives a dark
+  package its first test must also delete its row. [O] That was new
+  enforcement on exactly the changes one wants to encourage. The dispatcher
+  reports that the test has been dropped on its instruction and that the
+  operator ratified the drop. [relayed] The head I fetched (`71be46020`,
+  updated 17:09 UTC) still contained it, so the removal had not been pushed
+  when I looked. [O] With the test gone, the stale rows are still removed
+  once by hand, which is the right size of change.
 - **Recommendation:** do not block #8198. Ask for the wording above.
+
+## Open Packs, as far as it feeds the observed chain
+
+Read from the pack trees fetched into Core at the current pins. [O]
+
+- **`frozen-baseline-shrink-only-ratchet` (built-in, ships to every
+  consumer).** Its mechanics match Core's baseline file: fail on growth, warn
+  on shrink, raise only with a rationale in the same PR. Its last step goes
+  further: every debt category "MUST shrink by a minimum number of entries per
+  major release, with an explicit target of zero by a stated version", with
+  "an owner ... and an exit date for every non-zero category", to be verified
+  "at each release cut".
+  - [I] This is where Core's drain statements come from. Core follows the
+    writing half (targets and dates in comments) and nothing performs the
+    verifying half, so the dates go stale (section C). A consumer who adopts
+    the tactic gets the same result unless they also build the release-cut
+    check, which the tactic does not provide.
+  - The name itself says "shrink-only" for a mechanism whose third step is how
+    to grow the baseline.
+- **`spec-kitty-ratchet-cost` (internal).** States the 2026-09-30 ruling
+  faithfully: price the ratchet, close with an empty allowlist, drain as
+  campsite work. One of its failure modes reads "Re-pin instead of drain: a
+  baseline is lowered or re-pinned by hand while the remaining entries have no
+  exit date". [I] Lowering a cap to its live value, as #8198 does, is not that
+  failure (nothing is re-pinned to keep debt), but the sentence can be read
+  against it. Worth one clarifying clause.
+- **Coverage guidance.** `quality-gate-verification` (built-in) says to
+  "confirm the repository coverage target for new code is met, or record the
+  accepted reason it is not yet met". [O] That already allows the honest
+  exit. The internal landing procedure warns against "coverage disguised as a
+  duplicate". Neither pushes toward coverage-only tests. No correction needed.
+- **Review squad expectations.** Not examined beyond the above; no evidence
+  in this window ties a squad finding to a compensatory change.
+
+**Disposition:** clarify purpose in the built-in tactic (name and last step).
+Pack content is authored in `spec-kitty-open-packs`, and the built-in tier
+governs consumers, so this is a proposal for that repository, not a change
+made here (decision 5).
 
 ## Output
 
@@ -276,7 +348,14 @@ All are wording changes; none adds or removes a check.
    critical-path code?
 4. **Drain promises.** Is "drain by release X" a commitment or a description?
    If a commitment, who is told when it is missed; if a description, remove
-   the date.
+   the date. ADR `2026-09-30-1` requires an exit date; it does not say what
+   happens when the date passes.
+5. **The built-in ratchet tactic.** Should the consumer-facing tactic keep
+   "MUST shrink by N per major release ... verified at each release cut" when
+   Core itself does not perform that verification? Options: soften it to
+   "state the owner and the condition under which the list ends", or keep it
+   and have Core do it. Also whether to rename it, since it describes a cap
+   that can be raised.
 
 ### 3. Longer-term candidates
 
@@ -332,9 +411,8 @@ All are wording changes; none adds or removes a check.
 
 ## Not done
 
-- Open Packs guidance and tooling.
-- Any tracker comment: findings are not yet recorded against issues (#5630,
-  #7155, #7310, #8060 are the natural homes).
+- The Open Packs repository's own tooling and CI (only the fetched pack
+  content was read).
 - A count of PRs that edited a cap against PRs that removed an entry to avoid
   editing it. The commit record shows the edits, not the avoided ones.
 - Size budgets other than those named, and the docs link-debt file (its own
