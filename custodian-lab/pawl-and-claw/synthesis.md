@@ -319,15 +319,17 @@ made here (decision 5).
 All are wording changes; none adds or removes a check.
 
 1. **Land #8194** (ledger descriptions). Already drafted and reviewed.
-2. **Rename the claim, not the mechanism.** In the `_baselines.yaml` header
-   and where ADR `2026-09-26-1` calls these baselines "shrink-only" (as a
-   Proposed amendment), say: growth needs a justified edit; raising a cap for
-   legitimate growth is ordinary; no offsetting reduction is expected. Can
-   ride with #8198 or follow it.
-3. **Correct two drain statements.** The activation-boundary comment's "Drain
-   target: 4.0.0 GA" (the charter no longer gates Legacy on it) and the
-   read-door "drain by 2026-12-31" (read by nothing; #8198 annotates it). State
-   the owner issue and that no date is enforced.
+2. **Rename the claim, not the mechanism.** Done as draft PR #8202: the
+   `_baselines.yaml` header now says a cap is a budget that makes growth
+   visible, that raising it with a justification is the ordinary response to
+   legitimate growth, that no offsetting reduction is expected, and that a cap
+   does not drain a list. Correction to my first draft: ADR `2026-09-26-1`
+   uses "shrink-only" for the dark-package lists, where it is accurate (a new
+   member fails), so no ADR amendment is proposed.
+3. **Correct two drain statements.** The read-door "drain by 2026-12-31" is
+   annotated by #8198. The activation-boundary comment's "Drain target: 4.0.0
+   GA" (the charter no longer gates Legacy on it) sits on a line #8198 edits,
+   so it waits for #8198 to land; one comment line then.
 4. **One sentence in `AGENTS.md`'s test policy:** when a per-PR gate reports a
    line or module as unverified and an existing test already verifies it, say
    so in the PR and prefer moving or enrolling that test over writing a second
@@ -408,6 +410,12 @@ All are wording changes; none adds or removes a check.
 7. **Descriptions drift toward the stronger claim.** "Shrink-only" was written
    on mechanisms that are caps with a toll. The description, not the
    mechanism, is what misleads the next reader.
+
+## Recorded on the tracker
+
+Findings and proposed dispositions were posted as comments on #5630 (outbound
+allowlists), #7155 (survey items 1 and 6), #7310 (read-door drain date) and
+#8060 (spawn budget as a counterexample).
 
 ## Not done
 
