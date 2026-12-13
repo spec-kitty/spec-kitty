@@ -2046,7 +2046,7 @@ def test_write_dir_consumer_modules_are_all_in_the_root_walk_scope() -> None:
         assert module in _ADOPTED_MODULES, f"{module} is not scanned for root_walk re-derivation"
 
 
-def test_root_walk_scope_keeps_the_retired_checkout_allowlist_frozen() -> None:
+def test_root_walk_scope_does_not_add_write_dir_consumers_to_the_retired_allowlist() -> None:
     """Widening the first grammar's scope must not add a newly scanned module to the historical record."""
     assert _placement_rel_path(_SRC / "decisions" / "emit.py") not in _RETIRED_CHECKOUT_GRAMMAR_ALLOWLIST
 
