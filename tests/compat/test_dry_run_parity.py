@@ -86,10 +86,10 @@ def _invoke_upgrade(project: Path, args: list[str], monkeypatch: pytest.MonkeyPa
         return _runner.invoke(_test_app, args, catch_exceptions=False)
 
 
-def _run_dry_run_json(project: Path, monkeypatch: pytest.MonkeyPatch) -> dict:
+def _run_dry_run_json(project: Path, monkeypatch: pytest.MonkeyPatch, *, expect_exit: int = 0) -> dict:
     """Invoke ``upgrade --dry-run --json --no-nag`` in *project* and parse JSON."""
     result = _invoke_upgrade(project, ["--dry-run", "--json", "--no-nag"], monkeypatch)
-    assert result.exit_code == 0, result.output
+    assert result.exit_code == expect_exit, result.output
     return json.loads(result.output)
 
 
@@ -160,9 +160,9 @@ def test_a_below_floor_project_is_refused_by_the_real_run_and_by_the_preview(tmp
     assert any(error.startswith(UPGRADE_FLOOR_REFUSED) for error in report["errors"]), report["errors"]
     assert not report.get("migrations"), "a refused run applies no migration"
 
-    payload = _run_dry_run_json(project, monkeypatch)
+    payload = _run_dry_run_json(project, monkeypatch, expect_exit=real.exit_code)
     assert payload["pending_migrations"] == []
-    assert payload["exit_code"] != 0, "the preview must not report a refused upgrade as allowed"
+    assert payload["exit_code"] == real.exit_code, "the preview must not report a refused upgrade as allowed"
     assert str(payload["rendered_human"]).startswith(UPGRADE_FLOOR_REFUSED)
 
 

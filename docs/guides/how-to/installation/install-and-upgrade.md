@@ -278,7 +278,9 @@ spec-kitty upgrade --dry-run --json | jq '{decision, refusal_code, exit_code, st
 ```
 
 `exit_code` is the code the real `spec-kitty upgrade` exits with. The `--dry-run --json` process
-itself exits 0, as every preview does, so branch on these fields rather than on the process exit.
+exits with it too (1), as `--plan-json` and the human `--dry-run` do. `--dry-run --json` exits 0
+for every other block except a project too new for the CLI (5), so branch on these fields rather
+than on the process exit alone.
 See [the upgrade floor](../../../migrations/upgrade-floor.md) for the route through 3.2.7.
 
 Schema (stable across patch releases; `schema_version` 2 since this refusal was added, #8143):
