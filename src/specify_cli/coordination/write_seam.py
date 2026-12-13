@@ -113,6 +113,7 @@ from mission_runtime import (
     CommitTarget,
     MissionArtifactKind,
     OwnedCheckout,
+    assert_consolidated_write_checkout,
     assert_coord_write_materialized,
     placement_seam,
 )
@@ -620,6 +621,13 @@ def write_artifact(
         if refusal is not None:
             return refusal
 
+    if owned is None:
+        # #8149: a closed-phase write whose repository root checkout is not on its commit ref is
+        # refused HERE, before staging, so the later commit refusal can never leave residue.
+        try:
+            assert_consolidated_write_checkout(repo_root, mission_slug, kind)
+        except ActionContextError as exc:
+            return _refused_result(mission_slug=mission_slug, kind=kind, entry_id=entry_id, cause=exc)
     materialized_files = _materialize_files(files, stage)
 
     if owned is None and is_post_consolidation_write_target(repo_root, mission_slug, kind, probed):

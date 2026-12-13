@@ -267,9 +267,14 @@ and `PlacementSeam.write_dir` agree, as before):
 - **§6 is reversed for `DECISION_LOG` once consolidation has closed** (operator ruling
   2026-12-13, recorded on #8149). Nothing integrates the coordination branch again, so a
   decision-log write there would be stranded. Before the close, §6 is unchanged.
-- The write location (`PlacementSeam.write_dir`) refuses with `CONSOLIDATED_CHECKOUT_MISMATCH`,
-  before anything is written, when the repository root checkout is not on the commit ref, and
-  names the checkout command. A commit the seam refuses after staging (a protected Primary
+- The write seam refuses a coordination-kind write with `CONSOLIDATED_CHECKOUT_MISMATCH` before
+  it stages anything, when the repository root checkout is not on the commit ref, and names the
+  checkout command. The gate is `mission_runtime.assert_consolidated_write_checkout`, called
+  beside `assert_coord_write_materialized`. It is a write gate only: `write_dir` and the readers,
+  which status, retrospect and preflight probes share, do not refuse.
+- The runtime decision-log writer takes the same consolidated route (the root-checkout Mission
+  dir, committed to `write_target(DECISION_LOG)`). Its defence-in-depth refusal of a PRIMARY
+  surface under a coordination topology now applies only before the close. A commit the seam refuses after staging (a protected Primary
   Branch, for one) restores the artifact: the acceptance-matrix writer now shares the
   issue-verdict writer's restore (`write_seam.restore_uncommitted_write`). Neither refusal leaves
   residue.

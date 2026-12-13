@@ -97,6 +97,7 @@ from mission_runtime.resolution import (
     planning_write_ref,
     read_dir_for,
     resolve_action_context,
+    assert_consolidated_write_checkout,
     resolve_artifact_surface,
     resolve_create_time_write_target,
     resolve_placement_only,
@@ -183,6 +184,7 @@ __all__ = [
     # result value object (``write_location.py``) -- the public face of
     # ``establish_coord_write_location`` / the future ``PlacementSeam.write_dir``.
     "WriteLocation",
+    "assert_consolidated_write_checkout",
     "assert_coord_write_materialized",
     "assert_topology_matches_manifest",
     # owned-checkout-lifecycle-authority WP07 review cycle 2 MEDIUM: the ONE
