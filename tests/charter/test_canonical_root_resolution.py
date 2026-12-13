@@ -16,7 +16,7 @@ from charter.resolution import (    GitCommonDirUnavailableError,
     NotInsideRepositoryError,
     resolve_canonical_repo_root,
 )
-from kernel.git_topology import clear_caches as clear_topology_caches, git_configured_worktree
+from kernel.git_topology import clear_caches as clear_topology_caches, git_configured_worktree, git_main_worktree
 
 # Marked for mutmut sandbox skip — see ADR 2026-04-20-1.
 # Reason: trampoline bug: subprocess
@@ -243,6 +243,27 @@ def test_submodule_resolves_to_submodule_working_tree(
     assert resolve_canonical_repo_root(submod_dir) == expected
     (submod_dir / "deep" / "nest").mkdir(parents=True)
     assert resolve_canonical_repo_root(submod_dir / "deep" / "nest") == expected
+
+
+@pytest.mark.skipif(platform.system() == "Windows", reason=_SUBMODULE_SKIP_REASON)
+def test_submodule_answer_is_a_git_answer_and_ignores_the_enclosing_project(
+    repo_with_submodule: tuple[Path, Path],
+) -> None:
+    """The resolver answers "which git repository", never "which Spec Kitty project".
+
+    A submodule with no ``.kittify/`` inside a superproject that has one still
+    resolves to the submodule: the project marker is not consulted. Which
+    directory is the Spec Kitty project for such a path is the open question in
+    #5411; nothing here answers it.
+    """
+    superproject, submod_dir = repo_with_submodule
+    (superproject / ".kittify").mkdir()
+    resolve_canonical_repo_root.cache_clear()
+
+    assert not (submod_dir / ".kittify").exists()
+    assert git_main_worktree(submod_dir) == submod_dir.resolve()
+    assert resolve_canonical_repo_root(submod_dir) == submod_dir.resolve()
+    assert git_main_worktree(superproject) == superproject.resolve()
 
 
 @pytest.mark.skipif(platform.system() == "Windows", reason=_SUBMODULE_SKIP_REASON)

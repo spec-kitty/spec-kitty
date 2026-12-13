@@ -10,6 +10,8 @@ path-canonicalization: the charter canonical-root resolver
 (``git.commit_helpers``), and the workspace toplevel assertion
 (``workspace.context``). Consolidating them behind one primitive gives the
 whole write path a single, drift-free symlink-canonicalization contract.
+:func:`git_main_worktree` is the one answer derived from those probes: the
+main working tree of the repository that owns a path.
 
 Canonicalization contract (the single ``.resolve()`` rule)
 ----------------------------------------------------------
@@ -56,6 +58,8 @@ from functools import lru_cache
 from pathlib import Path
 
 _NOT_A_REPO_MARKER = "not a git repository"
+# The directory name git gives a git dir that sits inside its working tree.
+_DOT_GIT = ".git"
 
 
 class GitTopologyError(RuntimeError):
@@ -237,13 +241,66 @@ def clear_caches() -> None:
     git_configured_worktree.cache_clear()
 
 
+def git_main_worktree(path: Path) -> Path:
+    """Return the main working tree of the repository owning ``path``, or its fallback.
+
+    For an ordinary repository, a linked worktree or a submodule this is the
+    repository's main working tree. For a common dir that is not named ``.git``
+    and has no ``core.worktree`` (``--separate-git-dir``, a linked worktree of a
+    bare repository) it is the parent of the common dir, which need not be a
+    working tree at all.
+
+    Three contexts answer "where am I" and they are not interchangeable:
+
+    * the **git repository**: this function (its main working tree) and
+      :func:`git_common_dir` (its shared git directory);
+    * the **execution worktree**: :func:`git_toplevel`, the checkout ``path`` is
+      actually in, which for a linked worktree is not the main working tree;
+    * the **Spec Kitty project**: the directory holding ``.kittify/``. Nothing in
+      this module answers that.
+
+    This function asks git which repository ``path`` belongs to and returns that
+    repository's main working tree; it never looks for ``.kittify/``. The git
+    answer and the project directory differ for a git submodule: a submodule is
+    its own repository, so this returns the submodule's working tree even when
+    the submodule has no ``.kittify/`` and sits inside a superproject that has
+    one. A caller that wants the directory holding the project's ``.kittify/``
+    must resolve the project first and pass that in.
+
+    The main working tree is derived from the common dir:
+
+    * a common dir named ``.git`` sits inside its working tree, so the answer is
+      its parent (a plain checkout, and every linked worktree of it);
+    * otherwise it is the common dir's own ``core.worktree``. For a submodule,
+      whose git dir is absorbed into ``<super>/.git/modules/<name>``, that is the
+      submodule's working tree; a linked worktree of a submodule maps to the
+      submodule's main working tree;
+    * with no ``core.worktree`` configured (``--separate-git-dir``, a linked
+      worktree of a bare repository), the parent of the common dir. That is a
+      fallback, not a working tree git names.
+
+    Not cached itself; both probes it calls are.
+
+    Raises:
+        NotAGitRepositoryError: ``path`` is not inside a git repository, or is
+            inside a ``.git`` directory.
+        GitTopologyUnavailableError: git could not be invoked, or a probe failed
+            for any other reason.
+    """
+    common_dir = git_common_dir(path.resolve())
+    if common_dir.name == _DOT_GIT:
+        return common_dir.parent
+    configured = git_configured_worktree(common_dir)
+    return configured if configured is not None else common_dir.parent
+
+
 __all__ = [
     "GitTopologyError",
     "GitTopologyUnavailableError",
     "NotAGitRepositoryError",
     "clear_caches",
     "git_common_dir",
-    "git_configured_worktree",
+    "git_main_worktree",
     "git_toplevel",
     "git_toplevel_uncached",
 ]
