@@ -277,7 +277,7 @@ none.
 ## Housekeeping prepared
 
 One draft PR, branch `claude/ub-genesis-fanout-gate`, from `origin/main`
-(see the summary message for its number).
+(draft PR #8166).
 
 - **Liability removed:** an import-time flag that could only be true, its
   unreachable skip branch, and two tests that existed to force it false.
@@ -286,7 +286,7 @@ One draft PR, branch `claude/ub-genesis-fanout-gate`, from `origin/main`
   that a `genesis -> planned` seed reaches a registered handler; a planted
   early return for genesis makes it fail.
 - **Tests run:** `tests/status tests/specify_cli/status` 2865 passed, 7
-  skipped; `make test-fast` result is in the PR.
+  skipped; `make test-fast` 3284 passed, 7 skipped.
 - **Overlap:** [O] none of the five open PRs (#8162, #8159, #8128, #8115,
   #7975) touches `status/emit.py` or `tests/status/test_emit.py`.
 - **Not verified:** nothing outside this repository was checked for imports of
