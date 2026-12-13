@@ -54,7 +54,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from kernel.git import GitCommandError, status_entries
-from specify_cli.git.commit_signing import ensure_commit_signing_ready
+from specify_cli.git.commit_signing import CommitSigningUnavailableError, ensure_commit_signing_ready
 
 __all__ = [
     "MergeConclusionRefused",
@@ -120,8 +120,10 @@ def _require_signing_ready(worktree: Path, env: Env) -> None:
     """Refuse before git starts when the user's signer cannot sign without a prompt (#5197)."""
     try:
         ensure_commit_signing_ready(worktree, env=env)
-    except RuntimeError as exc:  # CommitSigningUnavailableError, or an unreadable signing config
+    except CommitSigningUnavailableError as exc:
         raise MergeConclusionRefused(worktree, str(exc)) from exc
+    except RuntimeError as exc:  # the signing setting could not be read; never guessed
+        raise MergeConclusionRefused(worktree, f"commit.gpgsign could not be read: {exc}") from exc
 
 
 def _git_output(worktree: Path, args: Sequence[str], env: Env) -> str:

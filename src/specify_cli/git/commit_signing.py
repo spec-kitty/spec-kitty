@@ -35,16 +35,14 @@ from collections.abc import Mapping
 from pathlib import Path
 
 __all__ = [
-    "SIGNING_PROBE_TIMEOUT_S",
     "CommitSigningUnavailableError",
     "commit_command",
-    "commit_signing_enabled",
     "commit_tree_signing_args",
     "ensure_commit_signing_ready",
 ]
 
 #: How long the readiness probe may wait for the signer before the run refuses.
-SIGNING_PROBE_TIMEOUT_S = 20.0
+_SIGNING_PROBE_TIMEOUT_S = 20.0
 
 _SIGNER_KEYS = r"^(gpg\..*|user\.signingkey)$"
 _PROBE_MESSAGE = "spec-kitty commit signing probe (not referenced by any branch)"
@@ -62,7 +60,7 @@ class CommitSigningUnavailableError(RuntimeError):
         self.detail = detail
         super().__init__(
             f"Commit signing is enabled (commit.gpgsign=true) in {repo}, but the configured signer "
-            f"could not sign a test commit within {SIGNING_PROBE_TIMEOUT_S:.0f}s without a prompt: {detail}\n"
+            f"could not sign a test commit within {_SIGNING_PROBE_TIMEOUT_S:.0f}s without a prompt: {detail}\n"
             "spec-kitty made no commit. Make the signer usable non-interactively (for example, load the key "
             "into ssh-agent or unlock it in gpg-agent), or turn signing off for this repository with "
             "`git config commit.gpgsign false`, then retry."
@@ -83,7 +81,7 @@ def _git(repo: Path, args: list[str], env: Env) -> subprocess.CompletedProcess[s
     )
 
 
-def commit_signing_enabled(repo: Path, *, env: Env = None) -> bool:
+def _commit_signing_enabled(repo: Path, *, env: Env = None) -> bool:
     """Whether the user's effective git config asks for signed commits in *repo*.
 
     Raises:
@@ -136,7 +134,7 @@ def _probe(repo: Path, env: Env) -> None:
         start_new_session=True,
     ) as probe:
         try:
-            stdout, stderr = probe.communicate(timeout=SIGNING_PROBE_TIMEOUT_S)
+            stdout, stderr = probe.communicate(timeout=_SIGNING_PROBE_TIMEOUT_S)
         except subprocess.TimeoutExpired as exc:
             _stop_process_group(probe)
             raise CommitSigningUnavailableError(repo, "the signer did not finish (it is probably waiting for a passphrase)") from exc
@@ -152,9 +150,9 @@ def ensure_commit_signing_ready(repo: Path, *, env: Env = None) -> bool:
 
     Raises:
         CommitSigningUnavailableError: signing is configured but the signer failed
-            or did not finish within :data:`SIGNING_PROBE_TIMEOUT_S`.
+            or did not finish within :data:`_SIGNING_PROBE_TIMEOUT_S`.
     """
-    if not commit_signing_enabled(repo, env=env):
+    if not _commit_signing_enabled(repo, env=env):
         return False
     signer = _signer_identity(repo, env)
     if signer not in _ready_signers:

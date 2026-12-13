@@ -132,7 +132,7 @@ def test_with_signing_configured_every_cli_commit_path_is_signed(repo: Path, tmp
 
 
 def test_a_signer_waiting_for_a_prompt_is_refused_fast_and_commits_nothing(repo: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr(commit_signing, "SIGNING_PROBE_TIMEOUT_S", 1.0)
+    monkeypatch.setattr(commit_signing, "_SIGNING_PROBE_TIMEOUT_S", 1.0)
     _use_signer(repo, tmp_path, _HANGING_SIGNER)
     before = _head(repo)
 
