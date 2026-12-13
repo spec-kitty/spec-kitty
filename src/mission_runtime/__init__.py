@@ -78,7 +78,7 @@ from mission_runtime.identity import handle_names_mission, mid8_from_slug, resol
 
 # lane-worktree-model-hardening WP05 (ADR 2026-11-06-2/-3): the placement seam's one
 # "landed" reader, shared by the status read door and the FR-061 PRIMARY placement.
-from mission_runtime.landing import mission_has_landed
+from mission_runtime.landing import CONSOLIDATION_RECORD_FILENAME, consolidation_runtime_dir, mission_has_landed
 from mission_runtime.resolution import (
     ActionContextError,
     IssueMatrixRefReadError,
@@ -144,6 +144,8 @@ from mission_runtime.coord_remedy import (
 
 __all__ = [
     "ActionContextError",
+    # #8149: consolidate's runtime-record file name; its one home is ``landing.py``.
+    "CONSOLIDATION_RECORD_FILENAME",
     "CheckoutIdentityError",
     "ClaimCommitUnresolved",
     "CommitTarget",
@@ -190,6 +192,9 @@ __all__ = [
     "classify_topology",
     # #7578 (IC-03): the general event-commit lookup (``claim_commit.py``).
     "commit_introducing_status_event",
+    # #8149: the one home of consolidate's runtime-record layout (the lifecycle-phase probe and
+    # ``specify_cli.consolidation.workspace`` both read it).
+    "consolidation_runtime_dir",
     "coord_read_dir_for",
     "coordination_doctor_command",
     "declared_read_surface",

@@ -5,7 +5,7 @@ status: Accepted
 doc_status: active
 kind: ADR
 date: '2026-07-30'
-updated: '2026-07-30T00:00:00Z'
+updated: '2026-12-13T00:00:00Z'
 ---
 
 ## Context and Problem Statement
@@ -225,6 +225,62 @@ resolved today.
 * **Pick "integrate" instead of "consolidate" as the canonical word.** Rejected: "branch
   integration" is already the canonical name for `merge` Sense 2 (the `git merge` step);
   reusing "integrate" for Sense 1 would create a new overload instead of resolving one.
+
+## Amendment 2026-12-13 — "the Target Ref still exists" no longer means "not yet published" (#8149)
+
+**Problem.** Decision 1 §2-§4 split E1 from E2 on the Target Ref's existence alone. A feature
+branch that merged into the Primary Branch by pull request and was kept therefore held its
+Mission in E1 indefinitely. E1 kept the topology route for coordination-partition writes, so an
+`acceptance-verdict` (or any coordination write) after consolidation committed to a coordination
+branch that nothing integrates again. It reported `committed` with exit 0 (#8149). With the
+coordination branch torn down, the same write fell back to the Target Ref, was refused because
+the Primary Branch was checked out, and left the matrix modified.
+
+**Decision.** `resolve_lifecycle_phase` (still the one phase authority, Decision 1 §1) separates
+three states after `baseline_merge_commit` is recorded and while the Target Ref exists:
+
+1. **`CONSOLIDATING` (new).** Consolidation has not closed: consolidate's transaction record
+   (`.kittify/runtime/merge/<mission_id>/state.json`) is still open, or the Mission does not read
+   as landed (`mission reopen` cleared `merged_at`). This is consolidate's own late-bookkeeping
+   window and an interrupted run that `--resume` finishes. The coordination branch is still
+   projected onto the target, so the coordination route is unchanged. The record layout's one
+   home moves to `mission_runtime.landing.consolidation_runtime_dir`, which
+   `specify_cli.consolidation.workspace` now delegates to, because `mission_runtime` may not
+   import the consolidation package.
+2. **`PUBLISHED` (E2), widened.** Consolidation has closed and the landing reached the Primary
+   Branch. Either the Target Ref is the Primary Branch, or the Primary Branch tip (local, or its
+   `origin` tracking ref, so a merge done on the remote counts before a pull) carries the
+   Mission's `meta.json` with the same `baseline_merge_commit`. This is content presence, so a
+   squash merge counts (§3). The original proof (Target Ref absent with terminal evidence, §4) is
+   unchanged.
+3. **`CONSOLIDATED` (E1), narrowed.** Consolidation has closed and the landing has not reached
+   the Primary Branch.
+
+**Routing once consolidation has closed** (`CONSOLIDATED` or `PUBLISHED`; `resolve_placement_only`
+and `PlacementSeam.write_dir` agree, as before):
+
+- The kinds the E2 write short-circuit already took (PRIMARY kinds, `ISSUE_MATRIX`,
+  `TRACER_FILE`, `ACCEPTANCE_MATRIX`, `REVIEW_CYCLE` and the `STATUS_STATE` write) route to the
+  consolidated surface. Under E1 that is the Target Ref, the ref a PRIMARY kind takes. Under E2
+  it is the Primary Branch, as §3 and §5 already define.
+- `DECISION_LOG` stays out of the consolidated surface (§6 is unchanged). On a coordination
+  topology it now refuses with `COORDINATION_SURFACE_CONSOLIDATED` before anything is written,
+  instead of committing to the retained coordination branch or raising `CoordinationBranchDeleted`.
+- Invariant: a write whose destination is a coordination branch that no later step integrates
+  never reports `committed`.
+- Reads follow writes. The issue-matrix ref read (`read_issue_matrix_ref_content`) resolves
+  through the same placement, so a Mission whose consolidation closed reads the Target Ref or the
+  Primary Branch, never a retained coordination branch. Coordination content written before the
+  close is on the target already, through consolidate's projection.
+
+**Not changed.** `PRE_CONSOLIDATION`, the Target-Ref-absent rules, an owned Mission's commit ref
+(its fact reads no phase), and the off-checkout refusal (§5). The refusal now also says to bring
+the Primary Branch up to date when the merge happened on the remote.
+
+**Consequence.** An E1 Mission that was consolidated before this change, kept its coordination
+branch and received coordination writes after the close has those commits stranded there. They
+were never integrated, and they are no longer read as the Mission's state. `issue-verdict`'s
+stranded-commit report (#7990) stays as a backstop.
 
 ## More Information
 

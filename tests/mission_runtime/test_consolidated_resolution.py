@@ -349,9 +349,9 @@ def test_e2_coord_kind_bypasses_deleted_coordination_branch(repo: Path, kind: Mi
 def test_e2_decision_log_still_probes_coordination_and_is_unaffected(repo: Path) -> None:
     """SC-005 guard: ``DECISION_LOG`` is NOT in the E2 in-scope set (on
     EITHER side -- see ``_is_published_write_short_circuit_kind``), so a
-    fully-retired-coord E2 mission still raises ``CoordinationBranchDeleted``
-    (wrapped) for it — proving the E2 short-circuit is genuinely kind-scoped,
-    not blanket."""
+    fully-retired-coord E2 mission is never re-routed for it: it refuses
+    (``COORDINATION_SURFACE_CONSOLIDATED`` since #8149, ``CoordinationBranchDeleted``
+    before) — proving the E2 short-circuit is genuinely kind-scoped, not blanket."""
     mission_slug, _feature_dir, _target, _coord = _build_e2_mission_coord_fully_retired(repo, mid8="01KYT1DD", mission_number=304)
 
     from specify_cli.coordination.surface_resolver import resolve_status_surface

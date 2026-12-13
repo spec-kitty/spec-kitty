@@ -15,13 +15,48 @@ written by ``consolidation.baseline.record_baseline_merge_commit`` beside
 ``baseline_merge_commit``. Mission WP14 fixes the record consolidate writes for the landing; it
 changes only the body of :func:`mission_has_landed`, never its callers, so no second "landed"
 signal can appear.
+
+It also owns where consolidate keeps its open transaction record
+(:func:`consolidation_runtime_dir`, ``.kittify/runtime/merge/<mission_id>/state.json``), so the
+lifecycle-phase probe can tell consolidate's own late-bookkeeping window apart from a
+consolidation that has closed (#8149) without importing the consolidation package, which sits
+above this layer. ``specify_cli.consolidation.workspace`` delegates its runtime-dir layout here.
 """
 
 from __future__ import annotations
 
 from pathlib import Path
 
-__all__ = ["mission_has_landed"]
+__all__ = [
+    "CONSOLIDATION_RECORD_FILENAME",
+    "consolidation_record_open",
+    "consolidation_runtime_dir",
+    "mission_has_landed",
+]
+
+#: The file name of consolidate's transaction record inside :func:`consolidation_runtime_dir`.
+CONSOLIDATION_RECORD_FILENAME = "state.json"
+
+
+def consolidation_runtime_dir(mission_id: str, repo_root: Path) -> Path:
+    """The per-Mission consolidate runtime directory: ``<repo_root>/.kittify/runtime/merge/<mission_id>``.
+
+    The one home of this layout; ``specify_cli.consolidation.workspace.get_merge_runtime_dir``
+    delegates to it.
+    """
+    return repo_root / ".kittify" / "runtime" / "merge" / mission_id
+
+
+def consolidation_record_open(mission_id: str, repo_root: Path) -> bool:
+    """True while consolidate's transaction record for *mission_id* exists.
+
+    consolidate writes the record at its claim and clears it as its last step, after cleanup.
+    While it exists, the run (or a ``consolidate --resume`` of an interrupted run) still
+    projects the coordination branch onto the target. Presence is the signal: an unreadable
+    record still names an unfinished consolidation (the same rule as
+    ``issue_verdict._resume_pending``).
+    """
+    return (consolidation_runtime_dir(mission_id, repo_root) / CONSOLIDATION_RECORD_FILENAME).is_file()
 
 
 def mission_has_landed(primary_dir: Path) -> bool:
