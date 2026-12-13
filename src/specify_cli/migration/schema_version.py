@@ -117,7 +117,7 @@ def get_project_schema_version(repo_root: Path) -> int | None:
     try:
         with open(metadata_path, encoding="utf-8-sig") as fh:
             data = yaml.safe_load(fh)
-    except (OSError, yaml.YAMLError):
+    except (OSError, UnicodeDecodeError, yaml.YAMLError):
         return None
 
     if not isinstance(data, dict):
@@ -166,6 +166,8 @@ def metadata_parse_error(repo_root: Path) -> str | None:
     except yaml.YAMLError as exc:
         first_line = str(exc).splitlines()[0] if str(exc) else type(exc).__name__
         return f"metadata.yaml is not valid YAML: {_plain(first_line)}"
+    except UnicodeDecodeError:
+        return "metadata.yaml is not UTF-8 text"
     if data is not None and not isinstance(data, dict):
         return "metadata.yaml is not a mapping"
     if isinstance(data, dict) and "spec_kitty" in data and not isinstance(data["spec_kitty"], dict):
@@ -200,7 +202,7 @@ def _recorded_schema_stamp(repo_root: Path) -> object:
     try:
         with open(metadata_path, encoding="utf-8-sig") as fh:
             data = yaml.safe_load(fh)
-    except (OSError, yaml.YAMLError):
+    except (OSError, UnicodeDecodeError, yaml.YAMLError):
         return None
     if data is None:
         return _ABSENT
