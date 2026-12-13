@@ -6,10 +6,10 @@ Locks the keystone contract in
 all platforms), FR-012 (empty/unset falls through), and NFR-002 (pure resolution
 — no directory creation).
 
-Platform dispatch is forced by monkeypatching ``windows_paths._current_platform``
-(the single platform-detection source used by ``get_runtime_root``); the Windows
-default is made deterministic by stubbing ``platformdirs.user_data_dir`` so the
-tests are stable on any host OS.
+Platform dispatch is forced through ``kernel.paths.is_windows`` (the seam of the one
+root resolver) together with ``windows_paths._current_platform`` (the ``platform``
+label); the Windows default is made deterministic by stubbing
+``platformdirs.user_data_dir`` so the tests are stable on any host OS.
 """
 from __future__ import annotations
 
@@ -30,8 +30,9 @@ WIN_DATA_DIR = r"C:\Users\test\AppData\Local\spec-kitty"
 
 
 def _force_platform(monkeypatch: pytest.MonkeyPatch, platform: str) -> None:
-    """Pin ``get_runtime_root``'s platform detection to *platform*."""
+    """Pin platform detection to *platform*: the label and the root's resolver."""
     monkeypatch.setattr(windows_paths, "_current_platform", lambda: platform)
+    monkeypatch.setattr("kernel.paths.is_windows", lambda: platform == "win32")
 
 
 def _stub_windows_data_dir(
