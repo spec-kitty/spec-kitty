@@ -17,13 +17,17 @@ commission. Core base: `origin/main` at `dc5ac462`.
 
 ## PRs
 
-| PR | Branch | Change | State (13 Dec, 21:50 UTC) |
+| PR | Branch | Change | State (13 Dec, 23:10 UTC) |
 |---|---|---|---|
-| #8211 | `claude/ub2-reachability-package-root` | Reachability guard enumerates `mission_runtime` as one package; four truly-dark rows removed | Ready, head `cea8e753`, CI green, lander told |
-| #8212 | `claude/ub2-retire-size-ratchet` | Charter 1.11.0 (Allowlist Policy) and ADR 2026-09-30-1 Amendment 2026-12-13; accepted by the operator [D] | Ready, head `4e8a0383`, CI green, lander told |
-| #8213 | `claude/ub2-status-without-charter` | `import specify_cli.status` loads no charter activation and reads no pack | Draft, CI and delegated review running |
-| #8214 | `claude/ub2-saas-sync-flag-residue` | Flag residue removed from docs, four docs scripts, `ci-windows.yml`, 60 test files; base is #8203's branch | Draft, CI and delegated review running |
-| (not open) | `claude/ub2-retire-size-ratchet-removal` | Deletes the size-ratchet meta-test, `_baselines.yaml`, the own-root ratio floor and gate-local size caps; stacked on #8212 | Local, uncommitted; see section 6 |
+| #8211 | `claude/ub2-reachability-package-root` | Reachability guard enumerates `mission_runtime` as one package; four truly-dark rows removed | RC9. Ready, head `cea8e753`, CI green, lander told |
+| #8212 | `claude/ub2-retire-size-ratchet` | Charter 1.11.0 (Allowlist Policy) and ADR 2026-09-30-1 Amendment 2026-12-13; accepted by the operator [D] | RC9. Ready, head `9d157889`, lander has claimed it; one CI shard still running |
+| #8213 | `claude/ub2-status-without-charter` | `import specify_cli.status` loads no charter activation and reads no pack | RC9. Ready, head `572d4207`, CI green, lander told |
+| #8214 | `claude/ub2-saas-sync-flag-residue` | Flag residue removed from docs, four docs scripts, `ci-windows.yml`, 60 test files | RC9. Draft, rebased on main after #8203 landed, head `854ed130`, CI running |
+| #8215 | `claude/ub2-retire-size-ratchet-removal` | Deletes the size-ratchet meta-test, `_baselines.yaml`, the own-root ratio floor and gate-local size caps; stacked on #8212 | RC9. Draft, head `4191b31d`, CI running, none failed |
+| #8202 | `claude/ub2-baseline-wording` | Handed to me; reduced to one `AGENTS.md` bullet | RC9. Draft, head `87d76f7f`, CI running, none failed |
+| #8220 | `claude/ub2-docs-site-0.8.1` | Docs site on doc-toolkit 0.8.1 | RC9-eligible. Draft, head `074b5d4e`, CI running |
+| #8218 | `claude/ub2-retired-surface-cruft` | `spec-kitty merge` stub removed; `agent mission merge` renamed `consolidate`; 34 page pairs renamed; stacked on #8215 | Not RC9. Draft, head `b6e39c83`, CI running |
+| (not open) | `claude/ub2-invocation-propagator-removal` | Whole inert `InvocationSaaSPropagator` removed; stacked on #8218 | Not RC9. Local, delegated worker running |
 
 ## 1. Reachability guard against the package-root rule (#8211)
 
@@ -364,3 +368,37 @@ are for.
 | `migrations/tracker-egress-refusal.md` | `spec-kitty sync` | 9 | 9 |
 | `operations/manual-test-plan.md` | `spec-kitty auth` | 6 | 6 |
 | `operations/manual-test-plan.md` | `spec-kitty merge` | 3 | 3 |
+
+## 9. Later rulings and work after the audit [D, relayed 13 Dec]
+
+- **RC9 scope.** RC9 PRs are #8213, #8212, #8211, #8215, #8202 and #8214, plus
+  the docs-site bump (#8220). Everything else below continues in queue order
+  and must not delay them.
+- **`spec-kitty merge` stub**: removed in #8218, with a changelog fragment.
+- **`spec-kitty agent mission merge`**: renamed to
+  `spec-kitty agent mission consolidate`, no alias, breaking fragment (#8218).
+- **`--skip-retrospective`**: dropped on purpose. Guide section deleted, two
+  docstrings in `retrospective/lifecycle_events.py` corrected (#8218).
+- **Invocation propagator**: remove the whole thing (seam, executor parameter,
+  wiring, policy table, egress-gate rows, tests) in its own PR. This supersedes
+  D-1 (SC-008, #3109), which kept it as a dormant seam; the PR and changelog
+  say so.
+- **Page rewrites (#7523 to #7528)**: mine after #8218. Rewrite each page to
+  what is true now; escalate a page whose target content is unclear.
+- **Remaining counts** (formatter-exclude count, PT-style ceilings, the
+  issue-named census high-water mark, the exact pin of 17): retire in a
+  follow-up after #8215, keeping or escalating any with a present-day purpose.
+- **Docs site** (#8220) [RV]: pin `b570498c`; `site-toolkit-verify` 349 files
+  match; 2321 passed, 2 skipped on `tests/docs` plus the site-job tests. Not
+  run locally: `make docs-site` (no docker daemon); CI's docs-site job is the
+  evidence. Watch: hubs over 50 pages are now paged by default.
+- **#8218 CI** [RV]: two tests used the removed `merge` name as their sample
+  leaf command (`test_resolve_single_leaf_command_value_options.py`,
+  `test_lazy_command_module_imports.py`); both now use `consolidate`.
+  `tests/cli`: 992 passed, 5 skipped.
+
+**Findings still open, for their owners.** Lazy `charter.activation.api`
+(charter seam owner); the C-012 carve-out as a retirement candidate;
+`write_record` belongs in test support; internal pack tactics still prescribe
+`_baselines.yaml`; `docs/migrations/tracker-egress-refusal.md` has a stale
+statement; `RATIO_EXEMPT_MODULES` is misnamed after the ratio floor went.
