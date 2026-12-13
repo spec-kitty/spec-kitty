@@ -3,7 +3,7 @@ title: Recover from an Interrupted Consolidation
 description: 'How to recover from an interrupted consolidation: Learn how to resume or abort a spec-kitty consolidate run that was interrupted before it completed.'
 doc_status: active
 kind: How-To
-updated: '2026-12-11T00:00:00Z'
+updated: '2026-12-13T00:00:00Z'
 audience:
 - profile: external/project-owner
   guidance_text: Written for the Project Owner reader.
@@ -150,11 +150,11 @@ branch, its worktree and the Mission's coordination marker together, so nothing
 is lost and nothing is rolled back. `spec-kitty consolidate --abort` does not
 clear it: the landing is already verified, so an abort keeps it and refuses too.
 When the refusal names the Mission's own planning file (for example
-`tasks/WP01-<name>.md`) and says it is a spec-kitty defect, the run resumed the
-record of an earlier attempt that a reconciliation FAIL rolled back; see
+`tasks/WP01-<name>.md`) and says it is a spec-kitty defect, an earlier release
+resumed the record of an attempt that a reconciliation FAIL rolled back; see
 [Coordination Missions: clear the record before you re-run](troubleshoot-merge.md#coordination-missions-clear-the-record-before-you-re-run)
-(#8051). That refusal names no repair, and no command clears it yet; nothing
-is lost meanwhile.
+(#8051). The current release no longer produces that refusal, but it does not
+repair a Mission already in it; nothing is lost meanwhile.
 Every other refusal names its own repair:
 
 - **A coordination copy that would drop or overturn a judgment the target

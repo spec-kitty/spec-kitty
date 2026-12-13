@@ -1378,6 +1378,9 @@ def rebaseline_after_full_restore(state: ConsolidationState, outcomes: Iterable[
         if value:
             setattr(state, field_name, [])
             changed = True
+    if state.coord_window_sha is not None:
+        state.coord_window_sha = None  # #8051: the attempt it described is undone; the next claim reads its own
+        changed = True
     if _coord_anchor_is_the_target(state):
         for field_name, empty in (("pre_mutation_coord_sha", None), ("pre_mutation_coord_ref", None), ("pre_interrupt_lane_tips", {})):
             if getattr(state, field_name) != empty:
