@@ -323,3 +323,62 @@ the dossier-sync no-op, the `schema_utils` re-export, and the cap numbers.
   (class (2): `single_branch` keeps its published codes).
 - **Decalcification:** two commits on `main` today (`80cb46df`, `2a6842bb`)
   removed three re-export shims and a census guard. Nothing here repeats them.
+
+## Addendum: leads from stream A (same day)
+
+The dispatcher relayed stream A's pointers after this record was first pushed.
+I followed three and accept the fourth.
+
+**Agreed with A.** [O] No leftover glossary or `next` shim was found by any
+probe here; §5 already reads the facades as gates. `core.paths` and
+`_read_path_resolver` were not examined in this stream and nothing here
+contradicts treating them as an intended shared kernel.
+
+**Doctrine-era duplicate: two asset resolvers.** This is a sixth confirmed
+case, and it sits beside §2.
+- [RV] `charter/offering/resolver.py` (402 lines) and
+  `specify_cli/runtime/resolver.py` (846 lines) both define `_resolve_asset`,
+  `resolve_template`, `resolve_command`, `resolve_mission` and four helpers.
+  Text similarity per function: four helpers identical (1.00, one 0.90),
+  `resolve_template` and `resolve_command` 0.93, `resolve_mission` 0.82,
+  `_resolve_asset` 0.77.
+- [HE] `specify_cli/runtime/resolver.py:28-38` records that the duplicated
+  enum and result types were unified in April 2026 after about 30 CI failures
+  from two class identities. The function bodies were not unified.
+- [O] Both are live: the offering copy through `charter/activation/resolver.py:70-74`,
+  the CLI copy through `runtime_bridge.py:953`, `mission.py:580` and
+  `show_origin.py`. The CLI copy has grown beyond the other (configured
+  templates, URN resolution).
+- [HE] `tests/runtime/test_bridge_io.py:556-566` counts these two plus the two
+  discovery walks as "four sites" that had to gain the org tier by hand.
+
+[I] Class (5) for the shared tier walk; class (1) for the CLI-only additions.
+Together with §2 this is one finding: **four hand-synchronised copies of
+"which mission asset wins"**, with a parity test for one tier.
+
+**Cancelled-wheel leftovers.**
+- [O] `src/kernel/pyproject.toml` calls itself dormant groundwork for the
+  kernel -> charter wheel cutover (#3101) and declares `dependencies = []`
+  and "Zero-dependency".
+- [RV] Kernel imports `platformdirs`, `re2` and `ruamel` (AST scan of
+  `src/kernel`). The manifest is wrong as written; this reproduces the
+  Evolutionary Bridge observation.
+- [O] Two mechanisms exist only because the file exists: a wheel `exclude`
+  entry (`pyproject.toml:165-169`) and
+  `tests/cross_cutting/packaging/test_packaging_safety.py:157-193`. That test
+  also checks four paths of the deleted doctrine wheel, which its own
+  docstring calls "inert ... vacuously satisfied".
+- [HE] ADR `2026-08-02-1` (status Accepted, active) says kernel, doctrine and
+  charter wheels cut over together, never in stages. The doctrine manifest was
+  deleted and charter extraction was superseded (`CLAUDE.md`, Modularity
+  SSOT). By that ADR's own rule the kernel wheel cannot cut over alone.
+- [O] `charter/offering/api.py:1-9` still titles itself the public surface
+  "for the `spec-kitty-doctrine` wheel", while `CLAUDE.md` now names the same
+  module as Core's seam to the charter service. One module, two stated
+  purposes; the first is gone.
+
+[I] Class (5), small: a compensating exclude and test for a manifest with no
+planned use. [R] Removing the manifest, its exclude line and the five checked
+paths is behaviour-preserving for the shipped wheel, but it touches packaging
+gates and contradicts an Accepted ADR's text, so it needs the ADR amended or
+superseded first. Not prepared.
