@@ -167,6 +167,17 @@ jobs:
         # takes no --astro-config. The per-route figure count stays in the built-site check below.
         working-directory: site
         run: pnpm exec dockitty-assert-diagrams dist
+      - name: Print the section PDFs (doc-kitty dockitty-pdf)
+        # The sections `pdf: true` marks in docs/_meta/sections.yaml, printed from the built print
+        # documents with the Chromium installed above, to site/dist/pdf/ (deployed with the site).
+        # SOURCE_DATE_EPOCH pins the PDF dates to the commit; no determinism gate is run (doc-kitty
+        # keeps that advisory in its own CI).
+        working-directory: site
+        run: SOURCE_DATE_EPOCH="$(git log -1 --format=%ct)" pnpm exec dockitty-pdf --dist dist --base /
+      - name: Check the section PDFs (doc-kitty dockitty-assert-pdf)
+        # One tagged PDF per print document, with the document's language and one outline entry per page.
+        working-directory: site
+        run: pnpm exec dockitty-assert-pdf dist
       - name: "Check the built site: no unpublished route (#6932), a figure per published diagram fence (#6936)"
         # Standard library plus src/kernel, like the contract check above.
         env:

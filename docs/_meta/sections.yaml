@@ -7,16 +7,20 @@
 # EXCLUDED_FOLDERS: archive, reports, convergence) are not registered, nor are folders with no
 # published page (assets, security and integrations hold only drafts, #7681). Pinned by
 # tests/docs/test_site_scaffold.py. Publication rules beyond what the build needs are #6932's.
+# `pdf: true` gives a section its own PDF (doc-kitty 0.8.0, upstream ADR-0081): a print document
+# at /print/<id>/, printed to /pdf/<id>.pdf by `dockitty-pdf` after the build.
 version: 1
 sections:
   - id: guides
     label: Guides
     order: 10
     purpose: Tutorials and how-to guides for using Spec Kitty.
+    pdf: true
   - id: context
     label: Context
     order: 20
     purpose: Canonical terminology, personas and the concepts Spec Kitty is built on.
+    pdf: true
   - id: configuration
     label: Configuration
     order: 30
