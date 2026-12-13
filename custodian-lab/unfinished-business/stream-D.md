@@ -77,8 +77,9 @@ reporting adherence" case the dispatch asked about.
 
 **Counterexample: a ledger that works [O][HE].** The charter activation
 boundary baseline (`charter_activation_boundary_baseline.yaml`) is keyed by
-exact `(file, module)` pair. A new reach fails and a drained row fails. Its
-count went 235 to 231. Granularity is the difference, not the ledger idea.
+exact `(file, module)` pair. A new reach fails and a drained row fails. It
+holds 227 rows today, down from 235 (the cap in `_baselines.yaml` still says
+231; see the addendum). Granularity is the difference, not the ledger idea.
 
 [O] Drain dates are prose only. `ALLOWLIST_DRAIN_BY = "2026-12-31"` in
 `test_status_read_single_door.py` is a constant nothing reads (33 rows
@@ -263,3 +264,92 @@ Research on `origin/main`. Counterfactuals on local branches
 superseded by the PR branch. No test was weakened to make an experiment pass.
 No issue was mutated. `make test-full` and bare `tests/architectural/` were
 not run.
+
+## Addendum: leads passed on by streams A, B and C
+
+Checked after the record above was sent. Same pin.
+
+**Confirmed [RV]**
+
+- **Caps above live values (C).** Of the 29 enforced leaves in
+  `_baselines.yaml`, 7 sit above the live size of what they cap. By design a
+  shrink only records a note, so the cap keeps headroom for new entries:
+
+  | Leaf | Cap | Live |
+  |---|---|---|
+  | `test_mutation_ownership_routing.destructive_op_allowlist` | 61 | 10 |
+  | `test_no_dead_symbols.widened_grandfathered_470` | 75 | 64 |
+  | `test_no_dead_symbols.allowlist_entries` | 226 | 222 |
+  | `test_runtime_charter_activation_boundary.boundary_baseline` | 231 | 227 |
+  | `test_no_dead_modules` categories 2, 3, 5 | 3, 2, 3 | 2, 0, 1 |
+
+  [I] Where the gate also checks exact rows (the activation boundary does),
+  the loose cap costs nothing. Where the cap is the only bound, it is not a
+  ratchet: the destructive-operation allowlist could take 51 new entries
+  before its cap objects. Whether its own gate checks entries exactly was not
+  examined.
+- **Foreign-coverage baseline (C).** `.github/ci-foreign-coverage-baseline.json`
+  calls every field shrink-only, and the guard fails only on new members.
+  Nothing removes a stale one: `in_matrix_dark_packages` records 21 against 13
+  live, and recorded names no longer exist as packages (`kernel.schema_utils`,
+  `specify_cli.text_sanitization`, `specify_cli.widen`, `charter.profiles`,
+  the root `next::specify_cli.runtime`). A package that returns under a
+  recorded name would be accepted as already dark.
+- **Drain date (C).** Confirmed in section 1: nothing reads it.
+- **Ledgers cap names, not edges (B).** Confirmed by the section 1
+  experiments. They also force no import to stay, except that removing the
+  last import from a listed subpackage fails the stale-entry check until the
+  row is deleted.
+- **`import specify_cli.status` reads the built-in pack (B).** The import
+  opens 34 YAML files under `packs/built-in/` and loads 170 `charter` modules.
+  With `packs/built-in` moved aside, the import raises `BuiltInPackMissing`;
+  `kernel`, `charter` and `glossary` still import. So every test that imports
+  `specify_cli.status` needs `make sync-packs` for the import alone, whatever
+  it tests. I did not count how many status tests need the pack for any other
+  reason.
+
+**Layer position of runtime and mission_runtime (A, lead a) [O].** No test
+asserts it apart from the two ledgers. `test_layer_rules.py` checks that
+kernel, charter and glossary import nothing above them, and that charter does
+not import glossary, runtime or mission_runtime. The "below specify_cli"
+position exists only as prose: the `landscape` fixture docstring, the ledger
+comments, `CLAUDE.md` and four pages under `docs/architecture/`. With A's
+finding that upward imports were allowed from the start, [I] the description
+is what drifted, not the code; this strengthens option 1 in section 1.
+
+**Cancelled-wheel leftovers (A, lead b) [O].**
+
+- `src/kernel/pyproject.toml` remains, marked dormant, with
+  `dependencies = []`. Its only verification is a slow packaging test that it
+  does not leak into the CLI wheel; the same test still lists four deleted
+  doctrine files, which its own docstring calls "vacuously satisfied".
+- No wheel-closure test survives; `test_doctrine_wheel_closure.py` is cited
+  only in comments.
+- The `charter.offering.api` docstring still calls itself the surface "for
+  the `spec-kitty-doctrine` wheel" and "not a runtime door", while `CLAUDE.md`
+  and the charter name it core's seam for offering reads. No module outside
+  `src/charter/` imports it.
+
+[R] These are small, coherent housekeeping (delete or correct the manifest,
+drop the four inert keys, correct the docstring), but each states a direction
+that ADR `2026-10-16-1` governs, so the wording is the Architect's. Not
+attempted.
+
+**Hub module paths (B) [O].** No architectural gate pins
+`specify_cli.core.paths` as a path. Tests string-patch attributes on it at 25
+sites in 13 files, and on `missions._read_path_resolver` at 5 sites in 4
+files; `test_trio_seam_only.py` names the resolver's path as a literal.
+[I] Moving either hub would break those tests on the path alone, a few dozen
+edits, small beside the 341 and 201 source imports B reported. Not run as an
+experiment.
+
+**Not checked**
+
+- (A, lead c) Charter gates that now guard a line inside one package: the
+  offering/activation gates are intra-`charter` since the doctrine move. They
+  match a boundary an accepted ADR still names, so I read them as intended; no
+  counterfactual was run.
+- (C) The "pre-existing, out-of-scope" comment on mission-template discovery
+  walk order: I could not find it by that wording and did not check whether a
+  test pins either order.
+- Draft PR #8166 (C, `status/emit.py`) does not overlap #8167.
