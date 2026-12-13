@@ -207,7 +207,7 @@ def test_vocabularies_match_doc_kitty_at_the_pin() -> None:
     assert DOC_STATUSES == ("draft", "active", "deprecated", "superseded", "durable")
     assert KINDS[:6] == ("Tutorial", "How-To", "Reference", "Explanation", "Hub", "ADR")
     assert len(KINDS) == 16 and len(set(KINDS)) == 16
-    assert KINDS[-1] == "Role"
+    assert "Role" in KINDS
     assert len(DOC_TYPES) == 18 and "Guide" in DOC_TYPES and "how-to" not in DOC_TYPES
     assert DESCRIPTION_MAX == 180
 

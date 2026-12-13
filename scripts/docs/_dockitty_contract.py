@@ -30,17 +30,17 @@ The frontmatter rules (#6931) are mirrored from doc-kitty's
 vocabulary (``src/lib/vocabulary-core.mjs``) at :data:`DOCKITTY_PIN`, the commit
 ``site/package.json`` installs. They are a copy, not an invention: a required field
 that is absent, an ``updated`` that is not an instant, an over-long ``description``
-and the two kind invariants are errors there and here; a value outside an open
+and the kind invariants (Presentation, Persona, Role) are errors there and here; a value outside an open
 vocabulary, a short ``description`` and an instant that is not written as a UTC
 ``Z`` instant are warnings there and here. ``tests/docs/test_dockitty_contract.py``
 fails when ``site/package.json`` moves off :data:`DOCKITTY_PIN`, so a toolkit bump
 re-checks this copy. Not mirrored (they need inputs core does not have, or only
-add advisories): the charter overrides (core's ``docs/_meta/charter.yaml`` declares only the ``adr.id``
-axis, which no frontmatter rule reads), the
-path-derived ``type`` advisory, the generated-page exemptions (core has no generated
-pages), the ``tom_classification`` measures check and its key-spelling advisory and the
-``required_fields.when_status`` charter rule (core classifies no page and has no
-charter), the OKF advisories (``okf_version``, actor shapes), and the written-out
+add advisories): the charter overrides (core's ``docs/_meta/charter.yaml`` declares only the
+``adr.id`` axis, which no frontmatter rule reads), the path-derived ``type`` advisory, the
+generated-page exemptions (core has no generated pages), the shape errors of optional fields
+core does not use (``tom_classification`` entries, ``sidebar_child_cap``), the
+``tom_classification`` key-spelling advisory and the ``required_fields.when_status`` rule (its
+charter declares no such rule), the OKF advisories (``okf_version``, actor shapes), and the written-out
 date forms upstream still accepts for old pages (``October 1, 2026``), which this
 copy reports as not a date.
 
