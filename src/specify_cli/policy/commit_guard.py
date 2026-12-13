@@ -6,9 +6,12 @@ scope and blocks modifications to kitty-specs/ from implementation branches.
 
 from __future__ import annotations
 
-from specify_cli.core.constants import KITTY_SPECS_DIR, is_occurrence_map_path
 import fnmatch
+from collections.abc import Collection, Mapping
 from dataclasses import dataclass, field
+
+from specify_cli.core.constants import KITTY_SPECS_DIR
+from specify_cli.lanes.lane_specs_hygiene import is_tool_written_lane_specs_path
 
 from specify_cli.lanes.branch_naming import is_lane_branch
 from specify_cli.policy.config import CommitGuardConfig
@@ -52,8 +55,22 @@ def validate_staged_files(
     branch_name: str,
     policy: CommitGuardConfig,
     ownership_scope: OwnershipScope | None = None,
+    *,
+    merge_in_progress: bool = False,
+    carried_paths: Collection[str] = (),
+    artifact_homes: Mapping[str, str] | None = None,
 ) -> CommitGuardResult:
     """Validate staged files against ownership and protected path rules.
+
+    A ``kitty-specs/`` write on a lane branch is refused at commit time in every
+    ``mode`` but ``off`` (#5744): the ``move-task`` gate refuses the same write later,
+    so a warning here only postpones the refusal. Not refused: content spec-kitty
+    writes itself (:func:`~specify_cli.lanes.lane_specs_hygiene.is_tool_written_lane_specs_path`),
+    a merge commit (*merge_in_progress*: inherited content, such as spec-kitty's own
+    coordination-to-lane sync; the ``move-task`` gate still judges the result), and
+    *carried_paths*, whose staged content already equals the copy on the Mission's
+    lane artifact home. *artifact_homes* maps a Mission slug to that home branch, for
+    the message.
 
     Args:
         staged_files: Relative paths of files staged for commit.
@@ -72,6 +89,7 @@ def validate_staged_files(
         return CommitGuardResult(allowed=True)
 
     violations: list[str] = []
+    specs_violations: list[str] = []
     warnings = list(ownership_scope.warnings) if ownership_scope else []
     effective_owned_files = list(ownership_scope.owned_files) if ownership_scope else owned_files
 
@@ -83,10 +101,8 @@ def validate_staged_files(
     # kitty-specs/ lane write (DIRECTIVE_035). The exception is expressed once in
     # ``is_occurrence_map_path`` and honored identically by the move-task
     # lane-hygiene guard, so the two guards no longer disagree on it.
-    if policy.block_mission_specs:
-        for f in staged_files:
-            if f.startswith(f"{KITTY_SPECS_DIR}/") and not is_occurrence_map_path(f):
-                violations.append(f"Protected path: {f} — implementation branches must not modify kitty-specs/")
+    if policy.block_mission_specs and not merge_in_progress:
+        specs_violations = _lane_specs_violations(staged_files, set(carried_paths), artifact_homes or {})
 
     # Check ownership enforcement.
     if policy.enforce_ownership and ownership_scope and ownership_scope.active_wp_id and not effective_owned_files and not ownership_scope.diagnostic_code:
@@ -104,6 +120,12 @@ def validate_staged_files(
             if not _matches_any_glob(f, effective_owned_files):
                 violations.append(_format_scope_violation(f, effective_owned_files, ownership_scope))
 
+    if specs_violations:
+        # The other findings keep their mode: in warn mode they stay warnings.
+        if policy.mode == "warn":
+            return CommitGuardResult(allowed=False, violations=specs_violations, warnings=warnings + violations)
+        return CommitGuardResult(allowed=False, violations=specs_violations + violations, warnings=warnings)
+
     if not violations:
         return CommitGuardResult(allowed=True, warnings=warnings)
 
@@ -112,6 +134,22 @@ def validate_staged_files(
 
     # mode == "block"
     return CommitGuardResult(allowed=False, violations=violations, warnings=warnings)
+
+
+def _lane_specs_violations(staged_files: list[str], carried: set[str], artifact_homes: Mapping[str, str]) -> list[str]:
+    """One violation per staged ``kitty-specs/`` path that is the lane's own write (#5744)."""
+    return [
+        _specs_violation(f, artifact_homes)
+        for f in staged_files
+        if f.startswith(f"{KITTY_SPECS_DIR}/") and not is_tool_written_lane_specs_path(f) and f not in carried
+    ]
+
+
+def _specs_violation(path: str, artifact_homes: Mapping[str, str]) -> str:
+    slug = path.split("/")[1] if path.count("/") >= 2 else ""
+    home = artifact_homes.get(slug)
+    where = f"commit it on {home} (the Mission's lane artifact home) instead" if home else "commit it on the Mission's coordination or planning branch instead"
+    return f"Protected path: {path} — lane branches must not modify {KITTY_SPECS_DIR}/; {where}"
 
 
 def _format_context_diagnostic(scope: OwnershipScope) -> str:

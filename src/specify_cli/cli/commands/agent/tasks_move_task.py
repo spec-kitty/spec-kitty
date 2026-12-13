@@ -1655,6 +1655,10 @@ def _mt_commit_lane_deliverables(st: _MoveTaskState) -> None:
     # Seam-A (#2549 / FR-003 / T012): never let a coord-partition artifact land
     # on the lane branch via this raw ``safe_commit`` path.
     paths = _drop_lane_coord_residue(worktree_path, paths)
+    # #5744: a lane's own kitty-specs writes are refused by the commit guard; keep them
+    # out of the deliverables commit (which they would otherwise block) and say where
+    # they belong. Nothing is deleted.
+    paths = _mt_hold_back_lane_specs(st, worktree_path, paths)
     if not paths:
         return
     if st.owned is not None:
@@ -1699,6 +1703,31 @@ def _mt_commit_lane_deliverables(st: _MoveTaskState) -> None:
         _mt_report_lane_commit(st, _mt_lane_commit_failure_message(st, workspace.branch_name, exc))
     except Exception as exc:  # noqa: BLE001 — best-effort; the guard explains on failure
         _mt_report_lane_commit(st, f"[yellow]Warning:[/yellow] could not auto-commit lane deliverables for {st.task_id}: {exc}")
+
+
+def _mt_hold_back_lane_specs(st: _MoveTaskState, worktree_path: Path, paths: tuple[Path, ...]) -> tuple[Path, ...]:
+    """Drop the lane's own ``kitty-specs/`` writes from the auto-commit and name their home (#5744)."""
+    from specify_cli.core.constants import KITTY_SPECS_DIR
+    from specify_cli.lanes.lane_specs_hygiene import is_tool_written_lane_specs_path, resolve_lane_artifact_home
+
+    held: list[str] = []
+    kept: list[Path] = []
+    for path in paths:
+        rel = path.relative_to(worktree_path).as_posix() if path.is_absolute() else path.as_posix()
+        if rel.startswith(f"{KITTY_SPECS_DIR}/") and not is_tool_written_lane_specs_path(rel):
+            held.append(rel)
+        else:
+            kept.append(path)
+    if held:
+        home = resolve_lane_artifact_home(st.main_repo_root, st.mission_slug)
+        where = f"{home.branch} ({home.checkout or 'no checkout holds it'})" if home is not None else "the Mission's coordination or planning branch"
+        _mt_report_lane_commit(
+            st,
+            f"[yellow]Note:[/yellow] left {len(held)} kitty-specs file(s) out of the lane commit: {', '.join(held)}. "
+            f"They belong on {where}: copy each there, commit it with `spec-kitty safe-commit <path> --to-branch <that branch>`, "
+            "then delete the lane copy.",
+        )
+    return tuple(kept)
 
 
 def _mt_report_lane_commit(st: _MoveTaskState, message: str) -> None:

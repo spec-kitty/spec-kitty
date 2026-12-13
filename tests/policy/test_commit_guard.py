@@ -38,15 +38,48 @@ class TestKittySpecsProtection:
         assert result.allowed is False
         assert any("kitty-specs" in v for v in result.violations)
 
-    def test_warns_kitty_specs_in_warn_mode(self):
+    def test_blocks_kitty_specs_even_in_warn_mode(self):
+        """#5744: move-task refuses this write later, so the guard refuses it now."""
         result = validate_staged_files(
             staged_files=["kitty-specs/057/spec.md"],
             owned_files=["src/**"],
             branch_name="kitty/mission-057-feat-lane-a",
             policy=CommitGuardConfig(mode="warn"),
+            artifact_homes={"057": "kitty/mission-057-feat"},
+        )
+        assert result.allowed is False
+        assert any("kitty-specs/057/spec.md" in v and "kitty/mission-057-feat" in v for v in result.violations)
+
+    def test_allows_kitty_specs_while_committing_a_merge(self):
+        """#5744: a merge brings content (spec-kitty's own coordination-to-lane sync); move-task judges it."""
+        result = validate_staged_files(
+            staged_files=["kitty-specs/057/spec.md"],
+            owned_files=["src/**"],
+            branch_name="kitty/mission-057-feat-lane-a",
+            policy=CommitGuardConfig(mode="warn"),
+            merge_in_progress=True,
         )
         assert result.allowed is True
-        assert len(result.warnings) > 0
+        assert result.violations == []
+
+    def test_allows_kitty_specs_already_carried_to_the_artifact_home(self):
+        result = validate_staged_files(
+            staged_files=["kitty-specs/057/tasks/WP01/notes.md"],
+            owned_files=["src/**"],
+            branch_name="kitty/mission-057-feat-lane-a",
+            policy=CommitGuardConfig(mode="warn"),
+            carried_paths={"kitty-specs/057/tasks/WP01/notes.md"},
+        )
+        assert result.allowed is True
+
+    def test_mode_off_still_allows_kitty_specs(self):
+        result = validate_staged_files(
+            staged_files=["kitty-specs/057/spec.md"],
+            owned_files=["src/**"],
+            branch_name="kitty/mission-057-feat-lane-a",
+            policy=CommitGuardConfig(mode="off"),
+        )
+        assert result.allowed is True
 
     def test_allows_kitty_specs_when_disabled(self):
         result = validate_staged_files(

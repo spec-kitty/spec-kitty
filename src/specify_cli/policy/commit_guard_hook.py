@@ -74,6 +74,8 @@ def main() -> int:
     # Try to find owned_files from active WP context.
     ownership_scope = _detect_ownership_scope(worktree_root, repo_root, branch)
 
+    merge_in_progress, carried, homes = _lane_specs_context(worktree_root, repo_root, branch, staged)
+
     # Run guard.
     guard_result = validate_staged_files(
         staged,
@@ -81,6 +83,9 @@ def main() -> int:
         branch,
         policy.commit_guard,
         ownership_scope=ownership_scope,
+        merge_in_progress=merge_in_progress,
+        carried_paths=carried,
+        artifact_homes=homes,
     )
 
     if guard_result.warnings:
@@ -94,6 +99,44 @@ def main() -> int:
         return 1
 
     return 0
+
+
+def _lane_specs_context(worktree_root: Path, repo_root: Path, branch: str, staged: list[str]) -> tuple[bool, set[str], dict[str, str]]:
+    """Facts the guard's ``kitty-specs/`` rule needs on a lane branch (#5744).
+
+    Whether a merge is being committed, which staged ``kitty-specs/`` paths already equal
+    their copy on the Mission's lane artifact home, and that home per Mission slug. Read
+    only for a lane branch with staged ``kitty-specs/`` paths; nothing is read otherwise.
+    """
+    from specify_cli.core.constants import KITTY_SPECS_DIR
+    from specify_cli.lanes.branch_naming import is_lane_branch
+    from specify_cli.lanes.lane_specs_hygiene import carried_to_home, mission_slug_of, resolve_lane_artifact_home
+
+    specs = [path for path in staged if path.startswith(f"{KITTY_SPECS_DIR}/")]
+    if not specs or not is_lane_branch(branch):
+        return False, set(), {}
+    for op_head in ("MERGE_HEAD", "CHERRY_PICK_HEAD", "REVERT_HEAD"):
+        # A merge, cherry-pick or revert brings content made elsewhere; move-task judges the result.
+        if subprocess.run(["git", "rev-parse", "-q", "--verify", op_head], cwd=str(worktree_root), capture_output=True, check=False).returncode == 0:
+            return True, set(), {}
+    carried: set[str] = set()
+    homes: dict[str, str] = {}
+    for slug in sorted({slug for slug in map(mission_slug_of, specs) if slug}):
+        home = resolve_lane_artifact_home(repo_root, slug)
+        if home is None:
+            continue
+        homes[slug] = home.branch
+        own = [path for path in specs if mission_slug_of(path) == slug]
+        # Not a lane write: content equal to the home's copy, the planning branch's copy
+        # (what the move-task gate measures against) or the lane's merge-base with it
+        # (a lane change undone, such as the gate's restore of a deleted file).
+        merge_base = subprocess.run(
+            ["git", "merge-base", "HEAD", home.planning], cwd=str(worktree_root), capture_output=True, text=True, check=False
+        ).stdout.strip()
+        for ref in (home.branch, home.planning, merge_base):
+            if ref:
+                carried |= carried_to_home(worktree_root, own, ref, lane_rev="")
+    return False, carried, homes
 
 
 def _detect_ownership_scope(

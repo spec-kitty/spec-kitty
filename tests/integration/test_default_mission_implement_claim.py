@@ -143,7 +143,18 @@ def test_for_review_refuses_a_lane_that_edits_primary_planning_content(settled: 
     spec.parent.mkdir(parents=True, exist_ok=True)
     spec.write_text("# Spec\n\nEdited on a lane branch.\n", encoding="utf-8")
     git(lane, "add", "--sparse", "-f", THREE_LANES[1], str(spec.relative_to(lane)))
-    git(lane, "-c", "user.name=e", "-c", "user.email=e@x", "commit", "-qm", "feat(WP02): touch the spec")
+    # #5744: the commit guard refuses the lane's kitty-specs write at commit time ...
+    refused = subprocess.run(
+        ["git", "-c", "user.name=e", "-c", "user.email=e@x", "commit", "-qm", "feat(WP02): touch the spec"],
+        cwd=lane,
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert refused.returncode != 0, refused.stdout + refused.stderr
+    assert f"kitty-specs/{settled.slug}/spec.md" in refused.stderr
+    # ... and move-task stays the backstop for a commit that bypassed the hook.
+    git(lane, "-c", "user.name=e", "-c", "user.email=e@x", "commit", "--no-verify", "-qm", "feat(WP02): touch the spec")
     proc = _cli(settled, "agent", "tasks", "move-task", "WP02", "--to", "for_review", "--mission", settled.slug, "--agent", "impl", "--note", "ready")
     assert proc.returncode != 0, f"a lane editing spec.md must be refused\nSTDOUT:\n{proc.stdout[-3000:]}\nSTDERR:\n{proc.stderr[-2000:]}"
     assert "Committed kitty-specs files on this lane branch" in proc.stdout + proc.stderr
