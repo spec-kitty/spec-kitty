@@ -688,6 +688,12 @@ def _closed_phase_group(
     ``WRONG_SURFACE`` for a file outside that checkout. The commit itself asserts no elevated
     capability, so the embedded guard enforces protection a second time.
     """
+    if not routes_through_coordination(resolve_topology(repo_root, mission_slug)):
+        # A topology with no coordination branch has nothing to strand: its coordination kinds
+        # already commit through the ordinary route (as before this arm existed). ``accept
+        # --mode pr --merge-commit`` relies on that, because it records the landing mid-run, before
+        # the branch it commits on carries it.
+        return None
     try:
         destination = closed_phase_write_destination(repo_root, mission_slug, kind, policy)
     except ClosedPhaseWriteRefused as exc:

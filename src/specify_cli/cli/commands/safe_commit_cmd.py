@@ -81,7 +81,7 @@ from mission_runtime import (
 from specify_cli.core.commit_guard import GuardCapability
 from specify_cli.core.constants import KITTY_SPECS_DIR
 from specify_cli.core.git_ops import get_current_branch
-from specify_cli.coordination.commit_router import ClosedPhaseWriteRefused, closed_phase_write_destination
+from specify_cli.coordination import commit_router as _commit_router
 from specify_cli.coordination.write_seam import is_post_consolidation_write_target
 from specify_cli.git import ProtectedBranchCommitError, safe_commit
 from specify_cli.git.commit_helpers import (
@@ -473,8 +473,8 @@ def _resolve_capability_for_target(
     # branch; the one closed-phase gate refuses it with the write seam's text.
     # PRIMARY kinds keep the #3033 path (the gate answers ``None`` for them).
     try:
-        closed_phase_write_destination(repo_root, mission_slug, kind)
-    except ClosedPhaseWriteRefused as exc:
+        _commit_router.closed_phase_write_destination(repo_root, mission_slug, kind)
+    except _commit_router.ClosedPhaseWriteRefused as exc:
         raise ValueError(str(exc)) from exc
     return GuardCapability.POST_CONSOLIDATION_WRITE
 
