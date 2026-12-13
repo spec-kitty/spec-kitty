@@ -93,7 +93,6 @@ def _env(home: Path) -> dict[str, str]:
         XDG_DATA_HOME=str(home / "xd"),
         SPEC_KITTY_NO_UPGRADE_CHECK="1",
         SPEC_KITTY_WORKTREE_REMOVAL_DELAY="0",
-        SPEC_KITTY_ENABLE_SAAS_SYNC="0",
         # Wide enough that rich never wraps a SHA, a branch or a phrase the assertions read.
         COLUMNS="500",
     )

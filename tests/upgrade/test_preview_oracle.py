@@ -101,8 +101,7 @@ def test_child_environment_seals_fixture_overrides(tmp_path: Path, monkeypatch: 
     monkeypatch.setenv("GH_TOKEN", "not-a-real-token")
     monkeypatch.setenv("PYTHONPATH", "/wrong/source")
     monkeypatch.setenv("SPEC_KITTY_TEMPLATE_ROOT", "/wrong/templates")
-    env = child_environment(tmp_path, {"SPEC_KITTY_ENABLE_SAAS_SYNC": "1", "HOME": "/wrong/home"})
-    assert env["SPEC_KITTY_ENABLE_SAAS_SYNC"] == "0"
+    env = child_environment(tmp_path, {"HOME": "/wrong/home"})
     assert "GH_TOKEN" not in env and "PYTHONPATH" not in env
     assert "SPEC_KITTY_TEMPLATE_ROOT" not in env
     roots = [

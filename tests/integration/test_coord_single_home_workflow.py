@@ -118,7 +118,6 @@ def base_mode(request: pytest.FixtureRequest) -> str:
 def _cli_env() -> dict[str, str]:
     env = dict(os.environ)
     env["PYTHONPATH"] = os.pathsep.join(part for part in (_SRC, env.get("PYTHONPATH")) if part)
-    env["SPEC_KITTY_ENABLE_SAAS_SYNC"] = "0"
     env["NO_COLOR"] = "1"
     return env
 

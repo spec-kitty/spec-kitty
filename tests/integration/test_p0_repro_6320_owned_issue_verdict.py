@@ -48,7 +48,6 @@ def test_issue_verdict_from_owned_checkout_must_resolve_the_owned_mission(make_o
         SPEC_KITTY_HOME=str(tmp_path / "skh"),
         XDG_CONFIG_HOME=str(tmp_path / "xc"),
         SPEC_KITTY_NO_UPGRADE_CHECK="1",
-        SPEC_KITTY_ENABLE_SAAS_SYNC="0",
     )
     for key in ("h", "skh", "xc"):
         (tmp_path / key).mkdir(parents=True, exist_ok=True)

@@ -64,7 +64,6 @@ def _disable_saas_sync(monkeypatch: pytest.MonkeyPatch) -> None:
     this shape (PR #1850 guard-bypass fix; pattern copied from
     ``tests/specify_cli/test_cli/test_map_requirements.py``).
     """
-    monkeypatch.setenv("SPEC_KITTY_ENABLE_SAAS_SYNC", "0")
     monkeypatch.setenv("SPEC_KITTY_ALLOW_PROTECTED_BRANCH_COMMITS", "1")
 
 

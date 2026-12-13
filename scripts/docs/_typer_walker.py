@@ -7,8 +7,7 @@ sub-group reachable from the root.
 The walker is **strictly read-only**: it must never mutate the Typer
 application or any descendant command/group object. Callers using this
 walker to inspect the live ``specify_cli.app`` must set the relevant
-environment variables (``SPEC_KITTY_ENABLE_SAAS_SYNC``,
-``SPEC_KITTY_NO_UPGRADE_CHECK``) **before** importing ``specify_cli`` —
+environment variable (``SPEC_KITTY_NO_UPGRADE_CHECK``) **before** importing ``specify_cli`` —
 the walker itself does not enforce that, but the freshness / builder
 scripts that consume it do.
 
@@ -22,9 +21,6 @@ Surface decisions match ``cli-audit-3-2.md``:
   is hidden too: ``--help`` never lists it.
 * Deprecation detection: respects Typer's ``deprecated`` flag and a
   case-insensitive ``"Deprecated"`` prefix on the help summary.
-* ``requires_saas_sync``: any path under ``tracker`` and the
-  ``issue-search`` command depend on ``SPEC_KITTY_ENABLE_SAAS_SYNC=1`` at
-  import time.
 
 Determinism: results are sorted lexicographically by the ``path`` tuple
 so two walks of the same app produce byte-identical output.
@@ -67,9 +63,6 @@ class CommandPathEntry:
             via :func:`inspect.getsourcefile`. ``None`` otherwise.
         source_function: Qualified function name of the callback if
             discoverable. ``None`` otherwise.
-        requires_saas_sync: ``True`` for paths that require
-            ``SPEC_KITTY_ENABLE_SAAS_SYNC=1`` to be visible (currently the
-            ``tracker`` subtree and the ``issue-search`` top-level command).
     """
 
     path: tuple[str, ...]
@@ -79,7 +72,6 @@ class CommandPathEntry:
     help_summary: str
     source_file: str | None
     source_function: str | None
-    requires_saas_sync: bool
     help_body: str = ""
 
 
@@ -122,15 +114,6 @@ def _summarize_help(help_text: str) -> str:
         if stripped:
             return stripped
     return help_text.strip()
-
-
-def _is_saas_path(path: tuple[str, ...]) -> bool:
-    """Return ``True`` if the path is gated by ``SPEC_KITTY_ENABLE_SAAS_SYNC``."""
-    if not path:
-        return False
-    if path[0] == "tracker":
-        return True
-    return path == ("issue-search",)
 
 
 def _callback_source(callback: Any) -> tuple[str | None, str | None]:
@@ -192,7 +175,6 @@ def walk(app: typer.Typer) -> list[CommandPathEntry]:
                     help_summary=summary,
                     source_file=src_file,
                     source_function=src_func,
-                    requires_saas_sync=_is_saas_path(path),
                     help_body=help_body,
                 )
             )
@@ -248,7 +230,6 @@ def walk(app: typer.Typer) -> list[CommandPathEntry]:
                     help_summary=summary,
                     source_file=src_file,
                     source_function=src_func,
-                    requires_saas_sync=_is_saas_path(path),
                     help_body=help_body,
                 )
             )

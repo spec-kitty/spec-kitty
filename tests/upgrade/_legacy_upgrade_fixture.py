@@ -93,7 +93,7 @@ def _seeded_tracked_ledger_jsonl() -> str:
 
 
 _EXPECTED_GIT_KEYS = frozenset({"GIT_OPTIONAL_LOCKS", "GIT_CONFIG_NOSYSTEM", "GIT_CONFIG_GLOBAL", "GIT_TERMINAL_PROMPT"})
-_EXPECTED_SPEC_KITTY_KEYS = frozenset({"SPEC_KITTY_HOME", "SPEC_KITTY_NO_UPGRADE_CHECK", "SPEC_KITTY_ENABLE_SAAS_SYNC"})
+_EXPECTED_SPEC_KITTY_KEYS = frozenset({"SPEC_KITTY_HOME", "SPEC_KITTY_NO_UPGRADE_CHECK"})
 
 
 def upgrade_env(sandbox: Path, checkout_src: Path | None = None) -> dict[str, str]:

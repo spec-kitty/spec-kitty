@@ -403,7 +403,6 @@ def _finalized_protected_mission(tmp_path: Path, monkeypatch: pytest.MonkeyPatch
     _git(repo, "add", "-A")
     _git(repo, "commit", "-m", f"seed mission {slug}")
     monkeypatch.chdir(repo)
-    monkeypatch.setenv("SPEC_KITTY_ENABLE_SAAS_SYNC", "0")
     finalize = runner.invoke(root_app, ["agent", "mission", "finalize-tasks", "--mission", slug, "--json"], catch_exceptions=False)
     assert finalize.exit_code == 0, finalize.output
     return repo, slug, minted, feature_dir
@@ -586,7 +585,6 @@ def _create_minted_via_cli(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, name
     if from_branch != "main":
         _git(repo, "checkout", "-b", from_branch)
     monkeypatch.chdir(repo)
-    monkeypatch.setenv("SPEC_KITTY_ENABLE_SAAS_SYNC", "0")
     args = ["agent", "mission", "create", f"{name}-m", "--topology", "single_branch", "--target-branch", "main"]
     args += ["--friendly-name", "Minted", "--purpose-tldr", "tldr", "--purpose-context", "context"]
     if json_output:

@@ -27,8 +27,6 @@ Exit codes (per contract):
 - ``0`` — clean (no error-severity findings).
 - ``1`` — one or more sub-checks reported errors.
 - ``2`` — input error (missing inventory or reference).
-- ``3`` — environmental setup error (e.g. ``SPEC_KITTY_ENABLE_SAAS_SYNC``
-  was not in effect at import time).
 
 The orchestrator never writes to ``docs/``. It writes at most one file:
 the ``--report`` JSON.
@@ -39,8 +37,6 @@ from __future__ import annotations
 # CRITICAL: enforce env flags BEFORE any specify_cli/sub-check import.
 import os as _os  # noqa: E402
 
-_SAAS_SYNC_PRESET: bool = _os.environ.get("SPEC_KITTY_ENABLE_SAAS_SYNC") == "1"
-_os.environ.setdefault("SPEC_KITTY_ENABLE_SAAS_SYNC", "1")
 _os.environ.setdefault("SPEC_KITTY_NO_UPGRADE_CHECK", "1")
 
 import argparse  # noqa: E402
@@ -146,7 +142,6 @@ class FreshnessReport:
     reference_entries_count: int
     inventory_rows_count: int
     findings: list[FreshnessFinding] = field(default_factory=list)
-    saas_sync_flag: bool = True
     exit_code: int = 0
 
 
@@ -240,42 +235,6 @@ def main(argv: Sequence[str] | None = None) -> int:
     parser = build_parser()
     args = parser.parse_args(argv)
 
-    saas_sync_enabled = _SAAS_SYNC_PRESET or _os.environ.get(
-        "SPEC_KITTY_ENABLE_SAAS_SYNC"
-    ) == "1"
-    if not saas_sync_enabled:
-        _stderr(
-            "ENV-SAAS-SYNC-OFF  SPEC_KITTY_ENABLE_SAAS_SYNC was not set at "
-            "import time; tracker/issue-search paths cannot be evaluated."
-        )
-        report = FreshnessReport(
-            started_at=_now_iso(),
-            cli_version=_cli_version(),
-            visible_paths_count=0,
-            reference_entries_count=0,
-            inventory_rows_count=0,
-            findings=[
-                FreshnessFinding(
-                    rule_id="ENV-SAAS-SYNC-OFF",
-                    severity="error",
-                    location="(virtual)",
-                    message=(
-                        "SPEC_KITTY_ENABLE_SAAS_SYNC was not set before "
-                        "import; tracker/issue-search paths could not be "
-                        "evaluated."
-                    ),
-                    suggested_action=(
-                        "Re-run with SPEC_KITTY_ENABLE_SAAS_SYNC=1 in the "
-                        "environment."
-                    ),
-                )
-            ],
-            saas_sync_flag=False,
-            exit_code=3,
-        )
-        _emit_report(report, ci=args.ci, report_path=args.report)
-        return 3
-
     # Input-error short-circuit: both reference files and inventory must exist.
     if not args.inventory.exists():
         _stderr(f"INPUT-MISSING  inventory not found: {args.inventory}")
@@ -296,7 +255,6 @@ def main(argv: Sequence[str] | None = None) -> int:
                         suggested_action="create or pass --inventory PATH",
                     )
                 ],
-                saas_sync_flag=True,
                 exit_code=2,
             ),
         )
@@ -320,7 +278,6 @@ def main(argv: Sequence[str] | None = None) -> int:
                         suggested_action="create or pass --reference PATH",
                     )
                 ],
-                saas_sync_flag=True,
                 exit_code=2,
             ),
         )
@@ -333,7 +290,6 @@ def main(argv: Sequence[str] | None = None) -> int:
         agent_reference=args.agent_reference,
         link_check=args.link_check,
         strict_mode=args.strict_mode,
-        saas_sync_enabled=True,
         random_seed=args.random_seed,
         docs_index=args.docs_index,
     )
@@ -350,7 +306,6 @@ def run_orchestrator(
     agent_reference: Path,
     link_check: LinkCheckMode,
     strict_mode: bool,
-    saas_sync_enabled: bool,
     random_seed: int | None = None,
     docs_index: Path | None = None,
 ) -> FreshnessReport:
@@ -501,7 +456,6 @@ def run_orchestrator(
         reference_entries_count=reference_entries_count,
         inventory_rows_count=inventory_rows_count,
         findings=findings,
-        saas_sync_flag=saas_sync_enabled,
         exit_code=exit_code,
     )
 
@@ -930,7 +884,6 @@ def _write_report(report_path: Path, report: FreshnessReport) -> None:
         "reference_entries_count": report.reference_entries_count,
         "inventory_rows_count": report.inventory_rows_count,
         "findings": [asdict(f) for f in report.findings],
-        "saas_sync_flag": report.saas_sync_flag,
         "exit_code": report.exit_code,
     }
     report_path.parent.mkdir(parents=True, exist_ok=True)

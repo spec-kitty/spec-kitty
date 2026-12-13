@@ -147,59 +147,7 @@ spec-kitty merge
 
 ---
 
-## Hosted Auth and Sync
-
-!!! warning "A shell `export` of this variable is machine-global"
-
-    `SPEC_KITTY_ENABLE_SAAS_SYNC` is an ordinary process environment variable.
-    **Exported in a shell**, it has no project-scoped form —
-    a single `export` affects every project that shell subsequently touches, not just the
-    repository you were standing in when you ran it.
-
-    Hosted sync is **on by default** (#3980, Team Kitty launch defaults);
-    `SPEC_KITTY_ENABLE_SAAS_SYNC` is now an opt-out. A shell `export` of the
-    opt-out is still machine-global with no project-scoped form.
-
-    **The scoped alternative is the per-repo `.kitty.env` tier** (see
-    [The `.kitty.env` file](#the-kittyenv-file) below): a value in
-    `<repo>/.kittify/.kitty.env` only takes effect for `spec-kitty` invocations
-    whose resolved project root is that repo, so setting it there
-    does not affect any other checkout on the machine.
-
-    ```bash
-    # Scoped to one invocation
-    SPEC_KITTY_ENABLE_SAAS_SYNC=0 spec-kitty agent tasks status
-
-    # Scoped to this repo only — write once, no per-shell export
-    echo 'SPEC_KITTY_ENABLE_SAAS_SYNC=0' >> .kittify/.kitty.env
-
-    # Affects every project this shell touches afterwards — know what you are doing
-    export SPEC_KITTY_ENABLE_SAAS_SYNC=0
-    ```
-
-    Run `spec-kitty doctor env-file` to see which tier is actually supplying
-    each governed variable.
-
-### SPEC_KITTY_ENABLE_SAAS_SYNC
-
-Opt **out** of hosted auth, tracker, and sync flows. On by default (#3980,
-Team Kitty launch defaults): unset or `1` means hosted sync is on; `0` (or any
-non-truthy non-empty value) is the explicit opt-out.
-
-**Scope**: machine-global (see the warning above). Opting out is not a
-per-repository decision unless written to the per-repo `.kitty.env` tier.
-
-**Purpose**: Restores the fully local CLI workflow on a launch build.
-
-**Example**:
-```bash
-export SPEC_KITTY_ENABLE_SAAS_SYNC=0
-spec-kitty agent tasks status
-```
-
-**See also**:
-- [Launch-Readiness Behavior (Coming Soon)](https://github.com/spec-kitty/spec-kitty/blob/main/docs/archive/architecture/launch-readiness-future.md)
-  (archived) for the launch-coordinator playbook behind the default flip.
+## Review Gate
 
 ### SPEC_KITTY_SKIP_PRE_REVIEW_GATE
 
@@ -273,7 +221,7 @@ surrounding quotes is stripped from the value:
 
 ```bash
 # .kittify/.kitty.env
-SPEC_KITTY_ENABLE_SAAS_SYNC=0
+SPEC_KITTY_NO_NAG=1
 ```
 
 **Fail policy**: an absent file is normal (the default state for almost every project) and
@@ -491,7 +439,6 @@ The codebase also contains test and harness overrides such as `SPEC_KITTY_TEST_M
 | `SPECIFY_TEMPLATE_REPO` | Use a custom remote template repo | `org/templates` |
 | `SPEC_KITTY_NON_INTERACTIVE` | Disable prompts | `1` |
 | `SPEC_KITTY_WORKTREE_REMOVAL_DELAY` | Delay worktree cleanup | `10` |
-| `SPEC_KITTY_ENABLE_SAAS_SYNC` | Opt out of hosted sync/auth flows (on by default) | `0` |
 | `SPEC_KITTY_SKIP_PRE_REVIEW_GATE` | Skip the pre-review regression gate | `1` |
 | `SPEC_KITTY_PRERELEASE` | Opt in to the pre-release (rc) consumer channel | `1` |
 | `SPEC_KITTY_NO_NAG` | Disable upgrade notices | `1` |

@@ -183,7 +183,6 @@ def _map_requirements(refs: str) -> int:
 def test_two_overlapping_map_requirements_invocations_keep_both_refs(monkeypatch: pytest.MonkeyPatch, mission: tuple[Path, Path, Path]) -> None:
     repo, _primary, wp_file = mission
     monkeypatch.setenv("SPEC_KITTY_ALLOW_PROTECTED_BRANCH_COMMITS", "1")
-    monkeypatch.setenv("SPEC_KITTY_ENABLE_SAAS_SYNC", "0")
     exit_codes: dict[str, int] = {}
 
     def run(name: str, refs: str) -> None:

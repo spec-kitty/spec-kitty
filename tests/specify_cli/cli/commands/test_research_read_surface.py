@@ -36,9 +36,7 @@ Discipline (NFR-002 / standing memory):
 
 from __future__ import annotations
 
-import os
 from pathlib import Path
-from unittest import mock
 from unittest.mock import patch
 
 import pytest
@@ -173,7 +171,6 @@ def _run_research(repo_root: Path, mission_handle: str = SLUG_WITH_MID8):  # typ
     runner = CliRunner()
 
     with (
-        mock.patch.dict(os.environ, {"SPEC_KITTY_ENABLE_SAAS_SYNC": "0"}),
         patch.object(research_mod, "find_repo_root", return_value=repo_root),
         patch.object(research_mod, "get_project_root_or_exit", return_value=repo_root),
     ):

@@ -154,7 +154,6 @@ def _finalize_tasks_subprocess(owned_root: Path, *, cwd: Path, home: Path) -> su
         **os.environ,
         "PYTHONPATH": str(REPO_ROOT / "src"),
         "SPEC_KITTY_HOME": str(home),
-        "SPEC_KITTY_ENABLE_SAAS_SYNC": "0",
         "PWHEADLESS": "1",
     }
     env.pop("SPECIFY_REPO_ROOT", None)
@@ -174,7 +173,6 @@ def owned_mission(built_mission: _OwnedMission, monkeypatch: pytest.MonkeyPatch)
     """The module's finalized Mission under an isolated home, working directory P."""
     monkeypatch.setenv("SPEC_KITTY_HOME", str(built_mission.home))
     monkeypatch.delenv("SPECIFY_REPO_ROOT", raising=False)
-    monkeypatch.setenv("SPEC_KITTY_ENABLE_SAAS_SYNC", "0")
     monkeypatch.chdir(built_mission.owned_root)
     return built_mission
 

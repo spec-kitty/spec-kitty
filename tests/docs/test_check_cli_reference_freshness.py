@@ -45,7 +45,6 @@ def _entries_for_fixtures() -> list[CommandPathEntry]:
             help_summary="Run the foo command",
             source_file=None,
             source_function=None,
-            requires_saas_sync=False,
         ),
         CommandPathEntry(
             path=("bar",),
@@ -55,7 +54,6 @@ def _entries_for_fixtures() -> list[CommandPathEntry]:
             help_summary="Bar subcommand",
             source_file=None,
             source_function=None,
-            requires_saas_sync=False,
         ),
         CommandPathEntry(
             path=("bar", "baz"),
@@ -65,7 +63,6 @@ def _entries_for_fixtures() -> list[CommandPathEntry]:
             help_summary="Baz of bar",
             source_file=None,
             source_function=None,
-            requires_saas_sync=False,
         ),
         CommandPathEntry(
             path=("legacy-cmd",),
@@ -75,7 +72,6 @@ def _entries_for_fixtures() -> list[CommandPathEntry]:
             help_summary="Deprecated: replaced by foo",
             source_file=None,
             source_function=None,
-            requires_saas_sync=False,
         ),
         CommandPathEntry(
             path=("tracker",),
@@ -85,7 +81,6 @@ def _entries_for_fixtures() -> list[CommandPathEntry]:
             help_summary="Tracker root",
             source_file=None,
             source_function=None,
-            requires_saas_sync=True,
         ),
         CommandPathEntry(
             path=("tracker", "list"),
@@ -95,7 +90,6 @@ def _entries_for_fixtures() -> list[CommandPathEntry]:
             help_summary="List tracker items",
             source_file=None,
             source_function=None,
-            requires_saas_sync=True,
         ),
     ]
 
@@ -182,7 +176,6 @@ class TestRules:
             entries=_entries_for_fixtures(),
             main_reference_text=self._clean_reference(),
             agent_reference_text="",
-            saas_sync_enabled=True,
         )
         errors = [f for f in findings if f.severity == "error"]
         assert errors == []
@@ -192,7 +185,6 @@ class TestRules:
             entries=_entries_for_fixtures(),
             main_reference_text=self._missing_reference(),
             agent_reference_text="",
-            saas_sync_enabled=True,
         )
         missing = [f for f in findings if f.rule_id == "REF-MISSING"]
         assert frozenset(f.path for f in missing) == frozenset({("bar", "baz")})
@@ -202,20 +194,9 @@ class TestRules:
             entries=_entries_for_fixtures(),
             main_reference_text=self._extra_reference(),
             agent_reference_text="",
-            saas_sync_enabled=True,
         )
         extra = [f for f in findings if f.rule_id == "REF-EXTRA"]
         assert frozenset(f.path for f in extra) == frozenset({("ghost-cmd",)})
-
-    def test_saas_sync_off_short_circuits(self) -> None:
-        findings = freshness.evaluate_reference(
-            entries=_entries_for_fixtures(),
-            main_reference_text=self._clean_reference(),
-            agent_reference_text="",
-            saas_sync_enabled=False,
-        )
-        assert len(findings) == 1
-        assert findings[0].rule_id == "REF-SAAS-SYNC-OFF"
 
     def test_deprecated_unclassified(self) -> None:
         ref = (
@@ -227,7 +208,6 @@ class TestRules:
             entries=_entries_for_fixtures(),
             main_reference_text=ref,
             agent_reference_text="",
-            saas_sync_enabled=True,
         )
         assert any(f.rule_id == "REF-DEPRECATED-UNCLASSIFIED" and f.path == ("legacy-cmd",) for f in findings)
 
@@ -241,7 +221,6 @@ class TestRules:
                 help_summary="Internal - dev only",
                 source_file=None,
                 source_function=None,
-                requires_saas_sync=False,
             )
         ]
         ref = "## spec-kitty foo\n\n_No banner_\n"
@@ -249,7 +228,6 @@ class TestRules:
             entries=entries,
             main_reference_text=ref,
             agent_reference_text="",
-            saas_sync_enabled=True,
         )
         assert any(f.rule_id == "REF-INTERNAL-LEAK" for f in findings)
 
@@ -263,7 +241,6 @@ class TestRules:
                 help_summary="Hidden command",
                 source_file=None,
                 source_function=None,
-                requires_saas_sync=False,
             )
         ]
         ref = "## spec-kitty ghost\n\n_Leaked_\n"
@@ -271,7 +248,6 @@ class TestRules:
             entries=entries,
             main_reference_text=ref,
             agent_reference_text="",
-            saas_sync_enabled=True,
         )
         assert any(f.rule_id == "REF-HIDDEN-LEAK" for f in findings)
 
@@ -285,7 +261,6 @@ class TestRules:
                 help_summary="Hidden command",
                 source_file=None,
                 source_function=None,
-                requires_saas_sync=False,
             )
         ]
         ref = "## spec-kitty ghost\n\n> **Internal**: appendix entry\n"
@@ -293,7 +268,6 @@ class TestRules:
             entries=entries,
             main_reference_text=ref,
             agent_reference_text="",
-            saas_sync_enabled=True,
         )
         assert not any(f.rule_id == "REF-HIDDEN-LEAK" for f in findings)
 
@@ -307,7 +281,6 @@ class TestRules:
                 help_summary="The new summary",
                 source_file=None,
                 source_function=None,
-                requires_saas_sync=False,
             )
         ]
         ref = "## spec-kitty foo\n\n_The old summary_\n"
@@ -315,7 +288,6 @@ class TestRules:
             entries=entries,
             main_reference_text=ref,
             agent_reference_text="",
-            saas_sync_enabled=True,
         )
         drift = [f for f in findings if f.rule_id == "HELP-DRIFT"]
         assert frozenset(f.path for f in drift) == frozenset({("foo",)})
@@ -331,7 +303,6 @@ class TestRules:
                 help_summary="The new summary",
                 source_file=None,
                 source_function=None,
-                requires_saas_sync=False,
             )
         ]
         ref = "## spec-kitty foo\n\n_The old summary_\n"
@@ -339,7 +310,6 @@ class TestRules:
             entries=entries,
             main_reference_text=ref,
             agent_reference_text="",
-            saas_sync_enabled=True,
             strict_mode=True,
         )
         drift = [f for f in findings if f.rule_id == "HELP-DRIFT"]
@@ -355,7 +325,6 @@ class TestRules:
                 help_summary="Stable summary",
                 source_file=None,
                 source_function=None,
-                requires_saas_sync=False,
                 help_body="Stable summary. The corrected second paragraph.",
             )
         ]
@@ -374,7 +343,6 @@ class TestRules:
             entries=entries,
             main_reference_text=ref,
             agent_reference_text="",
-            saas_sync_enabled=True,
         )
 
         drift = [f for f in findings if f.rule_id == "HELP-DRIFT"]
@@ -390,7 +358,6 @@ class TestRules:
             help_summary="",
             source_file=None,
             source_function=None,
-            requires_saas_sync=False,
             help_body="Live full help body.",
         )
 
@@ -398,7 +365,6 @@ class TestRules:
             entries=[entry],
             main_reference_text="## spec-kitty foo\n",
             agent_reference_text="",
-            saas_sync_enabled=True,
         )
 
         assert any(f.rule_id == "HELP-DRIFT" for f in findings)
@@ -414,7 +380,6 @@ class TestRules:
             help_summary="",
             source_file=None,
             source_function=None,
-            requires_saas_sync=False,
             help_body="Canonical help body.",
         )
         main_ref = "## spec-kitty foo\n\n```\nUsage: spec-kitty foo\n\nCanonical help body.\n\nOptions:\n```\n"
@@ -423,7 +388,6 @@ class TestRules:
             entries=[entry],
             main_reference_text=main_ref,
             agent_reference_text="See `spec-kitty foo` for context.\n",
-            saas_sync_enabled=True,
         )
 
         assert not any(f.rule_id == "HELP-DRIFT" for f in findings)
@@ -444,7 +408,6 @@ class TestRules:
             help_summary="",
             source_file=None,
             source_function=None,
-            requires_saas_sync=False,
             help_body="Disable it by setting `off` in config.toml (\\[hosted] drain).",
         )
         main_ref = (
@@ -461,7 +424,6 @@ class TestRules:
             entries=[entry],
             main_reference_text=main_ref,
             agent_reference_text="",
-            saas_sync_enabled=True,
         )
 
         assert not [f for f in findings if f.rule_id == "HELP-DRIFT"]
@@ -476,7 +438,6 @@ class TestRules:
             help_summary="",
             source_file=None,
             source_function=None,
-            requires_saas_sync=False,
             help_body="Disable it by setting `off` in config.toml (\\[hosted] drain).",
         )
         main_ref = (
@@ -493,7 +454,6 @@ class TestRules:
             entries=[entry],
             main_reference_text=main_ref,
             agent_reference_text="",
-            saas_sync_enabled=True,
         )
 
         assert [f.path for f in findings if f.rule_id == "HELP-DRIFT"] == [("moments", "drain")]
@@ -508,7 +468,6 @@ class TestRules:
                 help_summary="Agent tasks",
                 source_file=None,
                 source_function=None,
-                requires_saas_sync=False,
             )
         ]
         # In main but NOT in agent — REF-MISSING (wrong file)
@@ -516,7 +475,6 @@ class TestRules:
             entries=entries,
             main_reference_text="## spec-kitty agent tasks\n\n_Agent tasks_\n",
             agent_reference_text="",
-            saas_sync_enabled=True,
         )
         assert any(f.rule_id == "REF-MISSING" and f.path == ("agent", "tasks") for f in findings)
 
@@ -530,14 +488,12 @@ class TestRules:
                 help_summary="Agent tasks",
                 source_file=None,
                 source_function=None,
-                requires_saas_sync=False,
             )
         ]
         findings = freshness.evaluate_reference(
             entries=entries,
             main_reference_text="",
             agent_reference_text="## spec-kitty agent tasks\n\n_Agent tasks_\n",
-            saas_sync_enabled=True,
         )
         errors = [f for f in findings if f.severity == "error"]
         assert errors == []
@@ -680,34 +636,6 @@ class TestCli:
         )
         assert rc == 1
 
-    def test_main_no_saas_returns_3(
-        self,
-        tmp_path: Path,
-        stub_specify_cli: None,
-        monkeypatch: pytest.MonkeyPatch,
-    ) -> None:
-        # Force the SAAS check off via the internal flag.
-        monkeypatch.setattr(freshness, "_SAAS_SYNC_PRESET", False)
-        monkeypatch.setenv("SPEC_KITTY_ENABLE_SAAS_SYNC", "0")
-
-        ref = tmp_path / "ref.md"
-        ref.write_text(
-            (FIXTURES_DIR / "sample_cli_reference_no_saas.md").read_text(encoding="utf-8"),
-            encoding="utf-8",
-        )
-        agent_ref = tmp_path / "agent.md"
-        agent_ref.write_text("# agent\n", encoding="utf-8")
-        rc = freshness.main(
-            [
-                "--reference",
-                str(ref),
-                "--agent-reference",
-                str(agent_ref),
-                "--saas-sync-was-set",
-            ]
-        )
-        assert rc == 3
-
     def test_main_writes_json_report(
         self,
         tmp_path: Path,
@@ -790,7 +718,6 @@ def test_real_typer_app_visible_count_within_tolerance() -> None:
     import sys
 
     with pytest.MonkeyPatch.context() as mp:
-        mp.setenv("SPEC_KITTY_ENABLE_SAAS_SYNC", "1")
         mp.setenv("SPEC_KITTY_NO_UPGRADE_CHECK", "1")
         mp.setattr(sys, "argv", ["spec-kitty", "--help"])
 
@@ -813,22 +740,20 @@ def test_visible_count_smoke_does_not_clobber_ambient_env_overrides(
 ) -> None:
     """T032 red-first (FR-015 fix-before-wiring): env-leak proof.
 
-    The smoke test above force-assigns ``SPEC_KITTY_ENABLE_SAAS_SYNC`` /
+    The smoke test above force-assigned
     ``SPEC_KITTY_NO_UPGRADE_CHECK`` via plain ``os.environ[...] =`` with no
     restore, clobbering (and never restoring) whatever value a
     differently-ordered predecessor test deliberately set -- an
     order-dependent leak invisible to ``make test-fast``'s own directory
     order, exposed under a different CI shard split.
 
-    Pin a sentinel that does not match either forced literal (``"1"``)
+    Pin a sentinel that does not match the forced literal (``"1"``)
     before invoking the smoke test and prove it survives: RED on base (the
     smoke test's direct assignment permanently overwrites it), GREEN once
     the smoke test snapshots + restores instead.
     """
-    monkeypatch.setenv("SPEC_KITTY_ENABLE_SAAS_SYNC", "sentinel-ambient-value")
     monkeypatch.setenv("SPEC_KITTY_NO_UPGRADE_CHECK", "sentinel-ambient-value")
 
     test_real_typer_app_visible_count_within_tolerance()
 
-    assert os.environ["SPEC_KITTY_ENABLE_SAAS_SYNC"] == "sentinel-ambient-value"
     assert os.environ["SPEC_KITTY_NO_UPGRADE_CHECK"] == "sentinel-ambient-value"

@@ -90,7 +90,6 @@ def isolated_env(home: Path) -> dict[str, str]:
         XDG_DATA_HOME=str(home / "xd"),
         SPEC_KITTY_NO_UPGRADE_CHECK="1",
         SPEC_KITTY_WORKTREE_REMOVAL_DELAY="0",
-        SPEC_KITTY_ENABLE_SAAS_SYNC="0",
         NO_COLOR="1",
     )
     env.pop("FORCE_COLOR", None)

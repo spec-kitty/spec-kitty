@@ -5,7 +5,6 @@ from __future__ import annotations
 from contextlib import ExitStack
 import importlib
 import json
-import os
 from pathlib import Path
 import sys
 import tempfile
@@ -163,7 +162,6 @@ def _invoke(case: dict[str, object]) -> ReplayResult:  # noqa: C901
             stack.enter_context(patch.object(target, name, replacement))
         stack.enter_context(patch("specify_cli.missions._substantive.is_substantive", _is_substantive))
         stack.enter_context(patch("specify_cli.missions._substantive.is_committed", _is_committed))
-        stack.enter_context(patch.dict(os.environ, {"SPEC_KITTY_ENABLE_SAAS_SYNC": "0"}))
         exit_code = 0
         try:
             seam.setup_plan(feature="001-matrix", json_output=True)

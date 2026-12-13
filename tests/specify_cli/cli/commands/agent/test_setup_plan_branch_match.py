@@ -128,7 +128,6 @@ def _run_setup_plan_from(
     monkeypatch.chdir(invocation_cwd)
 
     monkeypatch.setenv("SPEC_KITTY_ALLOW_PROTECTED_BRANCH_COMMITS", "1")
-    monkeypatch.setenv("SPEC_KITTY_ENABLE_SAAS_SYNC", "0")
     with (
         patch.object(mission_mod, "locate_project_root", return_value=primary),
         patch.object(mission_mod, "_enforce_git_preflight"),
