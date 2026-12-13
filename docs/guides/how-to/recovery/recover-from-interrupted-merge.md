@@ -152,7 +152,7 @@ clear it: the landing is already verified, so an abort keeps it and refuses too.
 When the refusal names the Mission's own planning file (for example
 `tasks/WP01-<name>.md`) and says it is a spec-kitty defect, an earlier release
 resumed the record of an attempt that a reconciliation FAIL rolled back; see
-[Coordination Missions: clear the record before you re-run](troubleshoot-merge.md#coordination-missions-clear-the-record-before-you-re-run)
+[Coordination Missions: clearing the record before a re-run is optional](troubleshoot-merge.md#coordination-missions-clearing-the-record-before-a-re-run-is-optional)
 (#8051). The current release no longer produces that refusal, but it does not
 repair a Mission already in it; nothing is lost meanwhile.
 Every other refusal names its own repair:

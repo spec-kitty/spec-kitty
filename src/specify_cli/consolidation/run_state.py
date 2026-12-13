@@ -492,7 +492,9 @@ def continues_interrupted_attempt(run: _MergeRunState) -> bool:
     that starts the attempt after a full-restore re-baseline (``run.rebaselined_record``, #6770) is not
     one: the rollback restored every branch, so no commit of the failed attempt is left, and what the
     coordination branch gained since is what an operator committed between the attempts (the rework).
-    That run performs the whole landing itself and is judged like a first run (#8051).
+    That run's coordination windows start where a first run's do (#8051). Only the windows: it is
+    still a resume everywhere else (``phase_advance`` keeps its already-merged-lane and no-op-landing
+    tolerances, which read ``run.is_resume``), so it is not the same as ``--abort`` plus a fresh run.
     """
     return run.is_resume and not run.rebaselined_record
 
