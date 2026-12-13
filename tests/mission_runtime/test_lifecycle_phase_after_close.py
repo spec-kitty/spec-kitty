@@ -235,16 +235,29 @@ def test_consolidating_reads_still_probe_the_coordination_surface(repo: Path) ->
         resolve_artifact_surface(repo, slug, MissionArtifactKind.ACCEPTANCE_MATRIX)
 
 
-def test_the_write_gate_refuses_a_checkout_off_the_commit_ref_but_write_dir_stays_usable(repo: Path) -> None:
-    """No residue (#8149): the write seam's gate refuses before staging; probes that share ``write_dir`` do not."""
+def test_the_write_gate_follows_the_invoking_branch_when_it_carries_the_landing(repo: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Operator ruling 2026-12-13: a closed-phase write lands on the invoking checkout's branch.
+
+    A branch made from the landed target carries the landing (content, whatever its name), so the
+    gate returns it and the placement agrees. A branch at a pre-landing commit does not: the gate
+    refuses before anything is written, naming a branch that does, while ``write_dir`` (shared by
+    probes) keeps resolving.
+    """
     from mission_runtime import ActionContextError, assert_consolidated_write_checkout
 
     slug, _mission_id, target = _landed_coord_mission(repo, mid8="01KZQ4AA")
-    _git(repo, "checkout", "-q", "-b", "side", target)
+    _git(repo, "checkout", "-q", "-b", "topic/verdict", target)
 
+    destination = assert_consolidated_write_checkout(repo, slug, MissionArtifactKind.ACCEPTANCE_MATRIX)
+
+    assert destination is not None and destination[1] == "topic/verdict"
+    assert resolve_placement_only(repo, slug, kind=MissionArtifactKind.ACCEPTANCE_MATRIX) == CommitTarget(ref="topic/verdict")
+
+    stale = repo.parent / "stale"
+    _git(repo, "worktree", "add", "-q", "-b", "stale", str(stale), f"{target}~1")
+    monkeypatch.chdir(stale)
     with pytest.raises(ActionContextError) as refused:
         assert_consolidated_write_checkout(repo, slug, MissionArtifactKind.ACCEPTANCE_MATRIX)
-
     assert refused.value.code == "CONSOLIDATED_CHECKOUT_MISMATCH"
     assert target in str(refused.value)
     assert placement_seam(repo, slug).write_dir(MissionArtifactKind.ACCEPTANCE_MATRIX).path == repo / "kitty-specs" / slug

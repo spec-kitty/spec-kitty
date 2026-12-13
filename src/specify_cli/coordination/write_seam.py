@@ -458,6 +458,48 @@ def is_post_consolidation_write_target(
     return resolved.ref != target_branch
 
 
+#: #8149: refusal template for a closed-phase write whose invoking branch is protected.
+_PROTECTED_CONSOLIDATED_BRANCH_TEMPLATE = (
+    "PROTECTED_BRANCH_REFUSED: mission {mission_slug!r} has finished consolidating, so its {kind_value} "
+    "write lands on the branch of the checkout you run it from, and {branch!r} is protected. Nothing was "
+    "written. Create a topic branch there (`git -C {checkout} switch -c <topic>`), run the same command "
+    "again, and integrate the topic branch by pull request."
+)
+
+
+def _consolidated_write_or_refusal(
+    repo_root: Path,
+    mission_slug: str,
+    kind: MissionArtifactKind,
+    policy: ProtectionPolicyLike,
+    *,
+    entry_id: str,
+) -> tuple[Path, str] | WriteSeamResult | None:
+    """#8149: the closed-phase destination ``(checkout, branch)``, a zero-write refusal, or ``None``.
+
+    ``None``: not a closed-phase coordination write, so the ordinary routing applies. Both
+    refusals happen BEFORE staging: a checkout whose branch does not carry the landing
+    (``CONSOLIDATED_CHECKOUT_MISMATCH``), and a protected branch -- the direct commit path
+    asserts a protected-flow capability, so protection is checked here, honouring the
+    operator hatch the policy folds in.
+    """
+    try:
+        consolidated = assert_consolidated_write_checkout(repo_root, mission_slug, kind)
+    except ActionContextError as exc:
+        return _refused_result(mission_slug=mission_slug, kind=kind, entry_id=entry_id, cause=exc)
+    if consolidated is None:
+        return None
+    checkout, branch = consolidated
+    if policy.is_protected(branch):
+        return WriteSeamResult(
+            status=_STATUS_REFUSED,
+            entry_id=entry_id,
+            destination_surface=None,
+            diagnostic=_PROTECTED_CONSOLIDATED_BRANCH_TEMPLATE.format(mission_slug=mission_slug, kind_value=kind.value, branch=branch, checkout=checkout),
+        )
+    return consolidated
+
+
 def _commit_post_consolidation_write(
     *,
     repo_root: Path,
@@ -622,12 +664,28 @@ def write_artifact(
             return refusal
 
     if owned is None:
-        # #8149: a closed-phase write whose repository root checkout is not on its commit ref is
-        # refused HERE, before staging, so the later commit refusal can never leave residue.
-        try:
-            assert_consolidated_write_checkout(repo_root, mission_slug, kind)
-        except ActionContextError as exc:
-            return _refused_result(mission_slug=mission_slug, kind=kind, entry_id=entry_id, cause=exc)
+        consolidated = _consolidated_write_or_refusal(repo_root, mission_slug, kind, policy, entry_id=entry_id)
+        if isinstance(consolidated, WriteSeamResult):
+            return consolidated
+        if consolidated is not None:
+            # #8149 (operator ruling 2026-12-13): after consolidation closed, the write lands on
+            # the invoking checkout's branch, which carries the Mission's landing, through the one
+            # direct post-consolidation commit path (never the coordination router).
+            checkout, branch = consolidated
+            if probed.ref != branch:  # the placement probe and the gate read the same rule; never split them
+                return _refused_result(
+                    mission_slug=mission_slug,
+                    kind=kind,
+                    entry_id=entry_id,
+                    cause=ActionContextError("CONSOLIDATED_DESTINATION_DIVERGED", f"placement resolved {probed.ref!r}, the invoking checkout is on {branch!r}"),
+                )
+            return _commit_post_consolidation_write(
+                repo_root=checkout,
+                resolved=probed,
+                files=_materialize_files(files, stage),
+                message=message,
+                entry_id=entry_id,
+            )
     materialized_files = _materialize_files(files, stage)
 
     if owned is None and is_post_consolidation_write_target(repo_root, mission_slug, kind, probed):

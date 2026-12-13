@@ -68,6 +68,7 @@ from mission_runtime.lifecycle_phase import (
     LifecyclePhaseProbeError,
     _rev_is_valid,
     content_present_at_primary_tip,
+    landing_carried_by,
     resolve_lifecycle_phase,
 )
 from mission_runtime.mission_resolver_port import MissionResolver
@@ -270,50 +271,86 @@ def _is_closed_write_kind(kind: MissionArtifactKind) -> bool:
 _CONSOLIDATED_CHECKOUT_MISMATCH_CODE = "CONSOLIDATED_CHECKOUT_MISMATCH"
 
 
-def assert_consolidated_write_checkout(repo_root: Path, mission_slug: str, kind: MissionArtifactKind) -> None:
-    """#8149: refuse a closed-phase write whose repository root checkout is not on its commit ref.
+def _git_out(cwd: Path, *args: str) -> str:
+    """Stripped stdout of ``git <args>`` in *cwd*, ``""`` when git fails or times out."""
+    try:
+        proc = subprocess.run(["git", *args], cwd=cwd, capture_output=True, text=True, timeout=30, check=False)
+    except (subprocess.TimeoutExpired, OSError):
+        return ""
+    return proc.stdout.strip() if proc.returncode == 0 else ""
 
-    Once consolidation has closed, a coordination kind is written in the repository root
-    checkout's Mission dir (``PlacementSeam.write_dir``) and committed to the Target Ref or the
-    Primary Branch (``resolve_placement_only``). The write seam calls this BEFORE it stages
-    anything (beside :func:`assert_coord_write_materialized`), so a commit that would be refused
-    for a checkout on another branch never leaves the artifact modified. It is a write gate
-    only: ``write_dir`` and the readers do not call it. A no-op for every other phase, and for
-    PRIMARY kinds, whose routing #8149 does not change.
 
-    Raises:
-        ActionContextError: ``CONSOLIDATED_CHECKOUT_MISMATCH``, naming the checkout command;
-            or the E2 target's own ``CONSOLIDATED_CONTENT_ABSENT`` refusal.
+def _invoking_checkout(repo_root: Path) -> Path:
+    """The checkout the command runs in, when it belongs to this repository; else the repository root checkout.
+
+    #8149 (operator ruling 2026-12-13): a write after consolidation closed lands on the invoking
+    checkout's branch. A command run from outside this repository's checkouts (or a test driving
+    a fixture repository from elsewhere) falls back to the repository root checkout.
     """
     from specify_cli.core.paths import get_main_repo_root
 
+    main_root = get_main_repo_root(repo_root)
+    cwd = Path.cwd()
+    top = _git_out(cwd, "rev-parse", "--show-toplevel")
+    if not top:
+        return main_root
+    here = _git_out(cwd, "rev-parse", "--path-format=absolute", "--git-common-dir")
+    there = _git_out(main_root, "rev-parse", "--path-format=absolute", "--git-common-dir")
+    if here and there and Path(here).resolve() == Path(there).resolve():
+        return Path(top)
+    return main_root
+
+
+def _consolidated_destination(repo_root: Path, mission_slug: str, kind: MissionArtifactKind, *, strict: bool) -> tuple[Path, str] | None:
+    """#8149: ``(checkout, branch)`` a closed-phase coordination write lands on, or ``None``.
+
+    ``None`` for a PRIMARY kind, a kind the consolidated surface does not take, or a phase in
+    which consolidation has not closed. Otherwise the invoking checkout and its branch, when
+    that branch's ``HEAD`` carries the Mission's landing (operator ruling 2026-12-13: content,
+    not ref existence). When it does not: ``strict`` raises ``CONSOLIDATED_CHECKOUT_MISMATCH``
+    naming a branch that carries it; non-strict returns ``None`` so placement probes and reads
+    fall back to the repository root checkout's consolidated surface.
+    """
     if kind in _PRIMARY_ARTIFACT_KINDS or not _is_closed_write_kind(kind):
-        return
-    if resolve_lifecycle_phase(mission_slug, repo_root, resolver=None) not in _CONSOLIDATION_CLOSED_PHASES:
-        return
-    destination = resolve_placement_only(repo_root, mission_slug, kind=kind).ref
-    checkout = get_main_repo_root(repo_root)
-    try:
-        head = subprocess.run(
-            ["git", "symbolic-ref", "--quiet", "--short", "HEAD"],
-            cwd=checkout,
-            capture_output=True,
-            text=True,
-            timeout=30,
-            check=False,
-        ).stdout.strip()
-    except subprocess.TimeoutExpired:
-        head = ""
-    if head == destination:
-        return
-    current = repr(head) if head else "no branch (a detached HEAD, or git could not tell)"
+        return None
+    phase = resolve_lifecycle_phase(mission_slug, repo_root, resolver=None)
+    if phase not in _CONSOLIDATION_CLOSED_PHASES:
+        return None
+    checkout = _invoking_checkout(repo_root)
+    branch = _git_out(checkout, "symbolic-ref", "--quiet", "--short", "HEAD")
+    if branch and landing_carried_by(mission_slug, repo_root, checkout):
+        return checkout, branch
+    if not strict:
+        return None
+    from specify_cli.core.git_ops import resolve_primary_branch
+    from specify_cli.core.paths import get_feature_target_branch, get_main_repo_root
+
+    published = phase is LifecyclePhase.PUBLISHED
+    carrier = resolve_primary_branch(get_main_repo_root(repo_root), bias=False) if published else get_feature_target_branch(repo_root, mission_slug)
+    current = repr(branch) if branch else "no branch (a detached HEAD)"
     raise ActionContextError(
         _CONSOLIDATED_CHECKOUT_MISMATCH_CODE,
         f"{_CONSOLIDATED_CHECKOUT_MISMATCH_CODE}: mission {mission_slug!r} has finished consolidating, so "
-        f"its {kind.value} write commits to {destination!r}, but the repository root checkout "
-        f"{checkout} is on {current}. Nothing was written. Check out {destination!r} there "
-        f"(`git -C {checkout} checkout {destination}`), then retry.",
+        f"its {kind.value} write lands on the branch of the checkout you run it from, and that branch "
+        f"must carry the Mission's landing. The checkout {checkout} is on {current}, which does not. "
+        f"Nothing was written. Run it from a checkout of {carrier!r} or of a branch made from it "
+        f"(`git switch -c <topic> {carrier}`), then retry.",
     )
+
+
+def assert_consolidated_write_checkout(repo_root: Path, mission_slug: str, kind: MissionArtifactKind) -> tuple[Path, str] | None:
+    """#8149: the write seam's pre-stage gate for a closed-phase coordination write.
+
+    Returns ``(checkout, branch)`` the write lands on and commits to -- the invoking checkout's
+    branch, which carries the Mission's landing -- or ``None`` when the write is not a
+    closed-phase coordination write (the ordinary routing applies). Called BEFORE anything is
+    staged, so a refusal never leaves residue; ``write_dir`` and the readers never refuse.
+
+    Raises:
+        ActionContextError: ``CONSOLIDATED_CHECKOUT_MISMATCH`` when the invoking checkout's
+            branch does not carry the landing, naming a branch that does.
+    """
+    return _consolidated_destination(repo_root, mission_slug, kind, strict=True)
 
 
 # The ``ActionContextError`` code raised when a PUBLISHED (E2) mission's
@@ -2424,6 +2461,9 @@ def resolve_placement_only(
     # kind takes (its Target Ref), below; CONSOLIDATING -- consolidate's own
     # late-bookkeeping window -- keeps the topology route (coordination).
     phase = resolve_lifecycle_phase(mission_slug, repo_root, resolver=resolver)
+    consolidated = _consolidated_destination(repo_root, mission_slug, kind, strict=False) if phase in _CONSOLIDATION_CLOSED_PHASES else None
+    if consolidated is not None:
+        return CommitTarget(ref=consolidated[1])
     if phase is LifecyclePhase.PUBLISHED and _is_closed_write_kind(kind):
         return _resolve_consolidated_e2_target(repo_root, mission_slug, resolver=resolver)
 
@@ -3048,7 +3088,17 @@ class PlacementSeam:
         if phase is LifecyclePhase.PUBLISHED and _is_published_write_short_circuit_kind(kind):
             return self._published_e2_write_dir()
         if self.owned is None and phase in _CONSOLIDATION_CLOSED_PHASES and _is_closed_write_kind(kind):
-            return self._published_e2_write_dir()
+            consolidated = _consolidated_destination(self.repo_root, self.mission_slug, kind, strict=False)
+            fallback = self._published_e2_write_dir()
+            if consolidated is None:
+                return fallback
+            return WriteLocation(
+                path=consolidated[0] / fallback.path.relative_to(fallback.surface_root),
+                surface_root=consolidated[0],
+                surface=TopologySurface.PRIMARY,
+                coord_state_before=None,
+                establishment=Establishment.NONE,
+            )
         from specify_cli.coordination.coord_seed import establish_coord_write_location
 
         # Explicit ``WriteLocation`` annotation: under the project's
@@ -3504,7 +3554,9 @@ def resolve_artifact_surface(
     # source).
     closed_read = _is_closed_write_kind(kind) and kind is not MissionArtifactKind.STATUS_STATE and not is_primary_artifact_kind(kind)
     if phase in _CONSOLIDATION_CLOSED_PHASES and closed_read:
-        return ResolvedSurface(path=primary_dir, surface_kind=TopologySurface.CONSOLIDATED)
+        consolidated = _consolidated_destination(primary_root, canonical_slug, kind, strict=False)
+        read_path = consolidated[0] / primary_dir.relative_to(primary_root) if consolidated is not None else primary_dir
+        return ResolvedSurface(path=read_path, surface_kind=TopologySurface.CONSOLIDATED)
     surface_kind, coord_dir = _classify_artifact_surface(
         primary_root,
         canonical_slug,
