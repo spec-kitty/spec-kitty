@@ -321,8 +321,11 @@ not any prose map:
   `tests/architectural/test_pyproject_shape.py`).
 - **Direction** — the `landscape` fixture in `tests/architectural/conftest.py` +
   `tests/architectural/test_layer_rules.py` (pytestarch `LayerRule`s + the
-  `mission_runtime` and `runtime` outbound ledgers, each checked for new and stale entries). The enforced chain is
-  `kernel <- charter <- {glossary, runtime, mission_runtime} <- specify_cli`.
+  `mission_runtime` and `runtime` subpackage allowlists, each checked for new and stale
+  entries). The enforced chain is
+  `kernel <- charter <- {glossary, runtime, mission_runtime} <- specify_cli`. The last
+  step holds only up to those two allowlists: both packages import `specify_cli`, and the
+  allowlists bound which first-level subpackages they reach, not how many imports do.
 
 **Direction: the Python charter stays in core until it is retired; it does not move to its own repository.** Nothing Python moves to `spec-kitty-charter`. The offering's reads cut over to the `spec-kitty-charter` service through `charter.offering.api` (core's seam), and the Python offering is replaced in place, not extracted; `charter.activation` stays in core, and its switch to the charter surface is successor-architecture work, not a Legacy 4.0.0 gate (charter update note 2026-12-10, superseding the 2026-11-25 "4.0 deliverable" wording): after the charter contract's 1.0.0 remote cutover the charter service is authoritative for activation and the activation ledger is its mapped local copy (ADR [`2026-10-16-1`](docs/adr/4.x/2026-10-16-1-extract-charter-offering-first-activation-rework-post-ga.md), Amendments 2026-10-19 and 2026-10-20). The frozen seam (`charter.offering.api`) with a green conformance corpus is likewise successor-architecture work, not an extraction and not a Legacy gate: the Legacy line (rc9 → 4.0.0) gates on local CLI integrity and the release-process controls only (charter, Release Versioning); ADR [`2026-10-03-1`](docs/adr/4.x/2026-10-03-1-charter-read-write-service-strangler.md) (Accepted, Amendment 2026-10-19) governs the seam routing, and the service is a CLI-started, read-only, loopback, per-worktree daemon. ADR `2026-10-12-2` (charter extraction to its own repository) is **Superseded** by `spec-kitty-charter` ADR-0008 and ADR-0010; epic **#6099** is re-scoped to the frozen seam and conformance corpus. `charter` stays an in-tree layer of the enforced chain above, so **no gate, layer rule or `pyproject.toml` package set changes for it.** (The `specify_cli → charter` import move onto the seam is done, #6188; #645 is closed.)
 

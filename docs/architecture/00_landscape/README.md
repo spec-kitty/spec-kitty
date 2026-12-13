@@ -3,7 +3,7 @@ title: System Landscape (living)
 description: "Living system landscape (C4 level 0): Spec Kitty's domain containers, their interaction directions, and the packages that implement them today."
 doc_status: active
 kind: Hub
-updated: '2026-10-19T00:00:00Z'
+updated: '2026-12-13T00:00:00Z'
 audience:
 - profile: internal/system-architect
   guidance_text: Written for the System Architect reader.
@@ -335,7 +335,10 @@ pair** — the two surfaces CI actually defends, which agree with each other and
 - **Import direction (the layer chain)** — the `landscape` fixture in
   `tests/architectural/conftest.py` + `tests/architectural/test_layer_rules.py`, enforced by
   pytestarch `LayerRule`s, the `TestLayerCoverage` meta-tests, and the
-  `mission_runtime` and `runtime` outbound ledgers (checked for new and stale entries).
+  `mission_runtime` and `runtime` subpackage allowlists (checked for new and stale entries).
+  Both packages import `specify_cli`; the allowlists bound which first-level subpackages
+  they reach, not how many imports do, so the last step of the chain below holds only up
+  to them.
 
 ```
 kernel <- charter <- {glossary, runtime, mission_runtime} <- specify_cli
