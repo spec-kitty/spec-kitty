@@ -200,7 +200,7 @@ def _committed_surface(repo_root: Path, mission_slug: str, owned: OwnedCheckout 
     declined).
     """
     from specify_cli.core.paths import UnsafePathSegmentError, load_meta_fail_closed
-    from specify_cli.missions._read_path_resolver import MissionSelectorAmbiguous
+    from mission_runtime import MissionSelectorAmbiguous
 
     from mission_runtime import ActionContextError, mission_has_landed
 

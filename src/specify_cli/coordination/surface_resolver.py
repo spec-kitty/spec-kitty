@@ -58,6 +58,7 @@ from mission_runtime import (
     MissionArtifactKind,
     MissionTopology,
     OwnedCheckout,
+    StatusReadPathNotFound,
     classify_topology,
     mission_file_basenames_for_kind,
     resolve_write_target_or_degrade,
@@ -68,7 +69,6 @@ from specify_cli.git.remote_probes import RemoteLookup, remote_branch_lookup
 from specify_cli.lanes.branch_naming import mid8_from_slug
 from specify_cli.missions._read_path_resolver import (
     CoordState,
-    StatusReadPathNotFound,
     _canonicalize_primary_read_handle,
     _compose_primary_feature_dir,
     _declared_mid8,
@@ -174,20 +174,7 @@ def _target_log_shows_landing(repo_root: Path, primary_candidate: Path) -> str |
     return evidence.merged_at if evidence.holds else None
 
 
-# ``StatusReadPathNotFound`` resolves to ``Any`` under this project's mypy
-# config because ``src/specify_cli/missions/`` is in the mypy ``exclude`` list
-# (pyproject ``[tool.mypy] exclude``), so mypy cannot see the real base class
-# and reports ``cannot subclass "Any"``. The subclass is correct and intended:
-# every existing ``except StatusReadPathNotFound`` handler must keep catching
-# R3 (fail-closed), while the distinct ``error_code`` lets callers route on the
-# deleted-branch recovery. The mypy error is a config artifact, not a code
-# defect — narrowly suppressed here with rationale per the project's
-# suppression policy. The CI-authoritative invocation
-# (``mypy --strict src/specify_cli src/charter src/doctrine``) resolves the base
-# class normally, so ``[misc]`` does not fire there and would be reported as
-# ``unused-ignore``; pairing both codes keeps the suppression silent under BOTH
-# the single-file run (``[misc]``) and the full-package CI run (``[unused-ignore]``).
-class CoordinationBranchDeleted(StatusReadPathNotFound):  # type: ignore[misc, unused-ignore]
+class CoordinationBranchDeleted(StatusReadPathNotFound):
     """#1889 row R3: ``coordination_branch`` is declared in ``meta.json`` but the
     branch no longer exists in git (deleted), and the coord worktree is absent.
 
@@ -298,12 +285,7 @@ class CoordinationBranchDeleted(StatusReadPathNotFound):  # type: ignore[misc, u
         )
 
 
-# See the ``CoordinationBranchDeleted`` comment above this class for why the
-# ``StatusReadPathNotFound`` subclass triggers a mypy config artifact
-# (``src/specify_cli/missions/`` is excluded from ``[tool.mypy] exclude``) that
-# is narrowly suppressed here for the same reason, with the same pairing of
-# codes for the single-file vs. full-package mypy invocations.
-class CoordinationWorktreeUnmaterialized(StatusReadPathNotFound):  # type: ignore[misc, unused-ignore]
+class CoordinationWorktreeUnmaterialized(StatusReadPathNotFound):
     """#4959 (mission ``coord-read-fail-closed``, DM-01M38VWD): ``coordination_branch``
     is declared in ``meta.json`` AND still exists in git, but the coordination
     worktree has never been materialized on disk (the fresh-clone / CI /

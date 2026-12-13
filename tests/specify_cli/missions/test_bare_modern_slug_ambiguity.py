@@ -19,7 +19,6 @@ from pathlib import Path
 import pytest
 
 from specify_cli.missions._read_path_resolver import (
-    MISSION_AMBIGUOUS_SELECTOR_CODE,
     MissionSelectorAmbiguous,
     resolve_bare_modern_mission_dir_name,
 )
@@ -59,7 +58,7 @@ def test_bare_slug_matching_two_missions_raises_ambiguous(tmp_path: Path) -> Non
     with pytest.raises(MissionSelectorAmbiguous) as excinfo:
         resolve_bare_modern_mission_dir_name(tmp_path, "payment")
 
-    assert excinfo.value.error_code == MISSION_AMBIGUOUS_SELECTOR_CODE
+    assert excinfo.value.error_code == "MISSION_AMBIGUOUS_SELECTOR"
     assert excinfo.value.handle == "payment"
     assert set(excinfo.value.candidates) == {
         "payment-01M2TM6J",

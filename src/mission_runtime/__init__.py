@@ -123,6 +123,10 @@ from mission_runtime.owned_checkout import (
 )
 from mission_runtime.issue_matrix_partition import resolve_issue_matrix_partition
 from mission_runtime.mission_resolver_port import MissionResolver
+
+# The resolution refusals the seam's callers catch (``refusals.py``); with
+# ``ActionContextError`` they are the vocabulary consumers import from this root.
+from mission_runtime.refusals import MissionSelectorAmbiguous, StatusReadPathNotFound
 from mission_runtime.read_dir_degrade import (
     ReadDegradeStrategy,
     ReadDirDecision,
@@ -173,6 +177,8 @@ __all__ = [
     "MissionContext",
     "MissionExecutionContext",
     "MissionResolver",
+    # ``refusals.py``: a handle that matches more than one Mission.
+    "MissionSelectorAmbiguous",
     "MissionTopology",
     "OwnedCheckout",
     "OwnedRefusalCode",
@@ -186,6 +192,8 @@ __all__ = [
     # coord-artifact-single-home-01M3V4BE WP03: the seed-operation result value
     # object (``write_location.py``) -- referenced by ``WriteLocation.seed``.
     "SeedReport",
+    # ``refusals.py``: no surface carries the requested Mission directory.
+    "StatusReadPathNotFound",
     # #7578 (IC-03): the ref-sourced status surface of ``commit_introducing_status_event``.
     "StatusRef",
     "TopologyManifestMismatch",

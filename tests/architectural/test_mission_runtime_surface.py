@@ -78,6 +78,10 @@ _PUBLIC_SURFACE = sorted(
         # specify_cli.context ledger edge (D-Q2). See
         # mission_runtime/mission_resolver_port.py for the full rationale.
         "MissionResolver",
+        # The resolution refusals (``mission_runtime/refusals.py``): the seam's callers in
+        # ``runtime`` and ``specify_cli`` catch them, so they import them from the root.
+        "MissionSelectorAmbiguous",
+        "StatusReadPathNotFound",
         "MissionTopology",
         # owned-checkout-lifecycle-authority-01M3M2ZB WP01 (FR-001/C-003): the
         # validated ownership fact for an owned checkout, plus its error-code
