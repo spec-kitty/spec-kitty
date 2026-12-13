@@ -3,7 +3,7 @@ title: How to Accept and Consolidate a Mission
 description: "How to accept and consolidate a mission with Spec Kitty 3.2: Use this guide to validate mission readiness and consolidate into the mission's target branch."
 doc_status: active
 kind: How-To
-updated: '2026-10-04T00:00:00Z'
+updated: '2026-12-13T00:00:00Z'
 audience:
 - profile: external/project-owner
   guidance_text: Written for the Project Owner reader.
@@ -202,6 +202,15 @@ live** against the working tree at accept time — it does not trust a stored
   whose negative invariants assert the post-consolidation result. Missions whose
   invariants describe the lane's own diff verify fine in the normal order.
 
+  **This order needs an unprotected target branch.** `spec-kitty accept` commits its
+  acceptance record on the branch it runs on, and it runs only on the mission branch
+  or the target branch. When the target is a protected branch (the default for
+  `main`), `accept` after consolidation refuses with `ACCEPT_RECORD_COMMIT_FAILED`
+  and leaves `meta.json` and `acceptance-matrix.json` modified; restore them with
+  `git restore kitty-specs/<slug>/`. On a protected target, accept before you
+  consolidate, and record what can only be judged afterwards as a later verdict
+  (see [Recording a Verdict After Consolidation](#recording-a-verdict-after-consolidation)).
+
   If you prefer not to re-order, scope the invariant to a path that exists on the
   lane branch (see `NegativeInvariant.scope`) or express it as a `custom_command`
   that is meaningful pre-consolidation.
@@ -223,6 +232,10 @@ silent: `spec-kitty accept` lists each one under "Deferred criteria" in the
 console and as a `criteria_deferred` entry in `skipped_checks` in `--json`.
 `--description` and `--notes` replace a criterion's scaffolded text in the same
 command.
+
+To replace the deferral with its real result once the Mission has been
+consolidated, see
+[Recording a Verdict After Consolidation](#recording-a-verdict-after-consolidation).
 
 ### Deferred Invariants and the Post-Consolidation Gate
 
@@ -305,9 +318,48 @@ Prefer squash-merge when the autonomous run accumulated many orchestration
 commits. For the full end-to-end path, see
 [Run an Autonomous Mission](../collaboration/run-an-autonomous-mission.md).
 
+## Recording a Verdict After Consolidation
+
+Once consolidation has finished, a verdict or other Mission record is committed
+on the branch of the checkout you run the command from. That branch must carry
+the Mission's landing, and it must not be a protected branch. This holds for
+every topology, and for each of these records: the acceptance matrix
+(`agent acceptance-verdict`), the issue matrix (`agent issue-verdict`), the
+tracer, a review cycle, a status write and the decision log. Nothing is written
+to the coordination branch any more.
+
+On a protected branch such as `main`, the command refuses with
+`PROTECTED_BRANCH_REFUSED` and writes nothing. Record it on a topic branch and
+merge that branch by pull request:
+
+```bash
+git switch -c verdict/<slug>-fr-004 main
+spec-kitty agent acceptance-verdict --mission <slug> --criterion FR-004 \
+  --result pass --evidence "<what proved it>"
+git push -u origin verdict/<slug>-fr-004
+gh pr create --base main --fill
+```
+
+A linked worktree on a topic branch made from the target works the same way.
+The record on `main` shows the verdict once the pull request is merged.
+
+A checkout whose branch does not carry the landing (a stale branch, for
+example) refuses with `CONSOLIDATED_CHECKOUT_MISMATCH`, also without writing.
+The message names a branch that does carry it.
+
+If the command prints a warning that the consolidation record is still open,
+the write went to the coordination branch. Finish the run with
+`spec-kitty consolidate --resume`, or run `spec-kitty consolidate --abort` and
+record the verdict again from a topic branch.
+
+`spec-kitty accept` itself is not part of this route: it runs only on the
+mission branch or the target branch.
+
 ## After Consolidation
 
-Complete the following three steps before declaring the mission done.
+Complete the following three steps before declaring the mission done. A verdict
+you record at this stage follows
+[Recording a Verdict After Consolidation](#recording-a-verdict-after-consolidation).
 
 **1. Mission review** — run the post-consolidation mission review to confirm spec→code fidelity and FR
 coverage:

@@ -230,7 +230,7 @@ resolved today.
 
 **Problem.** Decision 1 §2-§4 split E1 from E2 on the Target Ref's existence alone. A feature
 branch that merged into the Primary Branch by pull request and was kept therefore held its
-Mission in E1 indefinitely. E1 kept the topology route for coordination-partition writes, so an
+Mission in E1 indefinitely. E1 kept the topology placement for coordination-partition writes, so an
 `acceptance-verdict` (or any coordination write) after consolidation committed to a coordination
 branch that nothing integrates again. It reported `committed` with exit 0 (#8149). With the
 coordination branch torn down, the same write fell back to the Target Ref, was refused because
@@ -247,7 +247,7 @@ three states after `baseline_merge_commit` is recorded and while the Target Ref 
    before the claim opens the record: preflight, and a re-run that finishes a refused
    teardown, which integrates the retained coordination branch. This is consolidate's own late-bookkeeping
    window and an interrupted run that `--resume` finishes. The coordination branch is still
-   projected onto the target, so the coordination route is unchanged. The record layout's one
+   projected onto the target, so the coordination placement is unchanged. The record layout's one
    home moves to `mission_runtime.landing.consolidation_runtime_dir`, which
    `specify_cli.consolidation.workspace` now delegates to, because `mission_runtime` may not
    import the consolidation package.
@@ -260,7 +260,7 @@ three states after `baseline_merge_commit` is recorded and while the Target Ref 
 3. **`CONSOLIDATED` (E1), narrowed.** Consolidation has closed and the landing has not reached
    the Primary Branch.
 
-**Routing once consolidation has closed** (`resolve_placement_only`, `PlacementSeam.write_dir`
+**Placement once consolidation has closed** (`resolve_placement_only`, `PlacementSeam.write_dir`
 and the readers agree, as before):
 
 - **A coordination-kind write lands on the invoking checkout's branch** (operator ruling
@@ -276,7 +276,14 @@ and the readers agree, as before):
   2026-12-13, recorded on #8149). Nothing integrates the coordination branch again, so a
   decision-log write there would be stranded. Before the close, §6 is unchanged. The runtime
   decision-log writer follows `write_target(DECISION_LOG)`.
-- PRIMARY kinds keep §2/§3 routing: the Target Ref under E1, the Primary Branch under E2.
+- PRIMARY kinds keep the §2/§3 placement: the Target Ref under E1, the Primary Branch under E2.
+- **The rule holds for every topology** (operator ruling 2026-12-13, given during the landing
+  pass). On a Mission without coordination topology (`single_branch`, `lanes`), these records
+  are likewise committed on a topic branch after the close and not on the target branch: on a
+  protected target the write refuses with `PROTECTED_BRANCH_REFUSED`, and from a topic branch
+  that carries the landing it commits there. Pinned for the acceptance matrix, the issue
+  matrix and the tracer on a published `single_branch` Mission; `lanes` takes the same path
+  (the closed-phase gate is probed before the topology) and has no pin of its own.
 - **One gate decides it for every entry point** (`commit_router.closed_phase_write_destination`,
   over `mission_runtime.assert_consolidated_write_checkout`): the write seam, the commit router
   (`commit_for_mission`, which also carries the `STATUS_STATE` and `REVIEW_CYCLE` writes),
@@ -309,20 +316,20 @@ and the readers agree, as before):
 - Invariant: a write whose destination is a coordination branch that no later step integrates
   never reports `committed`.
 
-**Not changed.** `PRE_CONSOLIDATION`, the Target-Ref-absent rules, PRIMARY-kind routing, an owned Mission's commit ref
+**Not changed.** `PRE_CONSOLIDATION`, the Target-Ref-absent rules, PRIMARY-kind placement, an owned Mission's commit ref
 (its fact reads no phase), and the off-checkout refusal (§5). The refusal now also says to bring
 the Primary Branch up to date when the merge happened on the remote.
 
 **Signals and their fallbacks.**
 - **The consolidation record is per-clone, untracked runtime state.** Another clone sees no
   record, and a stale or abandoned record classifies the Mission CONSOLIDATING. Either way the
-  fallback is the pre-#8149 coordination routing, never worse than before this amendment.
+  fallback is the pre-#8149 coordination placement, never worse than before this amendment.
   `consolidate --abort` clears the record. A rollback that restored the target also removes the
   `baseline_merge_commit` its landing wrote, so the Mission reads PRE_CONSOLIDATION. A landing an
   earlier attempt verified is kept, so the Mission reads closed.
 - **The origin tracking ref can be stale.** It only widens E2, which now decides only PRIMARY-kind
-  routing and the readers' fallback. Coordination writes follow the invoking checkout's branch in
-  both closed phases, so a stale ref never routes one to a branch nothing integrates.
+  placement and the readers' fallback. Coordination writes follow the invoking checkout's branch in
+  both closed phases, so a stale ref never places one on a branch nothing integrates.
 
 **Residuals.**
 - The publish probe reads only the local Primary Branch and its `origin` tracking ref. A merge
@@ -332,7 +339,16 @@ the Primary Branch up to date when the merge happened on the remote.
   the record only once that branch is integrated (by pull request), which is the operator's
   supported route on a protected Primary Branch.
 - A Mission with a baseline but no `merged_at` (a legacy one, or reopened) and an abandoned
-  consolidation record both stay CONSOLIDATING, on the old route.
+  consolidation record both stay CONSOLIDATING, on the old placement.
+- **An abandoned record on a landed Mission is the original #8149 symptom.** The Mission has
+  landed, its record (`.kittify/runtime/merge/<mission_id>/state.json`) is still open, and a
+  coordination write from a topic branch commits to the coordination branch with exit 0. The
+  placement is kept, because a `consolidate` re-run outside the run marker depends on it and
+  the record alone cannot tell an interrupted run from an abandoned one. `agent
+  acceptance-verdict` and `agent issue-verdict` print a warning on stderr in that state. It
+  names the record, the branch written to and both ways out: `spec-kitty consolidate --resume`,
+  or `--abort` and recording again from a topic branch. The other coordination writers do not
+  warn.
 - The CLI status writers (`move-task`, `agent status emit`) still cannot record after close. They
   refuse cleanly before writing (`DESTINATION_REF_NOT_FOUND`, a root-checkout protection check, or
   an "unregistered husk" message on E1), which predates this amendment (#8186).
@@ -341,13 +357,13 @@ the Primary Branch up to date when the merge happened on the remote.
 - A mixed PRIMARY plus coordination batch still splits into one commit per partition. Its
   top-level status reports the caller-partition group's outcome, and the per-group outcomes are in
   `surfaces`. After close the coordination group lands on the invoking branch, while the PRIMARY
-  group keeps §2/§3 routing and may be refused.
+  group keeps the §2/§3 placement and may be refused.
 - `accept --mode pr --merge-commit` records the landing in the middle of its run (#8161). On a
   default Mission settled to `lanes_with_coord`, the residual this amendment predicted does not
   occur. `accept` exits 0 with clean checkouts,
   commits its records (the landing record in `meta.json` included) on the Mission branch, which is
   also its coordination branch, and names `spec-kitty consolidate` as the route, which lands them
-  on the target. Why the residual commit does not take the closed-phase route there is not
+  on the target. Why the residual commit does not take the closed-phase path there is not
   established. Pinned through the real CLI by
   `tests/integration/test_8161_accept_pr_merge_commit_coordination.py`.
 

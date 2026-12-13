@@ -3,7 +3,7 @@ title: The Artifact Placement Seam
 description: How a mission artifact's kind and topology resolve to a physical tree, the two composition roots, and where callers still bypass the seam.
 doc_status: active
 kind: Explanation
-updated: '2026-12-11T00:00:00Z'
+updated: '2026-12-13T00:00:00Z'
 audience:
 - profile: internal/system-architect
   guidance_text: Written for the System Architect reader.
@@ -117,9 +117,19 @@ the bytes are written into. That second question belongs to `PlacementSeam.write
 
 - declared PRIMARY (a PRIMARY-partition kind, or any kind on `lanes` / `single_branch`) →
   `_declared_primary_write_dir`, identical to `read_dir` with no side effects;
-- a published Mission's E2-eligible COORD kind, or `STATUS_STATE` → `_published_e2_write_dir`,
-  the PRIMARY Mission dir with no coordination probe, so a coordination branch that
-  consolidation has already torn down cannot raise here;
+- a COORD kind (`ISSUE_MATRIX`, `TRACER_FILE`, `ACCEPTANCE_MATRIX`, `REVIEW_CYCLE`,
+  `DECISION_LOG`) or `STATUS_STATE` of a Mission whose consolidation has closed, in either
+  closed phase (`CONSOLIDATED`, E1, or `PUBLISHED`, E2) → the Mission dir of the **invoking
+  checkout** when its branch carries the Mission's landing, else the repository root
+  checkout's (`_published_e2_write_dir`). No coordination probe runs, so a coordination
+  branch that consolidation has already torn down cannot raise here. `write_dir` never
+  refuses in this arm: the protected-branch and stale-checkout refusals belong to the one
+  closed-phase gate, `commit_router.closed_phase_write_destination`. An owned Mission keeps
+  only the published arm, without `DECISION_LOG`;
+- the same kinds while the Mission is `CONSOLIDATING` (a `consolidate` run is executing, its
+  record is still open, or the Mission does not read as landed) keep the coordination
+  placement of the next arm, because consolidate still projects the coordination branch
+  onto the target;
 - every other COORD kind of a coordination-routed Mission →
   `specify_cli.coordination.coord_seed.establish_coord_write_location`
   (`src/specify_cli/coordination/coord_seed.py`), the one place that **materializes,
