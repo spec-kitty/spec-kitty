@@ -21,8 +21,16 @@ pytestmark = [pytest.mark.fast, pytest.mark.unit]
 
 _REPO_ROOT = Path(__file__).resolve().parents[2]
 
+
+def _built_in_pack_root() -> Path:
+    """Where this checkout's built-in pack is read from, wherever that is."""
+    from kernel.paths import get_built_in_pack_root
+
+    return get_built_in_pack_root()
+
+
 _PROBE = r"""
-import json, sys
+import json, os, sys
 
 opened = []
 
@@ -35,12 +43,14 @@ def _audit(event, args):
 sys.addaudithook(_audit)
 for name in sys.argv[2:]:
     __import__(name)
-packs = sys.argv[1]
+packs = os.path.normcase(os.path.realpath(sys.argv[1]))
 print(
     json.dumps(
         {
             "activation": sorted(m for m in sys.modules if m.startswith("charter.activation")),
-            "pack_reads": sorted(p for p in opened if p.startswith(packs)),
+            "pack_reads": sorted(
+                p for p in opened if os.path.normcase(os.path.realpath(p)).startswith(packs + os.sep)
+            ),
         }
     )
 )
@@ -49,7 +59,7 @@ print(
 
 def _probe(*modules: str) -> dict[str, list[str]]:
     result = subprocess.run(
-        [sys.executable, "-c", _PROBE, str(_REPO_ROOT / "packs") + "/", *modules],
+        [sys.executable, "-c", _PROBE, str(_built_in_pack_root()), *modules],
         cwd=_REPO_ROOT,
         capture_output=True,
         text=True,

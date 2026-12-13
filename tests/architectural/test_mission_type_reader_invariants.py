@@ -51,6 +51,7 @@ _META_MATRIX: list[dict[str, Any]] = [
     {"mission_type": "software-dev"},
     {"mission_type": "research"},
     {"mission_type": "  documentation  "},
+    {"mission_type": "   "},  # whitespace only
     {},  # typeless
     {"mission_type": ""},  # blank
     {"mission_type": None},  # null
