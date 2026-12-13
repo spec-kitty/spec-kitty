@@ -216,6 +216,9 @@ _PUBLIC_SURFACE = sorted(
         "mid8_from_slug",
         "mission_context_for",
         "mission_has_landed",
+        # #8149: consolidate's runtime-record layout, read by the lifecycle-phase probe.
+        "CONSOLIDATION_RECORD_FILENAME",
+        "consolidation_runtime_dir",
         "placement_seam",
         "planning_write_ref",
         # settled-placement-surface (#7595): core/paths.py and core/git_ops.py read a

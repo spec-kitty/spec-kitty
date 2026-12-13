@@ -19,6 +19,7 @@ from pathlib import Path
 from kernel.git import GitCommandError, status_entries
 from kernel.locks import LockNotAcquired, SyncMachineFileLock
 from kernel.tree_removal import remove_tool_owned_tree
+from mission_runtime import CONSOLIDATION_RECORD_FILENAME, consolidation_runtime_dir
 from specify_cli.coordination.coherence import CheckoutRole, ResidueContext
 from specify_cli.git.destructive_guard import (
     DestructiveOpRefused,
@@ -38,7 +39,7 @@ logger = logging.getLogger(__name__)
 _POST_FIX_MARKER_FILENAME = "reconciliation.post-fix"
 # The other half of the transaction record, defined beside its marker so both
 # filenames have one home (#5111 landing fold).
-STATE_FILENAME = "state.json"
+STATE_FILENAME = CONSOLIDATION_RECORD_FILENAME
 
 # Files in the runtime directory that must survive cleanup for recovery.
 _PRESERVED_FILES = {STATE_FILENAME, "lock", _POST_FIX_MARKER_FILENAME}
@@ -64,8 +65,12 @@ _TOOL_OWNED = ResidueContext(role=CheckoutRole.TOOL_OWNED)
 
 
 def get_merge_runtime_dir(mission_id: str, repo_root: Path) -> Path:
-    """Return the per-mission runtime directory under .kittify/runtime/merge/."""
-    return repo_root / ".kittify" / "runtime" / "merge" / mission_id
+    """Return the per-mission runtime directory under .kittify/runtime/merge/.
+
+    The layout's one home is :func:`mission_runtime.landing.consolidation_runtime_dir`, which the
+    lifecycle-phase probe reads too (#8149).
+    """
+    return consolidation_runtime_dir(mission_id, repo_root)
 
 
 def post_fix_marker_path(mission_id: str, repo_root: Path) -> Path:

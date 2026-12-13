@@ -1,0 +1,214 @@
+"""#8149: "the Target Ref still exists" no longer stands in for "not yet published".
+
+ADR 2026-07-30-1 Amendment 2026-12-13. A Mission whose ``baseline_merge_commit`` is recorded is:
+
+* CONSOLIDATING while consolidate's transaction record is open (its own late-bookkeeping window):
+  the coordination route is unchanged;
+* PUBLISHED once the landing reached the Primary Branch -- the Target Ref is the Primary Branch,
+  or the Primary Branch tip (local or ``origin``) carries the Mission's landing, merged or
+  squashed -- even while the Target Ref is kept;
+* CONSOLIDATED (E1) otherwise.
+
+Once consolidation has closed, a coordination-partition write routes to the consolidated surface
+(the Target Ref while E1, the Primary Branch once E2), and ``DECISION_LOG`` (never an E2 write
+target) refuses, so nothing is committed to a coordination branch no later step integrates.
+Real git repositories through the real baseline writer, as the sibling phase tests do.
+"""
+
+from __future__ import annotations
+
+from pathlib import Path
+
+import pytest
+
+from mission_runtime import (
+    CONSOLIDATION_RECORD_FILENAME,
+    ActionContextError,
+    CommitTarget,
+    MissionArtifactKind,
+    consolidation_runtime_dir,
+    placement_seam,
+)
+from mission_runtime.lifecycle_phase import LifecyclePhase, resolve_lifecycle_phase
+from mission_runtime.resolution import resolve_placement_only
+from tests.mission_runtime.test_consolidated_resolution import (
+    _consolidate_e1,
+    _git,
+    _init_git_repo,
+    _write_issue_matrix_file,
+    _write_meta,
+    _write_wp_file,
+)
+
+pytestmark = [pytest.mark.unit, pytest.mark.git_repo]
+
+_CLOSED_ON_SURFACE_KINDS = (
+    MissionArtifactKind.ACCEPTANCE_MATRIX,
+    MissionArtifactKind.ISSUE_MATRIX,
+    MissionArtifactKind.STATUS_STATE,
+    MissionArtifactKind.TRACER_FILE,
+    MissionArtifactKind.REVIEW_CYCLE,
+)
+
+
+@pytest.fixture
+def repo(tmp_path: Path) -> Path:
+    r = tmp_path / "repo"
+    _init_git_repo(r)
+    # The consolidate runtime dir is untracked in a real project.
+    (r / ".git" / "info" / "exclude").write_text(".kittify/runtime/\n", encoding="utf-8")
+    return r
+
+
+def _landed_coord_mission(repo: Path, *, mid8: str, target_branch: str | None = None) -> tuple[str, str, str]:
+    """A ``coord`` Mission landed on its Target Ref; the coordination branch is retained.
+
+    *target_branch* ``None`` gives the Mission its own feature branch (left checked out);
+    ``"main"`` consolidates straight onto the Primary Branch. Returns
+    ``(mission_slug, mission_id, target_branch)``.
+    """
+    mission_id = f"{mid8}0000000000000000"
+    mission_slug = f"verdict-after-close-{mid8}"
+    target = target_branch or f"feat/{mid8.lower()}"
+    if target != "main":
+        _git(repo, "checkout", "-q", "-b", target)
+    init_sha = _git(repo, "rev-parse", "HEAD").stdout.strip()
+    coordination_branch = f"kitty/mission-{mission_slug}"
+    _git(repo, "branch", coordination_branch)
+    feature_dir = repo / "kitty-specs" / mission_slug
+    _write_meta(
+        feature_dir,
+        mission_slug=mission_slug,
+        mission_id=mission_id,
+        mid8=mid8,
+        target_branch=target,
+        topology="coord",
+        coordination_branch=coordination_branch,
+    )
+    _write_wp_file(feature_dir, "WP01")
+    _write_issue_matrix_file(feature_dir)
+    _git(repo, "add", ".")
+    _git(repo, "commit", "-qm", f"chore({mission_slug}): mission scaffold")
+    _consolidate_e1(repo, feature_dir, mission_slug=mission_slug, mission_id=mission_id, baseline_commit=init_sha, mission_number=22)
+    return mission_slug, mission_id, target
+
+
+def _open_record(repo: Path, mission_id: str) -> Path:
+    record = consolidation_runtime_dir(mission_id, repo) / CONSOLIDATION_RECORD_FILENAME
+    record.parent.mkdir(parents=True, exist_ok=True)
+    record.write_text("{}\n", encoding="utf-8")
+    return record
+
+
+def _merge_into_main(repo: Path, target: str, *, squash: bool = False) -> None:
+    """The pull request merge of *target* into ``main``; *target* is kept."""
+    _git(repo, "checkout", "-q", "main")
+    if squash:
+        _git(repo, "merge", "-q", "--squash", target)
+        _git(repo, "commit", "-qm", f"Squash pull request: {target}")
+    else:
+        _git(repo, "merge", "-q", "--no-ff", target, "-m", f"Merge pull request: {target}")
+
+
+# ---------------------------------------------------------------------------
+# Classification
+# ---------------------------------------------------------------------------
+
+
+def test_open_consolidation_record_is_consolidating_and_closing_it_is_consolidated(repo: Path) -> None:
+    slug, mission_id, _target = _landed_coord_mission(repo, mid8="01KZQ1AA")
+    record = _open_record(repo, mission_id)
+
+    assert resolve_lifecycle_phase(slug, repo) is LifecyclePhase.CONSOLIDATING
+
+    record.unlink()
+    assert resolve_lifecycle_phase(slug, repo) is LifecyclePhase.CONSOLIDATED
+
+
+def test_reopened_mission_is_not_closed(repo: Path) -> None:
+    """``mission reopen`` clears ``merged_at`` but keeps ``baseline_merge_commit``: the coordination route stays."""
+    from specify_cli.mission_metadata import clear_merge_metadata
+
+    slug, _mission_id, target = _landed_coord_mission(repo, mid8="01KZQ1FF")
+    clear_merge_metadata(repo / "kitty-specs" / slug)
+    _git(repo, "commit", "-qam", "reopen")
+
+    assert resolve_lifecycle_phase(slug, repo) is LifecyclePhase.CONSOLIDATING
+    _merge_into_main(repo, target)
+    assert resolve_lifecycle_phase(slug, repo) is LifecyclePhase.CONSOLIDATING
+
+
+@pytest.mark.parametrize("squash", [False, True], ids=["merge-commit", "squash"])
+def test_kept_target_ref_merged_into_primary_is_published(repo: Path, squash: bool) -> None:
+    slug, _mission_id, target = _landed_coord_mission(repo, mid8="01KZQ1BB")
+    _merge_into_main(repo, target, squash=squash)
+
+    assert resolve_lifecycle_phase(slug, repo) is LifecyclePhase.PUBLISHED
+
+
+def test_landing_merged_only_on_the_remote_primary_is_published(repo: Path) -> None:
+    """A pull request merged on the remote counts before the local Primary Branch is pulled."""
+    slug, _mission_id, target = _landed_coord_mission(repo, mid8="01KZQ1CC")
+    local_main = _git(repo, "rev-parse", "main").stdout.strip()
+    _merge_into_main(repo, target)
+    merged = _git(repo, "rev-parse", "main").stdout.strip()
+    _git(repo, "update-ref", "refs/remotes/origin/main", merged)
+    _git(repo, "update-ref", "refs/heads/main", local_main)
+    _git(repo, "checkout", "-q", target)
+
+    assert resolve_lifecycle_phase(slug, repo) is LifecyclePhase.PUBLISHED
+
+
+def test_primary_carrying_the_mission_without_its_landing_is_not_published(repo: Path) -> None:
+    """Negative case: the Mission's planning reached ``main`` before consolidation; its landing did not."""
+    slug, _mission_id, target = _landed_coord_mission(repo, mid8="01KZQ1DD")
+    _git(repo, "checkout", "-q", "main")
+    _git(repo, "merge", "-q", "--no-ff", f"{target}~1", "-m", "Merge the planning only")
+    _git(repo, "checkout", "-q", target)
+
+    assert resolve_lifecycle_phase(slug, repo) is LifecyclePhase.CONSOLIDATED
+
+
+def test_target_ref_that_is_the_primary_branch_is_published_once_the_record_closes(repo: Path) -> None:
+    slug, mission_id, _target = _landed_coord_mission(repo, mid8="01KZQ1EE", target_branch="main")
+    record = _open_record(repo, mission_id)
+    assert resolve_lifecycle_phase(slug, repo) is LifecyclePhase.CONSOLIDATING
+
+    record.unlink()
+    assert resolve_lifecycle_phase(slug, repo) is LifecyclePhase.PUBLISHED
+
+
+# ---------------------------------------------------------------------------
+# Routing once consolidation has closed
+# ---------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize("kind", _CLOSED_ON_SURFACE_KINDS, ids=lambda k: k.value)
+def test_closed_unpublished_coordination_write_routes_to_the_target_ref(repo: Path, kind: MissionArtifactKind) -> None:
+    slug, _mission_id, target = _landed_coord_mission(repo, mid8="01KZQ2AA")
+
+    assert resolve_placement_only(repo, slug, kind=kind) == CommitTarget(ref=target)
+    assert placement_seam(repo, slug).write_dir(kind).path == repo / "kitty-specs" / slug
+
+
+@pytest.mark.parametrize("kind", _CLOSED_ON_SURFACE_KINDS, ids=lambda k: k.value)
+def test_published_with_kept_target_ref_routes_to_the_primary_branch(repo: Path, kind: MissionArtifactKind) -> None:
+    slug, _mission_id, target = _landed_coord_mission(repo, mid8="01KZQ2BB")
+    _merge_into_main(repo, target)
+
+    assert resolve_placement_only(repo, slug, kind=kind) == CommitTarget(ref="main")
+    assert placement_seam(repo, slug).write_dir(kind).path == repo / "kitty-specs" / slug
+
+
+@pytest.mark.parametrize("publish", [False, True], ids=["consolidated", "published"])
+def test_decision_log_after_close_refuses_instead_of_committing_to_coordination(repo: Path, publish: bool) -> None:
+    slug, _mission_id, target = _landed_coord_mission(repo, mid8="01KZQ2CC")
+    if publish:
+        _merge_into_main(repo, target)
+
+    with pytest.raises(ActionContextError) as placement:
+        resolve_placement_only(repo, slug, kind=MissionArtifactKind.DECISION_LOG)
+    with pytest.raises(ActionContextError) as location:
+        placement_seam(repo, slug).write_dir(MissionArtifactKind.DECISION_LOG)
+
+    assert placement.value.code == location.value.code == "COORDINATION_SURFACE_CONSOLIDATED"

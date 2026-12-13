@@ -243,6 +243,29 @@ def _is_published_write_short_circuit_kind(kind: MissionArtifactKind) -> bool:
     return kind in _E2_CONSOLIDATED_ELIGIBLE_KINDS or kind is MissionArtifactKind.STATUS_STATE
 
 
+#: #8149 (ADR 2026-07-30-1 Amendment 2026-12-13): the phases in which consolidation has CLOSED --
+#: its transaction record is gone, so nothing projects the coordination branch onto the target
+#: again. A coordination-partition write in one of them routes to the consolidated surface (the
+#: Target Ref while E1, the Primary Branch once E2); one the consolidated surface does not take
+#: (``DECISION_LOG``, never an E2 write target by design) refuses with
+#: :data:`_COORDINATION_CONSOLIDATED_CODE` instead of committing to a branch nothing integrates.
+#: ``CONSOLIDATING`` (consolidate's own late-bookkeeping window) is deliberately absent.
+_CONSOLIDATION_CLOSED_PHASES: frozenset[LifecyclePhase] = frozenset({LifecyclePhase.CONSOLIDATED, LifecyclePhase.PUBLISHED})
+
+#: The ``ActionContextError`` code for a coordination-routed write after consolidation closed.
+_COORDINATION_CONSOLIDATED_CODE = "COORDINATION_SURFACE_CONSOLIDATED"
+
+
+def _refuse_write_to_consolidated_coordination(mission_slug: str, kind: MissionArtifactKind, phase: LifecyclePhase) -> ActionContextError:
+    """The #8149 refusal for a coordination-routed write after consolidation closed (never a stranded commit)."""
+    return ActionContextError(
+        _COORDINATION_CONSOLIDATED_CODE,
+        f"mission {mission_slug!r} has finished consolidating ({phase.value}): its coordination "
+        f"branch is never integrated again, so a {kind.value} write there would be stranded. "
+        "Nothing was written.",
+    )
+
+
 # The ``ActionContextError`` code raised when a PUBLISHED (E2) mission's
 # CONSOLIDATED content is not present on the current checkout (FR-006
 # refuse-with-recovery; the actual write-seam refusal UX is WP04's — this
@@ -282,10 +305,11 @@ def _resolve_consolidated_e2_target(
     if not content_present_at_primary_tip(mission_slug, repo_root, resolver=resolver):
         raise ActionContextError(
             _CONSOLIDATED_CONTENT_ABSENT_CODE,
-            f"mission {mission_slug!r} is published (its Target Ref has been "
-            f"deleted) but this checkout does not carry its consolidated "
+            f"mission {mission_slug!r} is published (its landing reached the "
+            f"Primary Branch) but this checkout does not carry its consolidated "
             f"content; check out {primary_branch!r} (the resolved Primary "
-            "Branch) and retry.",
+            "Branch), bring it up to date with its remote if the merge "
+            "happened there, and retry.",
         )
     return CommitTarget(ref=primary_branch)
 
@@ -2344,6 +2368,11 @@ def resolve_placement_only(
     # ``_is_published_write_short_circuit_kind``): its WRITE ref now joins
     # this short-circuit so the commit router never re-probes a torn-down
     # coordination branch for a PUBLISHED Mission's event-log append.
+    #
+    # #8149: a Mission whose consolidation has CLOSED but is not yet published
+    # (CONSOLIDATED, E1) routes the same coordination kinds to the ref a PRIMARY
+    # kind takes (its Target Ref), below; CONSOLIDATING -- consolidate's own
+    # late-bookkeeping window -- keeps the topology route (coordination).
     phase = resolve_lifecycle_phase(mission_slug, repo_root, resolver=resolver)
     if phase is LifecyclePhase.PUBLISHED and _is_published_write_short_circuit_kind(kind):
         return _resolve_consolidated_e2_target(repo_root, mission_slug, resolver=resolver)
@@ -2374,7 +2403,10 @@ def resolve_placement_only(
     # ``CoordinationBranchDeleted`` once consolidation tore the coordination
     # branch down. Assembling first refused every PRIMARY write (a planning
     # commit, ``_primary_partition_holder`` since #7633) of a landed Mission.
-    if kind in _PRIMARY_ARTIFACT_KINDS:
+    closed_on_target = phase is LifecyclePhase.CONSOLIDATED and _is_published_write_short_circuit_kind(kind)
+    if phase in _CONSOLIDATION_CLOSED_PHASES and not closed_on_target and kind not in _PRIMARY_ARTIFACT_KINDS and routes_through_coordination(topology):
+        raise _refuse_write_to_consolidated_coordination(mission_slug, kind, phase)
+    if kind in _PRIMARY_ARTIFACT_KINDS or closed_on_target:
         # WP08 (#5100 FR-007/012): a single_branch mission's protected-target
         # mint redirects even the PRIMARY-kind bypass to `mission_branch` --
         # see `_resolve_single_branch_write_ref`.
@@ -2958,10 +2990,19 @@ class PlacementSeam:
         declared = declared_read_surface(self.repo_root, self.mission_slug, kind, owned=self.owned)
         if declared is TopologySurface.PRIMARY:
             return self._declared_primary_write_dir(kind)
-        if _is_published_write_short_circuit_kind(kind):
-            phase = resolve_lifecycle_phase(self.mission_slug, self.repo_root, resolver=None)
-            if phase is LifecyclePhase.PUBLISHED:
+        # #8149: once consolidation has closed (CONSOLIDATED or PUBLISHED), nothing integrates
+        # the coordination branch again -- the kinds the consolidated surface takes are written
+        # there (the same root-checkout Mission dir for E1 and E2; the commit ref,
+        # ``resolve_placement_only``, is the Target Ref or the Primary Branch), and the rest
+        # refuse. CONSOLIDATING keeps the coordination location. An owned Mission keeps only the
+        # PUBLISHED arm: its commit ref comes from the owned fact, which reads no phase.
+        phase = resolve_lifecycle_phase(self.mission_slug, self.repo_root, resolver=None)
+        if phase is LifecyclePhase.PUBLISHED and _is_published_write_short_circuit_kind(kind):
+            return self._published_e2_write_dir()
+        if self.owned is None and phase in _CONSOLIDATION_CLOSED_PHASES:
+            if _is_published_write_short_circuit_kind(kind):
                 return self._published_e2_write_dir()
+            raise _refuse_write_to_consolidated_coordination(self.mission_slug, kind, phase)
         from specify_cli.coordination.coord_seed import establish_coord_write_location
 
         # Explicit ``WriteLocation`` annotation: under the project's
@@ -2995,7 +3036,7 @@ class PlacementSeam:
         )
 
     def _published_e2_write_dir(self) -> WriteLocation:
-        """The PUBLISHED/E2 :meth:`write_dir` result (research D23).
+        """The consolidated-surface :meth:`write_dir` result: PUBLISHED/E2 (research D23) and, since #8149, closed E1.
 
         Composes the PRIMARY Mission dir the SAME way
         :func:`resolve_artifact_surface` does for its own ``primary_dir``
