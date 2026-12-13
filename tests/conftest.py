@@ -448,9 +448,9 @@ def canonical_home(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
 
 # Suites of the layers below ``specify_cli`` (the enforced chain is ``kernel <-
 # charter <- {glossary, runtime, mission_runtime} <- specify_cli``, authority:
-# ``tests/architectural/test_layer_rules.py``; ``runtime`` and
-# ``mission_runtime`` cannot be imported without ``specify_cli``, so their
-# suites are not listed). In these suites the three seams below do not import
+# ``tests/architectural/test_layer_rules.py``; ``mission_runtime`` and most
+# modules of ``runtime`` import ``specify_cli``, so their suites are not
+# listed). In these suites the three seams below do not import
 # the module they patch: they patch it if it is loaded, or at the moment a test
 # loads it. So the suite, run alone, does not import the application for setup,
 # and a test in it that does use the application is still covered. Every other

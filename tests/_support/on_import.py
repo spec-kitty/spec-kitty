@@ -18,15 +18,51 @@ import importlib.machinery
 import sys
 from collections.abc import Callable, Sequence
 from types import ModuleType
+from typing import Any
 
 Callback = Callable[[ModuleType], None]
+
+
+class AfterExecLoader(importlib.abc.Loader):
+    """Run the real loader, then ``after``. Everything else is the real loader's.
+
+    Shared with the charter working-directory tripwire
+    (``tests/_support/charter_cwd_tripwire.py``), which re-arms its watch the
+    same way.
+    """
+
+    def __init__(self, inner: importlib.abc.Loader, after: Callable[[], None]) -> None:
+        self._inner = inner
+        self._after = after
+
+    def create_module(self, spec: importlib.machinery.ModuleSpec) -> ModuleType | None:
+        return self._inner.create_module(spec)
+
+    def exec_module(self, module: ModuleType) -> None:
+        try:
+            self._inner.exec_module(module)
+        finally:
+            self._hand_back_real_loader(module)
+        self._after()
+
+    def _hand_back_real_loader(self, module: ModuleType) -> None:
+        """Point the module and its spec at the real loader again, so this proxy does not outlive the import."""
+        spec = getattr(module, "__spec__", None)
+        if spec is not None and spec.loader is self:
+            spec.loader = self._inner
+        if getattr(module, "__loader__", None) is self:
+            module.__loader__ = self._inner
+
+    def __getattr__(self, name: str) -> Any:
+        return getattr(self._inner, name)
 
 
 class _AfterImport(importlib.abc.MetaPathFinder):
     """Meta-path finder that runs pending callbacks after a module's body ran.
 
     It finds nothing itself: for a watched name it asks the remaining finders
-    for the spec and wraps that spec's loader's ``exec_module``.
+    for the spec and puts :class:`AfterExecLoader` around that spec's loader. The proxy runs the real loader, hands the module back to it
+    and then calls here, so no loader object is modified.
     """
 
     def __init__(self) -> None:
@@ -41,27 +77,22 @@ class _AfterImport(importlib.abc.MetaPathFinder):
         if fullname not in self.pending:
             return None
         for finder in sys.meta_path:
-            if finder is self or not hasattr(finder, "find_spec"):
+            find_spec = None if finder is self else getattr(finder, "find_spec", None)
+            if find_spec is None:
                 continue
-            spec = finder.find_spec(fullname, path, target)
-            if spec is not None:
-                break
-        else:
-            return None
-        loader = spec.loader
-        if loader is None or not hasattr(loader, "exec_module"):
-            return None
-        run_body = loader.exec_module
+            spec: importlib.machinery.ModuleSpec | None = find_spec(fullname, path, target)
+            if spec is not None and spec.loader is not None:
+                spec.loader = AfterExecLoader(spec.loader, lambda: self._run(fullname))
+                return spec
+        return None
 
-        def exec_module(module: ModuleType) -> None:
-            run_body(module)
-            for callback in self.pending.pop(fullname, []):
-                callback(module)
-
-        # The path finders build a loader per spec, so this shadows the method
-        # on this one import's loader only.
-        loader.exec_module = exec_module  # type: ignore[method-assign]
-        return spec
+    def _run(self, fullname: str) -> None:
+        module = sys.modules.get(fullname)
+        callbacks = self.pending.pop(fullname, [])
+        if module is None:
+            return
+        for callback in callbacks:
+            callback(module)
 
 
 _finder = _AfterImport()
