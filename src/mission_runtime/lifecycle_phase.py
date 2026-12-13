@@ -341,7 +341,7 @@ def _landing_reached_primary(main_root: Path, target_branch: str, feature_dir: P
     """
     import json
 
-    from specify_cli.core.constants import KITTY_SPECS_DIR
+    from kernel.project_layout import KITTY_SPECS_DIR
     from specify_cli.core.git_ops import resolve_primary_branch
 
     primary_branch = resolve_primary_branch(main_root, bias=False)
@@ -370,7 +370,7 @@ def landing_carried_by(mission_slug: str, repo_root: Path, checkout: Path, *, re
     """
     import json
 
-    from specify_cli.core.constants import KITTY_SPECS_DIR
+    from kernel.project_layout import KITTY_SPECS_DIR
 
     feature_dir = _primary_feature_dir(mission_slug, repo_root, resolver=resolver)
     baseline = _baseline_of(_read_landing_meta(feature_dir))

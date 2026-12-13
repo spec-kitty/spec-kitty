@@ -9,6 +9,7 @@ so a new module-level upward import fails here by name.
 from __future__ import annotations
 
 import json
+import os
 import subprocess
 import sys
 from pathlib import Path
@@ -22,9 +23,13 @@ _PROBE = "import json, sys\nimport mission_runtime\nprint(json.dumps(sorted(m fo
 
 def test_importing_the_package_loads_no_specify_cli_module() -> None:
     # No tier marker on purpose: it starts an interpreter, and ``fast`` and ``unit`` exclude subprocesses.
+    # PYTHONPATH names this checkout's ``src``: without it the child resolves the
+    # editable install, which in a lane worktree is a different checkout.
+    env = {**os.environ, "PYTHONPATH": os.pathsep.join(filter(None, [str(_REPO_ROOT / "src"), os.environ.get("PYTHONPATH")]))}
     result = subprocess.run(
         [sys.executable, "-c", _PROBE],
         cwd=_REPO_ROOT,
+        env=env,
         capture_output=True,
         text=True,
         check=False,
