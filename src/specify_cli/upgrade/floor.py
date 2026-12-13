@@ -215,23 +215,10 @@ def recorded_version_shortfall(project_path: Path, cli_version: str) -> Recorded
     return RecordedVersionShortfall(recorded, parseable=True) if below else None
 
 
-def recorded_version_below_floor(project_path: Path, cli_version: str) -> str | None:
-    """The project's recorded version when it parses and is below the floor under a CLI at *cli_version*, else ``None``.
-
-    The narrow form of :func:`recorded_version_shortfall`, which a gate should use
-    instead: this one does not report a recorded version that does not parse.
-    """
-    shortfall = recorded_version_shortfall(project_path, cli_version)
-    return shortfall.recorded if shortfall is not None and shortfall.parseable else None
-
-
 __all__ = [
     "UPGRADE_FLOOR_REFUSED",
     "UPGRADE_FLOOR_VERSION",
-    "RecordedVersionShortfall",
     "UpgradeTargetRefusal",
-    "recorded_project_version",
-    "recorded_version_below_floor",
     "recorded_version_shortfall",
     "upgrade_target_refusal",
     "validate_upgrade_target",
