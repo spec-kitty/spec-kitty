@@ -269,9 +269,9 @@ _SEAM_GUIDANCE: dict[SinkKind, str] = {
     ),
     SinkKind.SEND_EVENT: (
         "gate on the event's own project_uuid behind an authenticated client lookup "
-        "that fails closed (issue #5 retired the per-project consent chain; "
-        "invocation/propagator.py::_get_saas_client returning None must mean no "
-        "send, no log, no fallback path)"
+        "that fails closed (issue #5 retired the per-project consent chain); a "
+        "lookup that finds no authenticated client must mean no send, no log, no "
+        "fallback path"
     ),
     SinkKind.WEBSOCKET_SEND: (
         "the hosted-sync websocket retired with the transport (issue #5); a new "
@@ -475,21 +475,7 @@ _EGRESS_ALLOWLIST: dict[str, Allowance] = {
     # hosted-egress paths gate on authentication + team admission instead.
     # #6164: specify_cli/tracker/saas_client.py removed with the frozen hosted surfaces
     # #6164: specify_cli/saas_client/client.py removed with the frozen hosted surfaces
-    "specify_cli/invocation/propagator.py": Allowance(
-        kind=AllowanceKind.SEAM,
-        inventory_id="E6",
-        note=(
-            "Re-anchored at issue-5-delete-sync-transport: FR-025's "
-            "resolve_egress_consent adapter retired with the per-project consent "
-            "ledger it consulted. The three send_event sites sit behind the auth "
-            "lookup — resolve() returns before any send when _get_saas_client finds "
-            "no connected client — so an unauthenticated checkout sends nothing; "
-            "the envelope itself stays policy-gated by projection_resolution "
-            "(include_request_text / include_evidence_ref)."
-        ),
-        seam_symbol="_get_saas_client",
-        seam_module="specify_cli/invocation/propagator.py",
-    ),
+    # E6: specify_cli/invocation/propagator.py removed (inert: no client factory was ever registered)
     # NOTE: E15 (specify_cli/sync/batch.py, kind=UNREACHABLE) was REMOVED by #3167.
     # The allowance existed because the queue-backed drain was ungated but had no
     # production caller. #3167 deleted the drain instead of gating it, so the module

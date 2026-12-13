@@ -9,7 +9,6 @@ import pytest
 
 from specify_cli.invocation.errors import AlreadyClosedError, InvocationError, InvocationWriteError
 from specify_cli.invocation.lifecycle import LIFECYCLE_LOG_RELATIVE_PATH
-from specify_cli.invocation.propagator import PROPAGATION_ERRORS_PATH
 from specify_cli.invocation.record import OpCompletedEvent, OpStartedEvent
 from specify_cli.invocation.writer import EVENTS_DIR, INDEX_PATH, InvocationWriter
 
@@ -83,7 +82,6 @@ class TestKittyOpsStorage:
     def test_events_dir_is_kitty_ops(self) -> None:
         assert EVENTS_DIR == "kitty-ops"
         assert INDEX_PATH == "kitty-ops/ops-index.jsonl"
-        assert PROPAGATION_ERRORS_PATH == "kitty-ops/propagation-errors.jsonl"
 
     def test_index_written_at_kitty_ops_ops_index(self, tmp_path: Path) -> None:
         writer = InvocationWriter(tmp_path)

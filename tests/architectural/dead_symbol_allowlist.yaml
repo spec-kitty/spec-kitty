@@ -684,12 +684,6 @@ entries:
 - module: specify_cli.intake.brief_writer
   name: atomic_write_text
   category: category_b_grandfathered_legacy
-- module: specify_cli.invocation.projection_policy
-  name: POLICY_TABLE
-  category: category_b_grandfathered_legacy
-- module: specify_cli.invocation.projection_policy
-  name: ProjectionRule
-  category: category_b_grandfathered_legacy
 - module: specify_cli.lanes.lifecycle_sync
   name: LANE_AUTO_REBASE_FAILED
   category: category_b_grandfathered_legacy

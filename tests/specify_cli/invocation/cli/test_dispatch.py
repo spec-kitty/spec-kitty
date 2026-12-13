@@ -573,7 +573,7 @@ def test_dispatch_empty_charter_still_routes_despite_empty_mission_type_activati
 #
 # Correctness property this section exists for: a dry-run call writes
 # NOTHING -- no kitty-ops/ file, no ops-index.jsonl line, no
-# .kittify/events/glossary/*.jsonl file, no SaaS propagator submit. Every
+# .kittify/events/glossary/*.jsonl file. Every
 # absence is proven by a directory/file-count snapshot, never inferred from
 # the returned payload alone (silent success is this repo's dominant failure
 # mode -- SPEC-KITTY-LEDGER.md).
@@ -669,25 +669,6 @@ def test_dry_run_suppresses_glossary_event_write(tmp_path: Path) -> None:
     assert after == before
     assert envelope["glossary_observations"] is not None
     assert envelope["glossary_observations"]["tokens_checked"] > 0
-
-
-def test_dry_run_does_not_submit_to_saas_propagator(tmp_path: Path) -> None:
-    """Third named suppressed-write surface: the SaaS propagator's submit()
-    is never called across N --dry-run invocations."""
-    project = _setup_project(tmp_path)
-    _write_configured_charter(project)
-    mock_propagator = MagicMock()
-    with (
-        patch("specify_cli.cli.commands.dispatch.find_repo_root", return_value=project),
-        patch("specify_cli.cli.commands.dispatch.ProfileRegistry", return_value=_implementer_registry()),
-        patch("specify_cli.cli.commands.dispatch.InvocationSaaSPropagator", return_value=mock_propagator),
-        patch("specify_cli.invocation.executor.build_charter_context", return_value=_COMPACT_CTX),
-    ):
-        for _ in range(3):
-            result = runner.invoke(cli_app, ["dispatch", "implement the payment module", "--dry-run", "--json"])
-            assert result.exit_code == 0, result.output
-
-    mock_propagator.submit.assert_not_called()
 
 
 def test_dry_run_payload_shape(tmp_path: Path) -> None:

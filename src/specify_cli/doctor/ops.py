@@ -253,24 +253,19 @@ def close_stale_ops(
     Records are swept in every checkout of the repository (#6661), and each one is
     closed by an executor whose ``record_root`` is the checkout that holds it, so
     the spine append and its auto-commit land there rather than in the project root.
-    ``repo_root`` still owns governance (profiles, glossary) and the SaaS propagator.
+    ``repo_root`` still owns governance (profiles, glossary).
 
     Unparseable ``started_at`` timestamps are treated as stale (the broken-record
     case the sweep exists for) and carry a ``parse_warning``.
     ``threshold_hours == 0`` sweeps all open Ops.
     """
     from specify_cli.invocation.executor import ProfileInvocationExecutor
-    from specify_cli.invocation.propagator import InvocationSaaSPropagator
 
     report = SweepReport(threshold_hours=threshold_hours)
     orphans, report.unreadable_checkouts = scan_op_records(repo_root)
     if not orphans:
         return report
 
-    # Same SaaS propagator the dispatch close path uses (FR-008 parity):
-    # sync-gated and best-effort inside the propagator itself, so swept
-    # `abandoned` completions reach SaaS instead of leaving the Op open there.
-    propagator = InvocationSaaSPropagator(repo_root)
     executors: dict[Path, ProfileInvocationExecutor] = {}
 
     def executor_for(checkout: Path) -> ProfileInvocationExecutor:
@@ -278,7 +273,7 @@ def close_stale_ops(
         key = checkout.resolve()
         executor = executors.get(key)
         if executor is None:
-            executor = ProfileInvocationExecutor(repo_root, record_root=checkout, propagator=propagator)
+            executor = ProfileInvocationExecutor(repo_root, record_root=checkout)
             executors[key] = executor
         return executor
 

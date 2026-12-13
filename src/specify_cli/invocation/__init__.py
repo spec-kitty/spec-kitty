@@ -14,11 +14,6 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING, Any
 
-from specify_cli.invocation.adapters import (
-    get_saas_client,
-    register_saas_client_factory,
-    reset_adapters,
-)
 from specify_cli.invocation.errors import (
     AlreadyClosedError,
     ContextUnavailableError,
@@ -67,12 +62,10 @@ from specify_cli.invocation.writer import InvocationWriter
 # which pulls the agent-profile/tool-surface/doctrine stack. Importing ANY
 # submodule of this package runs this ``__init__``; eagerly re-exporting from
 # those modules here dragged the whole router/doctrine stack into CLI
-# cold-start the moment ``sync`` (an INTEGRATION leaf that registers into
-# ``invocation.adapters`` at import) was loaded on the ``next`` hot path
-# (NFR-003 regression, #614). Defer those re-exports via PEP 562 so the cheap
-# submodules (adapters, errors, record, writer, lifecycle) stay eager while the
-# executor/registry stacks load only when an actual profile invocation accesses
-# them. Registration timing is untouched — only the import cost moves.
+# cold-start on the ``next`` hot path (NFR-003 regression, #614). Defer those
+# re-exports via PEP 562 so the cheap submodules (errors, record, writer,
+# lifecycle) stay eager while the executor/registry stacks load only when an
+# actual profile invocation accesses them.
 if TYPE_CHECKING:
     from specify_cli.invocation.executor import (
         InvocationPayload,
@@ -102,9 +95,6 @@ def __getattr__(name: str) -> Any:
 
 __all__ = [
     "AlreadyClosedError",
-    "get_saas_client",
-    "register_saas_client_factory",
-    "reset_adapters",
     "ContextUnavailableError",
     "EvidenceArtifact",
     "InvocationError",

@@ -227,10 +227,7 @@ _registered_factory: RuntimeEmitterFactory | None = None
 def _callable_key(fn: Callable[..., Any]) -> str:
     """Return a stable identity key for a registered callable.
 
-    Mirrors ``specify_cli.invocation.adapters._callable_key`` (this module
-    may not import from ``specify_cli.invocation`` -- see the enforced layer
-    chain in ``tests/architectural/test_layer_rules.py`` -- so the helper is
-    duplicated locally rather than imported). Uses ``__module__`` +
+    Uses ``__module__`` +
     ``__qualname__`` (falling back to ``__name__``) so that the same logical
     callable compares equal across module reloads *and* across repeated
     attribute access on a classmethod, which mints a fresh bound-method
@@ -261,8 +258,7 @@ def register_runtime_emitter_factory(factory: RuntimeEmitterFactory) -> None:
     conflict to surface at the point it happens. That policy is the in-repo
     precedent set by ``kernel.glossary_runner.register``. The *comparison*
     it runs, however, is keyed on ``__module__`` + ``__qualname__`` (see
-    :func:`_callable_key`, mirroring ``specify_cli.invocation.adapters.
-    _callable_key``) rather than object identity: ``glossary_runner``
+    :func:`_callable_key`) rather than object identity: ``glossary_runner``
     registers a *class*, whose identity is stable across accesses, but this
     seam's own documented registration form (``MyProducer.for_mission``, a
     classmethod) is not -- every attribute access mints a fresh bound-method
