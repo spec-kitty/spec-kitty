@@ -22,9 +22,8 @@ categories:
     rationale: 'B. Grandfathered legacy (out of WP02 scope). Pre-existing public symbols across ``src/charter/offering/``
       + ``src/specify_cli/`` whose ``__all__`` membership predates the WP02 symbol-level gate. WP02 was
       scoped to ``src/charter/`` + ``src/kernel/`` per C-007/FR-121, so these entries were inherited as-is
-      into the allowlist. This category MAY only shrink:
-      growth requires a follow-up
-      tracker ticket (FR-303). relocation-hardened-dead-code-scanners-01KX958P WP02: two stale entries
+      into the allowlist. A new entry in this category
+      names a follow-up tracker ticket (FR-303). relocation-hardened-dead-code-scanners-01KX958P WP02: two stale entries
       dropped (FR-006): ``charter_activate_app`` / ``charter_deactivate_app``
       no longer exist. ``UnifiedBundleMigration`` / ``RefreshOrientationBlockMigration`` moved to the
       T013 structural auto-exempt (the ``_is_registered_migration_class`` ``@MigrationRegistry.register``

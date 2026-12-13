@@ -946,7 +946,6 @@ def _collect_docstring_ids(tree: ast.AST) -> set[int]:
 # ---------------------------------------------------------------------------
 
 _SIGNATURE_ALLOWLIST_FILES: dict[tuple[str, str], str] = {}
-_SIGNATURE_ALLOWLIST: frozenset[tuple[str, str]] = frozenset(_SIGNATURE_ALLOWLIST_FILES)
 
 
 def _seam_signatures_carry_no_mission_id() -> list[str]:
@@ -1480,12 +1479,11 @@ def _scan_def_use_file(path: Path) -> dict[int, str]:
 # duplicated across legs).
 # ---------------------------------------------------------------------------
 
-# Leg 1 -- signature. Cap 0: every ``mission_id``-carrying call was removed;
+# Leg 1 -- signature. Every ``mission_id``-carrying call was removed;
 # no entry is justified.
-# (``_SIGNATURE_ALLOWLIST_FILES`` / ``_SIGNATURE_ALLOWLIST`` declared above,
-# in the Leg 1 section.)
+# (``_SIGNATURE_ALLOWLIST_FILES`` is declared above, in the Leg 1 section.)
 
-# Leg 2 -- compose. Cap 1.
+# Leg 2 -- compose. One entry.
 _COMPOSE_ALLOWLIST_FILES: dict[tuple[str, str], str] = {
     # ``candidate = f"lane-{chr(letter)}"`` mints a lane **id** (the next free
     # ``lane-<letter>`` positional slot), not a worktree/branch/dir **name** --
@@ -1495,9 +1493,8 @@ _COMPOSE_ALLOWLIST_FILES: dict[tuple[str, str], str] = {
     # INPUT. Benign mint, not a name-guess.
     ("_next_free_lane_id", "candidate ="): "src/specify_cli/lanes/compute.py",
 }
-_COMPOSE_ALLOWLIST: frozenset[tuple[str, str]] = frozenset(_COMPOSE_ALLOWLIST_FILES)
 
-# Leg 3 -- match. Cap 1 (deviation from the original caps-table cap of
+# Leg 3 -- match. One entry (the original table named
 # 5 -- see the mission's Activity Log). 5 spec-excluded sites were named;
 # only ONE of them (recovery.py's glob) is a live hit any leg's raw
 # AST scan actually produces. The other 4 (stale_check.py, context.py,
@@ -1526,9 +1523,8 @@ _MATCH_ALLOWLIST_FILES: dict[tuple[str, str], str] = {
     # (the caps table lists it under the match leg).
     ("_list_mission_branches", "pattern ="): "src/specify_cli/lanes/recovery.py",
 }
-_MATCH_ALLOWLIST: frozenset[tuple[str, str]] = frozenset(_MATCH_ALLOWLIST_FILES)
 
-# Leg 4 -- def-use. Cap 1.
+# Leg 4 -- def-use. One entry.
 _DEF_USE_ALLOWLIST_FILES: dict[tuple[str, str], str] = {
     # ── surface_resolver.py: _coord_mid8 fail-closed raise payload ──
     # Same site/key as the existing idiom-1 carve-out above: the
@@ -1542,7 +1538,6 @@ _DEF_USE_ALLOWLIST_FILES: dict[tuple[str, str], str] = {
         "coord_candidate = repo_root / / / KITTY_SPECS_DIR / mission_slug ,",
     ): "src/specify_cli/coordination/surface_resolver.py",
 }
-_DEF_USE_ALLOWLIST: frozenset[tuple[str, str]] = frozenset(_DEF_USE_ALLOWLIST_FILES)
 
 
 def _qualify(files: dict[tuple[str, str], str]) -> frozenset[tuple[str, str, str]]:
@@ -1591,7 +1586,7 @@ def _new_leg_offenders(scan_fn: Callable[[Path], dict[int, str]]) -> list[str]:
 def test_seam_signature_carries_no_mission_id() -> None:
     """Leg 1 (signature, FR-002): the seam functions take no
     ``mission_id`` (green by construction) -- neither the LIVE
-    signature nor an alias-aware call site may reintroduce it. Cap: 0."""
+    signature nor an alias-aware call site may reintroduce it."""
     bad_sigs = _seam_signatures_carry_no_mission_id()
     assert not bad_sigs, f"seam function signature(s) regained a `mission_id` parameter -- lane names must stay keyed on the creation input alone: {bad_sigs}"
     offenders = _new_leg_offenders(_scan_signature_file)
@@ -1605,7 +1600,7 @@ def test_seam_signature_carries_no_mission_id() -> None:
 
 def test_no_lane_name_compose_outside_authority() -> None:
     """Leg 2 (compose, FR-009/SC-003): 0 compose sites outside the naming
-    authority. Allow-list cap: 1."""
+    authority."""
     offenders = _new_leg_offenders(_scan_compose_file)
     if offenders:
         pytest.fail(
@@ -1616,7 +1611,7 @@ def test_no_lane_name_compose_outside_authority() -> None:
 
 def test_no_lane_name_match_outside_authority() -> None:
     """Leg 3 (match, FR-009): a lane/kitty-mission-shaped pattern reaching a
-    matching sink outside the seam. Allow-list cap: 1 (see the ``_MATCH_ALLOWLIST_FILES``
+    matching sink outside the seam. One allow-listed site (see the ``_MATCH_ALLOWLIST_FILES``
     comment for why this deviates from the original caps-table cap of 5)."""
     offenders = _new_leg_offenders(_scan_match_file)
     if offenders:
@@ -1628,8 +1623,7 @@ def test_no_lane_name_match_outside_authority() -> None:
 
 def test_no_lane_name_def_use_outside_authority() -> None:
     """Leg 4 (def-use, FR-009): a composed string reaching a git
-    worktree/branch mutation or existence-check sink outside the seam.
-    Allow-list cap: 1."""
+    worktree/branch mutation or existence-check sink outside the seam."""
     offenders = _new_leg_offenders(_scan_def_use_file)
     if offenders:
         pytest.fail(
