@@ -532,7 +532,7 @@ def _read_board_surface(mission_slug: str, repo_root: Path, owned: OwnedCheckout
     """The board's own door read (no bootstrap read carried), or the block/decline for its error."""
     from specify_cli.coordination.status_service import StatusSurfaceRefUnreadable
     from specify_cli.coordination.surface_resolver import CoordinationBranchDeleted, WorktreeRegistryUnavailable
-    from specify_cli.missions._read_path_resolver import StatusReadPathNotFound
+    from mission_runtime import StatusReadPathNotFound
     from specify_cli.status import resolve_status_read
 
     try:

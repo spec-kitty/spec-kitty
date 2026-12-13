@@ -646,7 +646,7 @@ def _query_read_board(repo_root: Path, mission_slug: str, *, owned: OwnedCheckou
     from runtime.next.board_status import board_status_from_surface
     from specify_cli.coordination.status_service import StatusSurfaceRefUnreadable
     from specify_cli.coordination.surface_resolver import CoordinationBranchDeleted, WorktreeRegistryUnavailable
-    from specify_cli.missions._read_path_resolver import StatusReadPathNotFound
+    from mission_runtime import StatusReadPathNotFound
     from specify_cli.status import resolve_status_read
 
     try:

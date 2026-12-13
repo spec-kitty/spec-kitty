@@ -33,7 +33,6 @@ import pytest
 pytestmark = [pytest.mark.integration, pytest.mark.git_repo]
 
 from specify_cli.missions._read_path_resolver import (
-    STATUS_READ_PATH_NOT_FOUND_CODE,
     StatusReadPathNotFound,
     _resolve_mission_read_path as resolve_mission_read_path,
 )
@@ -225,7 +224,7 @@ def test_resolver_raises_when_required_and_missing(
         resolve_mission_read_path(
             repo_root, "no-such-mission", "01XXXXXX", require_exists=True,
         )
-    assert exc_info.value.error_code == STATUS_READ_PATH_NOT_FOUND_CODE
+    assert exc_info.value.error_code == "STATUS_READ_PATH_NOT_FOUND"
 
 
 def test_resolver_is_cwd_independent(

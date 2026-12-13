@@ -24,7 +24,6 @@ from pathlib import Path
 import pytest
 
 from specify_cli.missions._read_path_resolver import (
-    MISSION_AMBIGUOUS_SELECTOR_CODE,
     MissionSelectorAmbiguous,
     candidate_feature_dir_for_mission,
     _resolve_mission_read_path as resolve_mission_read_path,
@@ -98,7 +97,7 @@ def test_ambiguous_handle_raises_structured_error(tmp_path: Path) -> None:
         # "083" matches two missions by numeric prefix → ambiguous.
         resolve_mission_read_path(tmp_path, "083", "")
 
-    assert excinfo.value.error_code == MISSION_AMBIGUOUS_SELECTOR_CODE
+    assert excinfo.value.error_code == "MISSION_AMBIGUOUS_SELECTOR"
     assert set(excinfo.value.candidates) == {"083-alpha", "083-beta"}
 
 

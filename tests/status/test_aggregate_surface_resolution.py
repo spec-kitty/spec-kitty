@@ -36,7 +36,6 @@ import pytest
 
 from mission_runtime import MissionArtifactKind, placement_seam
 from specify_cli.missions._read_path_resolver import (
-    MISSION_AMBIGUOUS_SELECTOR_CODE,
     MissionSelectorAmbiguous,
 )
 from specify_cli.status.aggregate import (
@@ -86,7 +85,6 @@ def test_ambiguous_mid8_handle_raises_typed_error(tmp_path: Path) -> None:
 
     # The stable routing code — asserted explicitly so a type-only divergence
     # (a different exception that happens to subclass the same base) is caught.
-    assert excinfo.value.error_code == MISSION_AMBIGUOUS_SELECTOR_CODE
     assert excinfo.value.error_code == "MISSION_AMBIGUOUS_SELECTOR"
     # Both colliding candidates are named in the structured error (operator can
     # disambiguate) — proof the resolver saw BOTH and refused to pick one.
