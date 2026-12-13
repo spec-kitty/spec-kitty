@@ -3,10 +3,10 @@
 Exercise the shared coverage-honesty analysis engine directly: the shrink-only
 baseline logic (grow → fail, shrink → pass, equal → pass) for ALL THREE baselines
 (dark-root, truly-dark, in-matrix-dark — all keyed on the same
-``grown_beyond_baseline`` primitive), the own-root ratio ratchet, a
+``grown_beyond_baseline`` primitive), a
 deferred/function-level import, the module-tests.yml resolver precedence,
-subpackage enumeration (excludes data-only dirs, includes loose modules), the
-data-package predicate, and ratio computation.
+subpackage enumeration (excludes data-only dirs, includes loose modules) and the
+data-package predicate.
 
 The module is loaded by file path (``scripts/ci`` is not an importable package —
 mirrors ``tests/ci/test_sonar_project_version.py``).
@@ -95,53 +95,6 @@ def test_synthetic_new_dark_member_would_fail(lib: ModuleType) -> None:
 
 
 # ---------------------------------------------------------------------------
-# own-root ratio ratchet
-# ---------------------------------------------------------------------------
-
-
-def test_ratio_regressions_flags_a_drop(lib: ModuleType) -> None:
-    current = {"merge": 0.5}
-    baseline = {"merge": 0.7}
-    regressions = lib.ratio_regressions(current, baseline)
-    assert len(regressions) == 1 and "merge" in regressions[0]
-
-
-def test_ratio_regressions_allows_equal_and_improvement(lib: ModuleType) -> None:
-    baseline = {"merge": 0.7, "cli": 0.5}
-    current = {"merge": 0.7, "cli": 0.9}  # equal + improved
-    assert lib.ratio_regressions(current, baseline) == []
-
-
-def test_ratio_regressions_flags_a_vanished_row(lib: ModuleType) -> None:
-    assert lib.ratio_regressions({}, {"merge": 0.7}) == ["merge: row vanished from the registry"]
-
-
-def test_ratio_regressions_tolerates_a_small_relative_drop(lib: ModuleType) -> None:
-    """A dip within the 8.5% relative slack passes (a merge fix integration-tested
-    in the foreign real-CLI suites dilutes the own-root ratio slightly)."""
-    baseline = {"merge": 0.695652}
-    current = {"merge": 0.680851}  # the real #4997-landing dip: ~2.1% relative
-    assert lib.ratio_regressions(current, baseline) == []
-    # A drop just inside the floor (baseline * 0.915 = 0.636521) still passes.
-    assert lib.ratio_regressions({"merge": 0.637}, baseline) == []
-
-
-def test_ratio_regressions_flags_a_drop_beyond_the_relative_tolerance(lib: ModuleType) -> None:
-    """A drop past the 8.5% floor still fails — the slack never masks a genuine
-    regression (whole own-root test files removed)."""
-    baseline = {"merge": 0.7}
-    current = {"merge": 0.63}  # 10% relative drop, below floor 0.7*0.915 = 0.6405
-    regressions = lib.ratio_regressions(current, baseline)
-    assert len(regressions) == 1 and "merge" in regressions[0]
-
-
-def test_current_own_root_ratios_excludes_exempt_rows(lib: ModuleType) -> None:
-    ratios = lib.current_own_root_ratios()
-    assert ratios  # non-empty
-    assert not (set(ratios) & lib.RATIO_EXEMPT_MODULES)
-
-
-# ---------------------------------------------------------------------------
 # imports_under_package — full ast.walk catches deferred / function-level imports
 # ---------------------------------------------------------------------------
 
@@ -221,14 +174,8 @@ def test_is_data_only_package(lib: ModuleType) -> None:
 
 
 # ---------------------------------------------------------------------------
-# own_root_ratio + root->pkg mapping
+# root->pkg mapping
 # ---------------------------------------------------------------------------
-
-
-def test_own_root_ratio_is_a_fraction(lib: ModuleType) -> None:
-    row = next(r for r in lib.registry_rows() if r["module"] == "consolidation")
-    ratio = lib.own_root_ratio(row)
-    assert 0.0 <= ratio <= 1.0
 
 
 def test_root_glob_to_pkg_maps_and_skips_non_src(lib: ModuleType) -> None:

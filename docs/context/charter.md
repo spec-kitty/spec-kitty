@@ -775,7 +775,7 @@ flip; see mission `retire-doctrine-term-01M0JMK9`).
 
 | | |
 |---|---|
-| **Definition** | A snapshot of a quality metric (failure count, symbol count, dead-module count) recorded in `tests/architectural/_baselines.yaml` and enforced by the corresponding architectural gate (`tests/architectural/test_ratchet_baselines.py`). A ratchet baseline only moves in the decreasing direction during normal development; any increase fails CI. Org packs may declare additional ratchet metrics via governance policies, but cannot lower an existing shipped baseline. |
+| **Definition** | A committed snapshot (a count or a set of entries) that one architectural gate compares the live tree against. Each gate keeps its own baseline next to its allowlist; the central file `tests/architectural/_baselines.yaml` and its meta-test were retired on 2026-12-13 (charter Allowlist Policy). A ratchet baseline only moves in the decreasing direction during normal development; a new site outside it fails CI. Org packs may declare additional ratchet metrics via governance policies, but cannot lower an existing shipped baseline. |
 | **Context** | Doctrine |
 | **Status** | canonical |
 | **Applicable to** | `2.x` |

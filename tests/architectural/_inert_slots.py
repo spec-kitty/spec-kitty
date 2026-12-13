@@ -33,7 +33,6 @@ import yaml
 
 __all__ = [
     "BASELINE_PATH",
-    "BASELINE_SLOTS",
     "DISPOSITIONS",
     "MINIMUM_MODEL_SLOT_NAMES",
     "MINIMUM_SCHEMA_SLOT_NAMES",
@@ -461,14 +460,6 @@ def ratchet(found: list[InertSlot], baseline: Baseline) -> tuple[list[InertSlot]
     still_found = set(found)
     cleared = [entry for entry in baseline.entries if entry.slot not in still_found]
     return new, cleared
-
-
-#: Module-scope frozenset so the charter-named ratchet meta-test
-#: (``test_ratchet_baselines.py`` against ``tests/architectural/_baselines.yaml``)
-#: can introspect this baseline's size exactly as it does every other gated
-#: allowlist: growth above the recorded number FAILS, shrinkage WARNS. Without
-#: this registration nothing pins the file's size at all.
-BASELINE_SLOTS: frozenset[InertSlot] = load_baseline().slots
 
 
 def is_schema_declared(slot: InertSlot) -> bool:

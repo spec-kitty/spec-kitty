@@ -466,14 +466,6 @@ def load_allowlist(path: Path = LEDGER_PATH) -> list[AllowEntry]:
     return entries
 
 
-def load_baseline(path: Path = LEDGER_PATH) -> int:
-    raw = yaml.safe_load(path.read_text(encoding="utf-8")) or {}
-    value = raw.get("charter_pack_path_baseline")
-    if not isinstance(value, int):
-        raise AllowlistEntryError("charter_pack_path_baseline is missing or not an integer")
-    return value
-
-
 #: The allowlist as loaded from :data:`LEDGER_PATH` (NFR-002: closed empty by WP25).
 ALLOWLIST: tuple[AllowEntry, ...] = tuple(load_allowlist())
 
@@ -481,7 +473,6 @@ ALLOWLIST: tuple[AllowEntry, ...] = tuple(load_allowlist())
 def test_allowlist_is_empty() -> None:
     """NFR-002: every entry was drained; a new one needs a spec change, not an allowlist row."""
     assert ALLOWLIST == ()
-    assert load_baseline() == 0
 
 
 @lru_cache(maxsize=1)
@@ -524,12 +515,6 @@ def test_allowlist_accounts_for_every_live_finding() -> None:
     keys = _allow_keys()
     assert len(keys) == len(load_allowlist()), "duplicate allowlist entries"
     assert keys == live, f"unlisted: {sorted(live - keys, key=str)}; stale: {sorted(keys - live, key=str)}"
-
-
-def test_allowlist_shrink_only() -> None:
-    entries = load_allowlist()
-    assert len(entries) <= load_baseline(), "the FR-016 allowlist grew past its baseline; route the site through kernel.charter_pack_paths instead"
-    assert load_baseline() - len(entries) == 0, "lower charter_pack_path_baseline to the drained count"
 
 
 def test_allowlist_entries_name_a_drain_owner() -> None:

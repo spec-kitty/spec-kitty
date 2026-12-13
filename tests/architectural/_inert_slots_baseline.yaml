@@ -3,11 +3,9 @@
 # THIS IS NOT AN ALLOWLIST. A baseline entry is DEBT: every row carries a
 # structural disposition that clears it. There is no permanent exemption.
 #
-# Ratchet semantics (charter Burn-down Policy §a, `frozen-baseline-shrink-only-ratchet`):
+# Semantics (charter Allowlist Policy):
 #   - a finding NOT in this file  -> FAILS the gate
 #   - a baseline entry no longer found -> WARNS, and the entry should be deleted
-# The file's size is registered as `test_no_inert_schema_slots.baseline_entries`
-# in `tests/architectural/_baselines.yaml` and may only go down.
 #
 # Row shape is exactly `name`, `declared_at`, `disposition`, `note`. The parser
 # (`load_baseline` in `_inert_slots.py`) refuses any other key, including the

@@ -6,7 +6,7 @@ has one authority, :mod:`scripts.retired_surfaces`, which the code gate
 ``tests/architectural/test_no_retired_subsystems.py`` reads too. Existing hits are a
 tracked burn-down, ``scripts/docs/retired_surface_burndown.yaml``: each entry names the
 section sub-issue (#7522-#7528) that drains it, a stale entry fails like a new hit, and
-the entry count is a shrink-only size ratchet in ``tests/architectural/_baselines.yaml``.
+the list only shrinks from its landing set, ``scripts/docs/retired_surface_landing.yaml``.
 """
 
 from __future__ import annotations
@@ -191,13 +191,10 @@ def test_history_and_unpublished_pages_are_not_checked(docs: Path) -> None:
 def test_main_exits_one_on_a_finding(docs: Path, tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
     burndown = tmp_path / "burndown.yaml"
     burndown.write_text("kind: retired-surface-burndown\nversion: 2\nentries: []\n", encoding="utf-8")
-
-    baselines = tmp_path / "_baselines.yaml"
-    baselines.write_text("test_retired_surface_gate:\n  burn_down: 0\n", encoding="utf-8")
     landing = tmp_path / "landing.yaml"
     landing.write_text("kind: retired-surface-landing\nversion: 1\npages:\n  guides/old.md: {spec-kitty merge: 1}\n", encoding="utf-8")
 
-    assert gate.main(["--docs-root", str(docs), "--burndown", str(burndown), "--baselines", str(baselines), "--landing", str(landing)]) == 1
+    assert gate.main(["--docs-root", str(docs), "--burndown", str(burndown), "--landing", str(landing)]) == 1
     assert "NEW guides/old.md:8" in capsys.readouterr().err
 
 
@@ -229,30 +226,8 @@ def test_the_burn_down_only_shrinks_from_its_landing_set() -> None:
     assert gate.refilled(counts, gate.load_landing(gate.DEFAULT_LANDING)) == []
 
 
-# --- Leaving is one-way: the live count equals the recorded baseline ----------------------------
-
-
-def test_the_burn_down_count_equals_its_baseline() -> None:
-    """The one authority for the count is ``tests/architectural/_baselines.yaml`` (test_retired_surface_gate.burn_down)."""
-    assert gate.baseline_findings(gate.BURN_DOWN, gate.load_baseline(gate.DEFAULT_BASELINES)) == []
-
-
-def test_a_drained_pair_lowers_the_baseline_and_cannot_come_back() -> None:
-    landing = frozenset({("a.md", "x"), ("b.md", "x"), ("c.md", "x")})
-    after_drain = landing - {("a.md", "x")}
-
-    # Draining without lowering the baseline fails and says to lower it.
-    (finding,) = gate.baseline_findings(after_drain, len(landing))
-    assert "lower" in finding and "_baselines.yaml" in finding
-    # Draining with the baseline lowered in the same pull request is clean.
-    assert gate.baseline_findings(after_drain, len(landing) - 1) == []
-    # Putting the drained pair back exceeds the lowered baseline and fails.
-    (finding,) = gate.baseline_findings(landing, len(landing) - 1)
-    assert "above" in finding
-
-
 def test_main_reports_a_swapped_pair_as_a_refill(docs: Path, tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
-    """Drain one pair and add another: the pair count is unchanged, so only the landing set catches it."""
+    """Drain one pair and add another: the landing set catches it."""
     burndown = tmp_path / "burndown.yaml"
     burndown.write_text(
         "kind: retired-surface-burndown\nversion: 2\nentries:\n  - {page: guides/old.md, issue: '#7523', surfaces: {spec-kitty merge: 1}}\n",
@@ -260,28 +235,9 @@ def test_main_reports_a_swapped_pair_as_a_refill(docs: Path, tmp_path: Path, cap
     )
     landing = tmp_path / "landing.yaml"
     landing.write_text("kind: retired-surface-landing\nversion: 1\npages:\n  guides/other.md: {spec-kitty merge: 1}\n", encoding="utf-8")
-    baselines = tmp_path / "_baselines.yaml"
-    baselines.write_text("test_retired_surface_gate:\n  burn_down: 1\n", encoding="utf-8")
 
-    assert gate.main(["--docs-root", str(docs), "--burndown", str(burndown), "--landing", str(landing), "--baselines", str(baselines)]) == 1
+    assert gate.main(["--docs-root", str(docs), "--burndown", str(burndown), "--landing", str(landing)]) == 1
     assert "REFILL guides/old.md: 'spec-kitty merge'" in capsys.readouterr().err
-
-
-def test_main_reports_a_baseline_mismatch(docs: Path, tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
-    burndown = tmp_path / "burndown.yaml"
-    burndown.write_text(
-        "kind: retired-surface-burndown\nversion: 2\nentries:\n  - {page: guides/old.md, issue: '#7523', surfaces: {spec-kitty merge: 1}}\n",
-        encoding="utf-8",
-    )
-    baselines = tmp_path / "_baselines.yaml"
-    baselines.write_text("test_retired_surface_gate:\n  burn_down: 2\n", encoding="utf-8")
-    landing = tmp_path / "landing.yaml"
-    landing.write_text("kind: retired-surface-landing\nversion: 1\npages:\n  guides/old.md: {spec-kitty merge: 1}\n", encoding="utf-8")
-
-    assert gate.main(["--docs-root", str(docs), "--burndown", str(burndown), "--baselines", str(baselines), "--landing", str(landing)]) == 1
-    err = capsys.readouterr().err
-    assert "BASELINE" in err
-    assert "_baselines.yaml" in err
 
 
 # --- Frontmatter, wording and the burn-down file's shape -----------------------------------

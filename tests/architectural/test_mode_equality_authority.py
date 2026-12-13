@@ -17,8 +17,7 @@ each adjudicated by kind:
 
 Each entry names the exact comparison text, so it exempts that one comparison.
 
-They are permanent classifications, not drain-debt, so the table needs no
-``_baselines.yaml`` entry (ADR ``2026-09-30-1``). An entry that no longer
+They are permanent classifications, not drain-debt (ADR ``2026-09-30-1``). An entry that no longer
 matches a live site fails the gate, so the table cannot rot.
 
 The detector is syntactic; its docstring lists the evasions it does not

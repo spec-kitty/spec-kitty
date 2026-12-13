@@ -79,12 +79,9 @@ against the seam that closed it, and each seam is re-checked on every run by
 ``test_seam_allowances_name_a_live_seam``: if a fix is reverted, the allowance
 stops being true and this module reds rather than staying quietly exempt.
 
-Both sets are size-ratcheted in ``tests/architectural/_baselines.yaml``, where
-growth **fails** ``test_ratchet_baselines.py`` — a different test in a different
-file — and shrinkage only warns. ``known_ungated_files`` is pinned at **0**, so
-recording a new open path costs a visible YAML diff with a written
-justification; the intended response to a new finding is to close the path, not
-to register it.
+The work-list of open paths is asserted **empty** by this module, so recording
+a new open path is a red build; the intended response to a new finding is to
+close the path, not to register it.
 
 What this gate does not judge
 -----------------------------
@@ -550,10 +547,7 @@ _EGRESS_ALLOWLIST: dict[str, Allowance] = {
     ),
 }
 
-#: Ratcheted in ``_baselines.yaml`` as
-#: ``test_egress_consent_boundary.egress_allowlist_files``. Growth fails
-#: ``test_ratchet_baselines.py``, so silencing this gate by adding a file
-#: requires an edit in a second file with a justification comment.
+#: The files that hold a transmit primitive with a recorded reason.
 _EGRESS_ALLOWLIST_FILES: frozenset[str] = frozenset(_EGRESS_ALLOWLIST)
 
 
@@ -578,10 +572,7 @@ class UngatedPath:
 #: so an entry here is a red build naming the file, the requirement that closes it
 #: and the seam it must call — never a skip, never a strict-xfail, because a
 #: suppression that prints like a pass is this mission's worst documented failure
-#: shape. Its size is pinned at 0 in ``_baselines.yaml``
-#: (``test_egress_consent_boundary.known_ungated_files``), so recording a new one
-#: also reds ``test_ratchet_baselines.py`` until a written justification is added
-#: there. The intended response to a new finding is to close the path.
+#: shape. The intended response to a new finding is to close the path.
 #:
 #: Authored holding E1/E2/E3 (FR-028/029/030); all three landed while this gate was
 #: being written and are now allowlisted above against the seam that closed each.
@@ -641,9 +632,7 @@ def _worklist_failure_text(entries: dict[str, UngatedPath]) -> str:
         f"#3030: {len(entries)} egress path(s) still ship project data with no "
         f"per-project consent answer:\n{listed}\n\n"
         "This failure is the work-list. Close each path at its sink, then move the "
-        "file to _EGRESS_ALLOWLIST with the seam that now covers it and shrink "
-        "test_egress_consent_boundary.known_ungated_files in "
-        "tests/architectural/_baselines.yaml."
+        "file to _EGRESS_ALLOWLIST with the seam that now covers it."
     )
 
 
@@ -674,8 +663,7 @@ class TestEgressConsentBoundary:
                 "cwd, a checkout, a repo slug or a machine-global arming flag (FR-019), "
                 "and an inability to determine consent is never consent (FR-003).\n"
                 "If this sink genuinely carries no project data, add an entry to "
-                "_EGRESS_ALLOWLIST in this file naming the reason, and record the "
-                "growth in tests/architectural/_baselines.yaml with a justification.\n"
+                "_EGRESS_ALLOWLIST in this file naming the reason.\n"
                 "Inventory: kitty-specs/journal-project-consent-3030-01KYKWQS/"
                 "egress-inventory.md"
             )
@@ -702,9 +690,7 @@ class TestAllowlistIntegrity:
         """No stale entry may silently permit a path that has moved or been deleted."""
         missing = sorted(relpath for relpath in _EGRESS_ALLOWLIST_FILES | _KNOWN_UNGATED_FILES if not (_SRC / relpath).is_file())
         assert not missing, (
-            "Stale egress-boundary entries — these files no longer exist, so their "
-            f"allowance permits nothing and hides nothing: {missing}. Remove them and "
-            "shrink the matching baseline in tests/architectural/_baselines.yaml."
+            f"Stale egress-boundary entries — these files no longer exist, so their allowance permits nothing and hides nothing: {missing}. Remove them."
         )
 
     def test_every_listed_file_still_holds_a_sink(self) -> None:

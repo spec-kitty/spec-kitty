@@ -266,8 +266,8 @@ the census functions** (`_COORD_WRITER_CENSUS`). A future caller that builds the
 through `specify_cli.coordination.legacy_resolution._checkout_mission_dir`
 (`src/specify_cli/coordination/legacy_resolution.py`, documented for non-coordination
 checkouts only) is outside that scan, and so is a writer that is not in the census. The live
-allowlist is empty and the cap is 0 (`tests/architectural/_baselines.yaml`:
-`test_no_write_side_rederivation: coord_writer_allowlist: 0`). The honest statement is "the gate
+allowlist is empty (`_COORD_WRITER_ALLOW_LIST_SEED` in
+`tests/architectural/test_no_write_side_rederivation.py`). The honest statement is "the gate
 proves the census writers do not re-derive", not "no writer re-derives"; the gate is not
 weakened to hide that.
 

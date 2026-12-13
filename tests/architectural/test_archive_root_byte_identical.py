@@ -903,7 +903,7 @@ _CONFLICT_MARKER_SCAN_EXEMPTIONS: frozenset[str] = frozenset(
 # for the same-PR-co-edit-is-now-caught proof.
 #
 # spec.md Clarification (k) is cited ONLY for the separate decision not to
-# register this exemption set in `_baselines.yaml` (a three-file-edit problem
+# register this exemption set in a central baseline file (a three-file-edit problem
 # under C-002's two-file blast radius) -- it says nothing about, and is not
 # the basis for, this anti-co-edit anchoring design (PR-VERIFY-001).
 #

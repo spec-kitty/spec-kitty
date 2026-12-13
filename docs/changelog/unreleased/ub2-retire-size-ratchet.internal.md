@@ -1,0 +1,1 @@
+- The central size baseline for architectural allowlists (`tests/architectural/_baselines.yaml`, its meta-test, gate-local size ceilings and the own-root ratio floor) is retired; each allowlist is held by its own gate (charter Allowlist Policy).

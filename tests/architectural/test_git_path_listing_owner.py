@@ -10,8 +10,8 @@ The rule is the census in ``_git_path_listing_census.py`` (the single
 authority; this gate does not restate it). The gate runs it over every
 ``src/**/*.py`` file except ``src/kernel/git/`` and requires **zero** hits.
 
-**The allowlist is empty and stays empty.** There is no allowlist, no
-``_baselines.yaml`` entry and no count to ratchet (ADR
+**The allowlist is empty and stays empty.** There is no allowlist and no
+count to ratchet (ADR
 ``2026-09-30-1-allowlist-ratchets-are-priced-debt``). A new hit is fixed by
 asking ``kernel.git`` (``status_entries``, ``tree_paths``, ``changed_paths``,
 ...) instead; see ``kitty-specs/git-paths-are-data-01M3SSXR/quickstart.md``.

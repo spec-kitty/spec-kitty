@@ -5,7 +5,7 @@
 # Schema and rules L1-L10: tests/architectural/_dead_symbol_allowlist.py (the only reader).
 # Decision record: see docs/adr/4.x (dead-symbol allowlist identity).
 #
-# THIS ALLOWLIST IS A RATCHET. Its size is capped in _baselines.yaml only. Do not add an entry
+# A stale entry fails the gate. Do not add an entry
 # as a reflex: wire the symbol, drop it from __all__, or delete it first.
 # Never add `line:` or `body_hash:` fields; the loader refuses them.
 
@@ -22,8 +22,8 @@ categories:
     rationale: 'B. Grandfathered legacy (out of WP02 scope). Pre-existing public symbols across ``src/charter/offering/``
       + ``src/specify_cli/`` whose ``__all__`` membership predates the WP02 symbol-level gate. WP02 was
       scoped to ``src/charter/`` + ``src/kernel/`` per C-007/FR-121, so these entries were inherited as-is
-      into the ratchet baseline. Per the Slice F ratchet policy (C-004), this category MAY only shrink:
-      growth requires an entry in ``_baselines.yaml`` plus a ``# justification:`` comment and a follow-up
+      into the allowlist. This category MAY only shrink:
+      growth requires a follow-up
       tracker ticket (FR-303). relocation-hardened-dead-code-scanners-01KX958P WP02: two stale entries
       dropped (FR-006): ``charter_activate_app`` / ``charter_deactivate_app``
       no longer exist. ``UnifiedBundleMigration`` / ``RefreshOrientationBlockMigration`` moved to the

@@ -64,9 +64,7 @@ CensusKey(rel="src/...", qualname="...", token_line="...", op="...", op_ordinal=
 
 `op_ordinal` counts identical `(qualname, token_line, op)` sites in source order. A second
 identical operation in the same function therefore becomes a new, unexpected site and fails
-the gate. If the gate is registered in `tests/architectural/_baselines.yaml` (for example the
-mutation-ownership gate's `destructive_op_allowlist`), raise that ceiling in the same change and justify it in review.
-Baselines are shrink-only by default.
+the gate.
 
 ## 2c. Dead-symbol gate: add a YAML entry
 
@@ -90,10 +88,7 @@ beyond the category's.
 
 The loader (`tests/architectural/_dead_symbol_allowlist.py`) refuses unknown keys
 (never add `line:` or `body_hash:`), a present-but-empty rationale, an undeclared category, a
-duplicate `(module, name)`, and a declared category with no entries. In the same change,
-raise the `test_no_dead_symbols: allowlist_entries` leaf in
-`tests/architectural/_baselines.yaml` by one and justify it in review. The widened
-`widened_grandfathered_470` section has its own leaf.
+duplicate `(module, name)`, and a declared category with no entries.
 
 ### Declaring a new category
 
