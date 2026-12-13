@@ -18,8 +18,9 @@ Operation Unfinished Business, Phase II. 13 December 2026. Core pin:
   open. Work before that point followed the original brief only.
 - The clone is shallow. I make no history claims from `git log`.
 - Not run anywhere: `make test-full`, bare `tests/architectural/`, Windows.
-- CI: #8196 and #8198 showed no failed check before their last push; the runs
-  for the last pushes and for #8203 were not finished when this was written.
+- CI: #8196 and #8198 showed no failed check before their last push. #8203's
+  first push had one failed shard (§4), fixed in its third commit. The runs for
+  the last pushes were not finished when this was written.
 
 ## Result in one paragraph
 
@@ -42,7 +43,7 @@ test shard); I changed nothing there.
 |---|---|---|---|
 | #8196 | `claude/ub2-harness-layer-independence` | Root seams patch on import in lower-layer suites; `tests/_factories` defers its application imports | Draft, 3 commits, review folded in; allocated to RC9 [D, relayed] |
 | #8198 | `claude/ub2-baseline-drift` | 7 budgets set to live; 9 stale foreign-coverage rows removed; drain date described honestly | Draft, 2 commits, review folded in; allocated to RC9 [D, relayed] |
-| #8203 | `claude/ub2-dead-saas-sync-flag` | Dead `SPEC_KITTY_ENABLE_SAAS_SYNC` setting removed from the root harness with 14 flag-only fixtures | Draft, 2 commits |
+| #8203 | `claude/ub2-dead-saas-sync-flag` | Dead `SPEC_KITTY_ENABLE_SAAS_SYNC` setting removed from the root harness with 14 flag-only fixtures | Draft, 3 commits, not reviewed |
 
 None is merged by me. None overlaps a stream A or B file. Overlap with Legacy
 is stated per PR below.
@@ -207,6 +208,19 @@ given for it no longer holds.
 - **Incomplete:** `tests/integration` was stopped by a 25-minute limit at about
   92% (1,605 passed, 0 failed). `tests/e2e` was not run. Both lost one
   flag-only conftest fixture.
+- **My second error, caught by CI** [RV]. The first push failed
+  `module-tests (core_misc shard 3/5)`: one test in
+  `tests/specify_cli/tool_surface/providers/test_agent_profiles.py` indexed
+  `os.environ["SPEC_KITTY_ENABLE_SAAS_SYNC"]` to check that a profile assessment
+  leaves the environment alone. It had passed in my multi-file run because a
+  `scripts/docs` module collected in the same worker sets the variable at
+  import. So "1,353 passed" above was not clean evidence: collection order had
+  supplied the value. I reproduced the failure with the file run alone, changed
+  the two reads to `os.environ.get` (the check is kept), and re-verified in
+  isolation: 146 of 146 files pass alone with the variable unset (all 83 files
+  of `tests/docs` and the 63 other files that mention it). [I] For a removal
+  of ambient state, only one-process-per-file runs are evidence; a shared run
+  can be held up by the very pollution being removed.
 - No planted break: the change deletes writes of a variable with no reader,
   so there is no behaviour for a break to target. The evidence is the two
   searches and the unchanged assertions.
