@@ -98,12 +98,12 @@ def _run_register_commands(argv_tail: list[str]) -> set[str]:
 def test_single_leaf_command_imports_only_its_own_module() -> None:
     """A single leaf-command invocation imports only that command's module.
 
-    ``merge`` is a clean single-module probe: it is not the pre-existing
+    ``consolidate`` is a clean single-module probe: it is not the pre-existing
     ``next`` fast path, so this exercises WP05's new generalized lazy lookup,
     not the pre-existing idiom it deliberately leaves untouched.
     """
-    mods = _run_register_commands(["merge", "--help"])
-    assert mods == {"specify_cli.cli.commands.consolidate"}, f"`merge --help` imported unexpected command modules: {sorted(mods)}"
+    mods = _run_register_commands(["consolidate", "--help"])
+    assert mods == {"specify_cli.cli.commands.consolidate"}, f"`consolidate --help` imported unexpected command modules: {sorted(mods)}"
 
 
 def test_a_second_unrelated_leaf_command_stays_isolated_too() -> None:
@@ -133,7 +133,7 @@ def test_module_backing_multiple_command_names_is_still_lazy() -> None:
     ``merge_driver`` backs six hidden ``merge-driver-*`` commands
     (many-to-one, same as the pre-existing module-to-command mapping); a
     single-leaf invocation of just one of those names must not pull in
-    unrelated top-level modules like ``merge`` or ``doctor``.
+    unrelated top-level modules like ``consolidate`` or ``doctor``.
     """
     mods = _run_register_commands(["merge-driver-meta", "BASE", "OURS", "THEIRS"])
     assert mods == {"specify_cli.cli.commands.merge_driver"}, f"`merge-driver-meta` imported unexpected command modules: {sorted(mods)}"
