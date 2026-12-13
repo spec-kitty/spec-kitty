@@ -87,7 +87,6 @@ from mission_runtime.landing import (
     mission_has_landed,
 )
 from mission_runtime.resolution import (
-    CONSOLIDATED_CHECKOUT_MISMATCH,
     ActionContextError,
     IssueMatrixRefReadError,
     PlacementSeam,
@@ -124,9 +123,14 @@ from mission_runtime.owned_checkout import (
 from mission_runtime.issue_matrix_partition import resolve_issue_matrix_partition
 from mission_runtime.mission_resolver_port import MissionResolver
 
-# The resolution refusals the seam's callers catch (``refusals.py``); with
-# ``ActionContextError`` they are the vocabulary consumers import from this root.
-from mission_runtime.refusals import MissionSelectorAmbiguous, StatusReadPathNotFound
+# The refusals the seam's callers catch (``refusals.py``); with ``ActionContextError``
+# they are the vocabulary consumers import from this root.
+from mission_runtime.refusals import (
+    CONSOLIDATED_CHECKOUT_MISMATCH,
+    ClosedPhaseWriteRefused,
+    MissionSelectorAmbiguous,
+    StatusReadPathNotFound,
+)
 from mission_runtime.read_dir_degrade import (
     ReadDegradeStrategy,
     ReadDirDecision,
@@ -163,6 +167,8 @@ __all__ = [
     "CONSOLIDATION_RECORD_FILENAME",
     "CheckoutIdentityError",
     "ClaimCommitUnresolved",
+    # ``refusals.py`` (#8149): a closed Mission's coordination write cannot land in the invoking checkout.
+    "ClosedPhaseWriteRefused",
     "CommitTarget",
     # coord-artifact-single-home-01M3V4BE WP03: the write-location accessor's
     # ``Establishment`` outcome enum (``write_location.py``).

@@ -82,6 +82,7 @@ _PUBLIC_SURFACE = sorted(
         # ``runtime`` and ``specify_cli`` catch them, so they import them from the root.
         "MissionSelectorAmbiguous",
         "StatusReadPathNotFound",
+        "ClosedPhaseWriteRefused",
         "MissionTopology",
         # owned-checkout-lifecycle-authority-01M3M2ZB WP01 (FR-001/C-003): the
         # validated ownership fact for an owned checkout, plus its error-code
