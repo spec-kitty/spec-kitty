@@ -55,3 +55,7 @@ See dispatcher readiness report.
   - #8187 corrections A and B ratified. #8180 contract corrections authorised, with exit semantics judged against the documented contract. #8183 contract extension authorised if needed.
   - #8177 has two Navigator findings recorded: a continuity bypass without force, and four Events rejection edges against three in Core. Option A is necessary but not sufficient; the full correction awaits the Wayfinder #46 handover.
   - Release allocation recommended as RC9: #8181 and #8189 (after #8162), #8182, #8190, #8193, #8194, #8195, #8180, #8183, #8187. #8191, #8192 and #8197 are outside RC9. No RC10 programme.
+- 13 Dec 2026, operator steer:
+  - Prefer a modest delay and a better RC9; resolve coherent clusters of defects. #8196 and #8198 are in RC9.
+  - Review independence: same model family does not by itself make a review non-independent. Report the actual conditions: separation from authorship, access to evidence, context, freedom to challenge.
+  - Verification technique worth keeping (#8196 review): a per-file probe plugin checks, after each test's call phase, that every loaded seam module is still patched. Run it on PR and base and compare the gap sets. Validate the probe by disabling the patch callbacks; that produced 44 gaps, while only 1 of the affected test files failed by itself.
