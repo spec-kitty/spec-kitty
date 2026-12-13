@@ -171,6 +171,25 @@ def test_topic_primary_window_falls_back_to_merge_base(topic_repo: tuple[Path, s
     assert window == (base, "refs/heads/topic", "main")
 
 
+def test_topic_primary_window_base_of_a_rebaselined_rerun_is_its_own_start(topic_repo: tuple[Path, str]) -> None:
+    """#8051: the re-run after a full restore counts from its own checkpoint; a resume of it from the recorded start."""
+    from specify_cli.consolidation import phase_teardown
+
+    repo, _base = topic_repo
+    run = _topic_run(repo, is_resume=True)
+    run.state.pre_mutation_coord_sha = "f" * 40  # the failed attempt's tip, kept for the claim
+    run.coord_checkpoint = SimpleNamespace(ref="topic", sha="c" * 40)
+    run.rebaselined_record = True
+    assert phase_teardown._topic_primary_window_base(run) == "c" * 40
+
+    run.rebaselined_record = False  # an ordinary --resume of that interrupted re-run
+    run.state.coord_window_sha = "c" * 40
+    assert phase_teardown._topic_primary_window_base(run) == "c" * 40
+
+    run.state.coord_window_sha = None  # a record that was never re-baselined keeps the pre-mutation tip
+    assert phase_teardown._topic_primary_window_base(run) == "f" * 40
+
+
 def test_topic_primary_window_refuses_without_any_base(topic_repo: tuple[Path, str], monkeypatch: pytest.MonkeyPatch) -> None:
     """No anchor and no merge base: refuse (branch kept) instead of failing open."""
     from specify_cli.consolidation import phase_teardown
