@@ -1,0 +1,882 @@
+From 018be5015d8b8856d9fec45ec46306e48477bd6f Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Sun, 13 Dec 2026 16:20:35 +0000
+Subject: [PATCH] feat(status): review rejections on core edges no longer
+ require force
+
+validate_transition() required force=True for every move back to planned
+(the review-rejection family). Three of the four are edges of core's lane
+machine that core's write authority and the status-transition parity corpus
+accept unforced: in_progress -> planned (reason), in_review -> planned and
+approved -> planned (review_ref). They are now valid unforced on that
+evidence. for_review -> planned is not a core edge and still needs force.
+
+force is the override that also skips the status diary's from_lane
+continuity check, so a forced stale approved -> planned arriving after
+approved -> done reopened completed work. Unforced, it is dropped.
+
+Forced events of all four moves stay valid; diary.reduce is unchanged.
+Three conformance fixtures move from invalid to valid under new ids.
+
+Refs spec-kitty/spec-kitty#8177. Draft: a contract change awaiting
+operator approval.
+
+Claude-Session: https://claude.ai/code/session_01JuXv6fZ3yfq8JUMBCyUrui
+---
+ docs/api/consumer-contract-dossier-v2.4.0.md  | 114 ++++++++---------
+ .../8177-unforced-review-rejection.md         |   8 ++
+ docs/events/work-and-status.md                |   8 +-
+ ..._changed_unforced_approved_to_planned.json |   0
+ ...anged_unforced_in_progress_to_planned.json |   0
+ ...changed_unforced_in_review_to_planned.json |   0
+ .../conformance/fixtures/manifest.json        |  32 ++---
+ src/spec_kitty_events/status.py               | 120 +++++++++---------
+ tests/scenarios/status/PROMISES.md            |   2 +-
+ tests/scenarios/status/README.md              |   2 +-
+ tests/scenarios/status/conftest.py            |  32 ++---
+ .../status/transition/transition.feature      |   8 +-
+ tests/test_status_diary_reducer.py            |  67 ++++++++++
+ tests/unit/test_conformance_semantic.py       |  27 +++-
+ tests/unit/test_fixtures.py                   |  24 ++--
+ tests/unit/test_status.py                     |  46 +++++--
+ 16 files changed, 303 insertions(+), 187 deletions(-)
+ create mode 100644 docs/changelog/unreleased/8177-unforced-review-rejection.md
+ rename src/spec_kitty_events/conformance/fixtures/edge_cases/{invalid => valid}/wp_status_changed_unforced_approved_to_planned.json (100%)
+ rename src/spec_kitty_events/conformance/fixtures/edge_cases/{invalid => valid}/wp_status_changed_unforced_in_progress_to_planned.json (100%)
+ rename src/spec_kitty_events/conformance/fixtures/edge_cases/{invalid => valid}/wp_status_changed_unforced_in_review_to_planned.json (100%)
+
+diff --git a/docs/api/consumer-contract-dossier-v2.4.0.md b/docs/api/consumer-contract-dossier-v2.4.0.md
+index 2abc24e0..75dc307e 100644
+--- a/docs/api/consumer-contract-dossier-v2.4.0.md
++++ b/docs/api/consumer-contract-dossier-v2.4.0.md
+@@ -2,7 +2,7 @@
+ title: "Consumer contract: mission dossier events (v2.4.0)"
+ description: "Archived 2.4.0 dossier event contract (sections 1-6), plus the current normative review-rejection backward-transition family (section 7)."
+ doc_status: active
+-updated: 2026-10-14T00:00:00Z
++updated: 2026-12-13T00:00:00Z
+ type: API
+ kind: Reference
+ tags: [dossier, contract, backward-transitions]
+@@ -181,15 +181,16 @@ Both downstream repos should:
+ 
+ ## 7. Backward Transitions: The Review-Rejection Family
+ 
+-The **review-rejection transition family** is the named set of legitimate
+-forced backward lane transitions in `WPStatusChanged` events:
++The **review-rejection transition family** is the named set of backward
++lane transitions that return a work package to `planned` in
++`WPStatusChanged` events:
+ 
+-| `from_lane`   | `to_lane` |
+-|---------------|-----------|
+-| `in_progress` | `planned` |
+-| `for_review`  | `planned` |
+-| `in_review`   | `planned` |
+-| `approved`    | `planned` |
++| `from_lane`   | `to_lane` | core edge | `force` |
++|---------------|-----------|-----------|---------|
++| `in_progress` | `planned` | yes | not needed |
++| `in_review`   | `planned` | yes | not needed |
++| `approved`    | `planned` | yes | not needed |
++| `for_review`  | `planned` | no  | required |
+ 
+ These transitions arise from user-deliberate rewinds in the work-package
+ lifecycle — most commonly a review rejection that returns a WP to `planned`
+@@ -198,15 +199,22 @@ graph errors.
+ 
+ ### Wire requirements
+ 
+-For every event in the family, the emitting agent MUST set:
++Three members are edges of core's lane machine and are valid without
++`force`, on the evidence core's own guards ask for:
+ 
+-1. `force = True` — explicit acknowledgement that the transition is a
+-   user-deliberate rewind, not a forward step.
+-2. `reason` — a non-empty string. Enforced by the existing
+-   `StatusTransitionPayload` model validator
+-   (`force=True requires a non-empty reason`).
++- `in_progress → planned`: a non-empty `reason`.
++- `in_review → planned`: a non-empty `review_ref`.
++- `approved → planned`: a non-empty `review_ref`.
+ 
+-Recommended canonical `reason` shape:
++`for_review → planned` is not a core edge. Unforced it is rejected; the
++valid form is `force = True` with a non-empty `reason` (the
++`StatusTransitionPayload` rule `force=True requires a non-empty reason`).
++
++A forced member needs a `reason` and no `review_ref`. Forced events of the
++three edge members stay valid, so logs written while every member needed
++`force` replay unchanged.
++
++Recommended `reason` shape for a forced member:
+ 
+ ```
+ backward rewind: <from_lane> -> <to_lane>[: <feedback-ref>]
+@@ -216,51 +224,34 @@ backward rewind: <from_lane> -> <to_lane>[: <feedback-ref>]
+ - `<feedback-ref>` is optional. When present, the recommended URI shape is
+   `feedback://<mission-slug>/<wp-id>/<timestamp>-<hash>.md`.
+ 
+-Optional but recommended:
+-
+-- `review_ref` — URI-shaped pointer to the review feedback artifact. Same
+-  value as `<feedback-ref>` above when both are populated.
+-- A separate `ForceMetadata` record carrying the structured
+-  `(actor, reason)` audit pair, attached at the carrying `Event` envelope
+-  level. Consumers MAY rely on payload `reason` alone; `ForceMetadata` is
+-  for structured audit pipelines.
+-
+ The wire payload shape is otherwise unchanged from
+ `StatusTransitionPayload`. No new fields, no removed fields.
+ 
+-### Unforced backward transitions are contract-invalid
+-
+-A `WPStatusChanged` event with a `from_lane → to_lane` pair drawn from the
+-family table but `force = False` is **contract-invalid**.
+-
+-The four family pairs enforced by the guard are:
+-
+-| `from_lane`   | `to_lane` |
+-|---------------|-----------|
+-| `in_progress` | `planned` |
+-| `for_review`  | `planned` |
+-| `in_review`   | `planned` |
+-| `approved`    | `planned` |
+-
+-- `validate_transition()` rejects such events via the **explicit
+-  review-rejection family guard**, which runs ahead of (and independent
+-  of) the lane matrix check. The guard fires regardless of whether
+-  `review_ref` or `reason` are populated, so the failure isolates to the
+-  missing `force = True`.
+-- The emitted violation message names the family explicitly. Consumers
+-  MAY route on the canonical substrings ``force=True`` and
+-  ``review-rejection`` in the violation list — both substrings are part
+-  of the published contract.
++### Why `force` is not required for the edge members
++
++`force` is the break-glass override. It bypasses the edge check, and in the
++status diary (`spec_kitty_events.diary`) a forced transition also skips the
++`from_lane` continuity check. While every member needed `force`, an ordinary
++rejection carried the override: a stale `approved → planned` arriving after
++`approved → done` reopened the completed WP. Unforced, the same stale event
++is dropped. Core's write authority has always accepted the three edges
++unforced, and the status-transition parity corpus acknowledges them.
++
++### Violation routing and consumers
++
++- An unforced `for_review → planned` produces a violation naming
++  ``force=True`` and the family name ``review-rejection``. Consumers MAY
++  route on either substring.
++- An unforced edge member without its evidence produces
++  ``requires review_ref`` or ``requires reason``.
+ - Bootstrap-planned events (`from_lane = None`, `to_lane = planned`,
+-  `force = True`) are NOT part of the review-rejection family and are
+-  NOT subject to this guard; see the bootstrap-planned section below.
+-- Consumers (materializers, projection engines, durable drain workers) MAY
+-  reject these events as graph violations and SHOULD classify them as
+-  **business-rule rejections**, not transient infrastructure failures.
+-- The CLI emit path in `spec-kitty` MUST NOT produce unforced backward
+-  transitions: either fail locally with a guidance message, or
+-  auto-promote `force=True` and synthesize a canonical `reason` per the
+-  recommended shape.
++  `force = True`) are NOT part of the review-rejection family; see the
++  bootstrap-planned section below.
++- Consumers MUST accept the three edge members unforced. A consumer that
++  rejected them as graph violations on the earlier contract must stop
++  doing so.
++- The CLI emit path in `spec-kitty` MAY write the three edge members
++  unforced. It MUST NOT write an unforced `for_review → planned`.
+ 
+ ### Relationship to `ReviewRollback`
+ 
+@@ -272,7 +263,7 @@ in the family. The two are complementary records:
+ 
+ - `ReviewRollback` = "the mission rolled back to phase X because of review
+   Y, affecting WPs [A, B, C]".
+-- `WPStatusChanged(force=True, ...)` per affected WP = "WP-A moved from
++- `WPStatusChanged` per affected WP = "WP-A moved from
+   `in_review` to `planned` as part of that rollback".
+ 
+ Consumers projecting state should reduce both event streams. Emitters MAY
+@@ -290,8 +281,8 @@ distinguishes them:
+   by `is_bootstrap_planned_event()`.
+ - Review-rejection family member:
+   `from_lane in {in_progress, for_review, in_review, approved}`,
+-  `to_lane = planned`, `force = True`, `reason` follows the recommended
+-  backward-rewind shape.
++  `to_lane = planned`; forced or, for the three core edges, unforced with
++  its evidence.
+ 
+ A consumer must not classify a bootstrap-planned event as a review
+ rejection or vice versa.
+@@ -310,7 +301,8 @@ to bypass forward guards or evidence requirements.
+ |---|---|---|
+ | `wp-review-rejection-cycle-replay` | `src/spec_kitty_events/conformance/fixtures/edge_cases/replay/wp_review_rejection_cycle.jsonl` | Full lifecycle replay stream including one review-rejection round-trip (`planned → claimed → in_progress → for_review → in_review → planned → claimed → in_progress → for_review → in_review → approved`). |
+ | `wp-status-changed-approved-rewind-valid` | `src/spec_kitty_events/conformance/fixtures/edge_cases/valid/wp_status_changed_approved_rewind.json` | Positive single-event `approved → planned` with `force=True` + reason and no `review_ref`; the forced family treats `review_ref` as optional/recommended. |
+-| `wp-status-changed-unforced-in-review-to-planned-invalid` | `src/spec_kitty_events/conformance/fixtures/edge_cases/invalid/wp_status_changed_unforced_in_review_to_planned.json` | Negative single-event `in_review → planned` with `force=False`. Validator MUST reject. |
++| `wp-status-changed-unforced-in-review-to-planned-valid` | `src/spec_kitty_events/conformance/fixtures/edge_cases/valid/wp_status_changed_unforced_in_review_to_planned.json` | Positive single-event `in_review → planned` with `force=False` and a `review_ref`. Siblings exist for `in_progress` and `approved`. |
++| `wp-status-changed-unforced-for-review-to-planned-invalid` | `src/spec_kitty_events/conformance/fixtures/edge_cases/invalid/wp_status_changed_unforced_for_review_to_planned.json` | Negative single-event `for_review → planned` with `force=False`. Validator MUST reject. |
+ 
+ Sibling missions cite these by manifest id when authoring regression
+ tests.
+diff --git a/docs/changelog/unreleased/8177-unforced-review-rejection.md b/docs/changelog/unreleased/8177-unforced-review-rejection.md
+new file mode 100644
+index 00000000..6a586d8f
+--- /dev/null
++++ b/docs/changelog/unreleased/8177-unforced-review-rejection.md
+@@ -0,0 +1,8 @@
++---
++section: Changed
++---
++
++- `validate_transition()` no longer requires `force=True` for the three review-rejection moves that are edges of core's lane machine: `in_progress -> planned` (needs a `reason`), `in_review -> planned` and `approved -> planned` (each needs a `review_ref`) (spec-kitty/spec-kitty#8177). **This widens the accept boundary:** an event the earlier validator rejected is now valid, and a consumer that rejected such events must stop. `for_review -> planned` is not a core edge and still needs `force=True`.
++  - Why: `force` is the override that also skips the status diary's `from_lane` continuity check. While every rejection had to be forced, a stale `approved -> planned` arriving after `approved -> done` reopened the completed work package. Core's write authority and the status-transition parity corpus already accepted the three edges unforced.
++  - Forced events of all four moves stay valid; recorded logs replay unchanged. `diary.reduce` is unchanged.
++  - Fixtures: `wp-status-changed-unforced-{in-review,in-progress,approved}-to-planned-invalid` are replaced by `...-valid` ids (same payloads, moved to `edge_cases/valid/`, `min_version` `11.6.0`). `reduce_status_events` no longer records a `TransitionAnomaly` for these events.
+diff --git a/docs/events/work-and-status.md b/docs/events/work-and-status.md
+index 094de59d..2f823564 100644
+--- a/docs/events/work-and-status.md
++++ b/docs/events/work-and-status.md
+@@ -2,7 +2,7 @@
+ title: Work and Status Events
+ description: The work-package lane-transition family and the append-only status diary reducer that together track where every work package sits on the kanban board.
+ doc_status: active
+-updated: 2026-12-10T00:00:00Z
++updated: 2026-12-13T00:00:00Z
+ type: Integration
+ kind: Reference
+ related:
+@@ -50,8 +50,10 @@ transition semantics.
+ `TransitionValidationResult` describing whether a `from_lane` → `to_lane` move
+ is permitted. Since 11.5.0 it checks core's lane machine (the unforced edges of
+ `wp_state.py` in spec-kitty, plus the package's initial `None` → `planned`
+-edge) and then the package's guard checks (`review_ref`, `reason`, evidence and
+-the review-rejection family). The write service is the write authority; the
++edge) and then the package's guard checks (`review_ref`, `reason` and evidence).
++A move back to `planned` out of `in_progress`, `in_review` or `approved` (the
++review-rejection family) needs no force; `for_review` → `planned` is not a core
++edge and does. The write service is the write authority; the
+ package mirrors it. `force=True` bypasses the edge check, never the guards.
+ 
+ | from | unforced targets |
+diff --git a/src/spec_kitty_events/conformance/fixtures/edge_cases/invalid/wp_status_changed_unforced_approved_to_planned.json b/src/spec_kitty_events/conformance/fixtures/edge_cases/valid/wp_status_changed_unforced_approved_to_planned.json
+similarity index 100%
+rename from src/spec_kitty_events/conformance/fixtures/edge_cases/invalid/wp_status_changed_unforced_approved_to_planned.json
+rename to src/spec_kitty_events/conformance/fixtures/edge_cases/valid/wp_status_changed_unforced_approved_to_planned.json
+diff --git a/src/spec_kitty_events/conformance/fixtures/edge_cases/invalid/wp_status_changed_unforced_in_progress_to_planned.json b/src/spec_kitty_events/conformance/fixtures/edge_cases/valid/wp_status_changed_unforced_in_progress_to_planned.json
+similarity index 100%
+rename from src/spec_kitty_events/conformance/fixtures/edge_cases/invalid/wp_status_changed_unforced_in_progress_to_planned.json
+rename to src/spec_kitty_events/conformance/fixtures/edge_cases/valid/wp_status_changed_unforced_in_progress_to_planned.json
+diff --git a/src/spec_kitty_events/conformance/fixtures/edge_cases/invalid/wp_status_changed_unforced_in_review_to_planned.json b/src/spec_kitty_events/conformance/fixtures/edge_cases/valid/wp_status_changed_unforced_in_review_to_planned.json
+similarity index 100%
+rename from src/spec_kitty_events/conformance/fixtures/edge_cases/invalid/wp_status_changed_unforced_in_review_to_planned.json
+rename to src/spec_kitty_events/conformance/fixtures/edge_cases/valid/wp_status_changed_unforced_in_review_to_planned.json
+diff --git a/src/spec_kitty_events/conformance/fixtures/manifest.json b/src/spec_kitty_events/conformance/fixtures/manifest.json
+index 1a651a64..c3e5545c 100644
+--- a/src/spec_kitty_events/conformance/fixtures/manifest.json
++++ b/src/spec_kitty_events/conformance/fixtures/manifest.json
+@@ -1821,36 +1821,36 @@
+       "min_version": "3.0.0"
+     },
+     {
+-      "id": "wp-status-changed-unforced-in-review-to-planned-invalid",
+-      "path": "edge_cases/invalid/wp_status_changed_unforced_in_review_to_planned.json",
+-      "expected_result": "invalid",
++      "id": "wp-status-changed-unforced-in-review-to-planned-valid",
++      "path": "edge_cases/valid/wp_status_changed_unforced_in_review_to_planned.json",
++      "expected_result": "valid",
+       "event_type": "WPStatusChanged",
+-      "notes": "Unforced backward transition in_review->planned with review_ref and reason populated; isolates missing force=True as the failure mode. validate_transition() MUST emit a violation containing both 'force=True' and 'review-rejection' via the explicit review-rejection family guard.",
+-      "min_version": "3.0.0"
++      "notes": "Unforced backward transition in_review->planned with its evidence (review_ref) populated. A core lane-machine edge: valid without force since 11.6.0. Before 11.6.0 the same payload was registered invalid under the id ending -invalid.",
++      "min_version": "11.6.0"
+     },
+     {
+-      "id": "wp-status-changed-unforced-in-progress-to-planned-invalid",
+-      "path": "edge_cases/invalid/wp_status_changed_unforced_in_progress_to_planned.json",
+-      "expected_result": "invalid",
++      "id": "wp-status-changed-unforced-in-progress-to-planned-valid",
++      "path": "edge_cases/valid/wp_status_changed_unforced_in_progress_to_planned.json",
++      "expected_result": "valid",
+       "event_type": "WPStatusChanged",
+-      "notes": "Unforced backward transition in_progress->planned with review_ref and reason populated. validate_transition() MUST emit a violation containing both 'force=True' and 'review-rejection' (substring 'in_progress' present in the family-guard message).",
+-      "min_version": "3.0.0"
++      "notes": "Unforced backward transition in_progress->planned with its evidence (reason) populated. A core lane-machine edge: valid without force since 11.6.0. Before 11.6.0 the same payload was registered invalid under the id ending -invalid.",
++      "min_version": "11.6.0"
+     },
+     {
+       "id": "wp-status-changed-unforced-for-review-to-planned-invalid",
+       "path": "edge_cases/invalid/wp_status_changed_unforced_for_review_to_planned.json",
+       "expected_result": "invalid",
+       "event_type": "WPStatusChanged",
+-      "notes": "Unforced backward transition for_review->planned with review_ref and reason populated. validate_transition() MUST emit a violation containing both 'force=True' and 'review-rejection' (substring 'for_review' present in the family-guard message).",
++      "notes": "Unforced backward transition for_review->planned with review_ref and reason populated. The one review-rejection family member that is not a core edge: validate_transition() MUST emit a violation containing both 'force=True' and 'review-rejection'.",
+       "min_version": "3.0.0"
+     },
+     {
+-      "id": "wp-status-changed-unforced-approved-to-planned-invalid",
+-      "path": "edge_cases/invalid/wp_status_changed_unforced_approved_to_planned.json",
+-      "expected_result": "invalid",
++      "id": "wp-status-changed-unforced-approved-to-planned-valid",
++      "path": "edge_cases/valid/wp_status_changed_unforced_approved_to_planned.json",
++      "expected_result": "valid",
+       "event_type": "WPStatusChanged",
+-      "notes": "Unforced backward transition approved->planned with review_ref and reason populated. validate_transition() MUST emit a violation containing both 'force=True' and 'review-rejection' (substring 'approved' present in the family-guard message).",
+-      "min_version": "3.0.0"
++      "notes": "Unforced backward transition approved->planned with its evidence (review_ref) populated. A core lane-machine edge: valid without force since 11.6.0. Before 11.6.0 the same payload was registered invalid under the id ending -invalid.",
++      "min_version": "11.6.0"
+     },
+     {
+       "id": "wp-status-changed-forced-in-progress-to-planned-valid",
+diff --git a/src/spec_kitty_events/status.py b/src/spec_kitty_events/status.py
+index 48a8e4d3..e746ef82 100644
+--- a/src/spec_kitty_events/status.py
++++ b/src/spec_kitty_events/status.py
+@@ -2,15 +2,16 @@
+ 
+ ## Review-Rejection Transition Family
+ 
+-The **review-rejection transition family** is the named set of legitimate
+-forced backward lane transitions in WPStatusChanged events:
++The **review-rejection transition family** is the named set of backward lane
++transitions that return a work package to ``planned`` in WPStatusChanged
++events:
+ 
+-    | from_lane    | to_lane |
+-    |--------------|---------|
+-    | in_progress  | planned |
+-    | for_review   | planned |
+-    | in_review    | planned |
+-    | approved     | planned |
++    | from_lane    | to_lane | core edge | force     |
++    |--------------|---------|-----------|-----------|
++    | in_progress  | planned | yes       | not needed |
++    | in_review    | planned | yes       | not needed |
++    | approved     | planned | yes       | not needed |
++    | for_review   | planned | no        | required  |
+ 
+ These transitions arise from user-deliberate rewinds in the work-package
+ lifecycle -- most commonly a review rejection that returns a WP to
+@@ -19,49 +20,53 @@ they are not graph errors.
+ 
+ ### Wire requirements
+ 
+-For every event in the family, the emitting agent MUST set:
++Three members are edges of core's lane machine and are valid **without**
++``force``, on the evidence core's own guards ask for:
+ 
+-1. ``force = True`` -- explicit acknowledgement that the transition is a
+-   user-deliberate rewind, not a forward step.
+-2. ``reason`` -- a non-empty string. Enforced by the existing
+-   ``StatusTransitionPayload`` model validator
+-   (``force=True requires a non-empty reason``).
++* ``in_progress -> planned`` -- a non-empty ``reason``.
++* ``in_review -> planned`` -- a non-empty ``review_ref``.
++* ``approved -> planned`` -- a non-empty ``review_ref``.
+ 
+-Recommended canonical ``reason`` shape::
++``for_review -> planned`` is not a core edge. Unforced it is rejected, by the
++family guard and by the edge check; the valid form is ``force = True`` with a
++non-empty ``reason`` (the ``StatusTransitionPayload`` rule
++``force=True requires a non-empty reason``).
+ 
+-    backward rewind: <from_lane> -> <to_lane>[: <feedback-ref>]
++A forced member needs a ``reason`` and no ``review_ref``. Forced events of
++the three edge members stay valid, so logs written while every member needed
++``force`` replay unchanged.
+ 
+-where ``<from_lane>`` / ``<to_lane>`` are the literal ``Lane`` enum values
+-and ``<feedback-ref>`` is optional. When present, the recommended URI shape
+-is ``feedback://<mission-slug>/<wp-id>/<timestamp>-<hash>.md``.
++Recommended ``reason`` shape for a forced member::
+ 
+-Optional but recommended for the four-pair review-rejection family:
++    backward rewind: <from_lane> -> <to_lane>[: <feedback-ref>]
+ 
+-* ``review_ref`` -- URI-shaped pointer to the review feedback artifact.
+-  Same value as ``<feedback-ref>`` above when both are populated.
+-* A separate ``ForceMetadata`` record carrying the structured
+-  ``(actor, reason)`` audit pair, attached at the carrying ``Event``
+-  envelope level. Consumers MAY rely on payload ``reason`` alone;
+-  ``ForceMetadata`` is for structured audit pipelines.
++where ``<feedback-ref>`` is optional; the recommended URI shape is
++``feedback://<mission-slug>/<wp-id>/<timestamp>-<hash>.md``.
+ 
+ The wire payload shape is otherwise unchanged from
+ ``StatusTransitionPayload``. No new fields, no removed fields.
+ 
+-### Unforced backward transitions are contract-invalid
++### Why force is not required for the edge members
+ 
+-A WPStatusChanged event with a ``from_lane -> to_lane`` pair drawn from the
+-family table but ``force = False`` is contract-invalid. The existing
+-``validate_transition()`` rejects such events via an explicit review-rejection family guard that runs before the lane matrix check; the violation message names ``force=True`` and the family name (``review-rejection``).
++``force`` is the break-glass override: it bypasses the edge check here, and
++in the status diary (``spec_kitty_events.diary``) a forced transition also
++skips the ``from_lane`` continuity check. Until this change every member
++needed ``force``, so an ordinary rejection carried the override: a stale
++``approved -> planned`` arriving after ``approved -> done`` reopened the
++completed WP. Unforced, the same stale event is dropped as not continuing the
++lane in force. Core's write authority has always accepted the three edges
++unforced (the status-transition parity corpus acknowledges them); the
++validator now agrees with it.
++
++### Violation routing
+ 
+-Consumers MAY route on the substring ``force=True`` or the substring ``review-rejection`` in the violation list to detect this family of failures without re-deriving family membership.
++An unforced ``for_review -> planned`` produces a violation naming
++``force=True`` and the family name (``review-rejection``). Consumers MAY
++route on either substring. An unforced edge member without its evidence
++produces ``requires review_ref`` or ``requires reason``.
+ 
+-Consumers (materializers, projection engines, durable drain workers) MAY
+-reject these events as graph violations and SHOULD classify them as
+-business-rule rejections, not transient infrastructure failures. The CLI
+-emit path in spec-kitty MUST NOT produce unforced backward transitions:
+-either fail locally with a guidance message, or auto-promote
+-``force=True`` and synthesize a canonical ``reason`` per the recommended
+-shape.
++The CLI emit path in spec-kitty MAY write the three edge members unforced.
++It MUST NOT write an unforced ``for_review -> planned``.
+ 
+ ### Relationship to ReviewRollback
+ 
+@@ -92,8 +97,8 @@ distinguishes them:
+   Identified by ``is_bootstrap_planned_event()``.
+ * Review-rejection family member:
+   ``from_lane in {in_progress, for_review, in_review, approved}``,
+-  ``to_lane = planned``, ``force = True``, ``reason`` follows the
+-  recommended backward-rewind shape.
++  ``to_lane = planned``; forced or, for the three core edges, unforced
++  with its evidence.
+ 
+ A consumer must not classify a bootstrap-planned event as a review
+ rejection or vice versa.
+@@ -117,14 +122,12 @@ The conformance fixture set under
+   full lifecycle replay stream including one review-rejection round-trip
+   (path: ``edge_cases/replay/wp_review_rejection_cycle.jsonl``).
+ * id ``wp-status-changed-approved-rewind-valid`` --
+-  positive single-event ``approved -> planned`` with
+-  ``force=True`` + reason
++  positive single-event forced ``approved -> planned``
+   (path: ``edge_cases/valid/wp_status_changed_approved_rewind.json``).
+-* id ``wp-status-changed-unforced-in-review-to-planned-invalid`` --
+-  negative single-event ``in_review -> planned`` with ``force=False``;
+-  validator MUST reject
+-  (path:
+-  ``edge_cases/invalid/wp_status_changed_unforced_in_review_to_planned.json``).
++* ids ``wp-status-changed-unforced-{in-progress,in-review,approved}-to-planned-valid`` --
++  the three edge members, unforced with their evidence.
++* id ``wp-status-changed-unforced-for-review-to-planned-invalid`` --
++  the one member that still needs ``force``; validator MUST reject.
+ 
+ Sibling missions cite these by manifest id when authoring regression
+ tests.
+@@ -181,9 +184,10 @@ A missing ``review_ref`` produces a violation containing
+ 
+ ### Contrast with the review-rejection family
+ 
+-The review-rejection family (``* -> planned``) is the opposite: it requires
+-``force=True`` plus a non-empty ``reason``, and ``review_ref`` is optional
+-when forced.
++The review-rejection family (``* -> planned``) follows the same split: its
++three core edges need no force and carry their evidence; ``for_review ->
++planned`` needs ``force=True`` plus a non-empty ``reason``. Unlike this
++family, a forced member needs no ``review_ref``.
+ 
+ ### Conformance fixtures
+ 
+@@ -708,13 +712,16 @@ def validate_transition(payload: StatusTransitionPayload) -> TransitionValidatio
+     if payload.from_lane is not None and payload.from_lane in TERMINAL_LANES and not payload.force:
+         violations.append(f"{payload.from_lane.value} is terminal; requires force=True to exit")
+ 
+-    # Explicit review-rejection family guard.
+-    # Fires regardless of review_ref / reason; isolates `force=True` as the
+-    # missing element so consumers do not have to infer it.
++    # Review-rejection family guard. Force is required only for the family
++    # member that is not an edge of core's lane machine (for_review -> planned).
++    # The three edge members are valid unforced on their evidence, checked
++    # below: force is an override, and an ordinary rejection must not carry it.
++    # The message isolates ``force=True`` so consumers do not have to infer it.
+     if (
+         not payload.force
+         and payload.from_lane is not None
+         and _is_review_rejection_pair(payload.from_lane, payload.to_lane)
++        and (payload.from_lane, payload.to_lane) not in _ALLOWED_TRANSITIONS
+     ):
+         violations.append(
+             f"review-rejection rollback {payload.from_lane.value} -> "
+@@ -726,10 +733,9 @@ def validate_transition(payload: StatusTransitionPayload) -> TransitionValidatio
+         if (payload.from_lane, payload.to_lane) not in _ALLOWED_TRANSITIONS:
+             violations.append(f"Transition {payload.from_lane} -> {payload.to_lane} is not allowed")
+ 
+-    # Guard conditions (checked regardless of force). The force-required
+-    # review-rejection family treats review_ref as optional when force=True;
+-    # older review rollback edges such as for_review -> in_progress still
+-    # require review_ref.
++    # Guard conditions (checked regardless of force). A forced review-rejection
++    # family member needs no review_ref; an unforced one out of a review lane
++    # does. The -> in_progress rewinds require review_ref either way.
+     review_ref_required = (payload.from_lane, payload.to_lane) in _REVIEW_REF_GATED_REWINDS or (
+         payload.from_lane in {Lane.FOR_REVIEW, Lane.IN_REVIEW, Lane.APPROVED}
+         and payload.to_lane is Lane.PLANNED
+diff --git a/tests/scenarios/status/PROMISES.md b/tests/scenarios/status/PROMISES.md
+index d5244621..53772fc8 100644
+--- a/tests/scenarios/status/PROMISES.md
++++ b/tests/scenarios/status/PROMISES.md
+@@ -27,7 +27,7 @@ runs them over real HTTP, also in `service-gate`. No `status/` promise is `@manu
+ | `PR-EVENTS-STATUS-TRANSITION-001` | Every status-transition parity case conforms to `case.schema.json`. | `conformance/status_transition_parity/`; #270 | python |
+ | `PR-EVENTS-STATUS-TRANSITION-002` | Every refusal case pins a code from the closed write-refusal codes and a reason URN from the closed set, or no reason. | `parity_corpus.WRITE_REFUSAL_CODES`, `REASON_URNS`; #270 | python |
+ | `PR-EVENTS-STATUS-TRANSITION-003` | Every refusal reason is reached by a case, or `unreachable.json` records why no request can reach it. | `unreachable.json`; #223, #270 | python |
+-| `PR-EVENTS-STATUS-TRANSITION-004` | `validate_transition`'s unforced edge check admits exactly the lane edges the corpus accepts from an unforced request. Of those, the full validation refuses only the review-rejection family (`* -> planned`), which the package requires to be forced although core acknowledges it unforced. | `status.validate_transition` (11.5.0 core edge graph); the review-rejection guard (`docs/events/work-and-status.md`); #237, #270 | python |
++| `PR-EVENTS-STATUS-TRANSITION-004` | `validate_transition`'s unforced edge check admits exactly the lane edges the corpus accepts from an unforced request. Every one of them is fully valid unforced once its guarded fields are present, the review-rejection family's three core edges (`in_progress`, `in_review`, `approved` `-> planned`) included. | `status.validate_transition` (11.5.0 core edge graph); the review-rejection guard (`docs/events/work-and-status.md`); #237, #270 | python |
+ | `PR-EVENTS-STATUS-TRANSITION-005` | Every other lane pair (an illegal twin) is refused unforced with an edge violation, and force lifts the edge check for every pair. | `status.validate_transition`; #237, #270 | python |
+ | `PR-EVENTS-STATUS-TRANSITION-006` | Every one-request case the corpus refuses as `illegal_transition` asks for a lane pair the edge graph refuses (or a lane outside the vocabulary). | `status.validate_transition`, `Lane`; #270 | python |
+ | `PR-EVENTS-STATUS-TRANSITION-007` | command-cli's authority applies every domain-layer case's request to its prior log and gives the acknowledgement, or the refusal code, reason, message (core-oracle cases) and unit, it pins. | `service/command-cli` write fold and guards (`Authority`); #237, #270 | jvm |
+diff --git a/tests/scenarios/status/README.md b/tests/scenarios/status/README.md
+index 32e0592b..e3703136 100644
+--- a/tests/scenarios/status/README.md
++++ b/tests/scenarios/status/README.md
+@@ -45,7 +45,7 @@ The fixture listers are the test-only `tests/support/status_fixtures.py`. Cucumb
+ | Assert | `Then every refusal pins a write-refusal code and a reason from the closed vocabularies` |
+ | Assert | `Then every refusal reason is reached by a case or has its cause recorded as unreachable` |
+ | Assert | `Then exactly the edges the corpus accepts pass the unforced edge check` |
+-| Assert | `Then of those edges only the review-rejection family is refused unforced, by its force guard` |
++| Assert | `Then every one of those edges is valid unforced once its guarded fields are present` |
+ | Assert | `Then every other pair is refused unforced with an edge violation` |
+ | Assert | `Then forcing any pair lifts the edge check` |
+ | Assert | `Then validate_transition refuses every requested pair` |
+diff --git a/tests/scenarios/status/conftest.py b/tests/scenarios/status/conftest.py
+index fa0cd485..2a46ef50 100644
+--- a/tests/scenarios/status/conftest.py
++++ b/tests/scenarios/status/conftest.py
+@@ -266,8 +266,8 @@ def _evidence() -> DoneEvidence:
+ def _payload(from_lane: str, to_lane: str, *, force: bool) -> StatusTransitionPayload:
+     """A payload carrying every field a guard asks for (reason, review_ref, done evidence).
+ 
+-    Guards that depend on the lane pair alone -- the terminal-lane exit and the review-rejection
+-    family, both lifted only by force -- can still object; the edge steps judge the edge check
++    Guards that depend on the lane pair alone -- the terminal-lane exit and the one
++    review-rejection family member off the core edges, both lifted only by force -- can still object; the edge steps judge the edge check
+     (``... is not allowed``) on its own, and one step pins which guards remain.
+     """
+     return StatusTransitionPayload(
+@@ -325,19 +325,21 @@ def legal_edges_are_the_corpus_edges(edge_verdicts: EdgeVerdicts) -> None:
+     )
+ 
+ 
+-@then("of those edges only the review-rejection family is refused unforced, by its force guard")
+-def only_review_rejection_needs_force(edge_verdicts: EdgeVerdicts) -> None:
+-    """The package requires force=True for the review-rejection family (``* -> planned``
+-    rewinds; docs/events/work-and-status.md), although core's write service acknowledges those
+-    edges unforced. Every other corpus edge is fully valid once its fields are present."""
+-    for pair in sorted(edge_verdicts.corpus_edges):
+-        refusals = edge_verdicts.unforced_all[pair]
+-        assert all("review-rejection" in v and "force=True" in v for v in refusals), (
+-            f"{pair}: refused unforced by {refusals}"
+-        )
+-    family = {p for p in edge_verdicts.corpus_edges if edge_verdicts.unforced_all[p]}
+-    assert family, "no corpus edge is in the review-rejection family"
+-    assert {to for _from, to in family} == {Lane.PLANNED.value}, sorted(family)
++@then("every one of those edges is valid unforced once its guarded fields are present")
++def corpus_edges_need_no_force(edge_verdicts: EdgeVerdicts) -> None:
++    """No edge core's write service acknowledges unforced needs force in the package. That
++    includes the review-rejection family's three core edges (``in_progress``, ``in_review`` and
++    ``approved`` ``-> planned``; docs/events/work-and-status.md)."""
++    refused = {
++        p: v for p in sorted(edge_verdicts.corpus_edges) if (v := edge_verdicts.unforced_all[p])
++    }
++    assert not refused, f"corpus edges refused unforced: {refused}"
++    rejections = {
++        p
++        for p in edge_verdicts.corpus_edges
++        if p[1] == Lane.PLANNED.value and p[0] != Lane.GENESIS.value
++    }
++    assert rejections, "the corpus accepts no unforced move back to planned"
+ 
+ 
+ @then("every other pair is refused unforced with an edge violation")
+diff --git a/tests/scenarios/status/transition/transition.feature b/tests/scenarios/status/transition/transition.feature
+index 5c32913d..2a6d8579 100644
+--- a/tests/scenarios/status/transition/transition.feature
++++ b/tests/scenarios/status/transition/transition.feature
+@@ -3,9 +3,9 @@
+ #   and by spec_kitty_events.status.validate_transition (the 11.5.0 core edge graph, #237).
+ # - The legal edges are the ones the corpus accepts from an unforced request; the steps never
+ #   list them. Their illegal twins are every other lane pair.
+-# - validate_transition is stricter than core's write service in one documented place: the
+-#   review-rejection family (* -> planned) needs force=True in the package, while the corpus
+-#   acknowledges those edges unforced. TRANSITION-004 pins that, from the data.
++# - validate_transition is no stricter than core's write service on the edges the corpus
++#   accepts: the review-rejection family's three core edges (* -> planned) need no force.
++#   TRANSITION-004 pins that, from the data.
+ # - PR-EVENTS-STATUS-TRANSITION-007 applies a request to a prior log, which only the services
+ #   (service/command-cli, service/event-log) do, so it is JVM-only (operator ruling on #289): bound
+ #   by Cucumber-JVM against command-cli's authority (TransitionSteps.java; the :command-cli runner
+@@ -38,7 +38,7 @@ Feature: A status transition is acknowledged or refused as the parity corpus pin
+     Given the lane edges the parity corpus accepts from an unforced request
+     When every pair of lanes is validated as a transition carrying every guarded field
+     Then exactly the edges the corpus accepts pass the unforced edge check
+-    And of those edges only the review-rejection family is refused unforced, by its force guard
++    And every one of those edges is valid unforced once its guarded fields are present
+ 
+   @promise:PR-EVENTS-STATUS-TRANSITION-005
+   Scenario: Every illegal twin is refused unless forced
+diff --git a/tests/test_status_diary_reducer.py b/tests/test_status_diary_reducer.py
+index 20421ee0..511098a6 100644
+--- a/tests/test_status_diary_reducer.py
++++ b/tests/test_status_diary_reducer.py
+@@ -2961,3 +2961,70 @@ class TestClaimTripleReplantOrdering:
+             shuffled = rows[:]
+             rng.shuffle(shuffled)
+             assert reduce(shuffled).to_dict() == expected
++
++
++class TestUnforcedRejectionCannotReopenCompletedWork:
++    """spec-kitty/spec-kitty#8177: a rejection back to ``planned`` that arrives after
++    the WP was completed is stale. Written unforced it must be dropped; written
++    forced it is applied, because ``force`` skips continuity. That difference is
++    why the contract no longer asks an ordinary rejection to be forced."""
++
++    def _done_log(self) -> list[dict[str, Any]]:
++        return [
++            _row(_ulid(1), from_lane="planned", to_lane="claimed", at=_t(1)),
++            _row(_ulid(2), from_lane="claimed", to_lane="in_progress", at=_t(2)),
++            _row(_ulid(3), from_lane="in_progress", to_lane="for_review", at=_t(3)),
++            _row(_ulid(4), from_lane="for_review", to_lane="in_review", at=_t(4)),
++            _row(
++                _ulid(5),
++                from_lane="in_review",
++                to_lane="approved",
++                at=_t(5),
++                actor="reviewer-a",
++                review_result=_REVIEW_RESULT,
++            ),
++            _row(
++                _ulid(6),
++                from_lane="approved",
++                to_lane="done",
++                at=_t(6),
++                actor="merge",
++                evidence=_DONE_EVIDENCE,
++            ),
++        ]
++
++    @pytest.mark.parametrize(
++        ("from_lane", "fields"),
++        [
++            pytest.param("approved", {"review_ref": "feedback://WP01/late"}, id="approved"),
++            pytest.param("in_progress", {"reason": "rework"}, id="in_progress"),
++        ],
++    )
++    def test_a_late_unforced_rejection_leaves_the_wp_done(
++        self, from_lane: str, fields: dict[str, Any]
++    ) -> None:
++        late = _row(
++            _ulid(7), from_lane=from_lane, to_lane="planned", at=_t(7), actor="reviewer-b", **fields
++        )
++
++        state = reduce([*self._done_log(), late])
++
++        assert state.work_packages["WP01"]["lane"] == "done"
++        assert state.work_packages["WP01"]["force_count"] == 0
++
++    def test_the_same_rejection_forced_reopens_the_wp(self) -> None:
++        """The hazard the unforced form avoids. Recorded forced rejections keep this
++        behaviour: history is not reinterpreted."""
++        late = _row(
++            _ulid(7),
++            from_lane="approved",
++            to_lane="planned",
++            at=_t(7),
++            actor="reviewer-b",
++            force=True,
++            reason="backward rewind: approved -> planned",
++        )
++
++        state = reduce([*self._done_log(), late])
++
++        assert state.work_packages["WP01"]["lane"] == "planned"
+diff --git a/tests/unit/test_conformance_semantic.py b/tests/unit/test_conformance_semantic.py
+index 5ce5f67a..4ab14dd0 100644
+--- a/tests/unit/test_conformance_semantic.py
++++ b/tests/unit/test_conformance_semantic.py
+@@ -39,18 +39,33 @@ def _unforced_payload(from_lane: str, to_lane: str) -> Dict[str, Any]:
+ 
+ 
+ @pytest.mark.parametrize(("from_lane", "to_lane"), _UNFORCED_BACKWARD_CASES)
+-def test_validate_event_rejects_unforced_review_rejection(from_lane: str, to_lane: str) -> None:
+-    """FR-001/FR-003: every review-rejection family transition without
+-    force=True fails through the public conformance gate."""
++def test_validate_event_requires_force_only_off_the_core_edges(
++    from_lane: str, to_lane: str
++) -> None:
++    """Through the public conformance gate, an unforced review-rejection with its
++    evidence passes when the pair is a core edge and fails, naming ``force=True``
++    and the family, when it is not (``for_review -> planned``)."""
+     payload = _unforced_payload(from_lane, to_lane)
+     result = validate_event(payload, "WPStatusChanged")
+-    assert not result.valid, f"Unforced {from_lane}->{to_lane} should fail; got valid=True"
+-    assert result.model_violations
++    if from_lane != "for_review":
++        assert result.valid, result.model_violations
++        return
++    assert not result.valid
+     messages = [v.message for v in result.model_violations]
+     assert any("force=True" in m for m in messages), messages
+     assert any("review-rejection" in m for m in messages), messages
+ 
+ 
++def test_validate_event_rejects_unforced_review_exit_without_review_ref() -> None:
++    """The evidence stays required: an unforced ``approved -> planned`` with no
++    ``review_ref`` fails."""
++    payload = _unforced_payload("approved", "planned")
++    payload["review_ref"] = None
++    result = validate_event(payload, "WPStatusChanged")
++    assert not result.valid
++    assert any("requires review_ref" in v.message for v in result.model_violations)
++
++
+ def test_validate_event_accepts_forced_review_rejection_with_reason() -> None:
+     """FR-004: the forced backward transition with non-empty reason passes."""
+     payload = _unforced_payload("in_review", "planned")
+@@ -108,7 +123,7 @@ def test_validate_event_still_rejects_force_with_empty_reason() -> None:
+ def test_validate_event_violation_messages_preserve_routing_substrings() -> None:
+     """FR-002: routing substrings 'force=True' and 'review-rejection'
+     are preserved verbatim from validate_transition()."""
+-    payload = _unforced_payload("approved", "planned")
++    payload = _unforced_payload("for_review", "planned")
+     result = validate_event(payload, "WPStatusChanged")
+     assert not result.valid
+     messages = [v.message for v in result.model_violations]
+diff --git a/tests/unit/test_fixtures.py b/tests/unit/test_fixtures.py
+index 8da4c6af..f0b443fd 100644
+--- a/tests/unit/test_fixtures.py
++++ b/tests/unit/test_fixtures.py
+@@ -305,23 +305,25 @@ class TestEdgeCaseFixtures:
+     # force-required-review-rejection-01KRWWVJ)
+     # ---------------------------------------------------------------------
+     #
+-    # For each of the four family pairs (in_progress, for_review, in_review,
++    # For the four family pairs (in_progress, for_review, in_review,
+     # approved -> planned) we have:
+-    #   - INVALID: force=False with review_ref+reason populated; the missing
++    #   - INVALID: for_review -> planned with force=False and review_ref+reason
++    #     populated. It is the one member that is not a core edge; the missing
+     #     `force=True` is the isolated failure. validate_transition() MUST
+     #     emit a violation containing both the substrings "force=True" and
+     #     "review-rejection".
+-    #   - VALID:   force=True with non-empty reason and review_ref omitted;
+-    #     validate_transition() MUST return valid=True.
++    #   - VALID:   the three core-edge members with force=False and their
++    #     evidence; and every member with force=True, a non-empty reason and
++    #     review_ref omitted.
+ 
+     REVIEW_REJECTION_INVALID_FIXTURES = [
+-        "edge_cases/invalid/wp_status_changed_unforced_in_review_to_planned.json",
+-        "edge_cases/invalid/wp_status_changed_unforced_in_progress_to_planned.json",
+         "edge_cases/invalid/wp_status_changed_unforced_for_review_to_planned.json",
+-        "edge_cases/invalid/wp_status_changed_unforced_approved_to_planned.json",
+     ]
+ 
+     REVIEW_REJECTION_VALID_FIXTURES = [
++        "edge_cases/valid/wp_status_changed_unforced_in_review_to_planned.json",
++        "edge_cases/valid/wp_status_changed_unforced_in_progress_to_planned.json",
++        "edge_cases/valid/wp_status_changed_unforced_approved_to_planned.json",
+         "edge_cases/valid/wp_status_changed_approved_rewind.json",
+         "edge_cases/valid/wp_status_changed_forced_in_progress_to_planned.json",
+         "edge_cases/valid/wp_status_changed_forced_for_review_to_planned.json",
+@@ -630,11 +632,11 @@ class TestReviewRejectionCycle:
+                 f"Unexpected force=True at lamport_clock={event['lamport_clock']}"
+             )
+ 
+-    def test_unforced_backward_fixture_is_contract_invalid(self) -> None:
+-        """The unforced in_review->planned single-event fixture MUST be rejected by
++    def test_unforced_backward_fixture_off_the_core_edges_is_contract_invalid(self) -> None:
++        """The unforced for_review->planned single-event fixture MUST be rejected by
+         validate_transition() — the canonical contract enforcer. The fixture is
+         Pydantic-valid (force=False with no reason is structurally legal), so the
+-        invalidity lives at the transition matrix layer, not the model layer.
++        invalidity lives at the transition layer, not the model layer.
+         """
+         from spec_kitty_events.status import (
+             StatusTransitionPayload,
+@@ -643,7 +645,7 @@ class TestReviewRejectionCycle:
+ 
+         full = (
+             _FIXTURES_DIR
+-            / "edge_cases/invalid/wp_status_changed_unforced_in_review_to_planned.json"
++            / "edge_cases/invalid/wp_status_changed_unforced_for_review_to_planned.json"
+         )
+         with open(full, encoding="utf-8") as f:
+             data = json.load(f)
+diff --git a/tests/unit/test_status.py b/tests/unit/test_status.py
+index 027a45f9..904da2bc 100644
+--- a/tests/unit/test_status.py
++++ b/tests/unit/test_status.py
+@@ -2075,13 +2075,13 @@ class TestReviewRejectionFamily:
+                 }
+             )
+ 
+-    def test_unforced_rollback_rejects_with_force_violation_even_with_review_ref_and_reason(
++    def test_unforced_rollback_with_evidence_needs_force_only_off_the_core_edges(
+         self, from_lane: str
+     ) -> None:
+-        """The family guard MUST fire on force=False rollbacks even when
+-        ``reason`` and ``review_ref`` are populated. The violation MUST name
+-        ``force=True`` AND the family name ``review-rejection`` so consumers
+-        can route on either substring.
++        """With ``reason`` and ``review_ref`` populated, the three members that are
++        core edges are valid unforced. ``for_review -> planned`` is not a core edge:
++        it is rejected, and its violation names ``force=True`` AND the family name
++        ``review-rejection`` so consumers can route on either substring.
+         """
+         payload = StatusTransitionPayload(
+             **{
+@@ -2097,14 +2097,36 @@ class TestReviewRejectionFamily:
+             }
+         )
+         result = validate_transition(payload)
+-        assert result.valid is False, (
+-            f"Expected unforced {from_lane} -> planned to be invalid; "
+-            f"violations: {result.violations}"
+-        )
+-        assert any("force=True" in v and "review-rejection" in v for v in result.violations), (
+-            f"Expected a violation containing both 'force=True' and "
+-            f"'review-rejection'; got: {result.violations}"
++        if from_lane == "for_review":
++            assert result.valid is False
++            assert any("force=True" in v and "review-rejection" in v for v in result.violations), (
++                f"Expected a violation containing both 'force=True' and "
++                f"'review-rejection'; got: {result.violations}"
++            )
++        else:
++            assert result.valid is True, (
++                f"Expected unforced {from_lane} -> planned with evidence to be valid; "
++                f"violations: {result.violations}"
++            )
++
++    def test_unforced_rollback_without_its_evidence_is_rejected(self, from_lane: str) -> None:
++        """Dropping ``force`` did not drop the evidence: an unforced rejection out of
++        a review lane needs ``review_ref``, and out of ``in_progress`` a ``reason``.
++        """
++        payload = StatusTransitionPayload(
++            **{
++                **VALID_TRANSITION_DATA,
++                "from_lane": from_lane,
++                "to_lane": "planned",
++                "force": False,
++                "reason": None,
++                "review_ref": None,
++            }
+         )
++        result = validate_transition(payload)
++        assert result.valid is False
++        needed = "requires reason" if from_lane == "in_progress" else "requires review_ref"
++        assert any(needed in v for v in result.violations), result.violations
+ 
+     def test_forced_rollback_with_reason_is_accepted(self, from_lane: str) -> None:
+         """force=True + reason + review_ref is valid for every family member."""
+-- 
+2.43.0
+
