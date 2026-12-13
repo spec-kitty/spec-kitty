@@ -1,0 +1,1 @@
+- The runtime-bridge seam guard checks its structural guarantees directly: no seam imports the bridge, public re-exports are the owning seam's objects, and io-seam calls go through the seam. It no longer keeps a 90-name list of moved helpers with a count floor that every later deletion had to lower.
