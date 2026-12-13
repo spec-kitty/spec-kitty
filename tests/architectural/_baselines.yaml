@@ -9,19 +9,12 @@
 #   kitty-specs/slice-f-multi-context-extensibility-01KRX5C8/contracts/
 #   ratchet-baseline-format.md
 #
-# What a cap is: a budget that makes growth visible. It is not a
-# shrink-only limit. When an allowlist legitimately grows, raise its cap
-# in the same PR; that is the ordinary response, and no offsetting
-# reduction elsewhere is expected. What a cap does not do: it does not
-# drain the list. An allowlist that should end is priced debt with an
-# owner (ADR 2026-09-30-1), whatever its cap says.
-#
 # Per-PR edit policy:
-# - Raising a cap takes the YAML diff in the same PR plus a
-#   `# justification:` comment on the changed line saying what grew and
-#   why. A PR that grows category_7_grandfathered must link a follow-up
-#   tracker ticket per FR-303.
-# - Lowering a cap needs no extra step (just edit the number).
+# - Growing a baseline requires the YAML diff in the same PR PLUS a
+#   `# justification:` comment on the changed line naming why growth
+#   is acceptable. A PR that grows category_7_grandfathered must link
+#   a follow-up tracker ticket per FR-303.
+# - Shrinkage requires no extra workflow steps (just edit the number).
 
 # Runtime outbound ledgers (PR #3888): independent caps, not derived from live sets.
 test_layer_rules:
