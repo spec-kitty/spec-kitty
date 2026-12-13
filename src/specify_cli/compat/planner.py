@@ -195,6 +195,8 @@ class ProjectStatus:
         min_supported: MIN_SUPPORTED_SCHEMA at this build.
         max_supported: MAX_SUPPORTED_SCHEMA at this build.
         metadata_error: Short human description when state == CORRUPT.
+        recorded_version: The project's recorded Spec Kitty version when
+            state == BELOW_FLOOR (for the human message; not in the JSON contract).
     """
 
     state: ProjectState
@@ -203,6 +205,7 @@ class ProjectStatus:
     min_supported: int
     max_supported: int
     metadata_error: str | None
+    recorded_version: str | None = None
 
 
 @dataclass(frozen=True)
@@ -419,6 +422,12 @@ def decide(
     if state == ProjectState.TOO_NEW and safety == Safety.UNSAFE:
         return Decision.BLOCK_CLI_UPGRADE, Fr023Case.PROJECT_TOO_NEW_FOR_CLI
 
+    # Row 2b: BELOW_FLOOR + UNSAFE → block (#8132 operator ruling 2026-12-13): this CLI
+    # no longer ships the migrations that bring such a project to the floor, so a
+    # mutating command would work on state no supported upgrade produced.
+    if state == ProjectState.BELOW_FLOOR and safety == Safety.UNSAFE:
+        return Decision.BLOCK_UPGRADE_FLOOR, Fr023Case.PROJECT_BELOW_UPGRADE_FLOOR
+
     # Row 3: STALE or LEGACY + UNSAFE → block project migration
     if state in (ProjectState.STALE, ProjectState.LEGACY) and safety == Safety.UNSAFE:
         return Decision.BLOCK_PROJECT_MIGRATION, Fr023Case.PROJECT_MIGRATION_NEEDED
@@ -561,6 +570,7 @@ def _scan_project(
     project_root_resolver: Callable[[Path], Path | None],
     min_supported: int,
     max_supported: int,
+    cli_version: str | None = None,
 ) -> ProjectStatus:
     """Scan the project state by walking from cwd upward.
 
@@ -568,6 +578,9 @@ def _scan_project(
         project_root_resolver: Callable(start: Path) → Path | None.
         min_supported: Minimum supported schema version.
         max_supported: Maximum supported schema version.
+        cli_version: The installed CLI version. When given, a readable project
+            (LEGACY, STALE or COMPATIBLE schema) below the upgrade floor is
+            reported as BELOW_FLOOR (:func:`specify_cli.upgrade.floor.project_floor_refusal`).
 
     Returns:
         A :class:`ProjectStatus`.
@@ -647,13 +660,16 @@ def _scan_project(
 
     # No schema_version field → LEGACY
     if schema_version is None:
-        return ProjectStatus(
-            state=ProjectState.LEGACY,
-            project_root=project_root,
-            schema_version=None,
-            min_supported=min_supported,
-            max_supported=max_supported,
-            metadata_error=None,
+        return _below_floor_or(
+            ProjectStatus(
+                state=ProjectState.LEGACY,
+                project_root=project_root,
+                schema_version=None,
+                min_supported=min_supported,
+                max_supported=max_supported,
+                metadata_error=None,
+            ),
+            cli_version,
         )
 
     # Validate integer in [0, 1000] (CHK021)
@@ -675,7 +691,7 @@ def _scan_project(
     else:
         state = ProjectState.COMPATIBLE
 
-    return ProjectStatus(
+    status = ProjectStatus(
         state=state,
         project_root=project_root,
         schema_version=schema_version,
@@ -683,6 +699,27 @@ def _scan_project(
         max_supported=max_supported,
         metadata_error=None,
     )
+    return status if state == ProjectState.TOO_NEW else _below_floor_or(status, cli_version)
+
+
+def _below_floor_or(status: ProjectStatus, cli_version: str | None) -> ProjectStatus:
+    """*status* as BELOW_FLOOR when the upgrade floor refuses its project, else unchanged.
+
+    Applies to a readable project only (LEGACY, STALE, COMPATIBLE); a corrupt or too-new
+    project keeps its own, stronger block. The floor overrides STALE and LEGACY because
+    ``spec-kitty upgrade``, the remedy those states name, refuses such a project. Only a
+    recorded version decides here: a project whose metadata names no version keeps its
+    schema verdict, and ``spec-kitty upgrade`` reports its own unknown-version refusal.
+    """
+    if cli_version is None or status.project_root is None:
+        return status
+    from specify_cli.upgrade.detector import VersionDetector  # noqa: PLC0415 - light; off the no-project path
+    from specify_cli.upgrade.floor import project_floor_refusal  # noqa: PLC0415
+
+    recorded = VersionDetector(status.project_root).detect_version()
+    if recorded == "unknown" or project_floor_refusal(status.project_root, cli_version) is None:
+        return status
+    return replace(status, state=ProjectState.BELOW_FLOOR, recorded_version=recorded)
 
 
 def _migration_step_from(migration: Any) -> MigrationStep:
@@ -1168,7 +1205,11 @@ def _plan_impl(
 
     # --- Step 2: Scan project ---
     min_supported, max_supported = _get_schema_bounds()
-    project_status = _scan_project(project_root_resolver, min_supported, max_supported)
+    # The floor reads the version this CLI stamps on projects and upgrades to (``__version__``),
+    # as ``upgrade`` and ``init`` do, so a test-mode build is exempt the same way everywhere.
+    from specify_cli import __version__ as _stamping_version  # noqa: PLC0415
+
+    project_status = _scan_project(project_root_resolver, min_supported, max_supported, cli_version=_stamping_version)
 
     # --- Step 3: Classify safety ---
     safety = classify(invocation)

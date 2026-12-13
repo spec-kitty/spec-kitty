@@ -47,7 +47,7 @@ pytestmark = [pytest.mark.integration, pytest.mark.git_repo]
 @pytest.mark.parametrize("current", ["unknown", "3.2.7rc1"])
 @pytest.mark.parametrize("target", ["", "not-a-version", "3.2.7\\x1b[31m"])
 def test_target_validator_refuses_malformed_before_selection(current: str, target: str) -> None:
-    from specify_cli.upgrade.runner import validate_upgrade_target
+    from specify_cli.upgrade.floor import validate_upgrade_target
 
     error = validate_upgrade_target(current, target)
     assert error is not None
@@ -57,13 +57,13 @@ def test_target_validator_refuses_malformed_before_selection(current: str, targe
 
 @pytest.mark.parametrize("target", ["4.0.0rc1", "4.0.0rc2", "4.0.0", "4.0.1", "99.0"])
 def test_target_validator_keeps_equal_and_higher_eligibility(target: str) -> None:
-    from specify_cli.upgrade.runner import validate_upgrade_target
+    from specify_cli.upgrade.floor import validate_upgrade_target
 
     assert validate_upgrade_target("4.0.0rc1", target) is None
 
 
 def test_target_validator_diagnoses_malformed_known_current() -> None:
-    from specify_cli.upgrade.runner import validate_upgrade_target
+    from specify_cli.upgrade.floor import validate_upgrade_target
 
     assert validate_upgrade_target("broken", "3.2.7rc1") == "Invalid project metadata version: broken"
 
@@ -71,7 +71,7 @@ def test_target_validator_diagnoses_malformed_known_current() -> None:
 @pytest.mark.parametrize("current", ["0.6.4", "2.0.11", "3.2.6.2", "3.2.7rc1"])
 def test_target_validator_refuses_a_project_below_the_upgrade_floor(current: str) -> None:
     """A project last upgraded before 3.2.7 is refused, naming the release to upgrade through."""
-    from specify_cli.upgrade.runner import UPGRADE_FLOOR_REFUSED, UPGRADE_FLOOR_VERSION, validate_upgrade_target
+    from specify_cli.upgrade.floor import UPGRADE_FLOOR_REFUSED, UPGRADE_FLOOR_VERSION, validate_upgrade_target
 
     error = validate_upgrade_target(current, "4.0.0")
 
@@ -84,14 +84,14 @@ def test_target_validator_refuses_a_project_below_the_upgrade_floor(current: str
 
 @pytest.mark.parametrize("current", ["3.2.7", "3.2.8", "4.0.0rc1", "4.0.0rc8"])
 def test_target_validator_accepts_a_project_at_or_above_the_upgrade_floor(current: str) -> None:
-    from specify_cli.upgrade.runner import validate_upgrade_target
+    from specify_cli.upgrade.floor import validate_upgrade_target
 
     assert validate_upgrade_target(current, "4.0.0") is None
 
 
 def test_target_validator_refuses_an_unknown_version_project_without_a_ledger(tmp_path: Path) -> None:
     """No readable version and no migration ledger: the project cannot be shown to be at the floor."""
-    from specify_cli.upgrade.runner import UPGRADE_FLOOR_REFUSED, validate_upgrade_target
+    from specify_cli.upgrade.floor import UPGRADE_FLOOR_REFUSED, validate_upgrade_target
 
     (tmp_path / ".kittify").mkdir()
 
@@ -118,7 +118,7 @@ def test_a_target_refusal_carries_a_code_only_for_the_floor(tmp_path: Path, curr
 
     The text a caller shows is unchanged: ``validate_upgrade_target`` returns the same message.
     """
-    from specify_cli.upgrade.runner import upgrade_target_refusal, validate_upgrade_target
+    from specify_cli.upgrade.floor import upgrade_target_refusal, validate_upgrade_target
 
     if with_kittify:
         (tmp_path / ".kittify").mkdir()
@@ -157,7 +157,7 @@ def _write_ledger(root: Path, partition: str, lines: list[str]) -> None:
 @pytest.mark.parametrize("partition", _LEDGER_PARTITIONS)
 def test_target_validator_accepts_an_unknown_version_project_whose_ledger_proves_the_floor(tmp_path: Path, partition: str) -> None:
     """A well-formed ledger record written by a release at or above the floor establishes eligibility."""
-    from specify_cli.upgrade.runner import validate_upgrade_target
+    from specify_cli.upgrade.floor import validate_upgrade_target
 
     _write_ledger(tmp_path, partition, [_ledger_line("4.0.0rc1", "3.2.6_retired_step"), _ledger_line("4.0.0rc8")])
 
@@ -178,7 +178,7 @@ def test_target_validator_accepts_an_unknown_version_project_whose_ledger_proves
 )
 def test_target_validator_refuses_an_unknown_version_project_whose_ledger_proves_nothing(tmp_path: Path, lines: list[str], reason: str) -> None:
     """An empty, malformed or implausible ledger is not evidence that the project is at the floor."""
-    from specify_cli.upgrade.runner import UPGRADE_FLOOR_REFUSED, validate_upgrade_target
+    from specify_cli.upgrade.floor import UPGRADE_FLOOR_REFUSED, validate_upgrade_target
 
     _write_ledger(tmp_path, _LEDGER_PARTITIONS[0], lines)
 
@@ -192,7 +192,7 @@ def test_target_validator_refuses_an_unknown_version_project_whose_ledger_proves
 @pytest.mark.parametrize("build", ["0.5.0-dev", "0.0.0-dev"])
 def test_a_development_build_below_the_floor_is_not_held_to_it(tmp_path: Path, build: str) -> None:
     """The floor binds releases; a dev or test build below it upgrades what it stamped itself."""
-    from specify_cli.upgrade.runner import validate_upgrade_target
+    from specify_cli.upgrade.floor import validate_upgrade_target
 
     (tmp_path / ".kittify").mkdir()
 
@@ -203,14 +203,14 @@ def test_a_development_build_below_the_floor_is_not_held_to_it(tmp_path: Path, b
 
 
 def test_target_validator_leaves_a_directory_without_kittify_alone(tmp_path: Path) -> None:
-    from specify_cli.upgrade.runner import validate_upgrade_target
+    from specify_cli.upgrade.floor import validate_upgrade_target
 
     assert validate_upgrade_target("unknown", "4.0.0", tmp_path) is None
 
 
 def test_upgrade_refuses_a_project_below_the_floor_and_writes_nothing(tmp_path: Path) -> None:
     """The real command exits non-zero with the floor remedy, before any migration runs."""
-    from specify_cli.upgrade.runner import UPGRADE_FLOOR_REFUSED
+    from specify_cli.upgrade.floor import UPGRADE_FLOOR_REFUSED
 
     project = tmp_path / "proj"
     _init_project(project, version="3.2.6")

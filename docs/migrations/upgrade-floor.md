@@ -6,7 +6,7 @@ kind: How-To
 audience:
 - profile: external/project-owner
   guidance_text: Written for the Project Owner reader.
-updated: '2026-12-11T00:00:00Z'
+updated: '2026-12-13T00:00:00Z'
 related:
 - guides/how-to/installation/upgrade-project
 - changelog/CHANGELOG
@@ -14,7 +14,9 @@ related:
 
 # Upgrading a project older than 3.2.7
 
-Use this page when `spec-kitty upgrade` refuses with `UPGRADE_FLOOR_REFUSED`.
+Use this page when `spec-kitty upgrade` or `spec-kitty init` refuses with `UPGRADE_FLOOR_REFUSED`,
+or when another command says the project was last upgraded by a release older than 3.2.7 and
+cannot run.
 
 ## What changed
 
@@ -49,6 +51,22 @@ hops. The version that last upgraded a project is recorded as `spec_kitty.versio
 
 If you use `pip` or `uv` instead of `pipx`, install `spec-kitty-cli==3.2.7` the same way you
 installed Spec Kitty, then the current release.
+
+## What still works before you upgrade
+
+On a project below 3.2.7, the current release runs only commands that report without changing
+anything: `spec-kitty doctor` checks without a repair flag (`--fix`, `--apply`, `--prune`,
+`--repair`, `--close-stale`), `spec-kitty migrate ledger` and the `--dry-run` form of the other
+`spec-kitty migrate` commands, `spec-kitty agent tasks status`, the read-only
+`spec-kitty orchestrator-api` queries (for example `mission-state`), help and version.
+Every command that would change the project refuses until it is upgraded through 3.2.7, because
+it would work on files that no supported upgrade produced.
+
+`spec-kitty init` refuses too. Running it on an existing project below 3.2.7 used to record the
+current release's version without upgrading anything, after which `spec-kitty upgrade` skipped
+every step the project still needed. To start over instead of upgrading, back up `.kittify/`,
+remove it, and run `spec-kitty init` again; the new configuration does not carry over your old
+charter or settings.
 
 ## Projects from very old releases
 
