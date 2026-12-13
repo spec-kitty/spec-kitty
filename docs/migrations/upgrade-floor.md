@@ -79,6 +79,14 @@ every step the project still needed. To start over instead of upgrading, back up
 remove it, and run `spec-kitty init` again; the new configuration does not carry over your old
 charter or settings.
 
+## What the refusal does not cover
+
+A project that records no version at all (`.kittify/metadata.yaml` is missing, or has no
+`spec_kitty.version`) is not refused by `spec-kitty init` or by the commands that change the
+project, and `spec-kitty init` on it records the current release's version. `spec-kitty upgrade`
+is the command that judges such a project, by its migration ledger (see below), so run it
+before you rely on a project in that state.
+
 ## Projects from very old releases
 
 Some early releases (for example 0.2.0 and the 2.0.x line) were never published on PyPI.
