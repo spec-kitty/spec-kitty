@@ -40,8 +40,8 @@ from mission_runtime import CommitTarget, OwnedCheckout, OwnedRefusalCode, route
 from runtime.next import runtime_bridge_identity as _identity_seam
 from runtime.next._internal_runtime.events import RuntimeEventEmitter
 from specify_cli.coordination.workspace import CoordinationWorkspace
-from specify_cli.core.constants import KITTY_SPECS_DIR
-from specify_cli.lanes.branch_naming import resolve_mid8
+from kernel.project_layout import KITTY_SPECS_DIR
+from mission_runtime import resolve_mid8
 
 logger = logging.getLogger(__name__)
 
@@ -94,7 +94,7 @@ def resolve_commit_target(
 ) -> tuple[str, Path, CommitTarget]:
     """Pure decision lifted out of ``_wrap_with_decision_git_log`` (T019, #2531 WP05; moved here by #2560).
 
-    Derives ``mid8`` (:func:`specify_cli.lanes.branch_naming.resolve_mid8`, a
+    Derives ``mid8`` (:func:`mission_runtime.resolve_mid8`, a
     pure string derivation), enforces the fail-closed mid8-required invariant
     for a coordination-routing mission, and computes the ``CommitTarget`` plus
     the worktree_root CANDIDATE the caller should land decisions on.

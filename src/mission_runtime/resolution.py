@@ -2629,7 +2629,7 @@ def _issue_matrix_object_path(
     ``filename`` selects between the structured (``.json``) object and the
     legacy markdown failover (``.md``, FR-013, #5222/F3) at the SAME ref.
     """
-    from specify_cli.core.constants import KITTY_SPECS_DIR
+    from kernel.project_layout import KITTY_SPECS_DIR
     from specify_cli.missions._read_path_resolver import candidate_feature_dir_for_mission
 
     candidate_dir = candidate_feature_dir_for_mission(primary_root, mission_slug, resolver=resolver)
