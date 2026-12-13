@@ -34,7 +34,9 @@ _ISSUE_NAMED = re.compile(r"^test_(?:issue|repro)_\d{3,}")
 # anti-pattern activation fix. A reviewed keep-verdict (legitimate issue-named repro).
 # 2026-10-04: lowered 84 -> 83; #5621 retired tests/regressions/
 # test_issue_4962_charter_encoding.py after porting its last case to a seam test.
-_HIGH_WATER = 83
+# 2026-12-13: lowered 83 -> 82; #8095 retired tests/upgrade/
+# test_issue_4872_lifecycle_migration_retry.py with the migration it exercised.
+_HIGH_WATER = 82
 
 
 def _is_issue_named(filename: str) -> bool:

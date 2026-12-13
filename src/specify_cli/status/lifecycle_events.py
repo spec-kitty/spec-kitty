@@ -1187,7 +1187,6 @@ __all__ = [
     "LIFECYCLE_EVENT_TYPES",
     "AUTHORITATIVE_NON_LANE_EVENT_TYPES",
     "is_authoritative_non_lane_event_type",
-    "PROJECT_EVENTS_FILENAME",
     "MISSION_EVENTS_FILENAME",
     "project_event_log_path",
     "mission_event_log_path",

@@ -225,8 +225,7 @@ class TestUpgradeWithAllMissions:
         subprocess.run(["git", "commit", "-m", "init"], cwd=project_dir, check=True, capture_output=True)
 
         # Run upgrade. ``--yes`` is required here: a freshly-init'd project can
-        # carry pending idempotent migrations (e.g. 3.2.8_provision_kitty_env,
-        # migrate_lifecycle_envelope) that upgrade confirms interactively before
+        # carry pending idempotent migrations (e.g. 3.2.8_provision_kitty_env) that upgrade confirms interactively before
         # applying. Previously this subprocess had no stdin and no `--yes`, but
         # the prompt was masked on a plain local checkout by an over-broad
         # "connected teamspace" detector (routing-derived repo/project slug)

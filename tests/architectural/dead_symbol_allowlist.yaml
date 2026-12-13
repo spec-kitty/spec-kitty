@@ -488,21 +488,6 @@ entries:
   category: category_a_slice_f_deferred
   rationale: 'M2 canonical integration 2026-08-22: F2-T1 journal append entry point exported for callers
     that land with the F1-strict cutover. TODO(triage): wire or drop from __all__.'
-- module: specify_cli.status.migrate_lifecycle_envelope
-  name: MigrationAction
-  category: category_a_slice_f_deferred
-  rationale: 'M2 canonical integration 2026-08-22: F2-T1 one-shot migration result type; module not wired
-    yet. TODO(triage): wire or drop from __all__.'
-- module: specify_cli.status.migrate_lifecycle_envelope
-  name: MigrationManifest
-  category: category_a_slice_f_deferred
-  rationale: 'M2 canonical integration 2026-08-22: F2-T1 one-shot migration result type; module not wired
-    yet. TODO(triage): wire or drop from __all__.'
-- module: specify_cli.status.migrate_lifecycle_envelope
-  name: MigrationRowResult
-  category: category_a_slice_f_deferred
-  rationale: 'M2 canonical integration 2026-08-22: F2-T1 one-shot migration result type; module not wired
-    yet. TODO(triage): wire or drop from __all__.'
 - module: charter.encoding_recovery
   name: EncodingRecoveryResult
   category: category_b_grandfathered_legacy

@@ -45,7 +45,12 @@ from ._doctor_shared import console
 
 __all__ = ["register"]
 
-_HEAL_HINT = "spec-kitty migrate  # applies pending provenance migrations"
+#: Regenerating each carrier writes portable tokens (the fixed emit path). ``spec-kitty migrate``
+#: does not run the heal migrations, and ``spec-kitty upgrade`` does not re-run them once the
+#: migration ledger settled them, so neither reaches a charter.yaml leak.
+_HEAL_HINT = (
+    "run `spec-kitty charter generate --force` for a charter.yaml leak and `spec-kitty upgrade` for an agent_profiles_manifest.json leak; each regenerates its file"
+)
 
 
 def _collect_findings(repo_root: Path) -> tuple[list[str], list[str]]:
@@ -71,7 +76,7 @@ def _run_provenance_audit(repo_root: Path, *, json_output: bool) -> None:
     Advisory (matches ``doctor cutover``'s informational shape): exits 1 when
     a leak or unverified legacy source is found so CI can gate on it if desired,
     but this command never mutates anything -- healing is a separate, explicit
-    ``spec-kitty migrate`` step for sources with proven checkout identity.
+    regeneration of the affected file (:data:`_HEAL_HINT`).
     """
     leaks, unresolved = _collect_findings(repo_root)
     findings = [*leaks, *unresolved]
