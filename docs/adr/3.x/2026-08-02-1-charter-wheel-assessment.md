@@ -296,10 +296,12 @@ decision rather than a footnote.
 
 ## Amendment 2026-12-13: the wheel cutover was canceled; what stays and what goes
 
-**Status of this amendment:** Proposed (2026-12-13). The rest of this record stays Accepted
-and its body is unchanged apart from two links to the deleted kernel manifest, which are
-now code spans. Prepared by the Custodian Laboratory (Operation Unfinished
-Business, Phase II, stream A) for the operator's decision; it is not an operator ruling.
+**Status of this amendment:** Accepted (2026-12-13). The operator accepted the whole
+amendment, not only the manifest removal, during the landing pass of
+[PR #8195](https://github.com/spec-kitty/spec-kitty/pull/8195). The rest of this record
+stays Accepted and its body is unchanged apart from two links to the deleted kernel
+manifest, which are now code spans. Prepared by the Custodian Laboratory (Operation
+Unfinished Business, Phase II, stream A).
 
 **What happened after this record.** The cutover this record sequenced did not happen and is
 no longer planned:
@@ -322,7 +324,7 @@ no longer planned:
 - **The no-partial rule** of ADR 2026-04-25-1 (C-007). It is a rule of that record and does
   not depend on this cutover.
 
-**What this amendment proposes to withdraw.**
+**What this amendment withdraws.**
 
 - **(b) and (c): the kernel, doctrine, charter publish sequence and its enforcement
   analogues.** There is no doctrine wheel and no planned charter wheel, so there is no
@@ -344,8 +346,11 @@ declared `dependencies = []` and called the package "zero-dependency", while `ke
 imports three third-party packages (`ruamel.yaml`, `platformdirs`, `re2`); a wheel built
 from it installed and some of its submodules then failed to import (Custodian Laboratory,
 stream B, probe B). The change that carries this amendment removes the manifest, the root
-wheel's exclude entry that existed only for it, and the packaging test that existed only
-to keep it out of the wheel.
+wheel's exclude entry that existed only for it, and the packaging test that named it. A
+generic check replaces that test: no file named `pyproject.toml` or `hatch_build.py` may
+ship in the root wheel at any depth
+(`tests/cross_cutting/packaging/test_packaging_safety.py`), so the defect of #3163 stays
+guarded without the exclude.
 
 **Three things this amendment keeps apart.** *Logical modularity*: `kernel` stays the
 lowest layer, with its rule (no first-party imports) and its gates unchanged. *Independent
@@ -358,6 +363,6 @@ the kernel boundary.
 separately in future. No current record asks for it. If that changes, a new record should
 start from the dependencies `kernel` has then, not from the deleted manifest.
 
-**Alternative for the operator.** Keep the kernel manifest as dormant groundwork. It would
-then need its dependencies declared and a build check, or it stays wrong; and it needs a
-named consumer, which no current record provides.
+**Rejected alternative.** Keeping the kernel manifest as dormant groundwork. It would
+have needed its dependencies declared and a build check, or it stayed wrong; and it needed
+a named consumer, which no current record provides.
