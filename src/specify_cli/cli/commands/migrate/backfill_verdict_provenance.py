@@ -12,9 +12,11 @@ the ``accept`` advisory names. It is a thin layer over the one backfill spine,
 :func:`specify_cli.migration.verdict_provenance_backfill.backfill_verdict_provenance`
 (idempotent: a re-run appends nothing):
 
-* resolve ``--mission`` like the sibling ``backfill-wp-status`` (an unknown or ambiguous handle
-  exits 2 in human mode and 1 under ``--json``, nothing written);
-* walk the corpus, or the one Mission, with the same walk and residue rule as that sibling;
+* resolve ``--mission`` to the directory ``accept`` scans (an unknown or ambiguous handle exits 2
+  in human mode and 1 under ``--json``, nothing written); without it, walk the corpus with the
+  same walk and residue rule as the sibling ``backfill-wp-status``, naming skipped residue;
+* an owned checkout is not supported: run it from the repository whose ``kitty-specs/`` holds
+  the Mission;
 * refuse a Mission whose status log lives on a live coordination surface
   (``COORD_SURFACE_LIVE``, nothing written), as that sibling does;
 * report what was (or, with ``--dry-run``, would be) backfilled. Nothing is committed: the
@@ -76,11 +78,26 @@ def _repair_one(mission_dir: Path, *, dry_run: bool) -> VerdictBackfillRow:
     return VerdictBackfillRow(name, _STATUS_BACKFILLED, tuple(outcome.appended_wp_ids), warnings)
 
 
-def _mission_dirs(repo_root: Path, scope: str | None) -> list[Path]:
-    from specify_cli.migration.backfill_runtime_state import walked_mission_dirs
+def _mission_dirs(repo_root: Path, mission: str | None, *, json_output: bool) -> tuple[list[Path], list[str]]:
+    """``(Mission dirs to visit, residue folders skipped)``.
 
-    walked = walked_mission_dirs(repo_root)
-    return walked if scope is None else [folder for folder in walked if folder.name == scope]
+    The corpus walk visits ``kitty-specs/`` in the repository root checkout, like the sibling
+    ``backfill-wp-status``. With ``--mission`` the directory is resolved exactly as ``accept``
+    resolves the one its advisory scanned (:func:`~specify_cli.cli.selector_resolution.
+    resolve_mission_dir_with_bare_modern_fold`, the placement seam's PRIMARY read dir), so the
+    command the advisory names visits the same directory -- for a default Mission before its
+    landing, the checkout holding its topic branch. A named residue folder is reported, never
+    skipped silently.
+    """
+    from specify_cli.cli.selector_resolution import resolve_mission_dir_with_bare_modern_fold
+    from specify_cli.migration.backfill_runtime_state import residue_mission_dirs, walked_mission_dirs
+
+    if mission is None:
+        return walked_mission_dirs(repo_root), [folder.name for folder in residue_mission_dirs(repo_root, None)]
+    folder = resolve_mission_dir_with_bare_modern_fold(mission, repo_root, json_mode=json_output)
+    if folder.name in {residue.name for residue in residue_mission_dirs(repo_root, None)}:
+        return [], [folder.name]
+    return [folder], []
 
 
 def _render(rows: Sequence[VerdictBackfillRow], *, dry_run: bool) -> None:
@@ -107,12 +124,10 @@ def _render(rows: Sequence[VerdictBackfillRow], *, dry_run: bool) -> None:
 
 def run_backfill_verdict_provenance(repo_root: Path, *, mission: str | None, dry_run: bool, json_output: bool) -> int:
     """Run the repair and render it; return the process exit code (0 ok, 1 any per-Mission error)."""
-    from specify_cli.cli.commands.migrate.backfill_wp_status import resolve_mission_scope
     from specify_cli.migration.backfill_runtime_state import MissionSelectorRejectedError
 
     try:
-        scope = resolve_mission_scope(mission, repo_root, json_output=json_output)
-        missions = _mission_dirs(repo_root, scope)
+        missions, residue = _mission_dirs(repo_root, mission, json_output=json_output)
     except (MissionSelectorRejectedError, ValueError) as exc:
         if json_output:
             console.emit_json({"success": False, "error_code": ERR_BAD_SELECTOR, "error": str(exc)})
@@ -122,7 +137,10 @@ def run_backfill_verdict_provenance(repo_root: Path, *, mission: str | None, dry
     rows = [_repair_one(folder, dry_run=dry_run) for folder in missions]
     failed = any(row.status == _STATUS_ERROR for row in rows)
     if json_output:
-        console.emit_json({"success": not failed, "dry_run": dry_run, "mission": scope, "missions": [row.to_dict() for row in rows]})
+        payload = {"success": not failed, "dry_run": dry_run, "mission": mission, "missions": [row.to_dict() for row in rows], "residue_skipped": residue}
+        console.emit_json(payload)
     else:
         _render(rows, dry_run=dry_run)
+        for name in residue:
+            console.print(f"  skipped {escape(name)}: not a Mission (kitty-specs residue, no meta.json)")
     return 1 if failed else 0
