@@ -184,6 +184,8 @@ class UpgradeOutcome:
     commit_recovery_failed: bool = False
     merge_driver_config: MergeDriverConfigState = "skipped"
     """Informational: never enters ``reasons`` (a failure is a warning, see ``warnings()``)."""
+    schema_stamp_notice: str | None = None
+    """The line for a ``schema_version`` this run established where none was recorded (#8152). Informational."""
 
     def record_surface_repair(self, report: SurfaceRepairReport) -> None:
         """Fold the surface-repair step's report into the outcome."""
@@ -308,7 +310,8 @@ class UpgradeOutcome:
 
     def notices(self) -> list[str]:
         """Informational one-liners (not warnings): only what this run changed, so a re-run prints none."""
-        return [_MERGE_DRIVER_CONFIG_INSTALLED_NOTICE] if self.merge_driver_config == "installed" else []
+        notices = [_MERGE_DRIVER_CONFIG_INSTALLED_NOTICE] if self.merge_driver_config == "installed" else []
+        return notices + ([self.schema_stamp_notice] if self.schema_stamp_notice else [])
 
     def closing_line(self) -> str:
         """The headline a text-mode run ends on (plain text, no markup)."""

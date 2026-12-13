@@ -66,8 +66,12 @@ __all__ = [
     "CompatibilityStatus",
     "CompatibilityResult",
     "get_project_schema_version",
+    "SCHEMA_STAMP_ESTABLISHED",
+    "SCHEMA_STAMP_REPLACED",
+    "SchemaStampChange",
     "invalid_schema_stamp",
     "metadata_parse_error",
+    "pending_schema_stamp_change",
     "check_compatibility",
 ]
 
@@ -134,13 +138,6 @@ def get_project_schema_version(repo_root: Path) -> int | None:
         return None
 
 
-def _load_spec_kitty_mapping(metadata_path: Path) -> object:
-    """The parsed ``spec_kitty`` value of *metadata_path*; raises on unreadable YAML."""
-    with open(metadata_path, encoding="utf-8-sig") as fh:
-        data = yaml.safe_load(fh)
-    return data.get("spec_kitty") if isinstance(data, dict) else None
-
-
 def metadata_parse_error(repo_root: Path) -> str | None:
     """Why ``.kittify/metadata.yaml`` cannot be read as metadata, or ``None`` (#8152).
 
@@ -168,26 +165,110 @@ def metadata_parse_error(repo_root: Path) -> str | None:
     return None
 
 
-def invalid_schema_stamp(repo_root: Path) -> object | None:
-    """The recorded ``spec_kitty.schema_version`` when it is present but not a schema stamp (#8152).
+#: Sentinel for "the field is not recorded", distinct from every recorded value.
+_ABSENT: object = object()
 
-    A stamp is a non-negative integer. ``None`` when the field is absent, valid, or the
-    file cannot be read (:func:`metadata_parse_error` answers that). ``spec-kitty
-    upgrade`` replaces such a value with the schema it records, and reports it.
+#: Stable codes of the two stamp changes ``spec-kitty upgrade`` reports (#8152).
+SCHEMA_STAMP_ESTABLISHED = "SCHEMA_STAMP_ESTABLISHED"
+SCHEMA_STAMP_REPLACED = "SCHEMA_STAMP_REPLACED"
+
+_METADATA_FILE = ".kittify/metadata.yaml"
+
+
+def _recorded_schema_stamp(repo_root: Path) -> object:
+    """The raw recorded ``spec_kitty.schema_version``, or ``_ABSENT``; ``None`` when no stamp can be written.
+
+    ``None`` covers every state in which ``upgrade`` writes no stamp: the file is
+    absent, unreadable (:func:`metadata_parse_error` answers that) or empty.
     """
     metadata_path = repo_root / ".kittify" / "metadata.yaml"
     if not metadata_path.exists():
         return None
     try:
-        spec_kitty = _load_spec_kitty_mapping(metadata_path)
+        with open(metadata_path, encoding="utf-8-sig") as fh:
+            data = yaml.safe_load(fh)
     except (OSError, yaml.YAMLError):
         return None
+    if not isinstance(data, dict):
+        return None
+    spec_kitty = data.get("spec_kitty", {})
     if not isinstance(spec_kitty, dict):
         return None
     raw: object = spec_kitty.get("schema_version")
-    if raw is None or (isinstance(raw, int) and not isinstance(raw, bool) and raw >= 0):
+    return _ABSENT if raw is None else raw
+
+
+def _is_schema_stamp(raw: object) -> bool:
+    """A stamp is a non-negative integer (``True`` and ``False`` are not stamps)."""
+    return isinstance(raw, int) and not isinstance(raw, bool) and raw >= 0
+
+
+def invalid_schema_stamp(repo_root: Path) -> object | None:
+    """The recorded ``spec_kitty.schema_version`` when it is present but not a schema stamp (#8152).
+
+    ``None`` when the field is absent, valid, or the file cannot be read
+    (:func:`metadata_parse_error` answers that).
+    """
+    raw = _recorded_schema_stamp(repo_root)
+    if raw is None or raw is _ABSENT or _is_schema_stamp(raw):
         return None
     return raw
+
+
+@dataclass(frozen=True)
+class SchemaStampChange:
+    """A stamp write of ``spec-kitty upgrade`` that is more than advancing a valid stamp (#8152).
+
+    Two cases, reported apart (operator ruling 2026-12-13): the project records no
+    ``schema_version`` and the upgrade establishes one (``SCHEMA_STAMP_ESTABLISHED``,
+    an expected state of an older project, not damage), or it records a value that
+    is not a stamp and the upgrade replaces it (``SCHEMA_STAMP_REPLACED``). Every
+    surface that reports the change (the real run, the text preview and both JSON
+    previews) renders it from here, so they cannot word it differently.
+    """
+
+    code: str
+    recorded: object | None
+    stamp: int
+
+    @property
+    def _recorded_text(self) -> str:
+        text = repr(self.recorded)
+        return text if len(text) <= 64 else text[:61] + "..."
+
+    @property
+    def severity(self) -> str:
+        """``info`` for an established stamp (nothing was wrong), ``warning`` for a replaced one."""
+        return "info" if self.code == SCHEMA_STAMP_ESTABLISHED else "warning"
+
+    def preview_line(self) -> str:
+        """What a preview says the upgrade would do."""
+        if self.code == SCHEMA_STAMP_ESTABLISHED:
+            return f"No schema_version is recorded in {_METADATA_FILE}; the upgrade would record {self.stamp}."
+        return f"schema_version {self._recorded_text} in {_METADATA_FILE} is not a valid schema stamp; the upgrade would replace it with {self.stamp}."
+
+    def applied_line(self) -> str:
+        """What the real run says it did."""
+        if self.code == SCHEMA_STAMP_ESTABLISHED:
+            return f"No schema_version was recorded in {_METADATA_FILE}; recorded {self.stamp}."
+        return f"schema_version {self._recorded_text} in {_METADATA_FILE} was not a valid schema stamp; replaced with {self.stamp}."
+
+
+def pending_schema_stamp_change(repo_root: Path) -> SchemaStampChange | None:
+    """The stamp a successful ``spec-kitty upgrade`` would establish or replace, or ``None`` (#8152).
+
+    ``None`` when the recorded value is a valid stamp (advancing it is the ordinary
+    upgrade), and when the upgrade writes no stamp at all: the file is absent, empty or
+    unreadable, or this CLI is not schema-aware.
+    """
+    if REQUIRED_SCHEMA_VERSION is None:
+        return None
+    raw = _recorded_schema_stamp(repo_root)
+    if raw is None or _is_schema_stamp(raw):
+        return None
+    if raw is _ABSENT:
+        return SchemaStampChange(code=SCHEMA_STAMP_ESTABLISHED, recorded=None, stamp=REQUIRED_SCHEMA_VERSION)
+    return SchemaStampChange(code=SCHEMA_STAMP_REPLACED, recorded=raw, stamp=REQUIRED_SCHEMA_VERSION)
 
 
 def check_compatibility(

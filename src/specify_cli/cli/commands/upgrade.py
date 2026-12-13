@@ -55,6 +55,7 @@ from typing import TYPE_CHECKING, Annotated, Any
 import typer
 
 if TYPE_CHECKING:
+    from specify_cli.migration.schema_version import SchemaStampChange
     from specify_cli.upgrade.assessment import PreparedUpgradeRepairs
     from specify_cli.tool_surface.operations import FileState
     from specify_cli.tool_surface.repair import DriftPolicySummary
@@ -1986,23 +1987,46 @@ def _reject_downgrade_target(validation_error: str | None, *, current_version: s
     raise typer.Exit(1)
 
 
-def _schema_stamp_repair_notice(project_path: Path, pre_run_stamp: object | None, *, dry_run: bool, success: bool) -> str | None:
-    """The line that reports an invalid ``schema_version`` the run replaced, or would replace (#8152).
+def _schema_stamp_notice(project_path: Path, pending: SchemaStampChange | None, *, dry_run: bool, success: bool) -> str | None:
+    """The line that reports a ``schema_version`` the run established or replaced, or would (#8152).
 
-    ``upgrade`` records the schema it supports on every run, so a value that was not a
-    valid stamp (a negative number, a string) is overwritten. The operator ruled that
-    this repair stays and is reported. The real run reports it only when the value on
-    disk is valid now, so the line states what happened.
+    ``upgrade`` records the schema it supports on every successful run. Operator ruling
+    2026-12-13: that write is reported when it establishes an absent stamp or replaces
+    a value that was not a valid one, and the two are worded apart. The real run reports
+    it only when no such change is pending afterwards, so the line states what happened.
     """
-    if pre_run_stamp is None or not success:
+    if pending is None or not success:
         return None
-    from specify_cli.migration.schema_version import get_project_schema_version, invalid_schema_stamp
-
     if dry_run:
-        return f"schema_version {pre_run_stamp!r} in .kittify/metadata.yaml is not a valid schema stamp; the upgrade would replace it."
-    if invalid_schema_stamp(project_path) is not None:
-        return None
-    return f"schema_version {pre_run_stamp!r} in .kittify/metadata.yaml was not a valid schema stamp; replaced with {get_project_schema_version(project_path)}."
+        return pending.preview_line()
+    from specify_cli.migration.schema_version import pending_schema_stamp_change
+
+    return None if pending_schema_stamp_change(project_path) is not None else pending.applied_line()
+
+
+def _report_schema_stamp(outcome: UpgradeOutcome, project_path: Path, pending: SchemaStampChange | None, *, dry_run: bool, json_output: bool) -> None:
+    """Put the stamp line on the outcome: a warning for a replaced stamp, a notice for an established one.
+
+    ``--json`` has no notice list and its top-level keys are frozen, so there an
+    established stamp joins ``warnings``, the payload's only message list.
+    """
+    line = _schema_stamp_notice(project_path, pending, dry_run=dry_run, success=outcome.result.success)
+    if line is None or pending is None:
+        return
+    if pending.severity == "warning" or json_output:
+        outcome.result.warnings.append(line)
+    else:
+        outcome.schema_stamp_notice = line
+
+
+def _append_rendered_human(payload: dict[str, object], notice: str) -> None:
+    """Add ``notice`` as a line of the preview's ``rendered_human``, within the contract's 1024 characters.
+
+    The notice is kept whole; the text already there gives up the room.
+    """
+    notice = notice[:1023]
+    existing = str(payload["rendered_human"])
+    payload["rendered_human"] = existing[: max(0, 1023 - len(notice))] + "\n" + notice
 
 
 def _reject_unreadable_metadata(project_path: Path, *, current_version: str, target_version: str, json_output: bool) -> None:
@@ -2219,7 +2243,7 @@ def _run_full_plan_json(
 ) -> None:
     """Render the complete retained assessment. The document is never replayable."""
     from packaging.version import InvalidVersion, Version
-    from specify_cli.migration.schema_version import MAX_SUPPORTED_SCHEMA, get_project_schema_version
+    from specify_cli.migration.schema_version import MAX_SUPPORTED_SCHEMA, get_project_schema_version, pending_schema_stamp_change
     from specify_cli.tool_surface.operations import ApplyConsent
     from specify_cli.upgrade.assessment import prepare_upgrade_repairs
     from specify_cli.upgrade.detector import VersionDetector
@@ -2355,7 +2379,15 @@ def _run_full_plan_json(
         for owner in owners
         for item in owner.dispositions
     ]
-    payload["diagnostics"] = [{"code": item.code, "owner": item.owner, "severity": item.severity, "message": item.message} for item in prepared.diagnostics]
+    plan_diagnostics: list[dict[str, object]] = [
+        {"code": item.code, "owner": item.owner, "severity": item.severity, "message": item.message} for item in prepared.diagnostics
+    ]
+    # #8152: a stamp the real run would establish or replace is a persistent change of
+    # this plan, named by its own code (established and replaced are told apart).
+    stamp_change = pending_schema_stamp_change(project_path)
+    if stamp_change is not None:
+        plan_diagnostics.append({"code": stamp_change.code, "owner": None, "severity": stamp_change.severity, "message": stamp_change.preview_line()})
+    payload["diagnostics"] = plan_diagnostics
     artifacts: list[dict[str, object]] = []
     for owner in owners:
         for artifact in getattr(owner.prepared, "execution_artifacts", ()):
@@ -2713,9 +2745,9 @@ def upgrade(
     )
 
     manual_review_paths: list[str] = []
-    from specify_cli.migration.schema_version import invalid_schema_stamp
+    from specify_cli.migration.schema_version import pending_schema_stamp_change
 
-    pre_run_invalid_stamp = invalid_schema_stamp(project_path)
+    pending_stamp_change = pending_schema_stamp_change(project_path)
     # #4275: every write of the version trio below (runner, no-migrations stamp, final
     # surface repair) happens inside one boundary that puts the pre-run stamp back when
     # the run fails or raises, so a failed upgrade never leaves the new version recorded.
@@ -2819,9 +2851,7 @@ def upgrade(
     surface_repair_summary = render_ctx.surface_repair_summary
     if render_ctx.commit_warning:
         outcome.result.warnings.append(render_ctx.commit_warning)
-    schema_notice = _schema_stamp_repair_notice(project_path, pre_run_invalid_stamp, dry_run=dry_run, success=outcome.result.success)
-    if schema_notice:
-        outcome.result.warnings.append(schema_notice)
+    _report_schema_stamp(outcome, project_path, pending_stamp_change, dry_run=dry_run, json_output=json_output)
     _report_commit_outcome(
         outcome,
         dry_run=dry_run,
@@ -3067,13 +3097,17 @@ def _run_planner_json(
     floor_refused = target_refusal is not None and target_refusal.code == UPGRADE_FLOOR_REFUSED
     exit_code = semantic_code if not dry_run or semantic_code == 5 or floor_refused else 0
     if dry_run and target_refusal is None and semantic_code not in {2, 5, 6}:
+        # #8152: the preview names the stamp the real run would establish or replace,
+        # in the words the text preview uses. ``project.state`` is ``legacy`` only when
+        # no stamp is recorded; ``--plan-json`` carries the machine code of the change.
+        from specify_cli.migration.schema_version import pending_schema_stamp_change
+
+        stamp_change = pending_schema_stamp_change(project_path)
+        if stamp_change is not None:
+            _append_rendered_human(payload, stamp_change.preview_line())
         notice, incomplete = _supporting_repair_preview(project_path)
         if notice:
-            # Keep the diagnostic prefix within the JSON text budget even if a
-            # future notice grows; compatibility text keeps the remaining room.
-            compatibility = str(payload["rendered_human"])
-            notice = notice[:1023]
-            payload["rendered_human"] = compatibility[: max(0, 1023 - len(notice))] + "\n" + notice
+            _append_rendered_human(payload, notice)
         if incomplete:
             exit_code = 1
             payload["exit_code"] = exit_code
