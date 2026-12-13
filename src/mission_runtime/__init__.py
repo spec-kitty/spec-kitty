@@ -75,6 +75,7 @@ from mission_runtime.checkout_identity import (
     enforce_checkout_identity,
 )
 from mission_runtime.identity import handle_names_mission, mid8_from_slug, resolve_mid8
+from mission_runtime.lifecycle_phase import open_consolidation_record_after_landing
 
 # lane-worktree-model-hardening WP05 (ADR 2026-11-06-2/-3): the placement seam's one
 # "landed" reader, shared by the status read door and the FR-061 PRIMARY placement.
@@ -228,6 +229,8 @@ __all__ = [
     # derivation ``surface_resolver`` and finalize's COORD dirt probe share.
     "mission_file_basenames_for_kind",
     "mission_has_landed",
+    # #8149: a landed Mission whose consolidation record was left open (the write entry points warn).
+    "open_consolidation_record_after_landing",
     "placement_seam",
     "planning_checkout_missing_message",
     # #7860: one write-branch rule for the planning lane (workspace, claim base, evidence window).

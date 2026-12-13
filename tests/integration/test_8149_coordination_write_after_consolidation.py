@@ -291,3 +291,34 @@ def test_default_journey_on_protected_main_records_the_later_verdict_on_a_topic_
     _git(mission.repo, "switch", "-q", "main")
     subprocess.run(["git", "merge", "-q", "--no-ff", "verdict/fr-002", "-m", "Merge pull request: verdict"], cwd=mission.repo, check=True, capture_output=True)
     assert _fr002_on(mission, "main") == "pass"
+
+
+def test_a_write_under_an_open_consolidation_record_of_a_landed_mission_warns(tmp_path: Path) -> None:
+    """A landed Mission whose consolidation record was left open keeps the coordination placement, and says so.
+
+    The placement is what a resumed run needs, so it does not change. For an abandoned run it is
+    the original #8149 symptom (exit 0, the verdict on a branch nothing lands), so both verdict
+    commands name the open record and the two ways out on stderr. A closed Mission prints no such
+    warning.
+    """
+    mission = _setup(tmp_path)
+    _consolidate(mission, keep=True)
+    coordination = next(b for b in _heads(mission) if b.startswith("kitty/mission-") and "-lane-" not in b)
+    mission_id = json.loads((mission.feature_dir / "meta.json").read_text(encoding="utf-8"))["mission_id"]
+    closed = _sk(mission, "agent", "acceptance-verdict", "--mission", mission.slug, "--criterion", "FR-002", "--result", "fail", "--actor", "operator")
+    assert closed.returncode == 0 and "consolidate --resume" not in closed.stderr, closed.stdout[-2000:] + closed.stderr[-2000:]
+
+    record = mission.repo / ".kittify" / "runtime" / "merge" / mission_id / "state.json"
+    record.parent.mkdir(parents=True, exist_ok=True)
+    record.write_text("{}\n", encoding="utf-8")
+    _git(mission.repo, "switch", "-q", "-c", "verdict/topic")
+
+    acceptance = _sk(mission, "agent", "acceptance-verdict", "--mission", mission.slug, "--criterion", "FR-002", "--result", "pass", "--json")
+    issue = _sk(mission, "agent", "issue-verdict", "--mission", mission.slug, "--issue", "#8149", "--verdict", "fixed", "--actor", "operator", "--json")
+
+    for proc in (acceptance, issue):
+        assert proc.returncode == 0, proc.stdout[-2000:] + proc.stderr[-2000:]
+        assert json.loads(proc.stdout)["destination_surface"] == coordination, proc.stdout[-2000:]
+        warning = " ".join(proc.stderr.split())
+        assert str(record) in warning and coordination in warning, proc.stderr[-2000:]
+        assert "spec-kitty consolidate --resume" in warning and "spec-kitty consolidate --abort" in warning, proc.stderr[-2000:]

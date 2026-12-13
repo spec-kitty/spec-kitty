@@ -281,9 +281,32 @@ def _consolidation_still_open(meta: dict[str, object], feature_dir: Path, main_r
 
     if consolidation_run_in_progress():
         return True
+    return consolidation_record_open(_consolidation_record_key(meta, feature_dir), main_root) or not mission_has_landed(feature_dir)
+
+
+def _consolidation_record_key(meta: dict[str, object], feature_dir: Path) -> str:
+    """The key consolidate files its record under: the ``mission_id``, else the Mission directory name."""
     mission_id = meta.get("mission_id")
-    key = mission_id.strip() if isinstance(mission_id, str) and mission_id.strip() else feature_dir.name
-    return consolidation_record_open(key, main_root) or not mission_has_landed(feature_dir)
+    return mission_id.strip() if isinstance(mission_id, str) and mission_id.strip() else feature_dir.name
+
+
+def open_consolidation_record_after_landing(mission_slug: str, repo_root: Path, *, resolver: MissionResolver | None = None) -> Path | None:
+    """#8149: the consolidation record a landed Mission still has open while no run executes here, else ``None``.
+
+    In that state the Mission reads CONSOLIDATING, so a coordination write keeps its
+    coordination placement, which only ``consolidate --resume`` lands. The placement is right for
+    an interrupted run and wrong for an abandoned one; nothing here can tell them apart, so the
+    write entry points use this to tell the operator.
+    """
+    from mission_runtime.landing import CONSOLIDATION_RECORD_FILENAME, consolidation_run_in_progress, consolidation_runtime_dir, mission_has_landed
+    from specify_cli.core.paths import get_main_repo_root
+
+    feature_dir = _primary_feature_dir(mission_slug, repo_root, resolver=resolver)
+    meta = _read_landing_meta(feature_dir)
+    if not _baseline_of(meta) or consolidation_run_in_progress() or not mission_has_landed(feature_dir):
+        return None
+    record = consolidation_runtime_dir(_consolidation_record_key(meta, feature_dir), get_main_repo_root(repo_root)) / CONSOLIDATION_RECORD_FILENAME
+    return record if record.is_file() else None
 
 
 def _meta_blob_at(main_root: Path, ref: str, path: str) -> str | None:

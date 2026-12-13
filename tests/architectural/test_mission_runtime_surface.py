@@ -223,6 +223,8 @@ _PUBLIC_SURFACE = sorted(
         "consolidation_run_in_progress",
         # #8149: the closed-phase write gate the write seam calls before staging.
         "assert_consolidated_write_checkout",
+        # #8149: lets the verdict commands warn about a consolidation record left open after the landing.
+        "open_consolidation_record_after_landing",
         "placement_seam",
         "planning_write_ref",
         # settled-placement-surface (#7595): core/paths.py and core/git_ops.py read a
