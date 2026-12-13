@@ -206,7 +206,7 @@ Reconciliation refused (fail-closed): <reason>
 
 After landing, `consolidate` checks that the target holds exactly the approved work. When the check fails or cannot decide, the run restores the branches it moved and prints the rollback report that starts `Rollback to the pre-consolidation snapshot:`. If someone else committed on the target after the landing, that commit is kept: the target is reported `NOT restored ... moved by another actor`, and the record stays open (see [Keep a branch that cannot be restored](#keep-a-branch-that-cannot-be-restored)).
 
-Read the divergence or reason. It names the WP, the lane and the paths. Correct the lane, then run `spec-kitty consolidate` again. If the rollback restored every branch, the run re-baselined its record, so the re-run starts from the target's current tip (see [A failed run that rolled back completely drops its baseline](#a-failed-run-that-rolled-back-completely-drops-its-baseline)). A run that left a branch `NOT restored` keeps its record: resolve the branch, then `--abort` or `--resume`.
+Read the divergence or reason. It names the WP, the lane and the paths. Correct the lane, then run `spec-kitty consolidate` again. If the rollback restored every branch, the run re-baselined its record, so the re-run starts from the target's current tip (see [A failed run that rolled back completely drops its baseline](#a-failed-run-that-rolled-back-completely-drops-its-baseline)). On a Mission with a coordination branch, run `spec-kitty consolidate --abort --mission <slug>` before the re-run (see [Coordination Missions: clear the record before you re-run](#coordination-missions-clear-the-record-before-you-re-run)). A run that left a branch `NOT restored` keeps its record: resolve the branch, then `--abort` or `--resume`.
 
 - **A FAIL cannot be overridden.** Correct the content on the lane through a surviving WP.
 - **Missing or contradictory attribution about a canceled WP** can be attested after you check by hand that the canceled content is absent or superseded:
@@ -230,9 +230,28 @@ Rebaselined the consolidation record: nothing of this attempt remains, so the ne
 Every branch the run moved is back at its pre-run commit, so nothing of that attempt is on the target. The run then drops the transaction geometry that attempt anchored — its target baseline, its pre-mutation snapshot, its restore targets and its per-attempt progress — and says so.
 
 - **What it means.** The next run re-derives its reconciliation baseline from the target's **current** tip. Anything committed on the target since the failed attempt — your own fix for the cause, a teammate's commit, another Mission's status commit — is already landed content, not Mission content, so it is neither reported un-attributable nor rolled back over.
-- **What to run.** Fix the cause, then `spec-kitty consolidate --mission <slug>`. `--resume` also works; it re-derives the target baseline from the live tip (a coordination Mission keeps its coordination anchor).
+- **What to run.** Fix the cause. On a Mission without a coordination branch, then run `spec-kitty consolidate --mission <slug>`; `--resume` also works, and it re-derives the target baseline from the live tip. On a Mission with a coordination branch, run `spec-kitty consolidate --abort --mission <slug>` first, then `spec-kitty consolidate --mission <slug>`, as the next section explains.
 - **`--abort`.** With nothing left to restore, `--abort` prints `Aborted ... state and workspace cleaned up`, clears what remains of the record and exits 0. It does not refuse; on a coordination Mission it can also tear down the coordination worktree and marker (the coordination branch is kept), and it holds the consolidation lock for that.
 - **The boundary.** A rollback that leaves a branch `NOT restored` keeps the attempt's baseline and snapshot untouched, because that content is still on the target: resolve the branch, then `--abort` — or `--resume` once the branch is back at a tip the record can explain. When the kept content is yours to keep, release it as described in [Keep a branch that cannot be restored](#keep-a-branch-that-cannot-be-restored).
+
+### Coordination Missions: clear the record before you re-run
+
+A rebaselined record keeps one thing on a Mission with a coordination branch (`lanes_with_coord` or `coord` topology): the coordination anchor, the coordination tip from before the failed attempt. The next plain `consolidate`, or `--resume`, picks the record up and judges the coordination branch's late window from that old anchor. The rework you did after the FAIL (moving the work package back, implementing, review, approval) committed status records on the coordination branch, so that window now covers them. The landing still verifies, but the teardown can then refuse over the Mission's own planning files, for example:
+
+```text
+Error: coordination teardown incomplete: ... the target authors its own copy: kitty-specs/<slug>/tasks/WP01-<name>.md ... this is a spec-kitty defect, report it with this output. ... Error code: COORD_LATE_PROJECTION_REFUSED.
+```
+
+To avoid this, clear the record after the rework and before the re-run:
+
+```bash
+spec-kitty consolidate --abort --mission <slug>   # clears the rolled-back attempt's record; nothing is left to restore
+spec-kitty consolidate --mission <slug>
+```
+
+The `--abort` is safe here: the rollback already restored every branch, so it restores nothing, prints `Aborted ... state and workspace cleaned up` and exits 0. The re-run then starts fresh and judges only what it captured itself. The recovery that `OTHER_MISSION_STATUS_CHANGED` prints already includes this step.
+
+**If you already re-ran without `--abort` and got this refusal**, nothing is lost: the approved work is on the target, the work packages are `done`, and the coordination branch, its worktree and the lane branch are kept. No command clears the state yet: `--resume` and a re-run refuse the same way, and `--abort` refuses because the landing is verified (it then points at `--resume`). This is a known defect, [#8051](https://github.com/spec-kitty/spec-kitty/issues/8051). Do not delete the coordination branch or worktree by hand; add the refusal output to that issue.
 
 ### An `un-attributable` verdict after merging a dependency branch
 
