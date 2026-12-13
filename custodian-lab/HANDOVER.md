@@ -59,3 +59,14 @@ See dispatcher readiness report.
   - Prefer a modest delay and a better RC9; resolve coherent clusters of defects. #8196 and #8198 are in RC9.
   - Review independence: same model family does not by itself make a review non-independent. Report the actual conditions: separation from authorship, access to evidence, context, freedom to challenge.
   - Verification technique worth keeping (#8196 review): a per-file probe plugin checks, after each test's call phase, that every loaded seam module is still patched. Run it on PR and base and compare the gap sets. Validate the probe by disabling the patch callbacks; that produced 44 gaps, while only 1 of the affected test files failed by itself.
+
+## Drawbridge disposition (K4, relayed by the Captain, 2026-12-13)
+The Drawbridge investigation is concluded; no further comparative experiments.
+- **Direction:** Spec Kitty is the product aggregation and distribution system. Core provides coordination and tooling. Charter provides independently useful establishment and consultation capabilities. Integrated distribution does not mean every interaction is mediated through Core.
+- **Sequence:**
+  1. Complete RC9 restoration and qualification.
+  2. Progress Charter towards coherent CLI integration.
+  3. Establish an integrated product baseline, retiring superseded mechanisms where responsibilities have genuinely transferred.
+  4. Then explore direct Charter consumption through practical use.
+- **Standing:** decoupling and Decalcification continue within existing authority. Do not preserve historical mechanisms merely for compatibility with incidental behaviour. Further investigation is driven by concrete implementation obstacles only.
+- **Lab interpretation:** this matches alternative B for RC9, with C1 (resolution and discovery through effective reads, Python read path removed, not shadowed) as the first meaningful integration after RC9. The assessment itself is an unversioned operator deliverable.
