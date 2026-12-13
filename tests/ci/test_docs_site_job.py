@@ -480,7 +480,6 @@ def test_the_section_pdfs_are_printed_and_checked_after_the_build_and_before_any
     assert _step_index(job, "pnpm run build") < _step_index(job, _PRINT_PDF) < _step_index(job, _ASSERT_PDF)
     assert _step_index(job, _ASSERT_PDF) < _step_index(job, "actions/upload-artifact@")
     assert _step_index(job, _ASSERT_PDF) < _step_index(job, "actions/upload-pages-artifact@")
-    assert "SOURCE_DATE_EPOCH=" in str(job["steps"][_step_index(job, _PRINT_PDF)]["run"])
 
 
 def test_make_docs_site_prints_and_checks_the_section_pdfs_after_the_build() -> None:

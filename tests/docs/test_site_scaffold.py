@@ -93,7 +93,8 @@ def test_doc_kitty_is_pinned_by_commit_in_manifest_and_lockfile() -> None:
 
 _HTTPS_REPO = "https://github.com/spec-kitty/doc-kitty.git"
 #: pnpm records a public GitHub dependency as a codeload tarball once its public-repository probe
-#: succeeds (doc-kitty is public, ADR D-2); the commit is in the URL, so it stays one HTTPS pin.
+#: succeeds (doc-kitty is public, ADR D-2). The commit is in the URL, but unlike the git form no
+#: hash checks the downloaded bytes: the install trusts codeload over TLS for content.
 _HTTPS_TARBALL = "https://codeload.github.com/spec-kitty/doc-kitty/tar.gz/"
 
 
