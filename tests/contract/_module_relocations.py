@@ -7,7 +7,7 @@ a module referenced by a ``# pydantic_model:`` frontmatter line, the archived
 contract keeps naming the historical dotted path forever.
 
 This module is the test-side authority that bridges that gap. It knows about
-four historical -> canonical relocations that the round-trip gate
+the historical -> canonical relocations that the round-trip gate
 (``test_example_round_trip.py``) needs in order to import the real, current
 model for an archived, historically-named reference:
 
@@ -36,6 +36,9 @@ HISTORICAL_TO_CANONICAL: Final[Mapping[str, str]] = {
     # #3732 charter-pack cutover: specify_cli.doctrine was split by meaning;
     # org-charter composition moved to charter.activation (ADR 2026-10-06-2).
     "specify_cli.doctrine.org_charter": "charter.activation.org_charter",
+    # The size-ratchet meta-test was retired (charter Allowlist Policy, 2026-12-13);
+    # one archived contract still validates two example blocks against its model.
+    "tests.architectural.test_ratchet_baselines": "tests.contract._retired_baselines_model",
 }
 
 
