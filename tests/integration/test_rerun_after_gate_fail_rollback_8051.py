@@ -7,8 +7,8 @@ and runs as a resume. Its late teardown window used to start at that anchor, so 
 rework made between the two attempts and refused ``COORD_LATE_PROJECTION_REFUSED`` over the
 Mission's own planning file, after the landing had verified.
 
-Nothing of the failed attempt is left after a full restore, so this run performs the whole
-landing itself and its late window starts where a first run's does.
+Nothing of the failed attempt is left after a full restore, so this run's late window starts
+where a first run's does (the windows only: the run keeps a resume's tolerances).
 
 The case drives the REAL CLI in an isolated HOME on a real git repository, with the fixture of
 ``test_other_mission_status_recovery_7887`` (the printed recovery there clears the record with

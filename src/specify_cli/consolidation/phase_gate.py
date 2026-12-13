@@ -145,8 +145,8 @@ def _lane_recheck_verdict(run: _MergeRunState, claim: ApprovedWpCommitSet) -> Ve
 def _foreign_pre_landing_commits(run: _MergeRunState) -> list[str]:
     """#7300 containment (#7935): commits another writer landed on the coordination branch before the landing.
 
-    Only a run that performs the whole landing can tell (a first run, or a resume of a re-baselined
-    record, #8051): it holds the in-memory record of its own advances. The window is
+    Only a run that starts with no earlier attempt's commit on a branch can tell (a first run, or a
+    resume of a re-baselined record, #8051): it holds the in-memory record of its own advances. The window is
     ``coord_window_anchor..coord_landing_tip`` on the Mission branch, and only when that branch is the
     coordination ref (the only shape the late window covers). A git failure propagates into the rollback
     door, so an unreadable window refuses instead of reading as "nothing foreign".
