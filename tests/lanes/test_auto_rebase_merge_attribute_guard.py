@@ -192,3 +192,25 @@ def test_a_signed_auto_rebase_merge_is_recorded_with_log_show_signature(tmp_path
     assert "Good signature" in shown.stdout + shown.stderr, "fixture: the merge must be signed"
     assert report.merge_sha == head
     assert _refs_under(root, _PREFIX) == [f"{_PREFIX}{_LANE}/{head}"]
+
+
+def test_an_unusable_commit_signer_halts_before_the_merge_starts(tmp_path: Path) -> None:
+    """#5197: with ``commit.gpgsign`` true and a signer that cannot sign, the lane checkout is never merged into."""
+    from tests.lanes.test_auto_rebase_record import _clean_shape
+
+    root, worktree = _clean_shape(tmp_path)
+    signer = tmp_path / "broken-signer"
+    signer.write_text("#!/bin/sh\necho 'agent refused operation' >&2\nexit 1\n", encoding="utf-8")
+    signer.chmod(0o755)
+    for key, value in (("commit.gpgsign", "true"), ("gpg.format", "ssh"), ("gpg.ssh.program", str(signer)), ("user.signingkey", "ssh-ed25519 AAAAStandIn")):
+        _git(root, "config", key, value)
+    before = _git(worktree, "rev-parse", "HEAD")
+
+    report = _rebase(root, worktree)
+
+    assert report.succeeded is False, report
+    assert report.halt_reason is not None and "agent refused operation" in report.halt_reason
+    assert "nothing was merged" in report.halt_reason, report.halt_reason
+    assert _git(worktree, "rev-parse", "HEAD") == before
+    assert not (worktree / "other.py").exists(), "the Mission branch's file must not reach the lane checkout"
+    assert _refs_under(root, _PREFIX) == [], "a refused auto-rebase records nothing"

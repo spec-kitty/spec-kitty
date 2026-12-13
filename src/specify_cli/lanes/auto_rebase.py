@@ -36,6 +36,7 @@ from pathlib import Path
 from kernel.git import GitCommandError, changed_entries, changed_paths, tree_paths
 from kernel.locks import MachineFileLock
 from specify_cli.core.constants import KITTY_SPECS_DIR
+from specify_cli.git.commit_signing import ensure_commit_signing_ready
 from specify_cli.git.merge_conclusion import MergeConclusionRefused, conclude_in_progress_op
 from specify_cli.lanes.consolidation import (
     RULE_ID_OTHER_MISSION_STATUS,
@@ -1152,6 +1153,19 @@ def _merge_attributes_refusal(repo_root: Path, worktree_path: Path, tips: _PreMe
     return None
 
 
+def _commit_signing_refusal(worktree_path: Path) -> str | None:
+    """Why the merge commit could not be made in the lane checkout, or ``None`` when it can (#5197).
+
+    Asked before ``git merge`` starts, so an unusable commit signer halts with the lane checkout
+    untouched instead of failing the commit of a merge that then has to be undone.
+    """
+    try:
+        ensure_commit_signing_ready(worktree_path, env=make_merge_env())
+    except RuntimeError as exc:  # the signer cannot sign, or the setting could not be read
+        return f"{exc}\nnothing was merged"
+    return None
+
+
 def _record_tool_merge(
     context: ResidueClassifier,
     worktree_path: Path,
@@ -1381,9 +1395,10 @@ def attempt_auto_rebase(
         return _halted(lane.lane_id, [], tips)
 
     # #5604 review fold I1: the guard runs in the checkout git merges in, before the merge.
-    attributes_halt = _merge_attributes_refusal(repo_root, worktree_path, tips, target_branch)
-    if attributes_halt is not None:
-        return _halted(lane.lane_id, [], attributes_halt)
+    # #5197: an unusable commit signer is refused here too, before the merge starts.
+    pre_merge_halt = _merge_attributes_refusal(repo_root, worktree_path, tips, target_branch) or _commit_signing_refusal(worktree_path)
+    if pre_merge_halt is not None:
+        return _halted(lane.lane_id, [], pre_merge_halt)
 
     # Squad-3 A2: the tool merge runs under WP01's pinned merge config, as ``--incorporate``'s merge
     # does, so a clone-level or environment ``merge.directoryRenames`` / ``merge.renormalize`` /
