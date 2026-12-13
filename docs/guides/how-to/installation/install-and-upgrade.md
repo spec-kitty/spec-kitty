@@ -304,8 +304,14 @@ Your install method may have changed. Rerun `spec-kitty upgrade --cli` to get a 
 detection result.
 
 **I'm told my project is corrupt (exit 6).**
-Check that `.kittify/metadata.yaml` exists, is valid YAML, and has
-`spec_kitty.schema_version` as an integer.
+`.kittify/metadata.yaml` cannot be read: it is not valid YAML, it is not UTF-8 text, or the
+document or its `spec_kitty` value is not a mapping. Commands are refused, `doctor` and
+`upgrade` included, and nothing is written. Restore the file from the project's history:
+`git log -- .kittify/metadata.yaml` shows its earlier versions.
+
+A missing file is not exit 6, and neither is a `spec_kitty.schema_version` that is not a
+whole number of 0 or more (`-5`, `abc`, `true`). For such a value, commands that change the
+project exit 4, and `spec-kitty upgrade` replaces it and says so.
 
 **I'm in CI with no nag but commands still block.**
 Expected — the nag is suppressed in CI but the compatibility gate is not. Add
