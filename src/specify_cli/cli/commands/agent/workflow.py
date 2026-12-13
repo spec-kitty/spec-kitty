@@ -932,7 +932,7 @@ def _revert_coordination_commit(receipt: CommitReceipt) -> None:
         )
 
     # env=None: the rollback inherits the caller's environment, as it always has.
-    revert_result = run_committing_op(Path(receipt.worktree_root), "revert", ["--no-edit", receipt.commit_sha], env=None, disable_gpgsign=True)
+    revert_result = run_committing_op(Path(receipt.worktree_root), "revert", ["--no-edit", receipt.commit_sha], env=None)
     if revert_result.returncode != 0:
         raise RuntimeError(
             "failed to rollback lifecycle coordination commit after lane sync "

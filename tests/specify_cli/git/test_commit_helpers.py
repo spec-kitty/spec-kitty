@@ -676,7 +676,8 @@ def test_expected_parent_signing_failure_leaves_target_ref_unchanged(lane_repo: 
     target = lane_repo / "unsigned-on-failure.txt"
     target.write_text("must not land\n", encoding="utf-8")
 
-    with pytest.raises(RuntimeError, match="could not create expected-parent commit"):
+    # #5197: the signer is checked before the commit and refused with its own message.
+    with pytest.raises(RuntimeError, match=r"commit\.gpgsign"):
         safe_commit(
             repo_root=lane_repo,
             worktree_root=lane_repo,

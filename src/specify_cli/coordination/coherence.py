@@ -967,7 +967,7 @@ def _revert_recorded_sha(coord_worktree: Path, sha: str, env: dict[str, str]) ->
     # ``coordination`` back (report_transaction -> commit_router), see the module docstring.
     from specify_cli.git.merge_conclusion import run_committing_op
 
-    revert = run_committing_op(coord_worktree, "revert", ["--no-edit", sha], env=env, disable_gpgsign=False)
+    revert = run_committing_op(coord_worktree, "revert", ["--no-edit", sha], env=env)
     if revert.returncode == 0:
         return None
     subprocess.run(

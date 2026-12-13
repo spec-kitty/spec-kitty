@@ -115,6 +115,7 @@ from kernel.git_topology import (
     git_common_dir,
     git_toplevel,
 )
+from specify_cli.git.commit_signing import commit_command, commit_tree_signing_args, ensure_commit_signing_ready
 from specify_cli.git.protection_policy import ProtectionPolicy
 from specify_cli.git.ref_advance import RefAdvanceError, advance_branch_ref_for_commit, advance_intents_reported
 
@@ -1047,7 +1048,7 @@ def _run_commit_capture_sha(
     PR #3269).
     """
     commit_result = subprocess.run(
-        ["git", "-c", "commit.gpgsign=false", "commit", "--only", "-m", commit_message, "--", *normalized_files],
+        commit_command(repo_path, "commit", "--only", "-m", commit_message, "--", *normalized_files),
         cwd=repo_path,
         capture_output=True,
         text=True,
@@ -1231,7 +1232,7 @@ def _commit_with_index_deletions(
         if _git_in(worktree_root, ["diff", "--cached", "--quiet"], temp_env).returncode == 0:
             raise SafeCommitStagedTreeUnchanged(destination_ref=destination_ref)
         commit = subprocess.run(
-            ["git", "-c", "commit.gpgsign=false", "commit", "-m", message],
+            commit_command(worktree_root, "commit", "-m", message, env=temp_env),
             cwd=worktree_root,
             env=temp_env,
             capture_output=True,
@@ -1471,15 +1472,12 @@ def _create_expected_parent_commit(
     tree_sha: str,
     expected_parent_sha: str,
     message_file: Path,
-    *,
-    honor_signing: bool = True,
 ) -> str:
     """Create a commit object whose sole parent is the captured target tip.
 
-    ``honor_signing=False`` creates an unsigned commit, as the porcelain path's
-    ``-c commit.gpgsign=false`` does; an in-span commit routed here keeps that.
+    Signed exactly when the user's ``commit.gpgsign`` asks for it (#5197).
     """
-    signing = _expected_parent_signing_args(worktree_root) if honor_signing else []
+    signing = commit_tree_signing_args(worktree_root)
     created = _run_git_for_commit(
         worktree_root,
         ["commit-tree", *signing, tree_sha, "-p", expected_parent_sha, "-F", str(message_file)],
@@ -1488,17 +1486,6 @@ def _create_expected_parent_commit(
         detail = (created.stderr or created.stdout).strip()
         raise RuntimeError(f"safe_commit: could not create expected-parent commit: {detail or 'git commit-tree failed'}")
     return created.stdout.strip()
-
-
-def _expected_parent_signing_args(worktree_root: Path) -> list[str]:
-    """Translate Git's commit.gpgsign setting to commit-tree's explicit option."""
-    configured = _run_git_for_commit(worktree_root, ["config", "--bool", "--get", "commit.gpgsign"])
-    if configured.returncode == 1:
-        return []
-    if configured.returncode != 0:
-        detail = (configured.stderr or configured.stdout).strip()
-        raise RuntimeError(f"safe_commit: could not read commit signing configuration: {detail or 'git config failed'}")
-    return ["-S"] if configured.stdout.strip().lower() == "true" else []
 
 
 def _compare_and_swap_commit_ref(
@@ -1554,7 +1541,6 @@ def _safe_commit_with_expected_parent(
     normalized_files: list[str],
     expected_path_bytes: Mapping[str, bytes],
     index_only_removals: frozenset[str] = frozenset(),
-    honor_signing: bool = True,
 ) -> CommitResult:
     """Create a hook-checked commit and atomically compare-and-swap its ref."""
     landed_sha: str | None = None
@@ -1580,7 +1566,7 @@ def _safe_commit_with_expected_parent(
             expected_tree = _run_git_text(worktree_root, ["show", "-s", "--format=%T", expected_parent_sha])
             if tree_sha == expected_tree:
                 raise SafeCommitStagedTreeUnchanged(destination_ref=destination_ref)
-            new_sha = _create_expected_parent_commit(worktree_root, tree_sha, expected_parent_sha, message_file, honor_signing=honor_signing)
+            new_sha = _create_expected_parent_commit(worktree_root, tree_sha, expected_parent_sha, message_file)
             _compare_and_swap_commit_ref(
                 repo_root,
                 worktree_root,
@@ -1910,9 +1896,9 @@ def _commit_against_parent(
     """Commit through the expected-parent mode when the caller pins a parent or a span reports intents.
 
     ``None`` means the porcelain path commits. A caller-pinned parent keeps its raw-bytes
-    assertions, index-only removals and commit signing. An in-span commit (no pinned
-    parent) is built on the live destination tip and stays unsigned, like the porcelain
-    path's ``-c commit.gpgsign=false``.
+    assertions and index-only removals. An in-span commit (no pinned parent) is built on
+    the live destination tip. Both honour the user's ``commit.gpgsign``, like the
+    porcelain path (#5197).
     """
     if expected_parent_sha is not None:
         return _safe_commit_with_expected_parent(
@@ -1938,7 +1924,6 @@ def _commit_against_parent(
         message=message,
         normalized_files=normalized_files,
         expected_path_bytes={},
-        honor_signing=False,
     )
 
 
@@ -2125,6 +2110,9 @@ def safe_commit(
         allow_root_commit=allow_root_commit,
     )
     _refuse_decisions_runtime_lock(normalized_files[: len(paths)], removals, worktree_root)
+    # #5197: refuse an unusable signer before any staging, so a refusal leaves the
+    # index exactly as the caller had it.
+    ensure_commit_signing_ready(worktree_root)
     if index_deletions:
         requested_files = normalized_files[: len(paths)]
         deletion_files = normalized_files[len(paths) :]

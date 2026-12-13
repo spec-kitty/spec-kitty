@@ -1651,7 +1651,6 @@ def _merge_recorded_planning_commit(
             "merge",
             ["--no-edit", "-m", f"Merge recorded planning-artifact commit into {lane_id} (FR-009)", planning_commit_sha],
             env=env,
-            disable_gpgsign=False,
         )
     if merge.returncode != 0:
         # #4889 T006: capture the WP-task-file diagnostic BEFORE aborting --
@@ -1765,8 +1764,7 @@ def _auto_resolve_dependency_merge(
     except RuntimeError:
         return False
     try:
-        # This conclusion never disabled signing; keep honouring commit.gpgsign.
-        completed = conclude_in_progress_op(worktree_path, env=env, disable_gpgsign=False)
+        completed = conclude_in_progress_op(worktree_path, env=env)
     except MergeConclusionRefused:
         return False
     return bool(completed.returncode == 0)
@@ -1862,7 +1860,6 @@ def _merge_dependency_lane_tips(
                 "merge",
                 ["--no-edit", "-m", f"Merge dependency lane {dep_lane.lane_id} into {lane.lane_id}", dep_branch],
                 env=env,
-                disable_gpgsign=False,
             )
             if merge.returncode != 0:
                 if _auto_resolve_dependency_merge(worktree_path, env, own_dir_names=own_mission_dir_names(repo_root, mission_slug)):
