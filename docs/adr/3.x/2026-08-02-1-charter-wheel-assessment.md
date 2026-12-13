@@ -294,7 +294,7 @@ decision rather than a footnote.
   - `src/kernel/pyproject.toml`, `src/doctrine/pyproject.toml`, `src/doctrine/hatch_build.py`
 - Runbook precedent: [`docs/migrations/shared-package-boundary-cutover.md`](../../migrations/shared-package-boundary-cutover.md)
 
-## Amendment 2026-12-13: the wheel cutover was cancelled; what stays and what goes
+## Amendment 2026-12-13: the wheel cutover was canceled; what stays and what goes
 
 **Status of this amendment:** Proposed (2026-12-13). The rest of this record stays Accepted
 and its body is unchanged. Prepared by the Custodian Laboratory (Operation Unfinished
