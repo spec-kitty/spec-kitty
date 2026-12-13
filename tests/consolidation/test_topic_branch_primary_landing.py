@@ -153,8 +153,9 @@ def _topic_run(repo: Path, *, is_resume: bool) -> Any:
         main_repo=repo,
         mission_slug=_SLUG,
         is_resume=is_resume,
+        rebaselined_record=False,
         coord_checkpoint=None,
-        state=SimpleNamespace(pre_mutation_coord_sha=None),
+        state=SimpleNamespace(pre_mutation_coord_sha=None, coord_window_sha=None),
         lanes_manifest=SimpleNamespace(mission_branch="topic", target_branch="main", mission_slug=_SLUG),
     )
 

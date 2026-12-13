@@ -16,7 +16,7 @@ from typing import Any
 
 import pytest
 
-from specify_cli.consolidation import phase_gate, phase_teardown, rollback
+from specify_cli.consolidation import phase_claim, phase_gate, phase_teardown, rollback
 from specify_cli.consolidation import landed_coordination
 from specify_cli.consolidation.landed_coordination import LandedCoordinationRefError, clear_landed_coordination_tip, record_landed_coordination_tip
 from specify_cli.consolidation.run_state import CoordinationTeardownError, _CoordCheckpoint
@@ -84,10 +84,13 @@ def _state(repo: _Repo, *, anchor: str | None, coord_tip: str | None) -> Consoli
     )
 
 
-def _run(repo: _Repo, *, is_resume: bool, state: ConsolidationState, in_memory_tip: str | None = None, landing_tip: str | None = None) -> Any:
+def _run(
+    repo: _Repo, *, is_resume: bool, state: ConsolidationState, in_memory_tip: str | None = None, landing_tip: str | None = None, rebaselined: bool = False
+) -> Any:
     return SimpleNamespace(
         main_repo=repo.root,
         is_resume=is_resume,
+        rebaselined_record=rebaselined,
         state=state,
         coord_tip_after_projection=in_memory_tip,
         coord_landing_tip=landing_tip,
@@ -130,6 +133,93 @@ def test_first_run_without_any_recorded_tip_has_no_base(repo: _Repo) -> None:
     run.coord_checkpoint = None
 
     assert phase_teardown._late_window_base(run) is None
+
+
+def test_resume_of_a_rebaselined_record_starts_at_the_landing_tip_like_a_first_run(repo: _Repo) -> None:
+    """#8051: after a full restore no commit of the failed attempt is left, so the run's own landing bounds the window.
+
+    The record still holds the failed attempt's coordination tip (``pre_mutation``); starting there would put the
+    rework committed between the attempts (``projected``) into the window.
+    """
+    run = _restart(repo, _state(repo, anchor=None, coord_tip=None), checkpoint=repo.projected, rebaselined=True)
+    run.coord_landing_tip = repo.late
+
+    assert phase_teardown._late_window_base(run) == repo.late
+
+
+def _restart(repo: _Repo, state: ConsolidationState, *, checkpoint: str, rebaselined: bool) -> Any:
+    """A resume whose claim phase judged it: the flag and the recorded start are the claim's own."""
+    run = _run(repo, is_resume=True, state=state)
+    run.coord_checkpoint = _CoordCheckpoint(ref=_COORD, sha=checkpoint)
+    run.rebaselined_record = phase_claim._restarts_after_full_restore(run, rebaselined, run.coord_checkpoint)
+    return run
+
+
+def test_resume_of_a_rebaselined_record_that_integrated_nothing_starts_at_its_own_checkpoint(repo: _Repo) -> None:
+    """#8051: never at the failed attempt's tip the record keeps for the claim."""
+    run = _restart(repo, _state(repo, anchor=None, coord_tip=None), checkpoint=repo.projected, rebaselined=True)
+
+    assert run.rebaselined_record is True
+    assert phase_teardown._late_window_base(run) == repo.projected
+    assert load_state(repo.root, run.state.mission_id).coord_window_sha == repo.projected
+
+
+def test_a_claim_time_refusal_does_not_end_the_restart(repo: _Repo) -> None:
+    """#8051 review: the claim re-persists the target tip, so the next run no longer carries the re-baselined signature.
+
+    The record has no snapshot yet (nothing moved), so the run is still the restart, and it reads the
+    coordination tip again: the operator may have committed more rework after the refusal.
+    """
+    state = _state(repo, anchor=None, coord_tip=None)
+    _restart(repo, state, checkpoint=repo.projected, rebaselined=True)  # this run refuses at the claim
+    state.pre_mutation_target_sha = repo.base  # what that claim left behind
+
+    run = _restart(repo, state, checkpoint=repo.late, rebaselined=False)
+    run.coord_landing_tip = repo.late
+
+    assert run.rebaselined_record is True
+    assert state.coord_window_sha == repo.late
+    assert phase_teardown._late_window_base(run) == repo.late
+
+
+def test_a_resume_of_the_interrupted_restart_counts_from_where_the_restart_began(repo: _Repo) -> None:
+    """#8051 review: once the restart has a snapshot, a ``--resume`` is an ordinary resume, but not of the FAILED attempt."""
+    state = _state(repo, anchor=None, coord_tip=None)
+    _restart(repo, state, checkpoint=repo.projected, rebaselined=True)
+    state.pre_mutation_refs = {_TARGET: repo.base}  # the restart captured its snapshot, then was interrupted
+
+    run = _restart(repo, state, checkpoint=repo.late, rebaselined=False)
+    run.coord_landing_tip = repo.late
+
+    assert run.rebaselined_record is False
+    assert state.coord_window_sha == repo.projected, "a resume never moves the recorded start"
+    assert phase_teardown._late_window_base(run) == repo.projected, "not the failed attempt's tip (pre_mutation)"
+
+
+def test_an_ordinary_resume_records_no_window_start(repo: _Repo) -> None:
+    state = _state(repo, anchor=None, coord_tip=None)
+    state.pre_mutation_refs = {_TARGET: repo.base}
+
+    run = _restart(repo, state, checkpoint=repo.late, rebaselined=False)
+
+    assert run.rebaselined_record is False and state.coord_window_sha is None
+    assert phase_teardown._late_window_base(run) == repo.pre_mutation
+
+
+def test_the_next_rebaseline_clears_the_recorded_window_start(repo: _Repo) -> None:
+    state = _state(repo, anchor=None, coord_tip=None)
+    state.coord_window_sha = repo.projected
+
+    assert rollback.rebaseline_after_full_restore(state, ()) is True
+    assert state.coord_window_sha is None
+    assert state.pre_mutation_coord_sha == repo.pre_mutation, "the claim's anchor stays on a coordination topology"
+
+
+def test_an_interrupted_resume_with_a_landing_tip_still_starts_at_the_pre_mutation_snapshot(repo: _Repo) -> None:
+    """The ordinary resume is unchanged: it cannot tell the earlier attempt's commits from another writer's."""
+    run = _run(repo, is_resume=True, state=_state(repo, anchor=None, coord_tip=None), landing_tip=repo.late)
+
+    assert phase_teardown._late_window_base(run) == repo.pre_mutation
 
 
 def test_verified_resume_starts_at_the_persisted_tip(repo: _Repo) -> None:

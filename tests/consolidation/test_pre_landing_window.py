@@ -200,11 +200,28 @@ def _gate_run(repo: Path, **overrides: Any) -> Any:
         lanes_manifest=SimpleNamespace(mission_branch=_COORD, target_branch="main"),
         coord_checkpoint=_CoordCheckpoint(ref=_COORD, sha=state.pre_mutation_coord_sha or ""),
         coord_landing_tip=None,
+        rebaselined_record=False,
         own_ref_advances=[],
     )
     for key, value in overrides.items():
         setattr(run, key, value)
     return run
+
+
+def test_a_resume_of_a_rebaselined_record_lists_from_its_own_checkpoint(repo: Path) -> None:
+    """#8051: the rework committed between the attempts is before this run's checkpoint, as before a first run's.
+
+    The record keeps the failed attempt's coordination tip for the claim; listing from there would call the
+    rework another writer's pre-landing commit.
+    """
+    failed_attempt_tip = _git(repo, "rev-parse", "HEAD")
+    rework = _commit(repo, {f"{_DIR}notes/rework.md": "rework\n"}, "rework between the attempts")
+    foreign = _commit(repo, {f"{_DIR}notes/a.md": "foreign\n"}, "foreign, during this run")
+    run = _gate_run(repo, base=failed_attempt_tip, coord_landing_tip=foreign, rebaselined_record=True, is_resume=True)
+    run.coord_checkpoint = _CoordCheckpoint(ref=_COORD, sha=rework)
+    run.state.coord_window_sha = rework  # as the claim phase records it
+
+    assert phase_gate._foreign_pre_landing_commits(run) == [foreign]
 
 
 def test_the_gate_lists_the_foreign_pre_landing_commits(repo: Path) -> None:
