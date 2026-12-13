@@ -113,13 +113,17 @@ from mission_runtime import (
     CommitTarget,
     MissionArtifactKind,
     OwnedCheckout,
-    assert_consolidated_write_checkout,
     assert_coord_write_materialized,
     placement_seam,
 )
 from kernel.git import GitCommandError, status_entries
 from specify_cli.coordination.commit_outcome import SurfaceOutcome
-from specify_cli.coordination.commit_router import CommitRouterResult, commit_for_mission
+from specify_cli.coordination.commit_router import (
+    CommitRouterResult,
+    ClosedPhaseWriteRefused,
+    closed_phase_write_destination,
+    commit_for_mission,
+)
 from specify_cli.core.commit_guard import GuardCapability
 from specify_cli.missions._read_path_resolver import StatusReadPathNotFound
 
@@ -458,20 +462,6 @@ def is_post_consolidation_write_target(
     return resolved.ref != target_branch
 
 
-#: #8149: refusal template for a closed-phase write whose invoking branch is protected.
-_PROTECTED_CONSOLIDATED_BRANCH_TEMPLATE = (
-    "PROTECTED_BRANCH_REFUSED: mission {mission_slug!r} has finished consolidating, so its {kind_value} "
-    "write lands on the branch of the checkout you run it from, and {branch!r} is protected. Nothing was "
-    "written. Create a topic branch there (`git -C {checkout} switch -c <topic>`), run the same command "
-    "again, and integrate the topic branch by pull request."
-)
-
-
-def protected_consolidated_branch_refusal(*, mission_slug: str, kind: MissionArtifactKind, branch: str, checkout: Path) -> str:
-    """#8149: the one refusal text for a closed-phase coordination write on a protected branch."""
-    return _PROTECTED_CONSOLIDATED_BRANCH_TEMPLATE.format(mission_slug=mission_slug, kind_value=kind.value, branch=branch, checkout=checkout)
-
-
 def _consolidated_write_or_refusal(
     repo_root: Path,
     mission_slug: str,
@@ -489,20 +479,9 @@ def _consolidated_write_or_refusal(
     operator hatch the policy folds in.
     """
     try:
-        consolidated = assert_consolidated_write_checkout(repo_root, mission_slug, kind)
-    except ActionContextError as exc:
-        return _refused_result(mission_slug=mission_slug, kind=kind, entry_id=entry_id, cause=exc)
-    if consolidated is None:
-        return None
-    checkout, branch = consolidated
-    if policy.is_protected(branch):
-        return WriteSeamResult(
-            status=_STATUS_REFUSED,
-            entry_id=entry_id,
-            destination_surface=None,
-            diagnostic=protected_consolidated_branch_refusal(mission_slug=mission_slug, kind=kind, branch=branch, checkout=checkout),
-        )
-    return consolidated
+        return closed_phase_write_destination(repo_root, mission_slug, kind, policy)
+    except ClosedPhaseWriteRefused as exc:
+        return WriteSeamResult(status=_STATUS_REFUSED, entry_id=entry_id, destination_surface=None, diagnostic=str(exc))
 
 
 def _commit_post_consolidation_write(

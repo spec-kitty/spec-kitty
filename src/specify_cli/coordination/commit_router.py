@@ -608,6 +608,118 @@ def _refine_unchanged_for_root_checkout_dirt(
     return replace(result, surfaces=(refined_surface,))
 
 
+#: #8149: refusal template for a closed-phase write whose invoking branch is protected.
+_PROTECTED_CONSOLIDATED_BRANCH_TEMPLATE = (
+    "PROTECTED_BRANCH_REFUSED: mission {mission_slug!r} has finished consolidating, so its {kind_value} "
+    "write lands on the branch of the checkout you run it from, and {branch!r} is protected. Nothing was "
+    "committed. Create a topic branch there (`git -C {checkout} switch -c <topic>`), run the same command "
+    "again, and integrate the topic branch by pull request."
+)
+
+
+def protected_consolidated_branch_refusal(*, mission_slug: str, kind: MissionArtifactKind, branch: str, checkout: Path) -> str:
+    """#8149: the one refusal text for a closed-phase coordination write on a protected branch."""
+    return _PROTECTED_CONSOLIDATED_BRANCH_TEMPLATE.format(mission_slug=mission_slug, kind_value=kind.value, branch=branch, checkout=checkout)
+
+
+class ClosedPhaseWriteRefused(RuntimeError):
+    """#8149: a closed Mission's coordination write cannot land in the invoking checkout.
+
+    ``code`` is ``CONSOLIDATED_CHECKOUT_MISMATCH`` (its branch does not carry the landing) or
+    ``PROTECTED_BRANCH_REFUSED`` (its branch is protected); ``str(exc)`` is the rendered text.
+    """
+
+    def __init__(self, code: str, diagnostic: str) -> None:
+        super().__init__(diagnostic)
+        self.code = code
+
+
+def closed_phase_write_destination(
+    repo_root: Path,
+    mission_slug: str,
+    kind: MissionArtifactKind,
+    policy: _ProtectionPolicyProtocol | None = None,
+) -> tuple[Path, str] | None:
+    """#8149: the ONE gate for a closed Mission's coordination write: ``(checkout, branch)`` or ``None``.
+
+    ``None``: not a closed-phase coordination write (the ordinary routing applies). Otherwise the
+    checkout the command runs in and its branch, which carries the Mission's landing. Raises
+    :class:`ClosedPhaseWriteRefused` when that branch does not carry the landing or is protected.
+    Protection reads the mission-scoped policy (``ProtectionPolicy.for_mission``: a
+    ``--commit-to-target`` Mission's own target is not protected for its own writes), the same
+    for every entry point: the write seam, the commit router, ``safe-commit`` and the runtime
+    decision log.
+    """
+    from mission_runtime import ActionContextError, assert_consolidated_write_checkout
+
+    try:
+        destination = assert_consolidated_write_checkout(repo_root, mission_slug, kind)
+    except ActionContextError as exc:
+        code = exc.code or "CONSOLIDATED_CHECKOUT_MISMATCH"
+        text = str(exc)
+        raise ClosedPhaseWriteRefused(code, text if text.startswith(code) else f"{code}: {text}") from exc
+    if destination is None:
+        return None
+    checkout, branch = destination
+    if policy is None:
+        from specify_cli.git.protection_policy import ProtectionPolicy
+
+        policy = ProtectionPolicy.resolve(repo_root)
+    if _mission_scoped(policy, repo_root, mission_slug, owned=None).is_protected(branch):
+        raise ClosedPhaseWriteRefused(
+            commit_outcome.PROTECTED_BRANCH_REFUSED,
+            protected_consolidated_branch_refusal(mission_slug=mission_slug, kind=kind, branch=branch, checkout=checkout),
+        )
+    return destination
+
+
+def _closed_phase_group(
+    repo_root: Path,
+    mission_slug: str,
+    files: tuple[Path, ...],
+    policy: _ProtectionPolicyProtocol,
+    *,
+    kind: MissionArtifactKind,
+) -> tuple[CommitTarget, Path] | CommitRouterResult | None:
+    """#8149: a closed Mission's coordination group commits in the invoking checkout, or refuses.
+
+    ``None``: not a closed-phase coordination write. Otherwise ``(placement, checkout)``, or a
+    refusal before any commit: the :func:`closed_phase_write_destination` refusals, or
+    ``WRONG_SURFACE`` for a file outside that checkout. The commit itself asserts no elevated
+    capability, so the embedded guard enforces protection a second time.
+    """
+    try:
+        destination = closed_phase_write_destination(repo_root, mission_slug, kind, policy)
+    except ClosedPhaseWriteRefused as exc:
+        reason = commit_outcome.PROTECTED_BRANCH_REFUSED if exc.code == commit_outcome.PROTECTED_BRANCH_REFUSED else commit_outcome.WRONG_SURFACE
+        return _closed_phase_refusal(repo_root, files, branch="", reason=reason, diagnostic=str(exc))
+    if destination is None:
+        return None
+    checkout, branch = destination
+    outside = [f for f in files if not f.resolve().is_relative_to(checkout.resolve())]
+    if outside:
+        listed = ", ".join(str(f) for f in outside)
+        diagnostic = f"WRONG_SURFACE: {listed} is not in the checkout {checkout}, where mission {mission_slug!r}'s {kind.value} write now lands."
+        return _closed_phase_refusal(repo_root, files, branch=branch, reason=commit_outcome.WRONG_SURFACE, diagnostic=diagnostic)
+    placement = resolve_placement_only(repo_root, mission_slug, kind=kind)
+    if placement.ref != branch:
+        diagnostic = f"CONSOLIDATED_DESTINATION_DIVERGED: the {kind.value} write resolved {placement.ref!r}, but the checkout {checkout} is on {branch!r}."
+        return _closed_phase_refusal(repo_root, files, branch=branch, reason=commit_outcome.WRONG_SURFACE, diagnostic=diagnostic)
+    return placement, checkout
+
+
+def _closed_phase_refusal(repo_root: Path, files: tuple[Path, ...], *, branch: str, reason: str, diagnostic: str) -> CommitRouterResult:
+    refused = SurfaceOutcome(
+        surface="primary",
+        branch=branch,
+        status="refused",
+        commit_hash=None,
+        refused=tuple(PathFate(path=_relpath(repo_root, f), reason=reason) for f in files),
+        diagnostic=diagnostic,
+    )
+    return CommitRouterResult(status=_STATUS_NO_OP_WRONG_SURFACE, placement_ref=branch, diagnostic=diagnostic, surfaces=(refused,))
+
+
 def _commit_partition_group(
     repo_root: Path,
     mission_slug: str,
@@ -630,14 +742,20 @@ def _commit_partition_group(
     ``kind`` — :func:`_group_files_by_partition` guarantees this; this helper
     does not re-validate it (single responsibility: resolve + commit one group).
     """
-    placement, use_coord, refusal = _resolve_group_placement(
-        repo_root,
-        mission_slug,
-        policy,
-        kind=kind,
-        owned=owned,
-        primary_ref_override=primary_ref_override,
-    )
+    closed = _closed_phase_group(repo_root, mission_slug, files, policy, kind=kind) if owned is None else None
+    if isinstance(closed, CommitRouterResult):
+        return closed
+    if closed is not None:
+        placement, use_coord, refusal = closed[0], False, None
+    else:
+        placement, use_coord, refusal = _resolve_group_placement(
+            repo_root,
+            mission_slug,
+            policy,
+            kind=kind,
+            owned=owned,
+            primary_ref_override=primary_ref_override,
+        )
     # FR-007 (contract rule 1): every return site below names this group's
     # surface -- "coordination" iff this group routes through coordination,
     # else "primary". ``refusal`` can only occur in the ``not use_coord`` arm
@@ -686,6 +804,8 @@ def _commit_partition_group(
             )
         elif owned is not None:
             worktree_root, commit_paths = owned.owned_root, files
+        elif closed is not None:
+            worktree_root, commit_paths = closed[1], files
         else:
             # A PRIMARY-partition commit of a flattened or unprotected Mission, or of a
             # settled default Mission whose PRIMARY and coordination partitions share one

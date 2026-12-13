@@ -181,20 +181,26 @@ def _mission_routes_through_coordination(
     return routes_through_coordination(topology)
 
 
-def _consolidated_decision_target(repo_root: Path, mission_slug: str, coordination_branch: str | None) -> Any:
-    """#8149: the consolidated-surface ``CommitTarget`` a closed Mission's decision log commits to, else ``None``.
+def _consolidated_decision_target(repo_root: Path, mission_slug: str) -> Any:
+    """#8149: the ``CommitTarget`` a closed Mission's decision log commits to, else ``None``.
 
-    The placement seam's ``write_target(DECISION_LOG)`` leaves the coordination branch only once
-    consolidation has closed (operator ruling 2026-12-13); any other answer keeps the
-    defence-in-depth refusal below. A resolution failure is not a consolidated route either.
+    The one closed-phase gate (``commit_router.closed_phase_write_destination``) decides it, as
+    for every other coordination write: once consolidation has closed, the log lands on the
+    invoking checkout's branch when it carries the landing (operator ruling 2026-12-13). A branch
+    that does not carry the landing, or a protected one, refuses with
+    :class:`DecisionGitLogUnavailable` before any event is appended, so nothing is left behind.
+    ``None`` (not closed) keeps the coordination route and its defence-in-depth refusal below.
     """
-    from mission_runtime import ActionContextError, MissionArtifactKind, placement_seam
+    from mission_runtime import MissionArtifactKind, placement_seam
+    from specify_cli.coordination.commit_router import ClosedPhaseWriteRefused, closed_phase_write_destination
 
     try:
-        target = placement_seam(repo_root, mission_slug).write_target(MissionArtifactKind.DECISION_LOG)
-    except ActionContextError:
+        destination = closed_phase_write_destination(repo_root, mission_slug, MissionArtifactKind.DECISION_LOG)
+    except ClosedPhaseWriteRefused as exc:
+        raise DecisionGitLogUnavailable(str(exc)) from exc
+    if destination is None:
         return None
-    return target if target.ref and target.ref != coordination_branch else None
+    return placement_seam(repo_root, mission_slug).write_target(MissionArtifactKind.DECISION_LOG)
 
 
 def _wrap_with_decision_git_log(
@@ -296,13 +302,12 @@ def _wrap_with_decision_git_log(
         if coord_routing_topology:
             location = placement_seam(repo_root, mission_slug, owned=owned).write_dir(MissionArtifactKind.DECISION_LOG)
             off_coord = owned is None and location.surface is not TopologySurface.COORD
-            consolidated_target = _consolidated_decision_target(repo_root, mission_slug, coordination_branch) if off_coord else None
+            consolidated_target = _consolidated_decision_target(repo_root, mission_slug) if off_coord else None
             if consolidated_target is not None:
                 # #8149 (operator ruling 2026-12-13): once consolidation has closed, the
-                # decision log is written to the consolidated surface -- the root-checkout Mission
-                # dir ``write_dir`` returned -- and committed to the ref the placement resolves
-                # (the Target Ref, or the Primary Branch once published), never the coordination
-                # branch nothing integrates again. This is the one sanctioned PRIMARY answer here.
+                # decision log is written in the invoking checkout ``write_dir`` returned, which
+                # carries the landing, and committed to its branch, never the coordination branch
+                # nothing integrates again. This is the one sanctioned PRIMARY answer here.
                 coordination_branch = consolidated_target.ref
                 decision_target = consolidated_target
             elif location.surface is not TopologySurface.COORD:

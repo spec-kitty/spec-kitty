@@ -545,3 +545,95 @@ def test_safe_commit_of_a_closed_mission_coord_artifact_follows_the_invoking_bra
     assert committed.exit_code == 0, committed.output
     assert _git(repo, "log", "-1", "--format=%s").stdout.strip() == "post-close verdict"
     assert _git(repo, "rev-parse", "main").stdout.strip() == head_before
+
+
+def _e1_kept_coord_mission(repo: Path) -> tuple[str, str]:
+    """A ``lanes_with_coord`` Mission consolidated into a kept ``feat/x``, its coordination branch kept (E1)."""
+    mid8 = "01KYQR9C"
+    mission_id = f"{mid8}0000000000000000"
+    slug = f"invoice-export-retry-{mid8}"
+    target, coordination = "feat/x", f"kitty/mission-{slug}"
+    init = _init_git_repo(repo)
+    _git(repo, "checkout", "-q", "-b", target)
+    feature_dir = repo / "kitty-specs" / slug
+    _write_meta(feature_dir, mission_slug=slug, mission_id=mission_id, mid8=mid8, target_branch=target, topology="lanes_with_coord", coordination_branch=coordination)
+    _write_wp_file(feature_dir, "WP01")
+    _write_issue_matrix_file(feature_dir)
+    (feature_dir / "status.events.jsonl").write_text(json.dumps(_done_event(slug, "WP01"), sort_keys=True) + "\n", encoding="utf-8")
+    _git(repo, "add", ".")
+    _git(repo, "commit", "-qm", "scaffold")
+    _git(repo, "branch", coordination, target)
+    _record_e1_consolidation(repo, feature_dir, mission_slug=slug, mission_id=mission_id, baseline_commit=init, mission_number=3)
+    meta = load_meta(feature_dir)
+    assert meta is not None
+    meta["merged_at"] = "2026-12-01T00:00:00+00:00"
+    write_meta(feature_dir, meta, validate=False)
+    _git(repo, "commit", "-qam", "merged_at")
+    return slug, coordination
+
+
+@pytest.mark.parametrize("phase", ["e1_coordination_kept", "e2_published"])
+def test_commit_router_commits_a_closed_coord_write_on_the_invoking_topic_branch(tmp_path: Path, phase: str) -> None:
+    """#8149 review S3: ``commit_for_mission`` follows the same closed-phase rule as the write seam.
+
+    Before, a coordination kind resolved to the topic branch while the router compared it with the
+    PRIMARY target, routed it through coordination and failed after staging: a coordination
+    worktree materialized under ``.worktrees/`` and the files were left modified.
+    """
+    from specify_cli.coordination.commit_router import commit_for_mission
+
+    repo = tmp_path / "repo"
+    if phase == "e2_published":
+        slug, _target, coordination = _build_e2_mission_coord(repo)
+    else:
+        slug, coordination = _e1_kept_coord_mission(repo)
+    coordination_before = _branch_exists(repo, coordination) and _git(repo, "rev-parse", coordination).stdout.strip()
+    _git(repo, "switch", "-q", "-c", "verdict/post-close")
+    feature_dir = repo / "kitty-specs" / slug
+    for kind, name in ((MissionArtifactKind.STATUS_STATE, "status.events.jsonl"), (MissionArtifactKind.ISSUE_MATRIX, "issue-matrix.json")):
+        path = feature_dir / name
+        path.write_text(path.read_text(encoding="utf-8") + "\n", encoding="utf-8")
+        result = commit_for_mission(repo, slug, (path,), f"record {kind.value}", ProtectionPolicy.resolve(repo), kind=kind)
+        assert result.status == "committed", result
+        assert result.placement_ref == "verdict/post-close", result
+    assert _git(repo, "status", "--porcelain", "--untracked-files=all").stdout.strip() == ""
+    assert not (repo / ".worktrees").exists()
+    assert (_branch_exists(repo, coordination) and _git(repo, "rev-parse", coordination).stdout.strip()) == coordination_before
+
+
+def test_published_coord_write_from_a_linked_worktree_lands_there(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """#8149 review B1: a PUBLISHED Mission's coordination write from a linked worktree commits in that worktree.
+
+    Before, ``write_dir`` returned the root checkout (on protected ``main``) while the commit ran in
+    the worktree: ``ValueError`` from ``relative_to`` and the matrix left modified on ``main``.
+    Reads and writes name the same file.
+    """
+    from mission_runtime import placement_seam, resolve_artifact_surface
+
+    repo = tmp_path / "repo"
+    slug, _target, _coordination = _build_e2_mission_coord(repo)
+    worktree = tmp_path / "wt"
+    _git(repo, "worktree", "add", "-q", "-b", "verdict/post-close", str(worktree), "main")
+    monkeypatch.chdir(worktree)  # the invoking checkout is the one the command runs in
+    location = placement_seam(repo, slug).write_dir(MissionArtifactKind.ISSUE_MATRIX)
+    assert location.path == worktree / "kitty-specs" / slug
+    assert resolve_artifact_surface(repo, slug, kind=MissionArtifactKind.ISSUE_MATRIX).path == location.path
+    matrix = location.path / "issue-matrix.json"
+
+    def _stage() -> tuple[Path, ...]:
+        matrix.write_text(matrix.read_text(encoding="utf-8") + "\n", encoding="utf-8")
+        return (matrix,)
+
+    result = write_artifact(
+        repo_root=repo,
+        mission_slug=slug,
+        kind=MissionArtifactKind.ISSUE_MATRIX,
+        stage=_stage,
+        message="record issue matrix",
+        policy=ProtectionPolicy.resolve(repo),
+        entry_id="#4200",
+    )
+    assert result.status == "committed", result
+    assert result.destination_surface == "verdict/post-close"
+    assert _git(repo, "status", "--porcelain").stdout.strip() == ""
+    assert _git(worktree, "status", "--porcelain").stdout.strip() == ""
