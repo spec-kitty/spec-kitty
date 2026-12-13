@@ -8,6 +8,7 @@ without the application modules that the root seams patch ever being imported.
 from __future__ import annotations
 
 import importlib
+import importlib.machinery
 import os
 import subprocess
 import sys
@@ -67,6 +68,11 @@ def test_callback_runs_after_the_module_body_when_the_import_comes_later(make_mo
     assert seen == [2], "the callback must see the fully executed module, exactly once"
     assert module.FIRST == 1
     assert "late_seam_target" not in on_import._finder.pending
+    # The module ends up with its real loader, and that loader was not modified.
+    loader = module.__spec__.loader
+    assert isinstance(loader, importlib.machinery.SourceFileLoader)
+    assert module.__loader__ is loader
+    assert "exec_module" not in vars(loader)
 
 
 def test_every_waiting_callback_runs_and_a_second_import_runs_none(make_module: Callable[[str, str], None]) -> None:
