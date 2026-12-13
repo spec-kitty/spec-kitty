@@ -53,7 +53,7 @@ def consolidation_run(func: Callable[_P, _R]) -> Callable[_P, _R]:
     The transaction record opens only at the claim, but a run's earlier steps (preflight, the
     coord-strand heal, a re-run that finishes a refused teardown) still integrate the
     coordination branch, so the lifecycle-phase probe reads CONSOLIDATING for the run's whole
-    duration. Applied to the CLI executor and the orchestrator-api lane merge.
+    duration. Applied to the CLI executor and the orchestrator-api consolidation entry point.
     """
 
     @functools.wraps(func)
