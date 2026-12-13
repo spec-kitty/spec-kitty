@@ -60,6 +60,7 @@ docs-site: ## Build the doc-kitty docsite (site/) as CI does: contract check, fr
 	uv run --frozen python -m scripts.docs.site_contract --check
 	uv run --frozen python -m scripts.docs.site_redirects --check
 	cd site && pnpm install --frozen-lockfile
+	uv run --frozen python -m scripts.docs.site_toolkit_verify
 	cd site && pnpm exec dockitty-validate-frontmatter ../docs --astro-config astro.config.mjs
 	uv run --frozen python -m scripts.docs.site_link_gates check-links -- pnpm --dir site exec dockitty-check-links ../docs --strict --astro-config astro.config.mjs
 	@curl -sf -o /dev/null --max-time 5 http://localhost:$(DOCS_SITE_PLANTUML_PORT)/ || { \
