@@ -35,14 +35,16 @@ def _git(root: Path, *args: str) -> str:
     return subprocess.run(["git", *args], cwd=root, check=True, capture_output=True, text=True).stdout
 
 
-def _project(root: Path, metadata_text: str, *, ledger: bool = False) -> Path:
+def _project(root: Path, metadata_text: str | None, *, ledger: bool = False) -> Path:
+    """A committed project; ``None`` leaves ``.kittify/metadata.yaml`` out."""
     root.mkdir()
     _git(root, "init", "-q", "--initial-branch=main")
     _git(root, "config", "user.email", "e2e@example.com")
     _git(root, "config", "user.name", "E2E Test")
     kittify = root / ".kittify"
     kittify.mkdir()
-    (kittify / "metadata.yaml").write_text(metadata_text, encoding="utf-8")
+    if metadata_text is not None:
+        (kittify / "metadata.yaml").write_text(metadata_text, encoding="utf-8")
     if ledger:
         # A project a 4.x release upgraded records its migrations here; with no readable
         # version, the ledger is what lets it past the 3.2.7 floor.
@@ -73,12 +75,14 @@ _MIGRATION_NEEDED = ("BLOCK_PROJECT_MIGRATION", 4)
     [
         ("  schema_version: -5\n", _MIGRATION_NEEDED, "stale", ("SCHEMA_STAMP_REPLACED", "warning"), "-5"),
         ("  schema_version: abc\n", _MIGRATION_NEEDED, "stale", ("SCHEMA_STAMP_REPLACED", "warning"), "'abc'"),
+        # YAML reads ``true`` as a boolean, which Python counts as the integer 1; it is not a stamp.
+        ("  schema_version: true\n", _MIGRATION_NEEDED, "stale", ("SCHEMA_STAMP_REPLACED", "warning"), "True"),
         # Read as the number 3 by every other command, so the project is compatible; the
         # upgrade still rewrites the value as an integer, and says so.
         ("  schema_version: '3'\n", ("ALLOW", 0), "compatible", ("SCHEMA_STAMP_REPLACED", "warning"), "'3'"),
         ("", _MIGRATION_NEEDED, "legacy", ("SCHEMA_STAMP_ESTABLISHED", "info"), None),
     ],
-    ids=["negative-replaced", "non-integer-replaced", "numeric-string-replaced", "absent-established"],
+    ids=["negative-replaced", "non-integer-replaced", "boolean-replaced", "numeric-string-replaced", "absent-established"],
 )
 def test_the_stamp_write_is_reported_by_the_real_run_and_described_by_every_preview(
     tmp_path: Path, run_cli, schema_line: str, decision: tuple[str, int], state: str, diagnostic: tuple[str, str], old: str | None
@@ -117,9 +121,10 @@ def test_the_stamp_write_is_reported_by_the_real_run_and_described_by_every_prev
     assert stamped["spec_kitty"]["schema_version"] == REQUIRED_SCHEMA_VERSION
 
 
-def test_an_empty_metadata_file_gets_the_established_line_on_every_surface(tmp_path: Path, run_cli) -> None:
+@pytest.mark.parametrize("metadata_text", ["", None], ids=["empty", "missing"])
+def test_an_empty_or_missing_metadata_file_gets_the_established_line_on_every_surface(tmp_path: Path, run_cli, metadata_text: str | None) -> None:
     """The upgrade writes a missing or empty ``metadata.yaml``, stamp included; that write is reported like any established stamp."""
-    project = _project(tmp_path / "p", "", ledger=True)
+    project = _project(tmp_path / "p", metadata_text, ledger=True)
     preview_line = f"No schema_version is recorded in .kittify/metadata.yaml; the upgrade would record {REQUIRED_SCHEMA_VERSION}."
 
     preview = _preview(run_cli, project)
@@ -151,6 +156,29 @@ def test_a_refused_upgrade_promises_no_stamp_write(tmp_path: Path, run_cli) -> N
     assert real.returncode == 1, real.stdout + real.stderr
     assert "schema_version" not in real.stdout
     assert _git(project, "status", "--porcelain") == ""
+
+
+def test_a_stamp_above_the_supported_schema_is_too_new_on_every_surface_and_is_never_stamped_down(tmp_path: Path, run_cli) -> None:
+    """A newer CLI wrote this project: every surface answers exit 5, and none rewrites the stamp to the schema this CLI knows."""
+    project = _project(tmp_path / "p", 'spec_kitty:\n  version: "3.2.7"\n  schema_version: 999999\n')
+    metadata = project / ".kittify" / "metadata.yaml"
+    before = metadata.read_bytes()
+
+    preview = _preview(run_cli, project)
+    runs = {
+        "--plan-json": run_cli(project, "upgrade", "--plan-json", "--no-nag"),
+        "--dry-run --json": run_cli(project, "upgrade", "--dry-run", "--json", "--no-nag"),
+        "--dry-run": run_cli(project, "upgrade", "--dry-run", "--no-nag"),
+        "upgrade": run_cli(project, "upgrade", "--yes"),
+    }
+
+    assert (preview["decision"], preview["exit_code"]) == ("BLOCK_CLI_UPGRADE", 5), preview
+    for surface, run in runs.items():
+        assert run.returncode == 5, f"{surface}: {run.stdout}{run.stderr}"
+        assert "not a valid schema stamp" not in _unwrapped(run.stdout + run.stderr), surface
+    assert "schema 999999" in _unwrapped(runs["upgrade"].stdout + runs["upgrade"].stderr)
+    assert metadata.read_bytes() == before
+    assert _git(project, "status", "--porcelain", "--ignored") == "", "a refused run changed the checkout"
 
 
 def test_a_valid_stamp_gets_no_stamp_line_on_any_surface(tmp_path: Path, run_cli) -> None:
