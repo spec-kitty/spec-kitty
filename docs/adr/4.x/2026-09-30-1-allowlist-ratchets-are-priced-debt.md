@@ -10,7 +10,7 @@ updated: '2026-12-13T00:00:00Z'
 
 # ADR: allowlist ratchets are priced debt
 
-**Status:** Accepted. Amendment 2026-12-13 is Proposed; the operator accepts it by merging it.
+**Status:** Accepted. Amendment 2026-12-13 accepted by the operator on 2026-12-13.
 
 **Date:** 2026-09-30
 
@@ -158,11 +158,11 @@ visible, owned and dated.
   `packs/built-in/tactics/frozen-baseline-shrink-only-ratchet.tactic.yaml`,
   `packs/internal/tactics/spec-kitty-ratchet-cost.tactic.yaml`.
 
-## Amendment 2026-12-13 (Proposed): an ending condition, not a central baseline and a date
+## Amendment 2026-12-13 (Accepted): an ending condition, not a central baseline and a date
 
-**Status of this amendment:** Proposed. Operator ruling 2026-12-13 ("Amend and retire");
-the operator accepts it by merging the change that carries it, together with the charter
-amendment of the same date (Allowlist Policy, formerly Burn-down Policy).
+**Status of this amendment:** Accepted by the operator on 2026-12-13 (ruling "Amend and
+retire"), together with the charter amendment of the same date (Allowlist Policy, formerly
+Burn-down Policy).
 
 **What stays.** An allowlist is debt with a price. The default closing state of a
 defect-class gate is an empty allowlist. A new gate is added only when it can start empty
@@ -172,10 +172,12 @@ or in the mission that drains it. Existing lists are drained as campsite work.
 
 - A transient allowlist is **not** recorded in `tests/architectural/_baselines.yaml`.
   That file and its size caps are retired. Each allowlist is held by its own gate: a new
-  site fails, and where the gate can tell, a stale entry fails.
+  site fails. A gate that also fails on a stale entry keeps that check; none is added.
 - An entry names **an owner and the condition under which it ends**. It carries a date
-  only where someone will act on that date. The "exit date" requirement of the decision
-  above is withdrawn.
+  only where someone will act on that date. The tracker-issue and "exit date" requirements
+  of the decision above are withdrawn, and its last bullet reads: a list with no owner or
+  no ending condition is a finding.
+- Where this record says "Burn-down Policy", read "Allowlist Policy".
 - The third Confirmation clause (the count of non-zero baseline entries goes down over
   the 4.x line) is withdrawn with the file it counted.
 
@@ -186,11 +188,13 @@ or in the mission that drains it. Existing lists are drained as campsite work.
   matter of routine, and lowered when a list shrank. Where a gate already fails on a new
   or a stale row, the cap repeated it with a number.
 - Nothing read the dates. The status read-door list said "drain by 2026-12-31" and the
-  activation-boundary list said "Drain target: 4.0.0 GA" after the charter stopped gating
-  4.0.0 on it. This record required an exit date and did not say what happens when it
+  baseline entry of the activation-boundary list said "Drain target: 4.0.0 GA" after the
+  charter stopped gating 4.0.0 on it. This record required an exit date and did not say what happens when it
   passes.
-- The charter's quota for the grandfathered dead-module list and its two "target 0 by
-  4.0" commitments had no check and no owner acting on them.
+- The charter's quota of two entries per major release for the grandfathered dead-module
+  list had no check. Its two "target 0 by 4.0" commitments need no charter text: the
+  pure-shim list is empty and pinned empty by its own test, and the grandfathered list
+  stands at one entry.
 
 **Consequence.** One rule per list, stated where the list is. The cost named in this
 record is still paid for every entry that remains; what is removed is the second,
