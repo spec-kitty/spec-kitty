@@ -349,19 +349,20 @@ def _resolve_wp_arg(wp_id: str | None, wp: str | None) -> str:
     return normalize_wp_id(chosen)
 
 
-def _emit_actor(ms: MissionStatus, wp_id: str, to_lane: str, actor: str) -> dict[str, str | None]:
+def _emit_actor(ms: MissionStatus, wp_id: str, to_lane: str, actor: str, *, records_review_verdict: bool = False) -> dict[str, str | None]:
     """The structured 4-key actor ``agent status emit`` records (#6400, FR-011).
 
     ``--actor`` is free text: its bare tool fills ``tool`` and a compact
     ``tool:model:profile`` segment fills ``model``/``profile``; ``role`` comes from the
-    hop out of the WP's current lane (:func:`~specify_cli.status.role_for_wp`). A value
+    hop out of the WP's current lane (:func:`~specify_cli.status.role_for_wp`), or is
+    ``reviewer`` when the event records a ``--review-result`` verdict (#8099). A value
     the compact parser rejects or one with more than four segments is stored whole as
     ``tool``, as before (``actor_from_option``). A ``migration:``-shaped value never
     reaches this builder: ``emit`` refuses it up front (#6754).
     """
     from specify_cli.status import actor_from_option, role_for_wp
 
-    structured: dict[str, str | None] = actor_from_option(actor, role_for_wp(ms.read_dir, wp_id, to_lane))
+    structured: dict[str, str | None] = actor_from_option(actor, role_for_wp(ms.read_dir, wp_id, to_lane, records_review_verdict=records_review_verdict))
     return structured
 
 
@@ -505,7 +506,7 @@ def emit(
             mission_slug=mission_slug,
             wp_id=wp_id,
             to_lane=to,
-            actor=_emit_actor(ms, wp_id, to, actor),
+            actor=_emit_actor(ms, wp_id, to, actor, records_review_verdict=review_result is not None),
             force=force,
             reason=reason,
             evidence=evidence,

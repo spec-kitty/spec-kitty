@@ -71,6 +71,13 @@ def test_role_for_hop(from_lane: str | Lane | None, to_lane: str | Lane, expecte
     assert role_for_hop(from_lane, to_lane) == expected
 
 
+@pytest.mark.parametrize(("from_lane", "to_lane"), [("for_review", "planned"), ("for_review", "in_progress"), ("approved", "planned")])
+def test_a_hop_recording_a_review_verdict_is_a_reviewer_act(from_lane: str, to_lane: str) -> None:
+    """#8099: the role agrees with the event's own ``review_result``; without a verdict the hop stays ``implementer`` (#6955)."""
+    assert role_for_hop(from_lane, to_lane, records_review_verdict=True) == "reviewer"
+    assert role_for_hop(from_lane, to_lane) == "implementer"
+
+
 def test_actor_role_values() -> None:
     # #6722 adds the third value: `system` for the writes the program makes itself.
     assert {member.value for member in ActorRole} == {"implementer", "reviewer", "system"}
