@@ -297,7 +297,8 @@ decision rather than a footnote.
 ## Amendment 2026-12-13: the wheel cutover was canceled; what stays and what goes
 
 **Status of this amendment:** Proposed (2026-12-13). The rest of this record stays Accepted
-and its body is unchanged. Prepared by the Custodian Laboratory (Operation Unfinished
+and its body is unchanged apart from two links to the deleted kernel manifest, which are
+now code spans. Prepared by the Custodian Laboratory (Operation Unfinished
 Business, Phase II, stream A) for the operator's decision; it is not an operator ruling.
 
 **What happened after this record.** The cutover this record sequenced did not happen and is
@@ -337,15 +338,21 @@ no longer planned:
   [2026-10-03-1](../4.x/2026-10-03-1-charter-read-write-service-strangler.md)).
 
 **The kernel manifest.** `src/kernel/pyproject.toml` was minted as the root of the
-three-wheel chain. With the chain gone it has no consumer: no workflow builds or publishes
-it, the root wheel excludes it, and nothing imports or reads it. It is also inaccurate. It
-declares `dependencies = []` and calls the package "zero-dependency", while `kernel` imports
-three third-party packages (`ruamel.yaml`, `platformdirs`, `re2`); a wheel built from it
-installs, and 10 of its 44 submodules then fail to import (Custodian Laboratory, stream B,
-probe B). This amendment proposes to delete the manifest, the root wheel's exclude entry
-that exists only for it, and the packaging test that exists only to keep it out of the
-wheel. `kernel` keeps its place as the lowest layer of the root wheel and its rule: no
-first-party imports.
+three-wheel chain. With the chain gone it had no consumer: no workflow built or published
+it, the root wheel excluded it, and nothing imported or read it. It was also inaccurate. It
+declared `dependencies = []` and called the package "zero-dependency", while `kernel`
+imports three third-party packages (`ruamel.yaml`, `platformdirs`, `re2`); a wheel built
+from it installed and some of its submodules then failed to import (Custodian Laboratory,
+stream B, probe B). The change that carries this amendment removes the manifest, the root
+wheel's exclude entry that existed only for it, and the packaging test that existed only
+to keep it out of the wheel.
+
+**Three things this amendment keeps apart.** *Logical modularity*: `kernel` stays the
+lowest layer, with its rule (no first-party imports) and its gates unchanged. *Independent
+utility*: `kernel` can be imported and tested without the layers above it, and that stays
+true. *Distribution topology*: `kernel` ships inside the `spec-kitty-cli` wheel and nowhere
+else. Only the third is the subject here. Having no wheel of its own says nothing against
+the kernel boundary.
 
 **What this amendment does not decide.** Whether any part of core should be distributed
 separately in future. No current record asks for it. If that changes, a new record should
