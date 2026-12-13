@@ -9,9 +9,10 @@ ADR 2026-07-30-1 Amendment 2026-12-13. A Mission whose ``baseline_merge_commit``
   squashed -- even while the Target Ref is kept;
 * CONSOLIDATED (E1) otherwise.
 
-Once consolidation has closed, a coordination-partition write routes to the consolidated surface
-(the Target Ref while E1, the Primary Branch once E2), and ``DECISION_LOG`` (never an E2 write
-target) refuses, so nothing is committed to a coordination branch no later step integrates.
+Once consolidation has closed, every coordination-partition write routes to the consolidated
+surface (the Target Ref while E1, the Primary Branch once E2), ``DECISION_LOG`` included by
+operator ruling 2026-12-13, so nothing is committed to a coordination branch no later step
+integrates.
 Real git repositories through the real baseline writer, as the sibling phase tests do.
 """
 
@@ -23,7 +24,6 @@ import pytest
 
 from mission_runtime import (
     CONSOLIDATION_RECORD_FILENAME,
-    ActionContextError,
     CommitTarget,
     MissionArtifactKind,
     consolidation_runtime_dir,
@@ -42,12 +42,15 @@ from tests.mission_runtime.test_consolidated_resolution import (
 
 pytestmark = [pytest.mark.unit, pytest.mark.git_repo]
 
+#: Every coordination-partition kind. ``DECISION_LOG`` joins after close by operator ruling
+#: 2026-12-13 (#8149): a decision-log write on the coordination branch would be stranded.
 _CLOSED_ON_SURFACE_KINDS = (
     MissionArtifactKind.ACCEPTANCE_MATRIX,
     MissionArtifactKind.ISSUE_MATRIX,
     MissionArtifactKind.STATUS_STATE,
     MissionArtifactKind.TRACER_FILE,
     MissionArtifactKind.REVIEW_CYCLE,
+    MissionArtifactKind.DECISION_LOG,
 )
 
 
@@ -201,21 +204,11 @@ def test_published_with_kept_target_ref_routes_to_the_primary_branch(repo: Path,
 
 
 @pytest.mark.parametrize("publish", [False, True], ids=["consolidated", "published"])
-def test_decision_log_after_close_refuses_instead_of_committing_to_coordination(repo: Path, publish: bool) -> None:
-    slug, _mission_id, target = _landed_coord_mission(repo, mid8="01KZQ2CC")
-    if publish:
-        _merge_into_main(repo, target)
-
-    with pytest.raises(ActionContextError) as placement:
-        resolve_placement_only(repo, slug, kind=MissionArtifactKind.DECISION_LOG)
-    with pytest.raises(ActionContextError) as location:
-        placement_seam(repo, slug).write_dir(MissionArtifactKind.DECISION_LOG)
-
-    assert placement.value.code == location.value.code == "COORDINATION_SURFACE_CONSOLIDATED"
-
-
-@pytest.mark.parametrize("publish", [False, True], ids=["consolidated", "published"])
-@pytest.mark.parametrize("kind", [MissionArtifactKind.ACCEPTANCE_MATRIX, MissionArtifactKind.ISSUE_MATRIX, MissionArtifactKind.REVIEW_CYCLE], ids=lambda k: k.value)
+@pytest.mark.parametrize(
+    "kind",
+    [MissionArtifactKind.ACCEPTANCE_MATRIX, MissionArtifactKind.ISSUE_MATRIX, MissionArtifactKind.REVIEW_CYCLE, MissionArtifactKind.DECISION_LOG],
+    ids=lambda k: k.value,
+)
 def test_closed_reads_follow_the_writes_to_the_consolidated_surface(repo: Path, kind: MissionArtifactKind, publish: bool) -> None:
     """Reads resolve where ``write_dir`` writes once consolidation has closed, never the retained coordination surface."""
     from mission_runtime import TopologySurface, resolve_artifact_surface
@@ -240,3 +233,18 @@ def test_consolidating_reads_still_probe_the_coordination_surface(repo: Path) ->
 
     with pytest.raises(CoordinationWorktreeUnmaterialized):
         resolve_artifact_surface(repo, slug, MissionArtifactKind.ACCEPTANCE_MATRIX)
+
+
+def test_closed_write_from_a_checkout_off_the_commit_ref_refuses_before_writing(repo: Path) -> None:
+    """No residue (#8149): ``write_dir`` refuses when the checkout it would write in is not on the commit ref."""
+    from mission_runtime import ActionContextError
+
+    slug, _mission_id, target = _landed_coord_mission(repo, mid8="01KZQ4AA")
+    _git(repo, "checkout", "-q", "-b", "side", target)
+
+    with pytest.raises(ActionContextError) as refused:
+        placement_seam(repo, slug).write_dir(MissionArtifactKind.ACCEPTANCE_MATRIX)
+
+    assert refused.value.code == "CONSOLIDATED_CHECKOUT_MISMATCH"
+    assert target in str(refused.value)
+    assert _git(repo, "status", "--porcelain").stdout == ""

@@ -259,13 +259,20 @@ three states after `baseline_merge_commit` is recorded and while the Target Ref 
 **Routing once consolidation has closed** (`CONSOLIDATED` or `PUBLISHED`; `resolve_placement_only`
 and `PlacementSeam.write_dir` agree, as before):
 
-- The kinds the E2 write short-circuit already took (PRIMARY kinds, `ISSUE_MATRIX`,
-  `TRACER_FILE`, `ACCEPTANCE_MATRIX`, `REVIEW_CYCLE` and the `STATUS_STATE` write) route to the
-  consolidated surface. Under E1 that is the Target Ref, the ref a PRIMARY kind takes. Under E2
-  it is the Primary Branch, as §3 and §5 already define.
-- `DECISION_LOG` stays out of the consolidated surface (§6 is unchanged). On a coordination
-  topology it now refuses with `COORDINATION_SURFACE_CONSOLIDATED` before anything is written,
-  instead of committing to the retained coordination branch or raising `CoordinationBranchDeleted`.
+- Every coordination-partition kind routes to the consolidated surface: the kinds the E2 write
+  short-circuit already took (PRIMARY kinds, `ISSUE_MATRIX`, `TRACER_FILE`, `ACCEPTANCE_MATRIX`,
+  `REVIEW_CYCLE` and the `STATUS_STATE` write) and `DECISION_LOG`. Under E1 that surface is the
+  Target Ref, the ref a PRIMARY kind takes. Under E2 it is the Primary Branch, as §3 and §5
+  already define.
+- **§6 is reversed for `DECISION_LOG` once consolidation has closed** (operator ruling
+  2026-12-13, recorded on #8149). Nothing integrates the coordination branch again, so a
+  decision-log write there would be stranded. Before the close, §6 is unchanged.
+- The write location (`PlacementSeam.write_dir`) refuses with `CONSOLIDATED_CHECKOUT_MISMATCH`,
+  before anything is written, when the repository root checkout is not on the commit ref, and
+  names the checkout command. A commit the seam refuses after staging (a protected Primary
+  Branch, for one) restores the artifact: the acceptance-matrix writer now shares the
+  issue-verdict writer's restore (`write_seam.restore_uncommitted_write`). Neither refusal leaves
+  residue.
 - Invariant: a write whose destination is a coordination branch that no later step integrates
   never reports `committed`.
 - Reads follow writes. `resolve_artifact_surface` (and through it `PlacementSeam.read_dir` and
@@ -280,11 +287,22 @@ and `PlacementSeam.write_dir` agree, as before):
 (its fact reads no phase), and the off-checkout refusal (§5). The refusal now also says to bring
 the Primary Branch up to date when the merge happened on the remote.
 
+**Signals and their fallbacks.**
+- **The consolidation record is per-clone, untracked runtime state.** Another clone sees no
+  record, and a stale or abandoned record classifies the Mission CONSOLIDATING. Either way the
+  fallback is the pre-#8149 coordination routing, never worse than before this amendment.
+  `consolidate --abort` clears the record. A rollback that restored the target also removes the
+  `baseline_merge_commit` its landing wrote, so the Mission reads PRE_CONSOLIDATION. A landing an
+  earlier attempt verified is kept, so the Mission reads closed.
+- **The origin tracking ref can be stale.** It only widens E2. A stale ref, or no fetch, leaves
+  the Mission E1, which routes to the kept Target Ref and refuses unless the repository root
+  checkout is on it. It never routes to the coordination branch.
+
 **Residuals.**
 - The publish probe reads only the local Primary Branch and its `origin` tracking ref. A merge
   into an intermediate branch, a remote with another name, or no fetch keeps the Mission
   CONSOLIDATED. A write then goes to the kept Target Ref, and commits only where it is checked
-  out.
+  out, which is the case before this amendment too.
 - A Mission with a baseline but no `merged_at` (a legacy one, or reopened) and an abandoned
   consolidation record both stay CONSOLIDATING, on the old route.
 - `accept --mode pr --merge-commit` records the landing in the middle of its run. On a

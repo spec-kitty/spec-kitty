@@ -58,6 +58,7 @@ from specify_cli.cli.console import console
 from specify_cli.cli.selector_resolution import resolve_mission_handle
 from specify_cli.core.owned_mission import LIFECYCLE_OWNED_TOPOLOGIES
 from specify_cli.core.paths import locate_project_root
+from specify_cli.coordination.write_seam import WRITE_SUCCESS_STATUSES, restore_uncommitted_write
 from specify_cli.git.protection_policy import ProtectionPolicy
 from specify_cli.status import (
     BOUNDED_STATUS_LOCK_TIMEOUT_SECONDS,
@@ -83,7 +84,6 @@ if TYPE_CHECKING:
 #: shape (data-model.md "Entity: Write-routing result").
 _ZERO_WRITE_REFUSAL_DEFERRED_TO = "#3033"
 
-_WRITE_SUCCESS_STATUSES = frozenset({"committed", "unchanged"})
 
 #: #7990: the payload status of a write that committed to a branch the consolidated Mission never lands again.
 _STATUS_STRANDED = "stranded"
@@ -109,26 +109,6 @@ def _uncommitted(path: Path) -> bool:
         return bool(status_entries(path.parent, pathspecs=(path.name,)))
     except GitCommandError:
         return False
-
-
-def _restore_uncommitted(path: Path, prior: bytes | None) -> bool:
-    """#7971: put *path* back to *prior* when a write left it changed and uncommitted; True when it did.
-
-    A write the seam did not commit must not leave the matrix silently modified. The file is
-    restored only while git reports it changed against its checkout's ``HEAD`` (an uncommitted
-    copy), so a write that did commit is never undone. *prior* ``None``: the file did not exist.
-    """
-    if not path.exists() and prior is None:
-        return False
-    if path.exists() and prior is not None and path.read_bytes() == prior:
-        return False
-    if not _uncommitted(path):
-        return False
-    if prior is None:
-        path.unlink()
-    else:
-        path.write_bytes(prior)
-    return True
 
 
 class IssueVerdictError(Exception):
@@ -382,7 +362,7 @@ def _locked_reread_splice_and_write(
             matrix_dir=matrix_dir,
             owned=owned,
         )
-        restored = result.status not in _WRITE_SUCCESS_STATUSES and _restore_uncommitted(matrix_path, prior)
+        restored = result.status not in WRITE_SUCCESS_STATUSES and restore_uncommitted_write(matrix_path, prior)
         return _MatrixWrite(result=result, restored=restored)
 
 
@@ -516,7 +496,7 @@ def do_issue_verdict(
 
     result = written.result
     payload: dict[str, object] = {
-        "ok": result.status in _WRITE_SUCCESS_STATUSES,
+        "ok": result.status in WRITE_SUCCESS_STATUSES,
         "kind": "ISSUE_MATRIX",
         "destination_surface": result.destination_surface,
         "row_or_entry_ref": issue_ref,

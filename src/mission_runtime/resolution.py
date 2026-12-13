@@ -236,33 +236,63 @@ _E2_CONSOLIDATED_ELIGIBLE_KINDS: frozenset[MissionArtifactKind] = frozenset(
 # probe) and :meth:`PlacementSeam.write_dir` (the write-location accessor) --
 # so the directory a STATUS_STATE append lands in and the ref the commit
 # router commits it to can never disagree (no split-brain). ``DECISION_LOG``
-# stays excluded (ADR 2026-07-30-1 Decision 1 §6's "in-mission and not an E2
-# write target by design" rationale is untouched).
+# is excluded HERE only: once consolidation has closed it routes to the
+# consolidated surface too, through ``_is_closed_write_kind`` (operator ruling
+# 2026-12-13, #8149, reversing ADR 2026-07-30-1 Decision 1 §6's exclusion for
+# the closed phases).
 def _is_published_write_short_circuit_kind(kind: MissionArtifactKind) -> bool:
     """WRITE-side-only PUBLISHED/E2 short-circuit membership (D23 + the STATUS_STATE ruling above)."""
     return kind in _E2_CONSOLIDATED_ELIGIBLE_KINDS or kind is MissionArtifactKind.STATUS_STATE
 
 
 #: #8149 (ADR 2026-07-30-1 Amendment 2026-12-13): the phases in which consolidation has CLOSED --
-#: its transaction record is gone, so nothing projects the coordination branch onto the target
-#: again. A coordination-partition write in one of them routes to the consolidated surface (the
-#: Target Ref while E1, the Primary Branch once E2); one the consolidated surface does not take
-#: (``DECISION_LOG``, never an E2 write target by design) refuses with
-#: :data:`_COORDINATION_CONSOLIDATED_CODE` instead of committing to a branch nothing integrates.
-#: ``CONSOLIDATING`` (consolidate's own late-bookkeeping window) is deliberately absent.
+#: its transaction record is gone and the Mission reads as landed, so nothing projects the
+#: coordination branch onto the target again. Every coordination-partition write in one of them
+#: routes to the consolidated surface (the Target Ref while E1, the Primary Branch once E2), and
+#: the same kinds are read there. ``CONSOLIDATING`` (consolidate's own late-bookkeeping window) is
+#: deliberately absent.
 _CONSOLIDATION_CLOSED_PHASES: frozenset[LifecyclePhase] = frozenset({LifecyclePhase.CONSOLIDATED, LifecyclePhase.PUBLISHED})
 
-#: The ``ActionContextError`` code for a coordination-routed write after consolidation closed.
-_COORDINATION_CONSOLIDATED_CODE = "COORDINATION_SURFACE_CONSOLIDATED"
+
+def _is_closed_write_kind(kind: MissionArtifactKind) -> bool:
+    """#8149: the kinds routed to the consolidated surface once consolidation has closed.
+
+    The PUBLISHED write short-circuit set plus ``DECISION_LOG``. Operator ruling 2026-12-13
+    (#8149) reverses ADR 2026-07-30-1 Decision 1 §6's ``DECISION_LOG`` exclusion for the closed
+    phases: nothing integrates the coordination branch again, so a decision-log write there
+    would be stranded.
+    """
+    return _is_published_write_short_circuit_kind(kind) or kind is MissionArtifactKind.DECISION_LOG
 
 
-def _refuse_write_to_consolidated_coordination(mission_slug: str, kind: MissionArtifactKind, phase: LifecyclePhase) -> ActionContextError:
-    """The #8149 refusal for a coordination-routed write after consolidation closed (never a stranded commit)."""
-    return ActionContextError(
-        _COORDINATION_CONSOLIDATED_CODE,
-        f"mission {mission_slug!r} has finished consolidating ({phase.value}): its coordination "
-        f"branch is never integrated again, so a {kind.value} write there would be stranded. "
-        "Nothing was written.",
+#: #8149: the ``ActionContextError`` code of a closed-phase write whose checkout is not on its
+#: commit ref. Raised by ``PlacementSeam.write_dir`` BEFORE anything is written, so the later
+#: commit can never be refused with the artifact already modified on disk.
+_CONSOLIDATED_CHECKOUT_MISMATCH_CODE = "CONSOLIDATED_CHECKOUT_MISMATCH"
+
+
+def _refuse_off_destination_checkout(repo_root: Path, mission_slug: str, kind: MissionArtifactKind, checkout: Path) -> None:
+    """Refuse, writing nothing, when *checkout* is not on the ref the closed-phase write commits to (#8149)."""
+    destination = resolve_placement_only(repo_root, mission_slug, kind=kind).ref
+    try:
+        head = subprocess.run(
+            ["git", "symbolic-ref", "--quiet", "--short", "HEAD"],
+            cwd=checkout,
+            capture_output=True,
+            text=True,
+            timeout=30,
+            check=False,
+        ).stdout.strip()
+    except subprocess.TimeoutExpired:
+        head = ""
+    if head == destination:
+        return
+    current = head or "a detached HEAD"
+    raise ActionContextError(
+        _CONSOLIDATED_CHECKOUT_MISMATCH_CODE,
+        f"mission {mission_slug!r} has finished consolidating, so its {kind.value} write commits to "
+        f"{destination!r}, but the checkout at {checkout} is on {current}. Nothing was written. "
+        f"Check out {destination!r} there (`git -C {checkout} checkout {destination}`), then retry.",
     )
 
 
@@ -2374,7 +2404,7 @@ def resolve_placement_only(
     # kind takes (its Target Ref), below; CONSOLIDATING -- consolidate's own
     # late-bookkeeping window -- keeps the topology route (coordination).
     phase = resolve_lifecycle_phase(mission_slug, repo_root, resolver=resolver)
-    if phase is LifecyclePhase.PUBLISHED and _is_published_write_short_circuit_kind(kind):
+    if phase is LifecyclePhase.PUBLISHED and _is_closed_write_kind(kind):
         return _resolve_consolidated_e2_target(repo_root, mission_slug, resolver=resolver)
 
     # FR-012 / C-CTX-3: ``target_branch`` is resolved exactly once here, exactly
@@ -2403,9 +2433,7 @@ def resolve_placement_only(
     # ``CoordinationBranchDeleted`` once consolidation tore the coordination
     # branch down. Assembling first refused every PRIMARY write (a planning
     # commit, ``_primary_partition_holder`` since #7633) of a landed Mission.
-    closed_on_target = phase is LifecyclePhase.CONSOLIDATED and _is_published_write_short_circuit_kind(kind)
-    if phase in _CONSOLIDATION_CLOSED_PHASES and not closed_on_target and kind not in _PRIMARY_ARTIFACT_KINDS and routes_through_coordination(topology):
-        raise _refuse_write_to_consolidated_coordination(mission_slug, kind, phase)
+    closed_on_target = phase is LifecyclePhase.CONSOLIDATED and _is_closed_write_kind(kind)
     if kind in _PRIMARY_ARTIFACT_KINDS or closed_on_target:
         # WP08 (#5100 FR-007/012): a single_branch mission's protected-target
         # mint redirects even the PRIMARY-kind bypass to `mission_branch` --
@@ -2991,18 +3019,18 @@ class PlacementSeam:
         if declared is TopologySurface.PRIMARY:
             return self._declared_primary_write_dir(kind)
         # #8149: once consolidation has closed (CONSOLIDATED or PUBLISHED), nothing integrates
-        # the coordination branch again -- the kinds the consolidated surface takes are written
+        # the coordination branch again -- every coordination kind is written
         # there (the same root-checkout Mission dir for E1 and E2; the commit ref,
-        # ``resolve_placement_only``, is the Target Ref or the Primary Branch), and the rest
-        # refuse. CONSOLIDATING keeps the coordination location. An owned Mission keeps only the
-        # PUBLISHED arm: its commit ref comes from the owned fact, which reads no phase.
+        # ``resolve_placement_only``, is the Target Ref or the Primary Branch). CONSOLIDATING
+        # keeps the coordination location. An owned Mission keeps only the pre-#8149 PUBLISHED
+        # arm: its commit ref comes from the owned fact, which reads no phase.
         phase = resolve_lifecycle_phase(self.mission_slug, self.repo_root, resolver=None)
-        if phase is LifecyclePhase.PUBLISHED and _is_published_write_short_circuit_kind(kind):
+        if self.owned is not None and phase is LifecyclePhase.PUBLISHED and _is_published_write_short_circuit_kind(kind):
             return self._published_e2_write_dir()
-        if self.owned is None and phase in _CONSOLIDATION_CLOSED_PHASES:
-            if _is_published_write_short_circuit_kind(kind):
-                return self._published_e2_write_dir()
-            raise _refuse_write_to_consolidated_coordination(self.mission_slug, kind, phase)
+        if self.owned is None and phase in _CONSOLIDATION_CLOSED_PHASES and _is_closed_write_kind(kind):
+            consolidated = self._published_e2_write_dir()
+            _refuse_off_destination_checkout(self.repo_root, self.mission_slug, kind, consolidated.surface_root)
+            return consolidated
         from specify_cli.coordination.coord_seed import establish_coord_write_location
 
         # Explicit ``WriteLocation`` annotation: under the project's
@@ -3449,14 +3477,15 @@ def resolve_artifact_surface(
         primary_dir = recovered
     canonical_slug = primary_dir.name
     phase = resolve_lifecycle_phase(canonical_slug, primary_root, resolver=resolver)
-    # #8149: reads follow writes. Once consolidation has closed, the coordination kinds the
-    # consolidated surface takes are written to the root-checkout Mission dir
+    # #8149: reads follow writes. Once consolidation has closed, the coordination kinds are
+    # written to the root-checkout Mission dir
     # (``PlacementSeam.write_dir``), so a read of them resolves there too -- stamped
     # CONSOLIDATED, never the coordination dir a retained coordination worktree still holds,
     # and without probing a coordination branch consolidation may have torn down.
-    # STATUS_STATE / DECISION_LOG reads stay unchanged (SC-005; the status read door owns
-    # STATUS_STATE's landed source).
-    if phase in _CONSOLIDATION_CLOSED_PHASES and kind in _E2_CONSOLIDATED_ELIGIBLE_KINDS and not is_primary_artifact_kind(kind):
+    # The STATUS_STATE read stays unchanged (SC-005; the status read door owns its landed
+    # source).
+    closed_read = _is_closed_write_kind(kind) and kind is not MissionArtifactKind.STATUS_STATE and not is_primary_artifact_kind(kind)
+    if phase in _CONSOLIDATION_CLOSED_PHASES and closed_read:
         return ResolvedSurface(path=primary_dir, surface_kind=TopologySurface.CONSOLIDATED)
     surface_kind, coord_dir = _classify_artifact_surface(
         primary_root,

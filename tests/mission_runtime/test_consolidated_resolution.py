@@ -346,22 +346,18 @@ def test_e2_coord_kind_bypasses_deleted_coordination_branch(repo: Path, kind: Mi
     assert resolved == CommitTarget(ref="main")
 
 
-def test_e2_decision_log_still_probes_coordination_and_is_unaffected(repo: Path) -> None:
-    """SC-005 guard: ``DECISION_LOG`` is NOT in the E2 in-scope set (on
-    EITHER side -- see ``_is_published_write_short_circuit_kind``), so a
-    fully-retired-coord E2 mission is never re-routed for it: it refuses
-    (``COORDINATION_SURFACE_CONSOLIDATED`` since #8149, ``CoordinationBranchDeleted``
-    before) — proving the E2 short-circuit is genuinely kind-scoped, not blanket."""
+def test_e2_decision_log_routes_to_the_consolidated_surface(repo: Path) -> None:
+    """Operator ruling 2026-12-13 (#8149) reverses ADR Decision 1 §6's ``DECISION_LOG``
+    exclusion once consolidation has closed: a fully-retired-coord E2 mission routes it to the
+    resolved Primary Branch (nothing integrates the coordination branch again), while the
+    completed-mission status read stays anchored to the published primary tree."""
     mission_slug, _feature_dir, _target, _coord = _build_e2_mission_coord_fully_retired(repo, mid8="01KYT1DD", mission_number=304)
 
     from specify_cli.coordination.surface_resolver import resolve_status_surface
 
-    # Completed-mission reads stay anchored to the published primary tree, but
-    # that read shortcut must not authorize an excluded kind's write placement.
     expected_read = _feature_dir / "status.events.jsonl"
     assert resolve_status_surface(repo, mission_slug) == expected_read
-    with pytest.raises(ActionContextError):
-        resolve_placement_only(repo, mission_slug, kind=MissionArtifactKind.DECISION_LOG)
+    assert resolve_placement_only(repo, mission_slug, kind=MissionArtifactKind.DECISION_LOG) == CommitTarget(ref="main")
     assert resolve_status_surface(repo, mission_slug) == expected_read
 
 

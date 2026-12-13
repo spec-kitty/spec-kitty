@@ -116,6 +116,7 @@ from mission_runtime import (
     assert_coord_write_materialized,
     placement_seam,
 )
+from kernel.git import GitCommandError, status_entries
 from specify_cli.coordination.commit_outcome import SurfaceOutcome
 from specify_cli.coordination.commit_router import CommitRouterResult, commit_for_mission
 from specify_cli.core.commit_guard import GuardCapability
@@ -295,6 +296,40 @@ def _probe_write_target(
 def _is_off_checkout_refusal(exc: Exception) -> bool:
     """T016: does ``exc`` carry WP03's structured FR-006 off-checkout signal?"""
     return isinstance(exc, ActionContextError) and exc.code == _CONSOLIDATED_CONTENT_ABSENT_CODE
+
+
+#: The write statuses after which a staged file is kept: it was committed, or nothing changed.
+WRITE_SUCCESS_STATUSES: frozenset[str] = frozenset({_STATUS_COMMITTED, _STATUS_UNCHANGED})
+
+
+def _uncommitted(path: Path) -> bool:
+    """Whether git reports *path* changed (or untracked) in its checkout; ``False`` when git fails."""
+    try:
+        return bool(status_entries(path.parent, pathspecs=(path.name,)))
+    except GitCommandError:
+        return False
+
+
+def restore_uncommitted_write(path: Path, prior: bytes | None) -> bool:
+    """Put *path* back to *prior* when a write left it changed and uncommitted; True when it did (#7971, #8149).
+
+    A write the seam did not commit must not leave the artifact silently modified. The file is
+    restored only while git reports it changed against its checkout's ``HEAD`` (an uncommitted
+    copy), so a write that did commit is never undone. *prior* ``None``: the file did not exist.
+    Shared by every writer that stages through :func:`write_artifact` and keeps the prior bytes
+    (the issue-verdict and acceptance-matrix writers).
+    """
+    if not path.exists() and prior is None:
+        return False
+    if path.exists() and prior is not None and path.read_bytes() == prior:
+        return False
+    if not _uncommitted(path):
+        return False
+    if prior is None:
+        path.unlink()
+    else:
+        path.write_bytes(prior)
+    return True
 
 
 def _refused_result(*, mission_slug: str, kind: MissionArtifactKind, entry_id: str, cause: Exception) -> WriteSeamResult:

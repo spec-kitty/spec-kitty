@@ -822,24 +822,24 @@ def test_review_cycle_e2_published_resolves_consolidated_surface(tmp_path: Path)
     assert resolved == CommitTarget(ref="main")
 
 
-def test_review_cycle_e2_ruling_does_not_affect_decision_log_exclusion(
+def test_decision_log_routes_after_close_by_its_own_ruling_not_review_cycles(
     tmp_path: Path,
 ) -> None:
-    """T016 non-regression: ``DECISION_LOG``'s exclusion from the
-    PUBLISHED/E2-eligible set is unaffected by REVIEW_CYCLE's inclusion --
-    it still probes coordination (and raises) for the SAME fully-retired-coord
-    E2 fixture. ``STATUS_STATE`` is a SEPARATE, narrower case: see
-    ``test_review_cycle_e2_ruling_does_not_widen_status_state_beyond_its_own_ruling``
-    below -- the `plan.design.published-status-state-write` operator ruling
-    (coord-artifact-single-home-01M3V4BE WP14 cycle 2, B1) moved STATUS_STATE's
-    WRITE side onto this same short-circuit, superseding this test's former
-    STATUS_STATE assertion."""
-    from mission_runtime import ActionContextError
+    """T016 non-regression, as amended by #8149: REVIEW_CYCLE's inclusion still does
+    not widen ``_E2_CONSOLIDATED_ELIGIBLE_KINDS`` to ``DECISION_LOG``. ``DECISION_LOG``
+    routes to the consolidated surface after close through a SEPARATE grant
+    (``_is_closed_write_kind``, operator ruling 2026-12-13, reversing ADR 2026-07-30-1
+    Decision 1 §6's exclusion for the closed phases): on the SAME fully-retired-coord E2
+    fixture it resolves the Primary Branch instead of probing the deleted coordination
+    branch."""
+    from mission_runtime import resolution
 
+    assert MissionArtifactKind.DECISION_LOG not in resolution._E2_CONSOLIDATED_ELIGIBLE_KINDS
     repo, mission_slug = _build_e2_review_cycle_mission(tmp_path)
 
-    with pytest.raises(ActionContextError):
-        resolve_placement_only(repo, mission_slug, kind=MissionArtifactKind.DECISION_LOG)
+    resolved = resolve_placement_only(repo, mission_slug, kind=MissionArtifactKind.DECISION_LOG)
+
+    assert resolved == CommitTarget(ref="main")
 
 
 def test_review_cycle_e2_ruling_does_not_widen_status_state_beyond_its_own_ruling(
