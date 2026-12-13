@@ -19,7 +19,7 @@ from glossary.pipeline import (
     create_standard_pipeline,
 )
 from glossary.strictness import Strictness
-from specify_cli.missions import PrimitiveExecutionContext
+from charter.offering.missions import PrimitiveExecutionContext
 
 pytestmark = pytest.mark.fast
 

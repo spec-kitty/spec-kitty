@@ -22,7 +22,7 @@ from glossary.pipeline import (
     create_standard_pipeline,
 )
 from glossary.strictness import Strictness
-from specify_cli.missions import PrimitiveExecutionContext
+from charter.offering.missions import PrimitiveExecutionContext
 from tests._perf_helpers import assert_timing_budget, median_in_process_seconds
 
 pytestmark = pytest.mark.fast
@@ -1123,7 +1123,7 @@ class TestProductionCodePath:
 
     def test_full_e2e_production_specify_clarify_proceed(self, tmp_path, monkeypatch):
         """Full production path: hook -> pipeline -> clarify -> primitive."""
-        from specify_cli.missions import execute_with_glossary
+        from charter.offering.missions import execute_with_glossary
 
         _setup_multi_scope_repo(tmp_path)
 
@@ -1180,7 +1180,7 @@ class TestProductionCodePath:
 
     def test_production_path_disabled_skips_pipeline_runs_primitive(self, tmp_path):
         """When glossary is disabled, the primitive still runs."""
-        from specify_cli.missions import execute_with_glossary
+        from charter.offering.missions import execute_with_glossary
 
 
         _setup_multi_scope_repo(tmp_path)

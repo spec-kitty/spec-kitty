@@ -337,10 +337,6 @@ _FACADE_TABLE: dict[str, list[tuple[str, str]]] = {
         ("TierRoot", "charter.offering.template_catalog"),
         ("resolve_template_by_id", "charter.offering.template_catalog"),
     ],
-    "charter.primitives": [
-        ("PrimitiveExecutionContext", "charter.offering.missions"),
-        ("execute_with_glossary", "charter.offering.missions"),
-    ],
     "charter.resolution": [
         ("ResolutionResult", "charter.offering.resolver"),
         ("ResolutionTier", "charter.offering.resolver"),

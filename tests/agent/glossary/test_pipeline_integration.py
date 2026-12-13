@@ -16,7 +16,7 @@ from glossary.pipeline import (
     create_standard_pipeline,
 )
 from glossary.strictness import Strictness
-from specify_cli.missions import PrimitiveExecutionContext
+from charter.offering.missions import PrimitiveExecutionContext
 from tests._perf_helpers import median_in_process_seconds
 
 pytestmark = pytest.mark.fast
@@ -844,7 +844,7 @@ class TestExecuteWithGlossaryProductionHook:
     def test_execute_with_glossary_runs_pipeline(self, tmp_path):
         """execute_with_glossary() calls the glossary pipeline before the
         primitive function runs."""
-        from specify_cli.missions import execute_with_glossary
+        from charter.offering.missions import execute_with_glossary
 
         (tmp_path / ".kittify").mkdir()
 
@@ -868,7 +868,7 @@ class TestExecuteWithGlossaryProductionHook:
     def test_execute_with_glossary_skips_when_disabled(self, tmp_path):
         """When glossary_check is disabled, the pipeline is skipped but the
         primitive still runs."""
-        from specify_cli.missions import execute_with_glossary
+        from charter.offering.missions import execute_with_glossary
 
         (tmp_path / ".kittify").mkdir()
 
@@ -889,7 +889,7 @@ class TestExecuteWithGlossaryProductionHook:
     def test_execute_with_glossary_propagates_blocked_by_conflict(self, tmp_path):
         """BlockedByConflict from the pipeline propagates through
         execute_with_glossary."""
-        from specify_cli.missions import execute_with_glossary
+        from charter.offering.missions import execute_with_glossary
 
         _create_seed_file(
             tmp_path,
@@ -1212,7 +1212,7 @@ class TestExecuteWithGlossaryEndToEnd:
         the pipeline, clarification resolves the conflict, and the primitive
         function executes successfully.
         """
-        from specify_cli.missions import execute_with_glossary
+        from charter.offering.missions import execute_with_glossary
 
 
         self._setup_ambiguous_workspace(tmp_path)

@@ -158,7 +158,7 @@ def test_verify_resolves_mission_from_mission_slug(tmp_path: Path) -> None:
 def test_mission_current_no_feature_shows_message(tmp_path: Path) -> None:
     """When no mission is detected, 'mission current' should show a clear message."""
     from typer.testing import CliRunner
-    from specify_cli.cli.commands.mission import app
+    from specify_cli.cli.commands.mission_type import app
 
     runner = CliRunner()
 

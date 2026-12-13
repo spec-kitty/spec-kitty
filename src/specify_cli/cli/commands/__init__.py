@@ -328,9 +328,10 @@ def _register_migrate(app: typer.Typer) -> None:
 
 
 def _register_mission(app: typer.Typer) -> None:
-    from . import mission as mission_module
+    # ``mission`` is a second name for the ``mission-type`` command group.
+    from . import mission_type as mission_type_module
 
-    app.add_typer(mission_module.app, name="mission")
+    app.add_typer(mission_type_module.app, name="mission")
 
 
 def _register_next(app: typer.Typer) -> None:

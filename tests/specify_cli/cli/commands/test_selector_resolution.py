@@ -23,7 +23,7 @@ from specify_cli.core.mission_creation import MissionCreationResult
 from specify_cli.cli.commands.agent.mission import app as agent_mission_app
 from specify_cli.cli.commands.agent.tasks import app as tasks_app
 from specify_cli.cli.commands.lifecycle import tasks as lifecycle_tasks
-from specify_cli.cli.commands.mission import app as mission_app
+from specify_cli.cli.commands.mission_type import app as mission_app
 from specify_cli.cli.commands.next_cmd import next_step
 from specify_cli.cli.selector_resolution import resolve_selector
 from runtime.next.runtime_bridge import MissionNotFoundError

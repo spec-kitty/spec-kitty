@@ -715,12 +715,6 @@ entries:
 - module: specify_cli.mission_brief
   name: IntakeFileUnreadableError
   category: category_b_grandfathered_legacy
-- module: specify_cli.missions
-  name: PrimitiveExecutionContext
-  category: category_b_grandfathered_legacy
-- module: specify_cli.missions
-  name: execute_with_glossary
-  category: category_b_grandfathered_legacy
 - module: specify_cli.ownership.inference
   name: SRC_FALLBACK_GLOB
   category: category_b_grandfathered_legacy

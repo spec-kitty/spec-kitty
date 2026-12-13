@@ -9,7 +9,7 @@ from glossary.attachment import (
     run_with_glossary,
 )
 from glossary.strictness import Strictness
-from specify_cli.missions import PrimitiveExecutionContext
+from charter.offering.missions import PrimitiveExecutionContext
 
 pytestmark = pytest.mark.fast
 
