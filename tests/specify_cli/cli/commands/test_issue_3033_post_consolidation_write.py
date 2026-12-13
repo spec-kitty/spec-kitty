@@ -639,3 +639,52 @@ def test_published_coord_write_from_a_linked_worktree_lands_there(tmp_path: Path
     assert result.destination_surface == "verdict/post-close"
     assert _git(repo, "status", "--porcelain").stdout.strip() == ""
     assert _git(worktree, "status", "--porcelain").stdout.strip() == ""
+
+
+@pytest.mark.parametrize(
+    "kind",
+    [MissionArtifactKind.ACCEPTANCE_MATRIX, MissionArtifactKind.ISSUE_MATRIX, MissionArtifactKind.TRACER_FILE],
+)
+def test_closed_single_branch_mission_coord_kind_write_refuses_on_main_and_commits_on_a_topic_branch(tmp_path: Path, kind: MissionArtifactKind) -> None:
+    """#8149 (operator ruling 2026-12-13): the closed-phase rule holds for every topology.
+
+    A ``single_branch`` Mission has no coordination branch, yet once its consolidation has closed
+    its acceptance matrix, issue matrix and tracer are still not committed on the protected
+    target: the write refuses on ``main``, leaving the tree clean and every ref where it was, and
+    commits from a topic branch that carries the landing.
+    """
+    repo = tmp_path / "repo"
+    slug, _wp_path, _target_branch = _build_e2_mission_flat(repo)
+    path = repo / "kitty-specs" / slug / f"{kind.value}.closed-probe.json"
+    refs_before = _git(repo, "for-each-ref", "--format=%(refname) %(objectname)").stdout
+
+    def _stage() -> tuple[Path, ...]:
+        path.write_text(json.dumps({"kind": kind.value}) + "\n", encoding="utf-8")
+        return (path,)
+
+    def _write() -> WriteSeamResult:
+        return write_artifact(
+            repo_root=repo,
+            mission_slug=slug,
+            kind=kind,
+            stage=_stage,
+            message=f"record {kind.value}",
+            policy=ProtectionPolicy.resolve(repo),
+            entry_id="probe",
+        )
+
+    refused = _write()
+    assert refused.status == "refused", refused
+    assert "PROTECTED_BRANCH_REFUSED" in (refused.diagnostic or ""), refused
+    assert "switch -c" in (refused.diagnostic or ""), refused
+    assert _git(repo, "status", "--porcelain", "--untracked-files=all").stdout.strip() == ""
+    assert _git(repo, "for-each-ref", "--format=%(refname) %(objectname)").stdout == refs_before
+
+    main_before = _git(repo, "rev-parse", "main").stdout.strip()
+    _git(repo, "switch", "-q", "-c", "verdict/post-close")
+    committed = _write()
+    assert committed.status == "committed", committed
+    assert committed.destination_surface == "verdict/post-close", committed
+    assert _git(repo, "rev-parse", "verdict/post-close~1").stdout.strip() == main_before
+    assert _git(repo, "rev-parse", "main").stdout.strip() == main_before
+    assert _git(repo, "status", "--porcelain", "--untracked-files=all").stdout.strip() == ""
