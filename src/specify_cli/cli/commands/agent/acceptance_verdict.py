@@ -48,6 +48,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Annotated, Any
 
 import typer
+from mission_runtime import ActionContextError
 from rich.markup import escape
 
 from specify_cli.acceptance.matrix import (
@@ -666,7 +667,14 @@ def acceptance_verdict(
         resolved = resolve_mission_handle(mission, repo_root, json_mode=json_output)
         mission_slug = resolved.mission_slug
 
-    matrix_dir = _matrix_write_dir(repo_root, mission_slug, owned=owned)
+    try:
+        matrix_dir = _matrix_write_dir(repo_root, mission_slug, owned=owned)
+    except ActionContextError as exc:
+        # #8149: the write location refuses BEFORE anything is written (for one, a
+        # consolidated Mission whose checkout is not on the commit ref); render it with its
+        # code and route instead of a traceback.
+        _emit_error(f"{exc.code}: {exc}", json_output=json_output)
+        raise typer.Exit(1) from None
     matrix = read_acceptance_matrix(matrix_dir)
     if matrix is None:
         _emit_error(

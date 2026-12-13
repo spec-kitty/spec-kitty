@@ -145,6 +145,13 @@ def test_retained_coordination_branch_is_never_the_destination_after_consolidati
     assert deferred["_rc"] == 0 and deferred["destination_surface"] == _TARGET, deferred
     assert _fr002_on(mission, _TARGET) == "deferred"
 
+    # A checkout that holds the Mission dir but is not on the commit ref refuses before writing.
+    _git(mission.repo, "checkout", "-q", "-b", "side", _TARGET)
+    refused = _verdict(mission, "pass")
+    assert refused["_rc"] != 0 and "CONSOLIDATED_CHECKOUT_MISMATCH" in json.dumps(refused), refused
+    assert _git(mission.repo, "status", "--porcelain") == "", "a refused write must leave no residue"
+    assert _fr002_on(mission, _TARGET) == "deferred"
+
     _merge_pr_keep_branch(mission)
     _assert_landed_on_main(mission, _verdict(mission, "pass"))
     assert _heads(mission)[coordination] == coord_tip, "nothing may be committed to the retained coordination branch"
