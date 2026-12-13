@@ -558,7 +558,7 @@ def content_present_at_primary_tip(
         LifecyclePhaseProbeError: When the underlying ``git`` probe fails for
             a reason other than "the path is genuinely absent at this rev".
     """
-    from specify_cli.core.constants import KITTY_SPECS_DIR
+    from kernel.project_layout import KITTY_SPECS_DIR
     from specify_cli.core.git_ops import resolve_primary_branch
     from specify_cli.core.paths import get_main_repo_root
 
