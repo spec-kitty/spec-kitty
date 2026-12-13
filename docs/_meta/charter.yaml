@@ -1,0 +1,13 @@
+# Documentation charter for the doc-kitty docsite (doc-kitty ADR-0069; ADR docs/adr/4.x/2026-10-31-1).
+#
+# Declares one axis only: how an ADR's id is read from its file name. Core's ADRs are named
+# YYYY-MM-DD-N-<title>.md, so the `date-seq` preset reads the id and orders a hub of ADRs by
+# date, then by sequence number. Without it the toolkit's default (`nnnn`, a four-digit
+# prefix) reads every ADR's id as its year, and a hub lists its ADRs in title order. The hub
+# order also drives prev/next on a hub the sidebar child cap collapses (doc-kitty 0.8.0).
+# Every other axis (sections, vocabulary, statuses, required fields) still resolves from
+# sections.yaml or the toolkit default: precedence is per axis, never merged.
+version: 1
+adr:
+  id:
+    preset: date-seq

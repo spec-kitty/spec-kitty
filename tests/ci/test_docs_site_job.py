@@ -49,7 +49,9 @@ _ASTRO_CONFIG = "--astro-config astro.config.mjs"
 _DOCKITTY_CALL = re.compile(r"\bdockitty-[a-z-]+\b")
 #: The dockitty-* bins that read no site config, so take no ``--astro-config``: ``dockitty-assert-diagrams``
 #: reads only the built HTML and refuses any argument but ``<dist>`` (exit 2; doc-kitty 1042a40, #314).
-_NO_ASTRO_CONFIG_BINS = frozenset({"dockitty-assert-diagrams"})
+#: ``dockitty-pdf`` and ``dockitty-assert-pdf`` (doc-kitty 0.8.0) read ``<dist>/print/manifest.json``,
+#: which the build writes from the site config, and take no config of their own.
+_NO_ASTRO_CONFIG_BINS = frozenset({"dockitty-assert-diagrams", "dockitty-pdf", "dockitty-assert-pdf"})
 
 
 def _workflow() -> dict[str, Any]:
@@ -253,8 +255,8 @@ def test_a_dockitty_call_without_the_astro_config_is_caught() -> None:
     assert _astro_config_violations(mutant) == ["run: pnpm exec dockitty-check-links ../docs --strict"]
 
 
-def test_only_the_config_free_bin_is_exempt_from_the_astro_config() -> None:
-    """The exemption names one bin: a config-reading call on the same line is still caught."""
+def test_only_the_config_free_bins_are_exempt_from_the_astro_config() -> None:
+    """The exemption names the config-free bins: a config-reading call on the same line is still caught."""
     exempt = "        run: pnpm exec dockitty-assert-diagrams dist\n"
     mixed = "        run: pnpm exec dockitty-assert-diagrams dist && pnpm exec dockitty-check-links ../docs\n"
 
@@ -465,6 +467,27 @@ def test_the_build_probes_the_built_site_over_local_http_before_any_upload() -> 
     assert "--attempts 1" in run
     assert probe["env"]["PYTHONPATH"] == ".:src"
     assert probe.get("timeout-minutes", 99) <= 1, "the local probe adds well under 30 s; a hang must not hold the job"
+
+
+_PRINT_PDF = "pnpm exec dockitty-pdf --dist dist --base /"
+_ASSERT_PDF = "pnpm exec dockitty-assert-pdf dist"
+
+
+def test_the_section_pdfs_are_printed_and_checked_after_the_build_and_before_any_upload() -> None:
+    """The PDFs the deploy publishes (site/dist/pdf/) are the ones dockitty-assert-pdf checked."""
+    job = _build_job()
+
+    assert _step_index(job, "pnpm run build") < _step_index(job, _PRINT_PDF) < _step_index(job, _ASSERT_PDF)
+    assert _step_index(job, _ASSERT_PDF) < _step_index(job, "actions/upload-artifact@")
+    assert _step_index(job, _ASSERT_PDF) < _step_index(job, "actions/upload-pages-artifact@")
+    assert "SOURCE_DATE_EPOCH=" in str(job["steps"][_step_index(job, _PRINT_PDF)]["run"])
+
+
+def test_make_docs_site_prints_and_checks_the_section_pdfs_after_the_build() -> None:
+    lines = _make_docs_site_lines(MAKEFILE.read_text(encoding="utf-8"))
+    at = {needle: next(i for i, line in enumerate(lines) if needle in line) for needle in (_BUILD, _PRINT_PDF, _ASSERT_PDF)}
+
+    assert at[_BUILD] < at[_PRINT_PDF] < at[_ASSERT_PDF]
 
 
 def test_the_pages_artifact_name_is_an_input_defaulting_to_github_pages() -> None:

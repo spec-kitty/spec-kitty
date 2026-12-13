@@ -56,7 +56,7 @@ DOCS_SITE_PLANTUML_PORT := 8091
 DOCS_SITE_PLANTUML_RUN := docker run --rm -d --name $(DOCS_SITE_PLANTUML_CONTAINER) -p 127.0.0.1:$(DOCS_SITE_PLANTUML_PORT):8080 -e PLANTUML_SECURITY_PROFILE=SANDBOX $(DOCS_SITE_PLANTUML_IMAGE)
 DOCS_SITE_PLANTUML_GATEWAY := docker inspect -f '{{range .NetworkSettings.Networks}}{{.Gateway}}{{end}}' $(DOCS_SITE_PLANTUML_CONTAINER)
 
-docs-site: ## Build the doc-kitty docsite (site/) as CI does: contract check, frozen install, gates, PlantUML canary and guard, build, diagram and built-site checks
+docs-site: ## Build the doc-kitty docsite (site/) as CI does: contract check, frozen install, gates, PlantUML canary and guard, build, diagram, section-PDF and built-site checks
 	uv run --frozen python -m scripts.docs.site_contract --check
 	uv run --frozen python -m scripts.docs.site_redirects --check
 	cd site && pnpm install --frozen-lockfile
@@ -72,6 +72,8 @@ docs-site: ## Build the doc-kitty docsite (site/) as CI does: contract check, fr
 	cd site && pnpm exec dockitty-plantuml-guard --astro-config astro.config.mjs
 	cd site && pnpm run build
 	cd site && pnpm exec dockitty-assert-diagrams dist
+	cd site && SOURCE_DATE_EPOCH="$$(git log -1 --format=%ct)" pnpm exec dockitty-pdf --dist dist --base /
+	cd site && pnpm exec dockitty-assert-pdf dist
 	uv run --frozen python -m scripts.docs.site_built_check site/dist --docs docs
 	cd site && pnpm exec dockitty-check-redirect-coverage url-baseline.txt dist --docs ../docs --declared-redirects legacy-redirects.json --astro-config astro.config.mjs
 	cd site && pnpm exec dockitty-check-redirect-coverage url-baseline.txt dist --astro-config astro.config.mjs

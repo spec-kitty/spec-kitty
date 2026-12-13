@@ -29,6 +29,17 @@
 // matching doc-kitty's optional exact peer; pnpm warns if they drift). doc-kitty's
 // dockitty-assert-diagrams proves every built diagram is an SVG figure, and the built-site check's
 // `diagrams` surface proves each published page has a figure per source diagram fence.
+//
+// Print and PDF (doc-kitty 0.8.0, upstream ADR-0081): `print` hides the screen chrome on paper and
+// prints a dark-mode page light; `printControl` adds a "Print / Save as PDF" button to every page,
+// and a "Download section PDF" link on the pages of a section that has one. The sections with a PDF
+// are the ones `pdf: true` marks in ../docs/_meta/sections.yaml; `dockitty-pdf` prints them to
+// dist/pdf/ after the build, and `dockitty-assert-pdf` checks them (docs-site-build.yml, `make docs-site`).
+//
+// Large hubs (doc-kitty 0.8.0, upstream ADR-0084): a `kind: Hub` folder with more than 50 pages (the
+// toolkit default; today adr/3.x and adr/4.x) shows one "N pages" sidebar entry instead of every page.
+// Its prev/next follow the hub's listing order, which for ADRs is the id order the `adr.id` axis of
+// ../docs/_meta/charter.yaml defines (date, then sequence).
 import { readFileSync } from 'node:fs';
 import { defineConfig } from 'astro/config';
 import { defineDocKittyIntegrations } from '@spec-kitty/doc-toolkit/config';
@@ -54,6 +65,8 @@ export default defineConfig({
     legacyHtmlRedirects,
     diagrams: true,
     githubAlerts: true,
+    print: true,
+    printControl: true,
     starlight: { disable404Route: true },
   }),
 });

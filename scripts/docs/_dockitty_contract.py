@@ -35,7 +35,8 @@ vocabulary, a short ``description`` and an instant that is not written as a UTC
 ``Z`` instant are warnings there and here. ``tests/docs/test_dockitty_contract.py``
 fails when ``site/package.json`` moves off :data:`DOCKITTY_PIN`, so a toolkit bump
 re-checks this copy. Not mirrored (they need inputs core does not have, or only
-add advisories): the charter overrides (core has no ``docs/_meta/charter.yaml``), the
+add advisories): the charter overrides (core's ``docs/_meta/charter.yaml`` declares only the ``adr.id``
+axis, which no frontmatter rule reads), the
 path-derived ``type`` advisory, the generated-page exemptions (core has no generated
 pages), the ``tom_classification`` measures check and its key-spelling advisory and the
 ``required_fields.when_status`` charter rule (core classifies no page and has no
