@@ -54,7 +54,7 @@ CHECKOUT = Path(__file__).resolve().parents[2]
 MARKED_COMMAND_FILE = "<!-- spec-kitty-command-version: 2.1.0 -->\n# spec-kitty.implement\n"
 
 #: The project version this fixture represents: the oldest one ``spec-kitty upgrade``
-#: still upgrades from (``runner.UPGRADE_FLOOR_VERSION``).
+#: still upgrades from (``specify_cli.upgrade.floor.UPGRADE_FLOOR_VERSION``).
 _FIXTURE_VERSION = "3.2.7"
 
 
