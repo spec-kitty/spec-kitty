@@ -232,7 +232,10 @@ class TestDoctorProvenanceCli:
 
         assert result.exit_code == 1
         assert "PARADIGM:atomic-design" in result.output
-        assert "spec-kitty migrate" in result.output
+        # `spec-kitty migrate` never runs the heal migration, and `upgrade` does not re-run it once
+        # the ledger settled it; regenerating charter.yaml writes the portable token.
+        assert "spec-kitty charter generate --force" in result.output
+        assert "spec-kitty migrate" not in result.output
 
     def test_unverified_template_set_checkout_is_reported_as_ambiguous(self, tmp_path: Path, packs_root: Path, monkeypatch: pytest.MonkeyPatch) -> None:
         external = tmp_path / "external-authority" / "packs" / "built-in" / "missions" / "software-dev" / "mission.yaml"

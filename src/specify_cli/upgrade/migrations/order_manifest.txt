@@ -40,12 +40,10 @@ charter_pack_cutover  # runs-first: FR-012 (#3732), the cutover runs before ever
 3.2.7_review_cycle_merge_driver  # tie: shares target_version 3.2.6rc1; auto-discovery import order preserved
 # kept below the 3.2.7 upgrade floor -- historical evidence: a superseded no-op whose ledger record 4.0.0rc8_promote_interview_selections reads
 unify_charter_activation_promote_answers  # tie: shares target_version 3.2.6rc1; auto-discovery import order preserved
-# kept below the 3.2.7 upgrade floor -- operational repair: the doctor provenance check uses its leak detection
+# kept below the 3.2.7 upgrade floor -- shared implementation: the doctor provenance check uses its leak detection
 3.2.7_heal_provenance_paths
-# kept below the 3.2.7 upgrade floor -- operational repair: the doctor env-file check names it as its remedy
+# kept below the 3.2.7 upgrade floor -- shared implementation: the doctor env-file check reads its governed operator variables
 3.2.8_provision_kitty_env  # tie: shares target_version 3.2.6rc2; auto-discovery import order preserved
-# kept below the 3.2.7 upgrade floor -- historical data transformation: shipped after 3.2.7, so 3.2.7 projects have not run it (#8095)
-migrate_lifecycle_envelope  # tie: shares target_version 3.2.6rc2; auto-discovery import order preserved
 4_0_0_retired_hosted_target
 4.0.0rc5_decision_index_merge_driver
 4_0_0rc5_heal_run_index_paths  # tie: shares target_version 4.0.0rc5; auto-discovery import order preserved

@@ -74,8 +74,10 @@ KNOWN_EXTRA_PASS: Mapping[str, Mapping[str, str]] = {}
 
 #: fixture -> the fewest registered migrations whose first run must reach ``apply()``
 #: (13 and 38 of 140 when this floor was set; 4 and 13 of 42 since the migrations below
-#: the 3.2.7 upgrade floor were removed), so the per-migration check is never vacuous.
-APPLY_PATH_FLOOR: Mapping[str, int] = {"fresh_init": 4, "legacy_3_2_7": 13}
+#: the 3.2.7 upgrade floor were removed; 3 and 13 of 41 since ``migrate_lifecycle_envelope``
+#: was retired, #8095: on a fresh init it detected the live writer's own rows as legacy),
+#: so the per-migration check is never vacuous.
+APPLY_PATH_FLOOR: Mapping[str, int] = {"fresh_init": 3, "legacy_3_2_7": 13}
 
 
 def _git(project: Path, *args: str) -> str:

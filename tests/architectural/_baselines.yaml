@@ -129,7 +129,7 @@ test_no_dead_modules:
   #     from every send_response() site in handlers/{base,api,features,glossary,lint,
   #     static}.py.
   #   5 -> 4 (WIRE-M2-03): status.migrate_lifecycle_envelope now has a live src/ caller
-  #     (upgrade.migrations.m_3_2_9_migrate_lifecycle_envelope).
+  #     (upgrade.migrations.m_3_2_9_migrate_lifecycle_envelope); both were deleted in #8095.
   #   4 -> 3 (WIRE-M2-04, HIC-M2-DISPOSITIONS-2026-08-22 item 2): zeitgeist_client.grammar
   #     wired into live_frame.py's identity-field parsing.
   # All four now have live src/ callers and are no longer orphans; none remain open. Shrink --

@@ -130,9 +130,6 @@ EXPECTED_UNRESOLVED_EVENT_NAMED_WRITE_SITES: frozenset[tuple[str, str, str]] = f
 #: on the tree; a resolved or vanished entry fails the live check.
 KNOWN_DYNAMIC_EVENT_LOG_WRITE_SITES: frozenset[tuple[str, str, str]] = frozenset(
     {
-        # Lifecycle-envelope migration: whole-file atomic replace over a
-        # parameter path (mission log or project canonical log).
-        ("specify_cli.status.migrate_lifecycle_envelope", "os.replace", "path"),
         # Three-way event-log merge driver output (``output_path or ours``).
         ("specify_cli.status.event_log_merge", "Path.open", "target"),
         # #2804 gate-artifact restore after a squash merge (the log is one of
@@ -202,8 +199,6 @@ EXPECTED_LOCK_COMPOSITION_SITES: frozenset[str] = frozenset(
         "specify_cli.migration.rebuild_state",
         # Work-package lifecycle helpers (WP01 lock-key audit section 4).
         "specify_cli.status.work_package_lifecycle",
-        # Lifecycle-envelope migration lock (already key-compliant).
-        "specify_cli.status.migrate_lifecycle_envelope",
         # Verdict-save-queue scopes: bounded L1 takes (lock rule a).
         "specify_cli.review.cycle",
         # CLI command shells that hold L1 around a status commit.

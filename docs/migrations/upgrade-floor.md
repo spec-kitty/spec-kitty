@@ -126,3 +126,8 @@ If the project has never been upgraded by 3.2.7 or later, follow the steps above
 Your migration ledger keeps the records of migrations this release no longer ships.
 `spec-kitty migrate ledger` lists them separately, as steps this release no longer ships. They
 are history, not errors, and `spec-kitty upgrade` ignores them.
+
+One such record does not describe a run: `migrate_lifecycle_envelope`. The migration ledger
+recorded it as successful when your project adopted the ledger (or at `spec-kitty init`), but it
+never ran on a project at 3.2.7 or later, and it is now removed (#8095). Your lifecycle logs
+keep the format the current release writes; nothing is missing.
