@@ -283,24 +283,32 @@ def test_a_published_status_write_location_resolves_from_a_checkout_off_the_prim
 def test_the_decision_log_writer_takes_the_consolidated_route_after_close(repo: Path, publish: bool) -> None:
     """The DECISION_LOG ruling reaches the one decision-log writer (the runtime bridge).
 
-    After close it wraps a ``DecisionGitLog`` on the root-checkout Mission dir, committing to the
-    consolidated ref, instead of refusing a PRIMARY surface under a coordination topology.
+    After close it wraps a ``DecisionGitLog`` in the invoking checkout, committing to its branch,
+    instead of refusing a PRIMARY surface under a coordination topology. Published and run on
+    protected ``main``, it refuses before any event is appended (the one closed-phase gate), and a
+    topic branch made from ``main`` takes the log.
     """
     from unittest.mock import MagicMock
 
     from runtime.next._internal_runtime.events import RuntimeEventEmitter
-    from runtime.next.runtime_bridge_decision_log import _wrap_with_decision_git_log
+    from runtime.next.runtime_bridge_decision_log import DecisionGitLogUnavailable, _wrap_with_decision_git_log
     from specify_cli.events.decision_log import DecisionGitLog
 
     slug, _mission_id, target = _landed_coord_mission(repo, mid8="01KZQ5AA")
+    decisions = repo / "kitty-specs" / slug / "decisions.events.jsonl"
     if publish:
         _merge_into_main(repo, target)
+        assert _git(repo, "rev-parse", "--abbrev-ref", "HEAD").stdout.strip() == "main"
+        with pytest.raises(DecisionGitLogUnavailable, match="PROTECTED_BRANCH_REFUSED"):
+            _wrap_with_decision_git_log(MagicMock(spec=RuntimeEventEmitter), slug, repo)
+        assert not decisions.exists()
+        _git(repo, "switch", "-q", "-c", "decisions/topic")
 
     wrapped = _wrap_with_decision_git_log(MagicMock(spec=RuntimeEventEmitter), slug, repo)
 
     assert isinstance(wrapped, DecisionGitLog)
-    assert wrapped._decisions_file == repo / "kitty-specs" / slug / "decisions.events.jsonl"
-    assert wrapped._target == CommitTarget(ref="main" if publish else target)
+    assert wrapped._decisions_file == decisions
+    assert wrapped._target == CommitTarget(ref="decisions/topic" if publish else target)
 
 
 def test_a_consolidate_run_keeps_its_whole_window_open(repo: Path) -> None:

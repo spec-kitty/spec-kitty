@@ -75,19 +75,15 @@ from kernel.git import GitCommandError, GitPath, StatusEntry, is_tracked, status
 from kernel.resolution import resolve_commit_path
 from mission_runtime import (
     CommitTarget,
-    assert_consolidated_write_checkout,
     MissionArtifactKind,
     kind_for_mission_file,
 )
 from specify_cli.core.commit_guard import GuardCapability
 from specify_cli.core.constants import KITTY_SPECS_DIR
 from specify_cli.core.git_ops import get_current_branch
-from specify_cli.coordination.write_seam import (
-    is_post_consolidation_write_target,
-    protected_consolidated_branch_refusal,
-)
+from specify_cli.coordination.commit_router import ClosedPhaseWriteRefused, closed_phase_write_destination
+from specify_cli.coordination.write_seam import is_post_consolidation_write_target
 from specify_cli.git import ProtectedBranchCommitError, safe_commit
-from specify_cli.git.protection_policy import ProtectionPolicy
 from specify_cli.git.commit_helpers import (
     SafeCommitBackstopError,
     SafeCommitError,
@@ -474,15 +470,12 @@ def _resolve_capability_for_target(
         return GuardCapability.STANDARD
     # #8149 (operator ruling 2026-12-13, superseding #3033's direct-to-main
     # write): a closed Mission's COORDINATION write never lands on a protected
-    # branch; it refuses with the same text the write seam renders. PRIMARY
-    # kinds keep #3033's direct path (``assert_consolidated_write_checkout``
-    # answers ``None`` for them).
-    if assert_consolidated_write_checkout(repo_root, mission_slug, kind) is not None and ProtectionPolicy.resolve_for_mission(
-        repo_root, mission_slug
-    ).is_protected(target.ref):
-        raise ValueError(
-            protected_consolidated_branch_refusal(mission_slug=mission_slug, kind=kind, branch=target.ref, checkout=repo_root)
-        )
+    # branch; the one closed-phase gate refuses it with the write seam's text.
+    # PRIMARY kinds keep the #3033 path (the gate answers ``None`` for them).
+    try:
+        closed_phase_write_destination(repo_root, mission_slug, kind)
+    except ClosedPhaseWriteRefused as exc:
+        raise ValueError(str(exc)) from exc
     return GuardCapability.POST_CONSOLIDATION_WRITE
 
 

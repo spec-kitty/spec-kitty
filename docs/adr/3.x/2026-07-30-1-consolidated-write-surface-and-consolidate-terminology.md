@@ -277,8 +277,16 @@ and the readers agree, as before):
   decision-log write there would be stranded. Before the close, §6 is unchanged. The runtime
   decision-log writer follows `write_target(DECISION_LOG)`.
 - PRIMARY kinds keep §2/§3 routing: the Target Ref under E1, the Primary Branch under E2.
-- **Refusals happen before anything is staged** (`mission_runtime.assert_consolidated_write_checkout`
-  plus a protection check in the write seam):
+- **One gate decides it for every entry point** (`commit_router.closed_phase_write_destination`,
+  over `mission_runtime.assert_consolidated_write_checkout`): the write seam, the commit router
+  (`commit_for_mission`, which also carries the `STATUS_STATE` and `REVIEW_CYCLE` writes),
+  `spec-kitty safe-commit` and the runtime decision log. Protection reads the mission-scoped
+  policy everywhere, so a `--commit-to-target` Mission's own target is not protected for its own
+  writes. The router commits in the invoking checkout with the standard capability, so the commit
+  guard checks protection a second time.
+- **Refusals happen before anything is committed.** The write seam and the decision log refuse
+  before anything is written; a router caller that wrote its file first keeps the restore it
+  already had (`write_seam.restore_uncommitted_write`).
   - `CONSOLIDATED_CHECKOUT_MISMATCH` when the invoking branch does not carry the landing. It
     names a branch that does: the target, or the Primary Branch once published.
   - `PROTECTED_BRANCH_REFUSED` when the invoking branch is protected (for example `main`

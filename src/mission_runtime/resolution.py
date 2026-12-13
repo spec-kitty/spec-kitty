@@ -3085,7 +3085,7 @@ class PlacementSeam:
         # keeps the coordination location. An owned Mission keeps only the pre-#8149 PUBLISHED
         # arm: its commit ref comes from the owned fact, which reads no phase.
         phase = resolve_lifecycle_phase(self.mission_slug, self.repo_root, resolver=None)
-        if phase is LifecyclePhase.PUBLISHED and _is_published_write_short_circuit_kind(kind):
+        if self.owned is not None and phase is LifecyclePhase.PUBLISHED and _is_published_write_short_circuit_kind(kind):
             return self._published_e2_write_dir()
         if self.owned is None and phase in _CONSOLIDATION_CLOSED_PHASES and _is_closed_write_kind(kind):
             consolidated = _consolidated_destination(self.repo_root, self.mission_slug, kind, strict=False)
