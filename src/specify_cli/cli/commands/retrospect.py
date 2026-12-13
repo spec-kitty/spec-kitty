@@ -60,19 +60,16 @@ from specify_cli.context.mission_resolver import (
 from specify_cli.core.agent_config import get_auto_commit_default
 from specify_cli.core.paths import locate_project_root
 from specify_cli.git.protection_policy import ProtectionPolicy
-from specify_cli.retrospective import (
-    RetrospectiveActor,
+from specify_cli.retrospective.generator import generate_retrospective
+from specify_cli.retrospective.lifecycle_events import (
+    Actor as RetrospectiveActor,
     emit_captured,
     emit_capture_failed,
     emit_skipped as _emit_retro_skipped,
-    generate_retrospective,
-    resolve_policy,
-    write_gen_record,
-    RecordExistsError,
-    PolicyResolutionError,
 )
+from specify_cli.retrospective.policy import PolicyResolutionError, resolve_policy
 from specify_cli.retrospective.reader import read_gen_record
-from specify_cli.retrospective.writer import resolve_existing_record_path
+from specify_cli.retrospective.writer import RecordExistsError, resolve_existing_record_path, write_gen_record
 from specify_cli.retrospective.schema import GenActor, GenProvenance, ProvenanceKind
 from specify_cli.retrospective.summary import (
     classify_mission_record,

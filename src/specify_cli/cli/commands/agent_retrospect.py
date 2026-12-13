@@ -29,10 +29,8 @@ from specify_cli.charter_pack_synthesizer import (
     SynthesisResult,
     apply_proposals,
 )
-from specify_cli.retrospective import (
-    emit_captured,
-)
 from specify_cli.retrospective.lifecycle_events import Actor as LifecycleActor
+from specify_cli.retrospective.lifecycle_events import emit_captured
 from specify_cli.retrospective.reader import (
     FINDING_CATEGORIES,
     PROPOSAL_CATEGORIES,

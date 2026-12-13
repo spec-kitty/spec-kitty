@@ -1296,6 +1296,13 @@ widened_grandfathered_470:
     name: read_audit_events
   - module: specify_cli.retrospective.deprecation
     name: reset_emitted_for_testing
+  # The retrospective package root used to re-export this name, which counted as its caller.
+  # The root re-exports nothing now, and no product code writes the Pydantic record: only
+  # tests do (five files), as the writer for what `reader.read_record` reads. Owner: the
+  # retrospective package. Ends when a product caller exists or the function moves to test
+  # support.
+  - module: specify_cli.retrospective.writer
+    name: write_record
   - module: specify_cli.retrospective.events
     name: ProposalGeneratedPayload
   - module: specify_cli.status.adapters
