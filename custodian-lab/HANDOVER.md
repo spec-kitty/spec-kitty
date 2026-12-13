@@ -34,3 +34,17 @@ Open core PRs at bootstrap: #8156 (draft, decalc2 typed upgrade refusal), #8155 
 
 ## Open operator decisions
 See dispatcher readiness report.
+
+## Standing notes (13 Dec 2026, Phase II)
+
+- Operation Last Watch: the Legacy environment is retiring. The lab will progressively take over
+  outstanding Legacy remediation and RC9 qualification once the Captain relays the final handover.
+  Do not duplicate active Legacy work. Phase II stream D's migration evidence
+  (`unfinished-business/phase-2/stream-D.md`) goes with that handover.
+- Before archiving a worker, check that its contributions are actually preserved (committed record,
+  tracker comment, or reproducible elsewhere). The archive flag and status buckets are not evidence.
+- Operator rulings recorded: Option A recommended for #8177 (Events contract change needs approval
+  before landing); asset precedence is explicit > project > user-global > distribution; reporting is
+  required for establishing an absent schema stamp, distinct from repairing invalid metadata; #8096
+  is a confirmed integrity concern; #8172 retires the migration but keeps verification of historical
+  rewritten rows unless their exclusion from support is justified; the floor stays 3.2.7.
