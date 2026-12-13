@@ -20,7 +20,7 @@ import pytest
 import specify_cli.git.commit_signing as commit_signing
 from mission_runtime import CommitTarget
 from specify_cli.git.merge_conclusion import MergeConclusionRefused, conclude_in_progress_op, run_committing_op
-from specify_cli.git.commit_helpers import safe_commit
+from specify_cli.git.commit_helpers import SafeCommitError, safe_commit
 
 pytestmark = [pytest.mark.git_repo, pytest.mark.non_sandbox]
 
@@ -137,7 +137,7 @@ def test_a_signer_waiting_for_a_prompt_is_refused_fast_and_commits_nothing(repo:
     before = _head(repo)
 
     started = time.monotonic()
-    with pytest.raises(commit_signing.CommitSigningUnavailableError, match=r"commit\.gpgsign"):
+    with pytest.raises(SafeCommitError, match=r"commit\.gpgsign"):
         _safe_commit(repo, "blocked\n")
     assert time.monotonic() - started < 15, "a hanging signer must not stall the run"
     assert _head(repo) == before
@@ -153,13 +153,16 @@ def test_a_broken_signer_is_refused_with_its_own_error_and_commits_nothing(repo:
     _use_signer(repo, tmp_path, _BROKEN_SIGNER)
     before = _head(repo)
 
-    with pytest.raises(commit_signing.CommitSigningUnavailableError, match="agent refused operation"):
+    with pytest.raises(SafeCommitError, match="agent refused operation"):
         _safe_commit(repo, "blocked\n", expected_parent_sha=before)
     assert _head(repo) == before
 
 
-def test_a_refused_signer_leaves_the_index_as_the_caller_had_it(repo: Path, tmp_path: Path) -> None:
-    """The porcelain path stages before committing; a refusal must not leave that staging behind."""
+def test_a_refused_signer_is_a_structured_safe_commit_refusal_that_leaves_the_index_alone(repo: Path, tmp_path: Path) -> None:
+    """Callers that treat a failed commit as non-fatal catch ``SafeCommitError`` only.
+
+    The porcelain path stages before committing; a refusal must not leave that staging behind.
+    """
     _use_signer(repo, tmp_path, _BROKEN_SIGNER)
     (repo / "a.txt").write_text("partly staged\n")
     _git(repo, "add", "a.txt")
@@ -167,7 +170,7 @@ def test_a_refused_signer_leaves_the_index_as_the_caller_had_it(repo: Path, tmp_
     staged_before = _git(repo, "diff", "--cached")
     unstaged_before = _git(repo, "diff")
 
-    with pytest.raises(commit_signing.CommitSigningUnavailableError):
+    with pytest.raises(SafeCommitError, match="agent refused operation") as refused:
         safe_commit(
             repo_root=repo,
             worktree_root=repo,
@@ -176,6 +179,9 @@ def test_a_refused_signer_leaves_the_index_as_the_caller_had_it(repo: Path, tmp_
             paths=(repo / "a.txt",),
         )
 
+    assert refused.value.error_code == "COMMIT_SIGNING_UNAVAILABLE"
+    assert refused.value.to_dict()["destination_ref"] == BRANCH
+
     assert _git(repo, "diff", "--cached") == staged_before
     assert _git(repo, "diff") == unstaged_before
 
@@ -183,7 +189,7 @@ def test_a_refused_signer_leaves_the_index_as_the_caller_had_it(repo: Path, tmp_
 def test_turning_signing_off_in_the_repository_unblocks_the_commit(repo: Path, tmp_path: Path) -> None:
     """The remedy the refusal names (`git config commit.gpgsign false`) works."""
     _use_signer(repo, tmp_path, _BROKEN_SIGNER)
-    with pytest.raises(commit_signing.CommitSigningUnavailableError):
+    with pytest.raises(SafeCommitError):
         _safe_commit(repo, "blocked\n")
     _git(repo, "config", "commit.gpgsign", "false")
     _safe_commit(repo, "unblocked\n")

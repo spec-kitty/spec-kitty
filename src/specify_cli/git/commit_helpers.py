@@ -115,7 +115,12 @@ from kernel.git_topology import (
     git_common_dir,
     git_toplevel,
 )
-from specify_cli.git.commit_signing import commit_command, commit_tree_signing_args, ensure_commit_signing_ready
+from specify_cli.git.commit_signing import (
+    CommitSigningUnavailableError,
+    commit_command,
+    commit_tree_signing_args,
+    ensure_commit_signing_ready,
+)
 from specify_cli.git.protection_policy import ProtectionPolicy
 from specify_cli.git.ref_advance import RefAdvanceError, advance_branch_ref_for_commit, advance_intents_reported
 
@@ -289,6 +294,16 @@ class SafeCommitStagedTreeUnchanged(SafeCommitError):
     def __init__(self, *, destination_ref: str | None) -> None:
         message = f"safe_commit: nothing to commit for destination_ref={destination_ref!r} (empty changeset)"
         super().__init__(message, destination_ref=destination_ref)
+
+
+class SafeCommitSigningUnavailable(SafeCommitError):
+    """``commit.gpgsign`` is true but the signer cannot sign without a prompt (#5197).
+
+    Raised before anything is staged or committed, so the index and every ref are
+    as the caller had them. The message is the signer's own refusal, with the remedy.
+    """
+
+    error_code = "COMMIT_SIGNING_UNAVAILABLE"
 
 
 class SafeCommitNotAWorktree(SafeCommitError):
@@ -1927,6 +1942,25 @@ def _commit_against_parent(
     )
 
 
+def _require_signing_ready(worktree_root: Path, destination_ref: str) -> None:
+    """Refuse as a structured ``SafeCommitError`` when the user's signer is unusable (#5197).
+
+    Callers that treat a failed commit as non-fatal catch ``SafeCommitError`` only, so the
+    signing refusal must not escape as a bare ``RuntimeError``. After this check passed, the
+    commit paths below find the signer already probed and do not probe again.
+    """
+    try:
+        ensure_commit_signing_ready(worktree_root)
+    except CommitSigningUnavailableError as exc:
+        raise SafeCommitSigningUnavailable(str(exc), destination_ref=destination_ref, worktree_root=worktree_root) from exc
+    except RuntimeError as exc:  # the signing setting could not be read; never guessed
+        raise SafeCommitSigningUnavailable(
+            f"commit.gpgsign could not be read, so spec-kitty made no commit: {exc}",
+            destination_ref=destination_ref,
+            worktree_root=worktree_root,
+        ) from exc
+
+
 def _refuse_parent_modes_for_root_commit(
     allow_root_commit: bool,
     index_deletions: Sequence[Path],
@@ -2112,7 +2146,7 @@ def safe_commit(
     _refuse_decisions_runtime_lock(normalized_files[: len(paths)], removals, worktree_root)
     # #5197: refuse an unusable signer before any staging, so a refusal leaves the
     # index exactly as the caller had it.
-    ensure_commit_signing_ready(worktree_root)
+    _require_signing_ready(worktree_root, destination_ref)
     if index_deletions:
         requested_files = normalized_files[: len(paths)]
         deletion_files = normalized_files[len(paths) :]

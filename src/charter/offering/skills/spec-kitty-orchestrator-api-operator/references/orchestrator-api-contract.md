@@ -1029,6 +1029,7 @@ transition — it never invokes the WP-loop or `next` engines.
 | `SAFE_COMMIT_INDEX_RESIDUE` | append-history | An index-deletion commit DID land (`commit_sha`), but the real index still stages a committed path; a `SAFE_COMMIT_RECOVERY_FAILED` refinement (contract 1.14.0) |
 | `SAFE_COMMIT_STAGED_TREE_UNCHANGED` | append-history | The staged tree scoped to the requested paths matches HEAD, so the safe commit has nothing to record |
 | `SAFE_COMMIT_UNREQUESTED_PATHS` | append-history | A pre-commit hook that re-stages every modified tracked file swept the operator's other modified tracked files into the commit, which DID land (`commit_sha`), so it carries paths the operation never requested; the real index is re-synced for those paths before the refusal; a `SAFE_COMMIT_RECOVERY_FAILED` refinement (contract 1.15.0) |
+| `COMMIT_SIGNING_UNAVAILABLE` | append-history | `commit.gpgsign` is true and the signer cannot sign without a prompt; safe commit refused before anything was staged or committed; unlock the signer or run `git config commit.gpgsign false` in the repository (contract 1.38.0) |
 | `STATUS_READ_PATH_NOT_FOUND` | all mission-scoped commands | Coord topology with a stale/unaddressable primary surface (fail-closed read-path guard fired; carries coord/primary candidates) |
 | `RUNTIME_BLOCKED` | next | The native runtime reported a blocked outcome; the typed payload explains why and the exit code is nonzero |
 | `RUNTIME_NEXT_FAILED` | next | The native step, prompt or request was refused; the exit code is nonzero |

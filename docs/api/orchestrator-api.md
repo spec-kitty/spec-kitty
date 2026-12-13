@@ -31,7 +31,7 @@ It is intentionally stricter than the human-facing CLI:
 
 ## Contract Version
 
-- `CONTRACT_VERSION`: `1.37.0`
+- `CONTRACT_VERSION`: `1.38.0`
 - `MIN_PROVIDER_VERSION`: `0.1.0`
 - Startup probe: `spec-kitty orchestrator-api contract-version`
 - A `--provider-version` below `MIN_PROVIDER_VERSION`, or one that does not
@@ -351,6 +351,12 @@ constant in `src/specify_cli/orchestrator_api/envelope.py`):
   consolidate-mission` refuses. `delivery_profile` gains an `experimental` object.
   `accept-mission` is labelled experimental and still runs. A call that used to run can now
   refuse, so a minor bump; no field or `error_code` is removed or renamed.
+- `1.38.0` — the declared `allowed_error_codes` set admits `COMMIT_SIGNING_UNAVAILABLE` (#5197),
+  the `error_code` of `SafeCommitSigningUnavailable`. Safe commit now honors your
+  `commit.gpgsign` setting. When it is true and the signer cannot sign without a prompt, the
+  commit is refused **before** anything is staged or committed, so the index and every ref are
+  unchanged. A new `error_code` value on existing verbs, so a minor bump; no field or
+  `error_code` is removed or renamed.
 
 ## Experimental verbs
 
@@ -383,7 +389,7 @@ Every command returns exactly one JSON object with these 7 top-level keys:
 
 ```json
 {
-  "contract_version": "1.37.0",
+  "contract_version": "1.38.0",
   "command": "orchestrator-api.mission-state",
   "timestamp": "2026-04-08T12:00:00+00:00",
   "correlation_id": "corr-0123456789abcdef",
@@ -1231,6 +1237,7 @@ documented in the same change that registers it.
 - `SAFE_COMMIT_RECOVERY_FAILED`
 - `SAFE_COMMIT_STAGED_TREE_UNCHANGED` — `append-history`: the staged tree scoped to the requested paths matches HEAD, so the safe commit has nothing to record
 - `SAFE_COMMIT_UNREQUESTED_PATHS` (a pre-commit hook swept unrequested tracked paths into the commit, which DID land; `commit_sha` names it; the real index is re-synced for those paths; a `SAFE_COMMIT_RECOVERY_FAILED` refinement, contract `1.15.0`)
+- `COMMIT_SIGNING_UNAVAILABLE` (`commit.gpgsign` is true and the signer cannot sign without a prompt; safe commit refused **before anything is staged or committed**; unlock the signer or run `git config commit.gpgsign false` in the repository, contract `1.38.0`)
 - `MISSION_ALREADY_EXISTS` — `specify`
 - `MISSION_CREATE_FAILED` — `specify`
 - `PLAN_SETUP_FAILED` — `plan`
