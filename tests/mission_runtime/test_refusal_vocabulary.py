@@ -13,6 +13,7 @@ from pathlib import Path
 import pytest
 
 import mission_runtime
+from mission_runtime import refusals
 from specify_cli.coordination import surface_resolver
 from specify_cli.missions import _read_path_resolver
 
@@ -20,6 +21,8 @@ pytestmark = [pytest.mark.unit, pytest.mark.fast]
 
 
 def test_every_import_path_names_the_same_classes() -> None:
+    assert mission_runtime.StatusReadPathNotFound is refusals.StatusReadPathNotFound
+    assert mission_runtime.MissionSelectorAmbiguous is refusals.MissionSelectorAmbiguous
     assert _read_path_resolver.StatusReadPathNotFound is mission_runtime.StatusReadPathNotFound
     assert surface_resolver.StatusReadPathNotFound is mission_runtime.StatusReadPathNotFound
     assert _read_path_resolver.MissionSelectorAmbiguous is mission_runtime.MissionSelectorAmbiguous
