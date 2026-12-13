@@ -16,7 +16,7 @@ Six rule IDs:
 
 from __future__ import annotations
 
-# CRITICAL: enforce env flags BEFORE any specify_cli import.
+# CRITICAL: set the environment BEFORE any specify_cli import.
 import os as _os  # noqa: E402
 
 _os.environ.setdefault("SPEC_KITTY_NO_UPGRADE_CHECK", "1")

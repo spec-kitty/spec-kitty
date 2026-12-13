@@ -73,9 +73,8 @@ def _build_live_app() -> typer.Typer:
     """Mirror the discovery pattern used by ``test_safety_registry_completeness``."""
     import specify_cli
 
-    # This reference covers every command, including feature-gated tracker
-    # commands. Build a fresh tree so an earlier sync-off import cannot narrow
-    # the documented surface. Construction performs no live sync operation.
+    # Build a fresh tree, so the reference is compared with what this checkout
+    # registers and not with an app object an earlier test narrowed.
     with pytest.MonkeyPatch.context() as env:
         env.setattr(sys, "argv", ["spec-kitty", "--help"])
         app = specify_cli._build_app()

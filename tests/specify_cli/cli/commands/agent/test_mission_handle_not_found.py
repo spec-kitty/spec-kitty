@@ -138,7 +138,7 @@ def test_ambiguous_handle_is_not_treated_as_not_found(repo: Path) -> None:
 
 @patch("specify_cli.cli.commands.agent.mission.locate_project_root")
 @patch("specify_cli.cli.commands.agent.mission._find_feature_directory")
-def test_setup_plan_explicit_unmatched_handle_json(mock_find: Mock, mock_locate: Mock, repo: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+def test_setup_plan_explicit_unmatched_handle_json(mock_find: Mock, mock_locate: Mock, repo: Path) -> None:
     """setup-plan --mission zznope -> canonical not-found JSON, not disambiguate."""
     mock_locate.return_value = repo
     mock_find.side_effect = ActionContextError("MISSION_CONTEXT_UNRESOLVED", _NOT_FOUND_ERROR)
@@ -154,7 +154,7 @@ def test_setup_plan_explicit_unmatched_handle_json(mock_find: Mock, mock_locate:
 
 @patch("specify_cli.cli.commands.agent.mission.locate_project_root")
 @patch("specify_cli.cli.commands.agent.mission._find_feature_directory")
-def test_setup_plan_explicit_unmatched_handle_human(mock_find: Mock, mock_locate: Mock, repo: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+def test_setup_plan_explicit_unmatched_handle_human(mock_find: Mock, mock_locate: Mock, repo: Path) -> None:
     """setup-plan human output surfaces the canonical not-found message."""
     mock_locate.return_value = repo
     mock_find.side_effect = ActionContextError("MISSION_CONTEXT_UNRESOLVED", _NOT_FOUND_ERROR)
@@ -175,7 +175,6 @@ def test_check_prerequisites_explicit_unmatched_handle_json(
     mock_anchor: Mock,
     mock_locate: Mock,
     repo: Path,
-    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """check-prerequisites --mission zznope -> canonical not-found JSON."""
     mock_locate.return_value = repo
@@ -194,7 +193,7 @@ def test_check_prerequisites_explicit_unmatched_handle_json(
 
 @patch("specify_cli.cli.commands.agent.mission.locate_project_root")
 @patch("specify_cli.cli.commands.agent.mission._find_feature_directory")
-def test_setup_plan_no_handle_multi_mission_keeps_disambiguate(mock_find: Mock, mock_locate: Mock, repo: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+def test_setup_plan_no_handle_multi_mission_keeps_disambiguate(mock_find: Mock, mock_locate: Mock, repo: Path) -> None:
     """Regression: no --mission + >1 mission still emits the disambiguate payload."""
     mock_locate.return_value = repo
     mock_find.side_effect = ValueError("Multiple missions found")
