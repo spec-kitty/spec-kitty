@@ -4889,6 +4889,7 @@ pages:
     - {slug: "spec-kitty-migrate-charter-encoding", text: "spec-kitty migrate charter-encoding", level: 2}
     - {slug: "spec-kitty-migrate-ledger", text: "spec-kitty migrate ledger", level: 2}
     - {slug: "spec-kitty-migrate-normalize-lifecycle", text: "spec-kitty migrate normalize-lifecycle", level: 2}
+    - {slug: "spec-kitty-migrate-backfill-verdict-provenance", text: "spec-kitty migrate backfill-verdict-provenance", level: 2}
     - {slug: "spec-kitty-migrate-rebaseline-dossier-hashes", text: "spec-kitty migrate rebaseline-dossier-hashes", level: 2}
     - {slug: "spec-kitty-migrate-repin-hooks", text: "spec-kitty migrate repin-hooks", level: 2}
     - {slug: "spec-kitty-migrate-rewrite-opposed-by", text: "spec-kitty migrate rewrite-opposed-by", level: 2}
@@ -13789,6 +13790,7 @@ pages:
     - {slug: "a-lane-failed-to-merge", text: "A lane failed to merge", level: 3}
     - {slug: "reconciliation-failed-or-refused", text: "Reconciliation FAILED or refused", level: 3}
     - {slug: "a-failed-run-that-rolled-back-completely-drops-its-baseline", text: "A failed run that rolled back completely drops its baseline", level: 3}
+    - {slug: "coordination-missions-clear-the-record-before-you-re-run", text: "Coordination Missions: clear the record before you re-run", level: 3}
     - {slug: "an-un-attributable-verdict-after-merging-a-dependency-branch", text: "An `un-attributable` verdict after merging a dependency branch", level: 3}
     - {slug: "a-lane-changed-after-its-work-package-was-approved", text: "A lane changed after its work package was approved", level: 3}
     - {slug: "a-merge-on-an-approved-lane-was-never-reviewed", text: "A merge on an approved lane was never reviewed", level: 3}
