@@ -42,3 +42,26 @@ fix and no code PR came from this stream. Evidence pins: Core `80cb46df`
 - The search covered open issues by title and targeted queries on closed
   ones. A closed duplicate with different wording could have been missed.
 - Labels were set on the new issues; priority was left to triage.
+
+## Later rounds (same day)
+
+| Record | New or updated | What was recorded |
+|---|---|---|
+| #7155 | updated | The Smells and Tidy-up survey is taken on by the lab's Phase II streams: architecture-document items with module disentanglement, test and gate items with decalcification; related PRs will link to it. Labels, milestone and assignees unchanged. |
+| #8096 | updated | Stream D: reproduced on `main` with a 3.2.7-born `lanes` Mission (15 rows become 13, exit 0, `validate` passes); `coord` control refuses; `materialize` and `normalize-lifecycle` hide the loss. Confirmed defect; no PR references it. |
+| #8152 | updated | Stream D: the `"abc"` contradiction resolved (both observers right; no preview/apply divergence); only negative integers proceed; `1001` refused with differing codes; every repair is silent; exit codes differ across the four upgrade forms. Supersedes the open question in the earlier comment. |
+| #8095 | updated | Stream D: retiring is right and executing the migration is harmful (resume probe returns `MISSION_RESUME_MALFORMED`); two gaps in draft PR #8172 (rows an old pre-release may have rewritten, a hypothesis; the same adoption pattern for `3.2.8_provision_kitty_env`). |
+| PR #8171 | updated | Stream D: the standalone `migrate` matrix on real 3.2.6 and 3.2.7 projects; the three integrity conditions quoted from §1.2 of the record. |
+
+Stream D's record: `stream-D.md` in this directory (commit `b653f1f6`).
+
+**Held back, pending the operator.** Two side findings from stream D's record
+have no tracker record and were not filed; the dispatcher is putting them to
+the operator first:
+
+- the upgrade message "Held for manual review (not committed): .gitignore" on
+  a run that committed `.gitignore` and exited 0;
+- `doctor cutover` reporting the upgraded 3.2.7-born `lanes` Mission as not
+  cut over.
+
+The earlier note that #8096 was not updated no longer holds.
