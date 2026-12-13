@@ -200,9 +200,12 @@ to `agent` for the claim; liveness of a claim that was in flight at migration
 time falls back to the existing "not provably alive" path. A seed's payload is
 a function of committed content only: the Mission's `meta.json`, the work
 package frontmatter fields named above, `tasks.md` and the earliest recorded
-lane event. Two clones that run the backfill at different commits can still
-differ; `spec-kitty doctor mission-state --fix --mission <slug>` keeps one row
-per seed id (the same row in every clone) and quarantines the others.
+lane event. Clones whose committed content differs there can still write
+different rows: a different `agent`, or a different earliest lane event (each
+clone recorded its own claim event and they share no earlier one), which moves
+the seeds' time. `spec-kitty doctor mission-state --fix --mission <slug>` keeps
+one row per seed id (the same row in every clone) and quarantines the others;
+it repairs the repository root checkout, not a coordination worktree.
 
 ### Decision 4 — #2093 / #2400 relationship + delete legacy resolver fallbacks (scope §C5, §C8.4)
 
