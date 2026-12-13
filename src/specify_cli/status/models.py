@@ -16,6 +16,19 @@ from typing import TYPE_CHECKING, Any, ClassVar, Literal, TypeAlias
 
 from pydantic import BaseModel
 
+# The evidence and review value types are owned by ``spec_kitty_events.diary``, the
+# package whose fold reads them. They are imported here, not redefined: Core held
+# textually identical copies after the reducer moved to the package, and nothing
+# kept the two definitions equal. This module stays the import point for Core code.
+from spec_kitty_events.diary import (
+    DoneEvidence as DoneEvidence,
+    RepoEvidence as RepoEvidence,
+    ReviewApproval as ReviewApproval,
+    ReviewOverride as ReviewOverride,
+    ReviewResult as ReviewResult,
+    VerificationResult as VerificationResult,
+)
+
 from specify_cli.identity.aliases import with_tracked_mission_slug_aliases
 from specify_cli.mission_metadata import mission_identity_fields
 from specify_cli.retrospective.schema import Mode
@@ -448,141 +461,6 @@ class CurrentWpState:
 
 
 @dataclass(frozen=True)
-class RepoEvidence:
-    """Evidence of code changes in a repository."""
-
-    repo: str
-    branch: str
-    commit: str  # 7-40 hex chars
-    files_touched: list[str] = field(default_factory=list)
-
-    def to_dict(self) -> dict[str, Any]:
-        d: dict[str, Any] = {
-            "repo": self.repo,
-            "branch": self.branch,
-            "commit": self.commit,
-        }
-        if self.files_touched:
-            d["files_touched"] = list(self.files_touched)
-        return d
-
-    @classmethod
-    def from_dict(cls, data: dict[str, Any]) -> RepoEvidence:
-        return cls(
-            repo=data["repo"],
-            branch=data["branch"],
-            commit=data["commit"],
-            files_touched=data.get("files_touched", []),
-        )
-
-
-@dataclass(frozen=True)
-class VerificationResult:
-    """Result of a verification command (test suite, linter, etc.)."""
-
-    command: str
-    result: str  # "pass", "fail", or "skip"
-    summary: str
-
-    def to_dict(self) -> dict[str, Any]:
-        return {
-            "command": self.command,
-            "result": self.result,
-            "summary": self.summary,
-        }
-
-    @classmethod
-    def from_dict(cls, data: dict[str, Any]) -> VerificationResult:
-        return cls(
-            command=data["command"],
-            result=data["result"],
-            summary=data["summary"],
-        )
-
-
-@dataclass(frozen=True)
-class ReviewApproval:
-    """Reviewer approval or change request record."""
-
-    reviewer: str
-    verdict: str  # "approved" or "changes_requested"
-    reference: str
-
-    def to_dict(self) -> dict[str, Any]:
-        return {
-            "reviewer": self.reviewer,
-            "verdict": self.verdict,
-            "reference": self.reference,
-        }
-
-    @classmethod
-    def from_dict(cls, data: dict[str, Any]) -> ReviewApproval:
-        return cls(
-            reviewer=data["reviewer"],
-            verdict=data["verdict"],
-            reference=data["reference"],
-        )
-
-
-@dataclass(frozen=True)
-class DoneEvidence:
-    """Evidence payload required for done transitions."""
-
-    review: ReviewApproval
-    repos: list[RepoEvidence] = field(default_factory=list)
-    verification: list[VerificationResult] = field(default_factory=list)
-
-    def to_dict(self) -> dict[str, Any]:
-        d: dict[str, Any] = {"review": self.review.to_dict()}
-        if self.repos:
-            d["repos"] = [r.to_dict() for r in self.repos]
-        if self.verification:
-            d["verification"] = [v.to_dict() for v in self.verification]
-        return d
-
-    @classmethod
-    def from_dict(cls, data: dict[str, Any]) -> DoneEvidence:
-        return cls(
-            review=ReviewApproval.from_dict(data["review"]),
-            repos=[RepoEvidence.from_dict(r) for r in data.get("repos", [])],
-            verification=[VerificationResult.from_dict(v) for v in data.get("verification", [])],
-        )
-
-
-@dataclass(frozen=True)
-class ReviewResult:
-    """Structured review outcome required for all outbound in_review transitions.
-
-    Unifies the currently asymmetric approval (DoneEvidence.review: ReviewApproval)
-    and rejection (review_ref: str) recording paths into a single typed contract.
-    """
-
-    reviewer: str
-    verdict: str  # "approved" or "changes_requested"
-    reference: str  # Approval ref or feedback:// URI
-    feedback_path: str | None = None  # Resolved path to feedback file (rejection only)
-
-    def to_dict(self) -> dict[str, Any]:
-        data: dict[str, Any] = {
-            "reviewer": self.reviewer,
-            "verdict": self.verdict,
-            "reference": self.reference,
-        }
-        if self.feedback_path is not None:
-            data["feedback_path"] = self.feedback_path
-        return data
-
-    @classmethod
-    def from_dict(cls, data: dict[str, Any]) -> ReviewResult:
-        return cls(
-            reviewer=data["reviewer"],
-            verdict=data["verdict"],
-            reference=data["reference"],
-            feedback_path=data.get("feedback_path"),
-        )
-
-
-@dataclass(frozen=True)
 class StatusEvent:
     """Immutable record of a single lane transition.
 
@@ -689,68 +567,6 @@ class StatusEvent:
             review_result=(ReviewResult.from_dict(review_result_data) if review_result_data else None),
             policy_metadata=data.get("policy_metadata"),
             mission_id=data.get("mission_id"),  # None for legacy events
-        )
-
-
-@dataclass(frozen=True)
-class ReviewOverride:
-    """Review-cycle override slot carried by an ``InnerStateChanged`` delta.
-
-    Pinned shape (do NOT reuse the review-result shape near
-    ``wp_state._check_review_result`` and do NOT invent
-    ``review_artifact_override_*`` fields): WP03/WP09 reference these exact
-    four fields and the :meth:`complete` predicate verbatim.
-    """
-
-    at: str
-    actor: str
-    wp_id: str
-    reason: str
-
-    @property
-    def complete(self) -> bool:
-        """True only when all four fields are non-empty."""
-        return bool(self.at and self.actor and self.wp_id and self.reason)
-
-    @property
-    def is_release_sentinel(self) -> bool:
-        """True only when ALL four fields are empty.
-
-        This is the narrow "release" shape ``_mt_emit_runtime_state`` emits on
-        a ``--to planned`` rollback to explicitly clear a stale override (see
-        the reducer's ``_apply_annotation_delta`` docstring). It is
-        deliberately narrower than ``not complete``: a *partially*-filled
-        override (e.g. ``at``/``actor``/``wp_id`` present but a blank
-        ``reason``, #2684 WP09) is incomplete but NOT a release sentinel — it
-        must still be persisted in the snapshot (so its non-completeness keeps
-        blocking the merge gate) rather than silently discarded as if no
-        override attempt had ever been recorded.
-        """
-        return not (self.at or self.actor or self.wp_id or self.reason)
-
-    def to_dict(self) -> dict[str, Any]:
-        return {
-            "at": self.at,
-            "actor": self.actor,
-            "wp_id": self.wp_id,
-            "reason": self.reason,
-        }
-
-    @classmethod
-    def from_dict(cls, data: Mapping[str, Any]) -> ReviewOverride:
-        # Actor audit (FR-015): the ``str(...)`` coercion is DELIBERATELY kept
-        # here. ``ReviewOverride.actor`` is definitionally a scalar reviewer/agent
-        # identity — the resolved-binding dict actor is routed ONLY through
-        # ``StatusEvent.actor`` (the transition) and the ``role``/``agent_profile``/
-        # ``model``/``provider`` delta slots, NEVER through a ``ReviewOverride``. A
-        # dict therefore never reaches this decoder, so the coercion cannot flatten
-        # one (unlike ``InnerStateChanged.from_dict`` / ``StatusEvent.from_dict``,
-        # which are in-path and use :func:`decode_actor`).
-        return cls(
-            at=str(data["at"]),
-            actor=str(data["actor"]),
-            wp_id=str(data["wp_id"]),
-            reason=str(data["reason"]),
         )
 
 

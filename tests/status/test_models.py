@@ -341,3 +341,23 @@ class TestWPInnerStateDeltaSubtasks:
     def test_unknown_subtask_value_still_raises(self) -> None:
         with pytest.raises(ValueError):
             WPInnerStateDelta.from_dict({"subtasks": {"T001": "nope"}})
+
+
+class TestSharedValueTypesHaveOneDefinition:
+    """The evidence and review value types are the Events package's, not a Core copy.
+
+    Core's reducer hands its events to ``spec_kitty_events.diary``'s fold. While Core
+    defined these classes itself, the two definitions were equal only by hand; a field
+    added on one side was not an error on the other.
+    """
+
+    @pytest.mark.parametrize(
+        "name",
+        ["RepoEvidence", "VerificationResult", "ReviewApproval", "DoneEvidence", "ReviewResult", "ReviewOverride"],
+    )
+    def test_core_name_is_the_events_class(self, name: str) -> None:
+        import spec_kitty_events.diary as diary
+
+        import specify_cli.status as status
+
+        assert getattr(status, name) is getattr(diary, name)
