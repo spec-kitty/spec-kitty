@@ -22,7 +22,7 @@ if TYPE_CHECKING:
 import click
 import typer
 
-from mission_runtime import placement_seam
+from mission_runtime import consolidation_run, placement_seam
 from specify_cli.consolidation.entry_preflight import merge_record_may_exist
 from specify_cli.consolidation.lane_cleanup import LaneCleanupReport
 from specify_cli.consolidation.origin_gate import origin_lane_branches
@@ -884,6 +884,7 @@ def _refuse_hollow_or_self_reviewed_content(main_repo_root: Path, mission_dir: P
         )
 
 
+@consolidation_run
 def _execute_lane_merge(
     main_repo_root: Path,
     mission_dir: Path,

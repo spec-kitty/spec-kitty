@@ -239,9 +239,13 @@ the Primary Branch was checked out, and left the matrix modified.
 **Decision.** `resolve_lifecycle_phase` (still the one phase authority, Decision 1 §1) separates
 three states after `baseline_merge_commit` is recorded and while the Target Ref exists:
 
-1. **`CONSOLIDATING` (new).** Consolidation has not closed: consolidate's transaction record
-   (`.kittify/runtime/merge/<mission_id>/state.json`) is still open, or the Mission does not read
-   as landed (`mission reopen` cleared `merged_at`). This is consolidate's own late-bookkeeping
+1. **`CONSOLIDATING` (new).** Consolidation has not closed. Either a `consolidate` run is
+   executing in this process (`mission_runtime.consolidation_run` marks the CLI and
+   orchestrator-api entry points), or consolidate's transaction record
+   (`.kittify/runtime/merge/<mission_id>/state.json`) is still open, or the Mission does not
+   read as landed (`mission reopen` cleared `merged_at`). The run marker covers the steps
+   before the claim opens the record: preflight, and a re-run that finishes a refused
+   teardown, which integrates the retained coordination branch. This is consolidate's own late-bookkeeping
    window and an interrupted run that `--resume` finishes. The coordination branch is still
    projected onto the target, so the coordination route is unchanged. The record layout's one
    home moves to `mission_runtime.landing.consolidation_runtime_dir`, which

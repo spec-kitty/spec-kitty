@@ -25,14 +25,52 @@ above this layer. ``specify_cli.consolidation.workspace`` delegates its runtime-
 
 from __future__ import annotations
 
+import functools
+from collections.abc import Callable
+from contextvars import ContextVar
 from pathlib import Path
+from typing import ParamSpec, TypeVar
 
 __all__ = [
     "CONSOLIDATION_RECORD_FILENAME",
+    "consolidation_run",
+    "consolidation_run_in_progress",
     "consolidation_record_open",
     "consolidation_runtime_dir",
     "mission_has_landed",
 ]
+
+_P = ParamSpec("_P")
+_R = TypeVar("_R")
+
+#: #8149: set while a ``consolidate`` run executes in this process (:func:`consolidation_run`).
+_CONSOLIDATION_RUN_ACTIVE: ContextVar[bool] = ContextVar("spec_kitty_consolidation_run_active", default=False)
+
+
+def consolidation_run(func: Callable[_P, _R]) -> Callable[_P, _R]:
+    """Mark a consolidate entry point's whole run as consolidation's open window (#8149).
+
+    The transaction record opens only at the claim, but a run's earlier steps (preflight, the
+    coord-strand heal, a re-run that finishes a refused teardown) still integrate the
+    coordination branch, so the lifecycle-phase probe reads CONSOLIDATING for the run's whole
+    duration. Applied to the CLI executor and the orchestrator-api lane merge.
+    """
+
+    @functools.wraps(func)
+    def wrapper(*args: _P.args, **kwargs: _P.kwargs) -> _R:
+        token = _CONSOLIDATION_RUN_ACTIVE.set(True)
+        try:
+            return func(*args, **kwargs)
+        finally:
+            _CONSOLIDATION_RUN_ACTIVE.reset(token)
+
+    return wrapper
+
+
+def consolidation_run_in_progress() -> bool:
+    """True while a :func:`consolidation_run`-marked entry point executes in this process."""
+    return _CONSOLIDATION_RUN_ACTIVE.get()
+
 
 #: The file name of consolidate's transaction record inside :func:`consolidation_runtime_dir`.
 CONSOLIDATION_RECORD_FILENAME = "state.json"

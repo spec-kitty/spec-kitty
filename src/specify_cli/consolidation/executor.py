@@ -100,6 +100,7 @@ from specify_cli.consolidation.state import (
 )
 from specify_cli.mission_metadata import resolve_mission_identity
 from mission_runtime import (
+    consolidation_run,
     MissionArtifactKind,
     PlacementSeam,
     placement_seam,
@@ -1041,6 +1042,7 @@ def _hold_merge_lock_or_exit(main_repo: Path, canonical_id: str) -> None:
         raise
 
 
+@consolidation_run
 def _run_lane_based_consolidation(
     repo_root: Path,
     mission_slug: str,
