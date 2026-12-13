@@ -128,7 +128,13 @@ import sys
 def pytest_sessionfinish(session, exitstatus):
     loaded = [name for name in {names!r} if name in sys.modules]
     print("\\nSEAM-MODULES-LOADED:" + ",".join(loaded))
+    application = sorted(name for name in sys.modules if name == "specify_cli" or name.startswith("specify_cli."))
+    print("APPLICATION-MODULES-LOADED:" + ",".join(application))
 """
+
+# What ``pytest_configure`` still imports from the application for every run (#8197).
+# A kernel test run may load these and nothing else under ``specify_cli``.
+_CONFIGURE_TIME_APPLICATION_MODULES = frozenset({"specify_cli", "specify_cli.bootstrap", "specify_cli.bootstrap.env_file"})
 
 
 def test_a_kernel_test_run_alone_imports_no_application_seam_module(tmp_path: Path) -> None:
@@ -167,3 +173,9 @@ def test_a_kernel_test_run_alone_imports_no_application_seam_module(tmp_path: Pa
     assert result.returncode == 0, result.stdout + result.stderr
     report = [line for line in result.stdout.splitlines() if line.startswith("SEAM-MODULES-LOADED:")]
     assert report == ["SEAM-MODULES-LOADED:"], result.stdout
+    # The seams are three names; the guarantee is wider. Any other application module in
+    # this run means the root conftest (or something it imports) reaches up again.
+    application = [line for line in result.stdout.splitlines() if line.startswith("APPLICATION-MODULES-LOADED:")]
+    assert len(application) == 1, result.stdout
+    loaded = {name for name in application[0].partition(":")[2].split(",") if name}
+    assert loaded <= _CONFIGURE_TIME_APPLICATION_MODULES, sorted(loaded - _CONFIGURE_TIME_APPLICATION_MODULES)
