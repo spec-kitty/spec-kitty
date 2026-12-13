@@ -41,7 +41,7 @@ review. Stream A was read-only and ran nothing.
    transition rules forked between Core and Events [RV]; two mission-template
    lookups with opposite priority [RV], part of four hand-synchronised copies of
    "which mission asset wins" [RV]; duplicated status types [RV]; a duplicated
-   runtime-root resolver [RV, fixed in draft PR #8167]; and contradictory
+   runtime-root resolver [RV, consolidated in draft PR #8167]; and contradictory
    repo-root answers for a git submodule [RV].
 4. **The coupling is in the shared harness, not the tests themselves.** The root
    `tests/conftest.py` imports 94 application modules before any test, so no
@@ -52,7 +52,7 @@ review. Stream A was read-only and ran nothing.
    commands commit planning files to the target branch before landing [RV].
    Reported to the Captain separately; it belongs to RC9 remediation.
 6. **Housekeeping:** two draft PRs, #8166 (approved by fresh review) and #8167
-   (under review). Neither is merged.
+   (approved by fresh review). Neither is merged.
 
 ## 1. Historical intent (stream A)
 
@@ -187,7 +187,7 @@ and the decision, analysis, verdict and review-cycle writers.
 | PR | Change | Review | State |
 |---|---|---|---|
 | #8166 | Removes an import-time genesis-lane flag in `status/emit.py` that can only read true on the allowed Events range, its unreachable branch and two tests that forced it false. | Fresh review: approve. Planted break caught; 2,865 status tests and 3,284 fast-tier pass; no overlap with open PRs. | Draft, not merged |
-| #8167 | Removes the duplicated runtime-root resolver; tests drive the kernel seam. Windows check now uses `os.name`. | Fresh review running. Author: negative control fails 16; 1,431 + 613 pass; fast tier 3,287. Windows CI not run. | Draft, not merged |
+| #8167 | `specify_cli.paths.get_runtime_root()` now delegates to the kernel resolver instead of carrying its own copy (same signature). Windows check now uses `os.name`. | Fresh review: approve. Five planted breaks each caught; 5,421 tests across affected directories and 3,287 fast-tier pass; no overlap. Not run on Windows, macOS, Cygwin or MSYS. | Draft, not merged |
 
 No housekeeping overlapping RC9 was prepared. Description corrections (kernel
 manifest, enforced-chain wording, seam docstring, `charter.offering.api`
