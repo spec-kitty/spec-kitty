@@ -136,17 +136,6 @@ def _base_patches(tmp_path: Path, mission_slug: str, feature_dir: Path) -> dict[
     return patches
 
 
-@pytest.fixture(autouse=True)
-def _disable_saas_sync(monkeypatch: pytest.MonkeyPatch) -> None:
-    """Keep finalize-tasks on the offline path (mirrors sibling finalize tests).
-
-    ``tests/conftest.py`` enables SaaS sync globally, which can let a
-    machine-local daemon-owner record short-circuit finalize before these
-    assertions run.
-    """
-    monkeypatch.setenv("SPEC_KITTY_ENABLE_SAAS_SYNC", "0")
-
-
 def test_execution_begun_preserves_recorded_sha_against_differing_tip(
     tmp_path: Path,
 ) -> None:

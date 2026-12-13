@@ -38,11 +38,6 @@ from tests.specify_cli.cli.commands.agent.test_claim_ancestry_gate import (
 pytestmark = [pytest.mark.fast, pytest.mark.git_repo]
 
 
-@pytest.fixture(autouse=True)
-def _enable_saas_sync_feature_flag(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setenv("SPEC_KITTY_ENABLE_SAAS_SYNC", "0")
-
-
 def _planning_repo(tmp_path: Path) -> tuple[Path, str]:
     repo = tmp_path / "repo"
     _init_repo(repo)
