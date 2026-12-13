@@ -677,7 +677,7 @@ spec-kitty agent tasks status
 spec-kitty agent tasks status --feature 012-documentation-mission
 ```
 
-**Package:** `src/specify_cli/status/` — `models.py`, `transitions.py`, `reducer.py`, `store.py`, `emit.py`, `lane_reader.py`, `bootstrap.py`, `validate.py`, `doctor.py`, `aggregate.py`, `lifecycle.py`, `lifecycle_events.py`, `tail_reader.py`, `views.py`, `preflight.py`, `work_package_lifecycle.py`, `adapters.py` (event produce seam, no default handler), plus `wp_*` view/metadata helpers and migration utilities (`migrate_lifecycle_envelope.py`).
+**Package:** `src/specify_cli/status/` — `models.py`, `transitions.py`, `reducer.py`, `store.py`, `emit.py`, `lane_reader.py`, `bootstrap.py`, `validate.py`, `doctor.py`, `aggregate.py`, `lifecycle.py`, `lifecycle_events.py`, `tail_reader.py`, `views.py`, `preflight.py`, `work_package_lifecycle.py`, `adapters.py` (event produce seam, no default handler), and the `wp_*` view/metadata helpers.
 
 **Common operations:**
 ```python
