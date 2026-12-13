@@ -58,7 +58,7 @@ if TYPE_CHECKING:
     from specify_cli.tool_surface.operations import FileState
     from specify_cli.tool_surface.repair import DriftPolicySummary
     from specify_cli.upgrade.migrations.base import BaseMigration
-    from specify_cli.upgrade.runner import UpgradeTargetRefusal
+    from specify_cli.upgrade.floor import UpgradeTargetRefusal
 from rich.markup import escape
 from rich.panel import Panel
 from rich.table import Table
@@ -2129,7 +2129,7 @@ def _run_full_plan_json(
     from specify_cli.tool_surface.operations import ApplyConsent
     from specify_cli.upgrade.assessment import prepare_upgrade_repairs
     from specify_cli.upgrade.detector import VersionDetector
-    from specify_cli.upgrade.runner import validate_upgrade_target
+    from specify_cli.upgrade.floor import validate_upgrade_target
 
     target = _resolve_upgrade_target(requested_target)
     current = VersionDetector(project_path).detect_version()
@@ -2335,7 +2335,8 @@ def _load_upgrade_system_with_heal() -> tuple[Any, Any, Any, Any]:
         from specify_cli.upgrade.detector import VersionDetector
         from specify_cli.upgrade.migrations import auto_discover_migrations
         from specify_cli.upgrade.registry import MigrationRegistry
-        from specify_cli.upgrade.runner import MigrationRunner, validate_upgrade_target
+        from specify_cli.upgrade.floor import validate_upgrade_target
+        from specify_cli.upgrade.runner import MigrationRunner
 
         auto_discover_migrations()
         return VersionDetector, MigrationRegistry, MigrationRunner, validate_upgrade_target
@@ -2922,7 +2923,7 @@ def _run_planner_json(
         kwargs["latest_version_provider"] = latest_version_provider
 
     from specify_cli.upgrade.detector import VersionDetector
-    from specify_cli.upgrade.runner import upgrade_target_refusal
+    from specify_cli.upgrade.floor import upgrade_target_refusal
 
     current_version = VersionDetector(project_path).detect_version()
     target_refusal = upgrade_target_refusal(current_version, target_version, project_path)
@@ -2968,7 +2969,7 @@ def _project_target_refusal(payload: dict[str, object], refusal: UpgradeTargetRe
     refusal (an unparseable version or a downgrade) yields to all three planner blocks.
     """
     from specify_cli.compat.planner import Decision, Fr023Case, ProjectState, exit_code_for
-    from specify_cli.upgrade.runner import UPGRADE_FLOOR_REFUSED
+    from specify_cli.upgrade.floor import UPGRADE_FLOOR_REFUSED
 
     floor_refusal = refusal.code == UPGRADE_FLOOR_REFUSED
     reason = refusal.message

@@ -110,6 +110,9 @@ SAFETY_REGISTRY: dict[tuple[str, ...], SafetyPredicate | None] = {
     # project (FR-003 / #3338): SAFE only in its read-only ``--dry-run`` form;
     # the mutating form stays UNSAFE via the fail-closed predicate below.
     ("migrate", "backfill-runtime-state"): _dry_run_is_safe,
+    # The read-only ledger report: it lists what ran and writes nothing, so it stays
+    # reachable on a project the gate blocks (a schema mismatch or the upgrade floor).
+    ("migrate", "ledger"): None,
     # Creates project, no existing metadata to mismatch against
     ("init",): None,
     # Read-only introspection commands

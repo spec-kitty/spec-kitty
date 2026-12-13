@@ -327,4 +327,6 @@ def test_genuine_pre_3x_project_stays_legacy_blocked(tmp_path: Path) -> None:
 
     with pytest.raises(SystemExit) as exc_info:
         check_schema_version(project_root, "plan")
-    assert exc_info.value.code == 4
+    # A pre-3.x project is also below the 3.2.7 upgrade floor, which blocks first (exit 1),
+    # as `spec-kitty upgrade` refuses it before looking at the schema (#8132).
+    assert exc_info.value.code == 1

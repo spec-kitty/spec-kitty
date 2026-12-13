@@ -37,7 +37,7 @@ from specify_cli.cli.commands.upgrade import upgrade
 from specify_cli.migration.schema_version import MAX_SUPPORTED_SCHEMA
 from specify_cli.upgrade.migrations import auto_discover_migrations
 from specify_cli.upgrade.registry import MigrationRegistry
-from specify_cli.upgrade.runner import UPGRADE_FLOOR_REFUSED, UPGRADE_FLOOR_VERSION
+from specify_cli.upgrade.floor import UPGRADE_FLOOR_REFUSED, UPGRADE_FLOOR_VERSION
 
 pytestmark = [pytest.mark.unit, pytest.mark.fast]
 

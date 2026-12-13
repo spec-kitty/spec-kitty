@@ -71,10 +71,12 @@ MESSAGES: dict[Fr023Case, str] = {
     Fr023Case.PROJECT_NOT_INITIALIZED: "This directory is not a Spec Kitty project. Run: spec-kitty init",
     Fr023Case.PROJECT_METADATA_CORRUPT: ("This project's .kittify/metadata.yaml is unreadable: {metadata_error}.\nRun: spec-kitty doctor"),
     Fr023Case.INSTALL_METHOD_UNKNOWN: ("Spec Kitty {latest} is available; you have {installed}.\n{hint_command_or_note}"),
-    # ``upgrade`` renders the floor refusal's own text (the route through the floor) for this
-    # case (#8143); this line stands in only if the case is ever rendered from the catalog.
+    # Every mutating command on a project below the upgrade floor (#8132 operator ruling
+    # 2026-12-13). ``upgrade`` renders the floor refusal's own text instead (#8143).
     Fr023Case.PROJECT_BELOW_UPGRADE_FLOOR: (
-        "This project is older than the oldest version this CLI upgrades from; spec-kitty upgrade refuses it.\nSee docs/migrations/upgrade-floor.md"
+        "This project was last upgraded by Spec Kitty {recorded_version}; this CLI works only on projects at {floor} or later, so this command cannot run.\n"
+        "Upgrade it through Spec Kitty {floor} first: install spec-kitty-cli=={floor}, run spec-kitty upgrade and commit, then return to this release.\n"
+        'See "Upgrading a project older than {floor}" in the Spec Kitty upgrade guide.'
     ),
 }
 
@@ -82,6 +84,12 @@ MESSAGES: dict[Fr023Case, str] = {
 # ---------------------------------------------------------------------------
 # render_human (T022)
 # ---------------------------------------------------------------------------
+
+
+def _floor_version() -> str:
+    from specify_cli.upgrade.floor import UPGRADE_FLOOR_VERSION  # noqa: PLC0415 - keep the catalog import-light
+
+    return UPGRADE_FLOOR_VERSION
 
 
 def render_human(plan: Plan) -> str:
@@ -109,6 +117,8 @@ def render_human(plan: Plan) -> str:
         "schema_version": _safe(plan.project_status.schema_version),
         "max_supported": _safe(plan.project_status.max_supported),
         "metadata_error": _safe(plan.project_status.metadata_error),
+        "recorded_version": _safe(plan.project_status.recorded_version),
+        "floor": _floor_version(),
     }
 
     try:

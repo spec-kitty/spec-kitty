@@ -46,7 +46,7 @@ def _write_metadata(tmp_path: Path, schema_version: int | None = None) -> None:
     kittify.mkdir(parents=True, exist_ok=True)
     data: dict = {
         "spec_kitty": {
-            "version": "2.1.0",
+            "version": "3.2.7",  # at the upgrade floor: these tests gate on schema, not on the floor
             "initialized_at": "2026-01-01T00:00:00",
         }
     }

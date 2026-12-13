@@ -342,6 +342,14 @@ def _render_completion(report: MigrationReport) -> None:
     )
 
 
+def _refuse_below_upgrade_floor(command_path: tuple[str, ...], *, dry_run: bool) -> None:
+    """The upgrade floor for ``migrate`` (#8132): the root gate never runs for this group."""
+    from specify_cli.migration.gate import check_upgrade_floor_for_migrate  # noqa: PLC0415
+
+    raw_args = tuple(sys.argv[1:]) + (("--dry-run",) if dry_run else ())
+    check_upgrade_floor_for_migrate(command_path, raw_args)
+
+
 @app.callback(invoke_without_command=True)
 def migrate(  # noqa: C901
     ctx: typer.Context,
@@ -380,6 +388,7 @@ def migrate(  # noqa: C901
     # (#4964), then don't run the migrate callback body.
     if ctx.invoked_subcommand is not None:
         _forward_or_refuse_group_flags(ctx)
+        _refuse_below_upgrade_floor(("migrate", ctx.invoked_subcommand), dry_run=dry_run)
         return
 
     # Windows-only: run legacy state migration BEFORE any tracker/sync/daemon reads.
@@ -404,6 +413,7 @@ def migrate(  # noqa: C901
     if not (project_dir / ".kittify").exists():
         console.print("[red]No .kittify/ directory found in current project.[/red]")
         raise typer.Exit(1)
+    _refuse_below_upgrade_floor(("migrate",), dry_run=dry_run)
 
     if not dry_run and not force:
         confirmed = typer.confirm("Migrate .kittify/ to centralized model?")

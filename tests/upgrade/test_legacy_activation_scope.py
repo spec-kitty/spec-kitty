@@ -31,7 +31,8 @@ from specify_cli.upgrade.migrations.base import BaseMigration, MigrationResult, 
 from specify_cli.upgrade.migrations.m_4_0_0rc6_charter_pack_cutover import CharterPackCutoverMigration
 from specify_cli.upgrade.registry import MigrationRegistry
 from specify_cli.upgrade.metadata import ProjectMetadata
-from specify_cli.upgrade.runner import UPGRADE_FLOOR_VERSION, MigrationRunner
+from specify_cli.upgrade.floor import UPGRADE_FLOOR_VERSION
+from specify_cli.upgrade.runner import MigrationRunner
 
 pytestmark = [pytest.mark.unit]
 

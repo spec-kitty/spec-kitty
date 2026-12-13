@@ -98,8 +98,8 @@ def check_schema_version(
     - If the invoked subcommand is in ``_EXEMPT_COMMANDS``: skip (defense-in-depth;
       these are also SAFE in the compat.safety registry).
     - Otherwise: build an Invocation and delegate to ``compat.planner.plan()``.
-      Block if the decision is BLOCK_PROJECT_MIGRATION, BLOCK_CLI_UPGRADE, or
-      BLOCK_PROJECT_CORRUPT.
+      Block if the decision is BLOCK_PROJECT_MIGRATION, BLOCK_CLI_UPGRADE,
+      BLOCK_PROJECT_CORRUPT or BLOCK_UPGRADE_FLOOR.
 
     Args:
         repo_root: Root of the project (parent of ``.kittify/``).
@@ -149,6 +149,57 @@ def check_schema_version(
         Decision.BLOCK_PROJECT_MIGRATION,
         Decision.BLOCK_CLI_UPGRADE,
         Decision.BLOCK_PROJECT_CORRUPT,
+        Decision.BLOCK_UPGRADE_FLOOR,
     }:
         typer.echo(result.rendered_human, err=True)
         raise SystemExit(int(result.exit_code))
+
+
+def check_upgrade_floor_for_migrate(command_path: tuple[str, ...], raw_args: tuple[str, ...]) -> None:
+    """Block a ``migrate`` command that would change a project below the upgrade floor (#8132).
+
+    ``migrate`` defers the root bootstrap, so :func:`check_schema_version` never runs for it
+    (its subcommands repair schema-stale state by design). The floor still binds it: this
+    release no longer ships the steps that bring such a project to the floor, so a repair
+    here would work on files no supported upgrade produced. ``migrate ledger`` (a report)
+    and any ``--dry-run`` form write nothing and stay reachable. The rule, version and
+    message are the compat gate's (:func:`specify_cli.upgrade.floor.project_floor_refusal`,
+    ``Fr023Case.PROJECT_BELOW_UPGRADE_FLOOR``).
+    """
+    if command_path[:2] == ("migrate", "ledger") or "--dry-run" in raw_args:
+        return
+    for repo_root in _migrate_target_roots(raw_args):
+        _refuse_root_below_floor(repo_root)
+
+
+def _migrate_target_roots(raw_args: tuple[str, ...]) -> list[Path]:
+    """The project the current directory is in, plus any ``--project-root`` a subcommand acts on."""
+    from specify_cli.core.paths import locate_project_root  # noqa: PLC0415 - read-only root walk
+
+    roots: list[Path] = []
+    located = locate_project_root()
+    if located is not None:
+        roots.append(located)
+    for index, arg in enumerate(raw_args):
+        if arg == "--project-root" and index + 1 < len(raw_args):
+            roots.append(Path(raw_args[index + 1]))
+        elif arg.startswith("--project-root="):
+            roots.append(Path(arg.split("=", 1)[1]))
+    return roots
+
+
+def _refuse_root_below_floor(repo_root: Path) -> None:
+    if not (repo_root / ".kittify").is_dir():
+        return
+    from specify_cli import __version__  # noqa: PLC0415
+    from specify_cli.compat.messages import MESSAGES  # noqa: PLC0415
+    from specify_cli.compat.planner import Fr023Case  # noqa: PLC0415
+    from specify_cli.upgrade.detector import VersionDetector  # noqa: PLC0415
+    from specify_cli.upgrade.floor import UPGRADE_FLOOR_VERSION, project_floor_refusal  # noqa: PLC0415
+
+    recorded = VersionDetector(repo_root).detect_version()
+    if recorded == "unknown" or project_floor_refusal(repo_root, __version__) is None:
+        return
+    message = MESSAGES[Fr023Case.PROJECT_BELOW_UPGRADE_FLOOR].format(recorded_version=recorded, floor=UPGRADE_FLOOR_VERSION)
+    typer.echo(message, err=True)
+    raise SystemExit(1)
