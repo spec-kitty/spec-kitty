@@ -1,1 +1,0 @@
-- **The dormant `spec-kitty-kernel` manifest is removed** (`src/kernel/pyproject.toml`). Nothing built, published or read it, and the wheel split it was written for is cancelled (#3101). The source distribution no longer carries the file; the wheel never did.
