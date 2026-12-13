@@ -1,1 +1,1 @@
-- **`StatusReadPathNotFound` and `MissionSelectorAmbiguous` are owned by `mission_runtime`**. `specify_cli.missions._read_path_resolver` and `specify_cli.coordination.surface_resolver` re-export the same classes, so imports and `except` clauses are unchanged.
+- **`StatusReadPathNotFound` and `MissionSelectorAmbiguous` are owned by `mission_runtime`**. `specify_cli.missions._read_path_resolver` re-exports both classes and `specify_cli.coordination.surface_resolver` re-exports `StatusReadPathNotFound`, so imports and `except` clauses are unchanged.
