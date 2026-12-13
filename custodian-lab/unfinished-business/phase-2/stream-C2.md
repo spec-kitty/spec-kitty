@@ -17,17 +17,19 @@ commission. Core base: `origin/main` at `dc5ac462`.
 
 ## PRs
 
-| PR | Branch | Change | State (13 Dec, 23:10 UTC) |
+| PR | Branch | Change | State (13 Dec, 23:50 UTC) |
 |---|---|---|---|
-| #8211 | `claude/ub2-reachability-package-root` | Reachability guard enumerates `mission_runtime` as one package; four truly-dark rows removed | RC9. Ready, head `cea8e753`, CI green, lander told |
-| #8212 | `claude/ub2-retire-size-ratchet` | Charter 1.11.0 (Allowlist Policy) and ADR 2026-09-30-1 Amendment 2026-12-13; accepted by the operator [D] | RC9. Ready, head `9d157889`, lander has claimed it; one CI shard still running |
-| #8213 | `claude/ub2-status-without-charter` | `import specify_cli.status` loads no charter activation and reads no pack | RC9. Ready, head `572d4207`, CI green, lander told |
-| #8214 | `claude/ub2-saas-sync-flag-residue` | Flag residue removed from docs, four docs scripts, `ci-windows.yml`, 60 test files | RC9. Draft, rebased on main after #8203 landed, head `854ed130`, CI running |
-| #8215 | `claude/ub2-retire-size-ratchet-removal` | Deletes the size-ratchet meta-test, `_baselines.yaml`, the own-root ratio floor and gate-local size caps; stacked on #8212 | RC9. Draft, head `4191b31d`, CI running, none failed |
-| #8202 | `claude/ub2-baseline-wording` | Handed to me; reduced to one `AGENTS.md` bullet | RC9. Draft, head `87d76f7f`, CI running, none failed |
-| #8220 | `claude/ub2-docs-site-0.8.1` | Docs site on doc-toolkit 0.8.1 | RC9-eligible. Draft, head `074b5d4e`, CI running |
-| #8218 | `claude/ub2-retired-surface-cruft` | `spec-kitty merge` stub removed; `agent mission merge` renamed `consolidate`; 34 page pairs renamed; stacked on #8215 | Not RC9. Draft, head `b6e39c83`, CI running |
-| (not open) | `claude/ub2-invocation-propagator-removal` | Whole inert `InvocationSaaSPropagator` removed; stacked on #8218 | Not RC9. Local, delegated worker running |
+| #8211 | `claude/ub2-reachability-package-root` | Reachability guard enumerates `mission_runtime` as one package | RC9. Ready, green, head `cea8e753`, lander told |
+| #8212 | `claude/ub2-retire-size-ratchet` | Charter 1.11.0 (Allowlist Policy), ADR 2026-09-30-1 Amendment 2026-12-13 [D] | RC9. Ready, green (67 passed), head `9d157889` |
+| #8213 | `claude/ub2-status-without-charter` | `import specify_cli.status` loads no charter activation | RC9. Ready, green, head `572d4207`, lander told |
+| #8214 | `claude/ub2-saas-sync-flag-residue` | Flag residue removed | RC9. Ready, green (74 passed), head `854ed130`, lander told |
+| #8215 | `claude/ub2-retire-size-ratchet-removal` | Size-ratchet meta-test, `_baselines.yaml`, ratio floor, gate-local caps deleted | RC9. Ready, green (30 passed), head `4191b31d`, lander told |
+| #8202 | `claude/ub2-baseline-wording` | One `AGENTS.md` bullet | RC9. Ready, green (61 passed), head `87d76f7f`, lander told |
+| #8220 | `claude/ub2-docs-site-0.8.1` | Docs site on doc-toolkit 0.8.1 | RC9. Ready, green (25 passed, docs-site build included), head `074b5d4e`; no delegated review run, lander told so |
+| #8218 | `claude/ub2-retired-surface-cruft` | `merge` stub removed; `agent mission merge` renamed `consolidate`; 34 page pairs renamed | Draft, head `df566a63`, CI re-running after three test fixes |
+| #8222 | `claude/ub2-invocation-propagator-removal` | Whole inert propagator, seam and policy table removed; supersedes D-1 (SC-008, #3109) | Draft, head `9d1da5ac`, delegated review folded |
+| #8224 | `claude/ub2-retire-remaining-counts` | Five more gate-local counts retired; stacked on #8215 | Draft, head `980f8a58`, delegated review folded |
+| #8225 | `claude/ub2-retired-surface-pages` | 13 pages say what is true now; burn-down 18 to 5 pages | Draft, head `95efd7db`, delegated review running |
 
 ## 1. Reachability guard against the package-root rule (#8211)
 
@@ -402,3 +404,23 @@ are for.
 `write_record` belongs in test support; internal pack tactics still prescribe
 `_baselines.yaml`; `docs/migrations/tracker-egress-refusal.md` has a stale
 statement; `RATIO_EXEMPT_MODULES` is misnamed after the ratio floor went.
+
+## 10. After the RC9 set (13 Dec, 23:50 UTC)
+
+- **#8218 CI** [RV]: a third test pinned the old name, the frozen Mission
+  command contract (`test_mission_cli_golden_contract.py`); updated.
+  `tests/specify_cli/cli/commands/agent`: 3275 passed, 5 skipped, 3 xfailed.
+- **#8222** [RV]: 744 passed, 4 skipped, 3 xfailed on the invocation tests;
+  gates 181 passed, 2 xfailed. Review: premise holds at the parent commit; the
+  egress gate's seam check is now idle and its docstring says so. Not checked:
+  importers outside this repository.
+- **#8224** [RV]: `tests/ci` plus pyproject shape 3440 passed, 2 skipped. Kept:
+  `len(_WRITE_DIR_CONSUMER_MODULES) >= 23`, a scope floor; put to the operator.
+- **#8225** [RV]: retired-surface gate clean; `tests/docs` 2263 passed,
+  2 skipped. **Escalated** [R]: five pages whose subject is the retired name
+  (`relocate-builtin-doctrine-packs`, `tracker-egress-refusal`,
+  `use-dashboard`, `batch-api-contract`, `manual-test-plan`). Recommendation:
+  the first three keep the name on purpose; the last two move to the archive.
+- **Stream C closing list**: all three items already covered (sections 1, 5).
+- **Lesson** [I]: a new worktree borrowed another worktree's environment and
+  had no synced packs; that produced one false failure and one false error.
