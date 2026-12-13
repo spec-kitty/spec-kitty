@@ -529,8 +529,10 @@ WP frontmatter is not copied in.
 
 **Role.** `reviewer` for a hop into `in_review`, `approved` or `done`, for any
 hop that leaves `in_review` (a rejection, a block or a cancel during review)
-and for a review verdict note. `implementer` for every other hop, for
-implementer notes and for subtask marks. `system` for a write the program makes
+for any hop whose event records a review verdict (`review_result`), such as a
+rejection straight out of `for_review` (#8099), and for a review verdict note.
+`implementer` for every other hop (a forced rewind that records no verdict
+included), for implementer notes and for subtask marks. `system` for a write the program makes
 with no agent dispatch behind it, on its own or on the operator's behalf (an
 attestation records the operator identity in `tool`; see [System writes](#system-writes));
 an agent role is never derived from a lane hop for a system write, and a system
