@@ -237,15 +237,23 @@ def test_branch_holding_mission_files_finds_the_minted_branch(tmp_path: Path) ->
     assert branch_holding_path(repo, "kitty-specs/other/lanes.json") is None
 
 
-def test_consolidate_from_target_names_the_mission_branch_when_lanes_json_is_absent(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    """Real entry point: on ``main`` (files only on the minted branch) the error names the branch, not ``finalize-tasks``."""
-    from specify_cli.lanes.persistence import MissingLanesError
+def test_consolidate_from_target_names_the_mission_branch_when_lanes_json_is_absent(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """Real entry point: on ``main`` (files only on the minted branch) the refusal names the branch, not ``finalize-tasks``.
+
+    Since #8176 the placement seam refuses first (``PLANNING_CHECKOUT_MISSING``, through the
+    origin gate), before the lanes manifest is looked for.
+    """
+    import typer
 
     repo, slug, minted = _approved_mission(tmp_path, monkeypatch, "cons-from-main")
     _git(repo, "checkout", "-q", "main")
 
-    with pytest.raises(MissingLanesError) as excinfo:
+    with pytest.raises(typer.Exit) as excinfo:
         _consolidate(repo, slug)
 
-    assert minted in str(excinfo.value)
-    assert "git checkout" in str(excinfo.value)
+    assert excinfo.value.exit_code == 1
+    out = " ".join(capsys.readouterr().out.split())
+    assert f"git switch {minted}" in out
+    assert "finalize-tasks" not in out

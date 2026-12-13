@@ -754,6 +754,7 @@ def check_prerequisites(
             invoking_root=resolve_checkout_identity(cwd, Intent.PRIMARY_READ).invoking_root,
             owned=owned,
             fallback_branch=_resolve_feature_target_branch(feature_dir, repo_root),
+            read_only=True,
         )
         _emit_check_prerequisites_result(
             validation_result=validation_result,

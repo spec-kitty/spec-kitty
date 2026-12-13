@@ -26,7 +26,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Any, Literal, Protocol, cast, get_args, runtime_checkable
 
 from kernel.git import GitCommandError, tree_entry
-from kernel.git_anchor import checkout_root_in_spelling
+from kernel.git_anchor import checkout_root_in_spelling, find_git_anchor
 
 if TYPE_CHECKING:
     # Import-cycle note (owned-checkout-lifecycle-authority WP04): this module
@@ -1290,6 +1290,21 @@ class PlanningWriteRefUnavailable(RuntimeError):
         super().__init__(f"cannot decide the planning lane's write branch of Mission {mission_slug!r}: {reason}")
 
 
+class MissionMetadataAbsent(PlanningWriteRefUnavailable):
+    """No ``meta.json`` for the Mission is where a write would land, so the write has no destination (#8176).
+
+    ``MISSION_METADATA_UNRECORDED``: nothing records the Mission at all. ``MISSION_METADATA_NOT_CHECKED_OUT``:
+    refs record it, and none of them names a destination this guard may offer. A
+    :class:`PlanningWriteRefUnavailable` so every handler of that refusal renders it; the
+    message is its own (the parent's wording speaks of the planning lane only).
+    """
+
+    def __init__(self, mission_slug: str, error_code: str, detail: str) -> None:
+        super().__init__(mission_slug, detail)
+        self.error_code = error_code
+        self.args = (f"{error_code}: Mission {mission_slug!r}: {detail}",)
+
+
 def planning_checkout_missing_message(
     mission_slug: str,
     branch: str,
@@ -1358,10 +1373,10 @@ class PlanningCheckoutMissing(RuntimeError):
         )
 
     @classmethod
-    def for_explicit_target(cls, mission_slug: str, planning_branch: str, *, remote: str | None = None) -> PlanningCheckoutMissing:
-        """The refusal of a covered explicit Mission, whose planning branch is its target (#7980): the explicit wording."""
+    def for_explicit_target(cls, mission_slug: str, planning_branch: str, *, remote: str | None = None, reason: str | None = None) -> PlanningCheckoutMissing:
+        """The refusal of a Mission whose planning branch is its target (#7980, #8176): the explicit wording."""
         refusal = cls(mission_slug, planning_branch, remote=remote)
-        refusal.args = (planning_checkout_missing_message(mission_slug, planning_branch, remote=remote),)
+        refusal.args = (planning_checkout_missing_message(mission_slug, planning_branch, remote=remote, reason=reason),)
         return refusal
 
 
@@ -1483,6 +1498,250 @@ def _branch_claiming_mission(repo_root: Path, mission_slug: str) -> _ClaimingBra
     except (GitCommandError, MetaDecodeError) as exc:
         raise PlanningWriteRefUnavailable(mission_slug, f"could not probe the Mission branches ({exc})") from exc
     return remote_claim
+
+
+#: Every local branch and every remote-tracking ref: a Mission's target branch has no namespace.
+_ALL_BRANCH_PATTERNS = ("refs/heads/", "refs/remotes/")
+_KITTY_SPECS_TREE = "kitty-specs/"
+
+
+@dataclass(frozen=True)
+class _RecordingRef:
+    """A ref that commits a ``meta.json`` in a ``kitty-specs/`` directory the handle names."""
+
+    refname: str
+    directory: str
+    meta: Mapping[str, Any]
+
+
+def _handle_names_directory(handle: str, name: str) -> bool:
+    """Whether *handle* names the Mission directory *name*: verbatim, by mid8 or mission id, or as ``<handle>-<mid8>``."""
+    if name == handle or handle_names_mission(handle, name):
+        return True
+    mid8 = mid8_from_slug(name)
+    return mid8 is not None and name == f"{handle}-{mid8}"
+
+
+def _may_be_named_by(handle: str, name: str) -> bool:
+    """A cheap name filter before a ``meta.json`` is read: *name* is named by *handle*, or extends it (``<handle>-...``)."""
+    return _handle_names_directory(handle, name) or name.startswith(f"{handle}-")
+
+
+def _meta_confirms_handle(handle: str, name: str, meta: Mapping[str, Any]) -> bool:
+    """Whether the Mission in directory *name* is the one *handle* names: by its directory name, or by its recorded ``mission_slug``."""
+    return _handle_names_directory(handle, name) or meta.get("mission_slug") == handle
+
+
+def _root_checkout_folder(main_root: Path, handle: str, *, resolver: MissionResolver | None = None) -> tuple[bool, bool]:
+    """``(holds this very folder, records the Mission under another name)`` for the root checkout, via the one Mission lookup.
+
+    The lookup (``candidate_feature_dir_for_mission``) composes ``kitty-specs/<handle>`` when
+    nothing resolves, and returns the Mission's own directory when the handle is its bare
+    ``mission_slug`` or mid8. A directory of another name that holds a ``meta.json`` (readable
+    or not: its readers refuse an unreadable one) means the root checkout records the Mission,
+    also before its first commit. A lookup that refuses is left to the readers that render it.
+    """
+    from specify_cli.core.paths import MissionMetaReadError, load_meta_fail_closed
+    from specify_cli.missions._read_path_resolver import MissionSelectorAmbiguous, StatusReadPathNotFound, candidate_feature_dir_for_mission
+
+    try:
+        candidate = candidate_feature_dir_for_mission(main_root, handle, resolver=resolver)
+    except (StatusReadPathNotFound, MissionSelectorAmbiguous):
+        return False, True
+    if not candidate.is_dir():
+        return False, False
+    if candidate.name == handle:
+        return True, False
+    try:
+        return False, bool(load_meta_fail_closed(candidate))
+    except MissionMetaReadError:
+        return False, True
+
+
+def _refs_recording_mission(repo_root: Path, handle: str) -> tuple[_RecordingRef, ...]:
+    """Every local or remote-tracking ref that commits a ``meta.json`` for a Mission *handle* names (#8176).
+
+    Directory names are read off each ref (one ``ls-tree`` per ref, one blob read per match),
+    so a short handle is matched where no ``meta.json`` is left to canonicalise it and where
+    the root checkout holds no directory for the Mission at all. Any git or decode failure
+    raises :class:`PlanningWriteRefUnavailable` naming the ref (fail closed).
+    """
+    from kernel.git import blob_at, run_git, tree_entries
+    from kernel.meta_decode import MetaDecodeError, decode_meta
+
+    found: list[_RecordingRef] = []
+    refname = "the ref listing"
+    try:
+        listing = run_git(repo_root, "for-each-ref", "--format=%(refname)", *_ALL_BRANCH_PATTERNS).stdout
+        for refname in listing.decode("utf-8", errors="replace").split():
+            for entry in tree_entries(repo_root, refname, pathspecs=(_KITTY_SPECS_TREE,)):
+                name = entry.path.name
+                if entry.type != "tree" or not _may_be_named_by(handle, name):
+                    continue
+                raw = blob_at(repo_root, refname, f"{_KITTY_SPECS_TREE}{name}/meta.json")
+                meta = decode_meta(raw) if raw is not None else None
+                if meta and _meta_confirms_handle(handle, name, meta):
+                    found.append(_RecordingRef(refname, name, meta))
+    except (GitCommandError, MetaDecodeError) as exc:
+        raise PlanningWriteRefUnavailable(handle, f"could not probe the branches (at {refname}: {exc})") from exc
+    return tuple(found)
+
+
+def _writes_on_its_mission_branch(meta: Mapping[str, Any], branch: str) -> bool:
+    """Whether *meta* (read off *branch*) records *branch* as the Mission branch every PRIMARY kind is written to.
+
+    True for a default Mission that has not landed (FR-061) and for a not-landed
+    ``single_branch`` Mission that records a minted Mission branch (#5100): the two rules
+    :func:`resolve_placement_only` applies when the ``meta.json`` is in hand
+    (:func:`default_mission_primary_ref`, :func:`_resolve_single_branch_write_ref`).
+    """
+    if _claims_default_mission(meta, branch):
+        return True
+    from specify_cli.migration.backfill_topology import stored_topology
+
+    return meta.get("mission_branch") == branch and not meta.get("merged_at") and stored_topology(meta) is MissionTopology.SINGLE_BRANCH
+
+
+def _mission_branch_refusal(recorded: Sequence[_RecordingRef]) -> PlanningCheckoutMissing | None:
+    """The refusal naming the Mission branch a recorded Mission is written on; a local branch wins over a remote-tracking one."""
+    remote_refusal: PlanningCheckoutMissing | None = None
+    for record in recorded:
+        parsed = _branch_and_remote(record.refname)
+        if parsed is None or not _writes_on_its_mission_branch(record.meta, parsed[0]):
+            continue
+        refusal = PlanningCheckoutMissing(record.directory, parsed[0], remote=parsed[1], coordinated=_meta_routes_through_coordination(record.meta))
+        if parsed[1] is None:
+            return refusal
+        remote_refusal = remote_refusal or refusal
+    return remote_refusal
+
+
+def _planned_on_target_refusal(repo_root: Path, recorded: Sequence[_RecordingRef]) -> PlanningCheckoutMissing | None:
+    """The refusal naming the target branch that records the Mission, certified by that branch's own ``meta.json``.
+
+    A Mission that plans on its target commits its ``meta.json`` there, and a landed Mission's
+    files live there too: a local target recording the Mission decides, landed or not. A
+    remote-tracking record counts only for a not-landed Mission whose local target does not
+    record it: with no local branch the remedy creates it; with one, the local branch is behind.
+    """
+    from kernel.git import ref_exists
+
+    remote_hit: tuple[_RecordingRef, str, str] | None = None
+    for record in recorded:
+        target = record.meta.get("target_branch")
+        if not isinstance(target, str) or not target:
+            continue
+        landed = bool(record.meta.get("merged_at"))
+        if record.refname == f"refs/heads/{target}":
+            # Landed or not, the Mission's files live on its own target: the local branch decides.
+            return PlanningCheckoutMissing.for_explicit_target(record.directory, target, reason=_META_ABSENT_IN_ROOT)
+        rest = record.refname.removeprefix("refs/remotes/")
+        if rest != record.refname and rest.endswith(f"/{target}") and not landed:
+            remote_hit = remote_hit or (record, target, rest[: -len(target) - 1])
+    if remote_hit is None:
+        return None
+    record, target, remote = remote_hit
+    if not ref_exists(repo_root, f"refs/heads/{target}"):
+        return PlanningCheckoutMissing.for_explicit_target(record.directory, target, remote=remote)
+    refusal = PlanningCheckoutMissing(record.directory, target, remote=remote)
+    refusal.args = (
+        f"{PLANNING_CHECKOUT_MISSING}: the planning branch {target} (the target branch) of Mission {record.directory!r} is behind {remote}/{target}, "
+        f"which records this Mission's meta.json. Bring {target} up to date with {remote}/{target} (for example `git merge --ff-only {remote}/{target}` "
+        f"with {target} checked out), then retry.",
+    )
+    return refusal
+
+
+MISSION_METADATA_UNRECORDED = "MISSION_METADATA_UNRECORDED"
+MISSION_METADATA_NOT_CHECKED_OUT = "MISSION_METADATA_NOT_CHECKED_OUT"
+_UNRECORDED_FOLDER = (
+    "no meta.json for it is in the repository root checkout or on any local or remote branch, "
+    "so nothing records where its work belongs and the checked-out branch is not used as a guess. "
+    "Run `spec-kitty doctor identity`: it lists a Mission folder without meta.json and how to restore the file, "
+    "or re-create the Mission with `spec-kitty agent mission create`. Then retry."
+)
+_UNRECORDED_HANDLE = (
+    "the handle names no Mission folder in the repository root checkout and no local or remote branch records a Mission by it, "
+    "so the checked-out branch is not used as a guess. Check the handle (`spec-kitty doctor identity` lists the Missions "
+    "and any folder without meta.json), then retry."
+)
+_META_ABSENT_IN_ROOT = "records this Mission's meta.json, and the repository root checkout holds none"
+
+
+def _root_holds_a_recorded_directory(main_root: Path, recorded: Sequence[_RecordingRef], *, resolver: MissionResolver | None = None) -> bool:
+    """Whether the root checkout holds the ``meta.json`` of a directory the refs record for this Mission.
+
+    A caller may pass a Mission's bare ``mission_slug`` while its directory carries the mid8:
+    the handle finds no ``meta.json``, yet the Mission is in hand under its own directory name.
+    An unreadable one counts as held (its readers refuse it).
+    """
+    from specify_cli.core.paths import MissionMetaReadError
+
+    for directory in sorted({record.directory for record in recorded}):
+        try:
+            if _primary_meta_strict(main_root, directory, resolver=resolver) is not None:
+                return True
+        except MissionMetaReadError:
+            return True
+    return False
+
+
+def refuse_unplaced_mission(main_root: Path, mission_slug: str, *, resolver: MissionResolver | None = None, refuse_unrecorded: bool = False) -> None:
+    """The placement guard against a missing PRIMARY ``meta.json`` (#8176).
+
+    With no ``meta.json`` where the seam looks, every fallback reads the branch the repository
+    root checkout happens to hold (``get_feature_target_branch`` -> ``resolve_primary_branch``).
+    When a ref records this Mission -- as the Mission branch its planning work is written to,
+    or as a not-landed Mission planned on that ref's own branch -- that fallback is wrong for
+    every kind: refuse, naming the ref; refs that record it without naming a destination
+    (a copy on some other branch) refuse too, naming those refs
+    (``MISSION_METADATA_NOT_CHECKED_OUT``). An unreadable ``meta.json`` is left to the readers
+    that already refuse it. A Mission no ref records (a legacy folder without ``meta.json``, a
+    mistyped handle) has nothing to say where its work belongs: with *refuse_unrecorded* (the
+    placement seam and the degrade helper, for every kind) it refuses too, naming ``spec-kitty doctor identity``, the existing route
+    that lists such a folder and how to restore or re-create its ``meta.json`` (operator
+    rulings 2026-12-13); without it, it returns.
+    A folder no git repository holds has no ref to record the Mission and no branch to write
+    to, so it is left alone; "no repository" is the ``.git`` walk's verdict
+    (:func:`kernel.git_anchor.find_git_anchor`), never git's message text, so a repository git
+    refuses still fails closed in the probe.
+
+    Raises:
+        PlanningCheckoutMissing: a ref records the Mission.
+        PlanningWriteRefUnavailable: the refs could not be probed; as
+            :class:`MissionMetadataAbsent`, refs record the Mission without a destination, or
+            (*refuse_unrecorded*) nothing records it.
+    """
+    from specify_cli.core.paths import MissionMetaReadError
+
+    try:
+        read = _primary_meta_strict(main_root, mission_slug, resolver=resolver)
+    except MissionMetaReadError:
+        return
+    if read is not None or find_git_anchor(main_root) is None:
+        return
+    folder_in_root, recorded_in_root = _root_checkout_folder(main_root, mission_slug, resolver=resolver)
+    if recorded_in_root:
+        return
+    recorded = _refs_recording_mission(main_root, mission_slug)
+    if folder_in_root:
+        # The root holds this very folder: another Mission's ``<handle>-<mid8>`` is not its record.
+        recorded = tuple(record for record in recorded if record.directory == mission_slug)
+    if _root_holds_a_recorded_directory(main_root, recorded, resolver=resolver):
+        return
+    refusal = _mission_branch_refusal(recorded) or _planned_on_target_refusal(main_root, recorded)
+    if refusal is not None:
+        raise refusal
+    if recorded:
+        holders = ", ".join(sorted({record.refname.removeprefix("refs/heads/").removeprefix("refs/remotes/") for record in recorded}))
+        raise MissionMetadataAbsent(
+            recorded[0].directory,
+            MISSION_METADATA_NOT_CHECKED_OUT,
+            f"its meta.json is not in the repository root checkout; it is committed on {holders}. "
+            "Check out the branch that holds the Mission in the repository root checkout, then retry.",
+        )
+    if refuse_unrecorded:
+        raise MissionMetadataAbsent(mission_slug, MISSION_METADATA_UNRECORDED, _UNRECORDED_FOLDER if folder_in_root else _UNRECORDED_HANDLE)
 
 
 def planning_write_ref(repo_root: Path, mission_slug: str, target_branch: str, *, resolver: MissionResolver | None = None) -> PlanningWriteRef:
@@ -2381,6 +2640,11 @@ def resolve_placement_only(
             PUBLISHED (E2) mission's consolidated content is not present on
             the current checkout (FR-006 refuse-with-recovery; code
             ``CONSOLIDATED_CONTENT_ABSENT``).
+        PlanningCheckoutMissing: no PRIMARY ``meta.json`` was found and a ref
+            records the Mission (#8176). Deliberately not an
+            ``ActionContextError``: several callers read that as "unresolvable"
+            and fall back to the checked-out branch, which is what this refuses.
+        PlanningWriteRefUnavailable: that probe could not read the refs.
     """
     if owned is not None:
         # owned-checkout-lifecycle-authority WP04 (FR-023, R-16, review cycle
@@ -2465,6 +2729,10 @@ def resolve_placement_only(
     # never re-inferred from ``coordination_branch`` (FR-004).
     from specify_cli.core.paths import get_main_repo_root
 
+    # #8176: no PRIMARY ``meta.json`` here must never select a destination. Without this the
+    # target read below falls back to the branch the root checkout holds.
+    # A Mission no ref records refuses for every kind (operator rulings 2026-12-13).
+    refuse_unplaced_mission(get_main_repo_root(repo_root), mission_slug, resolver=resolver, refuse_unrecorded=True)
     target_branch = get_feature_target_branch(repo_root, mission_slug)
     topology = _resolve_topology(get_main_repo_root(repo_root), mission_slug, resolver=resolver)
     # FR-002 / FR-004 (write-surface-coherence WP01): the projection is

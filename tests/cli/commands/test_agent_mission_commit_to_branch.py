@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import io
+import json
 import subprocess
 from pathlib import Path
 
@@ -32,7 +33,12 @@ def _init_repo(repo: Path) -> None:
     _run_git(repo, "config", "user.email", "test@example.com")
     _run_git(repo, "config", "user.name", "Test User")
     (repo / "plan.md").write_text("# Plan\n")
-    _run_git(repo, "add", "plan.md")
+    # Recorded: placement refuses a planning write for a Mission nothing records (#8176).
+    mission_dir = repo / "kitty-specs" / "001-demo"
+    mission_dir.mkdir(parents=True)
+    meta = {"mission_slug": "001-demo", "mission_id": "01KXFXTR000000000000000000", "target_branch": "mission/work", "topology": "single_branch"}
+    (mission_dir / "meta.json").write_text(json.dumps(meta), encoding="utf-8")
+    _run_git(repo, "add", "plan.md", "kitty-specs")
     _run_git(repo, "commit", "-m", "Initial plan")
     _run_git(repo, "checkout", "-b", "mission/work")
 

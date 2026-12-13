@@ -287,14 +287,15 @@ class TestMetadataShapesCharacterization:
         with pytest.raises(MissionMetaReadError):
             _commit_status_log(repo, _STEM, directory)
 
-    def test_absent_primary_meta_is_refused_on_the_protected_branch(self, tmp_path: Path) -> None:
+    def test_absent_primary_meta_is_refused_before_a_branch_is_chosen(self, tmp_path: Path) -> None:
+        """#8176: no ``meta.json`` anywhere is a placement refusal; branch protection is no longer what stops it."""
+        from mission_runtime import PlanningWriteRefUnavailable
+
         repo = _real_repo(tmp_path)
         directory = _mission_dir(repo, _STEM, None)
 
-        result = _commit_status_log(repo, _STEM, directory)
-
-        assert result.status == "no_op_wrong_surface"
-        assert result.commit_hash is None
+        with pytest.raises(PlanningWriteRefUnavailable, match="MISSION_METADATA_UNRECORDED"):
+            _commit_status_log(repo, _STEM, directory)
 
     def test_ambiguous_handle_raises_the_action_context_error(self, tmp_path: Path) -> None:
         from mission_runtime.resolution import ActionContextError

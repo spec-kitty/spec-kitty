@@ -104,6 +104,7 @@ def resolve_planning_checkout_verdict(
     invoking_root: Path,
     owned: OwnedCheckout | None = None,
     fallback_branch: str,
+    read_only: bool = False,
 ) -> PlanningCheckoutVerdict:
     """Resolve the planning checkout verdict for one Mission (#7594).
 
@@ -118,11 +119,13 @@ def resolve_planning_checkout_verdict(
     ``current_branch`` is read from *invoking_root*, the checkout the command was invoked
     in (FR-006 / #3124; the caller resolves the identity once at its entry point, #3786).
     When the Mission cannot be resolved the verdict degrades to a silent match rather than
-    a spurious disagreement (#3124). An owned run does not degrade: its ``meta.json`` is
+    a spurious disagreement (#3124); a Mission whose ``meta.json`` is absent here while a ref
+    records it is not such a case: the seam's ``PlanningCheckoutMissing`` propagates (#8176).
+    A Mission nothing records refuses too, unless the caller is *read_only* (it only reports). An owned run does not degrade: its ``meta.json`` is
     the owned fact's own record, so an unreadable one raises ``MissionMetaReadError``
     (fail closed) instead of matching silently.
     """
-    from mission_runtime import ActionContextError, MissionArtifactKind, placement_seam, read_dir_for
+    from mission_runtime import ActionContextError, MissionArtifactKind, PlanningWriteRefUnavailable, placement_seam, read_dir_for
 
     if owned is not None:
         # The minter already proved the owned checkout is on its write branch
@@ -134,10 +137,17 @@ def resolve_planning_checkout_verdict(
     silent_match = PlanningCheckoutVerdict(current_branch=current, target_branch=fallback_branch, expected_checkout_branch=current)
     try:
         target = read_target_branch_from_meta(read_dir_for(repo_root, mission_slug, kind=primary_kind))
+        # Asked even with no target on record: the seam refuses a Mission whose ``meta.json``
+        # another branch holds (#8176) instead of matching the checked-out branch in silence.
+        expected = placement_seam(repo_root, mission_slug).write_target(primary_kind).ref
         if not target:
             return silent_match
-        expected = placement_seam(repo_root, mission_slug).write_target(primary_kind).ref
     except (ActionContextError, MissionMetaReadError):
+        return silent_match
+    except PlanningWriteRefUnavailable:
+        # A Mission nothing records: a read-only caller reports as before; a writer refuses.
+        if not read_only:
+            raise
         return silent_match
     return PlanningCheckoutVerdict(current_branch=current, target_branch=str(target), expected_checkout_branch=str(expected))
 

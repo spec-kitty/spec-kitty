@@ -433,6 +433,11 @@ def test_check_prerequisites_success_envelope_carries_paths_and_version(runner: 
     feature_dir.mkdir(parents=True, exist_ok=True)
     (feature_dir / "spec.md").write_text("# Spec\n", encoding="utf-8")
     (feature_dir / "plan.md").write_text("# Plan\n", encoding="utf-8")
+    branch = _git(tmp_path, "branch", "--show-current").stdout.strip()
+    (feature_dir / "meta.json").write_text(
+        json.dumps({"mission_slug": feature_dir.name, "mission_id": "01KXFXTR000000000000000000", "target_branch": branch, "topology": "single_branch"}),
+        encoding="utf-8",
+    )  # recorded: placement refuses a planning write for a Mission folder nothing records (#8176)
     _git(tmp_path, "add", "-A")
     _git(tmp_path, "commit", "-m", "fixture mission")
     monkeypatch.chdir(tmp_path)

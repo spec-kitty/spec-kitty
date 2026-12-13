@@ -865,7 +865,7 @@ def _canonical_primary_feature_dir(repo_root: Path, mission_slug: str, fallback:
     return resolved.primary_anchor
 
 
-def _resolve_write_target(repo_root: Path, mission_slug: str, coord_branch: str | None) -> str:
+def _resolve_write_target(repo_root: Path, mission_slug: str, coord_branch: str | None, *, for_read: bool = False) -> str:
     """Resolve the status write-target ref via the canonical placement resolver.
 
     FR-004 / D-2 adoption (the latent-bug fix): the prior inline selector was
@@ -959,13 +959,14 @@ def _resolve_write_target(repo_root: Path, mission_slug: str, coord_branch: str 
             mission_slug,
             MissionArtifactKind.STATUS_STATE,
             degrade_ref=coord_branch or None,
+            for_read=for_read,
         ).ref
     except ActionContextError:
         fallback_ref: str = get_feature_target_branch(repo_root, mission_slug)
         return fallback_ref
 
 
-def _identity_for_request(request: TransitionRequest) -> _TransactionIdentity:
+def _identity_for_request(request: TransitionRequest, *, for_read: bool = False) -> _TransactionIdentity:
     raw_feature_dir = request.feature_dir or request.mission_dir
     if raw_feature_dir is None:
         raise TypeError("transactional status emit requires feature_dir/mission_dir")
@@ -1057,7 +1058,7 @@ def _identity_for_request(request: TransitionRequest) -> _TransactionIdentity:
             owned=fact,
         ).ref
     else:
-        destination_ref = _resolve_write_target(repo_root, mission_slug, coord_branch)
+        destination_ref = _resolve_write_target(repo_root, mission_slug, coord_branch, for_read=for_read)
     return _TransactionIdentity(
         repo_root=repo_root,
         feature_dir=feature_dir,
@@ -1266,7 +1267,8 @@ def read_current_wp_state_transactional(
             to_lane=Lane.PLANNED,
             actor="status-read",
             repo_root=repo_root,
-        )
+        ),
+        for_read=True,
     )
     contract = _read_contract_from_transaction_target(identity, mission_slug)
     stream = read_event_stream_log(contract)
@@ -1458,7 +1460,8 @@ def read_events_transactional(
             actor="status-read",
             repo_root=repo_root,
             owned=owned,
-        )
+        ),
+        for_read=True,
     )
     return _read_events_from_transaction_target(identity, mission_slug)
 
@@ -1478,7 +1481,8 @@ def read_event_stream_transactional(
             to_lane=Lane.PLANNED,
             actor="status-read",
             repo_root=repo_root,
-        )
+        ),
+        for_read=True,
     )
     return _read_event_stream_from_transaction_target(identity, mission_slug)
 
@@ -1500,7 +1504,8 @@ def has_transition_to_transactional(
             to_lane=Lane.PLANNED,
             actor="status-read",
             repo_root=repo_root,
-        )
+        ),
+        for_read=True,
     )
     return any(event.wp_id == wp_id and str(event.to_lane) == str(to_lane) for event in _read_events_from_transaction_target(identity, mission_slug))
 

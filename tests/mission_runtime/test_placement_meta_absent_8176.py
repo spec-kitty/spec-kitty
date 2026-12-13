@@ -1,0 +1,220 @@
+"""#8176: ``resolve_placement_only`` refuses, for every kind, when no PRIMARY ``meta.json`` is found but a ref claims the Mission.
+
+The second state of #8176: a default Mission settled as ``lanes_with_coord`` whose coordination
+worktree was removed. Its ``meta.json`` lives only on the Mission (coordination) branch, so the
+seam found none and fell back to the branch the repository root checkout held, for ``SPEC``,
+``WORK_PACKAGE_TASK`` and ``STATUS_STATE`` alike. A Mission no ref claims (legacy, or one still
+being created) keeps today's answer.
+"""
+
+from __future__ import annotations
+
+import json
+from pathlib import Path
+
+import pytest
+
+import mission_runtime
+from mission_runtime import MissionArtifactKind, resolve_placement_only
+from tests._support.git_cli import git_out
+
+pytestmark = [pytest.mark.integration, pytest.mark.git_repo]
+
+_SLUG = "fx-01M8BBBB"
+_MISSION_BRANCH = f"kitty/mission-{_SLUG}"
+_TARGET = "develop"
+
+
+def _repo(tmp_path: Path) -> Path:
+    repo = tmp_path / "repo"
+    repo.mkdir()
+    git_out(repo, "init", "-q", "-b", "main")
+    git_out(repo, "config", "user.email", "t@example.com")
+    git_out(repo, "config", "user.name", "Test")
+    git_out(repo, "config", "commit.gpgsign", "false")
+    (repo / "README.md").write_text("x\n", encoding="utf-8")
+    git_out(repo, "add", "-A")
+    git_out(repo, "commit", "-q", "-m", "init")
+    git_out(repo, "switch", "-q", "-c", _TARGET)
+    return repo
+
+
+def _commit_meta_on_mission_branch(repo: Path, meta: dict[str, object]) -> None:
+    """Commit *meta* on the Mission branch, then put the root checkout back on the target (no checkout holds the branch)."""
+    git_out(repo, "switch", "-q", "-c", _MISSION_BRANCH)
+    mission_dir = repo / "kitty-specs" / _SLUG
+    mission_dir.mkdir(parents=True)
+    (mission_dir / "meta.json").write_text(json.dumps(meta), encoding="utf-8")
+    git_out(repo, "add", "-A")
+    git_out(repo, "commit", "-q", "-m", "meta")
+    git_out(repo, "switch", "-q", _TARGET)
+    (repo / "kitty-specs" / _SLUG).mkdir(parents=True, exist_ok=True)
+    (repo / "kitty-specs" / _SLUG / "spec.md").write_text("# Spec\n", encoding="utf-8")  # an untracked root copy
+
+
+def _settled_default_meta() -> dict[str, object]:
+    return {
+        "mission_slug": _SLUG,
+        "mission_id": "01M8BBBBBBBBBBBBBBBBBBBBBB",
+        "target_branch": _TARGET,
+        "topology": "lanes_with_coord",
+        "topology_source": "default",
+        "topology_settled": True,
+        "mission_branch": _MISSION_BRANCH,
+        "coordination_branch": _MISSION_BRANCH,
+    }
+
+
+@pytest.mark.parametrize("kind", [MissionArtifactKind.SPEC, MissionArtifactKind.WORK_PACKAGE_TASK, MissionArtifactKind.STATUS_STATE])
+def test_settled_default_mission_without_its_coordination_worktree_refuses(tmp_path: Path, kind: MissionArtifactKind) -> None:
+    repo = _repo(tmp_path)
+    _commit_meta_on_mission_branch(repo, _settled_default_meta())
+
+    with pytest.raises(mission_runtime.PlanningCheckoutMissing) as refusal:
+        resolve_placement_only(repo, _SLUG, kind=kind)
+
+    assert refusal.value.mission_branch == _MISSION_BRANCH
+    assert "doctor coordination" in str(refusal.value)  # the coordination-worktree route, never the target
+
+
+def test_a_mission_recorded_on_a_ref_that_names_no_destination_still_refuses(tmp_path: Path) -> None:
+    """A landed Mission's stale copy on its retained Mission branch: recorded, so the checked-out branch is never the answer."""
+    repo = _repo(tmp_path)
+    _commit_meta_on_mission_branch(repo, {**_settled_default_meta(), "merged_at": "2026-12-01T00:00:00+00:00"})
+
+    with pytest.raises(mission_runtime.PlanningWriteRefUnavailable, match="MISSION_METADATA_NOT_CHECKED_OUT") as refusal:
+        resolve_placement_only(repo, _SLUG, kind=MissionArtifactKind.SPEC)
+
+    assert _MISSION_BRANCH in str(refusal.value)
+
+
+@pytest.mark.parametrize("kind", [MissionArtifactKind.SPEC, MissionArtifactKind.STATUS_STATE, MissionArtifactKind.REVIEW_CYCLE])
+def test_a_mission_no_ref_records_refuses_naming_the_identity_doctor(tmp_path: Path, kind: MissionArtifactKind) -> None:
+    """A legacy folder without ``meta.json`` on any ref: nothing says where its work belongs, so no kind is guessed a branch."""
+    repo = _repo(tmp_path)
+    (repo / "kitty-specs" / _SLUG).mkdir(parents=True)
+
+    with pytest.raises(mission_runtime.PlanningWriteRefUnavailable, match="MISSION_METADATA_UNRECORDED") as refusal:
+        resolve_placement_only(repo, _SLUG, kind=kind)
+
+    assert "spec-kitty doctor identity" in str(refusal.value)
+    assert _TARGET not in str(refusal.value)  # the checked-out branch is never offered
+
+
+def test_a_present_meta_is_unaffected(tmp_path: Path) -> None:
+    """The Mission branch checked out in the root: its ``meta.json`` is found and placement is its Mission branch."""
+    repo = _repo(tmp_path)
+    _commit_meta_on_mission_branch(repo, {**_settled_default_meta(), "topology": "single_branch", "coordination_branch": None})
+    git_out(repo, "switch", "-q", _MISSION_BRANCH)
+
+    assert resolve_placement_only(repo, _SLUG, kind=MissionArtifactKind.SPEC).ref == _MISSION_BRANCH
+
+
+def test_a_folder_no_repository_holds_is_placed_without_a_ref_probe(tmp_path: Path) -> None:
+    """No git repository: no ref can claim the Mission, so the guard has nothing to refuse and must not fail on git."""
+    (tmp_path / "kitty-specs" / _SLUG).mkdir(parents=True)
+
+    assert resolve_placement_only(tmp_path, _SLUG, kind=MissionArtifactKind.SPEC).ref
+
+
+@pytest.mark.parametrize("handle", ["01M8BBBB", "fx"], ids=["mid8", "human-slug"])
+def test_a_short_handle_is_matched_off_the_refs_when_the_root_holds_no_directory(tmp_path: Path, handle: str) -> None:
+    """Nothing in the root checkout names the Mission: the handle must still find it on the ref that records it."""
+    repo = _repo(tmp_path)
+    _commit_meta_on_mission_branch(repo, {**_settled_default_meta(), "topology": "single_branch", "coordination_branch": None})
+    (repo / "kitty-specs" / _SLUG / "spec.md").unlink()
+    (repo / "kitty-specs" / _SLUG).rmdir()
+
+    with pytest.raises(mission_runtime.PlanningCheckoutMissing) as refusal:
+        resolve_placement_only(repo, handle, kind=MissionArtifactKind.SPEC)
+
+    assert f"git switch {_MISSION_BRANCH}" in str(refusal.value)
+
+
+def _explicit_meta_on_target() -> dict[str, object]:
+    return {"mission_slug": _SLUG, "mission_id": "01M8BBBBBBBBBBBBBBBBBBBBBB", "target_branch": _TARGET, "topology": "lanes", "topology_source": "explicit"}
+
+
+def _record_on_remote_tracking_target(repo: Path, meta: dict[str, object]) -> None:
+    """Make ``origin/<target>`` one commit ahead of the local target, carrying *meta*; the root checkout stays on the local target."""
+    git_out(repo, "switch", "-q", "-c", "ahead")
+    mission_dir = repo / "kitty-specs" / _SLUG
+    mission_dir.mkdir(parents=True)
+    (mission_dir / "meta.json").write_text(json.dumps(meta), encoding="utf-8")
+    git_out(repo, "add", "-A")
+    git_out(repo, "commit", "-q", "-m", "meta")
+    git_out(repo, "update-ref", f"refs/remotes/origin/{_TARGET}", "HEAD")
+    git_out(repo, "switch", "-q", _TARGET)
+    git_out(repo, "branch", "-q", "-D", "ahead")
+
+
+def test_a_local_target_behind_its_remote_copy_is_told_to_catch_up(tmp_path: Path) -> None:
+    """The remote-tracking target records the Mission and the local target exists: never "create the branch"."""
+    repo = _repo(tmp_path)
+    _record_on_remote_tracking_target(repo, _explicit_meta_on_target())
+
+    with pytest.raises(mission_runtime.PlanningCheckoutMissing) as refusal:
+        resolve_placement_only(repo, _SLUG, kind=MissionArtifactKind.SPEC)
+
+    assert f"is behind origin/{_TARGET}" in str(refusal.value)
+    assert "git branch" not in str(refusal.value)
+
+
+def test_a_mission_landed_on_the_local_target_names_that_target_not_a_stale_remote_copy(tmp_path: Path) -> None:
+    repo = _repo(tmp_path)
+    _record_on_remote_tracking_target(repo, _explicit_meta_on_target())
+    mission_dir = repo / "kitty-specs" / _SLUG
+    mission_dir.mkdir(parents=True)
+    (mission_dir / "meta.json").write_text(json.dumps({**_explicit_meta_on_target(), "merged_at": "2026-12-01T00:00:00+00:00"}), encoding="utf-8")
+    git_out(repo, "add", "-A")
+    git_out(repo, "commit", "-q", "-m", "landed")
+    git_out(repo, "switch", "-q", "-c", "unrelated", "main")
+
+    with pytest.raises(mission_runtime.PlanningCheckoutMissing) as refusal:
+        resolve_placement_only(repo, _SLUG, kind=MissionArtifactKind.SPEC)
+
+    assert f"git switch {_TARGET}`" in str(refusal.value)
+    assert "git branch" not in str(refusal.value)  # the local target exists; nothing is created from the remote copy
+
+
+def test_another_missions_record_does_not_vouch_for_a_folder_the_root_holds(tmp_path: Path) -> None:
+    """``kitty-specs/fx/`` without ``meta.json`` is not recorded by Mission ``fx-<mid8>`` on some branch."""
+    repo = _repo(tmp_path)
+    _commit_meta_on_mission_branch(repo, _settled_default_meta())
+    (repo / "kitty-specs" / "fx").mkdir(parents=True)
+
+    with pytest.raises(mission_runtime.PlanningWriteRefUnavailable, match="MISSION_METADATA_UNRECORDED"):
+        resolve_placement_only(repo, "fx", kind=MissionArtifactKind.SPEC)
+
+
+def test_a_handle_that_names_nothing_says_so(tmp_path: Path) -> None:
+    repo = _repo(tmp_path)
+
+    with pytest.raises(mission_runtime.PlanningWriteRefUnavailable, match="MISSION_METADATA_UNRECORDED") as refusal:
+        resolve_placement_only(repo, "no-such-mission", kind=MissionArtifactKind.SPEC)
+
+    assert "names no Mission folder" in str(refusal.value)
+
+
+def test_an_unreadable_recorded_meta_names_the_ref(tmp_path: Path) -> None:
+    repo = _repo(tmp_path)
+    _commit_meta_on_mission_branch(repo, _settled_default_meta())
+    git_out(repo, "switch", "-q", _MISSION_BRANCH)
+    (repo / "kitty-specs" / _SLUG / "meta.json").write_text("{not json", encoding="utf-8")
+    git_out(repo, "commit", "-q", "-am", "corrupt")
+    git_out(repo, "switch", "-q", _TARGET)
+
+    with pytest.raises(mission_runtime.PlanningWriteRefUnavailable, match=f"refs/heads/{_MISSION_BRANCH}"):
+        resolve_placement_only(repo, _SLUG, kind=MissionArtifactKind.SPEC)
+
+
+def test_a_mission_recorded_only_in_the_working_tree_under_its_composed_name_is_not_unrecorded(tmp_path: Path) -> None:
+    """Before its first commit a Mission's ``meta.json`` is in no ref; a bare ``mission_slug`` handle must still find it."""
+    repo = _repo(tmp_path)
+    mission_dir = repo / "kitty-specs" / _SLUG
+    mission_dir.mkdir(parents=True)
+    (mission_dir / "meta.json").write_text(
+        json.dumps({"mission_slug": "fx", "mission_id": "01M8BBBBBBBBBBBBBBBBBBBBBB", "target_branch": _TARGET}), encoding="utf-8"
+    )
+
+    assert resolve_placement_only(repo, "fx", kind=MissionArtifactKind.STATUS_STATE).ref == _TARGET
