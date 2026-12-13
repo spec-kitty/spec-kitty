@@ -809,6 +809,9 @@ that date. A gate with no allowlist remains the preferred closing state.
 (c) This policy sets no shrink quota, no drain date and no "target 0 by a
 release" commitment. A list ends when the ending conditions of its entries are met.
 
+(`tests/architectural/_baselines.yaml` and its meta-test are removed by a follow-up
+change and stay a mandatory check until it lands.)
+
 (Amended 2026-12-13, operator ruling "Amend and retire". The former policy
 required a baseline in `tests/architectural/_baselines.yaml` for every mutable
 allowlist, a tracker issue and a drain date for every baseline entry, a Cat-7
