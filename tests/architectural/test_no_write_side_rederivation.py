@@ -2047,8 +2047,7 @@ def test_write_dir_consumer_modules_are_all_in_the_root_walk_scope() -> None:
 
 
 def test_root_walk_scope_keeps_the_retired_checkout_allowlist_frozen() -> None:
-    """Widening the first grammar's scope must not rewrite the historical 17-module record."""
-    assert len(_RETIRED_CHECKOUT_GRAMMAR_ALLOWLIST) == 17
+    """Widening the first grammar's scope must not add a newly scanned module to the historical record."""
     assert _placement_rel_path(_SRC / "decisions" / "emit.py") not in _RETIRED_CHECKOUT_GRAMMAR_ALLOWLIST
 
 

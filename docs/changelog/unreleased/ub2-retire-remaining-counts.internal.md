@@ -1,0 +1,1 @@
+- The remaining gate-local counts are retired (formatter-exclude count, the two PT baseline ceilings, the issue-named test census and an exact pin of a frozen 17-module record); the stale-entry and live-rule checks beside them stay.

@@ -395,8 +395,8 @@ on `main` — excluded files are skipped). Two checks guard it:
 - the always-on `ruff (lint + format)` job of `ci-router.yml` runs
   `ruff format --check .` over the whole repo.
 - `tests/architectural/test_ruff_format_exclude_ratchet.py` — asserts every
-  exclude entry names a live file and **still genuinely reformats**, and that
-  the entry count stays under a shrink-only ceiling.
+  exclude entry names a live file and **still genuinely reformats**. It pins no
+  entry count; a new entry is judged in review.
 
 Two changes trip the ratchet, and both are caught only at the integration/merge
 gate, not by a per-WP subset run:
@@ -405,8 +405,7 @@ gate, not by a per-WP subset run:
    longer reformats → red.
 2. You delete an excluded file's source → its entry names a missing file → red.
 
-Fix both by **removing** the now-dead entries (this only shrinks the list, so no
-ceiling bump is needed). Remove entries only for files your branch actually
+Fix both by **removing** the now-dead entries. Remove entries only for files your branch actually
 formats or deletes.
 
 ### A scanner that swallows a parse failure reds the parse fail-closed gate

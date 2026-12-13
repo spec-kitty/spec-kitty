@@ -240,9 +240,9 @@ extend-exclude = ["kitty-specs/*/research/**"]
 
 # flake8-pytest-style (PT) weak-oracle baseline, 2026-09-29 (#5351): PT011 raises-too-broad and
 # PT017 assert-in-except on the legacy tests (the PT012 raises-with-multiple-statements entries
-# were drained in #2972, so PT012 has no exemption left). Shrink-only:
-# tests/architectural/test_ruff_pytest_style_baseline.py fails on growth or on an entry that no
-# longer fires. Fix a file, then drop its PT codes here in the same commit.
+# were drained in #2972, so PT012 has no exemption left).
+# tests/architectural/test_ruff_pytest_style_baseline.py fails on an entry that no
+# longer fires; a new entry is judged in review. Fix a file, then drop its PT codes here in the same commit.
 "tests/architectural/test_verdict_vocab_single_source.py" = ["PT011"]
 "tests/charter/context_renderers/test_include_selector_widening.py" = ["PT017"]
 "tests/charter/synthesizer/test_interview_mapping.py" = ["PT011"]
