@@ -4136,6 +4136,7 @@ pages:
     - {slug: "amendment-2026-11-11-cutover", text: "Amendment 2026-11-11 (cutover)", level: 2}
     - {slug: "amendment-2026-11-12-docfx-retired", text: "Amendment 2026-11-12 (DocFX retired)", level: 2}
     - {slug: "amendment-2026-11-12-section-indexes-renamed", text: "Amendment 2026-11-12 (section indexes renamed)", level: 2}
+    - {slug: "amendment-2026-12-13-d-2-the-installed-toolkit-is-verified-against-its-pinned-commit", text: "Amendment 2026-12-13 (D-2: the installed toolkit is verified against its pinned commit)", level: 2}
   - path: "docs/adr/4.x/2026-11-01-1-pull-requests-touch-no-shared-generated-files-and-land-through-a-merge-queue.md"
     title: "ADR: pull requests touch no shared generated file and land through a merge queue"
     divio_type: "none"
