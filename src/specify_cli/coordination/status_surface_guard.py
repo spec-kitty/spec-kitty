@@ -44,13 +44,38 @@ from kernel.git import GitCommandError, run_git, tree_entry, tree_paths
 from kernel.git.read_cache import Depends, cached_git_read, cached_object_read
 from specify_cli.coordination.transaction_errors import BookkeepingStatusSurfaceUnreadable, StatusLogDropsCommittedEvents
 from specify_cli.core.constants import KITTY_SPECS_DIR
-from specify_cli.status import EVENTS_FILENAME, jsonl_lines
+from specify_cli.status import EVENTS_FILENAME, is_migration_actor, jsonl_lines
 
 __all__ = ["committed_events_missing_from_checkout", "committed_events_missing_from_worktree", "refuse_status_log_loss"]
 
 
 class _InvalidCommittedLog(ValueError):
-    """The committed log is not a valid event log; the message says why."""
+    """The committed log is not a valid event log; the message says why.
+
+    *seed_conflict* marks the one case with a supported repair: rows that share an
+    ``event_id`` over different payloads and were all written by a migration.
+    """
+
+    def __init__(self, message: str, *, seed_conflict: bool = False) -> None:
+        super().__init__(message)
+        self.seed_conflict = seed_conflict
+
+
+def _is_seed(payload: Any) -> bool:
+    """Whether an event row was written by a migration (a reconstruction seed), in either actor shape."""
+    actor = payload.get("actor") if isinstance(payload, dict) else None
+    return isinstance(actor, (str, dict)) and is_migration_actor(actor)
+
+
+def _seed_conflict_remedy(mission: str) -> str:
+    """How to repair rows of one seed ``event_id`` that two clones or releases wrote differently."""
+    return (
+        f". Both rows are migration seeds: two clones, or two releases, restated the same legacy state differently "
+        f"under one seed id, and both rows were kept in a merge. In the checkout that holds this log, run "
+        f"`spec-kitty doctor mission-state --fix --mission {mission}`: it keeps one row for the id (the same row "
+        f"in every clone, whatever the order of the rows) and saves each dropped row verbatim under "
+        f".kittify/mission-state-audit/quarantine/. Commit the repaired log and the audit trail, then retry"
+    )
 
 
 def _event_of(line: str) -> tuple[str, Any] | None:
@@ -89,7 +114,10 @@ def _committed_events(text: str, *, strict: bool) -> dict[str, Any]:
             continue
         event_id, payload = event
         if strict and event_id in seen and seen[event_id] != payload:
-            raise _InvalidCommittedLog(f"line {line_number} repeats event_id {event_id!r} with a different payload (conflicting rows for one event)")
+            raise _InvalidCommittedLog(
+                f"line {line_number} repeats event_id {event_id!r} with a different payload (conflicting rows for one event)",
+                seed_conflict=_is_seed(seen[event_id]) and _is_seed(payload),
+            )
         seen.setdefault(event_id, payload)
     return seen
 
@@ -214,7 +242,8 @@ def _committed_events_missing(worktree_root: Path, events_path: Path, *, strict:
     try:
         committed = _committed_events(committed_blob.decode("utf-8", "replace"), strict=strict)
     except _InvalidCommittedLog as exc:
-        raise _unreadable(f"the log committed at HEAD is not a valid event log ({exc})") from exc
+        remedy = _seed_conflict_remedy(events_path.parent.name) if exc.seed_conflict else ""
+        raise _unreadable(f"the log committed at HEAD is not a valid event log ({exc}){remedy}") from exc
     if moved_to is not None:
         return [event_id for event_id, payload in committed.items() if moved_to.get(event_id) != payload]
     try:

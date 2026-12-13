@@ -15,10 +15,12 @@ Backfill (:func:`backfill_runtime_state`)
     For every WP in the live corpus, reconstruct the frontmatter/checkbox runtime
     state that is about to be stripped into seed events:
 
-    - the **claim** state (``shell_pid`` / ``shell_pid_created_at`` / ``agent``)
-      rides a seed ``planned -> claimed`` :class:`StatusEvent` whose
-      ``policy_metadata`` sidecar the WP01 reducer folds into the snapshot slots
-      (FR-004 claim path);
+    - the **claim** state (``agent``) rides a seed ``planned -> claimed``
+      :class:`StatusEvent` whose ``policy_metadata`` sidecar the WP01 reducer
+      folds into the snapshot slots (FR-004 claim path). ``shell_pid`` and
+      ``shell_pid_created_at`` are not seeded: they name a process on the
+      claiming machine, so two clones would write different rows under one
+      seed id, which the event-log merge refuses;
     - ``assignee`` / ``tracker_refs`` / subtask completion / ``review`` ride seed
       :class:`InnerStateChanged` annotations with a typed :class:`WPInnerStateDelta`.
 
@@ -38,8 +40,8 @@ Backfill (:func:`backfill_runtime_state`)
     behavior: :func:`verify_backfill` returned a vacuous ``ok=True, wp_count=0``
     and the mission still flipped to snapshot authority with an empty runtime).
     :func:`_resolve_anchor` instead synthesizes a deterministic anchor from the
-    frontmatter itself (``shell_pid_created_at``, falling back to the mission's
-    ``meta.json`` ``created_at``) so the claim is seeded and recoverable via
+    committed files (the mission's ``meta.json`` ``created_at``, falling back to
+    ``shell_pid_created_at`` only when that is absent) so the claim is seeded and recoverable via
     :func:`~specify_cli.status.wp_view.reconstruct_wp_view`. A WP with no claim
     fields at all (or claim fields but no honest timestamp anywhere to anchor
     them to) remains genuinely never-claimed and is skipped, as before.
@@ -54,8 +56,8 @@ Backfill (:func:`backfill_runtime_state`)
 
 Verify (:func:`verify_backfill`) — **fail-closed**
     Asserts every value produced by the OLD frontmatter/checkbox reader exists in
-    its deterministic seed row, independently witnesses all three claim-borne
-    slots, and tolerates a legitimately-shaped persisted pre-floor seed (an old
+    its deterministic seed row, independently witnesses the seeded claim slot
+    (``agent``), and tolerates a legitimately-shaped persisted pre-floor seed (an old
     ``at``, or the pre-#2985 full-payload carrier) while keeping a tampered seed a
     hard mismatch. Legitimate later events remain authoritative.
     The proof reads the **un-stripped** frontmatter:
@@ -141,6 +143,18 @@ _ORDERING_TICK = timedelta(microseconds=1)
 #: denominator (:func:`_claim_witness_denominator`) can never drift apart.
 _CLAIM_SLOTS = ("shell_pid", "shell_pid_created_at", "agent")
 
+#: The claim slots a seed row carries. ``shell_pid`` and ``shell_pid_created_at`` name a
+#: process on the machine that made the claim, so they differ between clones of one
+#: Mission; a seed row's ``event_id`` is the same in every clone, and two rows that share
+#: an id over different payloads cannot be merged. A seed therefore carries only what
+#: every clone derives from the same committed content. The two host slots are not
+#: migrated: an older row may still hold them, and :func:`_seed_contract_view` reads past
+#: them.
+_SEEDED_CLAIM_SLOTS = ("agent",)
+
+#: The claim slots an older seed row may hold that today's builder never writes.
+_HOST_CLAIM_SLOTS = tuple(slot for slot in _CLAIM_SLOTS if slot not in _SEEDED_CLAIM_SLOTS)
+
 #: The concrete ``review_artifact_override_*`` frontmatter keys the write half
 #: (``tasks_materialization._persist_review_artifact_override``) emits. Enumerated
 #: — never glob-guessed — and consumed by both the legacy reader here and the
@@ -206,6 +220,14 @@ class LegacyWPRuntime:
     def has_evictable_state(self) -> bool:
         """True when this WP carries any runtime state that must be seeded."""
         return self.has_frontmatter_runtime() or bool(self.subtasks)
+
+    def has_seedable_state(self) -> bool:
+        """True when this WP carries state a seed row records (so the snapshot must show it).
+
+        Narrower than :meth:`has_evictable_state` by the two host slots
+        (:data:`_HOST_CLAIM_SLOTS`), which are stripped but not seeded.
+        """
+        return bool(self.agent is not None or self.assignee is not None or self.tracker_refs or (self.review is not None and self.review.complete) or self.subtasks)
 
     def has_frontmatter_runtime(self) -> bool:
         """True when the WP FILE carries runtime state (claim, assignee, tracker refs, completed review).
@@ -800,17 +822,19 @@ def _parse_epoch_or_iso(raw: str | None) -> str | None:
 
 
 def _synthesize_claim_anchor(read_dir: Path, runtime: LegacyWPRuntime) -> str | None:
-    """Synthesize a deterministic claim anchor from frontmatter, or ``None``.
+    """Synthesize a deterministic claim anchor from committed files, or ``None``.
 
     Used only when the event log carries no transition for this WP at all — a
     missing/truncated log must not silently drop a real claim (#2848). Sourced
     entirely from data already on disk (never the wall clock), so a re-run
     reproduces the exact same anchor byte-for-byte:
 
-    1. ``shell_pid_created_at`` (the process-start baseline) if parseable.
-    2. The mission's ``meta.json`` ``created_at`` (mission-creation time) —
-       later than the true claim, but a real, deterministic, always-honest
-       lower bound when no per-WP timestamp survived.
+    1. The mission's ``meta.json`` ``created_at`` (mission-creation time): the
+       same in every clone, and a real lower bound for any claim.
+    2. ``shell_pid_created_at`` (the claiming process's start time), only when
+       ``meta.json`` records no creation time. It differs between clones that
+       each claimed the WP, so it is the last resort: without it the WP would
+       be skipped and its frontmatter state lost.
 
     Both sources are read from *read_dir* — the mission's PRIMARY-partition
     leg, where ``tasks/`` frontmatter and ``meta.json`` canonically live
@@ -827,15 +851,12 @@ def _synthesize_claim_anchor(read_dir: Path, runtime: LegacyWPRuntime) -> str | 
     is treated the same as genuinely never-claimed (fail-closed, no fabricated
     time).
     """
-    from_shell_pid = _parse_epoch_or_iso(runtime.shell_pid_created_at)
-    if from_shell_pid is not None:
-        return from_shell_pid
     meta = load_meta(read_dir, allow_missing=True, on_malformed="none")
     if meta is not None:
         created_at = meta.get("created_at")
         if isinstance(created_at, str) and created_at.strip():
             return created_at
-    return None
+    return _parse_epoch_or_iso(runtime.shell_pid_created_at)
 
 
 def _resolve_anchor(
@@ -901,8 +922,8 @@ def _resolve_seed_anchor(
 
 
 def _legacy_claim_slots(runtime: LegacyWPRuntime) -> dict[str, Any]:
-    """Return every non-null legacy claim slot for one WP, in canonical order."""
-    return {slot: value for slot in _CLAIM_SLOTS if (value := getattr(runtime, slot)) is not None}
+    """Return every non-null legacy claim slot a seed carries for one WP (:data:`_SEEDED_CLAIM_SLOTS`)."""
+    return {slot: value for slot in _SEEDED_CLAIM_SLOTS if (value := getattr(runtime, slot)) is not None}
 
 
 def _claim_carrier(
@@ -1129,6 +1150,23 @@ def _event_payload_actor_shape_agnostic(
     return payload
 
 
+def _seed_contract_view(
+    event: StatusEvent | InnerStateChanged,
+) -> dict[str, Any]:
+    """The part of a seed row today's contract defines: no envelope time, actor identity, no host slots.
+
+    A row written before the host slots (:data:`_HOST_CLAIM_SLOTS`) left the seed still
+    holds them, with whatever process id the clone that wrote it had. They are not part
+    of the seed any more, so a comparison of a rebuilt row with a stored one reads past
+    them; every other field must still agree.
+    """
+    payload = _event_payload_actor_shape_agnostic(event)
+    policy_metadata = payload.get("policy_metadata")
+    if isinstance(policy_metadata, dict):
+        payload["policy_metadata"] = {slot: value for slot, value in policy_metadata.items() if slot not in _HOST_CLAIM_SLOTS}
+    return payload
+
+
 def _legacy_contract_carriers(
     feature_dir: Path,
     read_dir: Path,
@@ -1178,7 +1216,8 @@ def _matches_legacy_contract(
     # #6722: the reference carrier is rebuilt by today's builder, so a stored row written
     # before the system actor existed differs in the actor's shape only -- the same
     # tolerance the exact-payload comparison above applies.
-    return _event_payload_actor_shape_agnostic(actual) == _event_payload_actor_shape_agnostic(carrier)
+    # The reference carries the seeded slots only; a stored row's host slots are read past.
+    return _seed_contract_view(actual) == _seed_contract_view(carrier)
 
 
 def _stream_without_migration(stream: EventStream) -> EventStream:
@@ -1757,11 +1796,12 @@ def _seed_row_mismatch(
     """Return one expected seed row's mismatch text, or ``None`` if it is sound.
 
     Absence is always a mismatch. A row that is present but not byte-identical
-    is tolerated in four cases, each one a difference a *legitimate* older writer
+    is tolerated in five cases, each one a difference a *legitimate* older writer
     produced for the same seed: an old (pre-floor) ``at`` with an otherwise
     identical payload; the same payload with the actor in its other shape
-    (``string`` vs the 4-key dict, #6722); the pre-#2985 full-payload claim
-    carrier (:func:`_matches_legacy_contract`); and a ``subtasks`` seed
+    (``string`` vs the 4-key dict, #6722); a claim carrier that still holds the
+    claiming process's host slots (:func:`_seed_contract_view`); the pre-#2985
+    full-payload claim carrier (:func:`_matches_legacy_contract`); and a ``subtasks`` seed
     superseded by legitimate later history. Event rows are immutable and
     deduplicated on first write, so those legitimately-shaped rows cannot be
     rewritten in place and are accepted as sound; under the events 10.4.4
@@ -1781,6 +1821,11 @@ def _seed_row_mismatch(
         # system actor existed holds the string form while this code rebuilds the
         # structured form of the same identity. Reporting that as tampering would fail
         # a healthy mission closed. A different identity still differs here.
+        return None
+    if _seed_contract_view(actual) == _seed_contract_view(expected):
+        # A row written while the seed still copied the claiming process's
+        # ``shell_pid`` / ``shell_pid_created_at`` (:data:`_HOST_CLAIM_SLOTS`). Those
+        # values differ per clone and are no longer seeded, so they are not compared.
         return None
     if _matches_legacy_contract(actual, legacy_carriers):
         return None
@@ -2115,7 +2160,7 @@ def verify_backfill(
     # whose anchor was synthesized from frontmatter (#2848) IS counted here —
     # that is precisely the case verify must stop treating as vacuous.
     anchors = _claim_anchors(feature_dir)
-    seeded_wps = {wp_id for wp_id, runtime in legacy.items() if runtime.has_evictable_state() and _resolve_anchor(read_dir, wp_id, runtime, anchors)[0] is not None}
+    seeded_wps = {wp_id for wp_id, runtime in legacy.items() if runtime.has_seedable_state() and _resolve_anchor(read_dir, wp_id, runtime, anchors)[0] is not None}
 
     # Count parity, DATA-LOSS direction: a seeded WP whose snapshot carries no
     # runtime at all.

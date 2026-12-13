@@ -191,7 +191,7 @@ def test_seed_row_carries_the_declared_mission_id(tmp_path: Path) -> None:
     assert claim is not None, "deterministic claim seed missing"
     assert claim["event_id"] == PREFIX_SEED_ID, "the claim seed id must not move (idempotency)"
     assert claim["mission_id"] == SLUG, "the seed row must declare the mission_id meta.json declares"
-    assert claim["policy_metadata"] == {"agent": "codex", "shell_pid": 21224}
+    assert claim["policy_metadata"] == {"agent": "codex"}
 
     # INV-1 as the invariant, not the symptom: every derived row survives a
     # write/read round-trip with an identical typed payload, so the next
