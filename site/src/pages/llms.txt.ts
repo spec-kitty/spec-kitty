@@ -1,6 +1,6 @@
 // /llms.txt: doc-kitty's `llmsTxtRoute` plus the version stance (ADR 2026-10-31-1 D-9, #6934).
 //
-// A thin wrapper, not a fork. doc-kitty v0.7.0 has no preamble option on `llmsTxtRoute`
+// A thin wrapper, not a fork. doc-kitty v0.8.0 still has no preamble option on `llmsTxtRoute`
 // (spec-kitty/doc-kitty#265), so this inserts `llmsStance` from dockitty-contract.json (projected
 // from LLMS_STANCE in scripts/docs/_dockitty_contract.py, the single authority) after the title
 // and description header. Everything else is doc-kitty's: only sections whose `feeds` include

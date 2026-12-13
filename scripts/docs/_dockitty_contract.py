@@ -37,7 +37,9 @@ fails when ``site/package.json`` moves off :data:`DOCKITTY_PIN`, so a toolkit bu
 re-checks this copy. Not mirrored (they need inputs core does not have, or only
 add advisories): the charter overrides (core has no ``docs/_meta/charter.yaml``), the
 path-derived ``type`` advisory, the generated-page exemptions (core has no generated
-pages), the OKF advisories (``okf_version``, actor shapes), and the written-out
+pages), the ``tom_classification`` measures check and its key-spelling advisory and the
+``required_fields.when_status`` charter rule (core classifies no page and has no
+charter), the OKF advisories (``okf_version``, actor shapes), and the written-out
 date forms upstream still accepts for old pages (``October 1, 2026``), which this
 copy reports as not a date.
 
@@ -330,7 +332,7 @@ def is_immutable(rel_under_docs: str) -> bool:
 # ---------------------------------------------------------------------------
 
 #: The doc-kitty commit the rules below are copied from; ``site/package.json`` pins the same one.
-DOCKITTY_PIN: Final[str] = "1042a40792b47df4339b4511e2107c55854adce1"
+DOCKITTY_PIN: Final[str] = "c43678ef2d58149530b472b3bd3f5300a8fcd295"
 
 #: ``CANONICAL_REQUIRED``: an absent (or empty) member is an error.
 REQUIRED_FIELDS: Final[tuple[str, ...]] = ("title", "description", "doc_status", "updated", "kind")
@@ -358,6 +360,7 @@ KINDS: Final[tuple[str, ...]] = (
     "User-Journey",
     "Specification",
     "Schematic",
+    "Role",
 )
 
 #: ``DOC_TYPES`` (the section a page belongs to): an authored ``type`` outside it is a warning.
@@ -392,7 +395,11 @@ NOT_A_DATE_MESSAGE: Final[str] = "not a date: write a UTC instant, YYYY-MM-DDTHH
 _INSTANT_FIELDS: Final[tuple[str, ...]] = ("updated", "stale_after")
 _STRING_FIELDS: Final[tuple[str, ...]] = ("title", "description", "doc_status", "kind", "type")
 _PRESENTATION_SECTION: Final[str] = "presentations"
-_PERSONA_LIST_FIELDS: Final[tuple[str, ...]] = ("goals", "responsibilities")
+#: ``kind`` -> (the label upstream's message uses, the list fields that kind requires beside ``role``).
+_ATTRIBUTE_KINDS: Final[dict[str, tuple[str, tuple[str, ...]]]] = {
+    "Persona": ("persona", ("goals", "responsibilities")),
+    "Role": ("role", ("responsibilities",)),
+}
 _INSTANT: Final[re.Pattern[str]] = re.compile(r"^(\d{4})-(\d{2})-(\d{2})(?:[Tt ](\d{2}):(\d{2})(?::(\d{2})(\.\d+)?)?([Zz]|[+-]\d{2}(?::?\d{2})?)?)?$")
 
 
@@ -536,14 +543,16 @@ def _kind_findings(rel_under_docs: str, data: Mapping[str, Any], errors: list[st
     kind = data.get("kind")
     if kind == "Presentation" and rel_under_docs.split("/")[0] != _PRESENTATION_SECTION:
         errors.append("`kind: Presentation` must live under `presentations/` (ADR-0021 path+kind invariant, FR-022)")
-    if kind != "Persona":
+    attribute_rule = _ATTRIBUTE_KINDS.get(kind) if isinstance(kind, str) else None
+    if attribute_rule is None:
         return
+    label, list_fields = attribute_rule
     role = data.get("role")
     if not (isinstance(role, str) and role.strip()):
-        errors.append("`role`: persona requires a non-empty string")
-    for field in _PERSONA_LIST_FIELDS:
+        errors.append(f"`role`: {label} requires a non-empty string")
+    for field in list_fields:
         if not _non_empty_strings(data.get(field)):
-            errors.append(f"`{field}`: persona requires a non-empty list of non-empty strings")
+            errors.append(f"`{field}`: {label} requires a non-empty list of non-empty strings")
 
 
 def validate_frontmatter(rel_under_docs: str, data: Mapping[str, Any]) -> FrontmatterFindings:
@@ -553,7 +562,8 @@ def validate_frontmatter(rel_under_docs: str, data: Mapping[str, Any]) -> Frontm
     another type; a ``description`` over :data:`DESCRIPTION_MAX`; an ``updated`` or
     ``stale_after`` that is not an instant (:data:`NOT_A_DATE_MESSAGE`); ``kind:
     Presentation`` outside ``presentations/``; ``kind: Persona`` without ``role``,
-    ``goals`` and ``responsibilities``. Warnings: a ``doc_status``, ``type`` or ``kind``
+    ``goals`` and ``responsibilities``; ``kind: Role`` without ``role`` and
+    ``responsibilities`` (ADR-0085 upstream). Warnings: a ``doc_status``, ``type`` or ``kind``
     outside its vocabulary; a ``description`` under :data:`DESCRIPTION_SOFT_MIN`; an
     instant that is date-only, has no zone, a non-UTC zone or a rolled-over date.
     """
