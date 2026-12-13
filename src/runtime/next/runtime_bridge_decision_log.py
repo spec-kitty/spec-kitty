@@ -36,12 +36,11 @@ import logging
 from pathlib import Path
 from typing import Any
 
-from mission_runtime import CommitTarget, OwnedCheckout, OwnedRefusalCode, routes_through_coordination
+from mission_runtime import CommitTarget, OwnedCheckout, OwnedRefusalCode, resolve_mid8, routes_through_coordination
 from runtime.next import runtime_bridge_identity as _identity_seam
 from runtime.next._internal_runtime.events import RuntimeEventEmitter
 from specify_cli.coordination.workspace import CoordinationWorkspace
 from kernel.project_layout import KITTY_SPECS_DIR
-from mission_runtime import resolve_mid8
 
 logger = logging.getLogger(__name__)
 

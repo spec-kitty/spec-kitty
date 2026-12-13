@@ -21,6 +21,7 @@ _PROBE = "import json, sys\nimport mission_runtime\nprint(json.dumps(sorted(m fo
 
 
 def test_importing_the_package_loads_no_specify_cli_module() -> None:
+    # No tier marker on purpose: it starts an interpreter, and ``fast`` and ``unit`` exclude subprocesses.
     result = subprocess.run(
         [sys.executable, "-c", _PROBE],
         cwd=_REPO_ROOT,
