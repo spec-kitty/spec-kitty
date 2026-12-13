@@ -41,7 +41,7 @@ from specify_cli.core.vcs.git import (
 )
 from specify_cli.status import Lane, resolve_lane_alias
 from specify_cli.status_lanes import REVIEWED_LANES, TERMINAL_LANES
-from specify_cli.workspace.context import MISSION_BRANCH_CHECKOUT_KIND, ResolvedWorkspace, resolve_workspace_for_wp
+from specify_cli.workspace.context import MISSION_BRANCH_CHECKOUT_KIND, ResolvedWorkspace, is_shared_checkout_kind, resolve_workspace_for_wp
 
 logger = logging.getLogger(__name__)
 
@@ -325,6 +325,10 @@ def _dependent_rebase_lines(
         return [f"     {dep}: planning-lane workspace (repository root checkout) — no rebase needed; ensure the target branch is up to date"]
     if dep_workspace.branch_name == current_workspace.branch_name:
         return [f"     {dep}: shares {current_workspace.branch_name} (same lane, no separate rebase command)"]
+    if is_shared_checkout_kind(dep_workspace.resolution_kind) and dep_workspace.worktree_path == current_workspace.worktree_path:
+        # #7332: a single_branch Mission's code WP can share the repository root checkout with a
+        # planning WP whose branch_name is None; it already sees the moved WP's changes.
+        return [f"     {dep}: shares the checkout of {current_workspace.wp_id} ({dep_workspace.worktree_path}) — no separate rebase needed"]
     sync = has_coordination and resolve_lane_alias(dep_lane) in _SYNCABLE_DEPENDENT_LANES
     route = _refresh_route(dep_lane, sync_available=sync)
     implement = f"spec-kitty agent action implement {dep} --mission {mission_slug} --agent <agent>"
