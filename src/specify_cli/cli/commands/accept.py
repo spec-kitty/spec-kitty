@@ -85,10 +85,10 @@ def _stranded_verdict_provenance_note(feature_dir: Path) -> str | None:
 
     ``verdict-seam-write-unification-01KZ9Q35`` collapsed every verdict reader
     onto the event authority and deleted the frontmatter readers. The
-    protective backfill runs on ``spec-kitty upgrade``; this diagnostic surfaces
-    any mission still carrying a stranded verdict so an operator who has not yet
-    upgraded (or whose consumers read the retired authority mid-upgrade) is told
-    to run it. It is advisory only -- it never blocks acceptance and never
+    protective backfill is ``spec-kitty migrate backfill-verdict-provenance``
+    (#8098: ``spec-kitty upgrade`` no longer reaches it on a project recorded at
+    3.2.7 or later); this diagnostic surfaces any mission still carrying a
+    stranded verdict and names that command. It is advisory only -- it never blocks acceptance and never
     raises: a diagnostic that could abort ``accept`` would be worse than the gap
     it reports.
 
@@ -106,8 +106,8 @@ def _stranded_verdict_provenance_note(feature_dir: Path) -> str | None:
     return (
         f"Stranded verdict provenance: {len(findings)} WP(s) ({wp_list}) carry a "
         "terminal review-cycle .md verdict with no event-log review_result slot. "
-        "Run `spec-kitty upgrade` to backfill the event authority (FR-012/SC-008) "
-        "before any consumer reads the retired frontmatter verdict mid-upgrade."
+        f"Run `spec-kitty migrate backfill-verdict-provenance --mission {feature_dir.name}` "
+        "to backfill the event authority (FR-012/SC-008), then commit the changed event log."
     )
 
 

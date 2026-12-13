@@ -542,10 +542,9 @@ def test_auto_refresh_clean_worktree_runs_sequence(tmp_path: Path, monkeypatch: 
     still real so we exercise the actual dirty-detection path.
     """
     init_git_repo(tmp_path)
-    charter_path, metadata_path = seed_charter(tmp_path)
-    write_metadata(metadata_path, charter_path)
-    seed_bundle_files(tmp_path)
-    # No manifest -> drg=missing -> needs refresh.
+    seed_charter(tmp_path)
+    # F1 (no charter.yaml, no legacy bundle; #8098 left F2 with no command). No
+    # manifest -> drg=missing -> needs refresh.
 
     # Commit everything so the worktree is clean.
     subprocess.run(["git", "add", "."], cwd=tmp_path, check=True)
@@ -580,26 +579,19 @@ def test_auto_refresh_clean_worktree_runs_sequence(tmp_path: Path, monkeypatch: 
 
     result = run_charter_preflight(tmp_path, auto_refresh=True)
 
-    # This fixture (charter.md + the four legacy governance/directives/
-    # metadata/references files, no charter.yaml) is genuinely the F2
-    # shape: charter_source/synced_bundle both read `missing` with
-    # `remediation="spec-kitty upgrade --yes"` (H3, #2831 — a real legacy
-    # bundle folds forward via `upgrade --yes`, never the F1-only `charter
-    # generate --no-from-interview`). H1 (#2831): step one now runs THAT
-    # command, never a hardcoded `charter sync` (a pure staleness reporter
-    # that can never create `charter.yaml` — the very defect this fixture
-    # used to mask, since the stub below always returns exit 0 regardless
-    # of which command is asked for). synthesize then runs (drg missing),
-    # then validate.
+    # F1 shape: charter_source/synced_bundle read `missing` with the F1
+    # remediation `charter generate --no-from-interview`. H1 (#2831): step one
+    # runs THAT freshness-computed command, never a hardcoded `charter sync`.
+    # synthesize then runs (drg missing), then validate.
     assert result.auto_refresh_applied is True
     spec_kitty_calls = [c for c in seen if c[0] == "spec-kitty"]
     # Must include synthesize (drg missing) and bundle validate (always).
     cmds_as_strs = [" ".join(c) for c in spec_kitty_calls]
-    assert "spec-kitty upgrade --yes" in cmds_as_strs
+    assert "spec-kitty charter generate --no-from-interview" in cmds_as_strs
     assert "spec-kitty charter synthesize" in cmds_as_strs
     assert "spec-kitty charter bundle validate" in cmds_as_strs
     # And the result captured the runner's own tracked action sequence in
-    # order: upgrade --yes, synthesize, bundle validate, then a WP06
+    # order: generate, synthesize, bundle validate, then a WP06
     # re-stamp `synthesize` (#2777, MAJOR-1 rejection cycle 1) — the
     # references-parity heal's targeted `generate` rewrites charter.yaml's
     # derived catalog but never re-stamps the synthesis manifest's
@@ -614,104 +606,50 @@ def test_auto_refresh_clean_worktree_runs_sequence(tmp_path: Path, monkeypatch: 
     # from `auto_refresh_actions`.
     assert "spec-kitty charter generate --no-from-interview --json" in cmds_as_strs
     assert result.auto_refresh_actions == [
-        "spec-kitty upgrade --yes",
+        "spec-kitty charter generate --no-from-interview",
         "spec-kitty charter synthesize",
         "spec-kitty charter bundle validate",
         "spec-kitty charter synthesize",
     ]
 
 
-def test_auto_refresh_real_cli_refuses_a_below_floor_f2_project_and_names_the_route(
-    tmp_path: Path,
-    monkeypatch: pytest.MonkeyPatch,
-    isolated_env: dict[str, str],
-) -> None:
-    """H1 (#2831) against THIS checkout's real commands, after the 3.2.7 upgrade floor (#8132).
+def test_auto_refresh_runs_nothing_on_an_f2_project_and_names_the_routes(tmp_path: Path) -> None:
+    """H1/H3 (#2831) as amended by #8098: an F2 project (a legacy multi-file charter
+    bundle, no ``charter.yaml``) has no command remediation.
 
-    An F2 project (a legacy multi-file charter bundle, no ``charter.yaml``)
-    predates the upgrade floor: the migration that composes ``charter.yaml``
-    from the legacy bundle shipped below 3.2.7 and was removed with the other
-    below-floor migrations. Its freshness remediation is still
-    ``spec-kitty upgrade --yes`` (H3: never ``charter generate``, which would
-    discard the legacy governance content), and that real command now refuses
-    with ``UPGRADE_FLOOR_REFUSED`` and names the route through 3.2.7, whose
-    upgrade composes ``charter.yaml`` from the bundle.
-
-    So auto-refresh runs the F2 remediation (never a hardcoded ``charter
-    sync``), is blocked by that refusal, reports the refusal's own remedy
-    rather than a wrapped fragment of it, and leaves the legacy bundle
-    untouched for the 3.2.7 upgrade to read. The repair itself through 3.2.7
-    is pinned by ``tests/architectural/test_remediation_effectiveness.py``.
-    An F2 project stamped at or above the floor is not repaired by this
-    release (#8098).
-
-    ``subprocess.run`` is monkeypatched only to route the runner's
-    ``["spec-kitty", ...]`` argv through THIS checkout's own venv + source
-    tree instead of whatever ``spec-kitty`` resolves to on ``$PATH`` (a stale
-    global install, CLAUDE.md's "stale-install false reds"); every command's
-    implementation runs for real.
+    The fold that composed ``charter.yaml`` from the bundle was removed below the 3.2.7
+    upgrade floor, so ``spec-kitty upgrade --yes`` no longer resolves F2 on a project
+    recorded at 3.2.7 or later, and ``charter generate`` would ignore the bundle. Auto-
+    refresh therefore runs nothing (never a hardcoded ``charter sync``, never a
+    content-discarding ``generate``), reports the routes that work (the 3.2.7 upgrade
+    and the semi-manual port) and leaves the legacy bundle byte for byte in place.
     """
     build_f2_legacy_bundle_no_charter_yaml(tmp_path)
-
-    # Commit the seeded legacy bundle so the worktree is clean (FR-008).
     subprocess.run(["git", "add", "."], cwd=tmp_path, check=True)
     subprocess.run(
         ["git", "commit", "-q", "-m", "seed F2 legacy bundle"],
         cwd=tmp_path,
         check=True,
-        env={
-            "GIT_AUTHOR_NAME": "t",
-            "GIT_AUTHOR_EMAIL": "t@x",
-            "GIT_COMMITTER_NAME": "t",
-            "GIT_COMMITTER_EMAIL": "t@x",
-            "PATH": "/usr/bin:/bin",
-        },
+        env={"GIT_AUTHOR_NAME": "t", "GIT_AUTHOR_EMAIL": "t@x", "GIT_COMMITTER_NAME": "t", "GIT_COMMITTER_EMAIL": "t@x", "PATH": "/usr/bin:/bin"},
     )
     charter_dir = tmp_path / ".kittify" / "charter"
     bundle_before = {path.name: path.read_bytes() for path in charter_dir.iterdir() if path.is_file()}
 
-    from specify_cli.charter_runtime.preflight import runner as runner_module
-    from tests.test_isolation_helpers import get_venv_python
-
-    real_run = subprocess.run
-    venv_python = str(get_venv_python())
-
-    def real_cli_run(cmd, **kwargs):  # type: ignore[no-untyped-def]
-        if cmd[:1] != ["spec-kitty"]:
-            return real_run(cmd, **kwargs)
-        translated = [venv_python, "-m", "specify_cli.__init__", *cmd[1:]]
-        kwargs["env"] = isolated_env
-        return real_run(translated, **kwargs)
-
-    monkeypatch.setattr(runner_module.subprocess, "run", real_cli_run)
-
     result = run_charter_preflight(tmp_path, auto_refresh=True)
 
-    assert result.auto_refresh_actions, "expected at least one real refresh command to run"
-    assert result.auto_refresh_actions[0] == "spec-kitty upgrade --yes", (
-        "H1 fix: step one must be the freshness-computed F2 remediation, never "
-        f"a hardcoded `charter sync`; got {result.auto_refresh_actions!r}"
-    )
-    assert "spec-kitty charter sync" not in result.auto_refresh_actions
-
+    assert result.passed is False
+    assert result.auto_refresh_actions == []
     reason = result.blocked_reason or ""
-    assert "UPGRADE_FLOOR_REFUSED" in reason, f"the floor refusal must reach the operator: {reason!r}"
-    assert "spec-kitty-cli==3.2.7" in reason, f"the refusal's route through 3.2.7 must reach the operator: {reason!r}"
-
-    from specify_cli.charter_runtime.freshness import compute_freshness
-
-    assert compute_freshness(tmp_path).charter_source.state == "missing"
+    assert "spec-kitty-cli==3.2.7" in reason and "by hand" in reason, reason
+    assert "run `spec-kitty upgrade" not in reason and "charter generate --no-from-interview`" not in reason, reason
     assert not (charter_dir / "charter.yaml").exists()
-    bundle_after = {path.name: path.read_bytes() for path in charter_dir.iterdir() if path.is_file()}
-    assert bundle_after == bundle_before, "the refused upgrade must leave the legacy bundle for the 3.2.7 upgrade to read"
+    assert {path.name: path.read_bytes() for path in charter_dir.iterdir() if path.is_file()} == bundle_before
 
 
 def test_auto_refresh_failure_captures_blocked_reason(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     """If a refresh subprocess exits non-zero, runner stops and reports."""
     init_git_repo(tmp_path)
-    charter_path, metadata_path = seed_charter(tmp_path)
-    write_metadata(metadata_path, charter_path)
-    seed_bundle_files(tmp_path)
+    seed_charter(tmp_path)  # F1: the first remediation is a real command (F2 has none, #8098)
     subprocess.run(["git", "add", "."], cwd=tmp_path, check=True)
     subprocess.run(
         ["git", "commit", "-q", "-m", "seed"],
