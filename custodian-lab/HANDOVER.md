@@ -50,3 +50,8 @@ See dispatcher readiness report.
   rewritten rows unless their exclusion from support is justified; the floor stays 3.2.7.
 
 - 13 Dec 2026 (operator): Events integration is not a priority unless new evidence reopens it. Option A parked as draft spec-kitty-events#331. Captain's current focus: RC9/core cleanup and disentanglement, and charter-service progress.
+- 13 Dec 2026 (Second Watch, consolidated response endorsed):
+  - Ownership: the lab owns #8176 (successor on #8188) and #8128. #8128 is the release-notes draft at edd4a58b: CI green, mergeable. Re-assemble its notes once the RC9 contributions land; do not create a replacement process.
+  - #8187 corrections A and B ratified. #8180 contract corrections authorised, with exit semantics judged against the documented contract. #8183 contract extension authorised if needed.
+  - #8177 has two Navigator findings recorded: a continuity bypass without force, and four Events rejection edges against three in Core. Option A is necessary but not sufficient; the full correction awaits the Wayfinder #46 handover.
+  - Release allocation recommended as RC9: #8181 and #8189 (after #8162), #8182, #8190, #8193, #8194, #8195, #8180, #8183, #8187. #8191, #8192 and #8197 are outside RC9. No RC10 programme.
