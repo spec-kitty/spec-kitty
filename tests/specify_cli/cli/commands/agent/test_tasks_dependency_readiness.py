@@ -198,8 +198,33 @@ def test_check_dependent_warnings_emits_alert_for_incomplete_dependent(tmp_path:
     assert "WP02" in printed
 
 
-def test_check_dependent_warnings_emits_rebase_commands_per_lane(tmp_path: Path) -> None:
-    """Same-lane dependents get a 'shares branch' note; others get a rebase cmd."""
+def _lane_ws(wp: str, branch: str | None, worktree: str, kind: str = "lane_workspace") -> MagicMock:
+    ws = MagicMock()
+    ws.wp_id = wp
+    ws.branch_name = branch
+    ws.worktree_path = Path(worktree)
+    ws.resolution_kind = kind
+    return ws
+
+
+def _alert_lines(tmp_path: Path, feature_dir: Path, workspaces: dict[str, MagicMock]) -> list[str]:
+    seam = "specify_cli.cli.commands.agent.tasks_dependency_graph"
+    mock_seam = MagicMock()
+    mock_seam.read_dir.return_value = feature_dir
+    graph = {wp: ([] if wp == "WP01" else ["WP01"]) for wp in workspaces}
+    with (
+        patch(f"{seam}.get_main_repo_root", return_value=tmp_path),
+        patch("mission_runtime.placement_seam", return_value=mock_seam),
+        patch(f"{seam}.build_dependency_graph", return_value=graph),
+        patch(f"{seam}.resolve_workspace_for_wp", side_effect=lambda _r, _s, wp: workspaces[wp]),
+        patch(f"{seam}.console") as console_mock,
+    ):
+        _check_dependent_warnings(tmp_path, MISSION_SLUG, "WP01", Lane.FOR_REVIEW, json_mode=False)
+    return [str(call.args[0]) for call in console_mock.print.call_args_list if call.args]
+
+
+def test_check_dependent_warnings_emits_a_line_per_lane(tmp_path: Path) -> None:
+    """Same-lane dependents get a 'shares branch' note; others are told to check their status first (#7332)."""
     feature_dir = tmp_path / "kitty-specs" / MISSION_SLUG
     feature_dir.mkdir(parents=True)
     _seed(
@@ -207,33 +232,52 @@ def test_check_dependent_warnings_emits_rebase_commands_per_lane(tmp_path: Path)
         _event("WP02", "planned", "in_progress", "01HZPROG000000000000000004"),
         _event("WP03", "planned", "in_progress", "01HZPROG000000000000000005"),
     )
+    workspaces = {
+        "WP01": _lane_ws("WP01", "lane-current", "/wt/current"),
+        "WP02": _lane_ws("WP02", "lane-current", "/wt/current"),  # shares the WP01 branch
+        "WP03": _lane_ws("WP03", "lane-other", "/wt/other"),
+    }
 
-    current_ws = MagicMock()
-    current_ws.branch_name = "lane-current"
-    same_lane_ws = MagicMock()
-    same_lane_ws.branch_name = "lane-current"  # shares the WP01 branch
-    other_lane_ws = MagicMock()
-    other_lane_ws.branch_name = "lane-other"
-    other_lane_ws.worktree_path = "/wt/other"
+    lines = _alert_lines(tmp_path, feature_dir, workspaces)
 
-    def _resolve(_root: Path, _slug: str, wp: str) -> MagicMock:
-        return {"WP01": current_ws, "WP02": same_lane_ws, "WP03": other_lane_ws}[wp]
+    assert "     WP02: shares lane-current (same lane, no separate rebase command)" in lines
+    assert "     WP03: on lane-other — after WP01 is approved, check WP03's current status before taking the changes in" in lines
+    printed = " ".join(lines)
+    assert "git rebase" not in printed
+    assert "cd /wt/" not in printed
 
-    seam = "specify_cli.cli.commands.agent.tasks_dependency_graph"
-    mock_seam = MagicMock()
-    mock_seam.read_dir.return_value = feature_dir
-    with (
-        patch(f"{seam}.get_main_repo_root", return_value=tmp_path),
-        patch("mission_runtime.placement_seam", return_value=mock_seam),
-        patch(f"{seam}.build_dependency_graph", return_value={"WP01": [], "WP02": ["WP01"], "WP03": ["WP01"]}),
-        patch(f"{seam}.resolve_workspace_for_wp", side_effect=_resolve),
-        patch(f"{seam}.console") as console_mock,
-    ):
-        _check_dependent_warnings(tmp_path, MISSION_SLUG, "WP01", Lane.FOR_REVIEW, json_mode=False)
 
-    printed = " ".join(str(call.args[0]) for call in console_mock.print.call_args_list if call.args)
-    assert "WP02: shares lane-current" in printed
-    assert "cd /wt/other && git rebase lane-current" in printed
+@pytest.mark.parametrize(
+    "events",
+    [
+        pytest.param([("planned", "claimed")], id="claimed"),
+        pytest.param([("planned", "in_progress")], id="in_progress"),
+        pytest.param([("planned", "in_progress"), ("in_progress", "for_review")], id="for_review"),
+        pytest.param([("planned", "in_progress"), ("in_progress", "for_review"), ("for_review", "in_review")], id="in_review"),
+        pytest.param([("planned", "in_progress"), ("in_progress", "blocked")], id="blocked"),
+        pytest.param([], id="planned-no-events"),
+    ],
+)
+def test_an_other_lane_dependent_gets_no_command_whatever_its_status(tmp_path: Path, events: list[tuple[str, str]]) -> None:
+    """#7332: implement refuses some statuses and the status can change before the moved WP is
+    approved, so the alert never prints a command for another lane's dependent."""
+    feature_dir = tmp_path / "kitty-specs" / MISSION_SLUG
+    feature_dir.mkdir(parents=True)
+    _seed(feature_dir, *(_event("WP03", src, dst, f"01HZSTATUS{i:016d}") for i, (src, dst) in enumerate(events)))
+    # The moved WP sits on the planning lane: no lane branch (the `git rebase None` shape).
+    workspaces = {
+        "WP01": _lane_ws("WP01", None, str(tmp_path), kind="repo_root"),
+        "WP03": _lane_ws("WP03", "lane-other", "/wt/other"),
+    }
+
+    lines = _alert_lines(tmp_path, feature_dir, workspaces)
+
+    dep_lines = [line for line in lines if line.strip().startswith("WP03:")]
+    assert dep_lines == ["     WP03: on lane-other — after WP01 is approved, check WP03's current status before taking the changes in"]
+    printed = " ".join(lines)
+    assert "None" not in printed
+    assert "spec-kitty" not in printed
+    assert "git rebase" not in printed
 
 
 def test_check_dependent_warnings_silent_on_graph_build_failure(tmp_path: Path) -> None:

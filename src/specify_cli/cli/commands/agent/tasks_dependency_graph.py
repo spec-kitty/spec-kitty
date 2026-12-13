@@ -40,7 +40,7 @@ from specify_cli.core.vcs.git import (
 )
 from specify_cli.status import Lane, resolve_lane_alias
 from specify_cli.status_lanes import REVIEWED_LANES, TERMINAL_LANES
-from specify_cli.workspace.context import MISSION_BRANCH_CHECKOUT_KIND, ResolvedWorkspace, resolve_workspace_for_wp
+from specify_cli.workspace.context import MISSION_BRANCH_CHECKOUT_KIND, ResolvedWorkspace, is_shared_checkout_kind, resolve_workspace_for_wp
 
 __all__ = [
     "compute_incomplete_dependents",
@@ -189,7 +189,15 @@ def _dependent_rebase_line(dep: str, dep_workspace: ResolvedWorkspace, current_w
         return f"     {dep}: planning-lane workspace (repository root checkout) — no rebase needed; ensure the target branch is up to date"
     if dep_workspace.branch_name == current_workspace.branch_name:
         return f"     {dep}: shares {current_workspace.branch_name} (same lane, no separate rebase command)"
-    return f"     cd {dep_workspace.worktree_path} && git rebase {current_workspace.branch_name}"
+    if is_shared_checkout_kind(dep_workspace.resolution_kind) and dep_workspace.worktree_path == current_workspace.worktree_path:
+        # #7332: a single_branch Mission's code WP can share the repository root checkout with a
+        # planning WP whose branch_name is None; it already sees the moved WP's changes.
+        return f"     {dep}: shares the checkout of {current_workspace.wp_id} ({dep_workspace.worktree_path}) — no separate rebase needed"
+    # #7332: no command here. A raw `cd`/`git rebase` recipe is not a Spec Kitty remedy (and printed
+    # `git rebase None` when the moved WP had no lane branch), and the CLI route depends on the
+    # dependent's status once the moved WP is approved (implement refuses an in_review, blocked
+    # or approved WP), so name what to check instead of a command that may be stale by then.
+    return f"     {dep}: on {dep_workspace.branch_name} — after {current_workspace.wp_id} is approved, check {dep}'s current status before taking the changes in"
 
 
 def _behind_commits_touch_only_planning_artifacts(

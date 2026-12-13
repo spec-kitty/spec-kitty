@@ -458,7 +458,77 @@ def test_the_dependency_alert_keeps_todays_lines_for_other_shapes(tmp_path: Path
     assert "ensure the target branch is up to date" in planning_line
     assert "main" not in planning_line
     assert "same lane" in _dependent_rebase_line(_CODE_WP, lane, current)
-    assert _dependent_rebase_line(_CODE_WP, lane, replace(current, branch_name="kitty/lane-b")).endswith("git rebase kitty/lane-b")
+
+
+@pytest.mark.parametrize(
+    "current_shape",
+    [
+        pytest.param({"resolution_kind": "lane_workspace", "branch_name": "kitty/lane-b"}, id="current-on-another-lane"),
+        # #7332: the WP being moved sits on the planning lane, so it has no lane branch; the
+        # alert used to interpolate that None into `git rebase None`.
+        pytest.param({"resolution_kind": "repo_root", "branch_name": None}, id="current-on-planning-lane-no-branch"),
+    ],
+)
+def test_a_dependent_on_another_code_lane_is_told_to_check_its_status_first(tmp_path: Path, current_shape: dict[str, Any]) -> None:
+    from dataclasses import replace
+
+    from specify_cli.cli.commands.agent.tasks_dependency_graph import _dependent_rebase_line
+
+    dependent = replace(_mission_branch_workspace(tmp_path / "lane", _CODE_WP), resolution_kind="lane_workspace", branch_name="kitty/lane-a")
+    current = replace(_mission_branch_workspace(tmp_path, "WP09"), **current_shape)
+
+    line = _dependent_rebase_line(_CODE_WP, dependent, current)
+
+    # No command: which route takes the changes in depends on the dependent's status when the
+    # moved WP is approved (implement refuses an in_review, blocked or approved WP), so the
+    # alert sends the agent to that status instead of printing a command that may be stale.
+    assert line == f"     {_CODE_WP}: on kitty/lane-a — after WP09 is approved, check {_CODE_WP}'s current status before taking the changes in"
+
+
+def test_a_dependent_sharing_the_repository_root_checkout_needs_no_separate_sync(tmp_path: Path) -> None:
+    """#7332 (2026-12-12 report): two WPs of a single_branch Mission share the repository root checkout."""
+    from dataclasses import replace
+
+    from specify_cli.cli.commands.agent.tasks_dependency_graph import _dependent_rebase_line
+
+    current = replace(_mission_branch_workspace(tmp_path, "WP01"), resolution_kind="repo_root", branch_name=None)
+    dependent = replace(_mission_branch_workspace(tmp_path, _CODE_WP), resolution_kind="repo_root", branch_name=_MISSION_BRANCH)
+
+    line = _dependent_rebase_line(_CODE_WP, dependent, current)
+
+    assert line == f"     {_CODE_WP}: shares the checkout of WP01 ({tmp_path}) — no separate rebase needed"
+
+
+@pytest.mark.parametrize(
+    ("dependent_shape", "current_shape"),
+    [
+        # A repository-root dependent of a WP moved on its own lane worktree: different checkouts.
+        pytest.param(
+            {"resolution_kind": "repo_root", "branch_name": "main", "worktree_path": "ROOT"},
+            {"resolution_kind": "lane_workspace", "branch_name": "kitty/lane-a", "worktree_path": "LANE"},
+            id="repo-root-dependent-of-a-lane-wp",
+        ),
+        # Lane worktrees are never shared checkouts, whatever path they report.
+        pytest.param(
+            {"resolution_kind": "lane_workspace", "branch_name": "kitty/lane-a", "worktree_path": "LANE"},
+            {"resolution_kind": "lane_workspace", "branch_name": "kitty/lane-b", "worktree_path": "LANE"},
+            id="two-lane-worktrees-same-path",
+        ),
+    ],
+)
+def test_only_a_shared_checkout_at_the_same_path_counts_as_shared(tmp_path: Path, dependent_shape: dict[str, Any], current_shape: dict[str, Any]) -> None:
+    from dataclasses import replace
+
+    from specify_cli.cli.commands.agent.tasks_dependency_graph import _dependent_rebase_line
+
+    paths = {"ROOT": tmp_path, "LANE": tmp_path / ".worktrees" / "lane-a"}
+    dependent = replace(_mission_branch_workspace(tmp_path, _CODE_WP), **{**dependent_shape, "worktree_path": paths[dependent_shape["worktree_path"]]})
+    current = replace(_mission_branch_workspace(tmp_path, "WP09"), **{**current_shape, "worktree_path": paths[current_shape["worktree_path"]]})
+
+    line = _dependent_rebase_line(_CODE_WP, dependent, current)
+
+    branch = dependent_shape["branch_name"]
+    assert line == f"     {_CODE_WP}: on {branch} — after WP09 is approved, check {_CODE_WP}'s current status before taking the changes in"
 
 
 @pytest.mark.integration
