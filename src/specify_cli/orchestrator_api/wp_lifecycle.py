@@ -1101,7 +1101,7 @@ def transition(
                 mission_slug=mission,
                 wp_id=wp,
                 to_lane=to_lane,
-                actor=actor_from_option(actor, role_for_wp(mission_dir, wp, to_lane)),
+                actor=actor_from_option(actor, role_for_wp(mission_dir, wp, to_lane, records_review_verdict=review_result is not None)),
                 reason=note,
                 force=force,
                 evidence=evidence,
