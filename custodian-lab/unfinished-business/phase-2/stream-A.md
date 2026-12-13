@@ -502,3 +502,28 @@ enumerated first.
 
 No ledger row would be retired by this alone: `core` and `mission_metadata`
 keep other imports from both packages.
+
+## Follow-up for after #8162 lands (not started)
+
+Agreed with the dispatcher on 13 December: do not start this before #8162
+lands, and it is not RC9-critical. One PR, import-line swaps only, no behaviour
+change, no ledger row retired. (a) #8162 adds two function-local imports of
+`KITTY_SPECS_DIR` from `specify_cli.core.constants` to
+`mission_runtime/lifecycle_phase.py`; point them at `kernel.project_layout`.
+(b) `mission_runtime/resolution.py` calls
+`specify_cli.migration.backfill_topology.stored_topology`, whose body is
+`MissionTopology.from_stored(meta.get("topology"))`; call the classmethod
+directly. `read_topology` stays, so the `migration` row stays. (c) The same
+file imports `StatusReadPathNotFound` and `MissionSelectorAmbiguous` from
+`_read_path_resolver` in six function-local blocks; take them from
+`mission_runtime.refusals` (needs #8189). (d) `charter/activation/_io.py`,
+`charter/activation/scope.py` and `mission_runtime/owned_checkout.py` spell
+`"kitty-specs"` as a literal; use the kernel constant (needs #8181), after
+checking each site against the gates that match the name `KITTY_SPECS_DIR` in
+source (`test_trio_seam_only.py`, `test_no_write_side_rederivation.py`,
+`test_mission_resolver_walker_gate.py`, `_surface_resolution_scan.py`). Also
+note for whoever picks this up: #8189's head moved to `c87b76033` after a
+reachability guard (`test_src_reachability_guard.py`) reported
+`mission_runtime.refusals` as imported by no test; the vocabulary test now
+imports the defining module. Any new module below `specify_cli` needs a test
+that imports it directly.
