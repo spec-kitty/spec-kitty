@@ -2,7 +2,7 @@
 
 The boundary auto-refresh reconciler (``preflight.runner._attempt_auto_refresh``)
 runs the freshness-derived ``charter_source`` remediation (``spec-kitty charter
-generate`` / ``spec-kitty upgrade --yes``, skipped when ``charter_source`` and
+generate``; a legacy bundle has none, #8098; skipped when ``charter_source`` and
 ``synced_bundle`` are already ``fresh``) -> ``spec-kitty charter synthesize`` ->
 ``spec-kitty charter bundle validate``. In the references-parity cause this module
 guards, ``charter_source``/``synced_bundle`` are already fresh, so step one is

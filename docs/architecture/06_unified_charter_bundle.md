@@ -201,7 +201,10 @@ lags a manifest bump must upgrade before it can use the bundle CLI. The
 upgrade migration that folds the legacy `governance.yaml` /
 `directives.yaml` / `metadata.yaml` / `references.yaml` quartet (plus
 `config.yaml`'s `activated_*` keys) into `charter.yaml` and mints the
-`charter:` pointer is the v1.0.0 → v2.0.0 migration path.
+`charter:` pointer was the v1.0.0 → v2.0.0 migration path. It was removed with the
+migrations below the 3.2.7 upgrade floor (#8098): a project still holding the legacy
+quartet upgrades through `spec-kitty-cli==3.2.7`, or carries it into `charter.yaml` by
+hand; charter freshness names both routes.
 
 ## charter.yaml precedence over charter.md
 

@@ -1472,8 +1472,9 @@ _Resolve shipped and overlay charter pack assets (no install — C-002)._
 │                           contracts/charter-preflight-json.md).              │
 │ --auto-refresh            When checks fail and the worktree has no           │
 │                           uncommitted generated artifacts, run the safe      │
-│                           refresh sequence (charter generate / upgrade --yes │
-│                           -> synthesize -> bundle validate).                 │
+│                           refresh sequence (the charter_source remediation,  │
+│                           when it names one -> synthesize -> bundle          │
+│                           validate).                                         │
 │ --strict                  Exit non-zero on any non-fresh state (default:     │
 │                           exit zero unless a hard error occurs).             │
 │ --help          -h        Show this message and exit.                        │

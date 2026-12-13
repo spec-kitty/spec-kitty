@@ -50,7 +50,7 @@ def charter_preflight(
         "--auto-refresh",
         help="When checks fail and the worktree has no uncommitted "
         "generated artifacts, run the safe refresh sequence "
-        "(charter generate / upgrade --yes -> synthesize -> bundle validate).",
+        "(the charter_source remediation, when it names one -> synthesize -> bundle validate).",
     ),
     strict: bool = typer.Option(
         False,

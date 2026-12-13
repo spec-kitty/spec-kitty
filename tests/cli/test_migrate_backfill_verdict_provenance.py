@@ -93,3 +93,16 @@ def test_a_live_coordination_surface_is_refused_without_writing(mission: Path) -
     assert code == 0, output
     assert json.loads(output)["missions"][0]["status"] == "COORD_SURFACE_LIVE"
     assert not (mission / "status.events.jsonl").exists()
+
+
+def test_the_corpus_walk_names_the_residue_it_skips(mission: Path) -> None:
+    stray = mission.parent / "notes-only"
+    stray.mkdir()
+    (stray / "scratch.txt").write_text("not a Mission\n", encoding="utf-8")
+
+    code, output = _run("--dry-run", "--json")
+
+    assert code == 0, output
+    payload = json.loads(output)
+    assert payload["residue_skipped"] == ["notes-only"]
+    assert [row["mission"] for row in payload["missions"]] == [_SLUG]
