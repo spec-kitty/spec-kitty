@@ -92,6 +92,10 @@ def test_doc_kitty_is_pinned_by_commit_in_manifest_and_lockfile() -> None:
 
 
 _HTTPS_REPO = "https://github.com/spec-kitty/doc-kitty.git"
+#: pnpm records a public GitHub dependency as a codeload tarball once its public-repository probe
+#: succeeds (doc-kitty is public, ADR D-2). The commit is in the URL, but unlike the git form no
+#: hash checks the downloaded bytes: the install trusts codeload over TLS for content.
+_HTTPS_TARBALL = "https://codeload.github.com/spec-kitty/doc-kitty/tar.gz/"
 
 
 def _toolkit_lock_lines() -> list[str]:
@@ -102,13 +106,14 @@ def test_the_lockfile_fetches_doc_kitty_over_https_with_no_ssh_key() -> None:
     """pnpm clones whatever ``resolution.repo`` names; a runner has no SSH key (ADR D-2, review cycle 1).
 
     pnpm writes the SSH form when its public-repository probe fails (as behind a proxy), and a
-    local ``url.insteadOf`` rewrite then hides it. The lockfile must name the HTTPS repository.
+    local ``url.insteadOf`` rewrite then hides it. The lockfile must fetch over HTTPS: the git
+    repository, or the codeload tarball pnpm writes when the probe succeeds.
     """
     lines = _toolkit_lock_lines()
 
     assert lines, "the lockfile records the toolkit"
     assert _ssh_lock_lines("\n".join(lines)) == []
-    assert any(f"repo: {_HTTPS_REPO}" in line for line in lines)
+    assert any(f"repo: {_HTTPS_REPO}" in line or f"tarball: {_HTTPS_TARBALL}" in line for line in lines)
 
 
 def _ssh_lock_lines(text: str) -> list[str]:

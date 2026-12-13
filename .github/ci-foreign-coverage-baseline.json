@@ -46,7 +46,6 @@
     "charter.assets",
     "charter.glossary_packs",
     "charter.offering.import_candidates",
-    "charter.primitives",
     "charter.provenance",
     "charter.spdd_reasons",
     "charter.template_catalog",

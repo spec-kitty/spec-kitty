@@ -206,9 +206,26 @@ def test_vocabularies_match_doc_kitty_at_the_pin() -> None:
     assert REQUIRED_FIELDS == ("title", "description", "doc_status", "updated", "kind")
     assert DOC_STATUSES == ("draft", "active", "deprecated", "superseded", "durable")
     assert KINDS[:6] == ("Tutorial", "How-To", "Reference", "Explanation", "Hub", "ADR")
-    assert len(KINDS) == 15 and len(set(KINDS)) == 15
+    assert len(KINDS) == 16 and len(set(KINDS)) == 16
+    assert "Role" in KINDS
     assert len(DOC_TYPES) == 18 and "Guide" in DOC_TYPES and "how-to" not in DOC_TYPES
     assert DESCRIPTION_MAX == 180
+
+
+@pytest.mark.parametrize(
+    ("kind", "label", "list_fields"),
+    [("Persona", "persona", ("goals", "responsibilities")), ("Role", "role", ("responsibilities",))],
+)
+def test_attribute_kinds_require_role_and_their_list_fields(kind: str, label: str, list_fields: tuple[str, ...]) -> None:
+    """``kind: Persona`` and (since doc-kitty 0.8.0, ADR-0085 upstream) ``kind: Role`` are errors without their attributes."""
+    bare = validate_frontmatter("context/x.md", _page(kind=kind))
+    assert bare.errors == (
+        f"`role`: {label} requires a non-empty string",
+        *(f"`{field}`: {label} requires a non-empty list of non-empty strings" for field in list_fields),
+    )
+
+    complete = validate_frontmatter("context/x.md", _page(kind=kind, role="Maintainer", **{field: ["Keep main green"] for field in list_fields}))
+    assert complete.errors == ()
 
 
 def test_a_complete_page_passes_clean() -> None:

@@ -11,7 +11,7 @@ from click.testing import Result
 from typer.testing import CliRunner
 
 from specify_cli.cli.commands.charter import charter_app
-from specify_cli.cli.commands.mission import app as mission_app
+from specify_cli.cli.commands.mission_type import app as mission_app
 from specify_cli.cli.commands.mission_type import app as mission_type_app
 from tests._support.git_ceiling import GIT_CEILING_ENV
 
