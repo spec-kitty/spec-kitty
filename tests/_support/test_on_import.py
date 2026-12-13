@@ -11,6 +11,7 @@ import importlib
 import os
 import subprocess
 import sys
+from collections.abc import Callable
 from pathlib import Path
 from types import ModuleType
 
@@ -32,13 +33,17 @@ _SEAM_MODULES = (
 
 
 @pytest.fixture
-def module_dir(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
-    """An importable directory whose modules are forgotten after the test."""
+def make_module(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Callable[[str, str], None]:
+    """Write an importable throwaway module that is forgotten after the test."""
     monkeypatch.syspath_prepend(str(tmp_path))
-    before = set(sys.modules)
-    yield tmp_path
-    for name in set(sys.modules) - before:
-        del sys.modules[name]
+
+    def make(name: str, source: str) -> None:
+        (tmp_path / f"{name}.py").write_text(source, encoding="utf-8")
+        # Recorded up front so monkeypatch's undo drops whatever the test imports under this name.
+        monkeypatch.setitem(sys.modules, name, None)
+        monkeypatch.delitem(sys.modules, name)
+
+    return make
 
 
 def test_callback_runs_at_once_for_a_module_that_is_already_imported() -> None:
@@ -50,8 +55,8 @@ def test_callback_runs_at_once_for_a_module_that_is_already_imported() -> None:
     cancel()  # nothing to withdraw; must not raise
 
 
-def test_callback_runs_after_the_module_body_when_the_import_comes_later(module_dir: Path) -> None:
-    (module_dir / "late_seam_target.py").write_text("FIRST = 1\nLAST = 2\n", encoding="utf-8")
+def test_callback_runs_after_the_module_body_when_the_import_comes_later(make_module: Callable[[str, str], None]) -> None:
+    make_module("late_seam_target", "FIRST = 1\nLAST = 2\n")
     seen: list[int] = []
 
     run_when_imported("late_seam_target", lambda module: seen.append(module.LAST))
@@ -64,8 +69,8 @@ def test_callback_runs_after_the_module_body_when_the_import_comes_later(module_
     assert "late_seam_target" not in on_import._finder.pending
 
 
-def test_every_waiting_callback_runs_and_a_second_import_runs_none(module_dir: Path) -> None:
-    (module_dir / "late_seam_twice.py").write_text("VALUE = 1\n", encoding="utf-8")
+def test_every_waiting_callback_runs_and_a_second_import_runs_none(make_module: Callable[[str, str], None]) -> None:
+    make_module("late_seam_twice", "VALUE = 1\n")
     calls: list[str] = []
     run_when_imported("late_seam_twice", lambda _m: calls.append("a"))
     run_when_imported("late_seam_twice", lambda _m: calls.append("b"))
@@ -76,8 +81,8 @@ def test_every_waiting_callback_runs_and_a_second_import_runs_none(module_dir: P
     assert calls == ["a", "b"]
 
 
-def test_a_withdrawn_callback_does_not_run(module_dir: Path) -> None:
-    (module_dir / "late_seam_withdrawn.py").write_text("VALUE = 1\n", encoding="utf-8")
+def test_a_withdrawn_callback_does_not_run(make_module: Callable[[str, str], None]) -> None:
+    make_module("late_seam_withdrawn", "VALUE = 1\n")
     seen: list[ModuleType] = []
 
     cancel = run_when_imported("late_seam_withdrawn", seen.append)
@@ -89,8 +94,8 @@ def test_a_withdrawn_callback_does_not_run(module_dir: Path) -> None:
     assert "late_seam_withdrawn" not in on_import._finder.pending
 
 
-def test_a_failed_import_propagates_and_leaves_the_callback_withdrawable(module_dir: Path) -> None:
-    (module_dir / "late_seam_broken.py").write_text("raise RuntimeError('boom')\n", encoding="utf-8")
+def test_a_failed_import_propagates_and_leaves_the_callback_withdrawable(make_module: Callable[[str, str], None]) -> None:
+    make_module("late_seam_broken", "raise RuntimeError('boom')\n")
     seen: list[ModuleType] = []
     cancel = run_when_imported("late_seam_broken", seen.append)
 
