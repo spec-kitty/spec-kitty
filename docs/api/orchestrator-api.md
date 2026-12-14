@@ -389,7 +389,9 @@ constant in `src/specify_cli/orchestrator_api/envelope.py`):
   was never recorded: `meta.json` has no non-empty `accepted_at` (#8241). `accept-mission`
   records it. The envelope `error_code` is `PREFLIGHT_FAILED`, and `data.preflight_error_code`
   carries `ACCEPTANCE_NOT_RECORDED`. A Mission with a merge record already (an interrupted run)
-  is not refused by it. A call that could answer `success: true` now refuses, so a minor bump;
+  is not refused by it. The check runs after this command's own origin gate, so an unaccepted
+  Mission whose remote is unreachable gets `ORIGIN_UNREACHABLE` here (the `spec-kitty consolidate`
+  CLI checks acceptance first). A call that could answer `success: true` now refuses, so a minor bump;
   no field or `error_code` is removed or renamed.
 
 ## Experimental verbs
