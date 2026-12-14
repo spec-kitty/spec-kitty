@@ -56,7 +56,8 @@ def _bare_repo(repo: Path) -> None:
 
 
 class TestPreGateHonorsCoordBranchInBootstrapWindow:
-    """T021 -- the added pre-gate branch.
+    """T021 -- the added pre-gate branch. Since #8176 it holds for a status READ only: a
+    write for a Mission nothing records refuses inside a git repository.
 
     RED before the fix: the old ``_resolve_write_target`` discards a supplied
     ``coord_branch`` in the no-``meta.json`` window because
@@ -68,7 +69,7 @@ class TestPreGateHonorsCoordBranchInBootstrapWindow:
     directly.
     """
 
-    def test_no_meta_json_with_coord_branch_now_returns_coord_branch(
+    def test_no_meta_json_write_refuses_and_a_read_returns_the_coord_branch(
         self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
     ) -> None:
         repo = tmp_path / "bare-repo"
@@ -88,13 +89,12 @@ class TestPreGateHonorsCoordBranchInBootstrapWindow:
         assert _resolve_write_target(repo, mission_slug, coord_branch, for_read=True) == coord_branch
         assert coord_branch != get_feature_target_branch(repo, mission_slug)
 
-    def test_no_meta_json_without_coord_branch_degrades_to_target_branch(
+    def test_no_meta_json_write_refuses_and_a_read_degrades_to_target_branch(
         self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
     ) -> None:
-        """Companion case: no ``coord_branch`` supplied -- the pre-gate's
-        ``degrade_ref`` falls through to ``get_feature_target_branch``,
-        matching the pre-existing (non-regressing) fallback behavior pinned
-        by ``test_resolve_write_target_helper_no_meta_degrades_to_branch``.
+        """Companion case: no ``coord_branch`` supplied. The write refuses (#8176); a read's
+        ``degrade_ref`` falls through to ``get_feature_target_branch``, as pinned by
+        ``test_resolve_write_target_helper_no_meta_write_refuses_and_read_degrades``.
         """
         repo = tmp_path / "bare-repo-no-coord"
         _bare_repo(repo)

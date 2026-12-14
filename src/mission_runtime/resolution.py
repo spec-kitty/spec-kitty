@@ -1687,7 +1687,8 @@ def _target_branch_refusal(repo_root: Path, directory: str, target: str, *, remo
         if holder:
             remedy = (
                 f"The worktree {holder} has {target} checked out, so git refuses `git switch {target}` in {_ROOT_CHECKOUT}, "
-                f"which is the checkout this check reads. Free the branch (`git switch --detach` in {holder}), then {switch}"
+                f"which is the checkout this check reads. Free the branch (`git switch --detach` in {holder}, which leaves that "
+                f"worktree on a detached HEAD with its files unchanged), then {switch}"
             )
     text = f"the target branch {target} of Mission {directory!r} {where}; the Mission's files are written on {target}. {_NOTHING_WRITTEN} {remedy}, then retry."
     return _refusal_with_text(directory, target, text, remote=remote)
