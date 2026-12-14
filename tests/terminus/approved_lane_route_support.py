@@ -67,6 +67,7 @@ from specify_cli.status.models import ReviewResult
 from tests.terminus.conftest import CoordMission, git_rev, pin_planning_commit, run_terminus
 from tests.terminus.mixed_lane_support import collapse, transition
 from tests.terminus.rollback_harness import reflog_shas, state_path
+from tests._meta_write_support import ACCEPTED_META_FIELDS
 
 Topology = Literal["coord", "lanes"]
 Strategy = Literal["squash", "merge"]
@@ -233,6 +234,7 @@ def _meta(mission: CoordMission, topology: Topology) -> dict[str, object]:
         "mid8": mission.mid8,
         "mission_number": None,
         "mission_type": "software-dev",
+        **ACCEPTED_META_FIELDS,
         "target_branch": mission.target_branch,
         "purpose_tldr": "approved-lane re-review route",
         "purpose_context": "a reviewed resolution of an approved lane lands; an unreviewed one never does",
