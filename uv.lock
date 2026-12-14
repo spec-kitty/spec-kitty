@@ -2192,6 +2192,7 @@ dependencies = [
     { name = "psutil" },
     { name = "pydantic" },
     { name = "pygments" },
+    { name = "python-dateutil" },
     { name = "python-ulid" },
     { name = "pyyaml" },
     { name = "readchar" },
@@ -2203,6 +2204,7 @@ dependencies = [
     { name = "toml" },
     { name = "tomli-w" },
     { name = "typer" },
+    { name = "urllib3" },
 ]
 
 [package.optional-dependencies]
@@ -2284,6 +2286,7 @@ requires-dist = [
     { name = "pytest-timeout", marker = "extra == 'test'", specifier = ">=2.2.0" },
     { name = "pytest-xdist", marker = "extra == 'test'", specifier = ">=3.8.0" },
     { name = "pytestarch", marker = "extra == 'test'", specifier = ">=4.0.0" },
+    { name = "python-dateutil", specifier = ">=2.8.2" },
     { name = "python-ulid", specifier = ">=3.0" },
     { name = "pyyaml", specifier = ">=6.0" },
     { name = "readchar", specifier = ">=4.2.1" },
@@ -2303,6 +2306,7 @@ requires-dist = [
     { name = "types-pyyaml", marker = "extra == 'lint'", specifier = ">=6.0" },
     { name = "types-requests", marker = "extra == 'lint'", specifier = ">=2.33.0" },
     { name = "types-toml", marker = "extra == 'lint'", specifier = ">=0.10.0" },
+    { name = "urllib3", specifier = ">=2.7.0,<3" },
 ]
 provides-extras = ["test", "services", "lint"]
 

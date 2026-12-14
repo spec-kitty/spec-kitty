@@ -86,6 +86,10 @@ dependencies = [
     "python-ulid>=3.0",  # ULID generation for event IDs
     "google-re2>=1.1",  # RE2 engine for linear-time regex (ReDoS prevention)
     "cryptography>=50.0.0",  # AES-256-GCM + scrypt KDF for encrypted auth session storage (feature 080); CVE-2026-69247 fix
+    # The client generated from the Charter contract (src/specify_cli/charter_service/, spec-kitty-charter#768)
+    # imports both; the floors are the ones the generated client declares.
+    "urllib3>=2.7.0,<3",
+    "python-dateutil>=2.8.2",
 ]
 
 [project.urls]

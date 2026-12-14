@@ -1,0 +1,19 @@
+# Pinned inputs of the generated Charter client (First Contact, spec-kitty-charter#768).
+# DEVELOPMENT BASELINE: identified source revisions and a reproducible dev build, not a release,
+# not a qualification baseline and not a compatibility commitment. Regenerate with
+# `python scripts/charter_service/generate_client.py --contract <bundle> --generator <jar>`.
+contract:
+  repository: https://github.com/spec-kitty/spec-kitty-charter
+  commit: 18117c006a026d110f5f0be81d6497ab17c8b53b
+  # The single-file bundle `./gradlew :contracts:bundleContract` writes (build/contracts/contract/charter-openapi.yaml).
+  bundle_sha256: 11d61faf3f8f046508e4e98cfd9b1d9fcadd259d99d10b322f30bfcd89cad062
+  # The contract line this client speaks; the handshake refuses a service on any other major.minor.
+  version: 0.2.0-SNAPSHOT
+generator:
+  name: openapi-generator-cli
+  version: 7.26.0
+  # Maven Central publishes a SHA-1 only.
+  jar_sha1: b96b148fcf482808037f68fbad99cb4d7e65d40b
+  package: specify_cli.charter_service.generated
+  normalizer: REMOVE_ANYOF_ONEOF_AND_KEEP_PROPERTIES_ONLY=true
+  options: enumUnknownDefaultCase=true,disallowAdditionalPropertiesIfNotPresent=false,hideGenerationTimestamp=true
