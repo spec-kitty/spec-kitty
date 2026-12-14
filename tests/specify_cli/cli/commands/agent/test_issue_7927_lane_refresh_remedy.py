@@ -1,0 +1,88 @@
+"""#7927: the pre-review "behind its base" refusal names the lane sync point, never ``git rebase``.
+
+A code lane of a coordination Mission holds the dependency-lane merges its claim made.
+``git rebase <base>`` linearises them and gives every dependency commit a new SHA, so a
+later lane that merges this lane and the original dependency lanes meets two copies of
+the same change. The refusal printed by ``move-task --to for_review`` used to prescribe
+exactly that rebase. It now prints the re-entry command, and this test follows it: the
+printed command refreshes the lane by a merge, and ``move-task`` then succeeds.
+"""
+
+from __future__ import annotations
+
+import subprocess
+from pathlib import Path
+
+import pytest
+
+from specify_cli import app as root_app
+from tests.specify_cli.cli.commands.agent.test_issue_4905_coord_staging import (
+    _build_two_lane_coord_mission,
+    _commit_wp01_implementation,
+    _run_implement,
+    runner,
+)
+
+pytestmark = [pytest.mark.integration, pytest.mark.git_repo]
+
+
+def _git(cwd: Path, *args: str) -> str:
+    return subprocess.run(["git", *args], cwd=str(cwd), check=True, capture_output=True, text=True).stdout.strip()
+
+
+def _checkout_of(repo_root: Path, branch: str) -> Path:
+    """The worktree that has *branch* checked out."""
+    current: Path | None = None
+    for line in _git(repo_root, "worktree", "list", "--porcelain").splitlines():
+        if line.startswith("worktree "):
+            current = Path(line.removeprefix("worktree "))
+        elif line == f"branch refs/heads/{branch}" and current is not None:
+            return current
+    raise AssertionError(f"no checkout holds {branch}")
+
+
+def _move_to_review(mission: str) -> tuple[int, str]:
+    result = runner.invoke(root_app, ["agent", "tasks", "move-task", "WP01", "--to", "for_review", "--mission", mission])
+    return result.exit_code, result.output
+
+
+def test_behind_lane_refusal_prints_the_lane_sync_command_and_it_works(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    repo_root, mission, coord_branch = _build_two_lane_coord_mission(tmp_path, monkeypatch, mission_slug="lane-refresh-7927")
+    claim = _run_implement(mission, "WP01")
+    assert claim.exit_code == 0, claim.output
+    _commit_wp01_implementation(repo_root, mission)
+    lane = repo_root / ".worktrees" / f"{mission}-lane-a"
+
+    # The coordination branch gains a source commit the lane does not have.
+    coord = _checkout_of(repo_root, coord_branch)
+    (coord / "src").mkdir(exist_ok=True)
+    (coord / "src" / "upstream.py").write_text("UPSTREAM = 1\n", encoding="utf-8")
+    _git(coord, "add", "src/upstream.py")
+    _git(coord, "commit", "-q", "-m", "upstream source change")
+
+    exit_code, output = _move_to_review(mission)
+    assert exit_code != 0, output
+    assert "git rebase" not in output, output
+    printed = f"spec-kitty agent action implement WP01 --mission {mission} --agent <agent>"
+    assert printed in output, output
+
+    # Follow the printed command (naming the agent): the lane sync point merges the base in.
+    lane_tip_before = _git(lane, "rev-parse", "HEAD")
+    resume = _run_implement(mission, "WP01")
+    assert resume.exit_code == 0, resume.output
+    assert (lane / "src" / "upstream.py").is_file()
+    # A merge, not a rebase: the reviewed commit keeps its SHA and stays on the lane.
+    _git(lane, "merge-base", "--is-ancestor", lane_tip_before, "HEAD")
+
+    exit_code, output = _move_to_review(mission)
+    assert exit_code == 0, output
+
+
+def test_mission_without_a_sync_point_merges_its_base_instead_of_rebasing(tmp_path: Path) -> None:
+    """A Mission without a coordination branch has no lane sync point: the remedy is a merge, never a rebase."""
+    from specify_cli.cli.commands.agent.tasks_parsing_validation import _lane_refresh_lines
+
+    lines = _lane_refresh_lines(tmp_path, "kitty/mission-m", "m", "WP01", lane_sync_available=False)
+
+    assert "  git merge --no-edit kitty/mission-m" in lines
+    assert not any("git rebase" in line for line in lines)
