@@ -358,3 +358,154 @@ def test_a_consolidate_run_keeps_its_whole_window_open(repo: Path) -> None:
 
     assert _inside() is LifecyclePhase.CONSOLIDATING
     assert resolve_lifecycle_phase(slug, repo) is LifecyclePhase.CONSOLIDATED
+
+
+# ---------------------------------------------------------------------------
+# The open record of a landed Mission (the write entry points' operator notice)
+# ---------------------------------------------------------------------------
+
+
+def test_a_landed_mission_with_an_open_record_and_no_run_names_that_record(repo: Path) -> None:
+    """The record is named only while it exists, and never to the consolidate run that owns it."""
+    from mission_runtime import consolidation_run, open_consolidation_record_after_landing
+
+    slug, mission_id, _target = _landed_coord_mission(repo, mid8="01KZQ7AA")
+    assert open_consolidation_record_after_landing(slug, repo) is None
+
+    record = _open_record(repo, mission_id)
+    assert open_consolidation_record_after_landing(slug, repo) == record
+
+    @consolidation_run
+    def _inside() -> Path | None:
+        return open_consolidation_record_after_landing(slug, repo)
+
+    assert _inside() is None
+    assert open_consolidation_record_after_landing(slug, repo) == record
+
+
+def test_a_record_of_a_mission_that_has_not_landed_is_not_named(repo: Path) -> None:
+    """Negative cases: a first consolidation in flight (no baseline yet) and a reopened Mission."""
+    from mission_runtime import open_consolidation_record_after_landing
+    from specify_cli.mission_metadata import clear_merge_metadata
+
+    mission_id = "01KZQ7BB0000000000000000"
+    unlanded = "never-landed-01KZQ7BB"
+    _write_meta(repo / "kitty-specs" / unlanded, mission_slug=unlanded, mission_id=mission_id, mid8="01KZQ7BB", target_branch="main")
+    _git(repo, "add", ".")
+    _git(repo, "commit", "-qm", "scaffold")
+    _open_record(repo, mission_id)
+    assert open_consolidation_record_after_landing(unlanded, repo) is None
+
+    slug, reopened_id, _target = _landed_coord_mission(repo, mid8="01KZQ7CC")
+    record = _open_record(repo, reopened_id)
+    assert open_consolidation_record_after_landing(slug, repo) == record
+    clear_merge_metadata(repo / "kitty-specs" / slug)
+    assert open_consolidation_record_after_landing(slug, repo) is None
+
+
+# ---------------------------------------------------------------------------
+# Publish detection reads the Primary Branch's own copy of meta.json
+# ---------------------------------------------------------------------------
+
+
+def test_a_corrupt_meta_reads_as_not_yet_consolidated(repo: Path) -> None:
+    """The phase probe degrades an unreadable ``meta.json`` to the absent-baseline answer; it never raises."""
+    slug, _mission_id, _target = _landed_coord_mission(repo, mid8="01KZQ8AA")
+    assert resolve_lifecycle_phase(slug, repo) is LifecyclePhase.CONSOLIDATED
+
+    (repo / "kitty-specs" / slug / "meta.json").write_text("{not json", encoding="utf-8")
+
+    assert resolve_lifecycle_phase(slug, repo) is LifecyclePhase.PRE_CONSOLIDATION
+
+
+@pytest.mark.parametrize("primary_copy", ["{not json", "[]\n"], ids=["unparseable", "not-an-object"])
+def test_an_unusable_meta_on_the_local_primary_is_not_published_until_the_remote_carries_the_landing(repo: Path, primary_copy: str) -> None:
+    """A Primary Branch copy that records no baseline proves nothing; the ``origin`` tip is still asked."""
+    slug, _mission_id, target = _landed_coord_mission(repo, mid8="01KZQ8BB")
+    _git(repo, "checkout", "-q", "main")
+    (repo / "kitty-specs" / slug).mkdir(parents=True)
+    (repo / "kitty-specs" / slug / "meta.json").write_text(primary_copy, encoding="utf-8")
+    _git(repo, "add", ".")
+    _git(repo, "commit", "-qm", "a damaged copy of the Mission on main")
+    _git(repo, "checkout", "-q", target)
+
+    assert resolve_lifecycle_phase(slug, repo) is LifecyclePhase.CONSOLIDATED
+
+    _git(repo, "update-ref", "refs/remotes/origin/main", _git(repo, "rev-parse", target).stdout.strip())
+    assert resolve_lifecycle_phase(slug, repo) is LifecyclePhase.PUBLISHED
+
+
+# ---------------------------------------------------------------------------
+# Which checkout carries the landing
+# ---------------------------------------------------------------------------
+
+
+def test_only_a_landed_mission_is_carried_by_a_checkout(repo: Path) -> None:
+    """A checkout holding an identical ``meta.json`` carries nothing while no baseline is recorded."""
+    from mission_runtime.lifecycle_phase import landing_carried_by
+
+    unlanded = "never-landed-01KZQ9AA"
+    _write_meta(repo / "kitty-specs" / unlanded, mission_slug=unlanded, mission_id="01KZQ9AA0000000000000000", mid8="01KZQ9AA", target_branch="main")
+    _git(repo, "add", ".")
+    _git(repo, "commit", "-qm", "scaffold")
+    slug, _mission_id, _target = _landed_coord_mission(repo, mid8="01KZQ9BB")
+
+    assert landing_carried_by(slug, repo, repo) is True
+    assert landing_carried_by(unlanded, repo, repo) is False
+
+
+def _worktree(repo: Path, name: str, start: str) -> Path:
+    path = repo.parent / name
+    _git(repo, "worktree", "add", "-q", "-b", name, str(path), start)
+    return path
+
+
+def _assert_write_refused(repo: Path, slug: str, target: str, *, current: str) -> None:
+    from mission_runtime import ActionContextError, assert_consolidated_write_checkout
+
+    with pytest.raises(ActionContextError) as refused:
+        assert_consolidated_write_checkout(repo, slug, MissionArtifactKind.ACCEPTANCE_MATRIX)
+    assert refused.value.code == "CONSOLIDATED_CHECKOUT_MISMATCH"
+    assert current in str(refused.value)
+    assert f"git switch -c <topic> {target}" in str(refused.value)
+
+
+def test_a_checkout_that_never_held_the_mission_is_refused(repo: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """A branch cut from ``main`` before the Mission existed has no ``meta.json`` for it at all."""
+    slug, _mission_id, target = _landed_coord_mission(repo, mid8="01KZQ9CC")
+    monkeypatch.chdir(_worktree(repo, "unrelated", "main"))
+
+    _assert_write_refused(repo, slug, target, current="'unrelated'")
+
+
+def test_a_checkout_whose_committed_meta_is_unreadable_is_refused(repo: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """The landing is proven by content: a branch whose ``meta.json`` cannot be read does not carry it."""
+    slug, _mission_id, target = _landed_coord_mission(repo, mid8="01KZQ9DD")
+    damaged = _worktree(repo, "damaged", target)
+    (damaged / "kitty-specs" / slug / "meta.json").write_text("{not json", encoding="utf-8")
+    _git(damaged, "commit", "-qam", "damage meta.json")
+    monkeypatch.chdir(damaged)
+
+    _assert_write_refused(repo, slug, target, current="'damaged'")
+
+
+def test_a_detached_head_that_carries_the_landing_is_refused(repo: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """A closed-phase write commits to the invoking checkout's branch, so a checkout on no branch cannot take it."""
+    slug, _mission_id, target = _landed_coord_mission(repo, mid8="01KZQ9EE")
+    _git(repo, "checkout", "-q", "--detach", target)
+    monkeypatch.chdir(repo)
+
+    _assert_write_refused(repo, slug, target, current="no branch (a detached HEAD)")
+
+
+def test_a_write_run_from_outside_any_repository_lands_on_the_repository_root_checkout(repo: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    from mission_runtime import assert_consolidated_write_checkout
+
+    slug, _mission_id, target = _landed_coord_mission(repo, mid8="01KZQ9FF")
+    outside = tmp_path / "not-a-repository"
+    outside.mkdir()
+    monkeypatch.setenv("GIT_CEILING_DIRECTORIES", str(tmp_path))
+    monkeypatch.chdir(outside)
+
+    assert assert_consolidated_write_checkout(repo, slug, MissionArtifactKind.ACCEPTANCE_MATRIX) == (repo, target)
+    assert resolve_placement_only(repo, slug, kind=MissionArtifactKind.ACCEPTANCE_MATRIX) == CommitTarget(ref=target)
