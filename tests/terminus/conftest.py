@@ -30,6 +30,7 @@ from typing import Literal
 import pytest
 
 from kernel.clock import now_utc_iso
+from tests._meta_write_support import ACCEPTED_META_FIELDS
 from tests._support.git_cli import git_out
 
 
@@ -382,6 +383,7 @@ def _write_meta(mission: CoordMission) -> None:
         "coordination_branch": mission.coord_branch,
         "purpose_tldr": "#5001 terminus-integrity red-first harness",
         "purpose_context": "every approved WP reachable from target, nothing excluded is",
+        **ACCEPTED_META_FIELDS,
     }
     (mission.feature_dir / "meta.json").write_text(json.dumps(meta, indent=2, sort_keys=True) + "\n", encoding="utf-8")
 

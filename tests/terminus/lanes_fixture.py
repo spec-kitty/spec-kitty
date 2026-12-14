@@ -31,6 +31,7 @@ from specify_cli.lanes.branch_naming import mission_branch_name
 from specify_cli.lanes.models import ExecutionLane, LanesManifest
 from specify_cli.lanes.persistence import write_lanes_json
 from specify_cli.lanes.worktree_allocator import allocate_lane_worktree
+from tests._meta_write_support import ACCEPTED_META_FIELDS
 from tests.terminus import conftest as _harness
 from tests.terminus.conftest import CoordMission, PlantedChange, git_rev, pin_planning_commit
 
@@ -108,6 +109,7 @@ def _write_meta(m: CoordMission, target_branch: str) -> None:
         "topology": "lanes",
         "purpose_tldr": "lanes fixture",
         "purpose_context": "lanes fixture",
+        **ACCEPTED_META_FIELDS,
     }
     (m.feature_dir / "meta.json").write_text(json.dumps(meta, indent=2, sort_keys=True) + "\n")
 

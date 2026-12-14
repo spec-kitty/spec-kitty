@@ -31,7 +31,7 @@ It is intentionally stricter than the human-facing CLI:
 
 ## Contract Version
 
-- `CONTRACT_VERSION`: `1.39.0`
+- `CONTRACT_VERSION`: `1.40.0`
 - `MIN_PROVIDER_VERSION`: `0.1.0`
 - Startup probe: `spec-kitty orchestrator-api contract-version`
 - A `--provider-version` below `MIN_PROVIDER_VERSION`, or one that does not
@@ -385,6 +385,12 @@ constant in `src/specify_cli/orchestrator_api/envelope.py`):
   it still returns success and appends its annotation row to the uncommitted status files in
   the repository root checkout (it commits nothing). A call that
   used to succeed can now refuse, so a minor bump; no field or `error_code` is removed or renamed.
+- `1.40.0` — `consolidate-mission` refuses, before any branch moves, a Mission whose acceptance
+  was never recorded: `meta.json` has no non-empty `accepted_at` (#8241). `accept-mission`
+  records it. The envelope `error_code` is `PREFLIGHT_FAILED`, and `data.preflight_error_code`
+  carries `ACCEPTANCE_NOT_RECORDED`. A Mission with a merge record already (an interrupted run)
+  is not refused by it. A call that could answer `success: true` now refuses, so a minor bump;
+  no field or `error_code` is removed or renamed.
 
 ## Experimental verbs
 
@@ -417,7 +423,7 @@ Every command returns exactly one JSON object with these 7 top-level keys:
 
 ```json
 {
-  "contract_version": "1.39.0",
+  "contract_version": "1.40.0",
   "command": "orchestrator-api.mission-state",
   "timestamp": "2026-04-08T12:00:00+00:00",
   "correlation_id": "corr-0123456789abcdef",

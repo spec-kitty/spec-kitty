@@ -23,7 +23,7 @@ Use this guide to land a Mission's approved work packages on its target branch w
 ## Prerequisites
 
 - Every WP is `approved` or `done`.
-- You ran acceptance. See [Accept and Merge](accept-and-merge.md).
+- You ran acceptance. See [Accept and Merge](accept-and-merge.md). `consolidate` refuses a Mission with no recorded acceptance (`ACCEPTANCE_NOT_RECORDED`) before any branch moves; run `spec-kitty accept --mission <slug>`, then re-run.
 - The repository root checkout is on the target branch and has no uncommitted changes. Lane worktrees have no uncommitted changes either, unless you keep them with `--keep-worktree`.
 
 ## Quick Start
