@@ -38,6 +38,7 @@ from pathlib import Path
 
 import pytest
 
+from tests._meta_write_support import record_fixture_acceptance
 from tests.specify_cli.cli.commands.agent.test_finalize_topology_settlement import (
     THREE_LANES,
     DefaultMission,
@@ -194,6 +195,7 @@ def build(
             _ok(cli(built, "agent", "tasks", "move-task", f"WP0{index}", "--to", to, "--mission", built.slug, "--agent", agent, *force, "--note", agent))
     _commit_all(built.coord_worktree, "status")
     _commit_all(built.root, "status")
+    record_fixture_acceptance(built.root, built.slug)
     if after_approvals is not None:
         after_approvals(built)
     return built
