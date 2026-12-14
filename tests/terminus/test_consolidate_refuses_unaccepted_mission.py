@@ -100,3 +100,29 @@ def test_consolidate_mission_refuses_with_the_same_code(tmp_path: Path) -> None:
     assert _snapshot(mission) == before
     assert not blob_present_at(mission.repo, _TARGET, CODE_FILE)
     assert subprocess.run(["git", "-C", str(mission.repo), "diff", "--quiet"], check=False).returncode == 0
+
+
+@pytest.mark.parametrize("exemption", [None, "merged_at", "merge_record"])
+def test_the_verdict_exempts_a_recorded_landing_and_a_run_in_flight(tmp_path: Path, exemption: str | None) -> None:
+    """A Mission already consolidated (``merged_at``) or with a merge record is not refused; nothing else is exempt."""
+    from specify_cli.consolidation.preflight_acceptance import acceptance_not_recorded_refusal
+    from specify_cli.consolidation.preflight_retarget import merge_record_key
+    from specify_cli.consolidation.state import get_state_path
+
+    mission = _unaccepted(tmp_path, "01M8241D")
+    if exemption == "merged_at":
+        path = mission.feature_dir / "meta.json"
+        meta = json.loads(path.read_text(encoding="utf-8"))
+        meta["merged_at"] = "2026-12-14T00:00:00+00:00"
+        path.write_text(json.dumps(meta, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+    elif exemption == "merge_record":
+        record = get_state_path(mission.repo, merge_record_key(mission.repo, mission.slug))
+        record.parent.mkdir(parents=True, exist_ok=True)
+        record.write_text("{}", encoding="utf-8")
+
+    verdict = acceptance_not_recorded_refusal(mission.repo, mission.slug, target_branch=_TARGET)
+
+    if exemption is None:
+        assert verdict is not None and verdict.error_code == _CODE
+    else:
+        assert verdict is None

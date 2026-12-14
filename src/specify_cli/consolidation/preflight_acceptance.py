@@ -30,6 +30,8 @@ def acceptance_not_recorded_refusal(main_repo: Path, mission_slug: str, *, targe
     Not refused (``None``):
 
     - an ``accepted_at`` that is a non-empty string;
+    - a non-empty ``merged_at``: the Mission's landing is already recorded, and a Mission
+      consolidated before this check is not disturbed;
     - a merge record for the Mission exists (a ``--resume``, or a re-run after an interrupted or
       failed attempt): that run passed or predates this check, and the record's own recovery
       (``--resume`` / ``--abort``) owns it, so nothing in flight is stranded;
@@ -53,8 +55,7 @@ def acceptance_not_recorded_refusal(main_repo: Path, mission_slug: str, *, targe
         return None
     if not isinstance(meta, dict):
         return None
-    accepted_at = meta.get("accepted_at")
-    if isinstance(accepted_at, str) and accepted_at.strip():
+    if _non_empty(meta.get("accepted_at")) or _non_empty(meta.get("merged_at")):
         return None
     if get_state_path(main_repo, merge_record_key(main_repo, mission_slug)).exists():
         return None
@@ -67,3 +68,7 @@ def acceptance_not_recorded_refusal(main_repo: Path, mission_slug: str, *, targe
         destination_ref=target_branch,
         next_step=f"Run `spec-kitty accept --mission {mission_slug}`, then re-run consolidate.",
     )
+
+
+def _non_empty(value: object) -> bool:
+    return isinstance(value, str) and bool(value.strip())

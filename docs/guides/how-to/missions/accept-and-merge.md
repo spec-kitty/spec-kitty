@@ -35,9 +35,10 @@ and remains the mission-close operation.
 
 Acceptance is recorded as `accepted_at` in the Mission's `meta.json` by `spec-kitty accept`
 (`local` or `pr` mode) and by `orchestrator-api accept-mission`; `accept --mode checklist`
-records nothing. A consolidation that already has a merge record (a `--resume`, or a re-run
-after an interrupted attempt) is not refused by this check. Acceptance recorded before a later
-work-package transition still counts here.
+records nothing. Two cases are not refused by this check: a Mission whose landing is already
+recorded (`merged_at`), and a consolidation that already has a merge record (a `--resume`, or a
+re-run after an interrupted attempt). Acceptance recorded before a later work-package transition
+still counts here.
 
 In your agent:
 
