@@ -20,3 +20,22 @@ ACCEPTED_META_FIELDS: dict[str, str] = {
     "accepted_by": "fixture-acceptor",
     "acceptance_mode": "local",
 }
+
+
+def record_fixture_acceptance(repo: Path, mission_slug: str) -> None:
+    """Record acceptance the way ``spec-kitty accept`` does (``record_acceptance``) and commit ``meta.json``.
+
+    For fixtures built through the real CLI that then consolidate: ``consolidate`` refuses a Mission
+    with no recorded acceptance (#8241). Idempotent: an existing ``accepted_at`` is left alone.
+    """
+    import subprocess
+
+    from specify_cli.acceptance import accept_record_dir
+    from specify_cli.mission_metadata import load_meta, record_acceptance
+
+    record_dir = accept_record_dir(repo, mission_slug)
+    if (load_meta(record_dir) or {}).get("accepted_at"):
+        return
+    record_acceptance(record_dir, accepted_by=ACCEPTED_META_FIELDS["accepted_by"], mode="local")
+    subprocess.run(["git", "-C", str(record_dir), "add", "meta.json"], check=True)
+    subprocess.run(["git", "-C", str(record_dir), "commit", "-qm", "chore: record fixture acceptance"], check=True)

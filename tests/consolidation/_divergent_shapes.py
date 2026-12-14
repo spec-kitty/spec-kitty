@@ -32,6 +32,7 @@ from specify_cli.lanes.persistence import write_lanes_json
 from specify_cli.lanes.worktree_allocator import allocate_lane_worktree
 from specify_cli.status.emit import emit_status_transition
 from specify_cli.status.models import ReviewResult, TransitionRequest
+from tests._meta_write_support import ACCEPTED_META_FIELDS
 
 _TARGET_BRANCH = "main"
 _CLAIM_LANES: tuple[str, ...] = ("claimed", "in_progress")
@@ -191,6 +192,7 @@ def _write_meta(feature_dir: Path, *, slug: str, mission_id: str, mission_branch
                 "mission_slug": slug,
                 "mission_id": mission_id,
                 "mission_type": "software-dev",
+                **ACCEPTED_META_FIELDS,
                 "mission_branch": mission_branch,
                 "target_branch": _TARGET_BRANCH,
             }
