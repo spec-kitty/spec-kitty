@@ -35,6 +35,8 @@ from pathlib import Path
 
 import pytest
 
+from tests._meta_write_support import accept_before_consolidate
+
 # Each case drives ~50 real CLI calls over four work packages; the default 240 s budget is too
 # tight on a loaded runner, so the cases carry their own (pytest.ini: mark, never raise the default).
 pytestmark = [pytest.mark.integration, pytest.mark.git_repo, pytest.mark.timeout(1200)]
@@ -74,6 +76,7 @@ def _git(repo: Path, *args: str) -> str:
 
 def _sk(mission: _Mission | tuple[Path, dict[str, str]], *args: str, check: bool = False) -> subprocess.CompletedProcess[str]:
     repo, env = (mission.repo, mission.env) if isinstance(mission, _Mission) else mission
+    accept_before_consolidate(repo, args)
     proc = subprocess.run([*_CLI, *args], cwd=repo, env=env, capture_output=True, text=True, timeout=400)
     if check and proc.returncode != 0:
         raise AssertionError(f"fixture setup step failed: spec-kitty {' '.join(args)}\nrc={proc.returncode}\nstdout:\n{proc.stdout}\nstderr:\n{proc.stderr}")

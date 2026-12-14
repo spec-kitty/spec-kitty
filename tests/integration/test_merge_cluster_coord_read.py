@@ -66,6 +66,15 @@ pytestmark = [pytest.mark.integration, pytest.mark.git_repo]
 _PRIMARY_MISSION_ID = "01KW2E7AFC0000000000000001"
 
 
+@pytest.fixture(autouse=True)
+def _acceptance_is_not_under_test(monkeypatch: pytest.MonkeyPatch) -> None:
+    """These probes read the coordination seam; the fixture Mission records no acceptance (#8241), so its refusal is stubbed."""
+    from specify_cli.consolidation import executor, forecast
+
+    monkeypatch.setattr(executor, "_refuse_unaccepted_mission_or_continue", lambda *_args, **_kwargs: None)
+    monkeypatch.setattr(forecast, "acceptance_not_recorded_refusal", lambda *_args, **_kwargs: None)
+
+
 class _StopProbe(BaseException):
     """Short-circuit a deep merge flow once the domain value is captured.
 
