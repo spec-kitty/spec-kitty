@@ -890,7 +890,7 @@ _Mission lifecycle commands for AI agents_
 │ setup-plan           Scaffold an implementation plan template in the         │
 │                      repository root checkout or an owned checkout.          │
 │ accept               Perform mission acceptance workflow.                    │
-│ merge                Merge mission branch into target branch.                │
+│ consolidate          Consolidate an accepted Mission into its target branch. │
 │ finalize-tasks       Parse dependencies from tasks.md and update WP          │
 │                      frontmatter, then commit to target branch.              │
 │ repair               Detect and forward-only repair a pre-existing           │

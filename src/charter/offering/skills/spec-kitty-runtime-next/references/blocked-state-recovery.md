@@ -100,5 +100,5 @@ The mission state machine may require additional steps beyond WP completion (e.g
 
 **Recovery:**
 1. Run `/spec-kitty.accept` to check acceptance criteria
-2. If acceptance passes: run `/spec-kitty.merge` to close the mission
+2. If acceptance passes: run `/spec-kitty.consolidate` to close the mission
 3. If acceptance fails: create additional WPs to address gaps
