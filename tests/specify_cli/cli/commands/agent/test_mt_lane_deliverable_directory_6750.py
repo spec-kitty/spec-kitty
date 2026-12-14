@@ -233,7 +233,8 @@ def test_collector_reports_a_landed_commit_after_a_hook_sweep(
     """
     repo = _make_fixture(tmp_path, hook=_INJECTING_HOOK)
 
-    head_before, head_after = _drive_collector(repo, monkeypatch)
+    # The untracked hook script must be owned too: an unowned dirty file commits nothing (#7876).
+    head_before, head_after = _drive_collector(repo, monkeypatch, owned=(_OWNED_GLOB, ".hooks/**"))
     output = "".join(capsys.readouterr())
 
     assert head_after != head_before, "the commit landed even though a hook staged an extra path"

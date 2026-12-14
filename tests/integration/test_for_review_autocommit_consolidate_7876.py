@@ -68,7 +68,8 @@ def test_unowned_lane_content_never_reaches_the_target(tmp_path: Path) -> None:
         assert moved.returncode == 0, output
         assert "pre-review test run created" in output and "__pycache__" in output, f"fixture: the gate must have run and written output:\n{output}"
         lane = journey.lane_checkout(wp)
-        assert "__pycache__" not in git(lane, "status", "--porcelain", "--untracked-files=all"), "the gate's own output is removed"
+        dirty = [line[3:] for line in git(lane, "status", "--porcelain", "--untracked-files=all").splitlines()]
+        assert not any("__pycache__" in path for path in dirty), "the gate's own output is set aside"
         assert not any("__pycache__" in path for path in journey.tree(journey.lane_branch(wp))), "and never committed"
     for wp in _OWNED:
         journey.sk("agent", "action", "review", wp, "--agent", "bob", "--mission", journey.slug, check=True)

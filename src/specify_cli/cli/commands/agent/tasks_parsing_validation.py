@@ -592,6 +592,8 @@ class LaneFilesLeftUncommitted:
     paths: tuple[str, ...] = ()
     #: Why the auto-commit left them, as one sentence.
     reason: str = ""
+    #: The work package's task file (``kitty-specs/<mission>/tasks/<WP>-<slug>.md``), whose frontmatter ``owned_files`` decides the scope.
+    task_file: str = ""
     #: ``kitty-specs/<other>/`` files of another Mission changed in this lane, sorted.
     other_mission_specs: tuple[str, ...] = ()
 
@@ -635,6 +637,8 @@ def _left_out_guidance(left_out: LaneFilesLeftUncommitted, *, worktree_path: Pat
             f"      {recipe}",
         ]
     )
+    where = left_out.task_file or f"kitty-specs/<mission>/tasks/{left_out.wp_id}-<slug>.md"
+    guidance.append(f"  - It belongs to {left_out.wp_id}: declare it in the `owned_files` frontmatter list of {where}, then retry.")
     return guidance
 
 
