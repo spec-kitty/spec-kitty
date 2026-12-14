@@ -302,17 +302,18 @@ class TestInvocationFromArgv:
 
 
 class TestDecide:
-    def test_corrupt_any_safety_unsafe(self) -> None:
+    def test_corrupt_unsafe_blocks(self) -> None:
         proj = _make_project_status(ProjectState.CORRUPT, schema_version=None, metadata_error="bad")
         decision, case = decide(proj, Safety.UNSAFE, _make_cli_status(), _make_invocation())
         assert decision == Decision.BLOCK_PROJECT_CORRUPT
         assert case == Fr023Case.PROJECT_METADATA_CORRUPT
 
-    def test_corrupt_any_safety_safe(self) -> None:
+    def test_corrupt_safe_is_allowed(self) -> None:
+        """Operator ruling 2026-12-14: unreadable metadata does not stop a read-only report."""
         proj = _make_project_status(ProjectState.CORRUPT, schema_version=None, metadata_error="bad")
         decision, case = decide(proj, Safety.SAFE, _make_cli_status(), _make_invocation())
-        assert decision == Decision.BLOCK_PROJECT_CORRUPT
-        assert case == Fr023Case.PROJECT_METADATA_CORRUPT
+        assert decision == Decision.ALLOW
+        assert case == Fr023Case.NONE
 
     def test_too_new_unsafe(self) -> None:
         proj = _make_project_status(ProjectState.TOO_NEW, schema_version=7)
@@ -479,7 +480,7 @@ class TestPlan:
         resolver = _make_project_root_resolver(
             tmp_path, metadata_size=262_145  # just over the limit
         )
-        inv = _make_invocation(command_path=("status",))
+        inv = _make_invocation(command_path=("implement",))  # a mutating command: a report is not blocked
         result = plan(
             inv,
             latest_version_provider=FakeLatestVersionProvider(version=_INSTALLED),

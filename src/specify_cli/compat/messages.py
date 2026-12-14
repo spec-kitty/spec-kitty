@@ -85,8 +85,8 @@ MESSAGES: dict[Fr023Case, str] = {
         "Upgrade your CLI: {hint_command_or_note}"
     ),
     Fr023Case.PROJECT_NOT_INITIALIZED: "This directory is not a Spec Kitty project. Run: spec-kitty init",
-    # The gate blocks every command in this state, ``doctor`` included, so the remedy must
-    # not be a spec-kitty command.
+    # The gate blocks every mutating command in this state and ``upgrade`` refuses it too,
+    # so the remedy is not a spec-kitty command. Read-only reports still run.
     Fr023Case.PROJECT_METADATA_CORRUPT: (
         "This project's .kittify/metadata.yaml is unreadable: {metadata_error}.\n"
         "Restore the file from the project's history: git log -- .kittify/metadata.yaml shows its earlier versions."
@@ -130,6 +130,15 @@ def render_floor_refusal(recorded_version: object, *, parseable: bool = True) ->
 
     template = MESSAGES[Fr023Case.PROJECT_BELOW_UPGRADE_FLOOR] if parseable else _UNPARSEABLE_RECORDED_VERSION
     return template.format(recorded_version=_safe(recorded_version), floor=UPGRADE_FLOOR_VERSION)
+
+
+def render_unreadable_metadata(reason: object) -> str:
+    """The gate's message for a project whose ``.kittify/metadata.yaml`` cannot be read (#8152).
+
+    One text for the compat gate and ``migrate``; *reason* is sanitised like every
+    interpolated value (CHK016).
+    """
+    return MESSAGES[Fr023Case.PROJECT_METADATA_CORRUPT].format(metadata_error=_safe(reason))
 
 
 def render_human(plan: Plan) -> str:
