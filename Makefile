@@ -38,6 +38,7 @@ docs-lint: ## Spell-check docs (typos + scoped US spelling), check the changelog
 	uv run --frozen python -m scripts.docs.check_spelling
 	uv run --frozen python -m scripts.docs.check_changelog_style
 	uv run --frozen python -m scripts.docs.retired_surface_gate
+	uv run --frozen python scripts/generate_contextive_glossaries.py check
 
 # doc-kitty docsite (#6930; ADR docs/adr/4.x/2026-10-31-1, D-1 and D-2). Needs node >= 22.22 and pnpm.
 # Any dockitty-* gate added here runs from site/ with `--astro-config astro.config.mjs` (D-1), except

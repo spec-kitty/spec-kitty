@@ -1392,6 +1392,7 @@ jobs:
           uv run --frozen --no-sync python -m scripts.docs.retired_surface_gate
           uv run --frozen --no-sync python -m scripts.ci.check_generated_docs_untouched
           uv run --frozen --no-sync python -m scripts.ci.check_legacy_lifecycle_log_untouched
+          uv run --frozen --no-sync python scripts/generate_contextive_glossaries.py check
 
   # Agent Skills conformance (#6475, FR-015 / SC-001): every skill a fresh
   # `spec-kitty init` writes and every shipped skill (projected for the shared
