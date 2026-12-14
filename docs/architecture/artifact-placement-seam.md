@@ -103,10 +103,11 @@ and so `PlacementSeam.write_target`, raises one of these for every artifact kind
 
 | Refusal | Code | When |
 |---|---|---|
-| `PlanningCheckoutMissing` | `PLANNING_CHECKOUT_MISSING` | A ref records the Mission: its Mission branch (not landed), its target branch, or a branch that carries its landing. A landed record wins over a stale one on a retained Mission branch. |
+| `PlanningCheckoutMissing` | `PLANNING_CHECKOUT_MISSING` | A ref records the Mission: its Mission branch (not landed) or its target branch. A landing is read only off the Mission's own target branch: the local branch, or that branch on the remote that owns it. It wins over a stale record on a retained Mission branch, and a local target that records the Mission as not landed overrules its remote copy. |
 | `MissionMetadataAbsent` | `MISSION_METADATA_NOT_CHECKED_OUT` | Refs record the Mission, and none names a destination. |
 | `MissionMetadataAbsent` | `MISSION_METADATA_UNRECORDED` | Nothing records the Mission (a legacy folder without `meta.json`, or a mistyped handle). |
 | `PlanningWriteRefUnavailable` | `PLANNING_WRITE_REF_UNAVAILABLE` | The refs could not be read. |
+| `MissionSelectorAmbiguous` (also a `PlanningWriteRefUnavailable`) | `MISSION_AMBIGUOUS_SELECTOR` | The handle names more than one Mission the refs record (two directories, or one directory under two `mission_id`s) and the root checkout holds none of them. No Mission is picked. |
 
 These are `RuntimeError`s, not `ActionContextError`s: several callers read the latter as
 "unresolvable" and fall back to the checked-out branch.
