@@ -1310,6 +1310,26 @@ class MissionMetadataAbsent(PlanningWriteRefUnavailable):
         self.args = (f"{error_code}: Mission {mission_slug!r}: {detail}",)
 
 
+class _RecordedMissionsAmbiguous(MissionSelectorAmbiguous, PlanningWriteRefUnavailable):
+    """The handle names more than one Mission the refs record, and the root checkout holds none of them (#8176).
+
+    The existing ambiguity refusal (``MISSION_AMBIGUOUS_SELECTOR``, never a silent pick), raised
+    where no ``meta.json`` is left to resolve the handle. Also a
+    :class:`PlanningWriteRefUnavailable`, because that is the family every caller of this guard
+    already renders: a bare :class:`MissionSelectorAmbiguous` is no ``RuntimeError`` and would
+    escape those callers as a traceback.
+    """
+
+    def __init__(self, handle: str, candidates: list[str]) -> None:
+        PlanningWriteRefUnavailable.__init__(self, handle, "the handle is ambiguous")
+        self.handle = handle
+        self.candidates = candidates
+        self.args = (
+            f"{self.error_code}: Mission handle {handle!r} names more than one recorded Mission, and the repository root checkout "
+            f"holds none of them: {', '.join(candidates)}. Nothing was written. Re-run with the full Mission slug or the full mission_id.",
+        )
+
+
 def planning_checkout_missing_message(
     mission_slug: str,
     branch: str,
@@ -1682,11 +1702,39 @@ def _is_local_target_record(record: _RecordingRef) -> bool:
     return isinstance(target, str) and bool(target) and record.refname == f"{_LOCAL_REFS}{target}"
 
 
-def _landing_carrier_rank(record: _RecordingRef) -> int:
-    """The local target first, then any other local branch, then a remote-tracking ref."""
-    if _is_local_target_record(record):
-        return 0
-    return 1 if record.refname.startswith(_LOCAL_REFS) else 2
+def _records_landing(meta: Mapping[str, Any]) -> bool:
+    """Whether a ``meta.json`` read off a ref records the Mission's landing."""
+    return bool(meta.get("merged_at"))
+
+
+def _landing_carrier_refs(repo_root: Path, target: str) -> tuple[str, ...]:
+    """The refs that can carry a landing on *target*: the local branch, then the tracking ref of the remote that owns it.
+
+    The owning remote is :func:`kernel.git.remote.resolve_remote`'s answer (local config
+    reads, no network), the one the origin gate uses. Exact refnames, so a symbolic ref
+    (``origin/HEAD``) and another remote's copy (``fork/<target>``) are never carriers.
+    """
+    from kernel.git.remote import resolve_remote, tracking_ref
+
+    local = f"{_LOCAL_REFS}{target}"
+    remote = resolve_remote(repo_root, target)
+    return (local, tracking_ref(remote, target)) if remote else (local,)
+
+
+def _landing_carrier(repo_root: Path, recorded: Sequence[_RecordingRef]) -> _RecordingRef | None:
+    """The record that carries the Mission's landing: on its own target branch, the local branch before its remote copy."""
+    refs_by_target: dict[str, tuple[str, ...]] = {}
+    best: tuple[int, _RecordingRef] | None = None
+    for record in recorded:
+        target = record.meta.get("target_branch")
+        if not isinstance(target, str) or not target or not _records_landing(record.meta):
+            continue
+        if target not in refs_by_target:
+            refs_by_target[target] = _landing_carrier_refs(repo_root, target)
+        refs = refs_by_target[target]
+        if record.refname in refs and (best is None or refs.index(record.refname) < best[0]):
+            best = (refs.index(record.refname), record)
+    return best[1] if best is not None else None
 
 
 def _landed_refusal(repo_root: Path, recorded: Sequence[_RecordingRef]) -> PlanningCheckoutMissing | None:
@@ -1694,22 +1742,24 @@ def _landed_refusal(repo_root: Path, recorded: Sequence[_RecordingRef]) -> Plann
 
     ``consolidate --keep-branch`` leaves the Mission branch with its pre-landing ``meta.json``
     (``mission_branch`` set, no ``merged_at``). Read alone, that record sends every write to
-    the retained branch, where nothing reaches the target. A record carrying ``merged_at`` on a
-    branch outside the ``kitty/mission-`` namespace says the Mission landed; the local target's
-    own record is the authority, so a target that records the Mission without ``merged_at``
-    (for example after a reopen) is not landed whatever another branch says. ``merged_at`` is
-    read off the ref: :func:`mission_runtime.landing.mission_has_landed` needs a checked-out
-    directory, and there is none in this state.
+    the retained branch, where nothing reaches the target. Only the Mission's own target
+    branch says it landed: the local branch its ``meta.json`` records as ``target_branch``, or
+    that branch on the remote that owns it (:func:`_landing_carrier_refs`). A ``merged_at``
+    anywhere else (a stray local branch, another remote, a retained Mission branch or its
+    remote copy) is a copy, not a landing. The local target's own record is the
+    authority, so a target that records the Mission without ``merged_at`` (for example after a
+    reopen) is not landed whatever its remote copy says. ``merged_at`` is read off the ref:
+    :func:`mission_runtime.landing.mission_has_landed` needs a checked-out directory, and there
+    is none in this state.
 
     The remedy is the closed-phase route (operator ruling 2026-12-13): a record made after
     consolidation is committed on a branch that carries the landing and is not protected.
     """
-    if any(_is_local_target_record(record) and not record.meta.get("merged_at") for record in recorded):
+    if any(_is_local_target_record(record) and not _records_landing(record.meta) for record in recorded):
         return None
-    carriers = [record for record in recorded if record.meta.get("merged_at") and not _short_branch_name(record.refname).startswith(_MISSION_BRANCH_PREFIX)]
-    if not carriers:
+    record = _landing_carrier(repo_root, recorded)
+    if record is None:
         return None
-    record = min(carriers, key=lambda candidate: (_landing_carrier_rank(candidate), candidate.refname))
     carrier = _short_branch_name(record.refname)
     read_only = ""
     if _is_local_target_record(record) and _other_checkout_holding(repo_root, carrier) is None:
@@ -1721,6 +1771,27 @@ def _landed_refusal(repo_root: Path, recorded: Sequence[_RecordingRef]) -> Plann
         f"Run `git switch -c <topic> {carrier}` in {_ROOT_CHECKOUT}, then retry.{read_only}"
     )
     return _refusal_with_text(record.directory, carrier, text)
+
+
+def _recorded_missions(recorded: Sequence[_RecordingRef]) -> list[str]:
+    """The distinct Missions among *recorded*, by ``mission_id`` where recorded, else by directory name.
+
+    One directory under two ids is two Missions (each named with its id); two directories
+    under one id are one. A record without an id belongs to its directory's Mission.
+    """
+    ids_by_directory: dict[str, set[str]] = {}
+    for record in recorded:
+        ids = ids_by_directory.setdefault(record.directory, set())
+        mission_id = record.meta.get("mission_id")
+        if isinstance(mission_id, str) and mission_id:
+            ids.add(mission_id)
+    missions: dict[str, str] = {}
+    for directory, ids in sorted(ids_by_directory.items()):
+        if len(ids) > 1:
+            missions.update({mission_id: f"{directory} (mission_id {mission_id})" for mission_id in sorted(ids)})
+        else:
+            missions.setdefault(next(iter(ids), directory), directory)
+    return sorted(missions.values())
 
 
 def _planned_on_target_refusal(repo_root: Path, recorded: Sequence[_RecordingRef]) -> PlanningCheckoutMissing | None:
@@ -1811,6 +1882,7 @@ def refuse_unplaced_mission(main_root: Path, mission_slug: str, *, resolver: Mis
 
     Raises:
         PlanningCheckoutMissing: a ref records the Mission.
+        MissionSelectorAmbiguous: the refs record more than one Mission for the handle.
         PlanningWriteRefUnavailable: the refs could not be probed; as
             :class:`MissionMetadataAbsent`, refs record the Mission without a destination, or
             (*refuse_unrecorded*) nothing records it.
@@ -1832,6 +1904,11 @@ def refuse_unplaced_mission(main_root: Path, mission_slug: str, *, resolver: Mis
         recorded = tuple(record for record in recorded if record.directory == mission_slug)
     if _root_holds_a_recorded_directory(main_root, recorded, resolver=resolver):
         return
+    missions = _recorded_missions(recorded)
+    if len(missions) > 1:
+        # The handle names more than one recorded Mission and the root checkout holds none of
+        # them: one Mission's landing or branch must not answer for another (no silent pick).
+        raise _RecordedMissionsAmbiguous(mission_slug, missions)
     refusal = _landed_refusal(main_root, recorded) or _mission_branch_refusal(recorded) or _planned_on_target_refusal(main_root, recorded)
     if refusal is not None:
         raise refusal

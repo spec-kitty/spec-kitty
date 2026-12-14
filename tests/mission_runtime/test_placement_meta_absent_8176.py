@@ -276,3 +276,148 @@ def test_a_target_held_by_another_worktree_is_not_offered_as_a_switch(tmp_path: 
     assert str(holder.resolve()) in text
     assert "git switch --detach" in text
     assert "spec, plan" not in text  # a status write is not told about planning files only
+
+
+# --- The landing carrier: the Mission's own target branch, local or on its owning remote, and nothing else ---
+
+_LANDED_AT = "2026-12-01T00:00:00+00:00"
+
+
+def _unlanded_single_branch_meta() -> dict[str, object]:
+    meta = {**_settled_default_meta(), "topology": "single_branch"}
+    del meta["coordination_branch"]
+    return meta
+
+
+def _landed_meta(**overrides: object) -> dict[str, object]:
+    meta = {key: value for key, value in _unlanded_single_branch_meta().items() if key != "mission_branch"}
+    return {**meta, "merged_at": _LANDED_AT, **overrides}
+
+
+def _commit_meta(repo: Path, branch: str, meta: dict[str, object], *, directory: str = _SLUG, base: str = "main") -> str:
+    """Commit *meta* as ``kitty-specs/<directory>/meta.json`` on *branch* (created from *base* when new); returns the commit."""
+    existing = git_out(repo, "branch", "--list", branch)
+    git_out(repo, "switch", "-q", branch) if existing else git_out(repo, "switch", "-q", "-c", branch, base)
+    mission_dir = repo / "kitty-specs" / directory
+    mission_dir.mkdir(parents=True, exist_ok=True)
+    (mission_dir / "meta.json").write_text(json.dumps(meta), encoding="utf-8")
+    git_out(repo, "add", "-A")
+    git_out(repo, "commit", "-q", "-m", f"meta on {branch}")
+    return git_out(repo, "rev-parse", "HEAD").strip()
+
+
+def _only_as_remote_tracking(repo: Path, refname: str, meta: dict[str, object]) -> None:
+    """Record *meta* on the remote-tracking *refname* of ``origin`` only (no local branch keeps the commit)."""
+    git_out(repo, "remote", "add", "origin", "https://example.invalid/repo.git")
+    sha = _commit_meta(repo, "scratch", meta)
+    git_out(repo, "update-ref", refname, sha)
+    git_out(repo, "switch", "-q", "main")
+    git_out(repo, "branch", "-q", "-D", "scratch")
+
+
+def _leave_root_on_an_unrelated_branch(repo: Path) -> None:
+    git_out(repo, "switch", "-q", "-C", "unrelated", "main")
+
+
+def test_a_landing_only_on_the_remote_target_names_that_branch_never_the_remote_head(tmp_path: Path) -> None:
+    """Landed on ``origin/<target>`` and never fetched locally: the carrier is that branch, not the ``origin/HEAD`` symref."""
+    repo = _repo(tmp_path)
+    _only_as_remote_tracking(repo, f"refs/remotes/origin/{_TARGET}", _landed_meta())
+    git_out(repo, "symbolic-ref", "refs/remotes/origin/HEAD", f"refs/remotes/origin/{_TARGET}")
+    git_out(repo, "branch", "-q", "-D", _TARGET)
+    _leave_root_on_an_unrelated_branch(repo)
+
+    with pytest.raises(mission_runtime.PlanningCheckoutMissing) as refusal:
+        resolve_placement_only(repo, _SLUG, kind=MissionArtifactKind.STATUS_STATE)
+
+    text = str(refusal.value)
+    assert refusal.value.error_code == "PLANNING_CHECKOUT_MISSING"
+    assert f"has landed on origin/{_TARGET}" in text
+    assert f"`git switch -c <topic> origin/{_TARGET}`" in text
+    assert "origin/HEAD" not in text
+
+
+def test_a_landing_record_on_an_unrelated_local_branch_does_not_land_the_mission(tmp_path: Path) -> None:
+    """A stray branch carrying ``merged_at`` is not the Mission's target: the Mission is still written on its Mission branch."""
+    repo = _repo(tmp_path)
+    _commit_meta(repo, _MISSION_BRANCH, _unlanded_single_branch_meta())
+    _commit_meta(repo, "backup", _landed_meta())
+    _leave_root_on_an_unrelated_branch(repo)
+
+    with pytest.raises(mission_runtime.PlanningCheckoutMissing) as refusal:
+        resolve_placement_only(repo, _SLUG, kind=MissionArtifactKind.STATUS_STATE)
+
+    assert refusal.value.mission_branch == _MISSION_BRANCH
+    assert f"git switch {_MISSION_BRANCH}" in str(refusal.value)
+    assert "has landed" not in str(refusal.value)
+    assert "backup" not in str(refusal.value)
+
+
+def test_a_landing_record_on_a_remote_mission_branch_does_not_land_the_mission(tmp_path: Path) -> None:
+    """``origin/kitty/mission-…`` is in the Mission namespace whatever the remote is called: it never carries a landing."""
+    repo = _repo(tmp_path)
+    _only_as_remote_tracking(repo, f"refs/remotes/origin/{_MISSION_BRANCH}", {**_unlanded_single_branch_meta(), "merged_at": _LANDED_AT})
+    _leave_root_on_an_unrelated_branch(repo)
+
+    with pytest.raises(mission_runtime.PlanningWriteRefUnavailable) as refusal:
+        resolve_placement_only(repo, _SLUG, kind=MissionArtifactKind.STATUS_STATE)
+
+    assert refusal.value.error_code == "MISSION_METADATA_NOT_CHECKED_OUT"
+    assert f"origin/{_MISSION_BRANCH}" in str(refusal.value)
+    assert "has landed" not in str(refusal.value)
+    assert "git switch -c" not in str(refusal.value)
+
+
+def test_a_local_target_that_records_the_mission_as_not_landed_overrules_its_remote_copy(tmp_path: Path) -> None:
+    """The local target's own record is the authority (for example after a reopen): a remote copy with ``merged_at`` does not land it."""
+    repo = _repo(tmp_path)
+    reopened = {key: value for key, value in _landed_meta().items() if key != "merged_at"}
+    _only_as_remote_tracking(repo, f"refs/remotes/origin/{_TARGET}", _landed_meta())
+    _commit_meta(repo, _TARGET, reopened)
+    _leave_root_on_an_unrelated_branch(repo)
+
+    with pytest.raises(mission_runtime.PlanningCheckoutMissing) as refusal:
+        resolve_placement_only(repo, _SLUG, kind=MissionArtifactKind.STATUS_STATE)
+
+    assert refusal.value.mission_branch == _TARGET
+    assert f"`git switch {_TARGET}`" in str(refusal.value)
+    assert "has landed" not in str(refusal.value)
+    assert "git switch -c" not in str(refusal.value)
+
+
+def test_a_handle_two_recorded_missions_share_is_refused_as_ambiguous(tmp_path: Path) -> None:
+    """A bare slug naming a landed Mission and a not-landed one, neither in the root checkout: no Mission is picked."""
+    repo = _repo(tmp_path)
+    other = "fx-01M8AAAA"
+    other_branch = f"kitty/mission-{other}"
+    _commit_meta(
+        repo,
+        other_branch,
+        {**_unlanded_single_branch_meta(), "mission_slug": "fx", "mission_id": "01M8AAAAAAAAAAAAAAAAAAAAAA", "mission_branch": other_branch},
+        directory=other,
+    )
+    _commit_meta(repo, _TARGET, _landed_meta(mission_slug="fx"))
+    _leave_root_on_an_unrelated_branch(repo)
+
+    with pytest.raises(mission_runtime.MissionSelectorAmbiguous) as refusal:
+        resolve_placement_only(repo, "fx", kind=MissionArtifactKind.STATUS_STATE)
+
+    assert refusal.value.error_code == "MISSION_AMBIGUOUS_SELECTOR"
+    assert refusal.value.candidates == [other, _SLUG]
+    assert isinstance(refusal.value, mission_runtime.PlanningWriteRefUnavailable)  # rendered wherever this guard's refusals are
+    assert "git switch" not in str(refusal.value)  # no branch is named for either
+
+
+def test_one_directory_recorded_under_two_mission_ids_is_refused_as_ambiguous(tmp_path: Path) -> None:
+    """``mission_id`` is the identity: a directory name shared by two ids is two Missions, and a landing of one says nothing of the other."""
+    repo = _repo(tmp_path)
+    _commit_meta(repo, _MISSION_BRANCH, _unlanded_single_branch_meta())
+    _commit_meta(repo, _TARGET, _landed_meta(mission_id="01M8CCCCCCCCCCCCCCCCCCCCCC"))
+    _leave_root_on_an_unrelated_branch(repo)
+
+    with pytest.raises(mission_runtime.MissionSelectorAmbiguous) as refusal:
+        resolve_placement_only(repo, _SLUG, kind=MissionArtifactKind.STATUS_STATE)
+
+    assert "01M8BBBBBBBBBBBBBBBBBBBBBB" in str(refusal.value)
+    assert "01M8CCCCCCCCCCCCCCCCCCCCCC" in str(refusal.value)
+    assert "has landed" not in str(refusal.value)
