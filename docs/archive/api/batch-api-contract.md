@@ -1,9 +1,9 @@
 ---
 title: Batch Event Ingest API Contract
 description: Batch event ingest API contract for Spec Kitty — authentication flow, event envelope fields, request/response format, event schemas, lane vocabulary, and error categorization.
-doc_status: active
+doc_status: deprecated
 kind: Reference
-updated: '2026-10-22T00:00:00Z'
+updated: '2026-12-14T00:00:00Z'
 audience:
 - profile: internal/maintainer
   guidance_text: Written for the Maintainer reader.
@@ -12,6 +12,8 @@ related:
 - api/orchestrator-api
 ---
 # Contract: Batch Event Ingest API
+
+> **Archived 2026-12-14.** This is the wire contract of the sync transport, which was removed from this repository. It is kept as history and is no longer published or maintained here.
 
 **Feature**: 039-cli-2x-readiness
 **Version**: 2.0.0

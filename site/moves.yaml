@@ -424,3 +424,5 @@ moves:
   - {from: /plans/user_journey/index.html, to: /plans/user_journey/README.html, ref: "#6939"}
   - {from: /security/index.html, to: /security/README.html, ref: "#6939"}
   - {from: /retrospective-learning-loop.html, to: /architecture/retrospective-learning-loop.html, ref: "#7681"}
+  - {from: /api/batch-api-contract.html, to: /api/index.html, ref: "#7526", note: "wire contract of the retired sync transport, archived (#7526)"}
+  - {from: /operations/manual-test-plan.html, to: /operations/index.html, ref: "#7528", note: "manual test plan for the hosted platform, archived (#7528)"}

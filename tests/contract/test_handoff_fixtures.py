@@ -1,7 +1,7 @@
 """Contract tests: validate fixture data against Pydantic Event model.
 
 These tests prove that the fixture data documented in
-docs/api/batch-api-contract.md (rehomed from contracts/) and carried in
+docs/archive/api/batch-api-contract.md (rehomed from contracts/, then archived) and carried in
 contracts/fixtures/ is valid according to the public ``spec_kitty_events``
 Pydantic Event model.
 
