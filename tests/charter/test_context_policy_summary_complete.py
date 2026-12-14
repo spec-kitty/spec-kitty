@@ -27,7 +27,7 @@ def _bullets_markdown() -> str:
     return "\n".join(f"- {head}\n  {tail}" if tail else f"- {head}" for head, tail in _PRINCIPLES)
 
 
-def _context_text(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, charter_md: str, *, as_json: bool) -> str:
+def _context_text(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, charter_md: str, *, as_json: bool, normalise: bool = True) -> str:
     """Run the real ``spec-kitty charter context`` on a project holding *charter_md*."""
     import specify_cli.cli.commands.charter as charter_pkg
     from specify_cli.cli.commands.charter import charter_app
@@ -45,7 +45,7 @@ def _context_text(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, charter_md: s
     assert result.exit_code == 0, result.output
     text = json.loads(result.output)["text"] if as_json else result.output
     # The terminal rendering wraps long lines; compare on whitespace-normalised text.
-    return " ".join(text.split())
+    return " ".join(text.split()) if normalise else str(text)
 
 
 @pytest.mark.parametrize("as_json", [True, False], ids=["json", "text"])
@@ -99,3 +99,61 @@ def test_starter_charter_reports_no_summary_instead_of_a_stray_bullet(tmp_path: 
 
     assert "- >" not in text
     assert "No explicit policy summary section found in charter.md." in text
+
+
+def _summary_lines(text: str) -> list[str]:
+    """The raw (not whitespace-normalised) lines between the summary header and the next block."""
+    after = text.split("Policy Summary:", 1)[1]
+    return [line for line in after.splitlines()[1:] if line.strip()][:8]
+
+
+def _raw_context(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, charter_md: str) -> str:
+    """The JSON ``text`` of ``charter context``, with its line structure kept."""
+    return _context_text(tmp_path, monkeypatch, charter_md, as_json=True, normalise=False)
+
+
+def test_star_plus_and_numbered_items_are_items_of_their_own(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    charter_md = "# Project Charter\n\n## Policy Summary\n\n- dash rule\n* star rule\n+ plus rule\n1. numbered rule\n2) paren rule\n"
+
+    lines = _summary_lines(_raw_context(tmp_path, monkeypatch, charter_md))
+
+    assert [line.strip() for line in lines[:5]] == ["- dash rule", "- star rule", "- plus rule", "- 1. numbered rule", "- 2) paren rule"]
+    assert "INCOMPLETE" not in "\n".join(lines)
+
+
+def test_nested_items_keep_their_nesting(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    charter_md = "# Project Charter\n\n## Policy Summary\n\n- parent rule\n  - child rule\n1. numbered rule\n"
+
+    lines = _summary_lines(_raw_context(tmp_path, monkeypatch, charter_md))
+
+    parent, child, numbered = lines[:3]
+    assert parent.strip() == "- parent rule"
+    assert child.strip() == "- child rule"
+    assert len(child) - len(child.lstrip()) > len(parent) - len(parent.lstrip())
+    assert numbered.strip() == "- 1. numbered rule"
+    assert "INCOMPLETE" not in "\n".join(lines)
+
+
+@pytest.mark.parametrize("as_json", [True, False], ids=["json", "text"])
+def test_policy_summary_heading_at_another_level_is_the_section(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, as_json: bool) -> None:
+    charter_md = "# Project Charter\n\n## Governance\n\n### Policy Summary\n\n- level three rule\n\n#### Detail\n\n- detail rule\n\n### Sibling\n\n- sibling rule\n"
+
+    text = _context_text(tmp_path, monkeypatch, charter_md, as_json=as_json)
+
+    assert "level three rule" in text
+    assert "detail rule" in text
+    assert "sibling rule" not in text
+    assert "no 'Policy Summary' heading" not in text
+    # The sub-heading inside the section is not a list item, so it is named as unshown.
+    assert "INCOMPLETE" in text
+
+
+@pytest.mark.parametrize("as_json", [True, False], ids=["json", "text"])
+def test_short_excerpt_without_a_summary_section_is_marked_incomplete(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, as_json: bool) -> None:
+    charter_md = "# Project Charter\n\n## Principles\n\n- first\n- second\n- third\n"
+
+    text = _context_text(tmp_path, monkeypatch, charter_md, as_json=as_json)
+
+    assert "INCOMPLETE" in text
+    assert "charter.md has no 'Policy Summary' heading. The lines above are the 3 bullet(s) found in the document." in text
+    assert "Read the full charter:" in text

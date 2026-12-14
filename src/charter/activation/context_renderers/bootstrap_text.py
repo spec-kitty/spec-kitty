@@ -191,17 +191,18 @@ def _render_glossary_lines(lines: list[str], governance_bundle: _ActionGovernanc
 def _append_policy_summary_lines(lines: list[str], summary: PolicySummary, charter_path: Path) -> None:
     """Append every policy-summary bullet, and say what the output leaves out.
 
-    The ``-`` bullets of an authored ``## Policy Summary`` section are all
+    The list items of an authored ``Policy Summary`` section are all
     delivered. Whatever is not delivered is named on a closing line that counts
-    it and points at the file to read (#7908): section lines that are not ``-``
-    bullets, or, without a section, the bullets beyond the bounded excerpt.
+    it and points at the file to read (#7908): section lines that are not list
+    items, or, without a section, the bullets beyond the bounded excerpt.
     This output must never pass for the complete policy when it is not.
     """
     if not summary.items and not summary.unshown_lines:
         lines.append(NO_POLICY_SUMMARY_MESSAGE)
         return
     for item in summary.items:
-        lines.append(f"  - {item}")
+        # A nested item carries its own indentation and marker.
+        lines.append(f"  {item}" if item[:1].isspace() else f"  - {item}")
     if not summary.complete:
         lines.append(_incomplete_summary_notice(summary, charter_path))
 
@@ -211,16 +212,16 @@ def _incomplete_summary_notice(summary: PolicySummary, charter_path: Path) -> st
     shown = len(summary.items)
     if summary.from_section:
         detail = (
-            f"the '## Policy Summary' section of charter.md has {summary.unshown_lines} line(s) that are not "
-            "'-' bullets (prose, other list styles or sub-headings); they are not shown."
+            f"the 'Policy Summary' section of charter.md has {summary.unshown_lines} line(s) that are not "
+            "list items (prose, tables, code or sub-headings); they are not shown."
         )
     elif summary.omitted:
         detail = (
-            "charter.md has no '## Policy Summary' section. The lines above are the first "
+            "charter.md has no 'Policy Summary' heading. The lines above are the first "
             f"{shown} of {shown + summary.omitted} bullets in the document; {summary.omitted} more are not shown."
         )
     else:
-        detail = f"charter.md has no '## Policy Summary' section. The lines above are the {shown} bullet(s) found in the document."
+        detail = f"charter.md has no 'Policy Summary' heading. The lines above are the {shown} bullet(s) found in the document."
     return f"  - {INCOMPLETE_SUMMARY_MARKER}: {detail} This is not the complete policy. Read the full charter: {charter_path}"
 
 
