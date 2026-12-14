@@ -237,13 +237,41 @@ def test_the_commit_door_reads_a_log_folded_into_its_canonical_directory_as_kept
     assert _door(repo, old, new) == ["B"], "the canonical log holds only part of the folded one"
 
 
-def test_the_commit_door_does_not_read_another_missions_log_as_the_move(repo: Path) -> None:
+@pytest.mark.parametrize(
+    "other",
+    [
+        pytest.param("kitty-specs/zeta", id="another-mission"),
+        pytest.param("scratch", id="outside-kitty-specs"),
+        pytest.param("kitty-specs/m-01KXTM73-other", id="sibling-sharing-the-prefix"),
+        pytest.param("kitty-specs/m-01KXTM7", id="sibling-that-is-a-prefix"),
+        pytest.param("archive/m", id="canonical-name-under-another-root"),
+    ],
+)
+def test_the_commit_door_does_not_read_another_missions_log_as_the_move(repo: Path, other: str) -> None:
     old = _commit_log(repo, "A", "B")
     old.unlink()
-    elsewhere = _write_log(repo / "kitty-specs" / "zeta" / "status.events.jsonl", _line("A") + _line("B"))
-    scratch = _write_log(repo / "scratch" / "status.events.jsonl", _line("A") + _line("B"))
+    elsewhere = _write_log(repo / other / "status.events.jsonl", _line("A") + _line("B"))
 
-    assert _door(repo, old, elsewhere, scratch) == ["A", "B"]
+    assert _door(repo, old, elsewhere) == ["A", "B"]
+
+
+@pytest.mark.parametrize(
+    ("removed", "other"),
+    [
+        pytest.param("data-pipeline", "data", id="eight-lowercase-letters"),
+        pytest.param("data-Pipeline", "data", id="mixed-case"),
+        pytest.param("data", "data-pipeline", id="the-shorter-name-removed"),
+    ],
+)
+def test_a_mission_whose_name_ends_in_eight_characters_is_not_the_composed_directory(repo: Path, removed: str, other: str) -> None:
+    """``data`` and ``data-pipeline`` are two Missions: a mid8 is uppercase, a slug segment is not."""
+    old = _write_log(repo / "kitty-specs" / removed / "status.events.jsonl", _line("A") + _line("B"))
+    _git(repo, "add", ".")
+    _git(repo, "commit", "-qm", "seed")
+    old.unlink()
+    elsewhere = _write_log(repo / "kitty-specs" / other / "status.events.jsonl", _line("A") + _line("B"))
+
+    assert _door(repo, old, elsewhere) == ["A", "B"]
 
 
 def test_the_commit_door_wants_the_moved_event_itself_not_only_its_id(repo: Path) -> None:
