@@ -199,13 +199,34 @@ narrows the "no data loss" criterion (AC-6, and the #2985 claim-slot witness)
 to `agent` for the claim; liveness of a claim that was in flight at migration
 time falls back to the existing "not provably alive" path. A seed's payload is
 a function of committed content only: the Mission's `meta.json`, the work
-package frontmatter fields named above, `tasks.md` and the earliest recorded
-lane event. Clones whose committed content differs there can still write
-different rows: a different `agent`, or a different earliest lane event (each
-clone recorded its own claim event and they share no earlier one), which moves
-the seeds' time. `spec-kitty doctor mission-state --fix --mission <slug>` keeps
-one row per seed id (the same row in every clone) and quarantines the others;
-it repairs the repository root checkout, not a coordination worktree.
+package frontmatter fields named above, `tasks.md` and the earliest event the
+log holds for the work package that no migration wrote (a lane event or an
+annotation). Two clones write the same set of seed rows when that content is
+the same in both; the order of the lines in the log can still differ.
+
+What still differs between clones, and so still gives different rows under one
+seed id:
+
+- the earliest authentic event for the work package (each clone recorded its
+  own first event and they share no earlier one): every seed's time is set
+  just below it;
+- a different `agent` or `assignee` in the frontmatter, or a different
+  `tasks.md`;
+- a `meta.json` without `created_at`, for a work package with no history: the
+  seeds' time then falls back to `shell_pid_created_at`, which is per clone;
+- a row an earlier release wrote (with the two process fields, or with the
+  older actor form) against a row this release writes.
+
+For those, `spec-kitty doctor mission-state --fix --mission <slug>` keeps one
+row per seed id and quarantines the others. The row it keeps is one that, kept
+alone for the id, leaves what the Mission reduces to unchanged (the lane and
+every other reduced slot) in every order of the id's rows; among several such
+rows it keeps the one whose line sorts first as plain text. So the repair never
+changes the reduced state, and every clone keeps the same row. When no row
+qualifies (the reducer uses more than one of the rows, or its result depends on
+their order) the command reports the id and changes nothing; a person decides.
+It repairs the repository root checkout, not a coordination worktree; for that
+the refusal prints the same rule as manual steps.
 
 ### Decision 4 — #2093 / #2400 relationship + delete legacy resolver fallbacks (scope §C5, §C8.4)
 
