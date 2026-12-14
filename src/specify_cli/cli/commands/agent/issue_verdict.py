@@ -572,26 +572,40 @@ def _resume_pending(root: Path, feature_dir: Path) -> bool:
         return True
 
 
-def _committed_on_coordination_branch(feature_dir: Path, destination: str) -> bool:
-    """Whether *destination* is the Mission's declared ``coordination_branch``.
+def _committed_on_unintegrated_branch(feature_dir: Path, destination: str) -> bool:
+    """Whether *destination* is a branch of this Mission that nothing integrates once it has landed.
 
-    An unreadable ``meta.json`` answers ``True``: unknown counts as stranded, so the write is
-    reported as not landed with a recovery that works either way (as :func:`_resume_pending`).
+    Those are the Mission's declared ``coordination_branch`` and its code lane branches (read from
+    ``lanes.json``), both retained by ``consolidate --keep-branch``. Any other branch (the target,
+    the branch a published Mission landed on, an operator topic branch) is not stranded (#8230).
+    Unknown counts as stranded, so the write is reported as not landed with a recovery that works
+    either way (as :func:`_resume_pending`): an unreadable ``meta.json``, or an unreadable
+    ``lanes.json`` on a Mission with a coordination or lanes topology.
     """
     from specify_cli.core.paths import MissionMetaReadError, load_meta_fail_closed
+    from specify_cli.lanes.branch_naming import PLANNING_LANE_ID, code_lane_branch_name
+    from specify_cli.lanes.persistence import CorruptLanesError, read_lanes_json
 
     try:
         meta = load_meta_fail_closed(feature_dir) or {}
     except MissionMetaReadError:
         return True
-    return bool(meta.get("coordination_branch") == destination)
+    if meta.get("coordination_branch") == destination:
+        return True
+    try:
+        manifest = read_lanes_json(feature_dir)
+    except CorruptLanesError:
+        return bool(meta.get("coordination_branch")) or meta.get("topology") in {"lanes", "lanes_with_coord", "coord"}
+    if manifest is None:
+        return False
+    return any(lane.lane_id != PLANNING_LANE_ID and code_lane_branch_name(manifest.mission_slug, lane.lane_id) == destination for lane in manifest.lanes)
 
 
 def _stranded_on_retained_branch(root: Path, mission_slug: str, feature_dir: Path, matrix_dir: Path, result: WriteSeamResult) -> dict[str, str] | None:
     """#7990: a commit on a branch that a landed Mission never brings to its target again, with how to land it.
 
-    The one such branch is the Mission's retained coordination branch (``consolidate --keep-branch
-    --keep-worktree``): no later run lands it, so a commit there sits while the target keeps the
+    Such branches are the Mission's retained coordination and code lane branches (``consolidate
+    --keep-branch --keep-worktree``): no later run lands them, so a commit there sits while the target keeps the
     old row. Since #8149 a closed Mission's verdict commits on the invoking checkout's branch, which
     carries the landing (the target, the Primary Branch it was published to, or a topic branch the
     operator integrates by pull request), so that write is not stranded. ``None`` when the write did
@@ -608,7 +622,7 @@ def _stranded_on_retained_branch(root: Path, mission_slug: str, feature_dir: Pat
     target = get_feature_target_branch(root, mission_slug)
     if not target or result.destination_surface == target:
         return None
-    if not _committed_on_coordination_branch(feature_dir, result.destination_surface):
+    if not _committed_on_unintegrated_branch(feature_dir, result.destination_surface):
         return None
     prefix = _git_text(matrix_dir, "rev-parse", "--show-prefix") or ""
     rel = f"{prefix}{ISSUE_MATRIX_JSON_FILENAME}"

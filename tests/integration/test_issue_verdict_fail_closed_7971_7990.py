@@ -174,3 +174,59 @@ def test_7990_verdict_after_consolidation_with_a_retained_branch_lands_on_the_ta
     assert _verdict_on(mission, "main") == "fixed", "#7990: the verdict must reach the target"
     assert _git(mission.repo, "rev-parse", mission_branch) == retained_tip, "no commit is stranded on the retained branch"
     assert _git(mission.repo, "status", "--porcelain") == "", output
+
+
+def _retained_checkout(mission: _Mission, branch: str) -> Path:
+    """The retained worktree that holds *branch* (``consolidate --keep-worktree``)."""
+    listing = _git(mission.repo, "worktree", "list", "--porcelain")
+    paths = [block.split("\n")[0].removeprefix("worktree ") for block in listing.split("\n\n") if f"branch refs/heads/{branch}" in block]
+    assert paths, f"no retained checkout holds {branch}:\n{listing}"
+    return Path(paths[0])
+
+
+def _stranded_verdict(mission: _Mission, branch: str) -> str:
+    """Run the verdict inside the retained checkout of *branch*; assert it is reported ``Not landed``.
+
+    #8149 refuses a checkout whose branch does not carry the landing, so the operator first brings
+    the target into the retained branch (the only shape in which a verdict commits there).
+    """
+    checkout = _retained_checkout(mission, branch)
+    merged = subprocess.run(["git", "merge", "-q", "--no-edit", "-X", "theirs", "main"], cwd=checkout, capture_output=True, text=True, check=False)
+    assert merged.returncode == 0, merged.stdout + merged.stderr
+    stranded = _sk((checkout, mission.env), *_verdict_args(mission, "fixed"))
+    output = stranded.stdout + stranded.stderr
+    assert stranded.returncode == 1, f"a verdict that never reaches the target must exit 1:\n{output}"
+    assert "OK" not in stranded.stdout and "Not landed" in output, output
+    assert _verdict_on(mission, branch) == "fixed", "the commit itself is kept on the retained branch"
+    assert _verdict_on(mission, "main") == "in-mission"
+    return output
+
+
+def test_7990_verdict_run_in_the_retained_coordination_worktree_is_not_landed_and_the_printed_commands_land_it(tmp_path: Path) -> None:
+    mission = _setup(tmp_path, target="main")
+    consolidated = _sk(mission, "consolidate", "--mission", mission.slug, "--keep-branch", "--keep-worktree", "--yes")
+    assert consolidated.returncode == 0, (consolidated.stdout + consolidated.stderr)[-3000:]
+
+    output = _stranded_verdict(mission, f"kitty/mission-{mission.slug}")
+    lines = output.splitlines()
+    start = next(i for i, line in enumerate(lines) if line.startswith("To land it"))
+    commands = [line.strip() for line in lines[start + 1 :] if line.strip().startswith("git ")]
+    assert commands[0].startswith("git diff ") and commands[1].startswith("git commit "), commands
+    # Operator ruling 2026-12-11: the printed commit is an operator step, not a licence to bypass protection.
+    assert "does not authorise bypassing branch protection" in " ".join(output.split()), output
+    for command in commands:
+        _run(mission, command, mission.repo)  # the repository root checkout holds main
+
+    assert _verdict_on(mission, "main") == "fixed", "the printed commands must land the verdict on the target"
+    assert _git(mission.repo, "status", "--porcelain") == ""
+
+
+def test_7990_verdict_run_in_a_retained_lane_worktree_is_not_landed(tmp_path: Path) -> None:
+    mission = _setup(tmp_path, target="main")
+    consolidated = _sk(mission, "consolidate", "--mission", mission.slug, "--keep-branch", "--keep-worktree", "--yes")
+    assert consolidated.returncode == 0, (consolidated.stdout + consolidated.stderr)[-3000:]
+    branches = _git(mission.repo, "branch", "--format=%(refname:short)").split()
+    lane_branches = [b for b in branches if b.startswith(f"kitty/mission-{mission.slug}") and "-lane-" in b]
+    assert lane_branches, _git(mission.repo, "branch")
+
+    _stranded_verdict(mission, lane_branches[0])
