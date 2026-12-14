@@ -548,3 +548,73 @@ def test_validate_names_the_code_when_committed_history_cannot_be_compared(tmp_p
 
     assert report["passed"] is False
     assert any(error.startswith(f"{_UNREADABLE}: ") and "different payload" in error for error in report["errors"]), report["errors"]
+
+
+def _lose_the_second_committed_row(log: Path) -> bytes:
+    log.write_text(json.dumps(_BARE_ROWS[0], sort_keys=True) + "\n", encoding="utf-8")
+    return log.read_bytes()
+
+
+def _start_implementation(root: Path, log: Path) -> object:
+    """The status half of ``agent action implement``: one batch of lane hops into ``in_progress``."""
+    from specify_cli.status import start_implementation_status
+
+    return start_implementation_status(
+        feature_dir=log.parent, mission_slug=_BARE_SLUG, wp_id="WP01", actor="tester", workspace_context="x", execution_mode="worktree", repo_root=root
+    )
+
+
+def test_a_bare_slug_mission_refuses_an_implementation_start_on_a_log_that_lost_a_committed_event(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """The batch write: the damaged log reads WP01 as ``claimed``, so the start would re-append the lost hop."""
+    from specify_cli.coordination.transaction import StatusLogDropsCommittedEvents
+
+    root, log = _bare_mission(tmp_path, monkeypatch)
+    head = git(root, "rev-parse", "HEAD")
+    damaged = _lose_the_second_committed_row(log)
+
+    with pytest.raises(StatusLogDropsCommittedEvents) as refused:
+        _start_implementation(root, log)
+
+    assert _CODE in str(refused.value) and str(_BARE_ROWS[1]["event_id"]) in str(refused.value)
+    _assert_nothing_written(root, log, head, damaged)
+
+
+def test_a_bare_slug_mission_takes_an_implementation_start_on_an_intact_log(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    root, log = _bare_mission(tmp_path, monkeypatch, _BARE_ROWS[:1])
+    before = log.read_text(encoding="utf-8")
+
+    _start_implementation(root, log)
+
+    after = log.read_text(encoding="utf-8")
+    assert after.startswith(before) and '"to_lane": "in_progress"' in after[len(before) :]
+
+
+def _mark_subtask() -> Result:
+    """``agent tasks mark-status``: a subtask annotation row, and no lane hop."""
+    from specify_cli.cli.commands.agent.tasks import app as tasks_app
+
+    argv = ["mark-status", "T001", "--status", "pending", "--mission", _BARE_SLUG, "--wp", "WP01", "--agent", "claude:opus:pedro"]
+    return CliRunner().invoke(tasks_app, argv)
+
+
+def test_a_bare_slug_mission_refuses_a_subtask_annotation_on_a_log_that_lost_a_committed_event(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    root, log = _bare_mission(tmp_path, monkeypatch)
+    head = git(root, "rev-parse", "HEAD")
+    damaged = _lose_the_second_committed_row(log)
+
+    refused = _mark_subtask()
+
+    assert refused.exit_code != 0, refused.output
+    assert _CODE in refused.output and str(_BARE_ROWS[1]["event_id"]) in refused.output
+    _assert_nothing_written(root, log, head, damaged)
+
+
+def test_a_bare_slug_mission_takes_a_subtask_annotation_on_an_intact_log(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    _root, log = _bare_mission(tmp_path, monkeypatch)
+    before = log.read_text(encoding="utf-8")
+
+    written = _mark_subtask()
+
+    assert written.exit_code == 0, written.output
+    after = log.read_text(encoding="utf-8")
+    assert after.startswith(before) and '"kind": "annotation"' in after[len(before) :]
