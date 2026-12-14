@@ -19,7 +19,7 @@ related:
 Every standalone Spec Kitty dispatch leaves an auditable trail. The trail serves three purposes:
 
 1. **Local accountability**: operators can reconstruct what happened on any checkout without SaaS connectivity.
-2. **Hosted coherence (design intent)**: a hosted timeline could show the same history as the local audit log. No hosted projection path exists; see [SaaS Read-Model Policy](#saas-read-model-policy).
+2. **Local only**: no hosted projection path exists; an Op record stays on the checkout that wrote it. See [SaaS Read-Model Policy](#saas-read-model-policy).
 3. **Governance provenance**: downstream retrospective and doctrine work can reference specific invocations.
 
 ## minimal viable trail
