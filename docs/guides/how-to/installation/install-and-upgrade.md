@@ -304,11 +304,12 @@ Your install method may have changed. Rerun `spec-kitty upgrade --cli` to get a 
 detection result.
 
 **I'm told my project is corrupt (exit 6).**
-`.kittify/metadata.yaml` cannot be read: it is not valid YAML, it is not UTF-8 text, or the
-document or its `spec_kitty` value is not a mapping. Commands that change the project are
+`.kittify/metadata.yaml` cannot be read: it is not valid YAML, it is not UTF-8 text, it is
+larger than 256 KiB, or the document or its `spec_kitty` value is not a mapping. Commands that change the project are
 refused, and so is `spec-kitty upgrade` (the real run and every preview), and nothing is
 written. Read-only reports, such as `spec-kitty agent tasks status`, `spec-kitty doctor`
-and `spec-kitty migrate ledger`, still run. Restore the file from the project's history:
+and `spec-kitty migrate ledger`, still run. Reports that need a readable project are still
+refused: `charter status`, `agent config list`, `agent config status`, `verify-setup` and `service status`. Restore the file from the project's history:
 `git log -- .kittify/metadata.yaml` shows its earlier versions.
 
 A missing file is not exit 6, and neither is a `spec_kitty.schema_version` that is not a
