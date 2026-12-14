@@ -16,6 +16,7 @@ import sys
 from pathlib import Path
 
 from specify_cli.charter_service import CharterEndpoint, CharterRefusal, CharterRefusalCode, CharterSession
+from specify_cli.charter_service.presentation import render_for_agent
 from specify_cli.charter_service.journey import (
     consult,
     establish,
@@ -57,7 +58,7 @@ def main() -> int:
             pointer = read_pointer(args.project)
             for action in actions:
                 print()
-                print(consult(session, pointer.activation_id, args.mission_type, action).render())
+                print(render_for_agent(consult(session, pointer.activation_id, args.mission_type, action)))
     except CharterRefusal as refusal:
         print(refusal, file=sys.stderr)
         return 1
