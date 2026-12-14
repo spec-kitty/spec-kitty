@@ -640,6 +640,59 @@ class TestEvaluateBranchGate:
         assert should_continue is True
 
 
+class TestPlanningOnlyMissionBranch:
+    """#8260: a planning-only Mission is accepted on its Mission branch only when its planning lane writes there."""
+
+    def _manifest(self) -> SimpleNamespace:
+        return SimpleNamespace(target_branch="feat/target", mission_branch="kitty/mission-x", mission_slug="x")
+
+    def _gate(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, write_ref: Any
+    ) -> tuple[bool, list[str], list[AcceptanceCheckDiagnostic], list[AcceptanceCheckDiagnostic]]:
+        import mission_runtime
+
+        monkeypatch.setattr("specify_cli.acceptance._target_branch_for_feature", lambda _fd: None)
+        monkeypatch.setattr("specify_cli.lanes.compute.mission_has_code", lambda _m, _k: False)
+        monkeypatch.setattr(mission_runtime, "planning_write_ref", write_ref)
+        activity_issues: list[str] = []
+        skipped: list[AcceptanceCheckDiagnostic] = []
+        blocked: list[AcceptanceCheckDiagnostic] = []
+        should_continue = _evaluate_branch_gate(tmp_path, self._manifest(), tmp_path, "kitty/mission-x", activity_issues, skipped, blocked)
+        return should_continue, activity_issues, skipped, blocked
+
+    def test_accepted_on_the_mission_branch_its_planning_lane_writes_to(self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+        from mission_runtime import PlanningWriteRef
+
+        should_continue, activity_issues, skipped, blocked = self._gate(
+            tmp_path, monkeypatch, lambda *_a, **_k: PlanningWriteRef(branch="kitty/mission-x", on_mission_branch=True, landed=False)
+        )
+
+        assert should_continue is False  # planning-only: no matrix to evaluate
+        assert activity_issues == [] and blocked == []
+        assert len(skipped) == 4
+
+    def test_refused_when_the_planning_lane_writes_to_the_target(self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+        """A legacy or explicit-topology Mission: the Mission branch is not where its planning lane writes."""
+        from mission_runtime import PlanningWriteRef
+
+        _, activity_issues, _, blocked = self._gate(
+            tmp_path, monkeypatch, lambda *_a, **_k: PlanningWriteRef(branch="feat/target", on_mission_branch=False, landed=False)
+        )
+
+        assert blocked and blocked[0].check == "mission_branch"
+        assert "must run on mission or target branch (feat/target)" in activity_issues[0]
+
+    def test_refused_when_the_write_branch_cannot_be_decided(self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+        from mission_runtime import PlanningWriteRefUnavailable
+
+        def _unavailable(*_a: object, **_k: object) -> Any:
+            raise PlanningWriteRefUnavailable("x", "meta.json is unreadable")
+
+        _, _, _, blocked = self._gate(tmp_path, monkeypatch, _unavailable)
+
+        assert blocked and blocked[0].check == "mission_branch"
+
+
 class TestCheckLaneGatesPlanningOnlyBypass:
     """The pre-stamp guard bypass is granted only to a planning-only mission
     the branch gate did NOT block."""
