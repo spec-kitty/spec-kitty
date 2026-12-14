@@ -770,22 +770,35 @@ class _MigrationForecast:
         return f"Apply {self.count} migration(s)? ({self.candidates - self.count} of the {self.candidates} candidates are not needed on the current tree)"
 
 
-def _forecast_migrations(project_path: Path, target_version: str, migrations: Sequence[BaseMigration]) -> _MigrationForecast:
+def _forecast_migrations(
+    project_path: Path,
+    target_version: str,
+    migrations: Sequence[BaseMigration],
+    *,
+    dry_run_result: UpgradeResult | None = None,
+) -> _MigrationForecast:
     """Dry-run the main checkout's migrations: the verdicts ``upgrade --dry-run`` reports (#7993).
 
     The runner is the one authority for what a run applies, so the forecast asks it in
     dry-run mode (no worktree pass, nothing written) rather than counting candidates.
+    ``upgrade --dry-run`` passes its own run's result, so it dry-runs only once.
     """
     from specify_cli.upgrade.runner import MigrationRunner
 
-    candidates = len(migrations)
-    if candidates == 0:
+    if not migrations:
         return _MigrationForecast(candidates=0)
+    if dry_run_result is not None:
+        return _forecast_from_result(dry_run_result, candidates=len(migrations))
     try:
         # The runner never prints (it only collects warnings), so the forecast needs no console of its own.
         result = MigrationRunner(project_path).upgrade(target_version, dry_run=True, include_worktrees=False, candidates=migrations)
     except Exception as exc:  # noqa: BLE001 -- the forecast only informs the prompt; the real run reports its own failure
-        return _MigrationForecast(candidates=candidates, unavailable=str(exc) or type(exc).__name__)
+        return _MigrationForecast(candidates=len(migrations), unavailable=str(exc) or type(exc).__name__)
+    return _forecast_from_result(result, candidates=len(migrations))
+
+
+def _forecast_from_result(result: UpgradeResult, *, candidates: int) -> _MigrationForecast:
+    """The forecast a dry run's result gives; ``upgrade --dry-run`` reads its own run this way."""
     settled = set(result.migrations_applied) | set(result.migrations_skipped)
     stopped_at = next((mid for mid in result.migration_results if mid not in settled), None)
     if not result.success and stopped_at is None:
@@ -798,6 +811,33 @@ def _forecast_migrations(project_path: Path, target_version: str, migrations: Se
     )
 
 
+def _worktrees_also_migrated(project_path: Path, *, no_worktrees: bool) -> bool:
+    """Whether the run also visits ``.worktrees/``, which the forecast does not count."""
+    worktrees = project_path / WORKTREES_DIR
+    return not no_worktrees and worktrees.is_dir() and any(worktrees.iterdir())
+
+
+def _print_migration_plan(forecast: _MigrationForecast, migrations_needed: Sequence[BaseMigration], *, project_path: Path, no_worktrees: bool) -> None:
+    """The plan table, one forecast verdict per candidate (#7993)."""
+    table = Table(title=forecast.title(), show_lines=False, header_style="bold cyan")
+    table.add_column("Migration", style="bright_white")
+    table.add_column("Description", style="dim")
+    table.add_column("Target", style="cyan")
+    table.add_column("Forecast")
+
+    for migration in migrations_needed:
+        table.add_row(
+            migration.migration_id,
+            migration.description,
+            migration.target_version,
+            forecast.verdict(migration.migration_id),
+        )
+
+    console.print(table)
+    if _worktrees_also_migrated(project_path, no_worktrees=no_worktrees):
+        console.print("[dim]The forecast counts the repository root checkout only; the run also migrates worktrees under .worktrees/.[/dim]")
+
+
 def _show_migration_plan_and_confirm(
     migrations_needed: Sequence[BaseMigration],
     *,
@@ -807,6 +847,8 @@ def _show_migration_plan_and_confirm(
     verbose: bool,
     confirm: bool,
     target_version: str,
+    no_worktrees: bool = True,
+    dry_run_result: UpgradeResult | None = None,
 ) -> None:
     """T021: render the migration-plan table and gate on the confirm prompt.
 
@@ -825,23 +867,10 @@ def _show_migration_plan_and_confirm(
     prompts = not dry_run and not confirm
     if json_output and not prompts:
         return
-    forecast = _forecast_migrations(project_path, target_version, migrations_needed)
+    # A dry run already holds the verdicts; only a real run needs its own forecast first.
+    forecast = _forecast_migrations(project_path, target_version, migrations_needed, dry_run_result=dry_run_result)
     if not json_output:
-        table = Table(title=forecast.title(), show_lines=False, header_style="bold cyan")
-        table.add_column("Migration", style="bright_white")
-        table.add_column("Description", style="dim")
-        table.add_column("Target", style="cyan")
-        table.add_column("Forecast")
-
-        for migration in migrations_needed:
-            table.add_row(
-                migration.migration_id,
-                migration.description,
-                migration.target_version,
-                forecast.verdict(migration.migration_id),
-            )
-
-        console.print(table)
+        _print_migration_plan(forecast, migrations_needed, project_path=project_path, no_worktrees=no_worktrees)
         console.print()
 
         _print_dry_run_provisioning_notice(project_path, dry_run=dry_run, json_output=json_output)
@@ -904,6 +933,38 @@ def _show_migration_plan_and_confirm(
         if not proceed:
             console.print("[yellow]Upgrade cancelled.[/yellow]")
             raise typer.Exit(0)
+
+
+def _run_migrations(
+    project_path: Path,
+    *,
+    target_version: str,
+    dry_run: bool,
+    confirm: bool,
+    no_worktrees: bool,
+    worktree_selection: WorktreeSelection,
+    json_output: bool,
+) -> UpgradeResult:
+    """The command's one migration run (dry or real)."""
+    from specify_cli.upgrade.runner import MigrationRunner
+
+    # auto_commit: the runner commits each worktree's upgrade churn on its
+    # own branch (#2385) so a later `spec-kitty consolidate` isn't blocked by
+    # dirty coord/lane worktrees. D-10: the worktree-scope decision, not a
+    # bare `not dry_run`. The main checkout is committed by the finalizer.
+    try:
+        return MigrationRunner(project_path, console).upgrade(
+            target_version,
+            dry_run=dry_run,
+            force=confirm,  # pass the unified confirm flag
+            include_worktrees=not no_worktrees,
+            auto_commit=should_auto_commit_for_worktree(project_path, dry_run=dry_run),
+            worktree_selection=worktree_selection,
+        )
+    except MigrationLedgerLockTimeoutError as exc:
+        # Another process holds the ledger lock: a refusal, not a crash (#6613).
+        _render_ledger_lock_refusal(exc, json_output=json_output)
+        raise typer.Exit(1) from exc
 
 
 def _stamp_no_migrations_metadata(kittify_dir: Path, *, target_version: str, dry_run: bool) -> None:
@@ -2848,6 +2909,19 @@ def upgrade(
                 worktree_selection=worktree_selection,
             )
         else:
+            run_migrations = functools.partial(
+                _run_migrations,
+                project_path,
+                target_version=target_version,
+                dry_run=dry_run,
+                confirm=confirm,
+                no_worktrees=no_worktrees,
+                worktree_selection=worktree_selection,
+                json_output=json_output,
+            )
+            # A dry run renders the plan from its own result (one dry run, #7993);
+            # a real run forecasts first, because the prompt comes before it.
+            result = run_migrations() if dry_run else None
             _show_migration_plan_and_confirm(
                 migrations_needed,
                 project_path=project_path,
@@ -2856,26 +2930,11 @@ def upgrade(
                 verbose=verbose,
                 confirm=confirm,
                 target_version=target_version,
+                no_worktrees=no_worktrees,
+                dry_run_result=result,
             )
-
-            # auto_commit: the runner commits each worktree's upgrade churn on its
-            # own branch (#2385) so a later `spec-kitty consolidate` isn't blocked by
-            # dirty coord/lane worktrees. D-10: the worktree-scope decision, not a
-            # bare `not dry_run`. The main checkout is committed by the finalizer
-            # below.
-            try:
-                result = MigrationRunner(project_path, console).upgrade(
-                    target_version,
-                    dry_run=dry_run,
-                    force=confirm,  # pass the unified confirm flag
-                    include_worktrees=not no_worktrees,
-                    auto_commit=should_auto_commit_for_worktree(project_path, dry_run=dry_run),
-                    worktree_selection=worktree_selection,
-                )
-            except MigrationLedgerLockTimeoutError as exc:
-                # Another process holds the ledger lock: a refusal, not a crash (#6613).
-                _render_ledger_lock_refusal(exc, json_output=json_output)
-                raise typer.Exit(1) from exc
+            if result is None:
+                result = run_migrations()
             manual_review_paths = _collect_manual_review_paths(result.migration_results)
             outcome = UpgradeOutcome(
                 result=result,
