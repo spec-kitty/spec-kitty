@@ -10,7 +10,6 @@ audience:
 related:
 - api/agent-subcommands
 - api/agent_profiles
-- api/batch-api-contract
 - api/charter-commands
 - api/cli-commands
 - api/configuration
@@ -40,7 +39,6 @@ conceptual background see [Explanation](../architecture/README.md).
 - [Slash commands](slash-commands.md) — agent-facing `/spec-kitty.*` commands.
 - [Charter commands](charter-commands.md) — the `charter` subcommands.
 - [Orchestrator API](orchestrator-api.md) — external orchestration contract.
-- [Batch Event Ingest API](batch-api-contract.md) — the batch endpoint wire contract.
 
 ## Configuration and schemas
 

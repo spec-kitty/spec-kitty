@@ -13,9 +13,6 @@
 kind: retired-surface-burndown
 version: 2
 entries:
-  - page: api/batch-api-contract.md
-    issue: "#7526"
-    surfaces: {"spec-kitty auth": 1, "src/specify_cli/delivery": 1, "src/specify_cli/sync": 3, "src/specify_cli/tracker/saas_service.py": 1}
   - page: guides/how-to/monitoring/use-dashboard.md
     issue: "#7523"
     surfaces: {"/spec-kitty.dashboard": 1, "spec-kitty dashboard": 2}
@@ -25,6 +22,3 @@ entries:
   - page: migrations/tracker-egress-refusal.md
     issue: "#7527"
     surfaces: {"spec-kitty sync": 9}
-  - page: operations/manual-test-plan.md
-    issue: "#7528"
-    surfaces: {"spec-kitty auth": 6}

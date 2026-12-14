@@ -112,8 +112,7 @@ _SUBSTANCE_PHRASES: Final[tuple[tuple[str, str], ...]] = (
     ),
     (
         "How to Tell -- why sync doctor, not a tracker-side command",
-        "the `spec-kitty tracker` command group is **conditionally registered** "
-        "and does not exist at all unless hosted SaaS sync is armed on the machine",
+        "The sync transport and `sync doctor` were removed, the arming variable is no longer read, and `spec-kitty tracker` is always registered.",
     ),
     (
         "Which Commands Are Gated -- the four non-gated commands construct no connector",

@@ -1,16 +1,18 @@
 ---
 title: 'Comprehensive Manual Test Plan'
 description: 'Full-ecosystem manual verification plan for Spec Kitty Beta/GA readiness: SaaS staging, CLI, tracker connectors, and webhook integrations across all repositories.'
-doc_status: active
+doc_status: deprecated
 kind: Reference
 audience:
 - profile: internal/maintainer
   guidance_text: Written for the Maintainer reader.
-updated: '2026-08-10T00:00:00Z'
+updated: '2026-12-14T00:00:00Z'
 related:
 - operations
 ---
 # Spec Kitty: Comprehensive Manual Test Plan
+
+> **Archived 2026-12-14.** This plan (dated 2026-03-01) tested the hosted platform, whose client surfaces were removed from this repository in #6164. It is kept as history and is no longer published or maintained here.
 
 **Date**: 2026-03-01
 **Scope**: Full ecosystem verification across all repositories

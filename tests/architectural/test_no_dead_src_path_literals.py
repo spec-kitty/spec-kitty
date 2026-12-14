@@ -134,12 +134,6 @@ _ALLOWED_DEAD_LITERALS: dict[str, dict[str, str]] = {
     # removed with the frozen hosted/sync/drain machinery (relocated to the
     # companion event-router repo). Kept as history/architecture record rather
     # than rewritten; the paths no longer resolve on disk.
-    "docs/api/batch-api-contract.md": {
-        "src/specify_cli/sync/emitter.py": "wire-contract history: the doc says this module was deleted with the sync transport",
-        "src/specify_cli/sync/batch.py": "wire-contract history: the doc says this module was deleted with the sync transport",
-        "src/specify_cli/delivery/receivers.py": "wire-contract history: the doc says this module was removed with the delivery subsystem",
-        "src/specify_cli/tracker/saas_service.py": "#6164 removal history: the SaaS tracker service was removed with the frozen hosted surfaces",
-    },
     "docs/api/profile-invocation.md": {
         "src/auth/token.py": "hypothetical artifact ref inside a JSON event example",
     },
