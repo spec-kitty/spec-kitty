@@ -1,7 +1,7 @@
 """Typed refusals that the seam and its callers in other layers share.
 
-Three refusals a caller above or beside the seam has to catch, and one refusal
-code. They are defined here, in the package that owns the seam, so
+Three refusals a caller above or beside the seam has to catch, and four refusal
+codes. They are defined here, in the package that owns the seam, so
 ``mission_runtime``, ``runtime`` and ``specify_cli`` name one type from one place:
 
 * :class:`StatusReadPathNotFound` and :class:`MissionSelectorAmbiguous`, the two
@@ -12,6 +12,9 @@ code. They are defined here, in the package that owns the seam, so
   ``specify_cli.coordination.commit_router`` raises and re-exports, and
   ``CONSOLIDATED_CHECKOUT_MISMATCH``, the code it shares with
   ``ActionContextError``; ``mission_runtime.resolution`` still exposes the code.
+* The codes of the placement guard against a missing ``meta.json`` (#8176),
+  ``MISSION_METADATA_UNRECORDED`` and ``MISSION_METADATA_NOT_CHECKED_OUT``, and
+  ``PLANNING_WRITE_REF_UNAVAILABLE``; ``mission_runtime.resolution`` exposes them.
 
 The old import paths stay as re-exports of the same objects, so existing imports
 and ``except`` clauses are unaffected.
@@ -34,6 +37,9 @@ from pathlib import Path
 
 __all__ = [
     "CONSOLIDATED_CHECKOUT_MISMATCH",
+    "MISSION_METADATA_NOT_CHECKED_OUT",
+    "MISSION_METADATA_UNRECORDED",
+    "PLANNING_WRITE_REF_UNAVAILABLE",
     "ClosedPhaseWriteRefused",
     "MissionSelectorAmbiguous",
     "StatusReadPathNotFound",
@@ -43,6 +49,16 @@ __all__ = [
 #: landing (``assert_consolidated_write_checkout`` raises it as an ``ActionContextError`` code).
 #: The one definition; ``mission_runtime.resolution`` and the package root re-export it.
 CONSOLIDATED_CHECKOUT_MISMATCH = "CONSOLIDATED_CHECKOUT_MISMATCH"
+
+#: #8176: the codes of ``mission_runtime.resolution.MissionMetadataAbsent`` (no ``meta.json`` where a
+#: write would land). ``UNRECORDED``: nothing records the Mission. ``NOT_CHECKED_OUT``: refs record
+#: it and none names a destination. The class stays beside its base class in ``resolution.py``.
+MISSION_METADATA_UNRECORDED = "MISSION_METADATA_UNRECORDED"
+MISSION_METADATA_NOT_CHECKED_OUT = "MISSION_METADATA_NOT_CHECKED_OUT"
+
+#: The ``error_code`` of ``mission_runtime.resolution.PlanningWriteRefUnavailable`` (#7860), which
+#: a gate that renders the refusal reports (#8176).
+PLANNING_WRITE_REF_UNAVAILABLE = "PLANNING_WRITE_REF_UNAVAILABLE"
 
 _STATUS_READ_PATH_NOT_FOUND_CODE = "STATUS_READ_PATH_NOT_FOUND"
 _MISSION_AMBIGUOUS_SELECTOR_CODE = "MISSION_AMBIGUOUS_SELECTOR"

@@ -344,9 +344,6 @@ def check_branches(repo_root: Path, branches: Sequence[str]) -> list[FreshnessVe
     return _check_probes(repo_root, [_Probe(branch) for branch in branches])
 
 
-_PLANNING_WRITE_REF_UNAVAILABLE = "PLANNING_WRITE_REF_UNAVAILABLE"
-
-
 def _evidence_probe(repo_root: Path, mission_slug: str, owned: OwnedCheckout | None) -> _Probe | None:
     """Status evidence branch (side-effect-free seam read) and its alias-scoped status-log paths (ADR 2026-10-05-1).
 
@@ -365,7 +362,7 @@ def _evidence_probe(repo_root: Path, mission_slug: str, owned: OwnedCheckout | N
     except ActionContextError:
         return None
     except (PlanningCheckoutMissing, PlanningWriteRefUnavailable) as exc:
-        code = getattr(exc, "error_code", _PLANNING_WRITE_REF_UNAVAILABLE)
+        code = exc.error_code
         raise OriginFreshnessRefused(code, [code], [], str(exc)) from exc
     aliases = sorted(mission_dir_aliases(repo_root, mission_slug))
     return _Probe(branch, tuple(f"{KITTY_SPECS_DIR}/{alias}/{_STATUS_LOG}" for alias in aliases))

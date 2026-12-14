@@ -80,6 +80,9 @@ from mission_runtime.mission_resolver_port import MissionResolver
 # ``mission_runtime`` cross-submodule import in this file avoids.
 from mission_runtime.refusals import (
     CONSOLIDATED_CHECKOUT_MISMATCH,
+    MISSION_METADATA_NOT_CHECKED_OUT,
+    MISSION_METADATA_UNRECORDED,
+    PLANNING_WRITE_REF_UNAVAILABLE,
     MissionSelectorAmbiguous,
     StatusReadPathNotFound,
 )
@@ -1284,6 +1287,8 @@ PLANNING_CHECKOUT_MISSING = "PLANNING_CHECKOUT_MISSING"
 class PlanningWriteRefUnavailable(RuntimeError):
     """The planning lane's write branch cannot be decided: ``meta.json`` or git is unreadable (#7860, NFR-002)."""
 
+    error_code: str = PLANNING_WRITE_REF_UNAVAILABLE
+
     def __init__(self, mission_slug: str, reason: str) -> None:
         self.mission_slug = mission_slug
         self.reason = reason
@@ -1753,8 +1758,6 @@ def _planned_on_target_refusal(repo_root: Path, recorded: Sequence[_RecordingRef
     )
 
 
-MISSION_METADATA_UNRECORDED = "MISSION_METADATA_UNRECORDED"
-MISSION_METADATA_NOT_CHECKED_OUT = "MISSION_METADATA_NOT_CHECKED_OUT"
 _UNRECORDED_FOLDER = (
     "no meta.json for it is in the repository root checkout or on any local or remote branch, "
     "so nothing records where its work belongs and the checked-out branch is not used as a guess. "
