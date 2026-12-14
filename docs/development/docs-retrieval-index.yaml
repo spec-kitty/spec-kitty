@@ -4470,9 +4470,9 @@ pages:
     - {slug: "spec-kitty-agent-mission-acceptance-verdict", text: "spec-kitty agent mission acceptance-verdict", level: 2}
     - {slug: "spec-kitty-agent-mission-branch-context", text: "spec-kitty agent mission branch-context", level: 2}
     - {slug: "spec-kitty-agent-mission-check-prerequisites", text: "spec-kitty agent mission check-prerequisites", level: 2}
+    - {slug: "spec-kitty-agent-mission-consolidate", text: "spec-kitty agent mission consolidate", level: 2}
     - {slug: "spec-kitty-agent-mission-create", text: "spec-kitty agent mission create", level: 2}
     - {slug: "spec-kitty-agent-mission-finalize-tasks", text: "spec-kitty agent mission finalize-tasks", level: 2}
-    - {slug: "spec-kitty-agent-mission-merge", text: "spec-kitty agent mission merge", level: 2}
     - {slug: "spec-kitty-agent-mission-record-analysis", text: "spec-kitty agent mission record-analysis", level: 2}
     - {slug: "spec-kitty-agent-mission-repair", text: "spec-kitty agent mission repair", level: 2}
     - {slug: "spec-kitty-agent-mission-setup-plan", text: "spec-kitty agent mission setup-plan", level: 2}
@@ -5008,7 +5008,7 @@ pages:
     - {slug: "docsite-build-doc-kitty", text: "Docsite build (doc-kitty)", level: 2}
     - {slug: "charter-md-project-principles", text: "charter.md (Project Principles)", level: 2}
     - {slug: "mission-configuration-advanced", text: "Mission Configuration (Advanced)", level: 2}
-    - {slug: "hosted-repository-opt-in-for-live-drain", text: "hosted (repository opt-in for live drain)", level: 2}
+    - {slug: "hosted-no-longer-read", text: "hosted (no longer read)", level: 2}
     - {slug: "ledger-local-execution-state-projection-refresh", text: "ledger (local execution-state projection refresh)", level: 2}
     - {slug: "vcs-configuration", text: "VCS configuration", level: 2}
     - {slug: "project-level-vcs-settings", text: "Project-Level VCS Settings", level: 3}
