@@ -35,7 +35,7 @@ from pathlib import Path
 
 import pytest
 
-from tests._meta_write_support import accept_before_consolidate
+from tests._meta_write_support import accept_before_consolidate, record_fixture_acceptance
 
 # Each case drives ~50 real CLI calls over four work packages; the default 240 s budget is too
 # tight on a loaded runner, so the cases carry their own (pytest.ini: mark, never raise the default).
@@ -213,6 +213,7 @@ def test_hollow_and_self_approved_work_packages_are_refused(tmp_path: Path, topo
     before = lanes_of(mission)
     assert all(before.get(wp) == "approved" for wp in ("WP01", "WP02", "WP03", "WP04")), f"fixture: every WP must reach approved; lanes={before}"
     accept(mission)
+    record_fixture_acceptance(mission.repo, mission.slug)  # #8241: committed before the snapshot, so consolidate's helper call is a no-op
     main_before = _git(mission.repo, "rev-parse", "main")
 
     consolidated = _sk(mission, "consolidate", "--mission", mission.slug)
