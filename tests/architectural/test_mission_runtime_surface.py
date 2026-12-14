@@ -229,6 +229,9 @@ _PUBLIC_SURFACE = sorted(
         # #8149: the closed-phase write gate the write seam calls before staging.
         "assert_consolidated_write_checkout",
         "CONSOLIDATED_CHECKOUT_MISMATCH",
+        # #8231: implement refuses to claim on a coordination Mission whose consolidation has closed.
+        "CLAIM_ON_CONSOLIDATED_MISSION",
+        "consolidation_closed",
         # #8149: lets the verdict commands warn about a consolidation record left open after the landing.
         "open_consolidation_record_after_landing",
         "placement_seam",
