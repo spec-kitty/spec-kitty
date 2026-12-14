@@ -18,6 +18,8 @@ import sys
 from pathlib import Path
 
 import typer
+
+from tests._meta_write_support import record_fixture_acceptance
 from typer.testing import CliRunner
 
 from specify_cli.cli.commands.agent.status import app as status_app
@@ -201,6 +203,8 @@ def build_and_approve(m: Mission, wp: str) -> None:
 
 
 def consolidate(m: Mission, *extra: str) -> tuple[int, str]:
+    if "--abort" not in extra and "--resume" not in extra:
+        record_fixture_acceptance(m.repo, m.slug)
     proc = subprocess.run(
         [*_CLI, "consolidate", "--mission", m.slug, "--yes", *extra],
         cwd=m.repo,

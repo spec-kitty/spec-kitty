@@ -11,6 +11,7 @@ from specify_cli.frontmatter import write_frontmatter
 from specify_cli.status.models import Lane, ReviewResult, StatusEvent, StatusSnapshot
 from specify_cli.status.reducer import materialize
 from tests._support.status_seed import seed_status_event
+from tests._meta_write_support import ACCEPTED_META_FIELDS
 
 DEFAULT_CREATED_AT = "2026-05-02T08:31:36.083678+00:00"
 DEFAULT_EVENT_AT = "2026-05-02T08:45:00+00:00"
@@ -131,6 +132,7 @@ def create_mission_fixture(
     mission_id: str = DEFAULT_MISSION_ID,
     title: str = "3.2.0 Workflow Reliability Blockers",
     branch_context: BranchContext | None = None,
+    accepted: bool = False,
 ) -> MissionFixture:
     """Create a temporary repo root, mission directory, tasks dir, and meta.json."""
 
@@ -145,6 +147,7 @@ def create_mission_fixture(
         "title": title,
         "mission_type": "software-dev",
         "created_at": DEFAULT_CREATED_AT,
+        **(ACCEPTED_META_FIELDS if accepted else {}),
     }
     (mission_dir / "meta.json").write_text(json.dumps(meta, indent=2, sort_keys=True) + "\n", encoding="utf-8")
 

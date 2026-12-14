@@ -64,6 +64,7 @@ from specify_cli.consolidation.config import MergeStrategy
 from specify_cli.consolidation.done_bookkeeping import _durable_done_wps_on_coordination_ref
 from specify_cli.status import Lane, StatusEvent, get_wp_lane, resolve_lane_alias
 from tests.terminus.conftest import implementer_claim_events, record_evidence_prerequisites
+from tests._meta_write_support import ACCEPTED_META_FIELDS
 
 pytestmark = [pytest.mark.integration, pytest.mark.git_repo, pytest.mark.non_sandbox]
 
@@ -105,6 +106,7 @@ def _write_meta(feature_dir: Path) -> None:
         "mid8": MID8,
         "mission_number": None,
         "mission_type": "software-dev",
+        **ACCEPTED_META_FIELDS,
         "target_branch": "main",
         "coordination_branch": COORD_BRANCH,
         "purpose_tldr": "WP04 durable-done reader resume-coherence pin",

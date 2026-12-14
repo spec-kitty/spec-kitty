@@ -51,6 +51,7 @@ from specify_cli.consolidation import phase_bookkeeping
 from tests.consolidation.executor_family import patch_executor_family
 from tests.terminus.conftest import implementer_claim_events
 from specify_cli.git.bookkeeping_commit import commit_merge_bookkeeping as _REAL_COMMIT_MERGE_BOOKKEEPING
+from tests._meta_write_support import ACCEPTED_META_FIELDS
 
 
 pytestmark = [pytest.mark.git_repo, pytest.mark.non_sandbox]
@@ -327,6 +328,7 @@ def _write_meta(feature_dir: Path, slug: str, *, mission_id: str | None = None) 
         "mission_slug": slug,
         "mission_number": None,
         "mission_type": "software-dev",
+        **ACCEPTED_META_FIELDS,
         "target_branch": "main",
         "purpose_tldr": "data-loss regression pin",
         "purpose_context": "real-merge planning-artifact reach-target test",
@@ -598,6 +600,7 @@ def _bootstrap_legacy_planning_only_mission(
         "mission_slug": slug,
         "mission_number": None,
         "mission_type": "software-dev",
+        **ACCEPTED_META_FIELDS,
         "target_branch": "main",
         "purpose_tldr": "legacy planning-only invariant pin",
         "purpose_context": "post-merge invariant must classify the dirtied meta.json",
@@ -1573,6 +1576,7 @@ def _write_coord_retaining_meta(feature_dir: Path, slug: str) -> None:
         "mission_slug": slug,
         "mission_number": None,
         "mission_type": "software-dev",
+        **ACCEPTED_META_FIELDS,
         "target_branch": "main",
         "coordination_branch": _RETENTION_MISSION_BRANCH,
         "mission_branch": _RETENTION_MISSION_BRANCH,

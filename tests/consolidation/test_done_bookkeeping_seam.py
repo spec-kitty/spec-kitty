@@ -20,6 +20,7 @@ import pytest
 import typer
 
 from specify_cli.consolidation import done_bookkeeping as db
+from tests._meta_write_support import ACCEPTED_META_FIELDS
 from specify_cli.consolidation import phase_claim
 from specify_cli.status import (
     CurrentWpState,
@@ -860,6 +861,10 @@ def _build_approved_prefix_coord_mission(tmp_path: Path) -> tuple[CoordMission, 
     (mission.feature_dir / "tasks").mkdir(exist_ok=True)
     _write_manifest(mission, ("WP01",))
     _write_wp_file(mission, "WP01")
+    meta_path = mission.feature_dir / "meta.json"
+    meta_path.write_text(
+        json.dumps({**json.loads(meta_path.read_text(encoding="utf-8")), **ACCEPTED_META_FIELDS}, indent=2, sort_keys=True) + "\n", encoding="utf-8"
+    )
     with (mission.feature_dir / "status.events.jsonl").open("a", encoding="utf-8") as log:
         for event in _approve_events(mission, "WP01"):
             log.write(json.dumps(event, sort_keys=True) + "\n")
