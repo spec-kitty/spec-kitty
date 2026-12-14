@@ -350,9 +350,11 @@ def stranded_verdict_findings(feature_dir: Path) -> list[ProvenanceFinding]:
 
 
 def _repository_relative(feature_dir: Path, path: Path) -> str:
-    """*path* (under *feature_dir*) as ``kitty-specs/<mission>/...``, the path inside any checkout."""
+    """*path* (under *feature_dir*) as ``kitty-specs/<mission>/...``, the Mission's path inside any checkout."""
+    from specify_cli.core.constants import KITTY_SPECS_DIR
+
     inside = path.resolve().relative_to(feature_dir.resolve())
-    return (Path(feature_dir.parent.name) / feature_dir.name / inside).as_posix()
+    return (Path(KITTY_SPECS_DIR) / feature_dir.name / inside).as_posix()
 
 
 def _backfill_event_for_wp(
