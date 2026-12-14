@@ -3,7 +3,7 @@ title: 'Context: Charter'
 description: 'Glossary context for the canonical Charter governing term (glossary authority 3) plus the Doctrine domain model and artifact taxonomy for governance behavior and constraints.'
 doc_status: active
 kind: Explanation
-updated: '2026-11-13T00:00:00Z'
+updated: '2026-12-14T00:00:00Z'
 audience:
 - profile: internal/maintainer
   guidance_text: Use these definitions when you set up, activate or change a project's charter and its packs.
@@ -775,7 +775,7 @@ flip; see mission `retire-doctrine-term-01M0JMK9`).
 
 | | |
 |---|---|
-| **Definition** | A committed snapshot (a count or a set of entries) that one architectural gate compares the live tree against. Each gate keeps its own baseline next to its allowlist; the central file `tests/architectural/_baselines.yaml` and its meta-test were retired on 2026-12-13 (charter Allowlist Policy). A ratchet baseline only moves in the decreasing direction during normal development; a new site outside it fails CI. Org packs may declare additional ratchet metrics via governance policies, but cannot lower an existing shipped baseline. |
+| **Definition** | A committed snapshot (a count or a set of entries) that one architectural gate compares the live tree against. Each gate keeps its own baseline next to its allowlist; the central file `tests/architectural/_baselines.yaml` and its meta-test were retired on 2026-12-13 (charter Allowlist Policy). A new site outside a baseline fails CI, and a gate that checks for stale entries fails on an entry that no longer applies; nothing compares a baseline's size. Org packs may declare additional ratchet metrics via governance policies, but cannot lower an existing shipped baseline. |
 | **Context** | Doctrine |
 | **Status** | canonical |
 | **Applicable to** | `2.x` |

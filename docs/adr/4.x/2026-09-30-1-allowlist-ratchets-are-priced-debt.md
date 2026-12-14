@@ -5,7 +5,7 @@ status: Accepted
 doc_status: active
 kind: ADR
 date: '2026-09-30'
-updated: '2026-12-13T00:00:00Z'
+updated: '2026-12-14T00:00:00Z'
 ---
 
 # ADR: allowlist ratchets are priced debt
@@ -173,8 +173,9 @@ or in the mission that drains it. Existing lists are drained as campsite work.
 - A transient allowlist is **not** recorded in `tests/architectural/_baselines.yaml`.
   That file and its size caps are retired. Each allowlist is held by its own gate: a new
   site fails. A gate that also fails on a stale entry keeps that check; none is added.
-  The file and its meta-test (`tests/architectural/test_ratchet_baselines.py`) are removed
-  by a follow-up change; until that lands they stay a mandatory check.
+  The file and its meta-test (`tests/architectural/test_ratchet_baselines.py`) were removed
+  with it, and so was the own-root ratio floor of the reachability guard, which was the same
+  kind of central size compare (operator ruling, 2026-12-13: "Yes, intended").
 - An entry names **an owner and the condition under which it ends**. It carries a date
   only where someone will act on that date. The tracker-issue and "exit date" requirements
   of the decision above are withdrawn, and its last bullet reads: a list with no owner or

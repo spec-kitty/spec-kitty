@@ -334,8 +334,8 @@ pair** — the two surfaces CI actually defends, which agree with each other and
   by `tests/architectural/test_pyproject_shape.py`.
 - **Import direction (the layer chain)** — the `landscape` fixture in
   `tests/architectural/conftest.py` + `tests/architectural/test_layer_rules.py`, enforced by
-  pytestarch `LayerRule`s, the `TestLayerCoverage` meta-tests, and the shrink-only
-  `mission_runtime` and `runtime` outbound ledgers.
+  pytestarch `LayerRule`s, the `TestLayerCoverage` meta-tests, and the
+  `mission_runtime` and `runtime` outbound ledgers (checked for new and stale entries).
 
 ```
 kernel <- charter <- {glossary, runtime, mission_runtime} <- specify_cli
