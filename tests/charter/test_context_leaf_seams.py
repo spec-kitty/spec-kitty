@@ -187,15 +187,16 @@ class TestFormatInlineBodies:
 class TestExtractPolicySummary:
     def test_extracts_bullets_under_policy_summary_heading(self) -> None:
         content = "# Charter\n\n## Policy Summary\n\n- Intent: ship value\n- Testing: pytest\n\n## Next Section\n- not included\n"
-        assert _extract_policy_summary(content) == ["Intent: ship value", "Testing: pytest"]
+        assert _extract_policy_summary(content).items == ("Intent: ship value", "Testing: pytest")
 
-    def test_falls_back_to_first_bullets_when_heading_absent(self) -> None:
-        content = "# Charter\n\n- loose bullet one\n- loose bullet two\n"
-        assert _extract_policy_summary(content) == ["loose bullet one", "loose bullet two"]
+    def test_continuation_lines_join_their_bullet(self) -> None:
+        content = "## Policy Summary\n\n- first line\n  second line\n- next\n\n  indented after a blank\n\nunindented prose\n---\n"
+        assert _extract_policy_summary(content).items == ("first line second line", "next indented after a blank")
 
-    def test_fallback_caps_at_eight_items(self) -> None:
-        content = "\n".join(f"- item {i}" for i in range(12))
-        assert _extract_policy_summary(content) == [f"item {i}" for i in range(8)]
+    def test_fallback_is_a_counted_excerpt_when_heading_absent(self) -> None:
+        summary = _extract_policy_summary("\n".join(f"- item {i}" for i in range(12)))
+        assert summary.items == tuple(f"item {i}" for i in range(8))
+        assert (summary.omitted, summary.from_section) == (4, False)
 
 
 # ---------------------------------------------------------------------------

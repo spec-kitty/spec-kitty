@@ -21,6 +21,7 @@ from pathlib import Path
 
 import pytest
 
+from charter.activation.charter_md_parsing import PolicySummary
 from charter.activation.context import (
     _ActionGovernanceBundle,
     _load_references,
@@ -80,7 +81,7 @@ def _render_reference_block(action: str) -> str:
     text = _render_bootstrap_text(
         charter_path=_CHARTER_DIR / "charter.md",
         action=action,
-        summary=[],
+        summary=PolicySummary(),
         governance_bundle=_empty_bundle(),
         references=references,
     )

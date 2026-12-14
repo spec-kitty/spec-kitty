@@ -30,7 +30,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import TYPE_CHECKING
 
-from charter.activation.charter_md_parsing import _extract_policy_summary
+from charter.activation.charter_md_parsing import PolicySummary, _extract_policy_summary
 from charter.activation.context_renderers.bootstrap_text import _render_bootstrap_text
 from charter.activation.context_renderers.compact_governance import (
     _render_compact_from_bundle,
@@ -175,7 +175,7 @@ def build_bootstrap_context_result(
         summary = _extract_policy_summary(charter_content)
     else:
         charter_content = ""
-        summary = []
+        summary = PolicySummary()
     references = _load_references(canonical_root)
     charter_config = _load_governance_charter_config(repo_root, scope=scope)
     text = _render_bootstrap_text(

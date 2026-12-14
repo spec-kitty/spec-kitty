@@ -1,0 +1,75 @@
+"""``charter context`` delivers the whole Policy Summary, or says it did not (#7908).
+
+The guarantee, stated at the public command surface so it survives a
+reimplementation of the rendering: the governance context an agent receives is
+complete, or it is visibly marked incomplete, naming what was left out and
+where to read it. It was broken by a silent cap of eight bullets, each cut to
+its first line.
+"""
+
+from __future__ import annotations
+
+import json
+from pathlib import Path
+
+import pytest
+from typer.testing import CliRunner
+
+pytestmark = pytest.mark.fast
+
+_GOVERNANCE_YAML = "charter:\n  template_set: software-dev-default\n  selected_paradigms: []\n  selected_directives: []\n  available_tools: []\n"
+
+# Sixteen principles; every third one spans two lines.
+_PRINCIPLES = [(f"P{i}: principle {i} opens here", f"and principle {i} closes on a second line" if i % 3 == 0 else "") for i in range(1, 17)]
+
+
+def _bullets_markdown() -> str:
+    return "\n".join(f"- {head}\n  {tail}" if tail else f"- {head}" for head, tail in _PRINCIPLES)
+
+
+def _context_text(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, charter_md: str, *, as_json: bool) -> str:
+    """Run the real ``spec-kitty charter context`` on a project holding *charter_md*."""
+    import specify_cli.cli.commands.charter as charter_pkg
+    from specify_cli.cli.commands.charter import charter_app
+
+    repo_root = tmp_path / "repo"
+    charter_dir = repo_root / ".kittify" / "charter"
+    charter_dir.mkdir(parents=True)
+    (charter_dir / "charter.md").write_text(charter_md, encoding="utf-8")
+    (charter_dir / "governance.yaml").write_text(_GOVERNANCE_YAML, encoding="utf-8")
+    (repo_root / ".kittify" / "config.yaml").write_text("mission_type_activations:\n  - software-dev\n", encoding="utf-8")
+    monkeypatch.setattr(charter_pkg, "find_repo_root", lambda *_a, **_k: repo_root)
+
+    args = ["context", "--action", "implement", "--no-mark-loaded"]
+    result = CliRunner().invoke(charter_app, [*args, "--json"] if as_json else args)
+    assert result.exit_code == 0, result.output
+    text = json.loads(result.output)["text"] if as_json else result.output
+    # The terminal rendering wraps long lines; compare on whitespace-normalised text.
+    return " ".join(text.split())
+
+
+@pytest.mark.parametrize("as_json", [True, False], ids=["json", "text"])
+def test_authored_policy_summary_is_delivered_whole(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, as_json: bool) -> None:
+    charter_md = f"# Project Charter\n\n## Policy Summary\n\n{_bullets_markdown()}\n\n## Other\n\n- outside the summary\n"
+
+    text = _context_text(tmp_path, monkeypatch, charter_md, as_json=as_json)
+
+    missing = [part for head, tail in _PRINCIPLES for part in (head, tail) if part and part not in text]
+    assert missing == []
+    assert "INCOMPLETE" not in text
+
+
+@pytest.mark.parametrize("as_json", [True, False], ids=["json", "text"])
+def test_excerpt_without_a_summary_section_is_marked_incomplete(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, as_json: bool) -> None:
+    # No "## Policy Summary" heading: the command can only excerpt the document.
+    charter_md = f"# Project Charter\n\n## Principles\n\n{_bullets_markdown()}\n"
+
+    text = _context_text(tmp_path, monkeypatch, charter_md, as_json=as_json)
+
+    omitted = [head for head, _tail in _PRINCIPLES if head not in text]
+    assert omitted, "this charter is expected to exceed what the excerpt shows; if it no longer does, the bound is gone"
+    assert "INCOMPLETE" in text
+    assert f"{len(_PRINCIPLES) - len(omitted)} of {len(_PRINCIPLES)}" in text
+    assert f"{len(omitted)} more are not shown" in text
+    assert "Read the full charter:" in text
+    assert "charter.md" in text.split("Read the full charter:", 1)[1]

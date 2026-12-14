@@ -253,13 +253,6 @@ class TestBootstrapTextSeam:
 
     # -- S3776 decomposition helpers (bootstrap_text.py:165 -> 19, WP03) --
 
-    def test_append_policy_summary_lines_with_summary_caps_at_eight(self) -> None:
-        lines: list[str] = []
-        bootstrap_text._append_policy_summary_lines(lines, [f"item-{i}" for i in range(12)])
-        assert len(lines) == 8  # (caps at eight)
-        assert lines[0] == "  - item-0"
-        assert lines[-1] == "  - item-7"
-
     def test_append_block_adds_separator_for_content_and_skips_empty(self) -> None:
         lines: list[str] = ["existing"]
         bootstrap_text._append_block(lines, "new block")
