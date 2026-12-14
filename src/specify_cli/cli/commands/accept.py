@@ -46,6 +46,7 @@ from specify_cli.migration.verdict_provenance_backfill import stranded_verdict_f
 from specify_cli.consolidation.baseline import (
     PrMergeEvidence,
     PrMergeEvidenceError,
+    landing_recorded_by_pr_merge,
     verify_pr_merge_evidence,
 )
 from specify_cli.consolidation.canceled_attestation import ATTEST_REASON_FLAG, AttestationError
@@ -77,6 +78,9 @@ from specify_cli.task_utils import (
 )
 
 logger = logging.getLogger(__name__)
+
+#: #8219: ``accept`` after ``consolidate`` closed the Mission. Refused before anything is written.
+_CONSOLIDATION_ALREADY_CLOSED = "CONSOLIDATION_ALREADY_CLOSED"
 
 
 def _stranded_verdict_provenance_note(feature_dir: Path) -> str | None:
@@ -1071,6 +1075,42 @@ def _resolve_mission_identity(
     return mission_dir.name, mission_dir
 
 
+def _refuse_after_closed_consolidation(mission_slug: str, mission_dir: Path, json_output: bool, tracker: StepTracker) -> None:
+    """Refuse ``accept`` once ``consolidate`` has closed the Mission, before anything is written (#8219).
+
+    The supported order is ``accept``, then ``consolidate``. After the close the lane branches are
+    gone and every route used to fail late, with an evidence refusal that asked for the pruned lanes
+    back. Closed means the one landed reader (:func:`mission_runtime.landing.mission_has_landed`)
+    answers ``True`` and the landing is not one ``accept --mode pr --merge-commit`` recorded (#8161),
+    whose re-run stays allowed. Recording acceptance after a close is not supported yet.
+    """
+    from mission_runtime.landing import mission_has_landed
+    from specify_cli.mission_metadata import load_meta_or_empty
+
+    if not mission_has_landed(mission_dir):
+        return
+    meta = load_meta_or_empty(mission_dir)
+    if landing_recorded_by_pr_merge(meta):
+        return
+    target = str(meta.get("target_branch") or "the target branch")
+    landing = str(meta.get("merged_commit") or "").strip()
+    landed_at = f" at {landing[:12]}" if landing else ""
+    message = (
+        f"{_CONSOLIDATION_ALREADY_CLOSED}: Mission {mission_slug} is already consolidated: its landing on "
+        f"{target}{landed_at} is recorded, so `spec-kitty accept` cannot run on it. Nothing was written. "
+        "The supported order is `spec-kitty accept` before `spec-kitty consolidate`: accept a Mission while "
+        "its lanes still exist, then consolidate it. Recording acceptance for a Mission whose consolidation "
+        "has closed is not supported yet (https://github.com/spec-kitty/spec-kitty/issues/8219)."
+    )
+    _fail(
+        json_output,
+        message,
+        tracker=tracker,
+        step="detect",
+        extra_json={"error_code": _CONSOLIDATION_ALREADY_CLOSED, "error_codes": [_CONSOLIDATION_ALREADY_CLOSED]},
+    )
+
+
 def _plan_run(
     *,
     json_output: bool,
@@ -1866,6 +1906,7 @@ def accept(
     )
     tracker = _start_tracker(json_output)
     mission_slug, mission_dir = _resolve_mission_identity(mission, repo_root, owned, json_output, tracker)
+    _refuse_after_closed_consolidation(mission_slug, mission_dir, json_output, tracker)
     run = _plan_run(
         json_output=json_output,
         tracker=tracker,

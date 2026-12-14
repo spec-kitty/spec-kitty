@@ -60,6 +60,17 @@ _PR_MERGE_COMMIT_FIELD = "pr_merge_commit"
 #: rebase landing, then the internal-merge landing).
 _PR_MERGE_EVIDENCE_FIELD = "pr_merge_evidence"
 
+
+def landing_recorded_by_pr_merge(meta: dict[str, Any]) -> bool:
+    """True when *meta*'s landing record came from the PR-merge route, not from ``consolidate``.
+
+    That route is ``accept --mode pr --merge-commit`` or ``migrate backfill-merge-commit``; both
+    stamp :data:`_PR_MERGE_COMMIT_FIELD` beside the record ``consolidate`` writes. ``accept``
+    reads it to tell a closed consolidation (refused, #8219) from its own PR landing (#8161).
+    """
+    return bool(str(meta.get(_PR_MERGE_COMMIT_FIELD) or "").strip())
+
+
 #: Anchor-evidence class: the landing commit has two parents, so its first
 #: parent is the pre-landing target tip — but only by the operator's recorded
 #: ``--attest-first-landing-commit`` attestation that the merge was performed
@@ -950,6 +961,7 @@ __all__ = [
     "PrMergeEvidenceError",
     "assert_baseline_merge_commit_on_target",
     "assert_mission_number_on_target",
+    "landing_recorded_by_pr_merge",
     "read_mission_number_from_ref",
     "record_baseline_merge_commit",
     "record_pr_merge_baseline_for_mission",
