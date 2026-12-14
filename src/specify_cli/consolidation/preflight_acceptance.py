@@ -27,10 +27,10 @@ def acceptance_not_recorded_refusal(main_repo: Path, mission_slug: str, *, targe
     strict alike) and ``orchestrator-api accept-mission``. ``accept --mode checklist`` records
     nothing, so it does not count.
 
-    Refused (fail closed) when no merge record exists and ``meta.json`` there:
+    Refused when no merge record exists and ``meta.json`` there:
 
     - has no non-empty ``accepted_at`` and no non-empty ``merged_at``;
-    - is missing, or cannot be read or decoded (corrupt, not an object): no acceptance can be read.
+    - cannot be read or decoded (corrupt, not an object): fail closed, no acceptance can be read.
 
     Not refused (``None``):
 
@@ -43,8 +43,12 @@ def acceptance_not_recorded_refusal(main_repo: Path, mission_slug: str, *, targe
       executor's own lookup (every candidate key, then the stored slug), and a record that cannot
       be read counts as present;
     - the Mission's placement cannot be resolved (``ActionContextError`` / ``StatusReadPathNotFound``,
-      such as a deleted coordination branch): there is no directory to read, and the caller's own
-      resolution refuses that case with its own code.
+      such as a deleted coordination branch), or ``meta.json`` is **absent** from the directory it
+      resolves to (the checkout does not hold the Mission's metadata, such as ``main`` checked out
+      while it lives on the Mission branch). An absent file is not a record that acceptance is
+      missing: the Mission may be accepted on the branch that holds it. The placement seam refuses
+      that case with its own code (``PLANNING_CHECKOUT_MISSING`` / ``MISSION_METADATA_*``, since #8176),
+      which names the branch to check out.
 
     *target_branch* names the destination in the message; when ``None`` it is read from ``meta.json``.
     Acceptance recorded before later work-package transitions still counts; freshness is not judged
@@ -62,8 +66,10 @@ def acceptance_not_recorded_refusal(main_repo: Path, mission_slug: str, *, targe
     meta: dict[str, object] = {}
     try:
         loaded = load_meta_fail_closed(record_dir)
-        reason = "meta.json has no accepted_at" if loaded is not None else f"no meta.json in {record_dir}"
-        meta = loaded or {}
+        if loaded is None:
+            return None
+        reason = "meta.json has no accepted_at"
+        meta = loaded
     except (MissionMetaReadError, OSError, ValueError) as exc:
         reason = f"its meta.json cannot be read: {exc}"
     if _non_empty(meta.get("accepted_at")) or _non_empty(meta.get("merged_at")):

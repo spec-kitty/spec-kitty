@@ -152,19 +152,29 @@ def test_acceptance_is_refused_before_the_origin_gate_contacts_an_unreachable_re
     assert gated.returncode == 1 and "ORIGIN_UNREACHABLE" in flat(gated), flat(gated)
 
 
-@pytest.mark.parametrize("damage", ["missing", "corrupt"])
-def test_a_missing_or_unreadable_meta_json_fails_closed(tmp_path: Path, damage: str) -> None:
-    """No acceptance can be read from a missing or corrupt ``meta.json``: refused, the reason named."""
+def test_a_corrupt_meta_json_fails_closed(tmp_path: Path) -> None:
+    """No acceptance can be read from an undecodable ``meta.json``: refused, the reason named."""
     from specify_cli.consolidation.preflight_acceptance import acceptance_not_recorded_refusal
 
     mission = _unaccepted(tmp_path, "01M8241F")
-    path = mission.feature_dir / "meta.json"
-    if damage == "missing":
-        path.unlink()
-    else:
-        path.write_text("{not json", encoding="utf-8")
+    (mission.feature_dir / "meta.json").write_text("{not json", encoding="utf-8")
 
     verdict = acceptance_not_recorded_refusal(mission.repo, mission.slug, target_branch=_TARGET)
 
     assert verdict is not None and verdict.error_code == _CODE
-    assert ("no meta.json" if damage == "missing" else "cannot be read") in verdict.message
+    assert "cannot be read" in verdict.message
+
+
+def test_an_absent_meta_json_defers_to_the_placement_refusal(tmp_path: Path) -> None:
+    """An absent ``meta.json`` is not a missing acceptance (the checkout may not hold the Mission's metadata).
+
+    The placement seam's own refusal owns that case and names the branch to check out; the CLI-level
+    proof is ``tests/specify_cli/consolidation/test_single_branch_consolidate_e2e.py::
+    test_consolidate_from_target_names_the_mission_branch_when_lanes_json_is_absent``.
+    """
+    from specify_cli.consolidation.preflight_acceptance import acceptance_not_recorded_refusal
+
+    mission = _unaccepted(tmp_path, "01M8241G")
+    (mission.feature_dir / "meta.json").unlink()
+
+    assert acceptance_not_recorded_refusal(mission.repo, mission.slug, target_branch=_TARGET) is None
