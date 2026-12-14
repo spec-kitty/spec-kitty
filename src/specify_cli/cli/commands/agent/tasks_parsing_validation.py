@@ -526,12 +526,12 @@ def _lane_refresh_lines(
 ) -> list[str]:
     """How to bring a behind lane up to date without rewriting its history (#7927).
 
-    A lane's history holds the dependency-lane merges its claim made. ``git rebase``
+    A lane's history holds the merge commits its claim made from its dependency lanes. ``git rebase``
     linearises them and gives every dependency commit a new SHA, so a later lane
     that merges this lane and the original dependency lanes meets two copies of the
     same change. Where re-entering the WP runs the lane sync point against this base
     (:func:`_lane_sync_available`), the remedy is that command, which merges the base
-    into the lane (auto-rebase); otherwise the lane merges its base itself.
+    into the lane (auto-rebase); otherwise the remedy is a manual `git merge` of the base.
     """
     if lane_sync_available:
         return [
