@@ -68,6 +68,10 @@ def moved(tmp_path: Path) -> tuple[Path, str, str]:
 def _run_consolidate_mission(repo: Path, merge_body: Any, capsys: pytest.CaptureFixture[str]) -> dict[str, Any]:
     mission_dir = repo / "kitty-specs" / "some-mission"
     mission_dir.mkdir(parents=True)
+    # Record the Mission: placement refuses a write for a Mission folder nothing records (#8176),
+    # and every real Mission carries its meta.json.
+    meta = {"mission_slug": "some-mission", "mission_id": "01M5613OMOVED00000000000000", "target_branch": "main", "mission_branch": MISSION_BRANCH}
+    (mission_dir / "meta.json").write_text(json.dumps(meta), encoding="utf-8")
     with (
         patch.object(_common, "_get_main_repo_root", return_value=repo),
         patch.object(_common, "_resolve_mission_dir_or_fail", return_value=mission_dir),
