@@ -583,7 +583,7 @@ toolguide, or glossary pack, reject any of these:
 # repo-local tooling paths
 grep -rEn 'scripts/|\.github/|src/specify_cli|tests/' packs/built-in/
 # source-tree PREFIXES -- the content ships, the `src/` prefix does not
-grep -rEn 'src/[a-z_]+/' packs/built-in/
+grep -rEn 'src/(doctrine|charter|runtime|glossary)/|src/mission_runtime' packs/built-in/
 ```
 
 Neither should return anything a consumer is expected to *resolve or run*. The
