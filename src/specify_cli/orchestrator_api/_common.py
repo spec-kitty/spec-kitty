@@ -118,7 +118,7 @@ _PREFLIGHT_ERROR_CODE_KEY = "preflight_error_code"
 _Verb = TypeVar("_Verb", bound=Callable[..., None])
 
 
-def _envelope_placement_refusals(cmd: str, envelope_code: str) -> Callable[[_Verb], _Verb]:
+def _envelope_placement_refusals(cmd: str, envelope_code: str, *, with_mission_slug: bool = False) -> Callable[[_Verb], _Verb]:
     """Make a write verb answer a placement refusal with its failure envelope, never a traceback (#8176).
 
     With no ``meta.json`` for the Mission in the repository root checkout, the placement seam
@@ -127,7 +127,9 @@ def _envelope_placement_refusals(cmd: str, envelope_code: str) -> Callable[[_Ver
     branch. Neither is a ``TransitionError`` or a ``BookkeepingError``, and a verb can meet one
     at several points (its planning read, its workspace stamp, its status write), so the whole
     verb is wrapped once. The envelope keeps the verb's registered *envelope_code*; the
-    refusal's own code travels in ``data.preflight_error_code``.
+    refusal's own code travels in ``data.preflight_error_code``. *with_mission_slug* adds
+    ``data.mission_slug`` (the Mission the refusal names), for a verb whose other envelopes
+    under *envelope_code* carry it.
     """
 
     def decorate(verb: _Verb) -> _Verb:
@@ -138,7 +140,10 @@ def _envelope_placement_refusals(cmd: str, envelope_code: str) -> Callable[[_Ver
             try:
                 verb(*args, **kwargs)
             except (PlanningCheckoutMissing, PlanningWriteRefUnavailable) as exc:
-                _fail(cmd, envelope_code, str(exc), {_PREFLIGHT_ERROR_CODE_KEY: exc.error_code})
+                data = {_PREFLIGHT_ERROR_CODE_KEY: exc.error_code}
+                if with_mission_slug:
+                    data["mission_slug"] = exc.mission_slug
+                _fail(cmd, envelope_code, str(exc), data)
 
         return cast(_Verb, enveloped)
 
