@@ -31,6 +31,7 @@ from pathlib import Path
 import pytest
 
 from specify_cli.status import lane_head
+from tests._meta_write_support import record_fixture_acceptance
 from tests.integration.single_branch_window_support import (
     TARGET,
     Mission,
@@ -277,6 +278,7 @@ def test_gate_recheck_mid_run_commit_rolls_back(mission: Mission) -> None:
     before = {ref: tip(mission, ref) for ref in (TARGET, branch)}
     launcher = mission.repo.parent / "inject_during_consolidate.py"
     launcher.write_text(_LAUNCHER, encoding="utf-8")
+    record_fixture_acceptance(mission.repo, mission.slug)
 
     proc = subprocess.run(
         [sys.executable, str(launcher), str(mission.repo), "src/m2/late.py", "consolidate", "--mission", mission.slug, "--yes"],

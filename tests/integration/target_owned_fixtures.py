@@ -60,6 +60,7 @@ from specify_cli.lanes.persistence import write_lanes_json
 from specify_cli.lanes.worktree_allocator import allocate_lane_worktree
 from specify_cli.migration.schema_version import REQUIRED_SCHEMA_VERSION
 from specify_cli.status.reducer import materialize
+from tests._meta_write_support import accept_before_consolidate
 from tests.consolidation.approval_stamps import restamp_log_at_lane_tips
 from tests.terminus import conftest as _harness
 from tests.terminus.conftest import CoordMission
@@ -169,6 +170,7 @@ class LanesProject:
 
     def run(self, *args: str, env: Mapping[str, str] | None = None) -> subprocess.CompletedProcess[str]:
         """Run the REAL CLI from the repository root checkout (isolated HOME)."""
+        accept_before_consolidate(self.repo, args)
         return _harness.run_terminus(self.mission, list(args), env=env)
 
     def upgrade(self) -> subprocess.CompletedProcess[str]:

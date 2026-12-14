@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+from collections.abc import Sequence
 from pathlib import Path
 from typing import Any
 
@@ -39,3 +40,10 @@ def record_fixture_acceptance(repo: Path, mission_slug: str) -> None:
     record_acceptance(record_dir, accepted_by=ACCEPTED_META_FIELDS["accepted_by"], mode="local")
     subprocess.run(["git", "-C", str(record_dir), "add", "meta.json"], check=True)
     subprocess.run(["git", "-C", str(record_dir), "commit", "-qm", "chore: record fixture acceptance"], check=True)
+
+
+def accept_before_consolidate(repo: Path, args: Sequence[str]) -> None:
+    """Record fixture acceptance when *args* is a fresh ``consolidate --mission <slug>`` run (not ``--abort`` / ``--resume``)."""
+    if not args or args[0] != "consolidate" or "--abort" in args or "--resume" in args or "--mission" not in args:
+        return
+    record_fixture_acceptance(repo, args[args.index("--mission") + 1])
