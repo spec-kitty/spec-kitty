@@ -22,7 +22,7 @@ def acceptance_not_recorded_refusal(main_repo: Path, mission_slug: str, *, targe
     """``ACCEPTANCE_NOT_RECORDED`` when the Mission's acceptance was never recorded, else ``None``.
 
     Read from the ``meta.json`` ``accept`` writes into (:func:`specify_cli.acceptance.accept_record_dir`),
-    through the canonical reader (:func:`specify_cli.mission_metadata.load_meta`). Every recorder sets
+    through the fail-closed reader (:func:`specify_cli.core.paths.load_meta_fail_closed`). Every recorder sets
     a non-empty ``accepted_at`` there: ``spec-kitty accept`` in ``local`` and ``pr`` mode (lenient and
     strict alike) and ``orchestrator-api accept-mission``. ``accept --mode checklist`` records
     nothing, so it does not count.
@@ -43,15 +43,13 @@ def acceptance_not_recorded_refusal(main_repo: Path, mission_slug: str, *, targe
     Acceptance recorded before later work-package transitions still counts; freshness is not
     judged here. Read-only.
     """
-    from mission_runtime import ActionContextError
-    from mission_runtime.refusals import StatusReadPathNotFound
+    from mission_runtime import ActionContextError, StatusReadPathNotFound
     from specify_cli.acceptance import accept_record_dir
     from specify_cli.coordination.types import Refused
-    from specify_cli.core.paths import MissionMetaReadError
-    from specify_cli.mission_metadata import load_meta
+    from specify_cli.core.paths import MissionMetaReadError, load_meta_fail_closed
 
     try:
-        meta = load_meta(accept_record_dir(main_repo, mission_slug))
+        meta = load_meta_fail_closed(accept_record_dir(main_repo, mission_slug))
     except (ActionContextError, StatusReadPathNotFound, MissionMetaReadError, OSError, ValueError):
         return None
     if not isinstance(meta, dict):
