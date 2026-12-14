@@ -305,8 +305,10 @@ detection result.
 
 **I'm told my project is corrupt (exit 6).**
 `.kittify/metadata.yaml` cannot be read: it is not valid YAML, it is not UTF-8 text, or the
-document or its `spec_kitty` value is not a mapping. Commands are refused, `doctor` and
-`upgrade` included, and nothing is written. Restore the file from the project's history:
+document or its `spec_kitty` value is not a mapping. Commands that change the project are
+refused, and so is `spec-kitty upgrade` (the real run and every preview), and nothing is
+written. Read-only reports, such as `spec-kitty agent tasks status`, `spec-kitty doctor`
+and `spec-kitty migrate ledger`, still run. Restore the file from the project's history:
 `git log -- .kittify/metadata.yaml` shows its earlier versions.
 
 A missing file is not exit 6, and neither is a `spec_kitty.schema_version` that is not a

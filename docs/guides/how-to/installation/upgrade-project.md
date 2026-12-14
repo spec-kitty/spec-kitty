@@ -141,7 +141,7 @@ A Mission folder outside any git checkout gets its identity normally, even when 
 | 2    | Usage error (e.g. `--cli` with `--project`) | Fix command-line flags. |
 | 4    | Project needs migration | Run `spec-kitty upgrade` (this command). |
 | 5    | Project too new for CLI | Upgrade the CLI first (`pipx upgrade --pip-args=--pre spec-kitty-cli`). |
-| 6    | Project metadata unreadable (`.kittify/metadata.yaml` is not valid YAML, not UTF-8 text, or not a mapping) | Restore the file from the project's history: `git log -- .kittify/metadata.yaml` shows its earlier versions. |
+| 6    | Project metadata unreadable (`.kittify/metadata.yaml` is not valid YAML, not UTF-8 text, or not a mapping) | Restore the file from the project's history: `git log -- .kittify/metadata.yaml` shows its earlier versions. Until then `upgrade` and commands that change the project are refused; read-only reports still run. |
 
 `--dry-run --json` exits 0 and carries its verdict in the document, with two
 exceptions that exit as the real run does: a project too new for the CLI (5) and
