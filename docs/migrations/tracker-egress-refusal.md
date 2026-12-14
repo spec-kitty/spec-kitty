@@ -81,6 +81,11 @@ it: not at all, unless you separately say so.
 
 ## How to Tell Which Channel Is Refusing You
 
+**No longer current.** The top-level sync command group and its `doctor`
+subcommand were removed, the arming variable is no longer read, and
+`spec-kitty tracker` is always registered. This section is kept as the
+record of the transition; the command below no longer exists.
+
 Run:
 
 ```bash
@@ -99,10 +104,6 @@ deliberately, rather than a `spec-kitty tracker`-side command: the
 existed only while hosted SaaS sync was armed on the machine, so a
 `tracker`-side diagnostic would have been unreachable in exactly the
 configuration where an operator refusing hosted sync most needed it.
-
-Neither is true any more. The sync transport and `sync doctor` were removed,
-the arming variable is no longer read, and `spec-kitty tracker` is always
-registered. The rest of this section is kept as the record of the transition.
 
 ## The Three Channel-1 States and Their Remedies
 

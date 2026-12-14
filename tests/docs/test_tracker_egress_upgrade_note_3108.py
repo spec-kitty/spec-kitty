@@ -111,8 +111,8 @@ _SUBSTANCE_PHRASES: Final[tuple[tuple[str, str], ...]] = (
         "two consent channels**, and **absence of both channels denies**.",
     ),
     (
-        "How to Tell -- why sync doctor, not a tracker-side command",
-        "The sync transport and `sync doctor` were removed, the arming variable is no longer read, and `spec-kitty tracker` is always registered.",
+        "How to Tell -- the diagnostic command and the conditional tracker group are gone",
+        "The top-level sync command group and its `doctor` subcommand were removed, the arming variable is no longer read, and `spec-kitty tracker` is always registered.",
     ),
     (
         "Which Commands Are Gated -- the four non-gated commands construct no connector",

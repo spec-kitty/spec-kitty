@@ -19,7 +19,7 @@ from spec_kitty_events import Event
 pytestmark = [pytest.mark.contract, pytest.mark.fast]
 # ---------------------------------------------------------------------------
 # Fixture data: one event per documented event type.
-# These match the examples in contracts/batch-api-contract.md.
+# These match the examples in docs/archive/api/batch-api-contract.md.
 # ---------------------------------------------------------------------------
 
 # Shared placeholder identity values for fixture envelopes. The handoff
