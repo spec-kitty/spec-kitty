@@ -1,0 +1,11 @@
+# FIRST CONTACT ARRANGEMENT -- a prepared initial arrangement used to demonstrate establishment (spec-kitty-charter#768).
+# It is NOT a ratified default: which content a fresh project establishes is open with K4 and the Captain
+# (K4 dispatch 2026-12-14). It builds on the foundation pack only and selects one mission type, cascading into what
+# that mission type requires and suggests; nothing else is selected.
+label: first-contact/software-dev (not a ratified default)
+packs:
+  - foundation
+selections:
+  - kind: mission_type
+    id: software-dev
+    cascade: [all]
