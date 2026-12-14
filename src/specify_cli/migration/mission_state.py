@@ -1212,6 +1212,8 @@ class _RepairState:
     # quarantine that may be >0 even on the row-error early return).
     quarantine_written: bool = False
     meta_actions: tuple[str, ...] = ()
+    # A seed event_id was refused: the Mission directory is left as the run found it.
+    seed_conflict_refused: bool = False
 
     def record_change(self, repo_root: Path, path: Path, before: tuple[str | None, int | None]) -> None:
         """Append a :class:`FileChange` when *path*'s fingerprint moved off *before*."""
@@ -1256,6 +1258,23 @@ def _repair_meta_phase(
             write_meta(mission_dir, meta)
     state.record_change(repo_root, mission_dir / META_FILENAME, before_meta)
     return meta
+
+
+def _undo_meta_repair(repo_root: Path, meta_path: Path, before: bytes | None, state: _RepairState) -> None:
+    """Put ``meta.json`` back as the run found it, when a refused seed id stops the repair.
+
+    The seed plan asks the reducer, which reads the repaired ``meta.json`` from disk, so
+    the meta repair has to be written first. A refusal then takes it back: the person who
+    edits the log by hand meets the Mission directory unchanged, and the next run is not
+    stopped by this run's own leftover. The caller holds the Mission write lock.
+    """
+    if before is None:
+        meta_path.unlink(missing_ok=True)
+    elif meta_path.read_bytes() != before:
+        atomic_write(meta_path, before)
+    rel = _repo_relpath(repo_root, meta_path)
+    state.file_changes = [change for change in state.file_changes if change.path != rel]
+    state.meta_actions = ()
 
 
 def _repair_events_phase(
@@ -1453,11 +1472,15 @@ def _repair_status_log_phases(
         # Nothing was written yet, so no quarantine file exists on disk
         # despite ``quarantined_rows`` being nonzero.
         state.quarantined_rows = len(quarantine_lines)
+        state.seed_conflict_refused = any(_SEED_CONFLICT_UNREPAIRED in error for error in row_errors)
         return None
 
-    log_changed = _repair_events_phase(repo_root, events_path, raw_rows, canonical_lines, state)
+    # The quarantine copy is written before the log loses the rows, so a run that stops
+    # between the two writes leaves every row in at least one file. A repeated run writes
+    # a new copy under its own run id.
     if quarantine_lines:
         _repair_quarantine_phase(repo_root, mission_dir, run_id, quarantine_lines, state)
+    log_changed = _repair_events_phase(repo_root, events_path, raw_rows, canonical_lines, state)
     return _repair_status_json_phase(repo_root, mission_dir, state, log_changed=log_changed)
 
 
@@ -1486,6 +1509,9 @@ def _repair_mission(
         # timeout raises here, before anything was written, and becomes this Mission's error.
         with mission_write_lock(mission_dir, repo_root=repo_root, fallback_to_dir_name=True):
             raw_rows = _read_jsonl_rows(mission_dir / EVENTS_FILENAME)
+            meta_path = mission_dir / META_FILENAME
+            meta_before = meta_path.read_bytes() if meta_path.exists() else None
+            ids_before = len(generated_ids) if generated_ids is not None else 0
             meta = _repair_meta_phase(repo_root, mission_dir, raw_rows, state, generated_ids=generated_ids)
             snapshot: StatusSnapshot | None = None
             # FR-008: when the meta repair moved the Mission's lock key (it minted a mission_id),
@@ -1497,6 +1523,9 @@ def _repair_mission(
                 if (mission_dir / EVENTS_FILENAME).exists():
                     snapshot = _repair_status_log_phases(repo_root, mission_dir, raw_rows, state, run_id=run_id, generated_ids=generated_ids)
                     if snapshot is None:
+                        if state.seed_conflict_refused:
+                            _undo_meta_repair(repo_root, meta_path, meta_before, state)
+                            del (generated_ids or [])[ids_before:]
                         return state.result("error")
         # The lanes rebuild runs after the Mission hold (lock order: never wait on the lanes
         # lock while holding a Mission lock), still inside the try so its errors are reported.
@@ -1722,6 +1751,11 @@ def _reduced_log(mission_dir: Path, lines: Sequence[str]) -> str:
         raise LogNotReducible(str(exc)) from exc
 
 
+def _report_seed_check(event_id: str, row_count: int) -> None:
+    """One stderr line per seed id checked: a long log makes each check take seconds."""
+    print(f"Checking seed event_id {event_id}: {row_count} rows differ ...", file=sys.stderr, flush=True)
+
+
 def _seed_conflict_plan(mission_dir: Path, rows: Sequence[_RawJsonlRow], results: Sequence[_CanonicalRowResult]) -> SeedConflictPlan:
     """Which row stays, by line number, for each seed ``event_id`` whose rows differ.
 
@@ -1749,7 +1783,7 @@ def _seed_conflict_plan(mission_dir: Path, rows: Sequence[_RawJsonlRow], results
             seed_rows.append(SeedRow(position=len(lines), event_id=event_id, payload=row.data, text=row.text, is_seed=is_seed))
         lines.append(_canonical_line(row, result.row, verbatim=result.verbatim, actions=result.actions))
         line_numbers.append(row.line_number)
-    plan = plan_seed_conflicts(lines, seed_rows, lambda candidate: _reduced_log(mission_dir, candidate))
+    plan = plan_seed_conflicts(lines, seed_rows, lambda candidate: _reduced_log(mission_dir, candidate), on_conflict=_report_seed_check)
     return SeedConflictPlan(keep={event_id: line_numbers[position] for event_id, position in plan.keep.items()}, refused=plan.refused)
 
 

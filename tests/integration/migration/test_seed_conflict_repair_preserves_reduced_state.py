@@ -206,3 +206,47 @@ def test_conflicting_rows_a_live_actor_wrote_are_not_treated_as_seeds(tmp_path: 
     assert result.validation_errors == []
     assert [row["to_lane"] for row in _log_rows(mission)] == ["claimed"]
     assert _reduced(mission) == before
+
+
+def test_a_refused_seed_id_leaves_the_mission_directory_as_the_run_found_it(tmp_path: Path) -> None:
+    """``meta.json`` needs a repair too; the refusal must not leave it half done in the way of the next run."""
+    repo = tmp_path / "repo"
+    mission = _repo(repo, [_lane(_LIVE_ID, "claimed", _LATE), *_same_time_annotations()])
+    meta_path = mission / "meta.json"
+    meta_path.write_text(json.dumps({**json.loads(meta_path.read_text(encoding="utf-8")), "feature_slug": _SLUG}, indent=2) + "\n", encoding="utf-8")
+    _git(repo, "commit", "-q", "-a", "-m", "a meta.json the repair would rewrite")
+    meta_before = meta_path.read_bytes()
+
+    first = next(m for m in repair_repo(repo, mission=_SLUG).missions if m.mission_slug == _SLUG)
+
+    assert first.status == "error" and _SEED_ID in " ".join(first.validation_errors)
+    assert meta_path.read_bytes() == meta_before
+    assert first.file_changes == [] and first.meta_actions == []
+    dirty = subprocess.run(["git", "status", "--porcelain", "--", "kitty-specs"], cwd=repo, check=True, capture_output=True, text=True).stdout
+    assert dirty == ""
+    # The audit manifest of the refused run is committed, as the command asks; then the
+    # repair runs again and is not stopped by anything the first run left behind.
+    _git(repo, "add", "-A")
+    _git(repo, "commit", "-q", "-m", "audit record")
+    second = next(m for m in repair_repo(repo, mission=_SLUG).missions if m.mission_slug == _SLUG)
+    assert second.status == "error" and _SEED_ID in " ".join(second.validation_errors)
+
+
+def test_the_dropped_rows_are_quarantined_before_the_log_loses_them(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """A run that stops at the log write has already written the quarantine copy."""
+    from specify_cli.migration import mission_state
+
+    repo = tmp_path / "repo"
+    mission = _repo(repo, _claim_seeds_with_different_pids())
+    log_before = (mission / "status.events.jsonl").read_bytes()
+
+    def _stop(*_args: object, **_kwargs: object) -> bool:
+        raise OSError("stopped before the log was replaced")
+
+    monkeypatch.setattr(mission_state, "_repair_events_phase", _stop)
+    repair_repo(repo, mission=_SLUG)
+
+    assert (mission / "status.events.jsonl").read_bytes() == log_before
+    copies = repo.glob(".kittify/mission-state-audit/quarantine/*/*/status.events.jsonl")
+    quarantined = [json.loads(line) for path in copies for line in path.read_text(encoding="utf-8").splitlines()]
+    assert len(quarantined) == 1 and quarantined[0]["event_id"] == _SEED_ID
