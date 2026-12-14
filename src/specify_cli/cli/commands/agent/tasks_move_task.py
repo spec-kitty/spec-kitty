@@ -1790,7 +1790,8 @@ def _mt_keep_owned_lane_deliverables(st: _MoveTaskState, worktree_path: Path, pa
             left.append(rel)
     if left:
         left.sort()
-        st.lane_files_left = LaneFilesLeftUncommitted(wp_id=st.task_id, paths=tuple(left), reason=reason)
+        earlier = st.lane_files_left or LaneFilesLeftUncommitted(wp_id=st.task_id)
+        st.lane_files_left = replace(earlier, paths=tuple(left), reason=reason)
         _mt_report_lane_commit(
             st,
             f"[yellow]Note:[/yellow] left {len(left)} file(s) out of the lane commit. {escape(reason)}\n" + _mt_path_lines(left),
@@ -1806,18 +1807,35 @@ def _mt_keep_owned_lane_deliverables(st: _MoveTaskState, worktree_path: Path, pa
 
 
 def _mt_hold_back_lane_specs(st: _MoveTaskState, worktree_path: Path, paths: tuple[Path, ...]) -> tuple[Path, ...]:
-    """Drop the lane's own ``kitty-specs/`` writes from the auto-commit and name their home (#5744)."""
+    """Drop the lane's ``kitty-specs/`` writes from the auto-commit and say where each belongs (#5744).
+
+    This Mission's files belong on its lane artifact home. Another Mission's file (#7876) does
+    not belong to this Mission at all: it is recorded on the move state, so the refusal names it
+    and its real ways out (undo it here, or commit it in that Mission), never this Mission's
+    branch, whose commit the guard would refuse.
+    """
     from specify_cli.core.constants import KITTY_SPECS_DIR
-    from specify_cli.lanes.lane_specs_hygiene import is_tool_written_lane_specs_path, resolve_lane_artifact_home
+    from specify_cli.lanes.lane_specs_hygiene import is_tool_written_lane_specs_path, mission_slug_of, resolve_lane_artifact_home
 
     held: list[str] = []
+    foreign: list[str] = []
     kept: list[Path] = []
     for path in paths:
         rel = path.relative_to(worktree_path).as_posix() if path.is_absolute() else path.as_posix()
-        if rel.startswith(f"{KITTY_SPECS_DIR}/") and not is_tool_written_lane_specs_path(rel):
-            held.append(rel)
-        else:
+        if not rel.startswith(f"{KITTY_SPECS_DIR}/") or is_tool_written_lane_specs_path(rel):
             kept.append(path)
+        elif mission_slug_of(rel) not in (None, st.mission_slug, st.feature_dir.name):
+            foreign.append(rel)
+        else:
+            held.append(rel)
+    if foreign:
+        foreign.sort()
+        st.lane_files_left = LaneFilesLeftUncommitted(wp_id=st.task_id, other_mission_specs=tuple(foreign))
+        _mt_report_lane_commit(
+            st,
+            f"[yellow]Note:[/yellow] left {len(foreign)} file(s) of another Mission's kitty-specs/ out of the lane commit "
+            "(they are not this Mission's):\n" + _mt_path_lines(foreign),
+        )
     if held:
         home = resolve_lane_artifact_home(st.main_repo_root, st.mission_slug)
         where = f"{home.branch} ({home.checkout or 'no checkout holds it'})" if home is not None else "the Mission's coordination or planning branch"
@@ -1955,7 +1973,7 @@ def _mt_complete_deferred_for_review_readiness(st: _MoveTaskState) -> None:
         _mt_require_implementation_evidence(st)
     except ActionContextError as exc:
         left = st.lane_files_left
-        if left is None:
+        if left is None or not left.paths:
             raise
         # #7876: the evidence refusal answers first; say which dirty files were not taken, and why.
         raise ActionContextError(
