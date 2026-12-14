@@ -385,6 +385,88 @@ def test_a_local_target_that_records_the_mission_as_not_landed_overrules_its_rem
     assert "git switch -c" not in str(refusal.value)
 
 
+def test_a_local_target_reopened_on_top_of_its_landed_remote_copy_is_not_landed(tmp_path: Path) -> None:
+    """A reopen committed locally on top of the landing: the local target is ahead of its remote copy, so its record stands."""
+    repo = _repo(tmp_path)
+    git_out(repo, "remote", "add", "origin", "https://example.invalid/repo.git")
+    landed = _commit_meta(repo, _TARGET, _landed_meta())
+    git_out(repo, "update-ref", f"refs/remotes/origin/{_TARGET}", landed)
+    _commit_meta(repo, _TARGET, {key: value for key, value in _landed_meta().items() if key != "merged_at"})
+    _leave_root_on_an_unrelated_branch(repo)
+
+    with pytest.raises(mission_runtime.PlanningCheckoutMissing) as refusal:
+        resolve_placement_only(repo, _SLUG, kind=MissionArtifactKind.STATUS_STATE)
+
+    assert f"`git switch {_TARGET}`" in str(refusal.value)
+    assert "has landed" not in str(refusal.value)
+
+
+def test_a_local_target_merely_behind_its_landed_remote_copy_is_landed(tmp_path: Path) -> None:
+    """A stale local target is not a reopened one: it records the Mission before the landing its remote copy carries.
+
+    The Mission branch is retained, so reading the stale record as "not landed" would send
+    the write to that branch, where nothing integrates it again.
+    """
+    repo = _repo(tmp_path)
+    git_out(repo, "remote", "add", "origin", "https://example.invalid/repo.git")
+    _commit_meta(repo, _MISSION_BRANCH, _unlanded_single_branch_meta())
+    _commit_meta(repo, _TARGET, _unlanded_single_branch_meta())  # the pre-landing copy the local target still holds
+    landed = _commit_meta(repo, "landing", _landed_meta(), base=_TARGET)
+    git_out(repo, "update-ref", f"refs/remotes/origin/{_TARGET}", landed)
+    _leave_root_on_an_unrelated_branch(repo)
+    git_out(repo, "branch", "-q", "-D", "landing")
+
+    with pytest.raises(mission_runtime.PlanningCheckoutMissing) as refusal:
+        resolve_placement_only(repo, _SLUG, kind=MissionArtifactKind.STATUS_STATE)
+
+    text = str(refusal.value)
+    assert f"has landed on origin/{_TARGET}" in text
+    assert f"`git switch -c <topic> origin/{_TARGET}`" in text
+    assert _MISSION_BRANCH not in text
+
+
+def test_a_landing_on_another_remotes_copy_of_the_target_does_not_land_the_mission(tmp_path: Path) -> None:
+    """``origin`` owns the target: ``fork/<target>`` ends with the same name but is another remote's branch, not a carrier."""
+    repo = _repo(tmp_path)
+    _only_as_remote_tracking(repo, f"refs/remotes/fork/{_TARGET}", _landed_meta())
+    git_out(repo, "remote", "add", "fork", "https://example.invalid/fork.git")
+    _leave_root_on_an_unrelated_branch(repo)
+
+    with pytest.raises(mission_runtime.PlanningWriteRefUnavailable) as refusal:
+        resolve_placement_only(repo, _SLUG, kind=MissionArtifactKind.STATUS_STATE)
+
+    assert refusal.value.error_code == "MISSION_METADATA_NOT_CHECKED_OUT"
+    assert "has landed" not in str(refusal.value)
+    assert "git switch -c" not in str(refusal.value)
+
+
+def test_a_landing_on_a_remote_copy_no_remote_owns_never_names_the_retained_mission_branch(tmp_path: Path) -> None:
+    """Two remotes, none ``origin`` and none configured for the target: whether the Mission landed is unclear, and the text says so."""
+    repo = _repo(tmp_path)
+    _commit_meta(repo, _MISSION_BRANCH, _unlanded_single_branch_meta())  # retained by ``consolidate --keep-branch``
+    landed = _commit_meta(repo, "landing", _landed_meta(), base=_TARGET)
+    for remote in ("upstream", "fork"):
+        git_out(repo, "remote", "add", remote, f"https://example.invalid/{remote}.git")
+        git_out(repo, "update-ref", f"refs/remotes/{remote}/{_TARGET}", landed)
+        git_out(repo, "update-ref", f"refs/remotes/{remote}/{_MISSION_BRANCH}", _MISSION_BRANCH)
+    _leave_root_on_an_unrelated_branch(repo)
+    git_out(repo, "branch", "-q", "-D", "landing")
+
+    with pytest.raises(mission_runtime.PlanningWriteRefUnavailable) as refusal:
+        resolve_placement_only(repo, _SLUG, kind=MissionArtifactKind.STATUS_STATE)
+
+    text = str(refusal.value)
+    assert refusal.value.error_code == "MISSION_METADATA_NOT_CHECKED_OUT"
+    assert _MISSION_BRANCH not in text
+    assert f"`git config branch.{_TARGET}.remote <name>`" in text
+    assert "records the Mission as landed" in text
+
+    git_out(repo, "config", f"branch.{_TARGET}.remote", "upstream")  # the remedy, taken: the landing is now readable
+    with pytest.raises(mission_runtime.PlanningCheckoutMissing) as owned:
+        resolve_placement_only(repo, _SLUG, kind=MissionArtifactKind.STATUS_STATE)
+    assert f"has landed on upstream/{_TARGET}" in str(owned.value)
+
+
 def test_a_handle_two_recorded_missions_share_is_refused_as_ambiguous(tmp_path: Path) -> None:
     """A bare slug naming a landed Mission and a not-landed one, neither in the root checkout: no Mission is picked."""
     repo = _repo(tmp_path)
