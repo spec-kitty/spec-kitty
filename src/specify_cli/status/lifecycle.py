@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import json
 import os
+from collections.abc import Mapping
 from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import Any
@@ -217,6 +218,16 @@ def _last_follow_up_at(events: tuple[dict[str, Any], ...]) -> datetime | None:
     return max(filtered) if filtered else None
 
 
+def merge_marker_at(meta: Mapping[str, object]) -> datetime | None:
+    """When *meta* records the Mission's landing: its ``merged_at`` parsed as a timestamp, else ``None``.
+
+    The one reading of the marker, for a ``meta.json`` read from a directory
+    (:func:`is_mission_merged`) and for one read off a ref (the placement seam's
+    absent-metadata guard, #8176): a value that does not parse is not a landing.
+    """
+    return _parse_dt(meta.get("merged_at"))
+
+
 def _last_merge_marker_at(feature_dir: Path) -> datetime | None:
     """Timestamp of the last merge/completion marker from ``meta.json``.
 
@@ -231,7 +242,7 @@ def _last_merge_marker_at(feature_dir: Path) -> datetime | None:
     from specify_cli.core.paths import load_meta_fail_closed
 
     meta = load_meta_fail_closed(feature_dir) or {}
-    return _parse_dt(meta.get("merged_at"))
+    return merge_marker_at(meta)
 
 
 def _is_reopened(

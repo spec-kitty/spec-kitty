@@ -1469,7 +1469,7 @@ def _claims_default_mission(meta: Mapping[str, Any] | None, branch: str) -> bool
     """Whether *meta* (read off *branch*) is a default, not-landed Mission recording *branch* as its Mission branch."""
     if not meta or meta.get("mission_branch") != branch:
         return False
-    return default_mission_rule_applies(meta.get("topology_source"), branch, bool(meta.get("merged_at")))
+    return default_mission_rule_applies(meta.get("topology_source"), branch, _records_landing(meta))
 
 
 def _meta_routes_through_coordination(meta: Mapping[str, Any]) -> bool:
@@ -1625,7 +1625,7 @@ def _writes_on_its_mission_branch(meta: Mapping[str, Any], branch: str) -> bool:
         return True
     from specify_cli.migration.backfill_topology import stored_topology
 
-    return meta.get("mission_branch") == branch and not meta.get("merged_at") and stored_topology(meta) is MissionTopology.SINGLE_BRANCH
+    return meta.get("mission_branch") == branch and not _records_landing(meta) and stored_topology(meta) is MissionTopology.SINGLE_BRANCH
 
 
 def _mission_branch_refusal(recorded: Sequence[_RecordingRef]) -> PlanningCheckoutMissing | None:
@@ -1703,8 +1703,19 @@ def _is_local_target_record(record: _RecordingRef) -> bool:
 
 
 def _records_landing(meta: Mapping[str, Any]) -> bool:
-    """Whether a ``meta.json`` read off a ref records the Mission's landing."""
-    return bool(meta.get("merged_at"))
+    """Whether a ``meta.json`` read off a ref records the Mission's landing: a ``merged_at`` that parses as a timestamp.
+
+    The marker is read by the function the checked-out read uses
+    (``specify_cli.status.lifecycle.merge_marker_at``, behind
+    :func:`mission_runtime.landing.mission_has_landed`). One divergence remains: that read
+    also discounts a landing a later ``MissionReopened`` event postdates, and this one does
+    not, because the lifecycle event log is read from a directory and none is checked out
+    here. ``spec-kitty mission reopen`` clears ``merged_at`` as well, so the two disagree only
+    for a ref that kept the marker after a reopen recorded elsewhere.
+    """
+    from specify_cli.status.lifecycle import merge_marker_at
+
+    return merge_marker_at(meta) is not None
 
 
 def _landing_carrier_refs(repo_root: Path, target: str) -> tuple[str, ...]:
@@ -1812,7 +1823,7 @@ def _planned_on_target_refusal(repo_root: Path, recorded: Sequence[_RecordingRef
         if _is_local_target_record(record):
             return _target_branch_refusal(repo_root, record.directory, target)
         rest = record.refname.removeprefix("refs/remotes/")
-        if rest != record.refname and rest.endswith(f"/{target}") and not record.meta.get("merged_at"):
+        if rest != record.refname and rest.endswith(f"/{target}") and not _records_landing(record.meta):
             remote_hit = remote_hit or (record, target, rest[: -len(target) - 1])
     if remote_hit is None:
         return None
