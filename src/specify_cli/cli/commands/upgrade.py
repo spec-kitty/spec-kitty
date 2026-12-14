@@ -42,7 +42,6 @@ See also: docs/guides/how-to/installation/install-and-upgrade.md
 from __future__ import annotations
 
 import functools
-import io
 import json
 import os
 import subprocess
@@ -777,15 +776,14 @@ def _forecast_migrations(project_path: Path, target_version: str, migrations: Se
     The runner is the one authority for what a run applies, so the forecast asks it in
     dry-run mode (no worktree pass, nothing written) rather than counting candidates.
     """
-    from rich.console import Console
-
     from specify_cli.upgrade.runner import MigrationRunner
 
     candidates = len(migrations)
     if candidates == 0:
         return _MigrationForecast(candidates=0)
     try:
-        result = MigrationRunner(project_path, Console(file=io.StringIO())).upgrade(target_version, dry_run=True, include_worktrees=False, candidates=migrations)
+        # The runner never prints (it only collects warnings), so the forecast needs no console of its own.
+        result = MigrationRunner(project_path).upgrade(target_version, dry_run=True, include_worktrees=False, candidates=migrations)
     except Exception as exc:  # noqa: BLE001 -- the forecast only informs the prompt; the real run reports its own failure
         return _MigrationForecast(candidates=candidates, unavailable=str(exc) or type(exc).__name__)
     settled = set(result.migrations_applied) | set(result.migrations_skipped)
