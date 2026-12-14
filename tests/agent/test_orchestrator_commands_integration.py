@@ -28,6 +28,7 @@ from specify_cli.status.models import TransitionRequest
 from tests.lane_test_utils import commit_lane_implementation, derive_mission_id, write_single_lane_manifest
 
 import pytest
+from tests._meta_write_support import ACCEPTED_META_FIELDS
 
 pytestmark = pytest.mark.git_repo
 
@@ -1858,6 +1859,7 @@ class TestMergeMission:
         meta = json.loads(meta_path.read_text(encoding="utf-8"))
         meta["mission_number"] = 99
         meta["mission_type"] = "research"
+        meta.update(ACCEPTED_META_FIELDS)  # #8241: consolidate-mission refuses an unaccepted Mission
         meta_path.write_text(json.dumps(meta, indent=2, sort_keys=True) + "\n", encoding="utf-8")
 
         lane = MagicMock()
