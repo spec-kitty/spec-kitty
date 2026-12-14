@@ -92,6 +92,7 @@ from specify_cli.cli.commands.agent.tasks_finalize_validation import (
     _read_transactional_wp_lane,
 )
 from specify_cli.cli.commands.agent.tasks_parsing_validation import (
+    LaneFilesLeftUncommitted,
     _issue_matrix_approval_blocker,
     _self_review_fallback_option_error,
 )
@@ -371,6 +372,10 @@ class _MoveTaskState:
     arb_review_ref: str | None = None
     # --- phase C.5: pre-review regression gate (WP02 T004/T005) ---
     pre_review_gate_metadata: dict[str, Any] | None = None
+    #: #7876: the files this move's pre-review test run created in the lane checkout (relative -> absolute path).
+    gate_byproducts: dict[str, Path] = field(default_factory=dict)
+    #: #7876: the lane files the for_review auto-commit left in place (not owned by this work package).
+    lane_files_left: LaneFilesLeftUncommitted | None = None
     review_base_ref: str | None = None
     # Lane id and resolution kind of the gate's workspace resolution (#7547), set by ``_mt_resolve_pre_review_workspace``.
     pre_review_lane_id: str | None = None
@@ -1586,6 +1591,13 @@ def _mt_commit_lane_deliverables(st: _MoveTaskState) -> None:
     tree. Best-effort: a failure BEFORE the commit leaves the tree untouched and
     the existing ``_validate_ready_for_review`` guard explains the situation.
 
+    Only the work package's own files are committed (#7876): a dirty path outside its
+    ``owned_files`` stays on disk and is named, and the uncommitted-changes guard then
+    refuses the move with the ways to settle it. Sweeping every dirty path landed
+    scratch files and edits to files no work package owns on the target, past a review
+    whose commands are scoped to ``owned_files``. Unreadable or empty ownership commits
+    nothing. An owned checkout keeps its own refusal (``OWNED_DELIVERABLE_SCOPE_REFUSED``).
+
     The deliverable set is exact files, never a directory (#6750): untracked
     entries are read expanded (``--untracked-files=all``), because ``safe_commit``
     refuses a directory pathspec rather than letting git expand it into paths the
@@ -1671,6 +1683,11 @@ def _mt_commit_lane_deliverables(st: _MoveTaskState) -> None:
                 "OWNED_DELIVERABLE_SCOPE_REFUSED",
                 "Owned auto-commit includes files outside WP owned_files: " + ", ".join(outside_scope),
             )
+    else:
+        paths = _mt_keep_owned_lane_deliverables(st, worktree_path, paths)
+        if not paths:
+            return
+    committed = sorted(path.relative_to(worktree_path).as_posix() for path in paths)
 
     try:
         from mission_runtime import CommitTarget
@@ -1693,7 +1710,10 @@ def _mt_commit_lane_deliverables(st: _MoveTaskState) -> None:
         from specify_cli.lanes.lane_tip import record_tip
 
         record_tip(st.main_repo_root, workspace.branch_name)
-        _mt_report_lane_commit(st, f"[cyan]Committed lane deliverables for {st.task_id} on {workspace.branch_name} before review.[/cyan]")
+        _mt_report_lane_commit(
+            st,
+            f"[cyan]Committed lane deliverables for {st.task_id} on {workspace.branch_name} before review:[/cyan]\n" + _mt_path_lines(committed),
+        )
     except SafeCommitRecoveryFailed as exc:
         # #6750: with a ``commit_sha`` this class was raised AFTER HEAD moved, so it
         # must never be rendered as "could not auto-commit" -- that tells the
@@ -1703,6 +1723,86 @@ def _mt_commit_lane_deliverables(st: _MoveTaskState) -> None:
         _mt_report_lane_commit(st, _mt_lane_commit_failure_message(st, workspace.branch_name, exc))
     except Exception as exc:  # noqa: BLE001 — best-effort; the guard explains on failure
         _mt_report_lane_commit(st, f"[yellow]Warning:[/yellow] could not auto-commit lane deliverables for {st.task_id}: {exc}")
+
+
+#: How many paths an auto-commit note lists before it summarises the rest.
+_LANE_COMMIT_LISTING_LIMIT = 20
+
+
+def _mt_path_lines(paths: list[str]) -> str:
+    """One indented, markup-escaped line per path, summarising past :data:`_LANE_COMMIT_LISTING_LIMIT`."""
+    from rich.markup import escape
+
+    lines = [f"  {escape(path)}" for path in paths[:_LANE_COMMIT_LISTING_LIMIT]]
+    if len(paths) > _LANE_COMMIT_LISTING_LIMIT:
+        lines.append(f"  ... and {len(paths) - _LANE_COMMIT_LISTING_LIMIT} more")
+    return "\n".join(lines)
+
+
+def _mt_lane_commit_scope(st: _MoveTaskState) -> tuple[tuple[str, ...], str]:
+    """The ownership patterns the lane auto-commit may stage, and a sentence saying why a path outside them is left (#7876).
+
+    Fail-safe: ownership that cannot be read, or that is empty, yields no patterns, so the
+    auto-commit stages nothing. The evidence checks that follow own the refusal for that state.
+    """
+    if st.wp is None:
+        return (), f"{st.task_id} has no work package file, so its owned_files are unknown and the auto-commit takes nothing."
+    try:
+        patterns = _mt_owned_file_patterns(st)
+    except ActionContextError:
+        return (), f"The owned_files of {st.task_id} could not be read from {st.wp.path}, so the auto-commit takes nothing."
+    if not patterns:
+        return (), f"{st.task_id} declares no owned_files in {st.wp.path}, so the auto-commit takes nothing."
+    return patterns, f"The auto-commit takes only files matching the owned_files of {st.task_id} ({', '.join(patterns)})."
+
+
+def _mt_keep_owned_lane_deliverables(st: _MoveTaskState, worktree_path: Path, paths: tuple[Path, ...]) -> tuple[Path, ...]:
+    """Keep the paths the lane auto-commit may stage; record and name every other one (#7876).
+
+    A path is staged when it matches the work package's ``owned_files``. The ``kitty-specs/``
+    files spec-kitty writes into a lane itself (the one exception both lane guards already
+    share, ``is_tool_written_lane_specs_path``) stay with the commit as before, whenever the
+    ownership is readable. Nothing else is staged: it stays on disk, untouched.
+
+    A file this move's pre-review test run created (``st.gate_byproducts``: absent from the
+    lane's dirty set before the gate spawned its run, present after) is spec-kitty's own output.
+    It is staged only when owned. Otherwise it is removed through the gate's compensator, which
+    restores it to its pre-run state (absent): left behind it would predate the next gate run and
+    read as the implementer's dirt, refusing this move, every retry and the later approval.
+    """
+    from rich.markup import escape
+
+    from specify_cli.lanes.lane_specs_hygiene import is_tool_written_lane_specs_path
+
+    patterns, reason = _mt_lane_commit_scope(st)
+    from specify_cli.coordination.atomic_write import restore_generated_artifact_snapshots
+
+    kept: list[Path] = []
+    left: list[str] = []
+    tool_output: list[str] = []
+    for path in paths:
+        rel = path.relative_to(worktree_path).as_posix()
+        if patterns and (_mt_matches_owned_file(rel, patterns) or is_tool_written_lane_specs_path(rel)):
+            kept.append(path)
+        elif rel in st.gate_byproducts:
+            tool_output.append(rel)
+        else:
+            left.append(rel)
+    if left:
+        left.sort()
+        st.lane_files_left = LaneFilesLeftUncommitted(wp_id=st.task_id, paths=tuple(left), reason=reason)
+        _mt_report_lane_commit(
+            st,
+            f"[yellow]Note:[/yellow] left {len(left)} file(s) out of the lane commit. {escape(reason)}\n" + _mt_path_lines(left),
+        )
+    if tool_output:
+        tool_output.sort()
+        restore_generated_artifact_snapshots({st.gate_byproducts[rel]: None for rel in tool_output})
+        _mt_report_lane_commit(
+            st,
+            f"[dim]Removed {len(tool_output)} file(s) the pre-review test run created (not in owned_files):[/dim]\n" + _mt_path_lines(tool_output),
+        )
+    return tuple(kept)
 
 
 def _mt_hold_back_lane_specs(st: _MoveTaskState, worktree_path: Path, paths: tuple[Path, ...]) -> tuple[Path, ...]:
@@ -1851,7 +1951,17 @@ def _mt_complete_deferred_for_review_readiness(st: _MoveTaskState) -> None:
     assert st.request is not None
     _mt_commit_lane_deliverables(st)
     # #6715: the auto-committed deliverables count as implementation evidence.
-    _mt_require_implementation_evidence(st)
+    try:
+        _mt_require_implementation_evidence(st)
+    except ActionContextError as exc:
+        left = st.lane_files_left
+        if left is None:
+            raise
+        # #7876: the evidence refusal answers first; say which dirty files were not taken, and why.
+        raise ActionContextError(
+            exc.code,
+            f"{exc} The for_review auto-commit left {len(left.paths)} file(s) in place ({', '.join(left.paths)}). {left.reason}",
+        ) from exc
     owned: OwnedCheckout | None = None
     workspace_override: object | None = None
     review_base_ref: str | None = None
@@ -1874,6 +1984,7 @@ def _mt_complete_deferred_for_review_readiness(st: _MoveTaskState) -> None:
         review_base_ref=review_base_ref,
         check_kitty_specs=check_kitty_specs,
         json_output=st.json_output,
+        left_out=st.lane_files_left,
     )
     st.request = replace(
         st.request,
