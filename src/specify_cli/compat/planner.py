@@ -418,8 +418,10 @@ def decide(
     if invocation.is_help or invocation.is_version:
         return Decision.ALLOW, Fr023Case.NONE
 
-    # Row 1: CORRUPT (any safety) → block
-    if state == ProjectState.CORRUPT:
+    # Row 1: CORRUPT + UNSAFE → block (operator ruling 2026-12-14): when the project
+    # metadata cannot be read, a mutating command is refused and a read-only report
+    # still runs. ``upgrade`` is SAFE here and refuses such a project itself, exit 6.
+    if state == ProjectState.CORRUPT and safety == Safety.UNSAFE:
         return Decision.BLOCK_PROJECT_CORRUPT, Fr023Case.PROJECT_METADATA_CORRUPT
 
     # Row 2: TOO_NEW + UNSAFE → block CLI upgrade

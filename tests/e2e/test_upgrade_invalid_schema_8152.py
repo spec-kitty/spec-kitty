@@ -209,8 +209,12 @@ def test_unreadable_metadata_is_refused_before_any_migration_and_the_previews_sa
     exclude = project / ".git" / "info" / "exclude"
     exclude_before = exclude.read_bytes() if exclude.exists() else b""
 
-    preview = _preview(run_cli, project)
+    json_preview = run_cli(project, "upgrade", "--dry-run", "--json", "--no-nag")
+    preview = json.loads(json_preview.stdout)
     assert (preview["decision"], preview["exit_code"]) == ("BLOCK_PROJECT_CORRUPT", 6), preview
+    # The documented rule of this preview: the verdict is in the document and the process
+    # exits 0, except for a project too new for the CLI and one below the upgrade floor.
+    assert json_preview.returncode == 0, json_preview.stdout + json_preview.stderr
     plan = run_cli(project, "upgrade", "--plan-json", "--no-nag")
     assert plan.returncode == 6, plan.stdout + plan.stderr
 
@@ -223,13 +227,20 @@ def test_unreadable_metadata_is_refused_before_any_migration_and_the_previews_sa
     assert (exclude.read_bytes() if exclude.exists() else b"") == exclude_before, "a clone-local migration ran"
 
 
-def test_metadata_that_is_not_utf8_is_refused_like_any_unreadable_file_on_every_surface(tmp_path: Path, run_cli) -> None:
-    """A stray Latin-1 byte makes the file unreadable: every surface answers exit 6, none with a traceback, and nothing is written."""
-    project = _project(tmp_path / "p", 'spec_kitty:\n  version: "4.0.0rc8"\n  schema_version: 3\n', ledger=True)
-    metadata = project / ".kittify" / "metadata.yaml"
-    not_utf8 = b'spec_kitty:\n  version: "4.0.0rc8"\n  schema_version: 3\n  note: caf\xe9\n'
-    metadata.write_bytes(not_utf8)
+_NOT_UTF8 = b'spec_kitty:\n  version: "4.0.0rc8"\n  schema_version: 3\n  note: caf\xe9\n'
+
+
+def _not_utf8_project(root: Path) -> Path:
+    """A project a 4.x release upgraded whose ``metadata.yaml`` then gained a stray Latin-1 byte."""
+    project = _project(root, 'spec_kitty:\n  version: "4.0.0rc8"\n  schema_version: 3\n', ledger=True)
+    (project / ".kittify" / "metadata.yaml").write_bytes(_NOT_UTF8)
     _git(project, "commit", "-qam", "a Latin-1 byte")
+    return project
+
+
+def test_metadata_that_is_not_utf8_refuses_upgrade_and_mutating_commands_on_every_surface(tmp_path: Path, run_cli) -> None:
+    """A stray Latin-1 byte makes the file unreadable: ``upgrade``, its previews and mutating commands exit 6 without a traceback and write nothing."""
+    project = _not_utf8_project(tmp_path / "p")
 
     preview = _preview(run_cli, project)
     assert (preview["decision"], preview["exit_code"]) == ("BLOCK_PROJECT_CORRUPT", 6), preview
@@ -238,12 +249,30 @@ def test_metadata_that_is_not_utf8_is_refused_like_any_unreadable_file_on_every_
         "--dry-run": run_cli(project, "upgrade", "--dry-run", "--no-nag"),
         "upgrade": run_cli(project, "upgrade", "--yes"),
         "a mutating command": run_cli(project, "agent", "config", "add", "codex"),
-        "doctor": run_cli(project, "doctor"),
+        "a doctor repair": run_cli(project, "doctor", "skills", "--fix"),
+        "a migrate repair": run_cli(project, "migrate", "backfill-identity"),
     }
 
     for surface, run in runs.items():
         assert run.returncode == 6, f"{surface}: {run.stdout}{run.stderr}"
         assert "Traceback" not in run.stdout + run.stderr, surface
     assert "BLOCK_PROJECT_CORRUPT" in runs["upgrade"].stdout
-    assert metadata.read_bytes() == not_utf8
+    assert (project / ".kittify" / "metadata.yaml").read_bytes() == _NOT_UTF8
     assert _git(project, "status", "--porcelain", "--ignored") == "", "a refused run changed the checkout"
+
+
+def test_read_only_reports_still_run_on_unreadable_metadata(tmp_path: Path, run_cli) -> None:
+    """Operator ruling 2026-12-14: unreadable metadata refuses what changes the project, not a report of it."""
+    project = _not_utf8_project(tmp_path / "p")
+
+    status = run_cli(project, "agent", "tasks", "status", "--mission", "none")
+    ledger = run_cli(project, "migrate", "ledger")
+    preview = run_cli(project, "migrate", "backfill-identity", "--dry-run")
+
+    reported = status.stdout + status.stderr
+    assert 'No mission found for handle "none"' in reported and "unreadable" not in reported, reported
+    for surface, run in {"migrate ledger": ledger, "migrate backfill-identity --dry-run": preview}.items():
+        assert run.returncode == 0, f"{surface}: {run.stdout}{run.stderr}"
+    for run in (status, ledger, preview):
+        assert "Traceback" not in run.stdout + run.stderr and "internal error" not in run.stdout + run.stderr, run.stdout + run.stderr
+    assert _git(project, "status", "--porcelain", "--ignored") == "", "a report changed the checkout"

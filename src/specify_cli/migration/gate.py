@@ -184,6 +184,30 @@ def check_upgrade_floor_for_migrate(subcommand: str | None, *, dry_run: bool, pr
     roots = {root.resolve() for root in (locate_project_root(), project_root) if root is not None}
     for repo_root in sorted(roots):
         _refuse_root_below_floor(repo_root)
+        _refuse_root_with_unreadable_metadata(repo_root)
+
+
+def _refuse_root_with_unreadable_metadata(repo_root: Path) -> None:
+    """Refuse, exit 6, a ``migrate`` command that would change a project whose metadata cannot be read.
+
+    Operator ruling 2026-12-14: on unreadable project metadata a read-only report still
+    runs and a mutating command is refused. The compat gate applies that to every other
+    command; ``migrate`` defers the root bootstrap, so it applies the rule here, to the
+    forms the floor check above already judges as writing project state. The reading and
+    the message are the compat gate's
+    (:func:`specify_cli.migration.schema_version.metadata_parse_error`,
+    :func:`specify_cli.compat.messages.render_unreadable_metadata`).
+    """
+    if not (repo_root / ".kittify").is_dir():
+        return
+    from specify_cli.compat.messages import render_unreadable_metadata
+    from specify_cli.migration.schema_version import metadata_parse_error
+
+    reason = metadata_parse_error(repo_root)
+    if reason is None:
+        return
+    typer.echo(render_unreadable_metadata(reason), err=True)
+    raise SystemExit(6)
 
 
 def _refuse_root_below_floor(repo_root: Path) -> None:
