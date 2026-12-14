@@ -17,19 +17,22 @@ commission. Core base: `origin/main` at `dc5ac462`.
 
 ## PRs
 
-| PR | Branch | Change | State (14 Dec, 03:00 UTC) |
+| PR | Branch | Change | State (14 Dec, 10:50 UTC) |
 |---|---|---|---|
-| #8211 | `claude/ub2-reachability-package-root` | Reachability guard follows the `mission_runtime` root's re-exports (reworked after the lander's review) | **Merged** |
-| #8212 | `claude/ub2-retire-size-ratchet` | Charter 1.11.0 (Allowlist Policy), ADR 2026-09-30-1 Amendment 2026-12-13 [D] | **Merged** (`4577fdcf`) |
+| #8211 | `claude/ub2-reachability-package-root` | Reachability guard follows the `mission_runtime` root's re-exports | **Merged** |
+| #8212 | `claude/ub2-retire-size-ratchet` | Charter 1.11.0 (Allowlist Policy), ADR 2026-09-30-1 Amendment 2026-12-13 | **Merged** |
 | #8213 | `claude/ub2-status-without-charter` | `import specify_cli.status` loads no charter activation | **Merged** |
-| #8214 | `claude/ub2-saas-sync-flag-residue` | Flag residue removed | **Merged** |
-| #8215 | `claude/ub2-retire-size-ratchet-removal` | Size-ratchet meta-test, `_baselines.yaml`, ratio floor, gate-local caps deleted | **Merged** |
-| #8202 | `claude/ub2-baseline-wording` | One `AGENTS.md` bullet | **Merged** (`e394d90c`) |
-| #8220 | `claude/ub2-docs-site-0.8.1` | Docs site on doc-toolkit 0.8.1 | **Merged** (`461d52d2`) |
-| #8224 | `claude/ub2-retire-remaining-counts` | Five more gate-local counts retired | Not RC9. Ready, green (35 passed), head `97ea8299`, base main |
-| #8218 | `claude/ub2-retired-surface-cruft` | `merge` stub removed; `agent mission merge` renamed `consolidate`; 34 page pairs renamed | Not RC9. Ready, green (78 passed), head `4dd02e7a`, base main |
-| #8222 | `claude/ub2-invocation-propagator-removal` | Whole inert propagator, seam and policy table removed; supersedes D-1 (SC-008, #3109) | Not RC9. Ready, head `423555b6`, stacked on #8218, one check running |
-| #8225 | `claude/ub2-retired-surface-pages` | 13 pages say what is true now; burn-down 18 to 5 pages | Not RC9. Ready, green (24 passed), head `277fa1ae`, stacked on #8218 |
+| #8214 | `claude/ub2-saas-sync-flag-residue` | SaaS-sync flag residue removed | **Merged** |
+| #8215 | `claude/ub2-retire-size-ratchet-removal` | Central size baseline, its meta-test, ratio floor and gate-local caps deleted | **Merged** |
+| #8202 | `claude/ub2-baseline-wording` | One `AGENTS.md` bullet | **Merged** |
+| #8220 | `claude/ub2-docs-site-0.8.1` | Docs site on doc-toolkit 0.8.1 | **Merged** |
+| #8224 | `claude/ub2-retire-remaining-counts` | Five more gate-local counts retired; the `>= 23` floor kept as an adjustable expectation | **Merged** |
+| #8218 | `claude/ub2-retired-surface-cruft` | `merge` stub removed; `agent mission merge` renamed `consolidate` | **Merged** |
+| #8222 | `claude/ub2-invocation-propagator-removal` | Inert invocation propagator, seam and policy table removed; supersedes D-1 (#3109) | **Merged** |
+| #8225 | `claude/ub2-retired-surface-pages` | 13 pages say what is true now | **Merged** |
+| #8235 | `claude/ub2-empty-by-design-lists` | Three empty-by-design allowlists assert emptiness | **Merged** |
+| #8236 | `claude/ub2-charter-consolidate-wording` | Charter, config comment and template say `spec-kitty consolidate` | **Merged** |
+| #8237 | `claude/ub2-retired-surface-archive` | Two hosted-era pages archived; stale tracker-egress paragraph corrected | **Merged** |
 
 ## 1. Reachability guard against the package-root rule (#8211)
 
@@ -463,3 +466,27 @@ statement; `RATIO_EXEMPT_MODULES` is misnamed after the ratio floor went.
 doctrine prefix (`spec-kitty-open-packs`); `migration/legacy_charter_gate.py`
 still exempts the unregistered `live-work hook`; nine coverage-baseline rows
 are stale (#8198 carries that cleanup).
+
+## 12. Close (14 Dec, 10:50 UTC)
+
+All fourteen PRs of this stream are merged. After the RC9 set, the operator ruled
+on the four open questions [D, 14 Dec]: the five pages (keep three as deliberate
+exceptions, archive two: #8237), the `>= 23` floor (keep, as an adjustable
+expectation: #8224), emptiness assertions (#8235) and the charter wording (#8236).
+The operator then let ready PRs land before the RC9 candidate, so the whole
+non-RC9 stack landed too.
+
+- **#8225 fold** [RV]: running `spec-kitty init` against a cp1252
+  `.claude/settings.json` showed init prints a note and continues (exit 0, file
+  byte-identical); only `agent config sync --sync-hooks` refuses. The page says so.
+- **Mistake of mine** [I]: that `init` run, in a scratch directory, also installed
+  45 skill folders and 14 command files under `/root/.claude` in this container.
+  Deleting them was refused by the permission system; the question is with the
+  user. Next time, run such a check with a throwaway `HOME`.
+- **Still open, for other owners** (unchanged from section 11): the built-in
+  glossary pack names a path under the retired doctrine prefix
+  (`spec-kitty-open-packs`); `migration/legacy_charter_gate.py` exempts the
+  unregistered `live-work hook`; nine coverage-baseline rows are stale (#8198);
+  `docs/architecture/event-ledger-writers-and-readers.md` still lists
+  `invocation/propagator.py` (frozen page, `spec-kitty-events`); the
+  tracker-egress note's remedies still name removed commands, as history (#7527).
