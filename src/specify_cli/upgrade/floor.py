@@ -4,7 +4,9 @@ Migrations for projects older than :data:`UPGRADE_FLOOR_VERSION` were removed, s
 project must be upgraded through that release first. This module is the one authority for
 that rule. ``spec-kitty upgrade`` refuses through :func:`upgrade_target_refusal`; the compat
 planner (every mutating command), ``spec-kitty migrate`` and ``spec-kitty init`` refuse through
-:func:`recorded_version_shortfall`. It lives outside ``runner.py`` so a caller does not load the
+:func:`recorded_version_shortfall`. A project that records no version is judged by one
+rule for all of them, :func:`unrecorded_version_shortfall` (#8216); only ``upgrade`` applies it
+to a ``.kittify/`` with no metadata file at all. It lives outside ``runner.py`` so a caller does not load the
 migration runner's own dependencies; importing it still runs ``specify_cli.upgrade/__init__``.
 """
 
@@ -19,7 +21,7 @@ from packaging.version import InvalidVersion, Version
 from specify_cli.core.constants import KITTIFY_DIR
 from specify_cli.migration.schema_version import METADATA_READ_ERRORS
 
-from .ledger import LedgerEvidenceError, recorded_cli_versions
+from .ledger import recorded_cli_versions
 
 
 def _display_version(value: str) -> str:
@@ -73,44 +75,56 @@ def _ledger_floor_shortfall(project_path: Path) -> str | None:
     """Why the migration ledger does not show this project at the floor, or ``None`` when it does.
 
     No release at or below the floor writes the ledger, and every record carries the
-    version of the CLI that wrote it. So a ledger proves the floor only when it reads
-    cleanly, holds at least one record, and some record names a release at or above
-    the floor. Mere presence of the file proves nothing.
+    version of the CLI that wrote it. So the ledger proves the floor when any well-formed
+    record names a release at or above the floor; a malformed line (a leftover merge
+    marker, say) is skipped and does not hide that record. Mere presence of the file
+    proves nothing. When the floor is not shown, the malformed lines are named so the
+    operator can repair them.
     """
-    try:
-        versions = recorded_cli_versions(project_path)
-    except LedgerEvidenceError as exc:
-        return f"its migration ledger is malformed ({exc})"
-    if versions is None:
+    found = recorded_cli_versions(project_path)
+    if found is None:
         return "it has no migration ledger"
-    if not versions:
-        return "its migration ledger is empty"
     floor = Version(UPGRADE_FLOOR_VERSION)
-    for recorded in versions:
+    for recorded in found.versions:
         try:
             if Version(recorded) >= floor:
                 return None
-        except InvalidVersion:
+        except (InvalidVersion, TypeError):  # a non-string cli_version proves nothing
             continue
-    return f"no record in its migration ledger was written by spec-kitty {UPGRADE_FLOOR_VERSION} or later"
+    if not found.versions and not found.unreadable:
+        return "its migration ledger is empty"
+    reason = f"no well-formed record in its migration ledger was written by spec-kitty {UPGRADE_FLOOR_VERSION} or later"
+    if found.unreadable:
+        named = " and ".join(found.unreadable[:3]) + (f" and {len(found.unreadable) - 3} more" if len(found.unreadable) > 3 else "")
+        reason += f" and it skipped {named} as not ledger records - repair them"
+    return reason
 
 
-def _unknown_version_refusal(project_path: Path | None) -> str | None:
-    """Refuse a project with no readable version unless its migration ledger proves it is at the floor.
+def unrecorded_version_shortfall(project_path: Path | None) -> str | None:
+    """Why a project that records no version cannot be shown to be at the floor, or ``None``.
 
-    A project with ``.kittify/`` but neither a readable version nor ledger evidence
-    cannot be shown to be at the floor, so its missing migrations would be skipped
-    silently.
+    The one rule for a project whose ``.kittify/metadata.yaml`` names no version (missing,
+    unreadable, no ``version`` key, or a null, empty or ``unknown`` value), shared by
+    ``spec-kitty upgrade`` (:func:`upgrade_target_refusal`), the compat gate, ``migrate``
+    and ``init`` (:func:`recorded_version_shortfall`, #8216). Without ``.kittify/`` there is
+    no project to judge. Otherwise only the migration ledger can show the floor
+    (:func:`_ledger_floor_shortfall`); without that evidence the project's missing
+    migrations would be skipped silently, so the reason is returned.
     """
     if project_path is None or not (project_path / KITTIFY_DIR).is_dir():
         return None
-    shortfall = _ledger_floor_shortfall(project_path)
+    return _ledger_floor_shortfall(project_path)
+
+
+def _unknown_version_refusal(project_path: Path | None) -> str | None:
+    """``upgrade``'s message for a project that records no version and has no ledger evidence."""
+    shortfall = unrecorded_version_shortfall(project_path)
     if shortfall is None:
         return None
     floor = UPGRADE_FLOOR_VERSION
     return (
         f"{UPGRADE_FLOOR_REFUSED}: this project records no Spec Kitty version (.kittify/metadata.yaml is "
-        f"missing or unreadable) and {shortfall}, so it cannot be shown to be at {floor} or later. "
+        f"missing or names none) and {shortfall}, so it cannot be shown to be at {floor} or later. "
         f"If Spec Kitty {floor} or later last upgraded it, restore .kittify/metadata.yaml from the project's "
         f"history. Otherwise upgrade through {floor} first: install spec-kitty-cli=={floor}, run "
         "`spec-kitty upgrade` and commit the result, then reinstall this release and run `spec-kitty upgrade` "
@@ -196,8 +210,8 @@ def recorded_project_version(project_path: Path) -> str | None:
     is plainly recorded must not escape the floor because another key is malformed.
     ``None`` covers an absent or unparseable file and a file that names no version (no
     ``spec_kitty`` mapping, no ``version`` key, or a null, empty or ``unknown`` value). Such
-    a project keeps the verdict it had before the floor existed; reading it never fails a
-    command that only reports. Any other value is a recorded version and is returned as
+    a project is judged by its migration ledger (:func:`unrecorded_version_shortfall`);
+    reading it never fails a command that only reports. Any other value is a recorded version and is returned as
     text, whether or not it parses: YAML reads an unquoted ``4.0`` as a number.
     """
     try:
@@ -214,41 +228,53 @@ def recorded_project_version(project_path: Path) -> str | None:
 
 @dataclass(frozen=True)
 class RecordedVersionShortfall:
-    """A recorded project version that does not show the project at the upgrade floor.
+    """What keeps a project from being shown at the upgrade floor.
 
-    *recorded* is the version as the project records it (untrusted text). *parseable* is
-    ``False`` when it is not a PEP 440 version: it then proves nothing about the floor.
+    *recorded* is the version as the project records it (untrusted text), or ``None`` when
+    it records none. *parseable* is ``False`` when it is not a PEP 440 version: it then
+    proves nothing about the floor. For a project that records no version, *ledger_shortfall*
+    says why its migration ledger does not show the floor either
+    (:func:`unrecorded_version_shortfall`) and *parseable* is ``False``.
     """
 
-    recorded: str
+    recorded: str | None
     parseable: bool
+    ledger_shortfall: str | None = None
 
     @property
     def display(self) -> str:
         """*recorded* bounded and free of terminal control characters, for a message."""
-        return _display_version(self.recorded)
+        return _display_version(self.recorded) if self.recorded is not None else ""
 
 
 def recorded_version_shortfall(project_path: Path, cli_version: str) -> RecordedVersionShortfall | None:
-    """Why the project's recorded version keeps a CLI at *cli_version* from changing it, or ``None``.
+    """Why the project's version keeps a CLI at *cli_version* from changing it, or ``None``.
 
     The one rule for every command but ``upgrade`` (the compat planner, ``migrate`` and
     ``init``). It fails closed on a recorded version: one below the floor is a shortfall,
     and so is one that does not parse, which ``spec-kitty upgrade`` refuses too
     (:func:`upgrade_target_refusal`). A project that records no version
-    (:func:`recorded_project_version`) has no shortfall here: ``upgrade`` judges it by its
-    migration ledger. As in :func:`upgrade_target_refusal`, a build that reports a version
-    below the floor is not a release the floor governs.
+    (:func:`recorded_project_version`) while it has a ``.kittify/metadata.yaml`` is judged as
+    ``upgrade`` judges it, by its migration ledger (:func:`unrecorded_version_shortfall`,
+    #8216). A ``.kittify/`` with no metadata file is not judged here: it is the
+    not-initialized state (the gate's ``UNINITIALIZED``, ``init``'s FR-007
+    back-up-then-proceed case), and the root walk these callers use also reaches the
+    user-global runtime home ``~/.kittify`` that way. As in
+    :func:`upgrade_target_refusal`, a build that reports a version below the floor is not a
+    release the floor governs.
     """
-    recorded = recorded_project_version(project_path)
-    if recorded is None:
-        return None
     floor = Version(UPGRADE_FLOOR_VERSION)
     try:
         if Version(cli_version) < floor:
             return None
     except InvalidVersion:
         return None
+    recorded = recorded_project_version(project_path)
+    if recorded is None:
+        if not (project_path / KITTIFY_DIR / "metadata.yaml").is_file():
+            return None
+        reason = unrecorded_version_shortfall(project_path)
+        return RecordedVersionShortfall(None, parseable=False, ledger_shortfall=reason) if reason is not None else None
     try:
         below = Version(recorded) < floor
     except InvalidVersion:
@@ -263,6 +289,7 @@ __all__ = [
     "UPGRADE_FLOOR_VERSION",
     "UpgradeTargetRefusal",
     "project_schema_too_new",
+    "recorded_project_version",
     "recorded_version_shortfall",
     "upgrade_eligibility_refusal",
     "upgrade_target_refusal",

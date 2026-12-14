@@ -1,17 +1,19 @@
 """#7971 / #7990: ``agent issue-verdict`` never prints ``OK`` for a verdict that did not reach its destination.
 
-* #7971 -- the write resolves to the Mission's target branch, which is not the branch checked out
-  here (the operator is on ``main`` after the target was published), so the commit refuses. The
-  command used to print ``OK #108 -> fixed (error, surface=develop)`` and leave
-  ``issue-matrix.json`` modified and uncommitted on ``main``. It now prints ``Not recorded``,
-  puts the file back, names the branch to check out, and the printed route records the verdict.
-* #7990 -- after ``consolidate --keep-branch --keep-worktree`` the retained coordination branch is
-  still the write surface, so the verdict commits there and never reaches the target. The command
-  used to print ``OK ... (committed, surface=kitty/mission-<slug>)`` and exit 0. It now exits 1
-  with ``Not landed``, names the commit, and prints the commands that land it on the target.
+* #7971 -- the write cannot commit from the checkout the operator is in, so the command used to
+  print ``OK #108 -> fixed (error, surface=develop)`` and leave ``issue-matrix.json`` modified and
+  uncommitted. It now prints ``Not recorded``, leaves no modified file, and the printed route
+  records the verdict. Since #8149 a closed Mission's verdict lands on the invoking checkout's
+  branch, so the refusing shape is a protected ``main`` (route: a topic branch); on an unprotected
+  ``main`` that carries the landing the verdict commits there and is reported ``OK``, not
+  ``Not landed``.
+* #7990 -- after ``consolidate --keep-branch --keep-worktree`` the verdict used to commit on the
+  retained coordination branch, print ``OK`` and exit 0 while the target kept the old row. Since
+  #8149 a closed Mission's verdict commits on the invoking checkout's branch, so it reaches the
+  target and the retained branch never moves.
 
-Each case drives the REAL CLI in an isolated HOME on a real git repository, and executes the
-printed recovery as printed (in the checkout the text names).
+Each case drives the REAL CLI in an isolated HOME on a real git repository; a printed recovery is
+executed as printed (in the checkout the text names).
 """
 
 from __future__ import annotations
@@ -20,6 +22,7 @@ import json
 import re
 import shlex
 import subprocess
+from dataclasses import replace
 from pathlib import Path
 
 import pytest
@@ -101,40 +104,110 @@ def test_7971_refused_write_is_not_reported_ok_and_leaves_no_modified_file(tmp_p
     mission = _setup(tmp_path, target="develop")
     consolidated = _sk(mission, "consolidate", "--mission", mission.slug, "--yes")
     assert consolidated.returncode == 0, (consolidated.stdout + consolidated.stderr)[-3000:]
-    # The operator publishes the target into main and works from main (the #7971 shape).
+    # The operator publishes the target into a protected ``main`` and works from there. A closed
+    # Mission's verdict lands on the invoking checkout's branch (#8149), and ``main`` is protected,
+    # so the write refuses (the fixture's protected-branch bypass is dropped for these calls).
     _git(mission.repo, "checkout", "-q", "main")
     _git(mission.repo, "merge", "-q", "--no-edit", "develop")
+    config = mission.repo / ".kittify" / "config.yaml"
+    config.write_text(config.read_text(encoding="utf-8") + "\nprotection:\n  protected_branches:\n    - main\n", encoding="utf-8")
+    _git(mission.repo, "commit", "-qam", "protect main")
+    guarded = replace(mission, env={k: v for k, v in mission.env.items() if k != "SPEC_KITTY_ALLOW_PROTECTED_BRANCH_COMMITS"})
 
-    refused = _sk(mission, *_verdict_args(mission, "fixed"))
+    refused = _sk(guarded, *_verdict_args(guarded, "fixed"))
     output = refused.stdout + refused.stderr
     assert refused.returncode != 0, output
     assert "OK" not in refused.stdout, f"#7971: a write that was not committed must not print OK:\n{output}"
-    assert "Not recorded" in output and "surface=develop" in output, output
+    assert "Not recorded" in output and "PROTECTED_BRANCH_REFUSED" in output, output
     assert _git(mission.repo, "status", "--porcelain") == "", f"#7971: the refused write left a modified file:\n{output}"
-    assert "was put back to its previous content" in output, output
+    assert _verdict_on(mission, "main") == "in-mission"
 
-    # The printed route: switch to the named branch, run the same command again.
-    (checkout,) = re.findall(r"`(git checkout [^`]+)`", " ".join(output.split()))
-    _run(mission, checkout, mission.repo)
-    recorded = _sk(mission, *_verdict_args(mission, "fixed"))
+    # The printed route: a topic branch made here, then the same command again.
+    route = f"git -C {mission.repo} switch -c <topic>"
+    assert f"`{route}`".replace(" ", "") in "".join(output.split()), output
+    _run(mission, route.replace("<topic>", "verdict/108"), mission.repo)
+    recorded = _sk(guarded, *_verdict_args(guarded, "fixed"))
     assert recorded.returncode == 0 and "OK" in recorded.stdout, recorded.stdout + recorded.stderr
-    assert _verdict_on(mission, "develop") == "fixed"
+    assert _verdict_on(mission, "verdict/108") == "fixed"
 
 
-def test_7990_verdict_on_a_retained_branch_is_reported_not_landed_and_the_printed_commands_land_it(tmp_path: Path) -> None:
+def test_7971_verdict_on_the_primary_branch_a_published_mission_landed_on_is_reported_ok(tmp_path: Path) -> None:
+    """#8149: a verdict committed on the branch the Mission was published to has landed.
+
+    The target (``develop``) was merged into ``main`` and kept, and the operator works from
+    ``main``. ``main`` carries the landing, so the verdict commits there; that is not a
+    stranded commit, and the command must say ``OK`` and exit 0, not ``Not landed``.
+    """
+    mission = _setup(tmp_path, target="develop")
+    consolidated = _sk(mission, "consolidate", "--mission", mission.slug, "--yes")
+    assert consolidated.returncode == 0, (consolidated.stdout + consolidated.stderr)[-3000:]
+    _git(mission.repo, "checkout", "-q", "main")
+    _git(mission.repo, "merge", "-q", "--no-edit", "develop")
+
+    recorded = _sk(mission, *_verdict_args(mission, "fixed"))
+    output = recorded.stdout + recorded.stderr
+    assert recorded.returncode == 0, output
+    assert "OK" in recorded.stdout and "Not landed" not in output, output
+    assert _verdict_on(mission, "main") == "fixed"
+    assert _git(mission.repo, "status", "--porcelain") == "", output
+
+
+def test_7990_verdict_after_consolidation_with_a_retained_branch_lands_on_the_target(tmp_path: Path) -> None:
+    """#7990 under #8149: the retained coordination branch is no longer the write surface.
+
+    After ``consolidate --keep-branch --keep-worktree`` the verdict used to commit on the retained
+    coordination branch, which nothing integrates. Since #8149 a closed Mission's verdict commits
+    on the invoking checkout's branch, here ``main`` (the target, which carries the landing): it
+    reaches the target directly, and the retained branch does not move.
+    """
     mission = _setup(tmp_path, target="main")
     consolidated = _sk(mission, "consolidate", "--mission", mission.slug, "--keep-branch", "--keep-worktree", "--yes")
     assert consolidated.returncode == 0, (consolidated.stdout + consolidated.stderr)[-3000:]
     assert _verdict_on(mission, "main") == "in-mission"
-
-    stranded = _sk(mission, *_verdict_args(mission, "fixed"))
-    output = stranded.stdout + stranded.stderr
-    assert stranded.returncode != 0, f"#7990: a verdict that never reaches the target must not exit 0:\n{output}"
-    assert "OK" not in stranded.stdout, output
-    assert "Not landed" in output, output
     mission_branch = f"kitty/mission-{mission.slug}"
-    assert _verdict_on(mission, mission_branch) == "fixed", "the commit itself is kept on the retained branch"
+    retained_tip = _git(mission.repo, "rev-parse", mission_branch)
 
+    recorded = _sk(mission, *_verdict_args(mission, "fixed"))
+    output = recorded.stdout + recorded.stderr
+    assert recorded.returncode == 0, output
+    assert "OK" in recorded.stdout and "Not landed" not in output, output
+    assert _verdict_on(mission, "main") == "fixed", "#7990: the verdict must reach the target"
+    assert _git(mission.repo, "rev-parse", mission_branch) == retained_tip, "no commit is stranded on the retained branch"
+    assert _git(mission.repo, "status", "--porcelain") == "", output
+
+
+def _retained_checkout(mission: _Mission, branch: str) -> Path:
+    """The retained worktree that holds *branch* (``consolidate --keep-worktree``)."""
+    listing = _git(mission.repo, "worktree", "list", "--porcelain")
+    paths = [block.split("\n")[0].removeprefix("worktree ") for block in listing.split("\n\n") if f"branch refs/heads/{branch}" in block]
+    assert paths, f"no retained checkout holds {branch}:\n{listing}"
+    return Path(paths[0])
+
+
+def _stranded_verdict(mission: _Mission, branch: str) -> str:
+    """Run the verdict inside the retained checkout of *branch*; assert it is reported ``Not landed``.
+
+    #8149 refuses a checkout whose branch does not carry the landing, so the operator first brings
+    the target into the retained branch (the only shape in which a verdict commits there).
+    """
+    checkout = _retained_checkout(mission, branch)
+    merged = subprocess.run(["git", "merge", "-q", "--no-edit", "-X", "theirs", "main"], cwd=checkout, capture_output=True, text=True, check=False)
+    assert merged.returncode == 0, merged.stdout + merged.stderr
+    stranded = _sk((checkout, mission.env), *_verdict_args(mission, "fixed"))
+    output = stranded.stdout + stranded.stderr
+    assert stranded.returncode == 1, f"a verdict that never reaches the target must exit 1:\n{output}"
+    assert "OK" not in stranded.stdout and "Not landed" in output, output
+    assert _verdict_on(mission, branch) == "fixed", "the commit itself is kept on the retained branch"
+    assert _verdict_on(mission, "main") == "in-mission"
+    return output
+
+
+def test_7990_verdict_run_in_the_retained_coordination_worktree_is_not_landed_and_the_printed_commands_land_it(tmp_path: Path) -> None:
+    mission = _setup(tmp_path, target="main")
+    consolidated = _sk(mission, "consolidate", "--mission", mission.slug, "--keep-branch", "--keep-worktree", "--yes")
+    assert consolidated.returncode == 0, (consolidated.stdout + consolidated.stderr)[-3000:]
+
+    output = _stranded_verdict(mission, f"kitty/mission-{mission.slug}")
     lines = output.splitlines()
     start = next(i for i, line in enumerate(lines) if line.startswith("To land it"))
     commands = [line.strip() for line in lines[start + 1 :] if line.strip().startswith("git ")]
@@ -146,3 +219,14 @@ def test_7990_verdict_on_a_retained_branch_is_reported_not_landed_and_the_printe
 
     assert _verdict_on(mission, "main") == "fixed", "the printed commands must land the verdict on the target"
     assert _git(mission.repo, "status", "--porcelain") == ""
+
+
+def test_7990_verdict_run_in_a_retained_lane_worktree_is_not_landed(tmp_path: Path) -> None:
+    mission = _setup(tmp_path, target="main")
+    consolidated = _sk(mission, "consolidate", "--mission", mission.slug, "--keep-branch", "--keep-worktree", "--yes")
+    assert consolidated.returncode == 0, (consolidated.stdout + consolidated.stderr)[-3000:]
+    branches = _git(mission.repo, "branch", "--format=%(refname:short)").split()
+    lane_branches = [b for b in branches if b.startswith(f"kitty/mission-{mission.slug}") and "-lane-" in b]
+    assert lane_branches, _git(mission.repo, "branch")
+
+    _stranded_verdict(mission, lane_branches[0])

@@ -221,5 +221,5 @@ def _refuse_root_below_floor(repo_root: Path) -> None:
     if shortfall is None:
         return
     # The recorded version is untrusted project text: the renderer sanitises it.
-    typer.echo(render_floor_refusal(shortfall.recorded, parseable=shortfall.parseable), err=True)
+    typer.echo(render_floor_refusal(shortfall.recorded, parseable=shortfall.parseable, ledger_shortfall=shortfall.ledger_shortfall), err=True)
     raise SystemExit(1)

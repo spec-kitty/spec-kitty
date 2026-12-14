@@ -80,13 +80,19 @@ every step the project still needed. To start over instead of upgrading, back up
 remove it, and run `spec-kitty init` again; the new configuration does not carry over your old
 charter or settings.
 
+A project whose `.kittify/metadata.yaml` records no version (its `spec_kitty.version` is
+absent, empty or null) is judged by its migration ledger (see below). `spec-kitty upgrade`,
+`spec-kitty init`, `spec-kitty migrate` and every command that changes the project apply that one
+rule, so `spec-kitty init` no longer records the current release's version on such a project
+when its ledger does not show 3.2.7 or later (#8216).
+
 ## What the refusal does not cover
 
-A project that records no version at all (`.kittify/metadata.yaml` is missing, or has no
-`spec_kitty.version`) is not refused by `spec-kitty init` or by the commands that change the
-project, and `spec-kitty init` on it records the current release's version. `spec-kitty upgrade`
-is the command that judges such a project, by its migration ledger (see below), so run it
-before you rely on a project in that state.
+A `.kittify/` with no `metadata.yaml` at all is not refused by `spec-kitty init` or by the
+commands that change the project: it is the not-initialized state, and `spec-kitty init` on it
+backs up existing content and proceeds. `spec-kitty upgrade` refuses it unless its migration
+ledger shows 3.2.7 or later (see below), so run `spec-kitty upgrade` before you rely on a project
+in that state.
 
 ## After the two hops: check the charter's languages
 
@@ -130,8 +136,9 @@ than 3.2.7, follow the two hops above.
 
 ## If the refusal says the project records no version
 
-When `.kittify/metadata.yaml` is missing, `spec-kitty upgrade` falls back to the project's
-migration ledger (`.kittify/migration-ledger.jsonl`, or the per-clone
+When `.kittify/metadata.yaml` names no version, `spec-kitty upgrade`, `spec-kitty init` and
+every command that changes the project fall back to the project's migration ledger; when the
+file is missing, `spec-kitty upgrade` does (`.kittify/migration-ledger.jsonl`, or the per-clone
 `.kittify/migrations/clone-local.jsonl`). Every ledger record names the Spec Kitty release that
 wrote it, and no release older than 3.2.7 writes a ledger. So the upgrade goes ahead when some
 record was written by 3.2.7 or later. It is refused when there is no ledger, when the ledger is

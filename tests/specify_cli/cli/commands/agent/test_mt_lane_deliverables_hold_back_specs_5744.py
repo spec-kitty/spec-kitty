@@ -20,6 +20,8 @@ from tests.specify_cli.cli.commands.agent.test_mt_lane_coord_residue_2549 import
     _make_lane_worktree,
 )
 
+from tests._support.wp_ownership import work_package_owning
+
 pytestmark = [pytest.mark.integration, pytest.mark.git_repo]
 
 _NOTES_REL = f"kitty-specs/{_MISSION_SLUG}/tasks/WP01-notes.md"
@@ -69,6 +71,7 @@ def test_lane_auto_commit_keeps_code_and_leaves_lane_specs_write_on_disk(tmp_pat
     )
     st.main_repo_root = repo
     st.mission_slug = _MISSION_SLUG
+    st.wp = work_package_owning(tmp_path / "tasks", "WP01", "src/**")
 
     _mt_commit_lane_deliverables(st)
 

@@ -115,7 +115,7 @@ def _make_project_root_resolver(tmp_path: Path, *, create_kittify: bool = True, 
     elif create_kittify:
         # Compatible project at schema version 3
         metadata_path.write_text(
-            "spec_kitty:\n  schema_version: 3\n", encoding="utf-8"
+            "spec_kitty:\n  version: 3.2.7\n  schema_version: 3\n", encoding="utf-8"
         )
 
     def resolver(_path: Path) -> Path | None:
@@ -389,7 +389,7 @@ class TestDecide:
 class TestPlan:
     def test_allow_compatible_no_nag(self, tmp_path: Path) -> None:
         resolver = _make_project_root_resolver(
-            tmp_path, metadata_content="spec_kitty:\n  schema_version: 3\n"
+            tmp_path, metadata_content="spec_kitty:\n  version: 3.2.7\n  schema_version: 3\n"
         )
         inv = _make_invocation(command_path=("status",), stdout_is_tty=True)
         result = plan(
@@ -404,7 +404,7 @@ class TestPlan:
 
     def test_allow_with_nag_outdated_cli(self, tmp_path: Path) -> None:
         resolver = _make_project_root_resolver(
-            tmp_path, metadata_content="spec_kitty:\n  schema_version: 3\n"
+            tmp_path, metadata_content="spec_kitty:\n  version: 3.2.7\n  schema_version: 3\n"
         )
         inv = _make_invocation(command_path=("status",), stdout_is_tty=True)
         result = plan(
@@ -422,7 +422,7 @@ class TestPlan:
     def test_block_project_migration_stale(self, tmp_path: Path) -> None:
         # Write a stale schema_version (below MIN=3 if that's what's in the build)
         resolver = _make_project_root_resolver(
-            tmp_path, metadata_content="spec_kitty:\n  schema_version: 1\n"
+            tmp_path, metadata_content="spec_kitty:\n  version: 3.2.7\n  schema_version: 1\n"
         )
         # Use a UNSAFE command
         inv = Invocation(
@@ -453,7 +453,7 @@ class TestPlan:
         monkeypatch.setattr(planner_mod, "_get_schema_bounds", lambda: (3, 3))
 
         resolver = _make_project_root_resolver(
-            tmp_path, metadata_content="spec_kitty:\n  schema_version: 7\n"
+            tmp_path, metadata_content="spec_kitty:\n  version: 3.2.7\n  schema_version: 7\n"
         )
         inv = Invocation(
             command_path=("spec-kitty-test-unknown-cmd",),
@@ -529,7 +529,7 @@ class TestPlan:
         monkeypatch.setattr(planner_mod, "decide", bad_decide)
 
         resolver = _make_project_root_resolver(
-            tmp_path, metadata_content="spec_kitty:\n  schema_version: 3\n"
+            tmp_path, metadata_content="spec_kitty:\n  version: 3.2.7\n  schema_version: 3\n"
         )
         inv = _make_invocation(command_path=("status",))
         result = plan(
@@ -569,7 +569,7 @@ class TestPlan:
 
     def test_rendered_json_has_required_keys(self, tmp_path: Path) -> None:
         resolver = _make_project_root_resolver(
-            tmp_path, metadata_content="spec_kitty:\n  schema_version: 3\n"
+            tmp_path, metadata_content="spec_kitty:\n  version: 3.2.7\n  schema_version: 3\n"
         )
         inv = _make_invocation(command_path=("status",))
         result = plan(
@@ -843,7 +843,7 @@ class TestFreshCacheFastPath:
         counting_provider = _CountingProvider(version="99.0.0")
 
         resolver = _make_project_root_resolver(
-            tmp_path, metadata_content="spec_kitty:\n  schema_version: 3\n"
+            tmp_path, metadata_content="spec_kitty:\n  version: 3.2.7\n  schema_version: 3\n"
         )
         inv = _make_invocation(command_path=("status",), stdout_is_tty=True)
 
@@ -891,7 +891,7 @@ class TestFreshCacheFastPath:
 
         counting_provider = _CountingProvider(version=_INSTALLED)
         resolver = _make_project_root_resolver(
-            tmp_path, metadata_content="spec_kitty:\n  schema_version: 3\n"
+            tmp_path, metadata_content="spec_kitty:\n  version: 3.2.7\n  schema_version: 3\n"
         )
         inv = _make_invocation(command_path=("status",), stdout_is_tty=True)
 
@@ -938,7 +938,7 @@ class TestFreshCacheFastPath:
         new_latest = "2.0.15"
         counting_provider = _CountingProvider(version=new_latest)
         resolver = _make_project_root_resolver(
-            tmp_path, metadata_content="spec_kitty:\n  schema_version: 3\n"
+            tmp_path, metadata_content="spec_kitty:\n  version: 3.2.7\n  schema_version: 3\n"
         )
         inv = _make_invocation(command_path=("status",), stdout_is_tty=True)
 
@@ -991,7 +991,7 @@ class TestFreshCacheFastPath:
         cache.write(old_record)
 
         resolver = _make_project_root_resolver(
-            tmp_path, metadata_content="spec_kitty:\n  schema_version: 3\n"
+            tmp_path, metadata_content="spec_kitty:\n  version: 3.2.7\n  schema_version: 3\n"
         )
         inv = _make_invocation(command_path=("status",), stdout_is_tty=True)
 
@@ -1043,7 +1043,7 @@ class TestFreshCacheFastPath:
         cache.write(old_record)
 
         resolver = _make_project_root_resolver(
-            tmp_path, metadata_content="spec_kitty:\n  schema_version: 3\n"
+            tmp_path, metadata_content="spec_kitty:\n  version: 3.2.7\n  schema_version: 3\n"
         )
         inv = _make_invocation(command_path=("status",), stdout_is_tty=True)
 
@@ -1122,7 +1122,7 @@ class TestNoUpdateFastPath:
         counting_provider = _CountingProvider(version="99.0.0")
 
         resolver = _make_project_root_resolver(
-            tmp_path, metadata_content="spec_kitty:\n  schema_version: 3\n"
+            tmp_path, metadata_content="spec_kitty:\n  version: 3.2.7\n  schema_version: 3\n"
         )
         inv = _make_invocation(command_path=("status",), stdout_is_tty=True)
 
@@ -1162,7 +1162,7 @@ class TestNoUpdateFastPath:
         counting_provider = _CountingProvider(version=_INSTALLED)
 
         resolver = _make_project_root_resolver(
-            tmp_path, metadata_content="spec_kitty:\n  schema_version: 3\n"
+            tmp_path, metadata_content="spec_kitty:\n  version: 3.2.7\n  schema_version: 3\n"
         )
         inv = _make_invocation(command_path=("status",), stdout_is_tty=True)
 
@@ -1200,7 +1200,7 @@ class TestNoUpdateFastPath:
 
         counting_provider = _CountingProvider(version=_INSTALLED)
         resolver = _make_project_root_resolver(
-            tmp_path, metadata_content="spec_kitty:\n  schema_version: 3\n"
+            tmp_path, metadata_content="spec_kitty:\n  version: 3.2.7\n  schema_version: 3\n"
         )
         inv = _make_invocation(command_path=("status",), stdout_is_tty=True)
 

@@ -15,6 +15,8 @@ from pathlib import Path
 
 import pytest
 
+from tests._support.wp_ownership import work_package_owning
+
 pytestmark = [pytest.mark.integration, pytest.mark.git_repo]
 
 _MISSION_SLUG = "s6commit-01M6QY1M"
@@ -94,6 +96,7 @@ def _drive_collector(repo: Path, monkeypatch: pytest.MonkeyPatch) -> tuple[str, 
     )
     st.main_repo_root = repo
     st.mission_slug = _MISSION_SLUG
+    st.wp = work_package_owning(repo.parent / "tasks", "WP01", "src/**")
     head_before = _git(repo, "rev-parse", "HEAD").strip()
     _mt_commit_lane_deliverables(st)
     return head_before, _git(repo, "rev-parse", "HEAD").strip()

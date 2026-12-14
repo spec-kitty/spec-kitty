@@ -3,7 +3,7 @@ title: How to Accept and Consolidate a Mission
 description: "How to accept and consolidate a mission with Spec Kitty 3.2: Use this guide to validate mission readiness and consolidate into the mission's target branch."
 doc_status: active
 kind: How-To
-updated: '2026-12-13T00:00:00Z'
+updated: '2026-12-14T00:00:00Z'
 audience:
 - profile: external/project-owner
   guidance_text: Written for the Project Owner reader.
@@ -194,35 +194,31 @@ live** against the working tree at accept time — it does not trust a stored
   overwritten the moment accept runs; the invariant's `verification_command` is
   the single source of truth, and it must actually pass in the checkout accept
   runs from.
-- **Consolidated-post-state invariants must be verified after consolidation.** If an invariant
-  asserts a state that only exists **once the mission is consolidated** — for example,
-  "`shell: bash` is present in `ci-quality.yml`" when that line is added by the
-  consolidation — it cannot pass while the mission still lives on its lane branch. For
-  such missions, run `spec-kitty consolidate` (into **local** `main`) **before**
-  `spec-kitty accept`, so the working tree accept inspects already carries the
-  consolidated post-state:
+- **Accept before you consolidate, even when an invariant asserts the consolidated
+  post-state.** If an invariant asserts a state that only exists **once the mission is
+  consolidated** (for example, "`shell: bash` is present in `ci-quality.yml`" when that
+  line is added by the consolidation), it cannot pass while the mission still lives on
+  its lane branch. Do not run `spec-kitty consolidate` first to make it pass:
+  `spec-kitty accept` refuses a Mission whose consolidation has already closed, with
+  `CONSOLIDATION_ALREADY_CLOSED`, whether the target branch is protected or not, and
+  writes nothing. Keep the supported order:
 
   ```bash
-  spec-kitty consolidate    # land into LOCAL main first
-  spec-kitty accept         # now the post-state invariants can verify live
+  spec-kitty accept         # first, while the Mission's lanes still exist
+  spec-kitty consolidate    # then land into LOCAL main
   ```
 
-  This inverts the usual accept-then-consolidate order and is only needed for missions
-  whose negative invariants assert the post-consolidation result. Missions whose
-  invariants describe the lane's own diff verify fine in the normal order.
+  For such an invariant, choose one of these instead:
 
-  **This order needs an unprotected target branch.** `spec-kitty accept` commits its
-  acceptance record on the branch it runs on, and it runs only on the mission branch
-  or the target branch. When the target is a protected branch (the default for
-  `main`), `accept` after consolidation refuses with `ACCEPT_RECORD_COMMIT_FAILED`
-  and leaves `meta.json` and `acceptance-matrix.json` modified; restore them with
-  `git restore kitty-specs/<slug>/`. On a protected target, accept before you
-  consolidate, and record what can only be judged afterwards as a later verdict
-  (see [Recording a Verdict After Consolidation](#recording-a-verdict-after-consolidation)).
+  - scope it to a path that exists on the lane branch (see `NegativeInvariant.scope`),
+    or express it as a `custom_command` that is meaningful before consolidation;
+  - let accept defer it: a scoped `grep_absence` invariant whose subject does not exist
+    yet is recorded as `deferred_to_consolidation` (see
+    [Deferred Invariants](#deferred-invariants-and-the-post-consolidation-gate));
+  - record what can only be judged afterwards as a later verdict (see
+    [Recording a Verdict After Consolidation](#recording-a-verdict-after-consolidation)).
 
-  If you prefer not to re-order, scope the invariant to a path that exists on the
-  lane branch (see `NegativeInvariant.scope`) or express it as a `custom_command`
-  that is meaningful pre-consolidation.
+  Missions whose invariants describe the lane's own diff need none of this.
 
 ### Deferred Criteria
 
@@ -361,8 +357,16 @@ the write went to the coordination branch. Finish the run with
 `spec-kitty consolidate --resume`, or run `spec-kitty consolidate --abort` and
 record the verdict again from a topic branch.
 
-`spec-kitty accept` itself is not part of this route: it runs only on the
-mission branch or the target branch.
+`spec-kitty accept` itself is not part of this route. Once consolidation has
+closed, `accept` refuses with `CONSOLIDATION_ALREADY_CLOSED` and writes nothing:
+run `accept` before `consolidate`. The refusal reads the landing record in the
+checkout you run from, so a checkout whose branch does not carry the landing, or
+a Mission whose landing `accept --mode pr --merge-commit` recorded, still fails
+later instead. A Mission that landed through a pull request merge commit can
+still record acceptance with `spec-kitty accept --mission <handle> --mode pr
+--merge-commit <sha>`, which the refusal names. `orchestrator-api accept-mission`
+does not have this early refusal yet. Recording acceptance after the close is not
+supported yet ([#8219](https://github.com/spec-kitty/spec-kitty/issues/8219)).
 
 ## After Consolidation
 

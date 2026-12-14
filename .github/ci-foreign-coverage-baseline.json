@@ -16,7 +16,8 @@
       "2026-10-07 (#3732 charter-pack-cutover WP13): the built-in preset registry was deleted with no alias -- specify_cli.charter_pack_registry leaves in_matrix_dark_packages and the charter.activation.packs data package leaves excluded_data_packages (presets now ship under packs/built-in/presets/). A shrink, not a new member.",
       "2026-12-11 (upgrade floor 3.2.7): dark_roots grew by upgrade::specify_cli.invocation / .shims / .task_utils, and (after the rebase onto the rc9 landing batch) upgrade::specify_cli.skills. The upgrade row resolves only tests/upgrade, and the only files there importing those three roots tested migrations removed below the floor (test_op_record_schema_v2_migration, test_m_2_1_3_restore_prompt_commands, test_m_2_1_4_marker_head_scan, test_consolidate_charter_bundle_migration). No kept upgrade code imports invocation or task_utils. specify_cli.skills is still imported by kept migrations (4.0.0rc8_command_skill_hyphen_names, 4.0.0rc8_retire_antigravity_workflows) and by their tests, which live in tests/specify_cli/upgrade/migrations (out of the per-PR matrix, nightly); the deleted tests/upgrade/migrations/test_m_2_0_11 / test_m_2_1_1 / test_m_3_0_3 / test_m_3_2_0rc35_spk_skill_pack files were the row's only importers; each of the three is also claimed by other registry rows (e.g. cli) whose tests import it. The structural remedy is to drop the three roots from the upgrade row (registry + ci-router.yml transcription), recorded as follow-up rather than adding import-only tests.",
       "2026-12-13 (#8095, retire migrate_lifecycle_envelope): dark_roots grew by status::specify_cli.identity. Its only importer in the status row's test dirs was tests/status/test_migrate_lifecycle_envelope_node_id_parity.py, which pinned the deleted migration's node-id helper to specify_cli.identity.project.generate_node_id and was deleted with it. Honest debt: an import-only test would be a coverage-only test (Purpose before proxy); other rows' tests still import specify_cli.identity.",
-      "2026-12-14 (reachability guard and the package-root rule): three mission_runtime rows (claim_commit, identity, read_dir_degrade) are removed. Source code outside that package may import only its root, and the tests of these three import through the root too, so the scan saw no dotted import of the defining submodule. The guard now follows the root's own re-exports for such packages (coverage_guard_lib.ROOT_SURFACE_PACKAGES, root_reexports): importing a name from the root reaches the submodule the root imports it from. mission_runtime.mission_resolver_port stays: it is a Protocol-only module that no test imports, from the root or from the submodule (its contract is exercised through its adapters), so the row is honest."
+      "2026-12-14 (reachability guard and the package-root rule): three mission_runtime rows (claim_commit, identity, read_dir_degrade) are removed. Source code outside that package may import only its root, and the tests of these three import through the root too, so the scan saw no dotted import of the defining submodule. The guard now follows the root's own re-exports for such packages (coverage_guard_lib.ROOT_SURFACE_PACKAGES, root_reexports): importing a name from the root reaches the submodule the root imports it from. mission_runtime.mission_resolver_port stays: it is a Protocol-only module that no test imports, from the root or from the submodule (its contract is exercised through its adapters), so the row is honest.",
+      "2026-12-14 (stale rows, measured on main 1cdbc767 with the regenerate command above): truly_dark_packages 13 -> 12 and in_matrix_dark_packages 21 -> 13. Removed rows the guard no longer measures as dark: kernel.schema_utils; charter.profiles, specify_cli.docs, specify_cli.missions.plan, specify_cli.readiness, specify_cli.session_presence.hooks, specify_cli.state, specify_cli.text_sanitization and specify_cli.widen (no longer a package). Nothing removes a row when its package gains a test or is deleted, and nothing fails on a stale row, so a package could return to the dark set under a name left behind. Kept: dark_roots still records next::specify_cli.runtime, which is not measured as dark today, because tests/architectural/test_foreign_coverage_guard.py::test_baseline_is_not_vacuous names that row as its proof the file is not empty; replacing that check is a separate change."
     ]
   },
   "dark_roots": [
@@ -36,14 +37,12 @@
     "charter.template_catalog",
     "charter.versioning",
     "glossary.semantic_events",
-    "kernel.schema_utils",
     "mission_runtime.mission_resolver_port",
     "specify_cli.__main__",
     "specify_cli.agent_upgrade_prompt",
     "specify_cli.encoding"
   ],
   "in_matrix_dark_packages": [
-    "charter.profiles",
     "specify_cli.ast_analysis",
     "specify_cli.bytecode_heal",
     "specify_cli.charter_packs.template_render",
@@ -52,18 +51,11 @@
     "specify_cli.completion",
     "specify_cli.configured_command",
     "specify_cli.diagnostics",
-    "specify_cli.docs",
     "specify_cli.doctor",
     "specify_cli.drg_writers",
     "specify_cli.intake_sources",
-    "specify_cli.missions.plan",
     "specify_cli.plan_validation",
-    "specify_cli.readiness",
-    "specify_cli.session_presence.hooks",
-    "specify_cli.state",
-    "specify_cli.text_sanitization",
-    "specify_cli.verify_enhanced",
-    "specify_cli.widen"
+    "specify_cli.verify_enhanced"
   ],
   "excluded_data_packages": [
     "charter.activation.corpus",

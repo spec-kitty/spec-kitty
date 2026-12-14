@@ -282,6 +282,19 @@ def test_charter_source_missing_when_charter_yaml_absent(tmp_path: Path) -> None
     assert result.synced_bundle.detail == result.charter_source.detail
 
 
+def _assert_names_the_f2_routes(sub_state: FreshnessSubState) -> None:
+    """F2 names the routes that still work and no command (#8098, operator ruling 2026-12-13).
+
+    The fold that composed ``charter.yaml`` from a legacy bundle is gone, and
+    ``charter generate --no-from-interview`` would ignore the bundle (H3, #2831),
+    so the detail carries the 3.2.7 upgrade route and the hand port instead.
+    """
+    assert sub_state.remediation is None
+    detail = sub_state.detail or ""
+    assert "spec-kitty-cli==3.2.7" in detail
+    assert "by hand" in detail
+
+
 def test_charter_source_missing_reads_as_legacy_bundle_present_for_f2(
     tmp_path: Path,
 ) -> None:
@@ -302,12 +315,13 @@ def test_charter_source_missing_reads_as_legacy_bundle_present_for_f2(
     assert result.charter_source.detail is not None
     assert "no charter at all" not in result.charter_source.detail
     assert "legacy charter bundle" in result.charter_source.detail
-    assert result.charter_source.detail == (
+    assert result.charter_source.detail.startswith(
         "no charter.yaml, but legacy charter bundle files "
         "(governance.yaml/directives.yaml/metadata.yaml/references.yaml) "
         "are present; this project has a charter, just not in the "
-        "required form"
+        "required form. "
     )
+    _assert_names_the_f2_routes(result.charter_source)
     # synced_bundle mirrors charter_source's F1/F2 answer rather than
     # recomputing it (both inspect the same charter.yaml absence).
     assert result.synced_bundle.detail == result.charter_source.detail
@@ -378,10 +392,11 @@ def test_charter_source_missing_detail_true_for_single_stray_legacy_file(
     assert result.charter_source.state == "missing"
     detail = result.charter_source.detail
     assert detail is not None
-    assert detail == (
+    assert detail.startswith(
         "no charter.yaml, but a legacy charter bundle file (references.yaml) "
-        "is present; this project has a charter, just not in the required form"
+        "is present; this project has a charter, just not in the required form. "
     )
+    _assert_names_the_f2_routes(result.charter_source)
     # The three files NOT on disk must not be named as present.
     for absent_name in ("governance.yaml", "directives.yaml", "metadata.yaml"):
         assert absent_name not in detail
@@ -402,11 +417,12 @@ def test_charter_source_missing_detail_true_for_two_of_four_legacy_files(
     assert result.charter_source.state == "missing"
     detail = result.charter_source.detail
     assert detail is not None
-    assert detail == (
+    assert detail.startswith(
         "no charter.yaml, but legacy charter bundle files "
         "(directives.yaml/references.yaml) are present; this project has a "
-        "charter, just not in the required form"
+        "charter, just not in the required form. "
     )
+    _assert_names_the_f2_routes(result.charter_source)
     for absent_name in ("governance.yaml", "metadata.yaml"):
         assert absent_name not in detail
 

@@ -36,7 +36,7 @@ def _compatible_project_cwd(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> 
     """Run full-app command tests from a schema-compatible project root."""
     kittify = tmp_path / ".kittify"
     kittify.mkdir(exist_ok=True)
-    (kittify / "metadata.yaml").write_text("spec_kitty:\n  schema_version: 3\n", encoding="utf-8")
+    (kittify / "metadata.yaml").write_text("spec_kitty:\n  version: 3.2.7\n  schema_version: 3\n", encoding="utf-8")
     (kittify / "config.yaml").write_text("project:\n  name: test\n", encoding="utf-8")
     (tmp_path / "kitty-specs").mkdir(exist_ok=True)
     monkeypatch.chdir(tmp_path)

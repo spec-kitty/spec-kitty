@@ -194,13 +194,14 @@ def _live_parser_visibility_partition() -> tuple[frozenset[str], frozenset[str]]
 # --- Registration -----------------------------------------------------------
 
 
-def test_merge_is_registered_as_top_level_command() -> None:
-    """``merge`` is registered once as a top-level command on the host app."""
+def test_consolidate_is_registered_as_top_level_command() -> None:
+    """``consolidate`` is registered as a top-level command on the host app; ``merge`` is not (#8218)."""
     names: set[str | None] = set()
     for cmd in _registered_top_level_commands():
         callback = cmd.callback
         names.add(cmd.name or (callback.__name__ if callback is not None else None))
-    assert "merge" in names
+    assert "consolidate" in names
+    assert "merge" not in names
 
 
 def _registered_top_level_commands() -> list[typer.models.CommandInfo]:

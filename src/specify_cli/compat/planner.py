@@ -200,6 +200,8 @@ class ProjectStatus:
             state == BELOW_FLOOR (for the human message; not in the JSON contract).
         recorded_version_parseable: False when that recorded version is not a
             version at all, which is gated like one below the floor.
+        floor_ledger_shortfall: When state == BELOW_FLOOR and the metadata
+            records no version, why its migration ledger does not show the floor (#8216).
     """
 
     state: ProjectState
@@ -210,6 +212,7 @@ class ProjectStatus:
     metadata_error: str | None
     recorded_version: str | None = None
     recorded_version_parseable: bool = True
+    floor_ledger_shortfall: str | None = None
 
 
 @dataclass(frozen=True)
@@ -703,10 +706,10 @@ def _below_floor_or(status: ProjectStatus, cli_version: str | None) -> ProjectSt
 
     Applies to a readable project only (LEGACY, STALE, COMPATIBLE); a corrupt or too-new
     project keeps its own, stronger block. The floor overrides STALE and LEGACY because
-    ``spec-kitty upgrade``, the remedy those states name, refuses such a project. Only a
-    recorded version decides here, below the floor or not a version at all: a project whose
-    metadata names no version keeps its schema verdict, and ``spec-kitty upgrade`` reports
-    its own unknown-version refusal.
+    ``spec-kitty upgrade``, the remedy those states name, refuses such a project. A recorded
+    version decides when there is one, below the floor or not a version at all; metadata that
+    names no version is judged by the migration ledger, the rule ``spec-kitty upgrade``
+    applies (:func:`specify_cli.upgrade.floor.unrecorded_version_shortfall`, #8216).
     """
     if cli_version is None or status.project_root is None:
         return status
@@ -715,7 +718,13 @@ def _below_floor_or(status: ProjectStatus, cli_version: str | None) -> ProjectSt
     shortfall = recorded_version_shortfall(status.project_root, cli_version)
     if shortfall is None:
         return status
-    return replace(status, state=ProjectState.BELOW_FLOOR, recorded_version=shortfall.recorded, recorded_version_parseable=shortfall.parseable)
+    return replace(
+        status,
+        state=ProjectState.BELOW_FLOOR,
+        recorded_version=shortfall.recorded,
+        recorded_version_parseable=shortfall.parseable,
+        floor_ledger_shortfall=shortfall.ledger_shortfall,
+    )
 
 
 def _migration_step_from(migration: Any) -> MigrationStep:

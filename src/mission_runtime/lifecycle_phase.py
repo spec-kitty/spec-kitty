@@ -290,6 +290,21 @@ def _consolidation_record_key(meta: dict[str, object], feature_dir: Path) -> str
     return mission_id.strip() if isinstance(mission_id, str) and mission_id.strip() else feature_dir.name
 
 
+#: The phases in which a Mission's consolidation has closed. The one definition: the #8149
+#: placement gate (``resolution.py``) and :func:`consolidation_closed` both read it.
+CONSOLIDATION_CLOSED_PHASES: frozenset[LifecyclePhase] = frozenset({LifecyclePhase.CONSOLIDATED, LifecyclePhase.PUBLISHED})
+
+
+def consolidation_closed(mission_slug: str, repo_root: Path, *, resolver: MissionResolver | None = None) -> bool:
+    """#8231: whether this Mission's consolidation has closed (:attr:`LifecyclePhase.CONSOLIDATED` or ``PUBLISHED``).
+
+    The public answer for callers outside the package, which may not import
+    :class:`LifecyclePhase` (ADR 2026-06-07-1). The same phase authority the placement seam reads
+    (#8149, ADR 2026-07-30-1 Amendment 2026-12-13), so the two can never disagree.
+    """
+    return resolve_lifecycle_phase(mission_slug, repo_root, resolver=resolver) in CONSOLIDATION_CLOSED_PHASES
+
+
 def open_consolidation_record_after_landing(mission_slug: str, repo_root: Path, *, resolver: MissionResolver | None = None) -> Path | None:
     """#8149: the consolidation record a landed Mission still has open while no run executes here, else ``None``.
 

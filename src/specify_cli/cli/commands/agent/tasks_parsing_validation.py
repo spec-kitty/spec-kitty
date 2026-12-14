@@ -36,6 +36,7 @@ import logging
 import shlex
 import subprocess
 from collections.abc import Callable, Mapping, Sequence
+from dataclasses import dataclass
 from kernel.git import StatusEntry, status_entries
 from kernel.clock import UTC, datetime, now_utc, parse_iso
 from pathlib import Path
@@ -59,6 +60,7 @@ from specify_cli.core.constants import (
 from specify_cli.lanes._git import lane_has_commit_beyond_base
 from specify_cli.lanes.lane_specs_hygiene import LaneArtifactHome, carried_to_home, present_at, resolve_lane_artifact_home
 from specify_cli.meta_keys import TOPOLOGY_SOURCE_KEY, TopologySource
+from specify_cli.review.dirty_classifier import status_entry_paths
 from specify_cli.status import (
     Lane,
     ReviewResultLookup,
@@ -572,14 +574,98 @@ def _check_branch_currency(
     return None
 
 
+#: How many left-out paths a refusal lists before it summarises the rest.
+_LEFT_OUT_LISTING_LIMIT = 10
+
+
+@dataclass(frozen=True)
+class LaneFilesLeftUncommitted:
+    """The lane files the ``for_review`` auto-commit did not take (#7876).
+
+    The auto-commit stages a work package's ``owned_files`` only. Every other dirty
+    file stays on disk, and the uncommitted-changes guard below refuses the move and
+    says how to settle each one.
+    """
+
+    wp_id: str
+    #: Repository-relative paths, sorted.
+    paths: tuple[str, ...] = ()
+    #: Why the auto-commit left them, as one sentence.
+    reason: str = ""
+    #: The work package's task file (``kitty-specs/<mission>/tasks/<WP>-<slug>.md``), whose frontmatter ``owned_files`` decides the scope.
+    task_file: str = ""
+    #: ``kitty-specs/<other>/`` files of another Mission changed in this lane, sorted.
+    other_mission_specs: tuple[str, ...] = ()
+
+
+def _listed(paths: Sequence[str]) -> list[str]:
+    """One indented line per path, summarising past :data:`_LEFT_OUT_LISTING_LIMIT`."""
+    lines = [f"  {path}" for path in paths[:_LEFT_OUT_LISTING_LIMIT]]
+    if len(paths) > _LEFT_OUT_LISTING_LIMIT:
+        lines.append(f"  ... and {len(paths) - _LEFT_OUT_LISTING_LIMIT} more")
+    return lines
+
+
+def _entry_is_left_out(entry: StatusEntry, left_out: frozenset[str]) -> bool:
+    """True when every path of *entry* is a left-out file, or an untracked directory that holds one."""
+
+    def _covered(path: str) -> bool:
+        if path.endswith("/"):
+            return any(candidate.startswith(path) for candidate in left_out)
+        return path in left_out
+
+    return all(_covered(path) for path in status_entry_paths(entry))
+
+
+def _left_out_guidance(left_out: LaneFilesLeftUncommitted, *, worktree_path: Path, branch: str | None) -> list[str]:
+    """What the auto-commit left, why, and the three ways out (#7876)."""
+    count = len(left_out.paths)
+    guidance = [f"Not committed: {count} file{'' if count == 1 else 's'} the for_review auto-commit left in place. {left_out.reason}"]
+    guidance.extend(_listed(left_out.paths))
+    named = list(left_out.paths) if count <= _LEFT_OUT_LISTING_LIMIT else ["<path>", "..."]
+    recipe = safe_commit_recipe([shlex.quote(path) for path in named], f"feat({left_out.wp_id}): <describe the change>", branch)
+    ignore_recipe = safe_commit_recipe([".gitignore"], f"chore({left_out.wp_id}): ignore generated files", branch)
+    guidance.extend(
+        [
+            "",
+            f"Settle each file in {worktree_path}:",
+            "  - It is not part of this work: delete it, or undo an edit to a tracked file with `git checkout -- <path>`.",
+            "  - It is a new local or generated file: add a pattern for it to .gitignore, then commit .gitignore alone"
+            " (.gitignore does not apply to a tracked file's edit):",
+            f"      {ignore_recipe}",
+            "  - It is part of this work: commit it deliberately (the commit guard warns that it is outside the work package's owned_files):",
+            f"      {recipe}",
+        ]
+    )
+    where = left_out.task_file or f"kitty-specs/<mission>/tasks/{left_out.wp_id}-<slug>.md"
+    guidance.append(f"  - It belongs to {left_out.wp_id}: declare it in the `owned_files` frontmatter list of {where}, then retry.")
+    return guidance
+
+
+def _other_mission_specs_guidance(paths: Sequence[str], *, worktree_path: Path) -> list[str]:
+    """Another Mission's ``kitty-specs/`` files changed in this lane: undo them here, or commit them in that Mission."""
+    count = len(paths)
+    return [
+        f"Not committed: {count} file{'' if count == 1 else 's'} of another Mission's kitty-specs/, which no lane of this Mission may commit:",
+        *_listed(paths),
+        f"In {worktree_path}, undo each change: `git checkout -- <path>` for an edit, or delete a file that is new here.",
+        "To keep a change, make it in that Mission's own checkout and commit it there; it is not part of this work package.",
+    ]
+
+
 def _check_uncommitted_worktree_changes(
     *,
     worktree_path: Path,
     wp_id: str,
     target_lane: str,
     filter_runtime_state_paths: Callable[[Sequence[StatusEntry]], Sequence[StatusEntry]],
+    left_out: LaneFilesLeftUncommitted | None = None,
 ) -> list[str] | None:
-    """Block when the worktree has genuine uncommitted implementation work."""
+    """Block when the worktree has genuine uncommitted implementation work.
+
+    *left_out* names the files a ``for_review`` auto-commit declined to take; they get their
+    own remedy, and the generic "commit your work" recipe is printed only for what remains.
+    """
     # Guard (FR-013): a failed probe propagates (GitCommandError) rather than
     # reading as a clean worktree. No ``--untracked-files`` flag, as before.
     status = status_entries(worktree_path, untracked=None)
@@ -617,18 +703,29 @@ def _check_uncommitted_worktree_changes(
     for entry in uncommitted_in_worktree[:5]:
         guidance.append(f"  {entry.display()}")
     guidance.append("")
-    guidance.append("Commit your work first:")
-    guidance.append(f"  cd {worktree_path}")
     # FR-018 (WP03 review cycle 1, #1): name --to-branch, resolved from
     # worktree_path's own checked-out branch.
     from specify_cli.core.git_ops import get_current_branch as _get_branch_for_deliverable
 
     _deliverable_branch = _get_branch_for_deliverable(worktree_path)
-    _deliverable_recipe = safe_commit_recipe(
-        ["<deliverable-path-1>", "<deliverable-path-2>", "..."], f"feat({wp_id}): <describe implementation>", _deliverable_branch
-    )
-    guidance.append(f"  {_deliverable_recipe}")
-    guidance.append("")
+    only_left_out = False
+    if left_out is not None and (left_out.paths or left_out.other_mission_specs):
+        if left_out.paths:
+            guidance.extend(_left_out_guidance(left_out, worktree_path=worktree_path, branch=_deliverable_branch))
+            guidance.append("")
+        if left_out.other_mission_specs:
+            guidance.extend(_other_mission_specs_guidance(left_out.other_mission_specs, worktree_path=worktree_path))
+            guidance.append("")
+        left_out_set = frozenset(left_out.paths) | frozenset(left_out.other_mission_specs)
+        only_left_out = all(_entry_is_left_out(entry, left_out_set) for entry in uncommitted_in_worktree)
+    if not only_left_out:
+        guidance.append("Commit your work first:")
+        guidance.append(f"  cd {worktree_path}")
+        _deliverable_recipe = safe_commit_recipe(
+            ["<deliverable-path-1>", "<deliverable-path-2>", "..."], f"feat({wp_id}): <describe implementation>", _deliverable_branch
+        )
+        guidance.append(f"  {_deliverable_recipe}")
+        guidance.append("")
     guidance.append(f"Then retry: spec-kitty agent tasks move-task {wp_id} --to {target_lane}")
     return guidance
 
@@ -959,6 +1056,7 @@ def _validate_worktree_state(
     workspace_override: ResolvedWorkspace | None = None,
     review_base_ref: str | None = None,
     check_kitty_specs: bool = True,
+    left_out: LaneFilesLeftUncommitted | None = None,
 ) -> tuple[bool, list[str]] | None:
     """Check 2 (software-dev): worktree currency + commit gates.
 
@@ -1040,6 +1138,7 @@ def _validate_worktree_state(
         wp_id=wp_id,
         target_lane=target_lane,
         filter_runtime_state_paths=filter_runtime_state_paths,
+        left_out=left_out,
     )
     if uncommitted is not None:
         return False, uncommitted
@@ -1100,6 +1199,7 @@ def _validate_ready_for_review(
     workspace_override: ResolvedWorkspace | None = None,
     review_base_ref: str | None = None,
     check_kitty_specs: bool = True,
+    left_out: LaneFilesLeftUncommitted | None = None,
     get_main_repo_root: Callable[[Path], Path],
     get_mission_type: Callable[[Path], str],
     get_feature_target_branch: Callable[[Path, str], str],
@@ -1133,6 +1233,8 @@ def _validate_ready_for_review(
         json_output: The caller's ``--json`` flag. Suppresses the human-only
             benign-dirty-files note so stdout stays a single JSON document
             (#6651); the verdict itself is unchanged.
+        left_out: The lane files a ``for_review`` auto-commit declined to take
+            (#7876); the uncommitted-changes refusal names them and their remedy.
 
     Returns:
         Tuple of (is_valid, guidance_messages)
@@ -1198,6 +1300,7 @@ def _validate_ready_for_review(
             workspace_override=workspace_override,
             review_base_ref=review_base_ref,
             check_kitty_specs=check_kitty_specs,
+            left_out=left_out,
         )
         if worktree_result is not None:
             return worktree_result
@@ -1206,6 +1309,7 @@ def _validate_ready_for_review(
 
 
 __all__ = [
+    "LaneFilesLeftUncommitted",
     "_apply_review_status_flags",
     # _check_branch_currency, _check_implementation_commit_present,
     # _check_kitty_specs_contamination, _check_uncommitted_worktree_changes,
