@@ -91,6 +91,31 @@ def test_an_operator_file_is_listed_and_presence_files_are_not(tmp_path: Path) -
     assert not any(path in warning for path in _PRESENCE_FILES)
 
 
+def test_notice_says_not_to_commit_spec_kittys_generated_files(tmp_path: Path) -> None:
+    """#7997: a deactivated profile's leftover copy is deleted, not committed as a team file."""
+    project = _project(tmp_path, ".claude/agents/python-pedro.md", ".codex/agents/python-pedro.toml")
+
+    (warning,) = ReportExposedAgentFilesMigration().apply(project).warnings
+
+    assert ".claude/agents/python-pedro.md" in warning and ".codex/agents/python-pedro.toml" in warning
+    assert "Do not commit files Spec Kitty generated" in warning
+    assert "delete it" in warning
+    assert "commit the ones your team shares" not in warning
+    assert "Commit only files your team wrote" in warning
+
+
+def test_long_listing_is_truncated() -> None:
+    paths = [f".claude/f{i:02}.md" for i in range(25)]
+
+    warning = successor._visibility_warning(paths)
+
+    assert warning is not None
+    assert "25 untracked file(s)" in warning
+    assert ".claude/f19.md" in warning and ".claude/f20.md" not in warning
+    assert "and 5 more" in warning
+    assert successor._visibility_warning([]) is None
+
+
 def test_dry_run_only_says_it_would_list(tmp_path: Path) -> None:
     project = _project(tmp_path, ".claude/notes.md")
     result = ReportExposedAgentFilesMigration().apply(project, dry_run=True)
