@@ -81,16 +81,33 @@ def _seed_conflict_remedy(worktree_root: Path, mission: str) -> str:
     if (worktree_root / ".git").is_dir():
         return cause + (
             f"Run `spec-kitty doctor mission-state --fix --mission {mission}` in {worktree_root} (it refuses while "
-            f"the Mission directory has uncommitted changes): it keeps one row for the id, the same row in every "
-            f"clone whatever the order of the rows, and saves each dropped row verbatim under "
-            f".kittify/mission-state-audit/quarantine/. Commit the repaired log and the audit trail, then retry"
+            f"the Mission directory has uncommitted changes): it keeps one row for the id, chosen so that the "
+            f"Mission's status does not change and so that every clone keeps the same row whatever the order of the "
+            f"rows, and saves each dropped row verbatim under .kittify/mission-state-audit/quarantine/. When no row "
+            f"can be chosen that way it says so and changes nothing. Commit the repaired log and the audit trail, "
+            f"then retry"
         )
     return cause + (
         f"No command repairs a log in a linked worktree such as {worktree_root} "
-        f"(`spec-kitty doctor mission-state --fix` repairs the repository root checkout only). By hand, in that "
-        f"worktree: for the id, keep the row whose JSON with sorted keys sorts first (so every clone keeps the same "
-        f"row), save the other rows outside the log, commit the log there, then retry"
+        f"(`spec-kitty doctor mission-state --fix` repairs the repository root checkout only). {_MANUAL_SEED_STEPS.format(mission=mission)}"
     )
+
+
+#: The rule ``doctor mission-state --fix`` applies (``migration.seed_conflict``), as steps
+#: for a log that command cannot reach. A hand repair that follows them keeps the row the
+#: command would keep; ``tests/coordination/test_seed_conflict_repair_route.py`` pins that.
+_MANUAL_SEED_STEPS = (
+    "By hand, in that worktree, apply the rule that command applies. "
+    "(1) Run `spec-kitty agent status materialize --mission {mission}` and save a copy of the Mission's status.json. "
+    "(2) For each row with the id in turn: leave only that row for the id in the log, run the command again and "
+    "compare status.json with the copy. "
+    "(3) Keep the row for which status.json is the same as the copy. If that holds for more than one row, keep the "
+    "one whose line sorts first as plain text (`LC_ALL=C sort`). "
+    "(4) If it holds for no row, or if status.json changes when the rows for the id are only put in a different "
+    "order, there is no row that is right in every clone: decide which row states the work package correctly, "
+    "keep it, and tell the other clones which one. "
+    "(5) Save the removed rows outside the log, commit the log there, then retry"
+)
 
 
 def _event_of(line: str) -> tuple[str, Any] | None:
