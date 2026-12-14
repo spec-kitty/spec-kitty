@@ -3,7 +3,7 @@ title: 'Status Model: Operator Documentation'
 description: 'Operator reference for the Spec Kitty status model: the append-only event-log lane state machine, the canonical --mission selector, and mission_id ULID identity.'
 doc_status: active
 kind: Explanation
-updated: '2026-12-13T00:00:00Z'
+updated: '2026-12-14T00:00:00Z'
 audience:
 - profile: internal/system-architect
   guidance_text: Written for the System Architect reader.
@@ -784,8 +784,9 @@ and the reducer keeps one), so they never refuse a write.
 
 Since #8096 the same comparison protects every topology, in two places:
 
-- The status transaction asks it before every status write, before anything is
-  written. On a checkout that is not a coordination worktree (the repository root
+- Every status write asks it before anything is written: the status
+  transaction, and the flat write path a Mission whose directory is the bare
+  `<slug>` takes outside the transaction. On a checkout that is not a coordination worktree (the repository root
   checkout, an owned checkout, the checkout holding a Mission branch) the loss
   refuses with
   `STATUS_LOG_DROPS_COMMITTED_EVENTS`, which names the missing events and the
@@ -820,6 +821,18 @@ while its event id was kept (the comparison is by event id); anything committed
 with plain `git`; and a merge or ref move, which carries a whole tree and not a
 working-tree file. The log is append-only by convention and by these checks, not
 by a tamper-evident chain.
+
+A lifecycle coordination commit that is rolled back after a lane sync refusal
+(`cli/commands/agent/workflow.py::_revert_coordination_commit`) is undone with
+`git revert`, outside `safe_commit`. That revert removes the rows its commit had
+added, on purpose, and no check here examines it.
+
+The rule for repeated event ids was confirmed by the operator on 2026-12-13:
+the same id with the same content is one event; the same id with different
+content refuses a status write, reconstruction seed rows included. Two clones
+that each ran the runtime-state backfill can hold such seed rows after a merge.
+A separate change will make those seed rows deterministic and name a repair
+route; until then such a log has to be repaired by hand.
 
 A repair that changes the id of a committed event (for example
 `doctor mission-state --fix` giving a row a valid id) reads as the loss of the
