@@ -1089,7 +1089,7 @@ def _refuse_after_closed_consolidation(mission_slug: str, mission_dir: Path, jso
     """
     if merge_commit is not None:
         return
-    from mission_runtime.landing import mission_has_landed
+    from mission_runtime import mission_has_landed
     from specify_cli.mission_metadata import load_meta_or_empty
 
     if not mission_has_landed(mission_dir):
