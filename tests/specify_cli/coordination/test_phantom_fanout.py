@@ -403,6 +403,40 @@ def test_coord_fallback_commit_failure_announces_nothing(
 # ---------------------------------------------------------------------------
 
 
+@pytest.mark.parametrize("damage", ["lost-event", "conflicting-rows"])
+def test_coord_fallback_refuses_a_damaged_log_before_it_writes(repo: Path, monkeypatch: pytest.MonkeyPatch, damage: str) -> None:
+    """#8096: the question is asked before the emit, so nothing is written, committed or restored.
+
+    Before, this arm emitted, was refused by the commit door and then cut its rows back;
+    conflicting rows for one event id were not refused here at all.
+    """
+    from specify_cli.coordination.transaction_errors import BookkeepingError
+
+    _seed_planned_on_coord(repo)
+    _force_fallback_path(monkeypatch)
+    _emit_single(repo)
+    log = _coord_events_path(repo)
+    rows = log.read_text(encoding="utf-8").splitlines()
+    if damage == "lost-event":
+        log.write_text("\n".join(rows[:-1]) + "\n", encoding="utf-8")
+        code = "COORD_STATUS_SURFACE_DIVERGED"
+    else:
+        forged = json.dumps({**json.loads(rows[-1]), "to_lane": "approved"}, sort_keys=True)
+        log.write_text("\n".join([*rows, forged]) + "\n", encoding="utf-8")
+        _git(log.parent, "commit", "-q", "-am", "hand-edited log")
+        code = "COORD_STATUS_SURFACE_UNREADABLE"
+    before = log.read_bytes()
+    attempts: list[str] = []
+    monkeypatch.setattr(st, "_commit_status_artifacts_to_coord", lambda **_kwargs: attempts.append("commit"))
+
+    with pytest.raises(BookkeepingError) as refused:
+        _emit_single(repo)
+
+    assert refused.value.error_code == code
+    assert attempts == [], "the arm wrote and reached its commit before it asked"
+    assert log.read_bytes() == before
+
+
 @pytest.mark.parametrize(
     ("emit", "expected"),
     [

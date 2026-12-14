@@ -383,3 +383,156 @@ def test_a_finalize_rerun_on_two_surfaces_refuses_before_either_commit(tmp_path:
     assert code != 0, payload
     assert _CODE in json.dumps(payload)
     assert (git(mission.root, "rev-parse", "HEAD"), git(holder, "rev-parse", "HEAD")) == tips, "a surface moved"
+
+
+# --- A Mission whose directory is the bare ``<slug>`` (no ``<slug>-<mid8>``) ----------------------
+# Its status writes take the flat shell, outside ``BookkeepingTransaction``: the same question is
+# asked there, before anything is written.
+
+_BARE_SLUG = "042-demo"
+_BARE_MISSION_ID = "01JMISSIONULID0000000000AA"
+_UNREADABLE = "COORD_STATUS_SURFACE_UNREADABLE"
+_BARE_WP = '---\nwork_package_id: WP01\ntitle: Demo WP\nexecution_mode: code_change\nagent: "claude:opus:pedro"\n---\n\n# WP01 body\n'
+
+
+def _bare_row(event_id: str, at: str, from_lane: str, to_lane: str) -> dict[str, object]:
+    return {
+        "actor": "tester",
+        "at": at,
+        "event_id": event_id,
+        "execution_mode": "worktree",
+        "force": False,
+        "from_lane": from_lane,
+        "mission_id": _BARE_MISSION_ID,
+        "mission_slug": _BARE_SLUG,
+        "to_lane": to_lane,
+        "wp_id": "WP01",
+    }
+
+
+def _seed_row(shell_pid: int) -> dict[str, object]:
+    """A reconstruction seed row as the runtime-state backfill writes it; two clones mint it with one id."""
+    return {
+        "actor": {"model": None, "profile": None, "role": "system", "tool": "migration:backfill_runtime_state"},
+        "at": "2026-01-02T03:04:04.999999+00:00",
+        "event_id": "7SZJ4PZBVXFXQ9BPFN6QJH0HBJ",
+        "evidence": None,
+        "execution_mode": "worktree",
+        "force": False,
+        "from_lane": "planned",
+        "mission_id": _BARE_MISSION_ID,
+        "mission_slug": _BARE_SLUG,
+        "policy_metadata": {"agent": "claude:opus:pedro", "shell_pid": shell_pid, "shell_pid_created_at": "1784458183.44"},
+        "reason": None,
+        "review_ref": None,
+        "to_lane": "claimed",
+        "wp_id": "WP01",
+    }
+
+
+_BARE_ROWS = (
+    _bare_row("01AAAAAAAAAAAAAAAAAAAAAAA1", "2026-01-02T03:04:05+00:00", "planned", "claimed"),
+    _bare_row("01AAAAAAAAAAAAAAAAAAAAAAA2", "2026-01-02T04:00:00+00:00", "claimed", "in_progress"),
+)
+
+
+def _bare_mission(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, rows: tuple[dict[str, object], ...] = _BARE_ROWS) -> tuple[Path, Path]:
+    """A legacy Mission in ``kitty-specs/<slug>/`` with *rows* committed as its log; returns the root and the log."""
+    root = tmp_path / "bare"
+    mission_dir = root / "kitty-specs" / _BARE_SLUG
+    (mission_dir / "tasks").mkdir(parents=True)
+    (root / ".kittify").mkdir()
+    (root / ".kittify" / "config.yaml").write_text("{}\n", encoding="utf-8")
+    meta = {"mission_id": _BARE_MISSION_ID, "mission_slug": _BARE_SLUG, "mission_type": "software-dev", "status_phase": "1"}
+    (mission_dir / "meta.json").write_text(json.dumps(meta, indent=2) + "\n", encoding="utf-8")
+    (mission_dir / "tasks.md").write_text("# Tasks\n\n## WP01 Demo\n- [x] T001 first subtask\n", encoding="utf-8")
+    (mission_dir / "tasks" / "WP01-demo.md").write_text(_BARE_WP, encoding="utf-8")
+    log = mission_dir / "status.events.jsonl"
+    log.write_text("".join(json.dumps(row, sort_keys=True) + "\n" for row in rows), encoding="utf-8")
+    subprocess.run(["git", "init", "-q", "-b", "work", str(root)], check=True, capture_output=True)
+    for key, value in (("user.email", "t@example.com"), ("user.name", "t")):
+        git(root, "config", key, value)
+    git(root, "add", "-A")
+    git(root, "commit", "-qm", "legacy mission")
+    monkeypatch.chdir(root)
+    return root, log
+
+
+def _bare_write(command: str) -> Result:
+    """One status write on the bare-slug Mission through the real CLI: ``move-task`` or ``agent status emit``."""
+    if command == "move-task":
+        from specify_cli.cli.commands.agent.tasks import app as tasks_app
+
+        argv = ["move-task", "WP01", "--to", "blocked", "--mission", _BARE_SLUG, "--agent", "claude:opus:pedro", "--note", "x"]
+        return CliRunner().invoke(tasks_app, argv)
+    from specify_cli.cli.commands.agent.status import app as status_app
+
+    return CliRunner().invoke(status_app, ["emit", "WP01", "--to", "blocked", "--actor", "operator", "--mission", _BARE_SLUG, "--reason", "x", "--json"])
+
+
+def _assert_nothing_written(root: Path, log: Path, head: str, before: bytes) -> None:
+    assert git(root, "rev-parse", "HEAD") == head, "a commit landed"
+    assert log.read_bytes() == before, "the refused write changed the working-tree log"
+
+
+@pytest.mark.parametrize("command", ["move-task", "status-emit"])
+def test_a_bare_slug_mission_refuses_a_status_write_on_a_log_that_lost_a_committed_event(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, command: str) -> None:
+    root, log = _bare_mission(tmp_path, monkeypatch)
+    head = git(root, "rev-parse", "HEAD")
+    log.write_text(json.dumps(_BARE_ROWS[0], sort_keys=True) + "\n", encoding="utf-8")  # the second committed row is gone
+    damaged = log.read_bytes()
+
+    refused = _bare_write(command)
+
+    assert refused.exit_code != 0, refused.output
+    assert _CODE in refused.output and str(_BARE_ROWS[1]["event_id"]) in refused.output
+    _assert_nothing_written(root, log, head, damaged)
+
+
+@pytest.mark.parametrize("command", ["move-task", "status-emit"])
+@pytest.mark.parametrize("rows", ["hand-edited", "seed"])
+def test_a_bare_slug_mission_refuses_a_status_write_over_conflicting_rows_for_one_event_id(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, command: str, rows: str
+) -> None:
+    """Same id, different content: refused, reconstruction seed rows included (operator ruling 2026-12-13)."""
+    conflicting = {"seed": (_seed_row(44821), _seed_row(55555), _BARE_ROWS[1]), "hand-edited": (*_BARE_ROWS, {**_BARE_ROWS[1], "to_lane": "approved"})}
+    committed = conflicting[rows]
+    root, log = _bare_mission(tmp_path, monkeypatch, committed)
+    head = git(root, "rev-parse", "HEAD")
+    before = log.read_bytes()
+
+    refused = _bare_write(command)
+
+    assert refused.exit_code != 0, refused.output
+    assert _UNREADABLE in refused.output and "different payload" in refused.output
+    _assert_nothing_written(root, log, head, before)
+
+
+@pytest.mark.parametrize("command", ["move-task", "status-emit"])
+@pytest.mark.parametrize("rows", ["hand-edited", "seed"])
+def test_a_bare_slug_mission_takes_a_status_write_over_identical_repeated_rows(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, command: str, rows: str) -> None:
+    """Same id, same content: one event, so nothing blocks."""
+    committed = (_seed_row(44821), _seed_row(44821), _BARE_ROWS[1]) if rows == "seed" else (*_BARE_ROWS, _BARE_ROWS[1])
+    _root, log = _bare_mission(tmp_path, monkeypatch, committed)
+    before = log.read_text(encoding="utf-8")
+
+    written = _bare_write(command)
+
+    assert written.exit_code == 0, written.output
+    after = log.read_text(encoding="utf-8")
+    assert after.startswith(before) and '"to_lane": "blocked"' in after[len(before) :]
+
+
+def test_a_bare_slug_mission_tolerates_extra_uncommitted_rows(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Rows appended but not yet committed are the normal state of this arm, which does not commit."""
+    _root, log = _bare_mission(tmp_path, monkeypatch)
+
+    first = _bare_write("move-task")
+    assert first.exit_code == 0, first.output
+    with_uncommitted = log.read_text(encoding="utf-8")
+    from specify_cli.cli.commands.agent.status import app as status_app
+
+    second = CliRunner().invoke(status_app, ["emit", "WP01", "--to", "in_progress", "--actor", "operator", "--mission", _BARE_SLUG, "--force", "--reason", "y"])
+
+    assert second.exit_code == 0, second.output
+    assert log.read_text(encoding="utf-8").startswith(with_uncommitted) and len(log.read_text(encoding="utf-8")) > len(with_uncommitted)
