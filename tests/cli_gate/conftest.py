@@ -20,7 +20,7 @@ def fixture_project_compatible(tmp_path: Path) -> Path:
     kittify = tmp_path / ".kittify"
     kittify.mkdir(parents=True, exist_ok=True)
     (kittify / "metadata.yaml").write_text(
-        "spec_kitty:\n  schema_version: 3\n",
+        "spec_kitty:\n  version: 3.2.7\n  schema_version: 3\n",
         encoding="utf-8",
     )
     return tmp_path
@@ -32,7 +32,7 @@ def fixture_project_stale(tmp_path: Path) -> Path:
     kittify = tmp_path / ".kittify"
     kittify.mkdir(parents=True, exist_ok=True)
     (kittify / "metadata.yaml").write_text(
-        "spec_kitty:\n  schema_version: 1\n",
+        "spec_kitty:\n  version: 3.2.7\n  schema_version: 1\n",
         encoding="utf-8",
     )
     return tmp_path
@@ -48,7 +48,7 @@ def fixture_project_too_new(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> 
     kittify = tmp_path / ".kittify"
     kittify.mkdir(parents=True, exist_ok=True)
     (kittify / "metadata.yaml").write_text(
-        "spec_kitty:\n  schema_version: 7\n",
+        "spec_kitty:\n  version: 3.2.7\n  schema_version: 7\n",
         encoding="utf-8",
     )
     # Patch MAX_SUPPORTED_SCHEMA so schema 7 is definitively too new
