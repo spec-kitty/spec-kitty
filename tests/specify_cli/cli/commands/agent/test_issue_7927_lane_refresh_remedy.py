@@ -78,23 +78,41 @@ def test_behind_lane_refusal_prints_the_lane_sync_command_and_it_works(tmp_path:
     assert exit_code == 0, output
 
 
-def test_mission_without_a_sync_point_merges_its_base_instead_of_rebasing(tmp_path: Path) -> None:
-    """A Mission without a coordination branch has no lane sync point: the remedy is a merge, never a rebase."""
+def test_without_a_sync_point_the_remedy_says_why_it_is_a_merge(tmp_path: Path) -> None:
+    """A lane with no coordination branch to sync from has no CLI route: a merge, never a rebase, with the reason."""
     from specify_cli.cli.commands.agent.tasks_parsing_validation import _lane_refresh_lines
 
-    lines = _lane_refresh_lines(tmp_path, "kitty/mission-m", "m", "WP01", lane_sync_available=False)
+    lines = _lane_refresh_lines(tmp_path, "kitty/mission-m", "m", "WP01", "for_review", syncs_from_check_branch=False)
 
     assert "  git merge --no-edit kitty/mission-m" in lines
+    assert any(line.startswith("No spec-kitty command refreshes this lane from kitty/mission-m") for line in lines)
+    assert not any("git rebase" in line or "spec-kitty agent action implement" in line for line in lines)
+    assert lines[-1] == "Then retry: spec-kitty agent tasks move-task WP01 --to for_review --mission m"
+
+
+@pytest.mark.parametrize("target", ["approved", "done"])
+@pytest.mark.parametrize("syncs", [True, False])
+def test_an_approval_move_reopens_the_wp_before_the_refresh(tmp_path: Path, target: str, syncs: bool) -> None:
+    """A commit after the approval is refused at consolidate, so the route reopens the WP and costs a re-review."""
+    from specify_cli.cli.commands.agent.tasks_parsing_validation import _lane_refresh_lines
+
+    lines = _lane_refresh_lines(tmp_path, "kitty/mission-m", "m", "WP01", target, syncs_from_check_branch=syncs)
+
+    reopen = "  spec-kitty agent tasks move-task WP01 --to planned --review-feedback-file <file> --mission m"
+    reclaim = "  spec-kitty agent action implement WP01 --mission m --agent <agent>"
+    hand_back = "  spec-kitty agent tasks move-task WP01 --to for_review --mission m"
+    assert lines.index(reopen) < lines.index(reclaim) < lines.index(hand_back)
+    assert "re-review" in lines[0]
+    assert ("  git merge --no-edit kitty/mission-m" in lines) is (not syncs)
+    assert lines[-1].endswith(f"retry: spec-kitty agent tasks move-task WP01 --to {target} --mission m")
     assert not any("git rebase" in line for line in lines)
 
 
-def test_only_a_for_review_move_against_the_coordination_branch_gets_the_sync_command(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    """Re-entry merges the coordination branch only, and sends an in-review WP back / refuses an approved one."""
-    from specify_cli.cli.commands.agent.tasks_parsing_validation import _lane_sync_available
+def test_only_the_coordination_branch_is_synced_by_reentry(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Re-entry merges the coordination branch only: a lane checked against another base has no CLI route."""
+    from specify_cli.cli.commands.agent.tasks_parsing_validation import _lane_syncs_from
 
     repo_root, mission, coord_branch = _build_two_lane_coord_mission(tmp_path, monkeypatch, mission_slug="lane-refresh-scope-7927")
 
-    assert _lane_sync_available(repo_root, mission, coord_branch, "for_review") is True
-    assert _lane_sync_available(repo_root, mission, coord_branch, "approved") is False
-    assert _lane_sync_available(repo_root, mission, coord_branch, "done") is False
-    assert _lane_sync_available(repo_root, mission, "refs/remotes/origin/some-lane", "for_review") is False
+    assert _lane_syncs_from(repo_root, mission, coord_branch) is True
+    assert _lane_syncs_from(repo_root, mission, "refs/remotes/origin/some-lane") is False

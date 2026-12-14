@@ -521,47 +521,70 @@ def _lane_refresh_lines(
     check_branch: str,
     mission_slug: str,
     wp_id: str,
+    target_lane: str,
     *,
-    lane_sync_available: bool,
+    syncs_from_check_branch: bool,
 ) -> list[str]:
-    """How to bring a behind lane up to date without rewriting its history (#7927).
+    """How to bring a behind lane up to date without rewriting its history, ending with the retry (#7927).
 
     A lane's history holds the merge commits its claim made from its dependency lanes. ``git rebase``
     linearises them and gives every dependency commit a new SHA, so a later lane
     that merges this lane and the original dependency lanes meets two copies of the
-    same change. Where re-entering the WP runs the lane sync point against this base
-    (:func:`_lane_sync_available`), the remedy is that command, which merges the base
-    into the lane (auto-rebase); otherwise the remedy is a manual `git merge` of the base.
-    """
-    if lane_sync_available:
-        return [
-            "Refresh the lane before review (the lane sync point merges the new commits into the lane; never rebase it):",
-            f"  spec-kitty agent action implement {wp_id} --mission {mission_slug} --agent <agent>",
-            "If it stops on a conflict, resolve it in the lane checkout it names and commit the merge there.",
-        ]
-    return [
-        "Merge them into the lane before review (a rebase would rewrite the lane's dependency merges):",
-        f"  cd {worktree_path}",
-        f"  git merge --no-edit {check_branch}",
-    ]
+    same change, so no remedy here rebases.
 
-
-def _lane_sync_available(main_repo_root: Path, mission_slug: str, check_branch: str, target_lane: str) -> bool:
-    """Whether re-entering the WP refreshes the lane from *check_branch* and leaves the move retryable.
-
-    Re-entering a WP (``agent action implement``) commits its claim on the coordination
-    branch and then merges that branch into the lane (``_commit_workflow_change`` ->
-    ``sync_lane_after_coordination_commit``). That fixes this refusal only when the
-    branch the lane is checked against IS that coordination branch (a lane cut from an
-    explicit ``--base`` or tracking a remote ref is checked against another ref), and
-    only for ``for_review``: re-entering an ``in_review`` WP sends it back to
-    ``in_progress`` and ``implement`` refuses an approved one (#7754), so an
-    ``approved`` / ``done`` retry could not follow it.
+    * **Lane sync point** (*syncs_from_check_branch*): re-entering the WP
+      (``agent action implement``) merges the coordination branch, which is the branch
+      this lane is checked against, into the lane. That is the remedy.
+    * **An ``approved`` / ``done`` move** first reopens the WP. ``implement`` refuses an
+      approved WP (#7754) and re-entering an ``in_review`` one sends it back to
+      ``in_progress``; and a commit added after the approval stamp is refused at
+      ``consolidate`` (``LANE_MOVED_AFTER_APPROVAL``), so the refresh costs a re-review
+      whichever way it is made. The route is printed one command per line.
+    * **No CLI route** (not *syncs_from_check_branch*): a Mission without a
+      coordination branch has no sync point (re-entry commits through ``safe_commit``
+      and merges nothing), and a lane checked against another base (an explicit
+      ``--base``, or the remote lane ref) is not refreshed by the coordination-branch
+      sync. No ``spec-kitty`` command merges that base into the lane, so the remedy is a
+      ``git merge --no-edit`` in the lane checkout, and the text says why.
     """
     from specify_cli.status import resolve_lane_alias
 
-    if resolve_lane_alias(target_lane) != Lane.FOR_REVIEW:
-        return False
+    retry = f"spec-kitty agent tasks move-task {wp_id} --to {target_lane} --mission {mission_slug}"
+    if syncs_from_check_branch:
+        refresh = [f"  spec-kitty agent action implement {wp_id} --mission {mission_slug} --agent <agent>"]
+        conflict = "If it stops on a conflict, resolve it in the lane checkout it names and commit the merge there."
+    else:
+        refresh = [f"  cd {worktree_path}", f"  git merge --no-edit {check_branch}"]
+        conflict = (
+            f"No spec-kitty command refreshes this lane from {check_branch} (the lane sync point merges only the "
+            "Mission's coordination branch, and this lane is not checked against one), so merge it by hand; "
+            "a rebase would rewrite the merges of its dependency lanes."
+        )
+    if resolve_lane_alias(target_lane) not in (Lane.APPROVED, Lane.DONE):
+        lead = "Refresh the lane before review (this merges the new commits into the lane; never rebase it):"
+        return [lead, *refresh, conflict, "", f"Then retry: {retry}"]
+    reopen = f"  spec-kitty agent tasks move-task {wp_id} --to planned --review-feedback-file <file> --mission {mission_slug}"
+    reclaim = [f"  spec-kitty agent action implement {wp_id} --mission {mission_slug} --agent <agent>"] if not syncs_from_check_branch else []
+    return [
+        f"A commit added to the lane after its review is refused at consolidate, so {wp_id} is reopened and "
+        "reviewed again (this costs a re-review). Run, in order:",
+        reopen,
+        *reclaim,
+        *refresh,
+        conflict,
+        f"  spec-kitty agent tasks move-task {wp_id} --to for_review --mission {mission_slug}",
+        f"Then an independent reviewer reviews {wp_id} again; once approved, retry: {retry}",
+    ]
+
+
+def _lane_syncs_from(main_repo_root: Path, mission_slug: str, check_branch: str) -> bool:
+    """Whether re-entering a WP of this Mission merges *check_branch* into its lane (the lane sync point).
+
+    Re-entering a WP (``agent action implement``) commits its claim on the coordination
+    branch and then merges that branch into the lane (``_commit_workflow_change`` ->
+    ``sync_lane_after_coordination_commit``). That refreshes the lane from
+    *check_branch* only when *check_branch* IS that coordination branch.
+    """
     from mission_runtime import MissionArtifactKind, placement_seam
 
     from specify_cli.cli.commands.agent.workflow import _load_coord_branch_meta
@@ -583,7 +606,7 @@ def _check_branch_currency(
     wp_id: str,
     target_lane: str,
     behind_commits_touch_only_planning_artifacts: Callable[[Path, str, str], bool],
-    lane_sync_available: Callable[[], bool] = lambda: False,
+    lane_syncs_from_check_branch: Callable[[], bool] = lambda: False,
 ) -> list[str] | None:
     """Block when the lane worktree is behind its base by non-planning commits."""
     result = subprocess.run(
@@ -624,9 +647,7 @@ def _check_branch_currency(
             f"({non_ledger_count} non-ledger commit(s) touching files outside "
             "kitty-specs/ and .kittify/)."
         )
-        guidance.extend(_lane_refresh_lines(worktree_path, check_branch, mission_slug, wp_id, lane_sync_available=lane_sync_available()))
-        guidance.append("")
-        guidance.append(f"Then retry: spec-kitty agent tasks move-task {wp_id} --to {target_lane}")
+        guidance.extend(_lane_refresh_lines(worktree_path, check_branch, mission_slug, wp_id, target_lane, syncs_from_check_branch=lane_syncs_from_check_branch()))
         return guidance
     return None
 
@@ -1089,7 +1110,7 @@ def _validate_worktree_state(
         wp_id=wp_id,
         target_lane=target_lane,
         behind_commits_touch_only_planning_artifacts=behind_commits_touch_only_planning_artifacts,
-        lane_sync_available=lambda: _lane_sync_available(main_repo_root, mission_slug, check_branch, target_lane),
+        lane_syncs_from_check_branch=lambda: _lane_syncs_from(main_repo_root, mission_slug, check_branch),
     )
     if currency is not None:
         return False, currency
