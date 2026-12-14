@@ -622,12 +622,15 @@ def _left_out_guidance(left_out: LaneFilesLeftUncommitted, *, worktree_path: Pat
     guidance.extend(_listed(left_out.paths))
     named = list(left_out.paths) if count <= _LEFT_OUT_LISTING_LIMIT else ["<path>", "..."]
     recipe = safe_commit_recipe([shlex.quote(path) for path in named], f"feat({left_out.wp_id}): <describe the change>", branch)
+    ignore_recipe = safe_commit_recipe([".gitignore"], f"chore({left_out.wp_id}): ignore generated files", branch)
     guidance.extend(
         [
             "",
             f"Settle each file in {worktree_path}:",
             "  - It is not part of this work: delete it, or undo an edit to a tracked file with `git checkout -- <path>`.",
-            "  - It is a local or generated file: add it to .gitignore, then commit .gitignore with the line below.",
+            "  - It is a new local or generated file: add a pattern for it to .gitignore, then commit .gitignore alone"
+            " (.gitignore does not apply to a tracked file's edit):",
+            f"      {ignore_recipe}",
             "  - It is part of this work: commit it deliberately (the commit guard warns that it is outside the work package's owned_files):",
             f"      {recipe}",
         ]

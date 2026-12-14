@@ -59,7 +59,7 @@ def _lane(tmp_path: Path) -> Path:
     return repo
 
 
-def _collect(repo: Path, monkeypatch: pytest.MonkeyPatch, wp: WorkPackage | None) -> _MoveTaskState:
+def _collect(repo: Path, monkeypatch: pytest.MonkeyPatch, wp: WorkPackage | None, *, gate_dirtied: tuple[str, ...] = ()) -> _MoveTaskState:
     """Run the real collector for a work package *wp*; return the move state."""
     from specify_cli.cli.commands.agent import tasks as _tasks
     from specify_cli.cli.commands.agent.tasks_move_task import _mt_commit_lane_deliverables
@@ -102,6 +102,8 @@ def _collect(repo: Path, monkeypatch: pytest.MonkeyPatch, wp: WorkPackage | None
     st.main_repo_root = repo
     st.mission_slug = _MISSION_SLUG
     st.wp = wp
+    # What the pre-review gate records: the paths that became dirty while its test run ran.
+    st.gate_byproducts = {rel: repo / rel for rel in gate_dirtied}
     _mt_commit_lane_deliverables(st)
     return st
 
@@ -133,8 +135,10 @@ def test_only_owned_files_are_committed_and_the_rest_refuses(tmp_path: Path, mon
 
     guidance = "\n".join(_guard(repo, st.lane_files_left) or [])
     assert _SCRATCH in guidance and _SHARED in guidance, guidance
-    assert "git checkout -- <path>" in guidance and ".gitignore" in guidance and "spec-kitty safe-commit" in guidance, guidance
+    assert "git checkout -- <path>" in guidance and "spec-kitty safe-commit" in guidance, guidance
     assert f"--to-branch {_LANE_BRANCH}" in guidance, guidance
+    ignore_line = next(line for line in guidance.splitlines() if "safe-commit .gitignore" in line)
+    assert _SCRATCH not in ignore_line and _SHARED not in ignore_line, "the .gitignore recipe commits .gitignore alone, never the ignored file"
     assert "Commit your work first" not in guidance, "every dirty file is a left-out file, so the generic recipe is not printed"
 
 
@@ -222,3 +226,26 @@ def test_another_missions_specs_file_is_named_with_its_real_way_out(tmp_path: Pa
     _git(repo, "checkout", "--", _OTHER_SPECS)
 
     assert _guard(repo, st.lane_files_left) is None, "following the remedy unblocks the move"
+
+
+def test_gate_output_is_removed_only_while_untracked(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]) -> None:
+    """The gate's test run can create files and also modify tracked ones (a lockfile, say).
+
+    An untracked file it created is removed, since it is its own output. A tracked file it modified
+    is never deleted: it is left in place, unchanged, and named, so nothing turns into a deletion
+    that the printed recipe would then commit.
+    """
+    repo = _lane(tmp_path)
+    (repo / _SCRATCH).unlink()
+    created = "tests/__pycache__/test_x.pyc"
+    (repo / created).parent.mkdir(parents=True)
+    (repo / created).write_bytes(b"gate output")
+
+    st = _collect(repo, monkeypatch, work_package_owning(tmp_path / "tasks", "WP01", "src/owned/**"), gate_dirtied=(created, _SHARED))
+    note = capsys.readouterr().out
+
+    assert not (repo / created).exists(), "the gate's untracked output is removed"
+    assert "pre-review test run created" in note and created in note, note
+    assert (repo / _SHARED).read_text(encoding="utf-8") == "A = 2\n", "a tracked file the run modified keeps its content"
+    assert " D " not in _git(repo, "status", "--porcelain"), "nothing is turned into a deletion"
+    assert st.lane_files_left is not None and st.lane_files_left.paths == (_SHARED,), "the modified tracked file is named"
