@@ -175,6 +175,7 @@ def _commit_worktree_churn(
     """
     prefix = f"Worktree {worktree.name}: "
     committed = False
+    committed_paths: list[str] = []
     reason: str | None = None
     if baseline is None:
         reason = autocommit.BASELINE_UNAVAILABLE_WARNING
@@ -182,18 +183,13 @@ def _commit_worktree_churn(
         if autocommit.prepare_upgrade_commit_files(worktree, baseline):
             reason = autocommit.FAILED_RUN_LEFT_UNCOMMITTED_WARNING
     else:
-        committed, _paths, reason = autocommit.commit_touched_checkout(worktree, baseline, from_version, to_version)
+        committed, committed_paths, reason = autocommit.commit_touched_checkout(worktree, baseline, from_version, to_version)
         if not committed and reason is None and wrote and not held_paths:
             reason = PRE_DIRTY_NOT_COMMITTED_WARNING
     warnings = [prefix + reason] if reason else []
     if held_paths and not failed:
-        joined = ", ".join(held_paths)
-        held = (
-            autocommit.HELD_FOR_REVIEW_NOT_COMMITTED_WARNING.format(paths=joined)
-            if committed
-            else autocommit.HELD_FOR_REVIEW_SKIPPED_COMMIT_WARNING.format(count=len(held_paths), paths=joined)
-        )
-        warnings.append(prefix + held)
+        held = autocommit.held_for_review_warnings(worktree, held_paths, committed=committed, committed_paths=committed_paths)
+        warnings.extend(prefix + warning for warning in held)
     return warnings, committed
 
 
