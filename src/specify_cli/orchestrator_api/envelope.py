@@ -294,7 +294,26 @@ from kernel.clock import now_utc_iso
 # refused BEFORE anything is staged or committed (the index and every ref are unchanged). A new
 # ``error_code`` value on existing verbs, so a minor bump; no field or ``error_code`` is removed
 # or renamed.
-CONTRACT_VERSION = "1.38.0"
+# 1.39.0 (#8176): ``accept-mission`` and ``consolidate-mission`` can newly refuse in their origin
+# gate, before they read evidence or move a branch, when the repository root checkout holds no
+# ``meta.json`` for the Mission: the placement seam no longer answers with the checked-out
+# branch. The envelope ``error_code`` stays ``MISSION_NOT_READY`` / ``PREFLIGHT_FAILED``;
+# ``data.preflight_error_code`` / ``data.preflight_error_codes`` carry ``PLANNING_CHECKOUT_MISSING``,
+# ``MISSION_METADATA_NOT_CHECKED_OUT``, ``MISSION_METADATA_UNRECORDED``,
+# ``PLANNING_WRITE_REF_UNAVAILABLE`` or ``MISSION_AMBIGUOUS_SELECTOR`` (``data.origin_freshness`` is
+# then empty). The same refusal
+# reaches the verbs that write for the Mission, each under its existing envelope ``error_code``:
+# ``transition``, ``start-implementation`` and ``start-review`` answer ``TRANSITION_REJECTED`` and
+# ``record-analysis`` answers ``PLACEMENT_RESOLUTION_REQUIRED``, each with the refusal's code in
+# the new ``data.preflight_error_code``; ``plan`` answers ``PLAN_SETUP_FAILED`` with the code in
+# ``data.error_code`` and ``data.reason``; ``check-prerequisites`` answers
+# ``CHECK_PREREQUISITES_FAILED`` with the code only as the prefix of ``data.message`` (it has no
+# field for it). ``record-analysis`` also carries ``data.mission_slug``. ``append-history`` is an
+# exception: it does not refuse, and for a Mission folder no branch records it still returns
+# success and appends its annotation row to the uncommitted status files in the repository root
+# checkout. A call that used to succeed can now refuse, so a minor bump; no field or
+# ``error_code`` is removed or renamed.
+CONTRACT_VERSION = "1.39.0"
 MIN_PROVIDER_VERSION = "0.1.0"
 
 # Banned flags: enforced by parse_and_validate_policy() below (a policy whose
