@@ -33,13 +33,15 @@ instead of refusing, so it never blocks a commit over damage that commit does no
 from __future__ import annotations
 
 import contextlib
+import hashlib
 import json
 import re
 from collections.abc import Iterable
 from pathlib import Path
 from typing import Any
 
-from kernel.git import GitCommandError, blob_at, tree_paths
+from kernel.git import GitCommandError, run_git, tree_entry, tree_paths
+from kernel.git.read_cache import Depends, cached_git_read, cached_object_read
 from specify_cli.coordination.transaction_errors import BookkeepingStatusSurfaceUnreadable, StatusLogDropsCommittedEvents
 from specify_cli.core.constants import KITTY_SPECS_DIR
 from specify_cli.status import EVENTS_FILENAME, jsonl_lines
@@ -99,14 +101,58 @@ def _working_tree_events(path: Path) -> dict[str, Any]:
     over. Only a regular file holds events: a missing path, a directory or a symlink
     (whose target is not what git would commit) holds none.
     """
-    if path.is_symlink() or not path.is_file():
+    data = _regular_file_bytes(path)
+    if data is None:
         return {}
     events: dict[str, Any] = {}
-    for _, line in jsonl_lines(path.read_bytes().decode("utf-8", "replace")):
+    for _, line in jsonl_lines(data.decode("utf-8", "replace")):
         event = _event_of(line)
         if event is not None:
             events.setdefault(event[0], event[1])
     return events
+
+
+def _regular_file_bytes(path: Path) -> bytes | None:
+    """The bytes of the regular file at *path*; ``None`` for a missing path, a directory or a symlink."""
+    if path.is_symlink() or not path.is_file():
+        return None
+    return path.read_bytes()
+
+
+def _is_blob(data: bytes, oid: str) -> bool:
+    """Whether *data* is exactly the content of the git blob *oid* (SHA-1 or SHA-256 object format)."""
+    digest = hashlib.new("sha256" if len(oid) == 64 else "sha1", usedforsecurity=False)
+    digest.update(b"blob %d\0" % len(data))
+    digest.update(data)
+    return digest.hexdigest() == oid
+
+
+def _log_at_head(worktree_root: Path, relative: str, events_path: Path) -> bytes | None:
+    """The bytes of the log committed at HEAD, or ``None`` when HEAD does not track it.
+
+    The question is asked by every status write and every commit that carries the log, so
+    the read is kept to what the answer needs. The tree entry is one ``ls-tree``, reused
+    within a run-scoped git read cache while HEAD is unchanged (a status write asks, then
+    its own commit asks again). The content is read by blob id, which names immutable
+    content and is cached on that id; when the working-tree file hashes to that id (the
+    usual state before a write) its bytes are the content and no process is started.
+
+    Raises:
+        GitCommandError: HEAD or the blob could not be read.
+        OSError: the working-tree log could not be read.
+    """
+    entry = cached_git_read(worktree_root, ("status-log-entry", relative), lambda: tree_entry(worktree_root, "HEAD", relative), depends=Depends(head=True))
+    if entry is None:
+        return None
+    oid = entry.oid
+
+    def _content() -> bytes:
+        on_disk = _regular_file_bytes(events_path)
+        if on_disk is not None and _is_blob(on_disk, oid):
+            return on_disk
+        return run_git(worktree_root, "cat-file", "blob", oid).stdout
+
+    return cached_object_read(worktree_root, (oid,), ("status-log-blob",), _content)
 
 
 def _head_is_unborn(worktree_root: Path) -> bool:
@@ -116,8 +162,6 @@ def _head_is_unborn(worktree_root: Path) -> bool:
     not exist yet, so an unborn HEAD is told apart from a corrupt one. Any git failure
     answers ``False``: the caller then refuses, failing closed.
     """
-    from kernel.git import run_git
-
     try:
         branch = run_git(worktree_root, "symbolic-ref", "-q", "HEAD").stdout.decode("utf-8", "replace").strip()
         if not branch:
@@ -158,11 +202,13 @@ def _committed_events_missing(worktree_root: Path, events_path: Path, *, strict:
         return BookkeepingStatusSurfaceUnreadable(worktree_root=worktree_root, events_path=events_path, reason=reason)
 
     try:
-        committed_blob = blob_at(worktree_root, "HEAD", relative)
+        committed_blob = _log_at_head(worktree_root, relative, events_path)
     except GitCommandError as exc:
         if _head_is_unborn(worktree_root):
             return []  # no commit yet: nothing committed, nothing to lose (#8096)
         raise _unreadable(f"the log at HEAD could not be read ({exc})") from exc
+    except OSError as exc:
+        raise _unreadable(f"the working-tree log could not be read ({exc})") from exc
     if committed_blob is None:
         return []
     try:
@@ -189,8 +235,6 @@ def committed_events_missing_from_checkout(events_path: Path) -> tuple[Path, lis
     Raises:
         BookkeepingStatusSurfaceUnreadable: as :func:`committed_events_missing_from_worktree`.
     """
-    from kernel.git import run_git
-
     try:
         toplevel = run_git(events_path.parent, "rev-parse", "--show-toplevel").stdout.decode("utf-8", "replace").strip()
     except (GitCommandError, OSError):
