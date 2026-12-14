@@ -49,6 +49,8 @@ from specify_cli.cli.commands._commit_recipes import safe_commit_recipe
 from specify_cli.cli.commands._git_remedies import restore_recipe
 from specify_cli.cli.commands.agent.tasks_dependency_graph import (
     _count_behind_commits_outside_planning_artifacts,
+    _lane_refresh_lines,
+    _lane_syncs_from,
 )
 from specify_cli.core.constants import (
     KITTY_SPECS_DIR,
@@ -514,88 +516,6 @@ def _check_worktree_health(worktree_path: Path, wp_id: str, target_lane: str) ->
         return guidance
 
     return None
-
-
-def _lane_refresh_lines(
-    worktree_path: Path,
-    check_branch: str,
-    mission_slug: str,
-    wp_id: str,
-    target_lane: str,
-    *,
-    syncs_from_check_branch: bool,
-) -> list[str]:
-    """How to bring a behind lane up to date without rewriting its history, ending with the retry (#7927).
-
-    A lane's history holds the merge commits its claim made from its dependency lanes. ``git rebase``
-    linearises them and gives every dependency commit a new SHA, so a later lane
-    that merges this lane and the original dependency lanes meets two copies of the
-    same change, so no remedy here rebases.
-
-    * **Lane sync point** (*syncs_from_check_branch*): re-entering the WP
-      (``agent action implement``) merges the coordination branch, which is the branch
-      this lane is checked against, into the lane. That is the remedy.
-    * **An ``approved`` / ``done`` move** first reopens the WP. ``implement`` refuses an
-      approved WP (#7754) and re-entering an ``in_review`` one sends it back to
-      ``in_progress``; and a commit added after the approval stamp is refused at
-      ``consolidate`` (``LANE_MOVED_AFTER_APPROVAL``), so the refresh costs a re-review
-      whichever way it is made. The route is printed one command per line.
-    * **No CLI route** (not *syncs_from_check_branch*): a Mission without a
-      coordination branch has no sync point (re-entry commits through ``safe_commit``
-      and merges nothing), and a lane checked against another base (an explicit
-      ``--base``, or the remote lane ref) is not refreshed by the coordination-branch
-      sync. No ``spec-kitty`` command merges that base into the lane, so the remedy is a
-      ``git merge --no-edit`` in the lane checkout, and the text says why.
-    """
-    from specify_cli.status import resolve_lane_alias
-
-    retry = f"spec-kitty agent tasks move-task {wp_id} --to {target_lane} --mission {mission_slug}"
-    if syncs_from_check_branch:
-        refresh = [f"  spec-kitty agent action implement {wp_id} --mission {mission_slug} --agent <agent>"]
-        conflict = "If it stops on a conflict, resolve it in the lane checkout it names and commit the merge there."
-    else:
-        refresh = [f"  cd {worktree_path}", f"  git merge --no-edit {check_branch}"]
-        conflict = (
-            f"No spec-kitty command refreshes this lane from {check_branch} (the lane sync point merges only the "
-            "Mission's coordination branch, and this lane is not checked against one), so merge it by hand; "
-            "a rebase would rewrite the merges of its dependency lanes."
-        )
-    if resolve_lane_alias(target_lane) not in (Lane.APPROVED, Lane.DONE):
-        lead = "Refresh the lane before review (this merges the new commits into the lane; never rebase it):"
-        return [lead, *refresh, conflict, "", f"Then retry: {retry}"]
-    reopen = f"  spec-kitty agent tasks move-task {wp_id} --to planned --review-feedback-file <file> --mission {mission_slug}"
-    reclaim = [f"  spec-kitty agent action implement {wp_id} --mission {mission_slug} --agent <agent>"] if not syncs_from_check_branch else []
-    return [
-        f"A commit added to the lane after its review is refused at consolidate, so {wp_id} is reopened and "
-        "reviewed again (this costs a re-review). Run, in order:",
-        reopen,
-        *reclaim,
-        *refresh,
-        conflict,
-        f"  spec-kitty agent tasks move-task {wp_id} --to for_review --mission {mission_slug}",
-        f"Then an independent reviewer reviews {wp_id} again; once approved, retry: {retry}",
-    ]
-
-
-def _lane_syncs_from(main_repo_root: Path, mission_slug: str, check_branch: str) -> bool:
-    """Whether re-entering a WP of this Mission merges *check_branch* into its lane (the lane sync point).
-
-    Re-entering a WP (``agent action implement``) commits its claim on the coordination
-    branch and then merges that branch into the lane (``_commit_workflow_change`` ->
-    ``sync_lane_after_coordination_commit``). That refreshes the lane from
-    *check_branch* only when *check_branch* IS that coordination branch.
-    """
-    from mission_runtime import MissionArtifactKind, placement_seam
-
-    from specify_cli.cli.commands.agent.workflow import _load_coord_branch_meta
-
-    try:
-        meta_dir = placement_seam(main_repo_root, mission_slug).read_dir(MissionArtifactKind.PRIMARY_METADATA)
-    except Exception:  # noqa: BLE001 -- an unresolvable Mission falls back to the manual merge remedy
-        logger.debug("Could not resolve the metadata of %s for the lane refresh remedy", mission_slug, exc_info=True)
-        return False
-    coord_branch, mission_id, mid8 = _load_coord_branch_meta(meta_dir)
-    return bool(coord_branch and mission_id and mid8) and coord_branch == check_branch
 
 
 def _check_branch_currency(

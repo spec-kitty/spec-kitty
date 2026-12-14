@@ -430,12 +430,15 @@ def test_the_status_view_fallback_treats_the_mission_branch_checkout_as_shared()
     assert results[_CODE_WP].stale.reason == "stale_detection_unavailable"
 
 
+_ALERT_ARGS: dict[str, Any] = {"mission_slug": "m", "dep_lane": "in_progress", "has_coordination": True}
+
+
 @pytest.mark.integration
 @pytest.mark.git_repo
 def test_the_dependency_alert_names_the_mission_branch_checkout_and_no_rebase(tmp_path: Path) -> None:
-    from specify_cli.cli.commands.agent.tasks_dependency_graph import _dependent_rebase_line
+    from specify_cli.cli.commands.agent.tasks_dependency_graph import _dependent_rebase_lines
 
-    line = _dependent_rebase_line(_PLANNING_WP, _mission_branch_workspace(tmp_path), _mission_branch_workspace(tmp_path, _CODE_WP))
+    line = "".join(_dependent_rebase_lines(_PLANNING_WP, _mission_branch_workspace(tmp_path), _mission_branch_workspace(tmp_path, _CODE_WP), **_ALERT_ARGS))
 
     assert f"the Mission branch {_MISSION_BRANCH} (the coordination branch)" in line
     assert str(tmp_path) in line
@@ -447,18 +450,18 @@ def test_the_dependency_alert_names_the_mission_branch_checkout_and_no_rebase(tm
 def test_the_dependency_alert_keeps_todays_lines_for_other_shapes(tmp_path: Path) -> None:
     from dataclasses import replace
 
-    from specify_cli.cli.commands.agent.tasks_dependency_graph import _dependent_rebase_line
+    from specify_cli.cli.commands.agent.tasks_dependency_graph import _dependent_rebase_lines
 
     planning = replace(_mission_branch_workspace(tmp_path), resolution_kind="repo_root", branch_name=None)
     lane = replace(_mission_branch_workspace(tmp_path / "lane", _CODE_WP), resolution_kind="lane_workspace", branch_name="kitty/lane-a")
     current = replace(lane, wp_id="WP09")
 
-    planning_line = _dependent_rebase_line(_PLANNING_WP, planning, current)
+    planning_line = "".join(_dependent_rebase_lines(_PLANNING_WP, planning, current, **_ALERT_ARGS))
     assert "planning-lane workspace (repository root checkout)" in planning_line
     assert "ensure the target branch is up to date" in planning_line
     assert "main" not in planning_line
-    assert "same lane" in _dependent_rebase_line(_CODE_WP, lane, current)
-    other_lane = _dependent_rebase_line(_CODE_WP, lane, replace(current, branch_name="kitty/lane-b"), mission_slug="m", wp_id="WP09")
+    assert "same lane" in "".join(_dependent_rebase_lines(_CODE_WP, lane, current, **_ALERT_ARGS))
+    other_lane = "\n".join(_dependent_rebase_lines(_CODE_WP, lane, replace(current, branch_name="kitty/lane-b"), **_ALERT_ARGS))
     assert f"spec-kitty agent action implement {_CODE_WP} --mission m --agent <agent>" in other_lane
     assert "git rebase" not in other_lane  # #7927
 

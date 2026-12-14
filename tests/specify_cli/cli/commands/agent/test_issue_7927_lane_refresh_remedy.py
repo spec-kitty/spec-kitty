@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import subprocess
 from pathlib import Path
+from unittest.mock import MagicMock
 
 import pytest
 
@@ -116,3 +117,35 @@ def test_only_the_coordination_branch_is_synced_by_reentry(tmp_path: Path, monke
 
     assert _lane_syncs_from(repo_root, mission, coord_branch) is True
     assert _lane_syncs_from(repo_root, mission, "refs/remotes/origin/some-lane") is False
+
+
+def _lane_workspaces(tmp_path: Path) -> tuple[MagicMock, MagicMock]:
+    from specify_cli.workspace.context import ResolvedWorkspace
+
+    current = MagicMock(spec=ResolvedWorkspace, resolution_kind="lane_workspace", branch_name="kitty/lane-a", worktree_path=tmp_path / "a")
+    dep = MagicMock(spec=ResolvedWorkspace, resolution_kind="lane_workspace", branch_name="kitty/lane-b", worktree_path=tmp_path / "b")
+    return dep, current
+
+
+@pytest.mark.parametrize("state", ["approved", "done"])
+def test_an_approved_or_done_dependent_gets_the_reopen_route(tmp_path: Path, state: str) -> None:
+    """The Dependency Alert follows the refusal's rule: a reviewed dependent is reopened, never merged into."""
+    from specify_cli.cli.commands.agent.tasks_dependency_graph import _dependent_rebase_lines
+
+    dep, current = _lane_workspaces(tmp_path)
+    text = "\n".join(_dependent_rebase_lines("WP02", dep, current, mission_slug="m", dep_lane=state, has_coordination=True))
+
+    assert "spec-kitty agent tasks move-task WP02 --to planned --review-feedback-file <file> --mission m" in text
+    assert "git merge" not in text
+    assert "git rebase" not in text
+
+
+def test_an_in_review_dependent_gets_a_merge_not_a_reentry(tmp_path: Path) -> None:
+    """Re-entering an in-review dependent would send it back, so it is told to merge."""
+    from specify_cli.cli.commands.agent.tasks_dependency_graph import _dependent_rebase_lines
+
+    dep, current = _lane_workspaces(tmp_path)
+    text = "\n".join(_dependent_rebase_lines("WP02", dep, current, mission_slug="m", dep_lane="in_review", has_coordination=True))
+
+    assert "git merge --no-edit kitty/lane-a" in text
+    assert "action implement" not in text
