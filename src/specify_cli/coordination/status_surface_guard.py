@@ -286,15 +286,21 @@ def _status_logs_among(worktree_root: Path, paths: Iterable[Path]) -> list[Path]
     return logs
 
 
-_COMPOSED_SUFFIX = re.compile(r"-[0-9A-Za-z]{8}", re.ASCII)
+#: The ``-<mid8>`` tail of a composed Mission directory. A mid8 is the first eight characters of
+#: a ULID (uppercase Crockford base32). Uppercase is what is required here: a slug segment is
+#: lowercase, so ``data-pipeline`` is never ``data`` plus a mid8, while Mission ids written by
+#: hand outside the Crockford alphabet (they exist in older projects and fixtures) still fold.
+_COMPOSED_SUFFIX = re.compile(r"-[0-9A-Z]{8}", re.ASCII)
 
 
 def _moved_into(removed: Path, logs: Iterable[Path]) -> dict[str, Any]:
     """The events of the log *removed* may have moved into, among the *logs* of the same commit.
 
     Only one move is recognised: consolidation folding a Mission's composed directory
-    ``<slug>-<mid8>`` into its canonical directory ``<slug>`` (or back). A log in any other
-    directory is not this Mission's log, so it keeps nothing of it.
+    ``<slug>-<mid8>`` into its canonical directory ``<slug>`` (or back), under the same
+    parent. The suffix must be a mid8 (:data:`_COMPOSED_SUFFIX`), so ``data`` and
+    ``data-pipeline`` are two Missions. A log in any other directory is not this
+    Mission's log, so it keeps nothing of it.
     """
     events: dict[str, Any] = {}
     for other in logs:
