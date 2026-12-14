@@ -69,6 +69,20 @@ WHEEL_ROOTS: tuple[str, ...] = (
 # explicitness.
 RATIO_EXEMPT_MODULES: frozenset[str] = frozenset({"execution_context", "core_misc", "unit", "specify_cli_runtime", "ci"})
 
+# Wheel roots whose package root is their import surface. Source code outside
+# ``mission_runtime`` may import only the package root
+# (``tests/architectural/test_mission_runtime_surface.py``). Some tests import
+# through the root too: ``from mission_runtime import claim_commit_for_wp``. That
+# leaves no dotted-name import of the defining submodule, so a scan that reads
+# import names only reported such a submodule as untested. For these roots the scan
+# follows the root's own re-exports (:func:`root_reexports`): importing a name
+# from the root reaches the submodule the root imports it from.
+#
+# Nothing is given up: every loose submodule stays enumerated, and one that no
+# test reaches, by dotted name or through the root, still fails the guard.
+# The set is maintained by hand; nothing ties it to the surface rule.
+ROOT_SURFACE_PACKAGES: frozenset[str] = frozenset({"mission_runtime"})
+
 # ---------------------------------------------------------------------------
 # AST import extraction (full walk — deferred imports count)
 # ---------------------------------------------------------------------------
@@ -116,6 +130,40 @@ def imported_modules(py_file: Path) -> frozenset[str]:
     return frozenset(names)
 
 
+@functools.cache
+def root_reexports(root: str) -> dict[str, str]:
+    """Names a root-surface package re-exports, each with its defining submodule.
+
+    Reads ``src/<root>/__init__.py`` and maps every name bound by a module-level
+    ``from <root>.<sub> import name`` to ``<root>.<sub>``. Only the root's own
+    submodules count; a name the root takes from another package maps nowhere.
+    """
+    init_file = SRC_ROOT / root / "__init__.py"
+    if not init_file.is_file():
+        return {}
+    tree = ast.parse(init_file.read_text(encoding="utf-8"), filename=str(init_file))
+    own = f"{root}."
+    exported: dict[str, str] = {}
+    for node in tree.body:
+        if not isinstance(node, ast.ImportFrom):
+            continue
+        module = module_of_import_from(node, root)
+        if not module or not module.startswith(own):
+            continue
+        for alias in node.names:
+            if alias.name != "*":
+                exported[alias.asname or alias.name] = module
+    return exported
+
+
+def _reached_through_root(name: str) -> str | None:
+    """The submodule a ``<root>.<name>`` import reaches through the root's re-exports."""
+    root, _, attribute = name.partition(".")
+    if root not in ROOT_SURFACE_PACKAGES or not attribute or "." in attribute:
+        return None
+    return root_reexports(root).get(attribute)
+
+
 def imports_under_package(py_file: Path, pkg_prefix: str) -> bool:
     """Whether *py_file* imports *pkg_prefix* itself or anything beneath it."""
     dotted = f"{pkg_prefix}."
@@ -136,6 +184,9 @@ def _covered_prefixes(files: list[Path]) -> frozenset[str]:
             parts = name.split(".")
             for index in range(1, len(parts) + 1):
                 covered.add(".".join(parts[:index]))
+            through_root = _reached_through_root(name)
+            if through_root is not None:
+                covered.add(through_root)
     return frozenset(covered)
 
 

@@ -63,6 +63,35 @@ def test_grown_beyond_baseline_equal_passes(lib: ModuleType) -> None:
     assert lib.grown_beyond_baseline(["a", "b"], ["b", "a"]) == []
 
 
+def test_import_from_a_root_surface_package_reaches_the_defining_submodule(lib: ModuleType, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """A name imported from a root-surface package covers the submodule the root takes it from.
+
+    ``mission_runtime`` is consumed through ``from mission_runtime import X``.
+    The guard follows the root's own re-exports there, so the defining submodule
+    counts as reached, while a submodule no test reaches by any route stays dark.
+    An ordinary root gets no such treatment: a name imported from its root covers
+    the root only.
+    """
+    src = tmp_path / "src"
+    for root in ("mission_runtime", "specify_cli"):
+        (src / root).mkdir(parents=True)
+        (src / root / "__init__.py").write_text(f"from {root}.used import thing\n", encoding="utf-8")
+        (src / root / "used.py").write_text("thing = 1\n", encoding="utf-8")
+        (src / root / "unused.py").write_text("other = 2\n", encoding="utf-8")
+    test_file = tmp_path / "test_roots.py"
+    test_file.write_text("from mission_runtime import thing\nfrom specify_cli import thing as other_thing\n", encoding="utf-8")
+    monkeypatch.setattr(lib, "SRC_ROOT", src)
+    lib.root_reexports.cache_clear()
+
+    try:
+        covered = lib._covered_prefixes([test_file])
+        dark = [package for package in lib.enumerate_src_packages() if package not in covered]
+    finally:
+        lib.root_reexports.cache_clear()
+
+    assert dark == ["mission_runtime.unused", "specify_cli.unused", "specify_cli.used"]
+
+
 @pytest.mark.parametrize(
     "baseline_key",
     ["dark_roots", "truly_dark_packages", "in_matrix_dark_packages"],
