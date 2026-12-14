@@ -174,6 +174,8 @@ class TestSC008HermeticPin:
         assert after.slot_present is True
         assert after.result is not None
         assert after.result.verdict == "changes_requested"
+        # #7907: the backfilled event is committed, so it records the path inside the repository.
+        assert after.result.feedback_path == f"kitty-specs/{feature_dir.name}/tasks/WP01-only-rejection/review-cycle-1.md"
         # The approval guard's own polarity check: "approved" must never be
         # the answer for a WP whose only recorded verdict is a rejection.
         assert after.result.verdict != "approved"

@@ -596,8 +596,10 @@ def resolve_review_verdict_facts(
     - **present** -> the artifact-domain verdict
       (:func:`~specify_cli.status.verdict_vocab.to_artifact_verdict`, mapping
       ``changes_requested`` back to ``rejected`` for the caller's existing
-      string comparison) plus the ORIGINAL write-time artifact path
-      (``ReviewResult.feedback_path``, threaded back from
+      string comparison) plus the recorded write-time artifact path
+      (``ReviewResult.feedback_path``: repository-relative since #7907, absolute
+      in older events; read for its mission segment and file name only and never
+      opened -- anchor it to a checkout before opening it -- threaded back from
       :func:`~specify_cli.review.cycle.create_rejected_review_cycle`'s own
       write) when present, else a directory-anchored synthetic path — never
       re-reads or re-parses ``review-cycle-N.md`` frontmatter for this.
