@@ -490,7 +490,7 @@ class TestPlan:
         )
         assert result.decision == Decision.BLOCK_PROJECT_CORRUPT
         assert result.exit_code == 6
-        assert result.project_status.metadata_error == "oversized"
+        assert result.project_status.metadata_error == "metadata.yaml is larger than 256 KiB"
 
     def test_project_not_initialized_no_kittify(self, tmp_path: Path) -> None:
         # Resolver returns tmp_path but no .kittify created

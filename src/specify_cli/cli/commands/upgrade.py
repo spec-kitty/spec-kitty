@@ -2293,8 +2293,8 @@ def _run_full_plan_json(
     # The eligibility verdict is the real run's: too new (exit 5), then the floor
     # (exit 1). The corrupt-metadata block below follows the floor in the real run too
     # (``_reject_unreadable_metadata``, exit 6) for a ``metadata.yaml`` that cannot be
-    # read as metadata. The planner's other corrupt states (a file it cannot stat or
-    # one over its size limit) are still refused by this preview only (#8143, #8152).
+    # read as metadata, a file over the size limit included: the planner and the real
+    # run ask the same ``metadata_parse_error`` (#8143, #8152).
     if too_new:
         payload.update(decision="blocked", process_exit_code=5)
         payload["diagnostics"] = [
