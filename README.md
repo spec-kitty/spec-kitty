@@ -137,7 +137,7 @@ Review, accept, merge, and close the loop:
 ```text
 /spec-kitty.review
 /spec-kitty.accept
-/spec-kitty.merge --push
+/spec-kitty.consolidate --push
 ```
 
 After merge, run `/spec-kitty-mission-review`. The mission's

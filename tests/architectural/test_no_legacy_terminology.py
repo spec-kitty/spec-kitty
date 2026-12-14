@@ -578,8 +578,8 @@ def test_command_surface_merge_phrasing_does_not_grow_beyond_baseline() -> None:
         formatted = "\n".join(f"  {rel}:\n    " + "\n    ".join(hits) for rel, hits in sorted(violations.items()))
         pytest.fail(
             "New command-surface 'spec-kitty merge' phrasing detected. The command was renamed to `spec-kitty consolidate` "
-            "(#3080); `spec-kitty merge` now only reaches a non-functional migration-error "
-            "stub. Update the reference to `spec-kitty consolidate`.\n"
+            "(#3080) and the old name no longer exists. "
+            "Update the reference to `spec-kitty consolidate`.\n"
             f"Offenders:\n{formatted}"
         )
 

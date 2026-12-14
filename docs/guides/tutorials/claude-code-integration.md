@@ -594,7 +594,7 @@ cd .worktrees/001-feature
 git commit -m "Implement WP03"
 
 # Merges use standard git merge
-/spec-kitty.consolidate  # Uses git merge under the hood
+/spec-kitty.consolidate  # Integrates with git (default strategy: squash)
 ```
 
 ### With CI/CD

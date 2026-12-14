@@ -246,7 +246,10 @@ def test_merge_command_auto_retry_logic(
         if isinstance(call_args, list) and call_args and call_args[0] == "spec-kitty":
             call_kwargs = call[1]
             assert call_kwargs.get("cwd") == latest_worktree
+            assert call_args[:4] == ["spec-kitty", "agent", "mission", "consolidate"]
             break
+    else:
+        pytest.fail("the auto-retry never re-ran spec-kitty in the worktree")
 
 
 @patch("specify_cli.cli.commands.agent.mission.top_level_merge")

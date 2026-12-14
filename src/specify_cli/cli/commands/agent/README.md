@@ -117,9 +117,9 @@ def accept_feature(feature: str | None, mode: str, lenient: bool, json_output: b
 
 **Implementation:**
 ```python
-from specify_cli.cli.commands.merge import merge as top_level_merge
+from specify_cli.cli.commands.consolidate import consolidate as top_level_merge
 
-@app.command(name="merge")
+@app.command(name="consolidate")
 def merge_feature(
     feature: str | None,
     target: str,
@@ -246,5 +246,5 @@ top_level_merge(delete_branch=not keep_branch)  # Correct!
 
 - [Top-Level Implement](../implement.py) - Business logic for workspace creation
 - [Top-Level Accept](../accept.py) - Acceptance workflow logic
-- [Top-Level Merge](../merge.py) - Merge orchestration logic
+- [Top-Level Consolidate](../consolidate.py) - Consolidation entry point
 - [Execution Lanes Documentation](../../../../docs/architecture/execution-lanes.md) - User guide

@@ -186,14 +186,14 @@ def _maybe_auto_retry_in_worktree(
     if not retry_worktree:
         raise RuntimeError(f"Could not find worktree for mission {resolved_feature} under {repo_root / '.worktrees'}.")
 
-    console.print(f"[yellow]Auto-retry:[/yellow] Not on mission branch ({current_branch}). Running merge in {retry_worktree.name}")
+    console.print(f"[yellow]Auto-retry:[/yellow] Not on mission branch ({current_branch}). Running consolidate in {retry_worktree.name}")
 
     # Set env var to prevent infinite recursion
     env = os.environ.copy()
     env["SPEC_KITTY_AUTORETRY"] = "1"
 
     # Re-run command in worktree; pass canonical slug so retry is unambiguous.
-    retry_cmd = ["spec-kitty", "agent", "mission", "merge"]
+    retry_cmd = ["spec-kitty", "agent", "mission", "consolidate"]
     retry_cmd.extend(["--mission", resolved_feature])
     retry_cmd.extend(["--target", target, "--strategy", strategy])
     if push:
