@@ -127,3 +127,44 @@ def test_the_verdict_exempts_a_recorded_landing_and_a_run_in_flight(tmp_path: Pa
         assert verdict is not None and verdict.error_code == _CODE
     else:
         assert verdict is None
+
+
+def test_acceptance_is_refused_before_the_origin_gate_contacts_an_unreachable_remote(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """The check is local, so an unaccepted Mission whose remote is unreachable is told it is unaccepted, not ORIGIN_UNREACHABLE."""
+    from tests._support.two_clone import attach_and_push, isolated_git_env, make_bare_remote, unreachable_remote
+
+    isolated_git_env(monkeypatch, tmp_path)
+    mission = _unaccepted(tmp_path, "01M8241E")
+    attach_and_push(mission.repo, make_bare_remote(tmp_path), [mission.target_branch, *mission.lane_branches.values()])
+    unreachable_remote(mission.repo)
+    before = _snapshot(mission)
+
+    result = _consolidate(mission, "--origin-check", "enforce")
+
+    output = flat(result)
+    assert result.returncode == 1, output
+    assert _CODE in output and "ORIGIN_UNREACHABLE" not in output, output
+    assert _snapshot(mission) == before, output
+
+    # Control: once accepted, the same run reaches the origin gate, which refuses the unreachable remote.
+    _rewrite_meta(mission, accepted=True)
+    gated = _consolidate(mission, "--origin-check", "enforce")
+    assert gated.returncode == 1 and "ORIGIN_UNREACHABLE" in flat(gated), flat(gated)
+
+
+@pytest.mark.parametrize("damage", ["missing", "corrupt"])
+def test_a_missing_or_unreadable_meta_json_fails_closed(tmp_path: Path, damage: str) -> None:
+    """No acceptance can be read from a missing or corrupt ``meta.json``: refused, the reason named."""
+    from specify_cli.consolidation.preflight_acceptance import acceptance_not_recorded_refusal
+
+    mission = _unaccepted(tmp_path, "01M8241F")
+    path = mission.feature_dir / "meta.json"
+    if damage == "missing":
+        path.unlink()
+    else:
+        path.write_text("{not json", encoding="utf-8")
+
+    verdict = acceptance_not_recorded_refusal(mission.repo, mission.slug, target_branch=_TARGET)
+
+    assert verdict is not None and verdict.error_code == _CODE
+    assert ("no meta.json" if damage == "missing" else "cannot be read") in verdict.message
