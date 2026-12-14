@@ -1866,7 +1866,7 @@ def _no_commit_reason(
     (the failed-run reason again; :func:`_finalizer_step_commit_churn` committed nothing),
     and a ``.kittify/metadata.yaml`` that was dirty before the run.
     Detached HEAD, branch-detection and ``safe_commit`` failures already carry their own
-    ``commit_warning``, and held files are named by :func:`_held_files_warning`.
+    ``commit_warning``, and held files are named by :func:`_held_files_warnings`.
     """
     if dry_run or outcome.committed:
         return None
@@ -1885,19 +1885,21 @@ def _no_commit_reason(
     return None
 
 
-def _held_files_warning(outcome: UpgradeOutcome, *, dry_run: bool) -> str | None:
-    """Name the files held for manual review, worded by whether a commit landed (FR-021).
+def _held_files_warnings(outcome: UpgradeOutcome, *, dry_run: bool, committed_paths: Sequence[str]) -> list[str]:
+    """Name the files held for manual review, worded by what the commit did (FR-021, #8191).
 
-    Held files are never written by the run, so they are never commit candidates; this
-    only says so. Dry runs and failed runs print their own state instead.
+    A migration may write a file and still ask for it to be reviewed, so a held file can be
+    in the commit; :func:`autocommit.held_for_review_warnings` says which. Dry runs and
+    failed runs print their own state instead.
     """
     if dry_run or not outcome.result.success or not outcome.manual_review_paths:
-        return None
-    paths = sorted(path.as_posix() for path in outcome.manual_review_paths)
-    joined = ", ".join(paths)
-    if outcome.committed:
-        return autocommit.HELD_FOR_REVIEW_NOT_COMMITTED_WARNING.format(paths=joined)
-    return autocommit.HELD_FOR_REVIEW_SKIPPED_COMMIT_WARNING.format(count=len(paths), paths=joined)
+        return []
+    return autocommit.held_for_review_warnings(
+        outcome.project_root or Path.cwd(),
+        outcome.manual_review_paths,
+        committed=outcome.committed,
+        committed_paths=committed_paths,
+    )
 
 
 def _report_commit_outcome(
@@ -1908,15 +1910,14 @@ def _report_commit_outcome(
     project_path: Path,
     baseline: set[str] | None,
     commit_warned: bool,
+    committed_paths: Sequence[str] = (),
 ) -> None:
     """Append the held-file warning and the one no-commit reason (FR-021, FR-023).
 
     A commit that was attempted and failed already printed its own warning
     (*commit_warned*): no second reason is added for it.
     """
-    held = _held_files_warning(outcome, dry_run=dry_run)
-    if held:
-        outcome.result.warnings.append(held)
+    outcome.result.warnings.extend(_held_files_warnings(outcome, dry_run=dry_run, committed_paths=committed_paths))
     if commit_warned:
         return
     needs_churn_probe = not dry_run and not outcome.committed and baseline is not None
@@ -2861,6 +2862,7 @@ def upgrade(
         project_path=project_path,
         baseline=baseline_changed_paths,
         commit_warned=bool(render_ctx.commit_warning),
+        committed_paths=render_ctx.commit_paths,
     )
     auto_commit_paths = list(render_ctx.commit_paths)
     # Human-mode-only (FR-003/US2 scenario 1): the JSON contract already

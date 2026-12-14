@@ -122,16 +122,27 @@ def test_no_commit_reason_table(outcome_kwargs: dict[str, bool], overrides: dict
 
 
 def test_held_warning_when_committed_says_not_committed() -> None:
-    warning = upgrade_cmd._held_files_warning(_outcome(committed=True, held=("b.md", "a.md")), dry_run=False)
-    assert warning == "Held for manual review (not committed): a.md, b.md"
+    warnings = upgrade_cmd._held_files_warnings(_outcome(committed=True, held=("b.md", "a.md")), dry_run=False, committed_paths=["c.md"])
+    assert warnings == ["Held for manual review (not committed): a.md, b.md"]
+
+
+def test_held_file_the_commit_carries_is_named_as_committed() -> None:
+    """#8191: a migration wrote ``.gitignore`` and asked for its review; the commit carries it."""
+    warnings = upgrade_cmd._held_files_warnings(
+        _outcome(committed=True, held=(".gitignore", "notes.md")), dry_run=False, committed_paths=[".gitignore", ".kittify/metadata.yaml"]
+    )
+    assert warnings == [
+        "Held for manual review (not committed): notes.md",
+        "Changed by this upgrade and included in its commit; review them: .gitignore",
+    ]
 
 
 def test_held_warning_when_nothing_committed_keeps_the_skipped_wording() -> None:
-    warning = upgrade_cmd._held_files_warning(_outcome(held=("b.md", "a.md")), dry_run=False)
-    assert warning is not None
-    assert warning.startswith("Skipped auto-commit")
-    assert "2 file(s)" in warning
-    assert "a.md, b.md" in warning
+    warnings = upgrade_cmd._held_files_warnings(_outcome(held=("b.md", "a.md")), dry_run=False, committed_paths=[])
+    assert len(warnings) == 1
+    assert warnings[0].startswith("Skipped auto-commit")
+    assert "2 file(s)" in warnings[0]
+    assert "a.md, b.md" in warnings[0]
 
 
 @pytest.mark.parametrize(
@@ -139,7 +150,7 @@ def test_held_warning_when_nothing_committed_keeps_the_skipped_wording() -> None
     [(_outcome(), False), (_outcome(held=("a.md",)), True), (_outcome(success=False, held=("a.md",)), False)],
 )
 def test_held_warning_is_absent_without_held_files_or_for_dry_and_failed_runs(outcome: UpgradeOutcome, dry_run: bool) -> None:
-    assert upgrade_cmd._held_files_warning(outcome, dry_run=dry_run) is None
+    assert upgrade_cmd._held_files_warnings(outcome, dry_run=dry_run, committed_paths=[]) == []
 
 
 # ---------------------------------------------------------------------------
