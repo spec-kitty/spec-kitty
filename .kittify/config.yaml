@@ -16,7 +16,7 @@ project:
 # Charter pointer (WP02 activation-relocation): resolves to charter.yaml,
 # the activation authority. Minted at charter.yaml bootstrap (WP03/T014).
 charter: .kittify/charter/charter.yaml
-# Merge strategy for spec-kitty merge command (mission -> target step).
+# Merge strategy for the spec-kitty consolidate command (mission -> target step).
 # One of: merge | squash | rebase. Default: squash.
 # Lane -> mission merges always use merge commits regardless of this setting.
 merge:
