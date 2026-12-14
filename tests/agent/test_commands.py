@@ -12,6 +12,7 @@ from typer.testing import CliRunner
 
 from specify_cli import app as cli_app
 from tests.lane_test_utils import write_single_lane_manifest
+from tests._meta_write_support import ACCEPTED_META_FIELDS
 
 pytestmark = pytest.mark.fast
 
@@ -295,14 +296,13 @@ def test_merge_dry_run_outputs_lane_payload(monkeypatch, tmp_path: Path) -> None
     feature_dir = repo_root / "kitty-specs" / "010-test-feature"
     feature_dir.mkdir(parents=True)
     write_single_lane_manifest(feature_dir, wp_ids=("WP01", "WP02"), target_branch="main")
+    (feature_dir / "meta.json").write_text(json.dumps(ACCEPTED_META_FIELDS), encoding="utf-8")  # #8241: an accepted Mission
 
     def fake_run_command(cmd, capture=False, **_kwargs):
         if cmd[:4] == ["git", "rev-parse", "--verify", "refs/heads/main"]:
             return 0, "main", ""
         return 0, "", ""
 
-    # The lane payload is under test, not acceptance: this fixture Mission never accepts (#8241).
-    monkeypatch.setattr("specify_cli.consolidation.forecast.acceptance_not_recorded_refusal", lambda *_args, **_kwargs: None)
     monkeypatch.setattr(merge_module, "find_repo_root", lambda: repo_root)
     monkeypatch.setattr(merge_module, "_enforce_git_preflight", lambda *_args, **_kwargs: None)
     monkeypatch.setattr(
@@ -485,14 +485,13 @@ def test_merge_json_dry_run_honors_keep_flags(monkeypatch, tmp_path: Path) -> No
     feature_dir = repo_root / "kitty-specs" / "010-test-feature"
     feature_dir.mkdir(parents=True)
     write_single_lane_manifest(feature_dir, target_branch="main")
+    (feature_dir / "meta.json").write_text(json.dumps(ACCEPTED_META_FIELDS), encoding="utf-8")  # #8241: an accepted Mission
 
     def fake_run_command(cmd, capture=False, **_kwargs):
         if cmd[:4] == ["git", "rev-parse", "--verify", "refs/heads/main"]:
             return 0, "main", ""
         return 0, "", ""
 
-    # Retention flags are under test, not acceptance: this fixture Mission never accepts (#8241).
-    monkeypatch.setattr("specify_cli.consolidation.forecast.acceptance_not_recorded_refusal", lambda *_args, **_kwargs: None)
     monkeypatch.setattr(merge_module, "find_repo_root", lambda: repo_root)
     monkeypatch.setattr(merge_module, "_enforce_git_preflight", lambda *_args, **_kwargs: None)
     monkeypatch.setattr(

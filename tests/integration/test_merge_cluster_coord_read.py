@@ -49,6 +49,8 @@ from typing import Any, NoReturn
 
 import pytest
 
+from tests._meta_write_support import stamp_fixture_acceptance
+
 from specify_cli.consolidation.config import MergeStrategy
 from specify_cli.consolidation.state import ConsolidationState
 from tests.integration.coord_topology_fixture import (
@@ -64,15 +66,6 @@ pytestmark = [pytest.mark.integration, pytest.mark.git_repo]
 
 # The PRIMARY mission_id the fixture resolves (distinct from the husk sentinel).
 _PRIMARY_MISSION_ID = "01KW2E7AFC0000000000000001"
-
-
-@pytest.fixture(autouse=True)
-def _acceptance_is_not_under_test(monkeypatch: pytest.MonkeyPatch) -> None:
-    """These probes read the coordination seam; the fixture Mission records no acceptance (#8241), so its refusal is stubbed."""
-    from specify_cli.consolidation import executor, forecast
-
-    monkeypatch.setattr(executor, "_refuse_unaccepted_mission_or_continue", lambda *_args, **_kwargs: None)
-    monkeypatch.setattr(forecast, "acceptance_not_recorded_refusal", lambda *_args, **_kwargs: None)
 
 
 class _StopProbe(BaseException):
@@ -126,6 +119,7 @@ def test_dry_run_forecast_reads_primary_lane_set(
     from specify_cli.consolidation import forecast
 
     ctx = coord_topology_mission_sentinel_meta
+    stamp_fixture_acceptance(ctx.repo, ctx.slug)  # #8241: consolidate refuses an unaccepted Mission
     captured: dict[str, Any] = {}
 
     def _fake_preflight(feature_dir: Any, *, wp_ids: Any) -> NoReturn:
@@ -421,6 +415,7 @@ def test_executor_baseline_identity_reads_primary_mission_id(
     from specify_cli.consolidation import executor
 
     ctx = coord_topology_mission_sentinel_meta
+    stamp_fixture_acceptance(ctx.repo, ctx.slug)  # #8241: consolidate refuses an unaccepted Mission
     captured: dict[str, Any] = {}
 
     # Neutralise the heavy phases that precede the baseline phase. The run is still
