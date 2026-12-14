@@ -173,12 +173,26 @@ def _check_dependent_warnings(repo_root: Path, mission_slug: str, wp_id: str, ta
         console.print("  2. Dependent workspaces may need to incorporate your changes")
         for dep in incomplete:
             dep_workspace = resolve_workspace_for_wp(main_repo_root, mission_slug, dep)
-            console.print(_dependent_rebase_line(dep, dep_workspace, current_workspace))
+            console.print(_dependent_rebase_line(dep, dep_workspace, current_workspace, mission_slug=mission_slug, wp_id=wp_id))
         console.print()
 
 
-def _dependent_rebase_line(dep: str, dep_workspace: ResolvedWorkspace, current_workspace: ResolvedWorkspace) -> str:
-    """The Dependency Alert line telling the agent of dependent *dep* how to take the changes in."""
+def _dependent_rebase_line(
+    dep: str,
+    dep_workspace: ResolvedWorkspace,
+    current_workspace: ResolvedWorkspace,
+    *,
+    mission_slug: str = "<mission>",
+    wp_id: str = "<WP>",
+) -> str:
+    """The Dependency Alert line telling the agent of dependent *dep* how to take the changes in.
+
+    #7927: a code lane takes them in through the lane sync point, never ``git rebase``.
+    Re-entering *dep* merges every approved dependency lane's tip into its lane
+    (``adopt_lane_ancestry``); a rebase would linearise the dependency merges the
+    lane already holds and give each dependency commit a new SHA, so a later lane
+    that merges both copies conflicts.
+    """
     if dep_workspace.resolution_kind == MISSION_BRANCH_CHECKOUT_KIND:
         # #7860: a default Mission's planning lane works on its Mission branch, in the checkout
         # holding it; it has no lane worktree of its own to rebase.
@@ -189,7 +203,8 @@ def _dependent_rebase_line(dep: str, dep_workspace: ResolvedWorkspace, current_w
         return f"     {dep}: planning-lane workspace (repository root checkout) — no rebase needed; ensure the target branch is up to date"
     if dep_workspace.branch_name == current_workspace.branch_name:
         return f"     {dep}: shares {current_workspace.branch_name} (same lane, no separate rebase command)"
-    return f"     cd {dep_workspace.worktree_path} && git rebase {current_workspace.branch_name}"
+    sync = f"spec-kitty agent action implement {dep} --mission {mission_slug} --agent <agent>"
+    return f"     {dep}: once {wp_id} is approved again, {sync} (merges it into {dep_workspace.branch_name}; never rebase)"
 
 
 def _behind_commits_touch_only_planning_artifacts(

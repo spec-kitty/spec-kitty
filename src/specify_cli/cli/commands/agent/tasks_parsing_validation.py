@@ -516,6 +516,47 @@ def _check_worktree_health(worktree_path: Path, wp_id: str, target_lane: str) ->
     return None
 
 
+def _lane_refresh_lines(
+    worktree_path: Path,
+    check_branch: str,
+    mission_slug: str,
+    wp_id: str,
+    *,
+    lane_sync_available: bool,
+) -> list[str]:
+    """How to bring a behind lane up to date without rewriting its history (#7927).
+
+    A lane's history holds the dependency-lane merges its claim made. ``git rebase``
+    linearises them and gives every dependency commit a new SHA, so a later lane
+    that merges this lane and the original dependency lanes meets two copies of the
+    same change. Where the Mission has a coordination branch, re-entering the WP runs
+    the lane sync point, which merges that branch into the lane (auto-rebase); a
+    Mission without one has no sync point, so the lane merges its base itself.
+    """
+    if lane_sync_available:
+        return [
+            "Refresh the lane before review (the lane sync point merges the new commits into the lane; never rebase it):",
+            f"  spec-kitty agent action implement {wp_id} --mission {mission_slug} --agent <agent>",
+            "If it stops on a conflict, resolve it in the lane checkout it names and commit the merge there.",
+        ]
+    return [
+        "Merge them into the lane before review (a rebase would rewrite the lane's dependency merges):",
+        f"  cd {worktree_path}",
+        f"  git merge --no-edit {check_branch}",
+    ]
+
+
+def _lane_sync_available(main_repo_root: Path, mission_slug: str) -> bool:
+    """Whether re-entering a WP of this Mission runs the lane sync point (a coordination topology)."""
+    from specify_cli.cli.commands.agent import tasks as _tasks
+
+    try:
+        return bool(_tasks.routes_through_coordination(_tasks.resolve_topology(main_repo_root, mission_slug)))
+    except Exception:  # noqa: BLE001 -- an unresolvable topology falls back to the manual merge remedy
+        logger.debug("Could not resolve the topology of %s for the lane refresh remedy", mission_slug, exc_info=True)
+        return False
+
+
 def _check_branch_currency(
     *,
     worktree_path: Path,
@@ -524,6 +565,7 @@ def _check_branch_currency(
     wp_id: str,
     target_lane: str,
     behind_commits_touch_only_planning_artifacts: Callable[[Path, str, str], bool],
+    lane_sync_available: Callable[[], bool] = lambda: False,
 ) -> list[str] | None:
     """Block when the lane worktree is behind its base by non-planning commits."""
     result = subprocess.run(
@@ -564,9 +606,7 @@ def _check_branch_currency(
             f"({non_ledger_count} non-ledger commit(s) touching files outside "
             "kitty-specs/ and .kittify/)."
         )
-        guidance.append("Rebase before review:")
-        guidance.append(f"  cd {worktree_path}")
-        guidance.append(f"  git rebase {check_branch}")
+        guidance.extend(_lane_refresh_lines(worktree_path, check_branch, mission_slug, wp_id, lane_sync_available=lane_sync_available()))
         guidance.append("")
         guidance.append(f"Then retry: spec-kitty agent tasks move-task {wp_id} --to {target_lane}")
         return guidance
@@ -1031,6 +1071,7 @@ def _validate_worktree_state(
         wp_id=wp_id,
         target_lane=target_lane,
         behind_commits_touch_only_planning_artifacts=behind_commits_touch_only_planning_artifacts,
+        lane_sync_available=lambda: _lane_sync_available(main_repo_root, mission_slug),
     )
     if currency is not None:
         return False, currency

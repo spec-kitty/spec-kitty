@@ -458,7 +458,9 @@ def test_the_dependency_alert_keeps_todays_lines_for_other_shapes(tmp_path: Path
     assert "ensure the target branch is up to date" in planning_line
     assert "main" not in planning_line
     assert "same lane" in _dependent_rebase_line(_CODE_WP, lane, current)
-    assert _dependent_rebase_line(_CODE_WP, lane, replace(current, branch_name="kitty/lane-b")).endswith("git rebase kitty/lane-b")
+    other_lane = _dependent_rebase_line(_CODE_WP, lane, replace(current, branch_name="kitty/lane-b"), mission_slug="m", wp_id="WP09")
+    assert f"spec-kitty agent action implement {_CODE_WP} --mission m --agent <agent>" in other_lane
+    assert "git rebase" not in other_lane  # #7927
 
 
 @pytest.mark.integration
