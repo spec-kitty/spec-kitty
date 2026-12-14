@@ -1749,6 +1749,78 @@ def _landing_carrier(repo_root: Path, recorded: Sequence[_RecordingRef]) -> _Rec
     return best[1] if best is not None else None
 
 
+def _is_behind_its_landed_remote_copy(repo_root: Path, local: _RecordingRef, recorded: Sequence[_RecordingRef]) -> bool:
+    """Whether the local target (*local*, its record) is an ancestor of its owning remote's copy and that copy records the landing.
+
+    ``git merge-base --is-ancestor`` reads local objects only (no network). It runs while a
+    refusal is being decided, never when the root checkout holds the ``meta.json``. An exit
+    other than 0 or 1 is a failed probe: fail closed rather than guess either way.
+    """
+    from kernel.git import run_git
+    from kernel.git.remote import resolve_remote, tracking_ref
+
+    target = _short_branch_name(local.refname)
+    remote = resolve_remote(repo_root, target)
+    if remote is None:
+        return False
+    copy = tracking_ref(remote, target)
+    if not any(record.refname == copy and _records_landing(record.meta) for record in recorded):
+        return False
+    probe = run_git(repo_root, "merge-base", "--is-ancestor", local.refname, copy, check=False)
+    if probe.returncode not in (0, 1):
+        raise PlanningWriteRefUnavailable(local.directory, f"could not compare {target} with {remote}/{target} (git merge-base exit {probe.returncode})")
+    return probe.returncode == 0
+
+
+def _local_target_vetoes_landing(repo_root: Path, recorded: Sequence[_RecordingRef]) -> bool:
+    """Whether the local target records the Mission as not landed and that record is the newer word.
+
+    A local target that diverged from, or is ahead of, its remote copy (a reopen committed
+    locally) overrules a ``merged_at`` on that copy. One that is plainly behind the copy is
+    stale, not reopened, and does not.
+    """
+    for record in recorded:
+        if not _is_local_target_record(record) or _records_landing(record.meta):
+            continue
+        if not _is_behind_its_landed_remote_copy(repo_root, record, recorded):
+            return True
+    return False
+
+
+def _unowned_landing_refusal(repo_root: Path, recorded: Sequence[_RecordingRef]) -> MissionMetadataAbsent | None:
+    """The refusal when a remote copy of the target records the landing and no remote owns the target.
+
+    With several remotes, none of them ``origin`` and no ``branch.<target>.remote``
+    (:func:`kernel.git.remote.resolve_remote` answers ``None``), no remote-tracking ref is a
+    landing carrier, so the landed refusal stays silent and a retained Mission branch would be
+    named next; a write there strands the record. Whether the Mission landed is unclear here,
+    so the text says so and names the setting that makes it clear (the origin gate's remedy
+    for the same state, ``ORIGIN_REMOTE_AMBIGUOUS``); it names no Mission branch. Exact
+    refnames ``refs/remotes/<remote>/<target>`` only.
+    """
+    from kernel.git.remote import configured_remotes, resolve_remote, tracking_ref
+
+    remotes: list[str] | None = None
+    for record in recorded:
+        target = record.meta.get("target_branch")
+        if not isinstance(target, str) or not target or not _records_landing(record.meta) or resolve_remote(repo_root, target) is not None:
+            continue
+        if remotes is None:
+            remotes = configured_remotes(repo_root)
+        if record.refname not in {tracking_ref(remote, target) for remote in remotes}:
+            continue
+        copy = _short_branch_name(record.refname)
+        return MissionMetadataAbsent(
+            record.directory,
+            MISSION_METADATA_NOT_CHECKED_OUT,
+            f"its meta.json is not in {_ROOT_CHECKOUT}, and {copy}, a remote copy of {target}, records the Mission as landed. "
+            f"No remote is configured as the owner of {target}, so it is not known whether the Mission has landed on {target}. "
+            f"{_NOTHING_WRITTEN} Name the owning remote with `git config branch.{target}.remote <name>`, "
+            f"bring {target} up to date with that remote, then retry.",
+        )
+    return None
+
+
 def _landed_refusal(repo_root: Path, recorded: Sequence[_RecordingRef]) -> PlanningCheckoutMissing | None:
     """The refusal of a Mission that has landed: it wins over a stale record on a retained Mission branch (#8149, #8176).
 
@@ -1760,14 +1832,16 @@ def _landed_refusal(repo_root: Path, recorded: Sequence[_RecordingRef]) -> Plann
     anywhere else (a stray local branch, another remote, a retained Mission branch or its
     remote copy) is a copy, not a landing. The local target's own record is the
     authority, so a target that records the Mission without ``merged_at`` (for example after a
-    reopen) is not landed whatever its remote copy says. ``merged_at`` is read off the ref:
+    reopen) is not landed whatever its remote copy says -- unless that local target is merely
+    behind the copy that records the landing (:func:`_local_target_vetoes_landing`): a stale
+    branch says nothing newer than its remote does. ``merged_at`` is read off the ref:
     :func:`mission_runtime.landing.mission_has_landed` needs a checked-out directory, and there
     is none in this state.
 
     The remedy is the closed-phase route (operator ruling 2026-12-13): a record made after
     consolidation is committed on a branch that carries the landing and is not protected.
     """
-    if any(_is_local_target_record(record) and not _records_landing(record.meta) for record in recorded):
+    if _local_target_vetoes_landing(repo_root, recorded):
         return None
     record = _landing_carrier(repo_root, recorded)
     if record is None:
@@ -1921,7 +1995,12 @@ def refuse_unplaced_mission(main_root: Path, mission_slug: str, *, resolver: Mis
         # The handle names more than one recorded Mission and the root checkout holds none of
         # them: one Mission's landing or branch must not answer for another (no silent pick).
         raise _RecordedMissionsAmbiguous(mission_slug, missions)
-    refusal = _landed_refusal(main_root, recorded) or _mission_branch_refusal(recorded) or _planned_on_target_refusal(main_root, recorded)
+    refusal = (
+        _landed_refusal(main_root, recorded)
+        or _unowned_landing_refusal(main_root, recorded)
+        or _mission_branch_refusal(recorded)
+        or _planned_on_target_refusal(main_root, recorded)
+    )
     if refusal is not None:
         raise refusal
     if recorded:
