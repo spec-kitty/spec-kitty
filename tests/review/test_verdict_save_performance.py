@@ -313,7 +313,7 @@ def _assert_durable_round(round_: _PreparedRound, payload: dict[str, object]) ->
     event = events[0]
     assert event.review_result is not None
     assert event.review_result.reference == review_feedback
-    assert event.review_result.feedback_path == str(evidence_path)
+    assert event.review_result.feedback_path == evidence_ref  # #7907: repository-relative, as committed
     assert event.evidence is not None
     assert event.evidence.review.reference == review_feedback
     assert event.evidence.review.verdict == "approved"

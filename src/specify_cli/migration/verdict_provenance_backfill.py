@@ -349,6 +349,12 @@ def stranded_verdict_findings(feature_dir: Path) -> list[ProvenanceFinding]:
     return findings
 
 
+def _repository_relative(feature_dir: Path, path: Path) -> str:
+    """*path* (under *feature_dir*) as ``kitty-specs/<mission>/...``, the path inside any checkout."""
+    inside = path.resolve().relative_to(feature_dir.resolve())
+    return (Path(feature_dir.parent.name) / feature_dir.name / inside).as_posix()
+
+
 def _backfill_event_for_wp(
     feature_dir: Path,
     wp_id: str,
@@ -377,7 +383,8 @@ def _backfill_event_for_wp(
         reviewer=artifact.reviewer_agent,
         verdict=bridged_verdict,
         reference=reference,
-        feedback_path=str(path) if is_changes_requested(bridged_verdict) else None,
+        # #7907: committed, so repository-relative (``kitty-specs/<mission>/tasks/...``), never this machine's absolute path.
+        feedback_path=_repository_relative(feature_dir, path) if is_changes_requested(bridged_verdict) else None,
     )
     event_id = str(
         deterministic_ulid(
