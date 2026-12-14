@@ -269,6 +269,12 @@ spec-kitty upgrade --dry-run --json | jq '.pending_migrations | length'
 # 3
 ```
 
+`pending_migrations` lists the candidates (every migration the ledger has not settled), not the
+ones that will apply. How many would really apply is shown in the human output only: the plan's
+title (for example `Migration Plan: 1 of 3 would apply`), its `Forecast` column and the
+confirmation prompt. That forecast covers the repository root checkout; when the run also
+migrates worktrees under `.worktrees/`, the plan says so and does not count them.
+
 A project below the 3.2.7 upgrade floor is refused by `spec-kitty upgrade`. Its preview says so in
 structured fields, so a script never needs to read `rendered_human`:
 

@@ -97,3 +97,28 @@ def test_the_forecast_writes_nothing(project: Path) -> None:
 
     assert (ledger.read_bytes() if ledger.exists() else None) == before
     assert _PROJECT_VERSION in (project / ".kittify" / "metadata.yaml").read_text(encoding="utf-8")
+
+
+def test_a_human_dry_run_runs_the_dry_run_once(project: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    from specify_cli.upgrade.runner import MigrationRunner
+
+    calls: list[bool] = []
+    real_upgrade = MigrationRunner.upgrade
+
+    def counting_upgrade(self: MigrationRunner, *args: Any, **kwargs: Any) -> Any:
+        calls.append(bool(kwargs.get("dry_run")))
+        return real_upgrade(self, *args, **kwargs)
+
+    monkeypatch.setattr(MigrationRunner, "upgrade", counting_upgrade)
+    dry = _invoke(project, ["--target", _TARGET, "--no-worktrees", "--dry-run"])
+
+    assert dry.exit_code == 0, dry.output
+    assert "Migration Plan: 1 of 3 would apply" in dry.output, dry.output
+    assert calls == [True]
+
+
+def test_the_plan_says_when_worktrees_are_not_counted(project: Path) -> None:
+    (project / ".worktrees" / "some-lane").mkdir(parents=True)
+    dry = _invoke(project, ["--target", _TARGET, "--dry-run"])
+
+    assert "counts the repository root checkout only" in " ".join(dry.output.split()), dry.output
