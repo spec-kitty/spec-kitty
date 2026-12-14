@@ -130,6 +130,8 @@ def test_a_write_verb_envelopes_the_absent_metadata_refusal(tmp_path: Path, run_
     assert envelope["error_code"] == envelope_code
     assert envelope["data"]["preflight_error_code"] == refusal_code
     assert envelope["data"]["message"].startswith(f"{refusal_code}: ")
+    if verb == "record-analysis":
+        assert envelope["data"]["mission_slug"] == _SLUG  # as on its other PLACEMENT_RESOLUTION_REQUIRED envelope
     if recorded:
         assert f"git switch {_MISSION_BRANCH}" in envelope["data"]["message"]  # the refusal's own remedy reaches the caller
     assert _git(repo, "for-each-ref", "--format=%(refname) %(objectname)") == refs_before  # nothing committed
