@@ -174,10 +174,23 @@ backfill  →  verify  →  reader cutover  →  writer cutover
      those name a process on the claiming machine and differ per clone. They
      are stripped from the frontmatter as before and are **not migrated**; "no
      data loss" for the claim is now stated for `agent` only (operator ruling
-     2026-12-13). With no lane history for the work package, the seeds' `at`
-     comes from the Mission's `meta.json` `created_at`, and from
-     `shell_pid_created_at` only when that is absent. Rows an earlier release
-     wrote with the two host slots stay valid; verify reads past them.
+     2026-12-13). With history for the work package (a lane event or an
+     annotation that no migration wrote), every seed's `at` is set just below
+     the earliest such event. With no history, it comes from the Mission's
+     `meta.json` `created_at`, and from `shell_pid_created_at` only when that
+     is absent. Rows an earlier release wrote with the two host slots stay
+     valid; verify reads past them. Two clones with the same committed content
+     write the same set of seed rows; the order of the lines can differ.
+   - **What still differs between clones** — the earliest authentic event for
+     a work package (each clone recorded its own), a different `agent`,
+     `assignee` or `tasks.md`, a `meta.json` without `created_at` (for a work
+     package with no history), and a row from an earlier release against a row
+     from this one. Each gives different rows under one seed id. `spec-kitty
+     doctor mission-state --fix --mission <slug>` then keeps one row per id:
+     a row that, kept alone, leaves what the Mission reduces to unchanged in
+     every order of the id's rows, and among several such rows the one whose
+     line sorts first as plain text. When no row qualifies it reports the id
+     and changes nothing.
 2. **Verify** — read back persisted events; confirm the reduced snapshot equals
    the pre-migration frontmatter/checkbox state (count + value parity), for
    every seeded slot.
