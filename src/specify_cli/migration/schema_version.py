@@ -60,7 +60,7 @@ CURRENT_SCHEMA_CAPABILITIES: dict[str, bool] = {
 #: Largest ``.kittify/metadata.yaml`` read as project metadata (CHK020). The one size
 #: limit: the compat planner, ``upgrade`` and ``migrate`` all ask
 #: :func:`metadata_parse_error`.
-MAX_METADATA_BYTES: int = 262_144  # 256 KiB
+_MAX_METADATA_BYTES: int = 262_144  # 256 KiB
 
 #: What reading ``metadata.yaml`` raises for a file that is not readable metadata. Besides
 #: the I/O and YAML errors, PyYAML raises ``ValueError`` for a timestamp that is no date
@@ -69,7 +69,6 @@ MAX_METADATA_BYTES: int = 262_144  # 256 KiB
 METADATA_READ_ERRORS: tuple[type[BaseException], ...] = (OSError, yaml.YAMLError, ValueError, RecursionError)
 
 __all__ = [
-    "MAX_METADATA_BYTES",
     "METADATA_READ_ERRORS",
     "MIN_SUPPORTED_SCHEMA",
     "MAX_SUPPORTED_SCHEMA",
@@ -166,7 +165,7 @@ def metadata_parse_error(repo_root: Path) -> str | None:
     for a file that is not valid YAML, so a reader that needs the difference asks
     this. ``None`` when the file is absent or parses to a mapping (an empty file
     included); a description when it cannot be read or parsed, is larger than
-    :data:`MAX_METADATA_BYTES`, or parses to something other than a mapping. This is
+    256 KiB, or parses to something other than a mapping. This is
     the one definition of "cannot be read": the compat planner, ``upgrade`` and
     ``migrate`` all ask it.
     """
@@ -174,8 +173,8 @@ def metadata_parse_error(repo_root: Path) -> str | None:
     if not metadata_path.exists():
         return None
     try:
-        if metadata_path.stat().st_size > MAX_METADATA_BYTES:
-            return f"metadata.yaml is larger than {MAX_METADATA_BYTES // 1024} KiB"
+        if metadata_path.stat().st_size > _MAX_METADATA_BYTES:
+            return f"metadata.yaml is larger than {_MAX_METADATA_BYTES // 1024} KiB"
         with open(metadata_path, encoding="utf-8-sig") as fh:
             data = yaml.safe_load(fh)
     except OSError as exc:
