@@ -396,7 +396,7 @@ def _assert_event_references_durable_evidence(
     resolved = resolve_review_cycle_pointer(repo, review_result.reference)
     assert resolved.path is not None
     assert resolved.path.resolve() == (repo / evidence_ref).resolve()
-    assert review_result.feedback_path == str(resolved.path)
+    assert review_result.feedback_path == evidence_ref  # #7907: repository-relative, as committed
 
     committed = subprocess.run(
         ["git", "show", f"{destination_ref}:{evidence_ref}"],
@@ -708,7 +708,7 @@ def _assert_queued_rejection_records(
         "reviewer-first",
         "changes_requested",
         first_result.reference,
-        str(first_resolved.path),
+        first_resolved.path.resolve().relative_to(repo.resolve()).as_posix(),  # #7907
     )
     assert (
         second_event.event_id,
@@ -725,7 +725,7 @@ def _assert_queued_rejection_records(
         "reviewer-second",
         "changes_requested",
         second_result.reference,
-        str(second_resolved.path),
+        second_resolved.path.resolve().relative_to(repo.resolve()).as_posix(),  # #7907
     )
 
     recorded = read_events(feature_dir)

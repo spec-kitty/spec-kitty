@@ -1743,7 +1743,10 @@ def create_rejected_review_cycle(
         # four-value :func:`~specify_cli.status.verdict_vocab.to_event_verdict`.
         verdict=emission_event_verdict(verdict),
         reference=pointer,
-        feedback_path=str(artifact_path),
+        # #7907: the path relative to the checkout holding the artifact
+        # (``kitty-specs/<mission>/tasks/<wp>/review-cycle-N.md``), never the
+        # absolute path of this machine's checkout: the event is committed.
+        feedback_path=evidence_ref,
     )
     return CreatedRejectedReviewCycle(
         artifact_path=artifact_path,

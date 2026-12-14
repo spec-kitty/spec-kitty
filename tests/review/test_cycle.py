@@ -73,7 +73,9 @@ def test_create_rejected_cycle_returns_canonical_pointer_and_review_result(tmp_p
     assert created.pointer == "review-cycle://001-mission/WP01-core/review-cycle-1.md"
     assert created.review_result.verdict == "changes_requested"
     assert created.review_result.reference == created.pointer
-    assert created.review_result.feedback_path == str(created.artifact_path)
+    # #7907: committed in the event log, so relative to the checkout, never this machine's absolute path.
+    assert created.review_result.feedback_path == created.artifact_path.relative_to(repo).as_posix()
+    assert created.review_result.feedback_path == "kitty-specs/001-mission/tasks/WP01-core/review-cycle-1.md"
     assert validate_review_artifact_file(created.artifact_path).body.startswith("**Issue**")
 
 
