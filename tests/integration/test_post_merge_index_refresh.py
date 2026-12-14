@@ -17,6 +17,7 @@ This test pins:
 from __future__ import annotations
 
 import contextlib
+import json
 import subprocess
 from pathlib import Path
 from unittest.mock import MagicMock, patch
@@ -77,6 +78,9 @@ def _drive_merge(tmp_path: Path, slug: str, *, refresh_returncode: int = 0):
     feature_dir.mkdir(parents=True, exist_ok=True)
     # #6715: WP01's committed ownership, a planning commit pinned after it, its lane's implementation
     # commit, and an independent approval stamped at that lane tip precede the seeded ``done``.
+    # #8176: a Mission no ref records is refused by the placement seam; record this one.
+    meta = {"mission_slug": slug, "mission_type": "software-dev", "target_branch": "main"}
+    (feature_dir / "meta.json").write_text(json.dumps(meta) + "\n", encoding="utf-8")
     _write_wp_file(feature_dir, "WP01")
     _run(["git", "-C", str(tmp_path), "add", "kitty-specs"])
     _run(["git", "-C", str(tmp_path), "commit", "-m", "plan the mission"])
