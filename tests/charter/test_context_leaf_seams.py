@@ -191,7 +191,16 @@ class TestExtractPolicySummary:
 
     def test_continuation_lines_join_their_bullet(self) -> None:
         content = "## Policy Summary\n\n- first line\n  second line\n- next\n\n  indented after a blank\n\nunindented prose\n---\n"
-        assert _extract_policy_summary(content).items == ("first line second line", "next indented after a blank")
+        summary = _extract_policy_summary(content)
+        assert summary.items == ("first line second line", "next indented after a blank")
+        assert summary.unshown_lines == 1  # the unindented prose; the rule is not content
+
+    def test_bullet_text_keeps_its_own_leading_dashes(self) -> None:
+        assert _extract_policy_summary("## Policy Summary\n- --force is banned\n  #7908 applies\n").items == ("--force is banned #7908 applies",)
+
+    def test_fenced_heading_does_not_end_the_section(self) -> None:
+        content = "## Policy Summary\n- a\n\n  ```\n  ## not a heading\n  ```\n- b\n## Next\n- c\n"
+        assert _extract_policy_summary(content).items == ("a ``` ## not a heading ```", "b")
 
     def test_fallback_is_a_counted_excerpt_when_heading_absent(self) -> None:
         summary = _extract_policy_summary("\n".join(f"- item {i}" for i in range(12)))
