@@ -2,10 +2,11 @@
 
 * #7971 -- the write cannot commit from the checkout the operator is in, so the command used to
   print ``OK #108 -> fixed (error, surface=develop)`` and leave ``issue-matrix.json`` modified and
-  uncommitted. It now prints ``Not recorded``, puts the file back, names the branch to check out,
-  and the printed route records the verdict. Since #8149 the refusing shape is a checkout whose
-  branch does not carry the Mission's landing (``main`` before ``develop`` is merged into it); once
-  it does carry it, the verdict commits there and that is reported ``OK``, not ``Not landed``.
+  uncommitted. It now prints ``Not recorded``, leaves no modified file, and the printed route
+  records the verdict. Since #8149 a closed Mission's verdict lands on the invoking checkout's
+  branch, so the refusing shape is a protected ``main`` (route: a topic branch); on an unprotected
+  ``main`` that carries the landing the verdict commits there and is reported ``OK``, not
+  ``Not landed``.
 * #7990 -- after ``consolidate --keep-branch --keep-worktree`` the verdict used to commit on the
   retained coordination branch, print ``OK`` and exit 0 while the target kept the old row. Since
   #8149 a closed Mission's verdict commits on the invoking checkout's branch, so it reaches the
@@ -21,6 +22,7 @@ import json
 import re
 import shlex
 import subprocess
+from dataclasses import replace
 from pathlib import Path
 
 import pytest
@@ -102,24 +104,31 @@ def test_7971_refused_write_is_not_reported_ok_and_leaves_no_modified_file(tmp_p
     mission = _setup(tmp_path, target="develop")
     consolidated = _sk(mission, "consolidate", "--mission", mission.slug, "--yes")
     assert consolidated.returncode == 0, (consolidated.stdout + consolidated.stderr)[-3000:]
-    # The operator works from ``main``, which does not carry the landing (``develop`` is not
-    # merged into it), so the closed Mission's write refuses there (#8149's closed-phase gate).
+    # The operator publishes the target into a protected ``main`` and works from there. A closed
+    # Mission's verdict lands on the invoking checkout's branch (#8149), and ``main`` is protected,
+    # so the write refuses (the fixture's protected-branch bypass is dropped for these calls).
     _git(mission.repo, "checkout", "-q", "main")
+    _git(mission.repo, "merge", "-q", "--no-edit", "develop")
+    config = mission.repo / ".kittify" / "config.yaml"
+    config.write_text(config.read_text(encoding="utf-8") + "\nprotection:\n  protected_branches:\n    - main\n", encoding="utf-8")
+    _git(mission.repo, "commit", "-qam", "protect main")
+    guarded = replace(mission, env={k: v for k, v in mission.env.items() if k != "SPEC_KITTY_ALLOW_PROTECTED_BRANCH_COMMITS"})
 
-    refused = _sk(mission, *_verdict_args(mission, "fixed"))
+    refused = _sk(guarded, *_verdict_args(guarded, "fixed"))
     output = refused.stdout + refused.stderr
     assert refused.returncode != 0, output
     assert "OK" not in refused.stdout, f"#7971: a write that was not committed must not print OK:\n{output}"
-    assert "Not recorded" in output, output
+    assert "Not recorded" in output and "PROTECTED_BRANCH_REFUSED" in output, output
     assert _git(mission.repo, "status", "--porcelain") == "", f"#7971: the refused write left a modified file:\n{output}"
-    assert "was put back to its previous content" in output, output
+    assert _verdict_on(mission, "main") == "in-mission"
 
-    # The printed route: switch to the named branch, run the same command again.
-    (checkout,) = re.findall(r"`(git checkout [^`]+)`", " ".join(output.split()))
-    _run(mission, checkout, mission.repo)
-    recorded = _sk(mission, *_verdict_args(mission, "fixed"))
+    # The printed route: a topic branch made here, then the same command again.
+    route = f"git -C {mission.repo} switch -c <topic>"
+    assert f"`{route}`".replace(" ", "") in "".join(output.split()), output
+    _run(mission, route.replace("<topic>", "verdict/108"), mission.repo)
+    recorded = _sk(guarded, *_verdict_args(guarded, "fixed"))
     assert recorded.returncode == 0 and "OK" in recorded.stdout, recorded.stdout + recorded.stderr
-    assert _verdict_on(mission, "develop") == "fixed"
+    assert _verdict_on(mission, "verdict/108") == "fixed"
 
 
 def test_7971_verdict_on_the_primary_branch_a_published_mission_landed_on_is_reported_ok(tmp_path: Path) -> None:
