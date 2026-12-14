@@ -3,7 +3,7 @@ title: Contextive Glossary Integration
 description: How Spec Kitty generates Contextive-compatible YAML glossaries from the canonical glossary markdown, giving IDE users in-editor term hover panels without duplication.
 doc_status: active
 kind: How-To
-updated: '2026-11-13T00:00:00Z'
+updated: '2026-12-14T00:00:00Z'
 audience:
 - profile: internal/lead-developer
   guidance_text: Read this when you add a context page or a package scope, to regenerate and commit the Contextive files correctly.
@@ -113,9 +113,10 @@ the map's `scopes` reference seven.
 
 ## Keeping the generated files current
 
-No CI workflow runs `check` against the repository today. The tests in
-`tests/cross_cutting/encoding/test_contextive_traceability.py` exercise the generator on fixtures
-and parse the real context pages; they do not compare the committed files with a fresh generation.
+CI runs `python scripts/generate_contextive_glossaries.py check` on every pull request in the
+`docs-lint` job (and locally via `make docs-lint`), and
+`tests/cross_cutting/encoding/test_contextive_traceability.py` verifies both the scope mapping and
+that every committed generated file matches a fresh generation.
 Run `check` yourself after you edit a page under `docs/context/`, and commit the regenerated file
 with the page. `check` exits 1 and names each stale or missing file.
 
