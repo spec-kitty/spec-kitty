@@ -529,9 +529,9 @@ def _lane_refresh_lines(
     A lane's history holds the dependency-lane merges its claim made. ``git rebase``
     linearises them and gives every dependency commit a new SHA, so a later lane
     that merges this lane and the original dependency lanes meets two copies of the
-    same change. Where the Mission has a coordination branch, re-entering the WP runs
-    the lane sync point, which merges that branch into the lane (auto-rebase); a
-    Mission without one has no sync point, so the lane merges its base itself.
+    same change. Where re-entering the WP runs the lane sync point against this base
+    (:func:`_lane_sync_available`), the remedy is that command, which merges the base
+    into the lane (auto-rebase); otherwise the lane merges its base itself.
     """
     if lane_sync_available:
         return [
@@ -546,15 +546,33 @@ def _lane_refresh_lines(
     ]
 
 
-def _lane_sync_available(main_repo_root: Path, mission_slug: str) -> bool:
-    """Whether re-entering a WP of this Mission runs the lane sync point (a coordination topology)."""
-    from specify_cli.cli.commands.agent import tasks as _tasks
+def _lane_sync_available(main_repo_root: Path, mission_slug: str, check_branch: str, target_lane: str) -> bool:
+    """Whether re-entering the WP refreshes the lane from *check_branch* and leaves the move retryable.
+
+    Re-entering a WP (``agent action implement``) commits its claim on the coordination
+    branch and then merges that branch into the lane (``_commit_workflow_change`` ->
+    ``sync_lane_after_coordination_commit``). That fixes this refusal only when the
+    branch the lane is checked against IS that coordination branch (a lane cut from an
+    explicit ``--base`` or tracking a remote ref is checked against another ref), and
+    only for ``for_review``: re-entering an ``in_review`` WP sends it back to
+    ``in_progress`` and ``implement`` refuses an approved one (#7754), so an
+    ``approved`` / ``done`` retry could not follow it.
+    """
+    from specify_cli.status import resolve_lane_alias
+
+    if resolve_lane_alias(target_lane) != Lane.FOR_REVIEW:
+        return False
+    from mission_runtime import MissionArtifactKind, placement_seam
+
+    from specify_cli.cli.commands.agent.workflow import _load_coord_branch_meta
 
     try:
-        return bool(_tasks.routes_through_coordination(_tasks.resolve_topology(main_repo_root, mission_slug)))
-    except Exception:  # noqa: BLE001 -- an unresolvable topology falls back to the manual merge remedy
-        logger.debug("Could not resolve the topology of %s for the lane refresh remedy", mission_slug, exc_info=True)
+        meta_dir = placement_seam(main_repo_root, mission_slug).read_dir(MissionArtifactKind.PRIMARY_METADATA)
+    except Exception:  # noqa: BLE001 -- an unresolvable Mission falls back to the manual merge remedy
+        logger.debug("Could not resolve the metadata of %s for the lane refresh remedy", mission_slug, exc_info=True)
         return False
+    coord_branch, mission_id, mid8 = _load_coord_branch_meta(meta_dir)
+    return bool(coord_branch and mission_id and mid8) and coord_branch == check_branch
 
 
 def _check_branch_currency(
@@ -1071,7 +1089,7 @@ def _validate_worktree_state(
         wp_id=wp_id,
         target_lane=target_lane,
         behind_commits_touch_only_planning_artifacts=behind_commits_touch_only_planning_artifacts,
-        lane_sync_available=lambda: _lane_sync_available(main_repo_root, mission_slug),
+        lane_sync_available=lambda: _lane_sync_available(main_repo_root, mission_slug, check_branch, target_lane),
     )
     if currency is not None:
         return False, currency
