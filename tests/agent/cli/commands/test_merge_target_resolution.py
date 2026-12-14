@@ -67,6 +67,9 @@ def _patch_merge_environment(
     existing_branches: set[str],
 ) -> None:
     _force_main_repo(monkeypatch, repo_root)
+    # Target resolution is under test, not acceptance: these fixture Missions never accept (#8241).
+    monkeypatch.setattr("specify_cli.consolidation.forecast.acceptance_not_recorded_refusal", lambda *_args, **_kwargs: None)
+    monkeypatch.setattr("specify_cli.consolidation.executor._refuse_unaccepted_mission_or_continue", lambda *_args, **_kwargs: None)
     monkeypatch.setattr(
         "specify_cli.cli.commands.consolidate.find_repo_root",
         lambda: repo_root,

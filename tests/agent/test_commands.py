@@ -301,6 +301,8 @@ def test_merge_dry_run_outputs_lane_payload(monkeypatch, tmp_path: Path) -> None
             return 0, "main", ""
         return 0, "", ""
 
+    # The lane payload is under test, not acceptance: this fixture Mission never accepts (#8241).
+    monkeypatch.setattr("specify_cli.consolidation.forecast.acceptance_not_recorded_refusal", lambda *_args, **_kwargs: None)
     monkeypatch.setattr(merge_module, "find_repo_root", lambda: repo_root)
     monkeypatch.setattr(merge_module, "_enforce_git_preflight", lambda *_args, **_kwargs: None)
     monkeypatch.setattr(
@@ -489,6 +491,8 @@ def test_merge_json_dry_run_honors_keep_flags(monkeypatch, tmp_path: Path) -> No
             return 0, "main", ""
         return 0, "", ""
 
+    # Retention flags are under test, not acceptance: this fixture Mission never accepts (#8241).
+    monkeypatch.setattr("specify_cli.consolidation.forecast.acceptance_not_recorded_refusal", lambda *_args, **_kwargs: None)
     monkeypatch.setattr(merge_module, "find_repo_root", lambda: repo_root)
     monkeypatch.setattr(merge_module, "_enforce_git_preflight", lambda *_args, **_kwargs: None)
     monkeypatch.setattr(
