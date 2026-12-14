@@ -256,10 +256,16 @@ def load_map(map_file: Path) -> TraceabilityMap:
     return TraceabilityMap(context_base_dir=context_base_dir, scopes=scopes)
 
 
-def validate_map(tmap: TraceabilityMap) -> list[str]:
+def validate_map(tmap: TraceabilityMap, repo_root: Path | None = None) -> list[str]:
     """Return a list of validation error strings (empty if valid)."""
     errors: list[str] = []
     for scope in tmap.scopes:
+        if repo_root is not None:
+            scope_dir = repo_root / scope.path
+            if not scope_dir.is_dir():
+                errors.append(
+                    f"Scope '{scope.path}' directory does not exist: '{scope_dir}'."
+                )
         for ctx_slug in scope.contexts:
             md_file = GLOSSARY_CONTEXTS_DIR / f"{ctx_slug}.md"
             if not md_file.exists():
@@ -376,7 +382,7 @@ def main(argv: list[str] | None = None) -> int:
         return 1
 
     tmap = load_map(MAP_FILE)
-    errors = validate_map(tmap)
+    errors = validate_map(tmap, repo_root=REPO_ROOT)
     if errors:
         print("Traceability map validation errors:")
         for e in errors:
