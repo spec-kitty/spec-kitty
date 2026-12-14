@@ -893,7 +893,7 @@ def _missing_event_classification(
 
 
 @pytest.mark.stress
-def test_coordination_transaction_lock_negative_control_reports_exact_missing_event_cause(
+def test_without_the_transaction_lock_the_commit_door_refuses_the_stale_log_replace(
     tmp_path: Path,
 ) -> None:
     fixture = _build_fixture(tmp_path, MissionTopology.LANES_WITH_COORD)
