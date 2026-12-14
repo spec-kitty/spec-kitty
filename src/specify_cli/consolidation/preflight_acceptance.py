@@ -1,0 +1,69 @@
+"""Acceptance-not-recorded refusal for every consolidate (#8241).
+
+``consolidate`` lands a Mission onto its target. Before this check it never read the acceptance
+record, so a Mission whose ``accept`` never ran (``meta.json`` with no ``accepted_at``) landed with
+exit 0 and "Reconciliation verified". One verdict, read by the entry preflight, the ``--dry-run``
+forecast and ``orchestrator-api consolidate-mission``.
+"""
+
+from __future__ import annotations
+
+from pathlib import Path
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from specify_cli.coordination.types import Refused
+
+#: The Mission has no recorded acceptance (``meta.json`` ``accepted_at`` is absent or empty).
+ACCEPTANCE_NOT_RECORDED = "ACCEPTANCE_NOT_RECORDED"
+
+
+def acceptance_not_recorded_refusal(main_repo: Path, mission_slug: str, *, target_branch: str) -> Refused | None:
+    """``ACCEPTANCE_NOT_RECORDED`` when the Mission's acceptance was never recorded, else ``None``.
+
+    Read from the ``meta.json`` ``accept`` writes into (:func:`specify_cli.acceptance.accept_record_dir`),
+    through the canonical reader (:func:`specify_cli.mission_metadata.load_meta`). Every recorder sets
+    a non-empty ``accepted_at`` there: ``spec-kitty accept`` in ``local`` and ``pr`` mode (lenient and
+    strict alike) and ``orchestrator-api accept-mission``. ``accept --mode checklist`` records
+    nothing, so it does not count.
+
+    Not refused (``None``):
+
+    - an ``accepted_at`` that is a non-empty string;
+    - a merge record for the Mission exists (a ``--resume``, or a re-run after an interrupted or
+      failed attempt): that run passed or predates this check, and the record's own recovery
+      (``--resume`` / ``--abort``) owns it, so nothing in flight is stranded;
+    - ``meta.json`` is missing, unreadable or not an object, or the Mission cannot be resolved: the
+      run's own metadata refusals own those cases.
+
+    Acceptance recorded before later work-package transitions still counts; freshness is not
+    judged here. Read-only.
+    """
+    from mission_runtime import ActionContextError
+    from specify_cli.acceptance import accept_record_dir
+    from specify_cli.consolidation.preflight_retarget import merge_record_key
+    from specify_cli.consolidation.state import get_state_path
+    from specify_cli.coordination.types import Refused
+    from specify_cli.core.paths import MissionMetaReadError
+    from specify_cli.mission_metadata import load_meta
+
+    try:
+        meta = load_meta(accept_record_dir(main_repo, mission_slug))
+    except (ActionContextError, MissionMetaReadError, OSError, ValueError):
+        return None
+    if not isinstance(meta, dict):
+        return None
+    accepted_at = meta.get("accepted_at")
+    if isinstance(accepted_at, str) and accepted_at.strip():
+        return None
+    if get_state_path(main_repo, merge_record_key(main_repo, mission_slug)).exists():
+        return None
+    return Refused(
+        error_code=ACCEPTANCE_NOT_RECORDED,
+        message=(
+            f"Mission '{mission_slug}' has no recorded acceptance (meta.json has no accepted_at), so it is not "
+            f"consolidated onto '{target_branch}'. Nothing was changed."
+        ),
+        destination_ref=target_branch,
+        next_step=f"Run `spec-kitty accept --mission {mission_slug}`, then re-run consolidate.",
+    )

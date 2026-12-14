@@ -1,0 +1,102 @@
+"""``consolidate`` refuses a Mission whose acceptance was never recorded (#8241).
+
+Witnessed on main before the fix: a Mission with every work package approved and no ``accept``
+(``meta.json`` without ``accepted_at``) landed on ``main``, exit 0, "Reconciliation verified", no
+warning. The run is now refused up front, pre-lock and before any snapshot, with
+``ACCEPTANCE_NOT_RECORDED``; ``--dry-run`` and ``orchestrator-api consolidate-mission`` (contract
+1.40.0) report the same code. The control: the same Mission, accepted, still lands.
+"""
+
+from __future__ import annotations
+
+import json
+import subprocess
+from pathlib import Path
+
+import pytest
+
+from tests.terminus.conftest import CoordMission, blob_present_at, run_terminus
+from tests.terminus.conftest import _git as git
+from tests.terminus.retarget_support import CODE_FILE, PREFLIGHT_LINE, dry_run
+from tests.terminus.rollback_harness import flat, reflog_shas
+from tests.terminus.test_target_override_recorded_target_unwritable import _branches, _consolidate, _lanes, _merge_records
+
+pytestmark = [pytest.mark.integration, pytest.mark.git_repo, pytest.mark.usefixtures("orchestrator_experimental_opt_in")]
+
+_CODE = "ACCEPTANCE_NOT_RECORDED"
+_TARGET = "main"
+_ACCEPTANCE_KEYS = ("accepted_at", "accepted_by", "acceptance_mode")
+
+
+def _rewrite_meta(mission: CoordMission, *, accepted: bool) -> None:
+    """Commit the root checkout's ``meta.json`` with or without the acceptance record ``accept`` writes."""
+    path = mission.feature_dir / "meta.json"
+    meta = json.loads(path.read_text(encoding="utf-8"))
+    if accepted:
+        meta.update({"accepted_at": "2026-12-14T00:00:00+00:00", "accepted_by": "operator", "acceptance_mode": "local"})
+    else:
+        for key in _ACCEPTANCE_KEYS:
+            meta.pop(key, None)
+    path.write_text(json.dumps(meta, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+    git(mission.repo, "add", str(path))
+    git(mission.repo, "commit", "-qm", "test: set the acceptance record")
+
+
+def _snapshot(mission: CoordMission) -> tuple[dict[str, str], list[str]]:
+    return _branches(mission), reflog_shas(mission, _TARGET)
+
+
+def _unaccepted(tmp_path: Path, mid8: str) -> CoordMission:
+    mission = _lanes(tmp_path, mid8)
+    _rewrite_meta(mission, accepted=False)
+    return mission
+
+
+def test_an_unaccepted_mission_is_refused_before_any_branch_moves_and_lands_once_accepted(tmp_path: Path) -> None:
+    mission = _unaccepted(tmp_path, "01M8241A")
+    before = _snapshot(mission)
+
+    forecast, payload = dry_run(mission)
+    assert forecast.returncode == 1, flat(forecast)
+    assert payload.get("error_code") == _CODE, payload
+
+    result = _consolidate(mission)
+
+    output = flat(result)
+    assert result.returncode == 1, output
+    assert _CODE in output and PREFLIGHT_LINE in output, output
+    assert f"spec-kitty accept --mission {mission.slug}" in output, output
+    assert "Reconciliation verified" not in output, output
+    assert "Traceback" not in result.stderr, result.stderr
+    assert _snapshot(mission) == before, f"no branch may move. output={output}"
+    assert _merge_records(mission) == [], output
+    assert not blob_present_at(mission.repo, _TARGET, CODE_FILE), output
+
+    # Control: the same Mission, once its acceptance is recorded, consolidates.
+    _rewrite_meta(mission, accepted=True)
+    landed = _consolidate(mission)
+    assert landed.returncode == 0, flat(landed)
+    assert blob_present_at(mission.repo, _TARGET, CODE_FILE)
+
+
+def test_an_accepted_mission_dry_run_is_not_refused(tmp_path: Path) -> None:
+    mission = _lanes(tmp_path, "01M8241B")
+    forecast, payload = dry_run(mission)
+    assert forecast.returncode == 0, flat(forecast)
+    assert payload.get("error_code") != _CODE, payload
+
+
+def test_consolidate_mission_refuses_with_the_same_code(tmp_path: Path) -> None:
+    """``orchestrator-api consolidate-mission`` refuses too (contract 1.40.0), before any branch moves."""
+    mission = _unaccepted(tmp_path, "01M8241C")
+    before = _snapshot(mission)
+
+    result = run_terminus(mission, ["orchestrator-api", "consolidate-mission", "--mission", mission.slug])
+
+    envelope = json.loads(result.stdout.strip().splitlines()[-1])
+    assert envelope["success"] is False, envelope
+    assert envelope["error_code"] == "PREFLIGHT_FAILED", envelope
+    assert envelope["data"]["preflight_error_code"] == _CODE, envelope
+    assert _snapshot(mission) == before
+    assert not blob_present_at(mission.repo, _TARGET, CODE_FILE)
+    assert subprocess.run(["git", "-C", str(mission.repo), "diff", "--quiet"], check=False).returncode == 0

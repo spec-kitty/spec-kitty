@@ -658,6 +658,20 @@ def _refuse_skip_worktree_landing(main_repo_root: Path, mission_slug: str, lanes
         raise CodedPreflightRefused(f"{verdict.error_code}: {verdict.message} Next step: {verdict.next_step}", error_code=verdict.error_code)
 
 
+def _refuse_unaccepted_mission(main_repo_root: Path, mission_slug: str, lanes_manifest: LanesManifest) -> None:
+    """#8241: refuse, before any branch moves, a Mission whose acceptance was never recorded.
+
+    The CLI's one verdict (:func:`~specify_cli.consolidation.preflight_acceptance.acceptance_not_recorded_refusal`);
+    ``accept-mission`` records the acceptance it reads. A :class:`CodedPreflightRefused`
+    (``ACCEPTANCE_NOT_RECORDED``, contract 1.40.0).
+    """
+    from specify_cli.consolidation.preflight_acceptance import acceptance_not_recorded_refusal
+
+    verdict = acceptance_not_recorded_refusal(main_repo_root, mission_slug, target_branch=lanes_manifest.target_branch)
+    if verdict is not None:
+        raise CodedPreflightRefused(f"{verdict.error_code}: {verdict.message} Next step: {verdict.next_step}", error_code=verdict.error_code)
+
+
 def _orchestrator_refusal_text(refusal: str) -> str:
     """The lane-check refusal for this command's envelope: ``consolidate-mission`` has no attestation flag.
 
@@ -918,6 +932,7 @@ def _execute_lane_merge(
     # #7940: the mission branch as found before the first check judges it -- the one read every check and
     # the cleanup's foreign-commit window share, so a commit made while the checks run is foreign too.
     start_tip = _branch_tip_sha(main_repo_root, lanes_manifest.mission_branch)
+    _refuse_unaccepted_mission(main_repo_root, mission_slug, lanes_manifest)
     _refuse_persisted_retarget(main_repo_root, mission_slug)
     _refuse_skip_worktree_landing(main_repo_root, mission_slug, lanes_manifest)
     _refuse_protected_status_target(main_repo_root, mission_slug, lanes_manifest)

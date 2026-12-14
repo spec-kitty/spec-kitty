@@ -313,7 +313,12 @@ from kernel.clock import now_utc_iso
 # success and appends its annotation row to the uncommitted status files in the repository root
 # checkout. A call that used to succeed can now refuse, so a minor bump; no field or
 # ``error_code`` is removed or renamed.
-CONTRACT_VERSION = "1.39.0"
+# 1.40.0 (#8241): ``consolidate-mission`` refuses, before any branch moves, a Mission whose
+# acceptance was never recorded (``meta.json`` has no non-empty ``accepted_at``; ``accept-mission``
+# records it), unless a merge record for the Mission already exists: ``PREFLIGHT_FAILED`` with
+# ``data.preflight_error_code`` = ``ACCEPTANCE_NOT_RECORDED`` (a new code). A call that could answer
+# ``success: true`` now refuses, so a minor bump; no field or ``error_code`` is removed or renamed.
+CONTRACT_VERSION = "1.40.0"
 MIN_PROVIDER_VERSION = "0.1.0"
 
 # Banned flags: enforced by parse_and_validate_policy() below (a policy whose

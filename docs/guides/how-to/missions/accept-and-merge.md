@@ -28,8 +28,16 @@ Use this guide to validate mission readiness and consolidate into the mission's 
 ## Accept the Mission
 
 Run acceptance after the implement-review loop approves every WP and before
-consolidation. This is a readiness nudge for humans and LLMs; consolidation still performs its
-own gates and remains the mission-close operation.
+consolidation. Acceptance is required: `spec-kitty consolidate` refuses a Mission whose
+acceptance was never recorded (`ACCEPTANCE_NOT_RECORDED`, before any branch moves), and
+`consolidate --dry-run` reports the same refusal. Consolidation still performs its own gates
+and remains the mission-close operation.
+
+Acceptance is recorded as `accepted_at` in the Mission's `meta.json` by `spec-kitty accept`
+(`local` or `pr` mode) and by `orchestrator-api accept-mission`; `accept --mode checklist`
+records nothing. A consolidation that already has a merge record (a `--resume`, or a re-run
+after an interrupted attempt) is not refused by this check. Acceptance recorded before a later
+work-package transition still counts here.
 
 In your agent:
 

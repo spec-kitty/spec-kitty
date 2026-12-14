@@ -65,6 +65,7 @@ from specify_cli.consolidation.preflight_retarget import (
     retarget_write_branch_refusal,
     target_override_verdict,
 )
+from specify_cli.consolidation.preflight_acceptance import acceptance_not_recorded_refusal
 from specify_cli.consolidation.preflight_skip_worktree import skip_worktree_landing_refusal
 from specify_cli.consolidation.resolve import set_changed_message
 from specify_cli.consolidation.state import ConsolidationStateReadError, load_state, needs_number_assignment
@@ -632,11 +633,19 @@ def _entry_preflights_in_forecast(
 ) -> tuple[str, str] | None:
     """The entry preflight's refusals, in its order, for ``--dry-run`` (FR-009); returns the admitted retarget pair.
 
-    ``RETARGET_RESUME_MISMATCH`` -> write-branch refusal -> #5385 (re-pointed under a retarget)
+    ``ACCEPTANCE_NOT_RECORDED`` (#8241) -> ``RETARGET_RESUME_MISMATCH`` -> write-branch refusal -> #5385 (re-pointed under a retarget)
     -> :func:`~specify_cli.consolidation.preflight_retarget.target_override_verdict`. The forecast holds the
     UN-retargeted manifest, so the recorded target is resolved from ``meta.json`` (falling back to its
     ``target_branch``) while the effective one is the resolved ``--target`` (#6464).
     """
+    unaccepted = acceptance_not_recorded_refusal(main_repo, mission_slug, target_branch=effective_target)
+    if unaccepted is not None:
+        _emit_dry_run_error(
+            error_msg=f"{unaccepted.error_code}: {unaccepted.message} Next step: {unaccepted.next_step}",
+            json_output=json_output,
+            error_code=unaccepted.error_code,
+        )
+        raise typer.Exit(1)
     recorded_target = _forecast_recorded_target(main_repo, mission_slug, fallback=lanes_manifest.target_branch)
     pair = _forecast_retarget_pair(
         main_repo,
