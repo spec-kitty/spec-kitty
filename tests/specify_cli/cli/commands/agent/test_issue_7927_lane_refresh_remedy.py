@@ -1,6 +1,6 @@
 """#7927: the pre-review "behind its base" refusal names the lane sync point, never ``git rebase``.
 
-A code lane of a coordination Mission holds the dependency-lane merges its claim made.
+A code lane of a coordination Mission holds the merge commits its claim made from its dependency lanes.
 ``git rebase <base>`` linearises them and gives every dependency commit a new SHA, so a
 later lane that merges this lane and the original dependency lanes meets two copies of
 the same change. The refusal printed by ``move-task --to for_review`` used to prescribe
