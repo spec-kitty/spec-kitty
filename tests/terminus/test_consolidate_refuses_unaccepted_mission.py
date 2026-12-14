@@ -102,12 +102,12 @@ def test_consolidate_mission_refuses_with_the_same_code(tmp_path: Path) -> None:
     assert subprocess.run(["git", "-C", str(mission.repo), "diff", "--quiet"], check=False).returncode == 0
 
 
-@pytest.mark.parametrize("exemption", [None, "merged_at", "merge_record"])
+@pytest.mark.parametrize("exemption", [None, "merged_at", "merge_record", "slug_keyed_merge_record"])
 def test_the_verdict_exempts_a_recorded_landing_and_a_run_in_flight(tmp_path: Path, exemption: str | None) -> None:
     """A Mission already consolidated (``merged_at``) or with a merge record is not refused; nothing else is exempt."""
     from specify_cli.consolidation.preflight_acceptance import acceptance_not_recorded_refusal
     from specify_cli.consolidation.preflight_retarget import merge_record_key
-    from specify_cli.consolidation.state import get_state_path
+    from specify_cli.consolidation.state import ConsolidationState, get_state_path, save_state
 
     mission = _unaccepted(tmp_path, "01M8241D")
     if exemption == "merged_at":
@@ -115,10 +115,11 @@ def test_the_verdict_exempts_a_recorded_landing_and_a_run_in_flight(tmp_path: Pa
         meta = json.loads(path.read_text(encoding="utf-8"))
         meta["merged_at"] = "2026-12-14T00:00:00+00:00"
         path.write_text(json.dumps(meta, indent=2, sort_keys=True) + "\n", encoding="utf-8")
-    elif exemption == "merge_record":
-        record = get_state_path(mission.repo, merge_record_key(mission.repo, mission.slug))
-        record.parent.mkdir(parents=True, exist_ok=True)
-        record.write_text("{}", encoding="utf-8")
+    elif exemption in ("merge_record", "slug_keyed_merge_record"):
+        # A legacy run's record keyed by the slug, not the mission_id: the executor still finds it on --resume.
+        key = mission.slug if exemption == "slug_keyed_merge_record" else merge_record_key(mission.repo, mission.slug)
+        save_state(ConsolidationState(mission_id=key, mission_slug=mission.slug, target_branch=_TARGET, wp_order=["WP01"]), mission.repo)
+        assert get_state_path(mission.repo, key).exists()
 
     verdict = acceptance_not_recorded_refusal(mission.repo, mission.slug, target_branch=_TARGET)
 
