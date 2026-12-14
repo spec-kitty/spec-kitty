@@ -87,3 +87,15 @@ def test_summary_content_that_is_not_shown_is_marked_incomplete(tmp_path: Path, 
     if not_shown:
         assert "INCOMPLETE" in text
         assert "charter.md" in text.split("INCOMPLETE", 1)[1]
+
+
+@pytest.mark.parametrize("as_json", [True, False], ids=["json", "text"])
+def test_starter_charter_reports_no_summary_instead_of_a_stray_bullet(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, as_json: bool) -> None:
+    # What `charter generate` seeds in a fresh project: a title and an HTML
+    # comment. Its closing "-->" used to be delivered as the bullet "- >".
+    charter_md = "# Project Charter — curated companion\n\n<!--\nThis file is a hand-authored, display-only companion.\n\nEdit it freely.\n-->\n"
+
+    text = _context_text(tmp_path, monkeypatch, charter_md, as_json=as_json)
+
+    assert "- >" not in text
+    assert "No explicit policy summary section found in charter.md." in text
