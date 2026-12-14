@@ -254,6 +254,7 @@ from specify_cli.cli.commands.agent.tasks_move_task_gates import (
     _mt_emit_transition_gate_effect as _mt_emit_transition_gate_effect,
     _mt_run_transition_gates as _mt_run_transition_gates,
     _mt_enrol_gate_byproducts as _mt_enrol_gate_byproducts,
+    _mt_gate_created_paths as _mt_gate_created_paths,
     _mt_run_pre_review_gate as _mt_run_pre_review_gate,
     _mt_declared_command_runs_in_full as _mt_declared_command_runs_in_full,
 )
@@ -1684,7 +1685,8 @@ def _mt_commit_lane_deliverables(st: _MoveTaskState) -> None:
                 "Owned auto-commit includes files outside WP owned_files: " + ", ".join(outside_scope),
             )
     else:
-        paths = _mt_keep_owned_lane_deliverables(st, worktree_path, paths)
+        untracked = frozenset(str(entry.path) for entry in filtered if entry.is_untracked)
+        paths = _mt_keep_owned_lane_deliverables(st, worktree_path, paths, untracked=untracked)
         if not paths:
             return
     committed = sorted(path.relative_to(worktree_path).as_posix() for path in paths)
@@ -1739,6 +1741,14 @@ def _mt_path_lines(paths: list[str]) -> str:
     return "\n".join(lines)
 
 
+def _mt_short_path_list(paths: tuple[str, ...]) -> str:
+    """Comma-separated *paths*, summarised past :data:`_LANE_COMMIT_LISTING_LIMIT`."""
+    shown = ", ".join(paths[:_LANE_COMMIT_LISTING_LIMIT])
+    if len(paths) > _LANE_COMMIT_LISTING_LIMIT:
+        shown += f", and {len(paths) - _LANE_COMMIT_LISTING_LIMIT} more"
+    return shown
+
+
 def _mt_lane_commit_scope(st: _MoveTaskState) -> tuple[tuple[str, ...], str]:
     """The ownership patterns the lane auto-commit may stage, and a sentence saying why a path outside them is left (#7876).
 
@@ -1756,35 +1766,41 @@ def _mt_lane_commit_scope(st: _MoveTaskState) -> tuple[tuple[str, ...], str]:
     return patterns, f"The auto-commit takes only files matching the owned_files of {st.task_id} ({', '.join(patterns)})."
 
 
-def _mt_keep_owned_lane_deliverables(st: _MoveTaskState, worktree_path: Path, paths: tuple[Path, ...]) -> tuple[Path, ...]:
+def _mt_keep_owned_lane_deliverables(st: _MoveTaskState, worktree_path: Path, paths: tuple[Path, ...], *, untracked: frozenset[str]) -> tuple[Path, ...]:
     """Keep the paths the lane auto-commit may stage; record and name every other one (#7876).
 
     A path is staged when it matches the work package's ``owned_files``. The ``kitty-specs/``
     files spec-kitty writes into a lane itself (the one exception both lane guards already
-    share, ``is_tool_written_lane_specs_path``) stay with the commit as before, whenever the
-    ownership is readable. Nothing else is staged: it stays on disk, untouched.
+    share, ``is_tool_written_lane_specs_path``) stay with the commit as before, for this
+    Mission's own directory, whenever the ownership is readable. Nothing else is staged: it
+    stays on disk, untouched.
 
-    A file this move's pre-review test run created (``st.gate_byproducts``: absent from the
-    lane's dirty set before the gate spawned its run, present after) is spec-kitty's own output.
-    It is staged only when owned. Otherwise it is removed through the gate's compensator, which
-    restores it to its pre-run state (absent): left behind it would predate the next gate run and
-    read as the implementer's dirt, refusing this move, every retry and the later approval.
+    A file this move's pre-review test run created (``st.gate_byproducts``: not dirty before the
+    gate spawned its run, dirty after) and that is still *untracked* (*untracked*) is spec-kitty's
+    own output. It is staged only when owned. Otherwise it is removed through the gate's
+    compensator, which restores it to its pre-run state (absent): left behind it would predate the
+    next gate run and read as the implementer's dirt, refusing this move, every retry and the
+    later approval. A tracked file the run modified (a lockfile, say) is never removed: it is left
+    in place and named like any other unowned change.
     """
     from rich.markup import escape
 
     from specify_cli.lanes.lane_specs_hygiene import is_tool_written_lane_specs_path
 
-    patterns, reason = _mt_lane_commit_scope(st)
     from specify_cli.coordination.atomic_write import restore_generated_artifact_snapshots
+    from specify_cli.lanes.lane_specs_hygiene import mission_slug_of
+
+    patterns, reason = _mt_lane_commit_scope(st)
+    own_dirs = (st.mission_slug, st.feature_dir.name)
 
     kept: list[Path] = []
     left: list[str] = []
     tool_output: list[str] = []
     for path in paths:
         rel = path.relative_to(worktree_path).as_posix()
-        if patterns and (_mt_matches_owned_file(rel, patterns) or is_tool_written_lane_specs_path(rel)):
+        if patterns and (_mt_matches_owned_file(rel, patterns) or (is_tool_written_lane_specs_path(rel) and mission_slug_of(rel) in own_dirs)):
             kept.append(path)
-        elif rel in st.gate_byproducts:
+        elif rel in st.gate_byproducts and rel in untracked:
             tool_output.append(rel)
         else:
             left.append(rel)
@@ -1978,7 +1994,7 @@ def _mt_complete_deferred_for_review_readiness(st: _MoveTaskState) -> None:
         # #7876: the evidence refusal answers first; say which dirty files were not taken, and why.
         raise ActionContextError(
             exc.code,
-            f"{exc} The for_review auto-commit left {len(left.paths)} file(s) in place ({', '.join(left.paths)}). {left.reason}",
+            f"{exc} The for_review auto-commit left {len(left.paths)} file(s) in place ({_mt_short_path_list(left.paths)}). {left.reason}",
         ) from exc
     owned: OwnedCheckout | None = None
     workspace_override: object | None = None

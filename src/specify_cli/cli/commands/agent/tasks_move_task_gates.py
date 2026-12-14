@@ -1635,7 +1635,7 @@ def _mt_run_transition_gates(st: _MoveTaskState) -> None:
     inputs, dirty_before, verdicts = _mt_resolve_transition_gate_verdicts(st, _tasks)
     worktree_path = inputs.worktree_path if inputs is not None else None
     byproduct_snapshots = _mt_enrol_gate_byproducts(worktree_path, dirty_before)
-    st.gate_byproducts = _mt_gate_created_paths(worktree_path, byproduct_snapshots)
+    st.gate_byproducts = _mt_gate_created_paths(worktree_path, dirty_before)
     block_enabled = _mt_pre_review_block_enabled(st.repo_root)
     effect = _mt_translate_gate_verdicts(
         verdicts,
@@ -1657,17 +1657,20 @@ def _mt_run_transition_gates(st: _MoveTaskState) -> None:
     _mt_emit_transition_gate_effect(st, effect, _tasks)
 
 
-def _mt_gate_created_paths(worktree_path: Path | None, byproduct_snapshots: dict[Path, bytes | None]) -> dict[str, Path]:
-    """The files the gate's test run created in the lane checkout, repository-relative path -> absolute path (#7876).
+def _mt_gate_created_paths(worktree_path: Path | None, dirty_before: tuple[str, ...] | None) -> dict[str, Path]:
+    """The paths that became dirty in the lane while the gate's test run ran: relative path -> lexical absolute path (#7876).
 
-    A test run's output is not a deliverable: the ``for_review`` auto-commit takes it only where
-    it matches the work package's ``owned_files``, and an unowned one neither lands nor refuses
-    the move (``_mt_keep_owned_lane_deliverables``).
+    Lexical on purpose: a symlink the run created names itself, never its target. A test run's
+    output is not a deliverable: the ``for_review`` auto-commit takes it only where it matches the
+    work package's ``owned_files``, and removes an unowned one only while it is untracked
+    (``_mt_keep_owned_lane_deliverables``). An unknown snapshot on either side yields nothing.
     """
-    if worktree_path is None:
+    if worktree_path is None or dirty_before is None:
         return {}
-    root = worktree_path.resolve()
-    return {path.relative_to(root).as_posix(): path for path in byproduct_snapshots if path.is_relative_to(root)}
+    dirty_after = _mt_pre_review_dirty_paths(worktree_path)
+    if dirty_after is None:
+        return {}
+    return {rel: worktree_path / rel for rel in sorted(set(dirty_after) - set(dirty_before))}
 
 
 def _mt_enrol_gate_byproducts(worktree_path: Path | None, dirty_before: tuple[str, ...] | None) -> dict[Path, bytes | None]:
