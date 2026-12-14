@@ -3300,6 +3300,15 @@ class PlacementSeam:
         Thin projection over :func:`resolve_placement_only` — see class
         docstring. Never constructs ``CommitTarget(ref=<current_checkout>)``
         (the forbidden-for-callers grammar, contracts/seam-api.md).
+
+        Raises:
+            ActionContextError: as :func:`resolve_placement_only`.
+            PlanningCheckoutMissing: no PRIMARY ``meta.json`` was found and a ref records
+                the Mission (#8176); the message names where its work belongs.
+            PlanningWriteRefUnavailable: no PRIMARY ``meta.json`` was found and nothing
+                names a destination (:class:`MissionMetadataAbsent`), or the refs could not
+                be read. Neither is an ``ActionContextError``; the checked-out branch is
+                never the fallback. :meth:`write_dir` does not run this guard.
         """
         return resolve_placement_only(
             self.repo_root,

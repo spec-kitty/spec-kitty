@@ -97,6 +97,28 @@ Both are constructed via one entry point, `placement_seam(repo_root, mission_slu
 (`src/mission_runtime/resolution.py`), which also asserts the L1 partition invariant
 before returning — "two roots, one seam."
 
+**The write root refuses when no PRIMARY `meta.json` is found (#8176).** It never falls
+back to the branch the repository root checkout happens to hold. `resolve_placement_only`,
+and so `PlacementSeam.write_target`, raises one of these for every artifact kind:
+
+| Refusal | Code | When |
+|---|---|---|
+| `PlanningCheckoutMissing` | `PLANNING_CHECKOUT_MISSING` | A ref records the Mission: its Mission branch (not landed), its target branch, or a branch that carries its landing. A landed record wins over a stale one on a retained Mission branch. |
+| `MissionMetadataAbsent` | `MISSION_METADATA_NOT_CHECKED_OUT` | Refs record the Mission, and none names a destination. |
+| `MissionMetadataAbsent` | `MISSION_METADATA_UNRECORDED` | Nothing records the Mission (a legacy folder without `meta.json`, or a mistyped handle). |
+| `PlanningWriteRefUnavailable` | `PLANNING_WRITE_REF_UNAVAILABLE` | The refs could not be read. |
+
+These are `RuntimeError`s, not `ActionContextError`s: several callers read the latter as
+"unresolvable" and fall back to the checked-out branch.
+
+Two cases are outside this guard:
+
+- `PlacementSeam.write_dir` does not run it. A command that writes into the working tree
+  without committing (`orchestrator-api append-history`, `agent tasks add-history`) still
+  writes, exit 0, for a Mission that nothing records. Whether to guard it is with the operator.
+- A `meta.json` that is present but records no `target_branch` is not "absent": the target
+  is still read from the checked-out branch, as before.
+
 **This is the intent, not a landed invariant with zero exceptions** — see
 [Honest bounds](#honest-bounds) for the measured count of direct callers that reach either root
 without going through `PlacementSeam`.
