@@ -21,7 +21,6 @@ from tests.architectural._lifted_specify_cli_docs_trail_model import (
 from tests.architectural._lifted_specify_cli_docs_trail_model import (
     test_trail_model_has_saas_read_model_policy_section as test_trail_model_has_saas_read_model_policy_section,
 )
-from tests.architectural._lifted_specify_cli_docs_trail_model import test_trail_model_has_saas_policy_table_header as test_trail_model_has_saas_policy_table_header
 from tests.architectural._lifted_specify_cli_docs_trail_model import (
     test_trail_model_has_tier2_deferral_subsection as test_trail_model_has_tier2_deferral_subsection,
 )

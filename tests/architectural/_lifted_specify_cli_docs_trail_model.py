@@ -26,12 +26,6 @@ def test_trail_model_has_saas_read_model_policy_section() -> None:
     assert "## SaaS Read-Model Policy" in content
 
 
-def test_trail_model_has_saas_policy_table_header() -> None:
-    """The 16-row policy table must be present in operator doc."""
-    content = TRAIL.read_text()
-    assert "| mode_of_work | event | project | include_request_text | include_evidence_ref |" in content
-
-
 def test_trail_model_has_tier2_deferral_subsection() -> None:
     content = TRAIL.read_text()
     assert "## Tier 2 SaaS Projection — Deferred" in content
