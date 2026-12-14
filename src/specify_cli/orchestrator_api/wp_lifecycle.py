@@ -685,6 +685,7 @@ def _enter_checkout_claim_lock(stack: ExitStack, cmd: str, main_repo_root: Path,
         _fail(cmd, "STATUS_LOCK_HELD", str(exc), {**_common._mission_identity_payload(mission_dir), "wp_id": wp, "lock_timeout_seconds": exc.timeout})
 
 
+@_common._envelope_placement_refusals("start-implementation", "TRANSITION_REJECTED")
 def start_implementation(
     mission: str = typer.Option(..., "--mission", help=_HELP_MISSION_SLUG),
     wp: str = typer.Option(..., "--wp", help=_HELP_WP_ID),
@@ -873,6 +874,7 @@ def _start_implementation(mission: str, wp: str, actor: str, policy: str | None,
 # ── Command 5: start-review ────────────────────────────────────────────────
 
 
+@_common._envelope_placement_refusals("start-review", "TRANSITION_REJECTED")
 def start_review(
     mission: str = typer.Option(..., "--mission", help=_HELP_MISSION_SLUG),
     wp: str = typer.Option(..., "--wp", help=_HELP_WP_ID),
@@ -1001,6 +1003,7 @@ def _enforce_for_review_commit_gate(cmd: str, main_repo_root: Path, mission: str
         )
 
 
+@_common._envelope_placement_refusals("transition", "TRANSITION_REJECTED")
 def transition(
     mission: str = typer.Option(..., "--mission", help=_HELP_MISSION_SLUG),
     wp: str = typer.Option(..., "--wp", help=_HELP_WP_ID),

@@ -825,6 +825,7 @@ def _record_analysis_commit_surfaces_payload(commit_result: CommitRouterResult |
     return extra
 
 
+@_common._envelope_placement_refusals("record-analysis", "PLACEMENT_RESOLUTION_REQUIRED")
 def record_analysis(
     mission: str = typer.Option(..., "--mission", help=_HELP_MISSION_SLUG),
     input_file: str = typer.Option(
