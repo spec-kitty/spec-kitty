@@ -203,7 +203,7 @@ and by Agent Tool Connectors (execution-time governance context). The Skills
 Installer (`specify_cli/skills/`) deploys canonical skill packs from
 `src/charter/offering/skills/` into agent directories during `spec-kitty init`.
 The doctrine code now lives under `src/charter/offering/` (the former top-level
-doctrine package was absorbed there in the convergence, and its deprecation shim was
+doctrine source tree was absorbed there in the convergence, and its deprecation shim was
 removed, #805) — it depends on nothing except Kernel.
 
 ### Charter
@@ -351,7 +351,7 @@ pair; on any conflict, the enforced pair wins. The former self-declared authorit
 it drifted from reality.
 
 **Client-repo inversion.** `charter.offering` holds the doctrine code (the former top-level
-doctrine package; its deprecation shim was removed, #805). The former
+doctrine source tree; its deprecation shim was removed, #805). The former
 hosted client packages were removed from open-core (#6164; the code is preserved in `spec-kitty/event-router`). See ADR
 `docs/adr/3.x/2026-09-06-1-convergence-retirement-and-client-repo-inversion.md`.
 
