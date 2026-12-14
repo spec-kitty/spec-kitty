@@ -63,6 +63,7 @@ from .legacy_fixtures import (
     snapshot_lists,
     write_text,
 )
+from tests._meta_write_support import record_fixture_acceptance
 
 pytestmark = [pytest.mark.integration, pytest.mark.git_repo]
 
@@ -632,6 +633,7 @@ def test_us2_7_lane_in_approved_consolidates_after_root_upgrade(tmp_path: Path) 
         git(project.repo, "commit", "-q", "--no-verify", "-m", "chore: commit the upgraded charter layout")
     git(worktree, "merge", "-q", "--no-edit", project.target_branch)
     assert not (worktree / LANE_LEGACY_LAYER).exists(), "control: the merge brought the cutover into the lane"
+    record_fixture_acceptance(project.repo, project.slug)
     result = project.run("consolidate", "--mission", project.slug)
     combined = (result.stdout or "") + (result.stderr or "")
     assert "LANE_MOVED_AFTER_APPROVAL" not in combined, combined
