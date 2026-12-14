@@ -662,7 +662,8 @@ def _refuse_unaccepted_mission(main_repo_root: Path, mission_slug: str, target_b
     """#8241: refuse, before any branch moves, a Mission whose acceptance was never recorded.
 
     The CLI's one verdict (:func:`~specify_cli.consolidation.preflight_acceptance.acceptance_not_recorded_refusal`);
-    ``accept-mission`` records the acceptance it reads. Called by ``consolidate_mission`` before its origin gate. A :class:`CodedPreflightRefused`
+    ``accept-mission`` records the acceptance it reads. The first refusal of ``_execute_lane_merge``, so it
+    runs after this command's origin gate (unlike the CLI, which checks before its gate). A :class:`CodedPreflightRefused`
     (``ACCEPTANCE_NOT_RECORDED``, contract 1.40.0).
     """
     from specify_cli.consolidation.preflight_acceptance import acceptance_not_recorded_refusal
@@ -932,6 +933,7 @@ def _execute_lane_merge(
     # #7940: the mission branch as found before the first check judges it -- the one read every check and
     # the cleanup's foreign-commit window share, so a commit made while the checks run is foreign too.
     start_tip = _branch_tip_sha(main_repo_root, lanes_manifest.mission_branch)
+    _refuse_unaccepted_mission(main_repo_root, mission_slug, target_branch)
     _refuse_persisted_retarget(main_repo_root, mission_slug)
     _refuse_skip_worktree_landing(main_repo_root, mission_slug, lanes_manifest)
     _refuse_protected_status_target(main_repo_root, mission_slug, lanes_manifest)
@@ -1346,22 +1348,6 @@ def consolidate_mission(
         )
         return
 
-    try:
-        # #8241: local (meta.json only), so it runs before the origin gate contacts the remote.
-        _refuse_unaccepted_mission(main_repo_root, mission, preflight.target_branch)
-    except CodedPreflightRefused as exc:
-        _fail(
-            cmd,
-            "PREFLIGHT_FAILED",
-            "Merge failed",
-            {
-                **_common._mission_identity_payload(mission_dir),
-                "target_branch": preflight.target_branch,
-                "errors": [str(exc)],
-                "preflight_error_code": exc.error_code,
-                "preflight_error_codes": list(exc.error_codes),
-            },
-        )
     origin = _origin_gate(
         mission_dir,
         main_repo_root,

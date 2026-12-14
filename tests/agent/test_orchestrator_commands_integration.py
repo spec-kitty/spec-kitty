@@ -1762,6 +1762,8 @@ class TestMergeMission:
 
     def test_merge_success(self, tmp_path):
         repo_root, mission_dir = _make_mission(tmp_path, "099-test-mission")
+        meta_path = mission_dir / "meta.json"  # #8241: consolidate-mission refuses an unaccepted Mission
+        meta_path.write_text(json.dumps({**json.loads(meta_path.read_text(encoding="utf-8")), **ACCEPTED_META_FIELDS}), encoding="utf-8")
         mission_slug = "099-test-mission"
 
         mock_preflight = MagicMock()
@@ -1808,6 +1810,8 @@ class TestMergeMission:
 
     def test_rebase_strategy_success(self, tmp_path):
         repo_root, mission_dir = _make_mission(tmp_path, "099-test-mission")
+        meta_path = mission_dir / "meta.json"  # #8241: consolidate-mission refuses an unaccepted Mission
+        meta_path.write_text(json.dumps({**json.loads(meta_path.read_text(encoding="utf-8")), **ACCEPTED_META_FIELDS}), encoding="utf-8")
         mission_slug = "099-test-mission"
 
         mock_preflight = MagicMock()
