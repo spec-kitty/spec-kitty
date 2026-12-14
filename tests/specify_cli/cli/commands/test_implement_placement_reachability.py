@@ -374,6 +374,8 @@ COORD_WORKTREE_MISMATCH = (
     f"Coordination worktree at <repo>/.worktrees/<slug>-coord is on 'refs/heads/{COORD}', expected '{COORD}-ghost'. Manual intervention required."
 )
 PLACEMENT_REFUSAL = "Cannot resolve the canonical write placement for this mission's WP status claim commit"
+CLOSED_MISSION_REFUSAL = "CLAIM_ON_CONSOLIDATED_MISSION: mission '<slug>' has finished consolidating"
+REOPEN_REMEDY = "spec-kitty mission reopen <slug>"
 
 
 def assert_outcome(
@@ -589,6 +591,14 @@ def test_declared_coordination_branch_inconsistent_with_worktree_is_refused_at_v
 # ---------------------------------------------------------------------------
 
 
+# Re-pinned for #8231 (operator ruling 2026-12-14, option B): once consolidation has closed, #8149
+# moves a coordination Mission's coordination writes off its coordination branch, while the claim's
+# planning commit and status transaction still route by topology alone. The claim used to commit part
+# of the planning artifacts and then fail midway (a safe_commit HEAD mismatch, an "unregistered husk",
+# DESTINATION_REF_NOT_FOUND). Implement now refuses up front, before any commit, and names
+# `spec-kitty mission reopen`. The rows below pin that refusal.
+
+
 def test_consolidated_mission_with_kept_coordination_branch(build: Callable[[str], Built]) -> None:
     built = build("coord")
     project_status_and_mark_merged(built)
@@ -596,7 +606,25 @@ def test_consolidated_mission_with_kept_coordination_branch(build: Callable[[str
 
     outcome = run_implement(built)
 
-    assert_outcome(outcome, exit_code=0, commits=(commit(COORD, TRACE), commit("topic", SPEC)), status=(UNTRACKED_TRACES,), present=(COORD_SUCCESS,))
+    assert_outcome(outcome, exit_code=1, commits=(), status=(DIRTY_SPEC, UNTRACKED_TRACES), present=(CLOSED_MISSION_REFUSAL, REOPEN_REMEDY))
+
+
+def test_reopening_a_consolidated_mission_lets_implement_claim_again(build: Callable[[str], Built]) -> None:
+    """The refusal's remedy works: after `spec-kitty mission reopen`, implement claims on the coordination branch."""
+    from specify_cli.cli.commands.mission_type import app as mission_app
+
+    built = build("coord")
+    project_status_and_mark_merged(built)
+    make_dirty(built)
+    assert run_implement(built).exit_code == 1
+
+    reopened = _invoke(mission_app, ["reopen", built.slug, "--reason", "more work"])
+    assert reopened.exit_code == 0, reopened.output
+    outcome = run_implement(built)
+
+    assert outcome.exit_code == 0, outcome.console
+    assert CLOSED_MISSION_REFUSAL not in outcome.console
+    assert commit(COORD, TRACE) in outcome.planning_commits, outcome.planning_commits
 
 
 def test_published_mission_is_refused_on_the_protected_primary_branch(build: Callable[[str], Built]) -> None:
@@ -623,11 +651,11 @@ def test_merged_mission_with_torn_down_coordination_branch_rerun_clean(build: Ca
 
     outcome = run_implement(built)
 
-    assert_outcome(outcome, exit_code=0, commits=(), status=(), absent=("Planning artifacts committed",))
+    assert_outcome(outcome, exit_code=1, commits=(), status=(), present=(CLOSED_MISSION_REFUSAL,), absent=("Planning artifacts committed",))
 
 
 def test_merged_mission_with_torn_down_coordination_branch_rerun_dirty(build: Callable[[str], Built]) -> None:
-    """The PRIMARY group commits first, then the COORD group hits ``CoordinationBranchDeleted``."""
+    """Refused before the PRIMARY group commits (it used to commit, then hit ``CoordinationBranchDeleted``)."""
     built = build("coord")
     project_status_and_mark_merged(built)
     delete_coordination_branch(built)
@@ -635,7 +663,7 @@ def test_merged_mission_with_torn_down_coordination_branch_rerun_dirty(build: Ca
 
     outcome = run_implement(built)
 
-    assert_outcome(outcome, exit_code=1, commits=(commit("topic", SPEC),), status=(UNTRACKED_TRACES,), present=(COORD_DELETED,))
+    assert_outcome(outcome, exit_code=1, commits=(), status=(DIRTY_SPEC, UNTRACKED_TRACES), present=(CLOSED_MISSION_REFUSAL,), absent=(COORD_DELETED,))
 
 
 # ---------------------------------------------------------------------------
@@ -767,7 +795,11 @@ def _merged_torn_down_with_duplicate_wp(build: Callable[[str], Built]) -> Built:
 
 
 def test_d1_torn_down_coordination_branch_and_duplicate_wp_clean_tree(build: Callable[[str], Built]) -> None:
-    """D1: nothing to commit, so the placement fault never surfaces; the claim refuses the duplicate."""
+    """D1: the closed Mission is refused before the claim reaches the duplicate (#8231), leaving nothing modified.
+
+    It used to reach the claim, which refused the duplicate after leaving ``meta.json`` and the WP
+    prompt modified.
+    """
     built = _merged_torn_down_with_duplicate_wp(build)
 
     outcome = run_implement(built)
@@ -776,14 +808,14 @@ def test_d1_torn_down_coordination_branch_and_duplicate_wp_clean_tree(build: Cal
         outcome,
         exit_code=1,
         commits=(),
-        status=(" M kitty-specs/<slug>/meta.json", " M kitty-specs/<slug>/tasks/WP01-demo.md"),
-        present=(DUPLICATE_WP_REFUSAL,),
-        absent=(PLACEMENT_REFUSAL,),
+        status=(),
+        present=(CLOSED_MISSION_REFUSAL,),
+        absent=(PLACEMENT_REFUSAL, DUPLICATE_WP_REFUSAL),
     )
 
 
 def test_d2_torn_down_coordination_branch_and_duplicate_wp_dirty_tree(build: Callable[[str], Built]) -> None:
-    """D2: the PRIMARY leg commits first, then the COORD leg hits ``CoordinationBranchDeleted``."""
+    """D2: the closed Mission is refused before any planning commit (#8231)."""
     built = _merged_torn_down_with_duplicate_wp(build)
     make_dirty(built)
 
@@ -792,10 +824,10 @@ def test_d2_torn_down_coordination_branch_and_duplicate_wp_dirty_tree(build: Cal
     assert_outcome(
         outcome,
         exit_code=1,
-        commits=(commit("topic", SPEC),),
-        status=(UNTRACKED_TRACES,),
-        present=(COORD_DELETED,),
-        absent=(PLACEMENT_REFUSAL,),
+        commits=(),
+        status=(DIRTY_SPEC, UNTRACKED_TRACES),
+        present=(CLOSED_MISSION_REFUSAL,),
+        absent=(PLACEMENT_REFUSAL, COORD_DELETED),
     )
 
 

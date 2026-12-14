@@ -36,6 +36,7 @@ from __future__ import annotations
 from pathlib import Path
 
 __all__ = [
+    "CLAIM_ON_CONSOLIDATED_MISSION",
     "CONSOLIDATED_CHECKOUT_MISMATCH",
     "MISSION_METADATA_NOT_CHECKED_OUT",
     "MISSION_METADATA_UNRECORDED",
@@ -49,6 +50,11 @@ __all__ = [
 #: landing (``assert_consolidated_write_checkout`` raises it as an ``ActionContextError`` code).
 #: The one definition; ``mission_runtime.resolution`` and the package root re-export it.
 CONSOLIDATED_CHECKOUT_MISMATCH = "CONSOLIDATED_CHECKOUT_MISMATCH"
+
+#: #8231: the code of ``implement``'s refusal to claim a work package of a coordination Mission
+#: whose consolidation has closed (:func:`mission_runtime.consolidation_closed`). The one
+#: definition; the package root re-exports it.
+CLAIM_ON_CONSOLIDATED_MISSION = "CLAIM_ON_CONSOLIDATED_MISSION"
 
 #: #8176: the codes of ``mission_runtime.resolution.MissionMetadataAbsent`` (no ``meta.json`` where a
 #: write would land). ``UNRECORDED``: nothing records the Mission. ``NOT_CHECKED_OUT``: refs record

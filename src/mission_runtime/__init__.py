@@ -75,7 +75,7 @@ from mission_runtime.checkout_identity import (
     enforce_checkout_identity,
 )
 from mission_runtime.identity import handle_names_mission, mid8_from_slug, resolve_mid8
-from mission_runtime.lifecycle_phase import open_consolidation_record_after_landing
+from mission_runtime.lifecycle_phase import consolidation_closed, open_consolidation_record_after_landing
 
 # lane-worktree-model-hardening WP05 (ADR 2026-11-06-2/-3): the placement seam's one
 # "landed" reader, shared by the status read door and the FR-061 PRIMARY placement.
@@ -126,6 +126,7 @@ from mission_runtime.mission_resolver_port import MissionResolver
 # The refusals the seam's callers catch (``refusals.py``); with ``ActionContextError``
 # they are the vocabulary consumers import from this root.
 from mission_runtime.refusals import (
+    CLAIM_ON_CONSOLIDATED_MISSION,
     CONSOLIDATED_CHECKOUT_MISMATCH,
     ClosedPhaseWriteRefused,
     MissionSelectorAmbiguous,
@@ -161,6 +162,8 @@ from mission_runtime.coord_remedy import (
 
 __all__ = [
     "ActionContextError",
+    # #8231: the refusal code of implement's claim on a coordination Mission whose consolidation has closed.
+    "CLAIM_ON_CONSOLIDATED_MISSION",
     # #8149: the refusal code of a closed-phase write from a checkout that does not carry the landing.
     "CONSOLIDATED_CHECKOUT_MISMATCH",
     # #8149: consolidate's runtime-record file name; its one home is ``landing.py``.
@@ -221,6 +224,8 @@ __all__ = [
     # #8149: the one home of consolidate's runtime-record layout (the lifecycle-phase probe and
     # ``specify_cli.consolidation.workspace`` both read it).
     # #8149: marks a consolidate run as consolidation's open window for the phase probe.
+    # #8231: whether consolidation has closed, for callers that may not import ``LifecyclePhase``.
+    "consolidation_closed",
     "consolidation_run",
     "consolidation_run_in_progress",
     "consolidation_runtime_dir",
