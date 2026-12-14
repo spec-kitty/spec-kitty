@@ -216,3 +216,13 @@ def test_a_mission_consolidate_did_not_close_is_not_refused(tmp_path: Path, monk
     _code, output = _accept(repo, monkeypatch, "--mode", "local", "--no-commit", "--json")
 
     assert _CODE not in output, output
+
+
+def test_a_merge_commit_run_is_left_to_its_own_evidence_checks(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """``merged_at`` without PR provenance can come from the rc8 backfill migration; ``--merge-commit`` verifies its own landing."""
+    repo, _fd = _landed_mission(tmp_path)
+    landing = _git(repo, "rev-parse", "HEAD")
+
+    _code, output = _accept(repo, monkeypatch, "--mode", "pr", "--merge-commit", landing, "--attest-first-landing-commit", "--json")
+
+    assert _CODE not in output, output
