@@ -11,7 +11,7 @@ from __future__ import annotations
 from pathlib import Path
 from typing import TYPE_CHECKING
 
-from .metadata import ProjectMetadata
+from .floor import recorded_project_version
 
 if TYPE_CHECKING:
     from .migrations.base import BaseMigration
@@ -33,17 +33,16 @@ class VersionDetector:
         """Return the project version string from metadata.yaml.
 
         Returns:
-            The ``spec_kitty.version`` string stored in metadata, or
-            ``"unknown"`` when the file is absent or unreadable.
+            The ``spec_kitty.version`` stored in metadata, as text, or
+            ``"unknown"`` when the file is absent or unreadable or names no
+            version. The reading is the upgrade floor's
+            (:func:`specify_cli.upgrade.floor.recorded_project_version`): a null
+            or empty value names no version, and an unquoted ``4.0`` is text, so
+            no caller receives a value that is not a string (#8216).
         """
         if not self.kittify_dir.exists():
             return "unknown"
-
-        metadata = ProjectMetadata.load(self.kittify_dir)
-        if metadata is not None:
-            return metadata.version
-
-        return "unknown"
+        return recorded_project_version(self.project_path) or "unknown"
 
     def applicable_migrations(self, target_version: str) -> list[BaseMigration]:
         """Return the migrations a real upgrade run would apply.

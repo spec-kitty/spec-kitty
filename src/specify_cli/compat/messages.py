@@ -119,15 +119,30 @@ _UNPARSEABLE_RECORDED_VERSION = (
 )
 
 
-def render_floor_refusal(recorded_version: object, *, parseable: bool = True) -> str:
+#: The gate's text for a project that records no version and whose migration ledger does
+#: not show the floor (#8216). Like the unparseable text it is the floor's case, worded
+#: for this reason; ``upgrade`` and ``init`` refuse such a project too.
+_UNRECORDED_VERSION = (
+    "This project records no Spec Kitty version (.kittify/metadata.yaml is missing or names none) and {ledger_shortfall}, "
+    "so it cannot be shown to be at {floor} or later and this command cannot run.\n"
+    "If Spec Kitty {floor} or later last upgraded it, restore .kittify/metadata.yaml: git log -- .kittify/metadata.yaml shows its earlier versions.\n"
+    'Otherwise see "Upgrading a project older than {floor}" in the Spec Kitty upgrade guide.'
+)
+
+
+def render_floor_refusal(recorded_version: object, *, parseable: bool = True, ledger_shortfall: object = None) -> str:
     """The upgrade-floor gate's message for a project that records *recorded_version* (#8132).
 
     One text for the compat gate and ``migrate``. *recorded_version* is untrusted project
     text and is sanitised like every interpolated value (CHK016). *parseable* is ``False``
-    for a recorded version that is not a version at all.
+    for a recorded version that is not a version at all. A *recorded_version* of ``None``
+    is a project that records no version; *ledger_shortfall* then says why its migration
+    ledger does not show the floor (#8216).
     """
     from specify_cli.upgrade.floor import UPGRADE_FLOOR_VERSION  # noqa: PLC0415 - keep the catalog import-light
 
+    if recorded_version is None:
+        return _UNRECORDED_VERSION.format(ledger_shortfall=_safe(ledger_shortfall), floor=UPGRADE_FLOOR_VERSION)
     template = MESSAGES[Fr023Case.PROJECT_BELOW_UPGRADE_FLOOR] if parseable else _UNPARSEABLE_RECORDED_VERSION
     return template.format(recorded_version=_safe(recorded_version), floor=UPGRADE_FLOOR_VERSION)
 
@@ -155,7 +170,7 @@ def render_human(plan: Plan) -> str:
     """
     if plan.fr023_case == Fr023Case.PROJECT_BELOW_UPGRADE_FLOOR:
         status = plan.project_status
-        return render_floor_refusal(status.recorded_version, parseable=status.recorded_version_parseable)
+        return render_floor_refusal(status.recorded_version, parseable=status.recorded_version_parseable, ledger_shortfall=status.floor_ledger_shortfall)
     template = MESSAGES.get(plan.fr023_case, "")
     if not template:
         return ""
