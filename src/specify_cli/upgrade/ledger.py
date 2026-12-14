@@ -274,39 +274,40 @@ def _parse_records(lines: list[str]) -> list[LedgerRecord]:
     return records
 
 
-class LedgerEvidenceError(ValueError):
-    """A ledger partition is present but cannot serve as evidence of what wrote it."""
+@dataclass(frozen=True)
+class RecordedCliVersions:
+    """What the ledger partitions say about the releases that wrote them.
 
-
-def recorded_cli_versions(project_root: Path | str) -> list[str] | None:
-    """The ``cli_version`` of every record in both partitions, read strictly.
-
-    Returns ``None`` when neither partition exists. Unlike the selection read,
-    which skips a malformed line, this read raises :class:`LedgerEvidenceError`
-    when a present partition cannot be read or holds a line that is not a
-    well-formed record: such a file says nothing reliable about the release
-    that wrote it.
+    *versions* holds the ``cli_version`` of every well-formed record. *unreadable* names each
+    line (``"line 3 of migration-ledger.jsonl"``, ``"unreadable file clone-local.jsonl"``) or file that is not a well-formed record;
+    such a line is skipped, as the selection read skips it, so it never hides good evidence.
     """
+
+    versions: list[str]
+    unreadable: list[str]
+
+
+def recorded_cli_versions(project_root: Path | str) -> RecordedCliVersions | None:
+    """The ``cli_version`` of every well-formed record in both partitions, or ``None`` with neither."""
     ledger = MigrationLedger(project_root)
     paths = [path for path in (ledger.tracked_path, ledger.clone_local_path) if path.exists()]
     if not paths:
         return None
-    versions: list[str] = []
+    found = RecordedCliVersions([], [])
     for path in paths:
         try:
             text = path.read_text(encoding="utf-8")
-        except (OSError, UnicodeDecodeError) as exc:
-            raise LedgerEvidenceError(f"{path.name} cannot be read: {exc}") from exc
+        except (OSError, UnicodeDecodeError):
+            found.unreadable.append(f"unreadable file {path.name}")
+            continue
         for number, line in enumerate(text.splitlines(), start=1):
             if not line.strip():
                 continue
             try:
-                data = json.loads(line)
-                record = LedgerRecord.from_dict(data)
-            except (ValueError, KeyError, TypeError, AttributeError) as exc:
-                raise LedgerEvidenceError(f"line {number} of {path.name} is not a ledger record") from exc
-            versions.append(record.cli_version)
-    return versions
+                found.versions.append(LedgerRecord.from_dict(json.loads(line)).cli_version)
+            except (ValueError, KeyError, TypeError, AttributeError):
+                found.unreadable.append(f"line {number} of {path.name}")
+    return found
 
 
 def _normalize_records(records: list[LedgerRecord]) -> list[LedgerRecord]:

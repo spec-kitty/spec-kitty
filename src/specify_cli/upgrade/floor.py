@@ -21,7 +21,7 @@ from packaging.version import InvalidVersion, Version
 from specify_cli.core.constants import KITTIFY_DIR
 from specify_cli.migration.schema_version import METADATA_READ_ERRORS
 
-from .ledger import LedgerEvidenceError, recorded_cli_versions
+from .ledger import recorded_cli_versions
 
 
 def _display_version(value: str) -> str:
@@ -75,26 +75,29 @@ def _ledger_floor_shortfall(project_path: Path) -> str | None:
     """Why the migration ledger does not show this project at the floor, or ``None`` when it does.
 
     No release at or below the floor writes the ledger, and every record carries the
-    version of the CLI that wrote it. So a ledger proves the floor only when it reads
-    cleanly, holds at least one record, and some record names a release at or above
-    the floor. Mere presence of the file proves nothing.
+    version of the CLI that wrote it. So the ledger proves the floor when any well-formed
+    record names a release at or above the floor; a malformed line (a leftover merge
+    marker, say) is skipped and does not hide that record. Mere presence of the file
+    proves nothing. When the floor is not shown, the malformed lines are named so the
+    operator can repair them.
     """
-    try:
-        versions = recorded_cli_versions(project_path)
-    except LedgerEvidenceError as exc:
-        return f"its migration ledger is malformed ({exc})"
-    if versions is None:
+    found = recorded_cli_versions(project_path)
+    if found is None:
         return "it has no migration ledger"
-    if not versions:
-        return "its migration ledger is empty"
     floor = Version(UPGRADE_FLOOR_VERSION)
-    for recorded in versions:
+    for recorded in found.versions:
         try:
             if Version(recorded) >= floor:
                 return None
         except InvalidVersion:
             continue
-    return f"no record in its migration ledger was written by spec-kitty {UPGRADE_FLOOR_VERSION} or later"
+    if not found.versions and not found.unreadable:
+        return "its migration ledger is empty"
+    reason = f"no well-formed record in its migration ledger was written by spec-kitty {UPGRADE_FLOOR_VERSION} or later"
+    if found.unreadable:
+        named = " and ".join(found.unreadable[:3]) + (f" and {len(found.unreadable) - 3} more" if len(found.unreadable) > 3 else "")
+        reason += f" and it skipped {named} as not ledger records - repair them"
+    return reason
 
 
 def unrecorded_version_shortfall(project_path: Path | None) -> str | None:

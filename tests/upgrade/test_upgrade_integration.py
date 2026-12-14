@@ -167,15 +167,24 @@ def test_target_validator_accepts_an_unknown_version_project_whose_ledger_proves
     assert validate_upgrade_target("unknown", "4.0.0", tmp_path) is None
 
 
+def test_a_malformed_ledger_line_does_not_hide_a_record_at_the_floor(tmp_path: Path) -> None:
+    """A leftover merge marker is skipped; the well-formed record beside it still proves the floor (#8216)."""
+    from specify_cli.upgrade.floor import validate_upgrade_target
+
+    _write_ledger(tmp_path, _LEDGER_PARTITIONS[0], ["<<<<<<< HEAD", _ledger_line("4.0.0rc8"), '{"id": "no-other-fields"}'])
+
+    assert validate_upgrade_target("unknown", "4.0.0", tmp_path) is None
+
+
 @pytest.mark.parametrize(
     ("lines", "reason"),
     [
         ([], "is empty"),
-        (["{not json"], "is malformed"),
-        ([_ledger_line("4.0.0rc8"), '{"id": "no-other-fields"}'], "is malformed"),
-        (['["a", "list"]'], "is malformed"),
-        ([_ledger_line("3.2.6"), _ledger_line("0.0.0-dev")], "no record"),
-        ([_ledger_line("unknown")], "no record"),
+        (["{not json"], "skipped line 1 of migration-ledger.jsonl"),
+        ([_ledger_line("3.2.6"), '{"id": "no-other-fields"}'], "skipped line 2 of migration-ledger.jsonl"),
+        (['["a", "list"]'], "skipped line 1 of migration-ledger.jsonl"),
+        ([_ledger_line("3.2.6"), _ledger_line("0.0.0-dev")], "no well-formed record"),
+        ([_ledger_line("unknown")], "no well-formed record"),
     ],
     ids=["empty", "not-json", "record-missing-fields", "not-an-object", "below-floor-versions", "no-version"],
 )
