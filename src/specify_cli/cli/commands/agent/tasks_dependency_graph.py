@@ -188,7 +188,7 @@ def _dependent_rebase_line(
     """The Dependency Alert line telling the agent of dependent *dep* how to take the changes in.
 
     #7927: a code lane takes them in through the lane sync point, never ``git rebase``.
-    Re-entering *dep* merges every approved dependency lane's tip into its lane
+    Re-entering an in-progress *dep* merges its dependency lanes' tips into its lane
     (``adopt_lane_ancestry``); a rebase would linearise the dependency merges the
     lane already holds and give each dependency commit a new SHA, so a later lane
     that merges both copies conflicts.
@@ -204,7 +204,8 @@ def _dependent_rebase_line(
     if dep_workspace.branch_name == current_workspace.branch_name:
         return f"     {dep}: shares {current_workspace.branch_name} (same lane, no separate rebase command)"
     sync = f"spec-kitty agent action implement {dep} --mission {mission_slug} --agent <agent>"
-    return f"     {dep}: once {wp_id} is approved again, {sync} (merges it into {dep_workspace.branch_name}; never rebase)"
+    merge = f"merges {current_workspace.branch_name} into {dep_workspace.branch_name}; never rebase"
+    return f"     {dep}: to take in {wp_id}'s changes while {dep} is in progress, re-enter it: {sync} ({merge})"
 
 
 def _behind_commits_touch_only_planning_artifacts(

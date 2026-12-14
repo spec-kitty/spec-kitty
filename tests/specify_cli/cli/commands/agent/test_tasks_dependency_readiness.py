@@ -234,7 +234,8 @@ def test_check_dependent_warnings_emits_rebase_commands_per_lane(tmp_path: Path)
     printed = " ".join(str(call.args[0]) for call in console_mock.print.call_args_list if call.args)
     assert "WP02: shares lane-current" in printed
     # #7927: the other lane takes the change in through the lane sync point, never a rebase.
-    assert f"WP03: once WP01 is approved again, spec-kitty agent action implement WP03 --mission {MISSION_SLUG} --agent <agent>" in printed
+    reentry = f"spec-kitty agent action implement WP03 --mission {MISSION_SLUG} --agent <agent>"
+    assert f"WP03: to take in WP01's changes while WP03 is in progress, re-enter it: {reentry}" in printed
     assert "git rebase" not in printed
 
 

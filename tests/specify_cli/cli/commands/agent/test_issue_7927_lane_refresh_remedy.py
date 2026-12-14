@@ -86,3 +86,15 @@ def test_mission_without_a_sync_point_merges_its_base_instead_of_rebasing(tmp_pa
 
     assert "  git merge --no-edit kitty/mission-m" in lines
     assert not any("git rebase" in line for line in lines)
+
+
+def test_only_a_for_review_move_against_the_coordination_branch_gets_the_sync_command(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Re-entry merges the coordination branch only, and sends an in-review WP back / refuses an approved one."""
+    from specify_cli.cli.commands.agent.tasks_parsing_validation import _lane_sync_available
+
+    repo_root, mission, coord_branch = _build_two_lane_coord_mission(tmp_path, monkeypatch, mission_slug="lane-refresh-scope-7927")
+
+    assert _lane_sync_available(repo_root, mission, coord_branch, "for_review") is True
+    assert _lane_sync_available(repo_root, mission, coord_branch, "approved") is False
+    assert _lane_sync_available(repo_root, mission, coord_branch, "done") is False
+    assert _lane_sync_available(repo_root, mission, "refs/remotes/origin/some-lane", "for_review") is False
