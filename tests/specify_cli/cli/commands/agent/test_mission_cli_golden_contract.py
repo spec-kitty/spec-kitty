@@ -474,8 +474,6 @@ def test_setup_plan_unresolved_error_envelope_keys(runner: CliRunner, tmp_path: 
         (d / "meta.json").write_text(json.dumps({"mission_slug": slug, "mission_id": mission_id}), encoding="utf-8")
     _git(tmp_path, "add", "-A")
     _git(tmp_path, "commit", "-m", "two missions")
-    # The SaaS-auth FR-011 guard fires first when sync is opt-in; the mission
-    # detection (PLAN_CONTEXT_UNRESOLVED) is the surface under test here.
     monkeypatch.chdir(tmp_path)
 
     result = runner.invoke(mission_app, ["setup-plan", "--json"], catch_exceptions=False)

@@ -127,8 +127,6 @@ def _run_setup_plan(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> dict[str
     """
     from specify_cli.cli.commands.agent import mission as mission_mod
 
-    # Disable the autouse SaaS-sync flag so setup-plan does not refuse on the
-    # unauthenticated hosted-sync guard (which fires before mission detection).
     monkeypatch.chdir(tmp_path)
     captured: dict[str, object] = {}
 

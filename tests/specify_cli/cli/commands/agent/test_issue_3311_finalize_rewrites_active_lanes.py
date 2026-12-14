@@ -66,10 +66,6 @@ _SEEDED_PLANNING_SHA = "deadbeef000deadbeef000deadbeef000deadbeef"
 def test_ownership_only_amendment_preserves_established_lanes_and_provenance(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    # Keep finalize-tasks on the offline path: tests/conftest.py enables SaaS sync
-    # globally, which can let a machine-local daemon-owner record short-circuit
-    # finalize before these assertions run (mirrors the source module's autouse
-    # guard, which does not apply to this importing module).
     # The workspace is not a git repository, and an unreadable lane-tip listing now refuses
     # instead of reading as "no tips": stand in the listing of a repository that recorded none.
     monkeypatch.setattr("specify_cli.lanes.lane_tip.recorded_tip_branches", lambda _root: frozenset())
