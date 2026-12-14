@@ -41,8 +41,8 @@ pytestmark = [pytest.mark.integration, pytest.mark.git_repo, pytest.mark.timeout
 _TARGET = "feat/x"
 
 
-def _setup(tmp_path: Path) -> _Mission:
-    """A one-WP ``lanes_with_coord`` Mission targeting ``feat/x`` (FR-001 and FR-002)."""
+def _setup(tmp_path: Path, *, topology: str | None = "lanes_with_coord") -> _Mission:
+    """A one-WP Mission targeting ``feat/x`` (FR-001 and FR-002): ``lanes_with_coord``, or a default Mission (*topology* ``None``)."""
     env = _env(tmp_path)
     repo = tmp_path / "repo"
     repo.mkdir()
@@ -58,7 +58,7 @@ def _setup(tmp_path: Path) -> _Mission:
     _git(repo, "checkout", "-q", "-b", _TARGET)
     created = _sk(
         (repo, env),
-        *("agent", "mission", "create", "fx", "--mission-type", "software-dev", "--topology", "lanes_with_coord"),
+        *("agent", "mission", "create", "fx", "--mission-type", "software-dev", *(("--topology", topology) if topology else ())),
         *("--branch-strategy", "already-confirmed", "--target-branch", _TARGET, "--friendly-name", "fx"),
         *("--purpose-tldr", "fx", "--purpose-context", "QA fixture.", "--json"),
         check=True,
@@ -322,3 +322,38 @@ def test_a_write_under_an_open_consolidation_record_of_a_landed_mission_warns(tm
         warning = " ".join(proc.stderr.split())
         assert str(record) in warning and coordination in warning, proc.stderr[-2000:]
         assert "spec-kitty consolidate --resume" in warning and "spec-kitty consolidate --abort" in warning, proc.stderr[-2000:]
+
+
+def test_a_landed_default_mission_is_never_sent_to_its_retained_mission_branch(tmp_path: Path) -> None:
+    """#8176 fold: a stale checkout with no ``meta.json`` must not be routed to the retained, un-landed Mission branch.
+
+    The retained Mission branch's ``meta.json`` still records ``mission_branch`` and no
+    ``merged_at``; the target's copy records the landing. The refusal names the target, and
+    following its remedy (a topic branch made from the target) commits the verdict there.
+    """
+    mission = _setup(tmp_path, topology=None)
+    retained = f"kitty/mission-{mission.slug}"
+    _consolidate(mission, keep=True)
+    assert retained in _heads(mission), "fixture: the Mission branch must be retained"
+    root_commit = _git(mission.repo, "rev-list", "--max-parents=0", "HEAD").splitlines()[-1]
+    _git(mission.repo, "switch", "-q", "-c", "stale", root_commit)
+    before = _heads(mission)
+
+    emitted = _sk(mission, "agent", "status", "emit", "WP01", "--to", "planned", "--actor", "operator", "--force", "--reason", "r", "--mission", mission.slug)
+
+    out = " ".join((emitted.stdout + emitted.stderr).split())
+    assert emitted.returncode != 0, out
+    assert "PLANNING_CHECKOUT_MISSING" in out and "Traceback" not in out, out
+    assert f"git switch {retained}" not in out, out
+    assert f"`git switch -c <topic> {_TARGET}`" in out, out
+    assert _heads(mission) == before
+
+    _git(mission.repo, "switch", "-q", "-c", "verdict/fr-002", _TARGET)  # the printed remedy
+    payload = _verdict(mission, "pass")
+
+    assert payload["_rc"] == 0 and payload["write_status"] == "committed", payload
+    assert payload["destination_surface"] == "verdict/fr-002", payload
+    after = _heads(mission)
+    assert after[retained] == before[retained], "nothing may be committed to the retained Mission branch"
+    assert after[_TARGET] == before[_TARGET]
+    assert _fr002_on(mission, "verdict/fr-002") == "pass"
