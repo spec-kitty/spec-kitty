@@ -17,6 +17,7 @@ Three guards land here:
 
 from __future__ import annotations
 
+import json
 import subprocess
 from pathlib import Path
 
@@ -94,6 +95,10 @@ def test_two_review_cycles_never_write_inline_review_feedback_key(tmp_path: Path
 
     tasks_dir = repo / "kitty-specs" / mission_slug / "tasks"
     tasks_dir.mkdir(parents=True)
+    # Record the Mission: placement refuses a review-cycle write for a Mission
+    # folder nothing records (#8176), so a real review cycle needs its meta.json.
+    meta = {"mission_slug": mission_slug, "mission_id": "01KXSETSCA0000000000000000", "target_branch": "main", "topology": "single_branch"}
+    (tasks_dir.parent / "meta.json").write_text(json.dumps(meta), encoding="utf-8")
     wp_path = tasks_dir / f"{wp_slug}.md"
     wp_path.write_text(
         '---\nwork_package_id: "WP01"\ntitle: "Test Task"\n---\n\n# WP01 Prompt\n',
