@@ -27,10 +27,10 @@ from dataclasses import dataclass, field
 from itertools import permutations
 from typing import Any
 
-__all__ = ["MAX_ROWS_PER_SEED_ID", "LogNotReducible", "SeedConflictPlan", "SeedRow", "plan_seed_conflicts"]
+__all__ = ["LogNotReducible", "SeedConflictPlan", "SeedRow", "plan_seed_conflicts"]
 
 #: Every order of the rows is reduced, so the group size is bounded (5 rows: 120 orders).
-MAX_ROWS_PER_SEED_ID = 5
+_MAX_ROWS_PER_SEED_ID = 5
 
 
 class LogNotReducible(Exception):
@@ -87,6 +87,25 @@ def _reduces_to(reduce_log: Callable[[Sequence[str]], str], lines: Sequence[str]
         return False
 
 
+def _remembering(reduce_log: Callable[[Sequence[str]], str]) -> Callable[[Sequence[str]], str]:
+    """*reduce_log* that reduces one list of lines once (rows that are exact copies repeat lists)."""
+    seen: dict[tuple[str, ...], str | LogNotReducible] = {}
+
+    def reduce_once(lines: Sequence[str]) -> str:
+        key = tuple(lines)
+        if key not in seen:
+            try:
+                seen[key] = reduce_log(lines)
+            except LogNotReducible as exc:
+                seen[key] = exc
+        result = seen[key]
+        if isinstance(result, LogNotReducible):
+            raise result
+        return result
+
+    return reduce_once
+
+
 def _survivor(
     lines: Sequence[str],
     group: Sequence[SeedRow],
@@ -94,8 +113,8 @@ def _survivor(
     reduce_log: Callable[[Sequence[str]], str],
 ) -> SeedRow | str:
     """The row to keep for one id, or the reason no row is dropped."""
-    if len(group) > MAX_ROWS_PER_SEED_ID:
-        return f"{len(group)} rows share the id; this repair checks at most {MAX_ROWS_PER_SEED_ID}"
+    if len(group) > _MAX_ROWS_PER_SEED_ID:
+        return f"{len(group)} rows share the id; this repair checks at most {_MAX_ROWS_PER_SEED_ID}"
     if not all(_reduces_to(reduce_log, reordered, baseline) for reordered in _reorderings(lines, group)):
         return "what the Mission reduces to depends on the order of these rows, so no row is the right one in every clone"
     positions = {row.position for row in group}
@@ -111,6 +130,8 @@ def plan_seed_conflicts(
     lines: Sequence[str],
     rows: Sequence[SeedRow],
     reduce_log: Callable[[Sequence[str]], str],
+    *,
+    on_conflict: Callable[[str, int], None] | None = None,
 ) -> SeedConflictPlan:
     """Decide, per seed ``event_id`` whose rows differ, which row stays.
 
@@ -123,10 +144,15 @@ def plan_seed_conflicts(
     Among several such rows the one whose line sorts first as plain text is kept.
     An id with no such row is in ``refused`` with the reason, and so is every id
     when the log does not reduce or the drops together would change the result.
+
+    Each check reduces the whole log, once per order of an id's rows, so a long log
+    takes seconds per id: *on_conflict* is called with the id and its row count before
+    the id is checked. A list of lines already reduced in this call is not reduced again.
     """
     groups = _conflicting_seed_groups(rows)
     if not groups:
         return SeedConflictPlan()
+    reduce_log = _remembering(reduce_log)
     try:
         baseline = reduce_log(lines)
     except LogNotReducible as exc:
@@ -134,6 +160,8 @@ def plan_seed_conflicts(
     plan = SeedConflictPlan()
     dropped: set[int] = set()
     for event_id, group in groups.items():
+        if on_conflict is not None:
+            on_conflict(event_id, len(group))
         choice = _survivor(lines, group, baseline, reduce_log)
         if isinstance(choice, str):
             plan.refused[event_id] = choice
