@@ -46,7 +46,7 @@ The enforced layer chain is:
 kernel <- charter <- {glossary, runtime, mission_runtime} <- specify_cli
 ```
 
-`charter.offering` holds the doctrine code the former top-level doctrine package was
+`charter.offering` holds the doctrine code the former top-level doctrine source tree was
 relocated into (Convergence #3881); its deprecation shim was removed (#805).
 
 > **Direction (2026-10-12):** `charter` is slated to leave this in-tree layer chain and become
