@@ -42,12 +42,14 @@ See also: docs/guides/how-to/installation/install-and-upgrade.md
 from __future__ import annotations
 
 import functools
+import io
 import json
 import os
 import subprocess
 import sys
 from collections.abc import Iterator, Sequence
 from contextlib import contextmanager, suppress
+from dataclasses import dataclass
 from kernel.clock import now_utc
 from pathlib import Path
 from typing import TYPE_CHECKING, Annotated, Any
@@ -724,6 +726,79 @@ def _check_project_not_too_new(
 # ---------------------------------------------------------------------------
 
 
+@dataclass(frozen=True)
+class _MigrationForecast:
+    """What a dry run of the candidate migrations says the run would apply (#7993).
+
+    The plan table and the confirm prompt are built from this, not from the candidate
+    list: the candidates are every declared migration the ledger has not settled, and
+    most of them are usually not needed on the tree in front of the run.
+    """
+
+    candidates: int
+    would_apply: frozenset[str] = frozenset()
+    not_needed: frozenset[str] = frozenset()
+    #: The migration whose dry run failed and stopped the forecast, or ``None``.
+    stopped_at: str | None = None
+    #: Why no forecast could be made at all, or ``None`` when one was made.
+    unavailable: str | None = None
+
+    @property
+    def count(self) -> int:
+        return len(self.would_apply)
+
+    def verdict(self, migration_id: str) -> str:
+        if migration_id in self.would_apply:
+            return "would apply"
+        if migration_id in self.not_needed:
+            return "not needed"
+        if migration_id == self.stopped_at:
+            return "would fail"
+        return "not forecast"
+
+    def title(self) -> str:
+        if self.unavailable is not None:
+            return f"Migration Plan: {self.candidates} candidates (no forecast)"
+        return f"Migration Plan: {self.count} of {self.candidates} would apply"
+
+    def prompt(self) -> str:
+        if self.unavailable is not None:
+            return f"Apply up to {self.candidates} migration(s)? (no forecast: {self.unavailable})"
+        if self.stopped_at is not None:
+            return f"Apply {self.count} migration(s)? (the forecast stopped at {self.stopped_at}, which would fail; later candidates were not checked)"
+        if self.count == self.candidates:
+            return f"Apply {self.count} migration(s)?"
+        return f"Apply {self.count} migration(s)? ({self.candidates - self.count} of the {self.candidates} candidates are not needed on the current tree)"
+
+
+def _forecast_migrations(project_path: Path, target_version: str, candidates: int) -> _MigrationForecast:
+    """Dry-run the main checkout's migrations: the verdicts ``upgrade --dry-run`` reports (#7993).
+
+    The runner is the one authority for what a run applies, so the forecast asks it in
+    dry-run mode (no worktree pass, nothing written) rather than counting candidates.
+    """
+    from rich.console import Console
+
+    from specify_cli.upgrade.runner import MigrationRunner
+
+    if candidates == 0:
+        return _MigrationForecast(candidates=0)
+    try:
+        result = MigrationRunner(project_path, Console(file=io.StringIO())).upgrade(target_version, dry_run=True, include_worktrees=False)
+    except Exception as exc:  # noqa: BLE001 -- the forecast only informs the prompt; the real run reports its own failure
+        return _MigrationForecast(candidates=candidates, unavailable=str(exc) or type(exc).__name__)
+    settled = set(result.migrations_applied) | set(result.migrations_skipped)
+    stopped_at = next((mid for mid in result.migration_results if mid not in settled), None)
+    if not result.success and stopped_at is None:
+        return _MigrationForecast(candidates=candidates, unavailable="; ".join(result.errors) or "the dry run failed")
+    return _MigrationForecast(
+        candidates=candidates,
+        would_apply=frozenset(result.migrations_applied),
+        not_needed=frozenset(result.migrations_skipped),
+        stopped_at=stopped_at if not result.success else None,
+    )
+
+
 def _show_migration_plan_and_confirm(
     migrations_needed: Sequence[BaseMigration],
     *,
@@ -732,6 +807,7 @@ def _show_migration_plan_and_confirm(
     dry_run: bool,
     verbose: bool,
     confirm: bool,
+    target_version: str,
 ) -> None:
     """T021: render the migration-plan table and gate on the confirm prompt.
 
@@ -747,17 +823,23 @@ def _show_migration_plan_and_confirm(
     instead of letting ``typer.confirm``'s ``typer.Abort`` crash an otherwise
     healthy run.
     """
+    prompts = not dry_run and not confirm
+    if json_output and not prompts:
+        return
+    forecast = _forecast_migrations(project_path, target_version, len(migrations_needed))
     if not json_output:
-        table = Table(title="Migration Plan", show_lines=False, header_style="bold cyan")
+        table = Table(title=forecast.title(), show_lines=False, header_style="bold cyan")
         table.add_column("Migration", style="bright_white")
         table.add_column("Description", style="dim")
         table.add_column("Target", style="cyan")
+        table.add_column("Forecast")
 
         for migration in migrations_needed:
             table.add_row(
                 migration.migration_id,
                 migration.description,
                 migration.target_version,
+                forecast.verdict(migration.migration_id),
             )
 
         console.print(table)
@@ -818,11 +900,8 @@ def _show_migration_plan_and_confirm(
             console.print()
 
     # T034 — confirm uses `confirm` (yes or force) instead of bare `force`
-    if not dry_run and not confirm:
-        proceed = safe_confirm(
-            f"Apply {len(migrations_needed)} migration(s)?",
-            default=True,
-        )
+    if prompts:
+        proceed = safe_confirm(forecast.prompt(), default=True)
         if not proceed:
             console.print("[yellow]Upgrade cancelled.[/yellow]")
             raise typer.Exit(0)
@@ -2777,6 +2856,7 @@ def upgrade(
                 dry_run=dry_run,
                 verbose=verbose,
                 confirm=confirm,
+                target_version=target_version,
             )
 
             # auto_commit: the runner commits each worktree's upgrade churn on its

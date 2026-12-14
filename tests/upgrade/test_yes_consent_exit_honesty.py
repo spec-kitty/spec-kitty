@@ -135,6 +135,7 @@ def test_show_migration_plan_confirm_not_invoked_with_yes(tmp_path: Path, monkey
         dry_run=False,
         verbose=False,
         confirm=True,
+        target_version="4.0.0",
     )
 
     spy.assert_not_called()
@@ -155,6 +156,7 @@ def test_show_migration_plan_prompt_still_appears_without_yes(tmp_path: Path, mo
         dry_run=False,
         verbose=False,
         confirm=False,
+        target_version="4.0.0",
     )
 
     spy.assert_called_once_with("Apply 0 migration(s)?", default=True)
@@ -172,6 +174,7 @@ def test_show_migration_plan_confirm_declined_cancels_with_exit_zero(tmp_path: P
             dry_run=False,
             verbose=False,
             confirm=False,
+            target_version="4.0.0",
         )
     assert exc_info.value.exit_code == 0
 
@@ -195,6 +198,7 @@ def test_show_migration_plan_confirm_eof_cancels_cleanly_not_uncaught_abort(tmp_
             dry_run=False,
             verbose=False,
             confirm=False,
+            target_version="4.0.0",
         )
     assert exc_info.value.exit_code == 0
 
