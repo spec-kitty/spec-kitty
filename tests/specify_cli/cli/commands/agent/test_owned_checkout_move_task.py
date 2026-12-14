@@ -221,11 +221,9 @@ def test_move_task_starts_work_finalized_in_linked_checkout(finalized_checkouts,
     assert json.loads(committed.splitlines()[-1])["delta"]["note"] == "owned note"
 
 
-def test_owned_move_task_completes_with_sync_active(finalized_checkouts, monkeypatch):
-    """#3980: the ``OWNED_SYNC_UNSUPPORTED`` refusal is gone — an owned
-    ``move-task --to doing`` completes with hosted sync on (the fan-out
-    handlers on the emit seam are bounded and non-raising, and the Zeitgeist
-    moment handler no-ops without a session/team)."""
+def test_owned_move_task_completes_without_a_sync_refusal(finalized_checkouts, monkeypatch):
+    """#3980: the ``OWNED_SYNC_UNSUPPORTED`` refusal is gone, so an owned
+    ``move-task --to doing`` completes."""
     primary, owned, sibling = finalized_checkouts
     monkeypatch.chdir(owned)
     monkeypatch.setenv("SPECIFY_REPO_ROOT", str(owned))

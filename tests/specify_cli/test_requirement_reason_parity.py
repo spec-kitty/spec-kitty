@@ -56,8 +56,8 @@ _SPEC_FIXTURE = """# Test Spec
 
 
 @pytest.fixture(autouse=True)
-def _disable_saas_sync(monkeypatch: pytest.MonkeyPatch) -> None:
-    """Keep every gate on its offline path (CLAUDE.md test policy).
+def _allow_protected_branch_commits(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Let the fixtures commit on ``main``.
 
     The map-requirements fixtures commit on ``main`` in a non-git ``tmp_path``
     -- the documented operator escape hatch is the ONE sanctioned waiver for
