@@ -389,7 +389,7 @@ def _record_no_version(project: Path, shape: str, *, keep_ledger: bool = False) 
     _git(project, "commit", "-qm", f"records no version ({shape})")
 
 
-_NO_VERSION_SHAPES = ["no-metadata", "null-version", "no-version-key", "empty-version"]
+_NO_VERSION_SHAPES = ["null-version", "no-version-key", "empty-version"]
 
 
 @pytest.mark.parametrize("shape", _NO_VERSION_SHAPES)
@@ -408,11 +408,7 @@ def test_a_project_that_records_no_version_and_has_no_ledger_refuses_changes_but
     repair = _sk(root, env, "migrate", "backfill-identity")
     init = _sk(root, env, "init", ".", "--ai", "claude", "--non-interactive")
     upgrade = _sk(root, env, "upgrade", "--yes")
-    # A report that needs a readable schema has none to read without metadata, as for a
-    # project that records no schema; the always-safe reports run in every shape.
-    reports = [_sk(root, env, "migrate", "ledger"), _sk(root, env, "doctor", "identity")]
-    if shape != "no-metadata":
-        reports.append(_sk(root, env, "agent", "config", "list"))
+    reports = [_sk(root, env, *args) for args in (("migrate", "ledger"), ("doctor", "identity"), ("agent", "config", "list"))]
 
     for refused in (changed, repair):
         out = refused.stdout + refused.stderr
@@ -480,3 +476,20 @@ def test_the_user_global_runtime_home_is_not_a_project_the_floor_judges(tmp_path
 
     out = ran.stdout + ran.stderr
     assert _GATE_TEXT not in out and "UPGRADE_FLOOR_REFUSED" not in out, out
+
+
+def test_a_kittify_without_metadata_keeps_its_not_initialized_verdict_except_in_upgrade(project: tuple[Path, dict[str, str]]) -> None:
+    """With no metadata file at all, only ``upgrade`` judges the project by its ledger (#8216 scope).
+
+    A ``.kittify/`` without ``metadata.yaml`` is the gate's not-initialized state and
+    ``init``'s FR-007 back-up-then-proceed case, so neither refuses it; ``upgrade`` still
+    does. This pins the boundary, which is a recorded residual, not a guarantee to keep.
+    """
+    root, env = project
+    _record_no_version(root, "no-metadata")
+
+    changed = _sk(root, env, "agent", "config", "add", "codex")
+    upgrade = _sk(root, env, "upgrade", "--yes")
+
+    assert changed.returncode == 0 and _GATE_TEXT not in changed.stdout + changed.stderr, changed.stdout + changed.stderr
+    assert upgrade.returncode == 1 and "UPGRADE_FLOOR_REFUSED" in upgrade.stdout + upgrade.stderr, upgrade.stdout + upgrade.stderr

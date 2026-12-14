@@ -479,11 +479,10 @@ def _refuse_project_below_upgrade_floor(project_path: Path) -> None:
     """Exit 1 when the upgrade floor refuses the existing project in *project_path*.
 
     That is a ``.kittify/metadata.yaml`` recording a Spec Kitty version below the upgrade
-    floor or one that does not parse, and (#8216) a ``.kittify/`` that records no version
-    and whose migration ledger does not show the floor, the rule ``spec-kitty upgrade``
-    applies. A ``.kittify/`` this release initialized carries that ledger evidence, so the
-    FR-007 back-up-then-proceed case (a reset, a failed re-run) still proceeds; a directory
-    without ``.kittify/`` is a fresh project and is never refused.
+    floor or one that does not parse, and (#8216) one that records no version where the
+    migration ledger does not show the floor, the rule ``spec-kitty upgrade`` applies. A
+    ``.kittify/`` without a metadata file is the FR-007 back-up-then-proceed case (a failed
+    earlier init, a reset), which init keeps.
     """
     from specify_cli import __version__  # noqa: PLC0415
     from specify_cli.upgrade.floor import UPGRADE_FLOOR_VERSION, recorded_version_shortfall  # noqa: PLC0415
@@ -497,7 +496,7 @@ def _refuse_project_below_upgrade_floor(project_path: Path) -> None:
         # Restamping such a project would let `upgrade` skip every migration it never ran.
         _console.print(
             f"[red]UPGRADE_FLOOR_REFUSED:[/red] this directory already contains a Spec Kitty configuration (.kittify/) "
-            f"that records no Spec Kitty version, and {escape(shortfall.ledger_shortfall or '')}, so it cannot be shown to be "
+            f"whose metadata records no Spec Kitty version, and {escape(shortfall.ledger_shortfall or '')}, so it cannot be shown to be "
             f"at {floor} or later. If Spec Kitty {floor} or later last upgraded it, restore .kittify/metadata.yaml from the "
             f"project's history (git log -- .kittify/metadata.yaml). Otherwise upgrade it through an earlier release first "
             f"(install spec-kitty-cli=={floor}, run `spec-kitty upgrade` and commit, then return to this release), or "
@@ -1247,9 +1246,10 @@ def init(  # noqa: C901
     # written. Re-running init there used to stamp this release's version and seed the
     # migration ledger, which let `spec-kitty upgrade` pass the floor without the
     # transformations this release no longer ships.
-    # #8216: a project that records NO version (metadata.yaml missing, or no usable
-    # spec_kitty.version) is judged as `spec-kitty upgrade` judges it, by its migration
-    # ledger, and refused when the ledger does not show the floor.
+    # #8216: metadata.yaml that records NO usable spec_kitty.version is judged as
+    # `spec-kitty upgrade` judges it, by its migration ledger, and refused when the ledger
+    # does not show the floor. Not closed: a .kittify/ with no metadata.yaml at all (the
+    # FR-007 case) is not refused here; `spec-kitty upgrade` still refuses it.
     _refuse_project_below_upgrade_floor(project_path)
 
     # T004 — Idempotency check: exit 0 cleanly if already initialized.

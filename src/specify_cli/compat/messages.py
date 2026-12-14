@@ -123,9 +123,9 @@ _UNPARSEABLE_RECORDED_VERSION = (
 #: not show the floor (#8216). Like the unparseable text it is the floor's case, worded
 #: for this reason; ``upgrade`` and ``init`` refuse such a project too.
 _UNRECORDED_VERSION = (
-    "This project records no Spec Kitty version (.kittify/metadata.yaml is missing or names none) and {ledger_shortfall}, "
+    "This project's .kittify/metadata.yaml records no Spec Kitty version and {ledger_shortfall}, "
     "so it cannot be shown to be at {floor} or later and this command cannot run.\n"
-    "If Spec Kitty {floor} or later last upgraded it, restore .kittify/metadata.yaml: git log -- .kittify/metadata.yaml shows its earlier versions.\n"
+    "If Spec Kitty {floor} or later last upgraded it, restore spec_kitty.version in that file: git log -- .kittify/metadata.yaml shows its earlier versions.\n"
     'Otherwise see "Upgrading a project older than {floor}" in the Spec Kitty upgrade guide.'
 )
 
