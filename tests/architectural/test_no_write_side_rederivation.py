@@ -2040,6 +2040,9 @@ def test_coord_writer_allow_list_filters_only_a_matching_composite_key() -> None
 
 def test_write_dir_consumer_modules_are_all_in_the_root_walk_scope() -> None:
     """Every ``write_dir`` consumer module is scanned by the first grammar's ``root_walk`` kind."""
+    # A verification expectation, not an architectural minimum: it stops the scan
+    # scope from shrinking unnoticed. Legitimate consolidation may leave fewer
+    # consumers; lower the number in the change that removes them.
     assert len(_WRITE_DIR_CONSUMER_MODULES) >= 23
     for module in _WRITE_DIR_CONSUMER_MODULES:
         assert module.is_file(), f"write_dir consumer module missing: {module}"
