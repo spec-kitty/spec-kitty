@@ -119,7 +119,6 @@ FILLED_ACCEPTANCE_MATRIX: dict[str, object] = {
     "mission_slug": MISSION_SLUG,
     "mission_number": "",
     "mission_type": "software-dev",
-    **ACCEPTED_META_FIELDS,
     "overall_verdict": "pass",
     "criteria": [
         {

@@ -52,6 +52,7 @@ from specify_cli.lanes.persistence import write_lanes_json
 from specify_cli.consolidation.config import MergeStrategy
 from specify_cli.consolidation.state import ConsolidationState, save_state
 from tests.terminus.conftest import implementer_claim_events, record_evidence_prerequisites
+from tests._meta_write_support import ACCEPTED_META_FIELDS
 
 pytestmark = [pytest.mark.git_repo, pytest.mark.non_sandbox]
 
@@ -123,6 +124,7 @@ def _write_meta(feature_dir: Path) -> None:
         "mid8": MISSION_ID[:8],
         "mission_number": None,
         "mission_type": "software-dev",
+        **ACCEPTED_META_FIELDS,
         "target_branch": "main",
         "coordination_branch": COORD_BRANCH,
         "purpose_tldr": "coord-topology merge regression (#1772)",

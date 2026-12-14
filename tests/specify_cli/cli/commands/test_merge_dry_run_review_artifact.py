@@ -172,7 +172,7 @@ def test_preflight_detects_rejected_review_artifact_on_approved_wp(
     state; the ``review_result`` event on the SAME transition is what the
     gate actually consults (see ``_rejection_review_result``'s docstring).
     """
-    mission = create_mission_fixture(tmp_path)
+    mission = create_mission_fixture(tmp_path, accepted=True)
     write_work_package(mission, WorkPackageSpec(lane="approved"))
     append_status_event(
         mission,
@@ -211,7 +211,7 @@ def test_preflight_detects_rejected_review_artifact_on_approved_wp(
 
 def test_preflight_passes_on_clean_mission(tmp_path: Path) -> None:
     """The preflight returns ``passed=True`` when no conflicts exist (dry-run success path stays clean)."""
-    mission = create_mission_fixture(tmp_path)
+    mission = create_mission_fixture(tmp_path, accepted=True)
     write_work_package(mission, WorkPackageSpec(lane="approved"))
     append_status_event(
         mission,
@@ -251,7 +251,7 @@ def test_dry_run_emits_rejected_review_artifact_conflict(
 
     from specify_cli.cli.commands.consolidate import consolidate as merge
 
-    mission = create_mission_fixture(tmp_path)
+    mission = create_mission_fixture(tmp_path, accepted=True)
     write_work_package(mission, WorkPackageSpec(lane="approved"))
     append_status_event(
         mission,
@@ -319,7 +319,7 @@ def test_dry_run_emits_review_artifact_schema_invalid(
 
     from specify_cli.cli.commands.consolidate import consolidate as merge
 
-    mission = create_mission_fixture(tmp_path)
+    mission = create_mission_fixture(tmp_path, accepted=True)
     write_work_package(mission, WorkPackageSpec(lane="approved"))
     append_status_event(
         mission,
@@ -369,7 +369,7 @@ def test_dry_run_human_emits_rejected_review_artifact_conflict(
 
     from specify_cli.cli.commands.consolidate import consolidate as merge
 
-    mission = create_mission_fixture(tmp_path)
+    mission = create_mission_fixture(tmp_path, accepted=True)
     write_work_package(mission, WorkPackageSpec(lane="approved"))
     append_status_event(
         mission,
@@ -421,7 +421,7 @@ def test_dry_run_human_emits_review_artifact_schema_invalid(
 
     from specify_cli.cli.commands.consolidate import consolidate as merge
 
-    mission = create_mission_fixture(tmp_path)
+    mission = create_mission_fixture(tmp_path, accepted=True)
     write_work_package(mission, WorkPackageSpec(lane="approved"))
     append_status_event(
         mission,
@@ -475,7 +475,7 @@ def test_real_merge_schema_preflight_does_not_write_merge_state(
     from specify_cli.cli.commands.consolidate import _run_lane_based_consolidation_locked
     from specify_cli.consolidation.state import get_state_path
 
-    mission = create_mission_fixture(tmp_path)
+    mission = create_mission_fixture(tmp_path, accepted=True)
     write_work_package(mission, WorkPackageSpec(lane="approved"))
     append_status_event(
         mission,
