@@ -861,6 +861,14 @@ def _closed_packages(
     return {dotted for pkg, dotted in closed.items() if not any(other in pkg.parents for other in closed)}
 
 
+def test_drained_dead_module_categories_stay_empty() -> None:
+    """Categories 4 and 6 were drained; a module is deleted or re-homed, not added back here."""
+    assert not _CATEGORY_4_BACKCOMPAT_SHIMS, "operator ruling 2026-12-14: category 4 (back-compat shims) stays empty; delete the shim and re-anchor its callers"
+    assert not _CATEGORY_6_FROZEN_RUNTIME_REEXPORTS, (
+        "operator ruling 2026-12-14: category 6 (frozen runtime re-exports) stays empty; do not re-export from _internal_runtime"
+    )
+
+
 def test_no_package_is_only_imported_by_itself() -> None:
     """Pin the package-closure invariant as a two-way ratchet.
 

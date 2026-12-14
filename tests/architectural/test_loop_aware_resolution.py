@@ -197,6 +197,13 @@ def test_no_unallowlisted_hand_rolled_loop_translation() -> None:
     )
 
 
+def test_allowlist_is_empty() -> None:
+    assert not ALLOWLIST, (
+        "operator ruling 2026-12-14: the loop-aware allowlist stays empty; "
+        "resolve the path through kernel.resolution.resolve_rejecting_loops instead of adding an entry"
+    )
+
+
 def test_every_allowlist_entry_is_a_real_violation() -> None:
     """T018.3: anti-staleness -- every allowlist entry must resolve to, and suppress, a real hit today."""
     allowed, errors = _resolved_allowlist()
