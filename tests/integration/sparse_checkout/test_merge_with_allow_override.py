@@ -25,6 +25,7 @@ from specify_cli.git.sparse_checkout import (
     require_no_sparse_checkout,
 )
 from specify_cli.consolidation import entry_preflight
+from tests._meta_write_support import ACCEPTED_META_FIELDS
 
 
 pytestmark = [pytest.mark.integration, pytest.mark.git_repo]
@@ -55,6 +56,7 @@ def _init_git_repo(repo: Path) -> None:
                 "mission_slug": "feat-test",
                 "mission_id": "01KFEATTEST000000000000000",
                 "target_branch": "main",
+                **ACCEPTED_META_FIELDS,
             }
         ),
         encoding="utf-8",

@@ -51,6 +51,7 @@ import specify_cli.status  # noqa: F401  # import-order guard
 
 from specify_cli.cli.commands.consolidate import consolidate as merge
 from tests.consolidation.executor_family import patch_executor_family
+from tests._meta_write_support import ACCEPTED_META_FIELDS
 
 pytestmark = [pytest.mark.integration, pytest.mark.git_repo, pytest.mark.non_sandbox]
 
@@ -114,6 +115,7 @@ def _write_meta(feature_dir: Path, mission_slug: str, *, purpose: str) -> None:
         "mission_id": "01M2SK75000000000000002745",
         "mission_number": None,
         "mission_type": "software-dev",
+        **ACCEPTED_META_FIELDS,
         "target_branch": TARGET_BRANCH,
         "purpose_tldr": "#2745 merge --skip-lanes CLI-surface regression",
         "purpose_context": purpose,

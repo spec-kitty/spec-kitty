@@ -44,6 +44,7 @@ from unittest.mock import MagicMock, patch
 import pytest
 from typer.testing import Result
 from specify_cli.consolidation import phase_bookkeeping
+from tests._meta_write_support import record_fixture_acceptance
 
 pytestmark = [pytest.mark.git_repo, pytest.mark.non_sandbox]
 
@@ -692,6 +693,7 @@ def test_single_branch_mission_survives_implement_and_merge_end_to_end(
         _seed_wp_approved(feature_dir, slug, wp_id)
     _git(repo, "add", "-A")
     _git(repo, "commit", "-m", f"chore({slug}): WPs approved")
+    record_fixture_acceptance(repo, slug)  # #8241: consolidate refuses an unaccepted Mission
 
     with _real_merge_external_mocks(repo):
         _run_lane_based_consolidation(

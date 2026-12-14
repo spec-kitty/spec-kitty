@@ -34,6 +34,7 @@ from specify_cli.coordination.surface_resolver import (
     resolve_status_surface_with_anchor,
 )
 from specify_cli.status import MissionStatus
+from tests._meta_write_support import ACCEPTED_META_FIELDS
 
 pytestmark = [pytest.mark.unit, pytest.mark.git_repo]
 
@@ -78,6 +79,7 @@ def _seed_mission(
         "mission_slug": slug,
         "mission_type": mission_type,
         "target_branch": _TARGET_BRANCH,
+        **ACCEPTED_META_FIELDS,
         "friendly_name": slug,
     }
     if coordination_branch is not None:
