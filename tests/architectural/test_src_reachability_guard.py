@@ -3,7 +3,10 @@
 Enumerates every importable src package under the 6 wheel roots (fs-walk of
 ``__init__.py`` subpackages + loose top-level modules, data-only packages
 excluded per F18) and partitions them against the committed MEASURED baseline in
-``.github/ci-foreign-coverage-baseline.json``:
+``.github/ci-foreign-coverage-baseline.json``. Source code may import only the root of
+``mission_runtime``, and some tests import through the root too, so for that package the scan
+follows the root's own re-exports: a name imported from the root reaches the
+submodule the root takes it from. The partition:
 
 * **Truly-dark baseline (shrink-only, hard-fail on GROWTH)** — a package imported
   by NO test anywhere (in-matrix ∪ out-of-matrix ∪ nightly). The strongest
