@@ -338,7 +338,7 @@ _CATEGORY_3_EXTERNAL_CLI_ENTRYPOINTS: frozenset[str] = frozenset(
 # Fully drained by unshim-wave1 WP02 (#2289): ``specify_cli.tasks_support``
 # was the last documented back-compat shim; its ~35 test sites were re-anchored
 # onto ``specify_cli.task_utils`` and the module deleted, so this category is now
-# empty (baseline category_4_backcompat_shims: 0).
+# empty.
 #
 # 0 -> 1 -> 0: ``doctrine`` (src/doctrine.py, the CR-06 deprecation shim added by
 # charter-code-topology-01M152G1) was deleted past its 3.3.0 removal release
