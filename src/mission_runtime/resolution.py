@@ -1373,10 +1373,10 @@ class PlanningCheckoutMissing(RuntimeError):
         )
 
     @classmethod
-    def for_explicit_target(cls, mission_slug: str, planning_branch: str, *, remote: str | None = None, reason: str | None = None) -> PlanningCheckoutMissing:
-        """The refusal of a Mission whose planning branch is its target (#7980, #8176): the explicit wording."""
+    def for_explicit_target(cls, mission_slug: str, planning_branch: str, *, remote: str | None = None) -> PlanningCheckoutMissing:
+        """The refusal of a covered explicit Mission, whose planning branch is its target (#7980): the explicit wording."""
         refusal = cls(mission_slug, planning_branch, remote=remote)
-        refusal.args = (planning_checkout_missing_message(mission_slug, planning_branch, remote=remote, reason=reason),)
+        refusal.args = (planning_checkout_missing_message(mission_slug, planning_branch, remote=remote),)
         return refusal
 
 
@@ -1503,6 +1503,7 @@ def _branch_claiming_mission(repo_root: Path, mission_slug: str) -> _ClaimingBra
 #: Every local branch and every remote-tracking ref: a Mission's target branch has no namespace.
 _ALL_BRANCH_PATTERNS = ("refs/heads/", "refs/remotes/")
 _KITTY_SPECS_TREE = "kitty-specs/"
+_LOCAL_REFS = "refs/heads/"
 
 
 @dataclass(frozen=True)
@@ -1616,11 +1617,112 @@ def _mission_branch_refusal(recorded: Sequence[_RecordingRef]) -> PlanningChecko
     return remote_refusal
 
 
-def _planned_on_target_refusal(repo_root: Path, recorded: Sequence[_RecordingRef]) -> PlanningCheckoutMissing | None:
-    """The refusal naming the target branch that records the Mission, certified by that branch's own ``meta.json``.
+def _other_checkout_holding(repo_root: Path, branch: str) -> str | None:
+    """The worktree, other than *repo_root*, that has the local *branch* checked out; ``None`` when none does or git cannot say.
 
-    A Mission that plans on its target commits its ``meta.json`` there, and a landed Mission's
-    files live there too: a local target recording the Mission decides, landed or not. A
+    One ``for-each-ref`` read, made only while a refusal is being worded.
+    """
+    from kernel.git import run_git
+
+    try:
+        held = run_git(repo_root, "for-each-ref", "--format=%(worktreepath)", f"refs/heads/{branch}").stdout.decode("utf-8", errors="replace").strip()
+    except GitCommandError:
+        return None
+    if not held or Path(held).resolve() == repo_root.resolve():
+        return None
+    return held
+
+
+def _refusal_with_text(directory: str, branch: str, text: str, *, remote: str | None = None) -> PlanningCheckoutMissing:
+    refusal = PlanningCheckoutMissing(directory, branch, remote=remote)
+    refusal.args = (f"{PLANNING_CHECKOUT_MISSING}: {text}",)
+    return refusal
+
+
+_NOTHING_WRITTEN = "Nothing was written."
+_ROOT_CHECKOUT = "the repository root checkout"
+
+
+def _target_branch_refusal(repo_root: Path, directory: str, target: str, *, remote: str | None = None) -> PlanningCheckoutMissing:
+    """The refusal of a not-landed Mission recorded on its own target branch, worded for the state it is printed in.
+
+    The text speaks of the Mission's files, not of planning files only: a status or review
+    write meets it too. When the target exists only on a remote, the remedy creates it first.
+    When another worktree holds it, ``git switch`` in the repository root checkout would be
+    refused by git, so the remedy frees the branch first (this guard reads the root checkout).
+    """
+    switch = f"run `git switch {target}` in {_ROOT_CHECKOUT}"
+    if remote:
+        where = f"exists only as {remote}/{target}, which records this Mission's meta.json"
+        remedy = f"Create the branch with `git branch {target} {remote}/{target}`, then {switch}"
+    else:
+        where = f"records this Mission's meta.json, and {_ROOT_CHECKOUT} holds none"
+        holder = _other_checkout_holding(repo_root, target)
+        remedy = switch[0].upper() + switch[1:]
+        if holder:
+            remedy = (
+                f"The worktree {holder} has {target} checked out, so git refuses `git switch {target}` in {_ROOT_CHECKOUT}, "
+                f"which is the checkout this check reads. Free the branch (`git switch --detach` in {holder}), then {switch}"
+            )
+    text = f"the target branch {target} of Mission {directory!r} {where}; the Mission's files are written on {target}. {_NOTHING_WRITTEN} {remedy}, then retry."
+    return _refusal_with_text(directory, target, text, remote=remote)
+
+
+def _short_branch_name(refname: str) -> str:
+    return refname.removeprefix(_LOCAL_REFS).removeprefix("refs/remotes/")
+
+
+def _is_local_target_record(record: _RecordingRef) -> bool:
+    target = record.meta.get("target_branch")
+    return isinstance(target, str) and bool(target) and record.refname == f"{_LOCAL_REFS}{target}"
+
+
+def _landing_carrier_rank(record: _RecordingRef) -> int:
+    """The local target first, then any other local branch, then a remote-tracking ref."""
+    if _is_local_target_record(record):
+        return 0
+    return 1 if record.refname.startswith(_LOCAL_REFS) else 2
+
+
+def _landed_refusal(repo_root: Path, recorded: Sequence[_RecordingRef]) -> PlanningCheckoutMissing | None:
+    """The refusal of a Mission that has landed: it wins over a stale record on a retained Mission branch (#8149, #8176).
+
+    ``consolidate --keep-branch`` leaves the Mission branch with its pre-landing ``meta.json``
+    (``mission_branch`` set, no ``merged_at``). Read alone, that record sends every write to
+    the retained branch, where nothing reaches the target. A record carrying ``merged_at`` on a
+    branch outside the ``kitty/mission-`` namespace says the Mission landed; the local target's
+    own record is the authority, so a target that records the Mission without ``merged_at``
+    (for example after a reopen) is not landed whatever another branch says. ``merged_at`` is
+    read off the ref: :func:`mission_runtime.landing.mission_has_landed` needs a checked-out
+    directory, and there is none in this state.
+
+    The remedy is the closed-phase route (operator ruling 2026-12-13): a record made after
+    consolidation is committed on a branch that carries the landing and is not protected.
+    """
+    if any(_is_local_target_record(record) and not record.meta.get("merged_at") for record in recorded):
+        return None
+    carriers = [record for record in recorded if record.meta.get("merged_at") and not _short_branch_name(record.refname).startswith(_MISSION_BRANCH_PREFIX)]
+    if not carriers:
+        return None
+    record = min(carriers, key=lambda candidate: (_landing_carrier_rank(candidate), candidate.refname))
+    carrier = _short_branch_name(record.refname)
+    read_only = ""
+    if _is_local_target_record(record) and _other_checkout_holding(repo_root, carrier) is None:
+        read_only = f" To only read its files, run `git switch {carrier}` there instead."
+    text = (
+        f"Mission {record.directory!r} has landed on {carrier}, and {_ROOT_CHECKOUT} holds no meta.json for it. {_NOTHING_WRITTEN} "
+        f"After consolidation a Mission record (a verdict, a status or review record) is committed on the branch of the checkout "
+        f"the command runs from; that branch must carry the Mission's landing and must not be protected. "
+        f"Run `git switch -c <topic> {carrier}` in {_ROOT_CHECKOUT}, then retry.{read_only}"
+    )
+    return _refusal_with_text(record.directory, carrier, text)
+
+
+def _planned_on_target_refusal(repo_root: Path, recorded: Sequence[_RecordingRef]) -> PlanningCheckoutMissing | None:
+    """The refusal naming the target branch that records a not-landed Mission, certified by that branch's own ``meta.json``.
+
+    A Mission that plans on its target commits its ``meta.json`` there: a local target
+    recording the Mission decides (a landed one was refused by :func:`_landed_refusal`). A
     remote-tracking record counts only for a not-landed Mission whose local target does not
     record it: with no local branch the remedy creates it; with one, the local branch is behind.
     """
@@ -1631,25 +1733,24 @@ def _planned_on_target_refusal(repo_root: Path, recorded: Sequence[_RecordingRef
         target = record.meta.get("target_branch")
         if not isinstance(target, str) or not target:
             continue
-        landed = bool(record.meta.get("merged_at"))
-        if record.refname == f"refs/heads/{target}":
-            # Landed or not, the Mission's files live on its own target: the local branch decides.
-            return PlanningCheckoutMissing.for_explicit_target(record.directory, target, reason=_META_ABSENT_IN_ROOT)
+        if _is_local_target_record(record):
+            return _target_branch_refusal(repo_root, record.directory, target)
         rest = record.refname.removeprefix("refs/remotes/")
-        if rest != record.refname and rest.endswith(f"/{target}") and not landed:
+        if rest != record.refname and rest.endswith(f"/{target}") and not record.meta.get("merged_at"):
             remote_hit = remote_hit or (record, target, rest[: -len(target) - 1])
     if remote_hit is None:
         return None
     record, target, remote = remote_hit
-    if not ref_exists(repo_root, f"refs/heads/{target}"):
-        return PlanningCheckoutMissing.for_explicit_target(record.directory, target, remote=remote)
-    refusal = PlanningCheckoutMissing(record.directory, target, remote=remote)
-    refusal.args = (
-        f"{PLANNING_CHECKOUT_MISSING}: the planning branch {target} (the target branch) of Mission {record.directory!r} is behind {remote}/{target}, "
-        f"which records this Mission's meta.json. Bring {target} up to date with {remote}/{target} (for example `git merge --ff-only {remote}/{target}` "
-        f"with {target} checked out), then retry.",
+    if not ref_exists(repo_root, f"{_LOCAL_REFS}{target}"):
+        return _target_branch_refusal(repo_root, record.directory, target, remote=remote)
+    return _refusal_with_text(
+        record.directory,
+        target,
+        f"the target branch {target} of Mission {record.directory!r} is behind {remote}/{target}, "
+        f"which records this Mission's meta.json. {_NOTHING_WRITTEN} Bring {target} up to date with {remote}/{target} "
+        f"(for example `git merge --ff-only {remote}/{target}` with {target} checked out), then retry.",
+        remote=remote,
     )
-    return refusal
 
 
 MISSION_METADATA_UNRECORDED = "MISSION_METADATA_UNRECORDED"
@@ -1665,7 +1766,6 @@ _UNRECORDED_HANDLE = (
     "so the checked-out branch is not used as a guess. Check the handle (`spec-kitty doctor identity` lists the Missions "
     "and any folder without meta.json), then retry."
 )
-_META_ABSENT_IN_ROOT = "records this Mission's meta.json, and the repository root checkout holds none"
 
 
 def _root_holds_a_recorded_directory(main_root: Path, recorded: Sequence[_RecordingRef], *, resolver: MissionResolver | None = None) -> bool:
@@ -1729,7 +1829,7 @@ def refuse_unplaced_mission(main_root: Path, mission_slug: str, *, resolver: Mis
         recorded = tuple(record for record in recorded if record.directory == mission_slug)
     if _root_holds_a_recorded_directory(main_root, recorded, resolver=resolver):
         return
-    refusal = _mission_branch_refusal(recorded) or _planned_on_target_refusal(main_root, recorded)
+    refusal = _landed_refusal(main_root, recorded) or _mission_branch_refusal(recorded) or _planned_on_target_refusal(main_root, recorded)
     if refusal is not None:
         raise refusal
     if recorded:

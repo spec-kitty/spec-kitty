@@ -218,3 +218,61 @@ def test_a_mission_recorded_only_in_the_working_tree_under_its_composed_name_is_
     )
 
     assert resolve_placement_only(repo, "fx", kind=MissionArtifactKind.STATUS_STATE).ref == _TARGET
+
+
+def _landed_with_a_retained_mission_branch(tmp_path: Path) -> Path:
+    """A default Mission landed on its target (``merged_at`` there); its retained Mission branch keeps the un-landed record."""
+    repo = _repo(tmp_path)
+    meta = {**_settled_default_meta(), "topology": "single_branch"}
+    del meta["coordination_branch"]
+    git_out(repo, "switch", "-q", "-c", _MISSION_BRANCH)
+    mission_dir = repo / "kitty-specs" / _SLUG
+    mission_dir.mkdir(parents=True)
+    (mission_dir / "meta.json").write_text(json.dumps(meta), encoding="utf-8")
+    git_out(repo, "add", "-A")
+    git_out(repo, "commit", "-q", "-m", "meta")
+    git_out(repo, "switch", "-q", _TARGET)
+    git_out(repo, "merge", "-q", "--no-ff", _MISSION_BRANCH, "-m", "land")
+    landed = {key: value for key, value in meta.items() if key != "mission_branch"} | {"merged_at": "2026-12-01T00:00:00+00:00"}
+    (mission_dir / "meta.json").write_text(json.dumps(landed), encoding="utf-8")
+    git_out(repo, "add", "-A")
+    git_out(repo, "commit", "-q", "-m", "landed")
+    return repo
+
+
+@pytest.mark.parametrize("kind", [MissionArtifactKind.SPEC, MissionArtifactKind.STATUS_STATE, MissionArtifactKind.ACCEPTANCE_MATRIX])
+def test_a_landed_mission_is_never_sent_to_its_retained_mission_branch(tmp_path: Path, kind: MissionArtifactKind) -> None:
+    """Both refs record the Mission; the target's landed record wins over the stale Mission-branch one (the #8149 stranding)."""
+    repo = _landed_with_a_retained_mission_branch(tmp_path)
+    git_out(repo, "switch", "-q", "-c", "unrelated", "main")
+
+    with pytest.raises(mission_runtime.PlanningCheckoutMissing) as refusal:
+        resolve_placement_only(repo, _SLUG, kind=kind)
+
+    text = str(refusal.value)
+    assert refusal.value.mission_branch == _TARGET
+    assert _MISSION_BRANCH not in text  # the retained branch is never a destination once the Mission landed
+    assert f"has landed on {_TARGET}" in text
+    assert f"`git switch -c <topic> {_TARGET}`" in text  # a record after close: a topic branch that carries the landing
+    assert "Nothing was written" in text
+
+
+def test_a_target_held_by_another_worktree_is_not_offered_as_a_switch(tmp_path: Path) -> None:
+    """``git switch <target>`` is refused by git while another worktree holds the branch: the remedy names that worktree."""
+    repo = _repo(tmp_path)
+    mission_dir = repo / "kitty-specs" / _SLUG
+    mission_dir.mkdir(parents=True)
+    (mission_dir / "meta.json").write_text(json.dumps(_explicit_meta_on_target()), encoding="utf-8")
+    git_out(repo, "add", "-A")
+    git_out(repo, "commit", "-q", "-m", "planned on target")
+    git_out(repo, "switch", "-q", "-c", "unrelated", "main")
+    holder = tmp_path / "holder"
+    git_out(repo, "worktree", "add", "-q", str(holder), _TARGET)
+
+    with pytest.raises(mission_runtime.PlanningCheckoutMissing) as refusal:
+        resolve_placement_only(repo, _SLUG, kind=MissionArtifactKind.STATUS_STATE)
+
+    text = str(refusal.value)
+    assert str(holder.resolve()) in text
+    assert "git switch --detach" in text
+    assert "spec, plan" not in text  # a status write is not told about planning files only
