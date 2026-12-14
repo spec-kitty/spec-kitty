@@ -73,3 +73,17 @@ def test_excerpt_without_a_summary_section_is_marked_incomplete(tmp_path: Path, 
     assert f"{len(omitted)} more are not shown" in text
     assert "Read the full charter:" in text
     assert "charter.md" in text.split("Read the full charter:", 1)[1]
+
+
+@pytest.mark.parametrize("as_json", [True, False], ids=["json", "text"])
+def test_summary_content_that_is_not_shown_is_marked_incomplete(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, as_json: bool) -> None:
+    # An authored section that also holds prose and other list styles.
+    charter_md = "# Project Charter\n\n## Policy Summary\n\nAll code MUST be reviewed.\n\n- dash rule\n\n* star rule\n1. numbered rule\n"
+
+    text = _context_text(tmp_path, monkeypatch, charter_md, as_json=as_json)
+
+    assert "dash rule" in text
+    not_shown = [part for part in ("All code MUST be reviewed.", "star rule", "numbered rule") if part not in text]
+    if not_shown:
+        assert "INCOMPLETE" in text
+        assert "charter.md" in text.split("INCOMPLETE", 1)[1]

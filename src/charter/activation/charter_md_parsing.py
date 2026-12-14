@@ -35,17 +35,25 @@ _FALLBACK_BULLET_LIMIT = 8
 
 @dataclass(frozen=True)
 class PolicySummary:
-    """The policy bullets delivered to an agent, and whether they are complete.
+    """The policy bullets delivered to an agent, and what they leave out.
 
-    ``items`` holds every bullet of the ``## Policy Summary`` section
+    ``items`` holds every ``-`` bullet of the ``## Policy Summary`` section
     (``from_section`` true), or a bounded excerpt of the document's bullets when
     the charter has no such section. ``omitted`` counts the bullets the excerpt
-    leaves out; it is always 0 for an authored section.
+    leaves out; it is always 0 for an authored section. ``unshown_lines`` counts
+    the section's lines that belong to no ``-`` bullet (prose, other list styles,
+    sub-headings); it is only counted for an authored section.
     """
 
     items: tuple[str, ...] = ()
     omitted: int = 0
     from_section: bool = True
+    unshown_lines: int = 0
+
+    @property
+    def complete(self) -> bool:
+        """True when ``items`` is everything the authored section says."""
+        return self.from_section and not self.omitted and not self.unshown_lines
 
 
 def _extract_policy_summary(content: str) -> PolicySummary:
@@ -54,48 +62,69 @@ def _extract_policy_summary(content: str) -> PolicySummary:
 
     if start is None:
         # Fallback: an excerpt of the document's bullets, marked as such.
-        bullets = _collect_bullets(lines, stop_at_section=False)
+        bullets, _ = _collect_bullets(lines, stop_at_section=False)
         kept = bullets[:_FALLBACK_BULLET_LIMIT]
         return PolicySummary(items=tuple(kept), omitted=len(bullets) - len(kept), from_section=False)
 
-    return PolicySummary(items=tuple(_collect_bullets(lines[start + 1 :], stop_at_section=True)))
+    bullets, unshown = _collect_bullets(lines[start + 1 :], stop_at_section=True)
+    return PolicySummary(items=tuple(bullets), unshown_lines=unshown)
 
 
-def _is_bullet_closer(stripped: str) -> bool:
-    """A heading or a horizontal rule: it ends the open bullet and is no bullet itself."""
-    return stripped.startswith("#") or (len(stripped) >= 3 and set(stripped) == {"-"})
+_BULLET, _CONTINUATION, _RULE, _SECTION_END, _OTHER = range(5)
 
 
-def _collect_bullets(lines: list[str], *, stop_at_section: bool) -> list[str]:
-    """Collect ``-`` bullets, each joined with its continuation lines.
+def _classify(line: str, *, in_fence: bool, open_bullet: bool, after_blank: bool) -> int:
+    """Say what a non-blank line is to the bullet scan."""
+    stripped = line.strip()
+    indented = line[0] in " \t"
+    if not in_fence:
+        if stripped.startswith("## ") and not indented:
+            return _SECTION_END
+        if stripped == "-" or stripped.startswith("- "):
+            return _BULLET
+        if len(stripped) >= 3 and set(stripped) == {"-"}:
+            return _RULE
+        if stripped.startswith("#") and not indented:
+            return _OTHER
+    if open_bullet and (indented or not after_blank):
+        return _CONTINUATION
+    return _OTHER
+
+
+def _collect_bullets(lines: list[str], *, stop_at_section: bool) -> tuple[list[str], int]:
+    """Collect ``-`` bullets joined with their continuation lines, and count the rest.
 
     A continuation line is a non-bullet line that directly follows its bullet,
     or an indented one after a blank line. With ``stop_at_section`` the scan
-    ends at the next ``## `` heading.
+    ends at the next ``## `` heading outside a code fence. The second value
+    counts the non-blank lines that ended up in no bullet (horizontal rules
+    and empty bullets aside), so a caller can say they were not delivered.
     """
     bullets: list[str] = []
-    open_bullet = False
-    after_blank = False
+    unshown = 0
+    open_bullet = in_fence = after_blank = False
     for line in lines:
         stripped = line.strip()
         if not stripped:
             after_blank = True
             continue
-        if stop_at_section and stripped.startswith("## "):
+        kind = _classify(line, in_fence=in_fence, open_bullet=open_bullet, after_blank=after_blank)
+        if kind == _SECTION_END and stop_at_section:
             break
-        if _is_bullet_closer(stripped):
-            open_bullet = False
-        elif stripped.startswith("-"):
-            item = stripped.lstrip("- ").strip()
+        if stripped.startswith("```"):
+            in_fence = not in_fence
+        if kind == _BULLET:
+            item = stripped[1:].strip()
             open_bullet = bool(item)
             if item:
                 bullets.append(item)
-        elif open_bullet and (not after_blank or line[0] in " \t"):
+        elif kind == _CONTINUATION:
             bullets[-1] = f"{bullets[-1]} {stripped}"
         else:
             open_bullet = False
+            unshown += kind != _RULE
         after_blank = False
-    return bullets
+    return bullets, unshown
 
 
 def _find_section_start(lines: list[str], heading: str) -> int | None:
