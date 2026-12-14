@@ -190,7 +190,16 @@ backfill  →  verify  →  reader cutover  →  writer cutover
      a row that, kept alone, leaves what the Mission reduces to unchanged in
      every order of the id's rows, and among several such rows the one whose
      line sorts first as plain text. When no row qualifies it reports the id
-     and changes nothing.
+     and leaves the Mission directory as it found it (the run's audit manifest
+     under `.kittify/mission-state-audit/` is still written). Rows that differ
+     only in whitespace or key order are the same row: the first in file order
+     stays, so two clones' logs can differ in bytes and still reduce the same.
+     Clones that held different subsets of the rows can keep different rows;
+     they converge when the repair is run again after their logs are merged.
+     The dropped rows are written to the quarantine copy before the log is
+     rewritten. Each check reduces the whole log once per order of an id's
+     rows (at most 5 rows per id), so on a log of several thousand events it
+     takes seconds per id; the command prints one line per id it checks.
 2. **Verify** — read back persisted events; confirm the reduced snapshot equals
    the pre-migration frontmatter/checkbox state (count + value parity), for
    every seeded slot.
