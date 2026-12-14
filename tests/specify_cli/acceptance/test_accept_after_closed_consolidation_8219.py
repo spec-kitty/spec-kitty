@@ -188,6 +188,8 @@ def test_accept_after_closed_consolidation_refuses_by_name_and_writes_nothing(tm
     # The remedy names the supported order, not a lane restore.
     message = str(payload["error"])
     assert "before `spec-kitty consolidate`" in message, message
+    # A Mission that landed through a pull request merge commit has a working route; the message names it.
+    assert f"spec-kitty accept --mission {_SLUG} --mode pr --merge-commit <sha>" in message, message
     assert "IMPLEMENTATION_UNREADABLE" not in output, output
     # Nothing was written: no commit, no working-tree change, no status event, no meta.json stamp.
     assert _snapshot(repo, fd) == before
