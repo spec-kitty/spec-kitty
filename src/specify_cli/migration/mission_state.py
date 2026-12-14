@@ -28,6 +28,8 @@ if TYPE_CHECKING:
     from specify_cli.status.models import StatusSnapshot
     from specify_cli.status.wp_metadata import WPMetadata
 
+from spec_kitty_events import SpecKittyEventsError
+
 from kernel.git import GitCommandError, is_tracked, status_entries
 from kernel.locks import LockNotAcquired, SyncMachineFileLock, machine_file_lock
 from specify_cli.context.mission_resolver import is_mission_dir, tracked_mission_paths
@@ -51,6 +53,7 @@ from specify_cli.mission_metadata import (
     write_meta,
 )
 from specify_cli.meta_keys import MISSION_ID_KEY, MISSION_NUMBER_KEY
+from specify_cli.migration.seed_conflict import LogNotReducible, SeedConflictPlan, SeedRow, plan_seed_conflicts
 from specify_cli.migration.canonicalization import (
     CanonicalPipelineResult,
     CanonicalRule,
@@ -58,8 +61,8 @@ from specify_cli.migration.canonicalization import (
     MigrationContext,
     apply_rules,
 )
-from specify_cli.status import ULID_PATTERN, Lane, StatusEvent, extend_mission_write_lock_to_moved_key, is_migration_actor, mission_write_lock
-from specify_cli.status import materialize_snapshot, materialize_to_json
+from specify_cli.status import ULID_PATTERN, Lane, StatusEvent, StoreError, extend_mission_write_lock_to_moved_key, is_migration_actor, mission_write_lock
+from specify_cli.status import materialize_snapshot, materialize_snapshot_from_text, materialize_to_json
 from specify_cli.status import (
     ANNOTATION_KIND,
     decode_actor,
@@ -1642,7 +1645,9 @@ def _canonicalize_status_rows(
         )
         for row in rows
     ]
-    survivors = _duplicate_seed_survivors([result.row for result in results if result.error is None and result.row is not None])
+    seed_plan = _seed_conflict_plan(mission_dir, rows, results)
+    for seed_id, reason in sorted(seed_plan.refused.items()):
+        errors.append(f"{rel}: seed event_id {seed_id}: rows differ and none was dropped: {reason}. {_SEED_CONFLICT_UNREPAIRED}")
 
     for row, result in zip(rows, results, strict=True):
         old_sha = _sha256_text(row.text)
@@ -1665,8 +1670,9 @@ def _canonicalize_status_rows(
 
         event_id = _event_id(result.row)
         actions = list(result.actions)
-        survivor = survivors.get(event_id) if event_id else None
-        if event_id in seen_event_ids or (survivor is not None and _seed_row_key(result.row) != survivor):
+        kept_line = seed_plan.keep.get(event_id) if event_id else None
+        duplicate = event_id in seen_event_ids if kept_line is None else row.line_number != kept_line
+        if duplicate:
             actions.append("duplicate_event_id_dropped")
             # Quarantine before dropping: duplicates observed so far have been
             # byte-identical to their survivor, but a *divergent* duplicate would
@@ -1701,44 +1707,50 @@ def _canonicalize_status_rows(
     return canonical_lines, row_changes, quarantine_lines, errors, seen_event_ids
 
 
-def _seed_row_key(row: Mapping[str, Any]) -> str:
-    """Content key that orders reconstruction-seed rows sharing one ``event_id``.
-
-    For a lane event it is the reducer's own key (``spec_kitty_events.diary``: sorted
-    JSON of the typed event), so the row this repair keeps is the row every read
-    already folded. The reducer has no such rule for an annotation; it is keyed on
-    its own sorted JSON.
-    """
-    payload: Mapping[str, Any] = row
-    if "kind" not in row:
-        try:
-            payload = StatusEvent.from_dict(dict(row)).to_dict()
-        except (KeyError, ValueError, TypeError, AttributeError):
-            payload = row
-    return json.dumps(payload, sort_keys=True, default=str)
+_SEED_CONFLICT_UNREPAIRED = (
+    "The rows are migration seeds that two clones or two releases wrote differently under one id. "
+    "Decide which of them states the work package correctly, remove the others from the log by hand, commit, and run the repair again"
+)
 
 
-def _duplicate_seed_survivors(rows: Sequence[Mapping[str, Any]]) -> dict[str, str]:
-    """The row to keep, by ``event_id``, where every row sharing that id is a reconstruction seed.
+def _reduced_log(mission_dir: Path, lines: Sequence[str]) -> str:
+    """What a list of log lines reduces to, as the text ``status.json`` would hold."""
+    text = "".join(f"{line}\n" for line in lines)
+    try:
+        return str(materialize_to_json(materialize_snapshot_from_text(mission_dir, text, existing_snapshot_text=None)))
+    except (StoreError, SpecKittyEventsError, ValueError, KeyError, TypeError, OSError) as exc:
+        raise LogNotReducible(str(exc)) from exc
+
+
+def _seed_conflict_plan(mission_dir: Path, rows: Sequence[_RawJsonlRow], results: Sequence[_CanonicalRowResult]) -> SeedConflictPlan:
+    """Which row stays, by line number, for each seed ``event_id`` whose rows differ.
 
     A seed's ``event_id`` is derived from its Mission, work package and field, not
     from its content, so two clones (or two releases) can write different rows under
-    one id. Keeping the first row in file order would make the result depend on which
-    clone merged which; the smallest content key (:func:`_seed_row_key`) is the same
-    in every clone. An id with one content, or with any row a live actor wrote, is
-    absent: the caller keeps the first occurrence, as before.
+    one id. The row kept is one the reducer already lets win: with that row alone
+    for the id, the log reduces to exactly what it reduces to now, in every order of
+    the id's rows (:mod:`specify_cli.migration.seed_conflict`). So the repair changes
+    no reduced slot, and every clone keeps the same row. Where no row qualifies the
+    id is refused and the repair writes nothing. An id with one content, or with any
+    row a live actor wrote, is not planned: the caller keeps its first occurrence.
     """
-    keys_by_id: dict[str, set[str]] = {}
-    all_seeds: dict[str, bool] = {}
-    for row in rows:
-        event_id = _event_id(row)
-        if not event_id:
-            continue  # rows without an id are never duplicates of each other
-        actor = row.get("actor")
-        is_seed = isinstance(actor, (str, dict)) and is_migration_actor(actor)
-        keys_by_id.setdefault(event_id, set()).add(_seed_row_key(row))
-        all_seeds[event_id] = all_seeds.get(event_id, True) and is_seed
-    return {event_id: min(keys) for event_id, keys in keys_by_id.items() if len(keys) > 1 and all_seeds[event_id]}
+    if any(result.error is not None for result in results):
+        return SeedConflictPlan()  # the repair stops on the row errors; nothing is dropped
+    lines: list[str] = []
+    seed_rows: list[SeedRow] = []
+    line_numbers: list[int] = []
+    for row, result in zip(rows, results, strict=True):
+        if result.row is None:
+            continue  # quarantined: not part of the repaired log
+        event_id = _event_id(result.row)
+        if event_id:
+            actor = result.row.get("actor")
+            is_seed = isinstance(actor, (str, dict)) and is_migration_actor(actor)
+            seed_rows.append(SeedRow(position=len(lines), event_id=event_id, payload=row.data, text=row.text, is_seed=is_seed))
+        lines.append(_canonical_line(row, result.row, verbatim=result.verbatim, actions=result.actions))
+        line_numbers.append(row.line_number)
+    plan = plan_seed_conflicts(lines, seed_rows, lambda candidate: _reduced_log(mission_dir, candidate))
+    return SeedConflictPlan(keep={event_id: line_numbers[position] for event_id, position in plan.keep.items()}, refused=plan.refused)
 
 
 # ---------------------------------------------------------------------------

@@ -19,6 +19,7 @@ from __future__ import annotations
 
 import json
 from pathlib import Path
+from typing import Any
 
 import pytest
 
@@ -41,10 +42,10 @@ def _seed_rows(feature_dir: Path) -> list[dict[str, object]]:
     return [row for row in rows if isinstance(row.get("actor"), dict) and row["actor"].get("tool") == b.BACKFILL_ACTOR]
 
 
-def _two_clones(tmp_path: Path, **kwargs: object) -> tuple[Path, Path]:
+def _two_clones(tmp_path: Path, **kwargs: Any) -> tuple[Path, Path]:
     """Two checkouts of one Mission whose WP01 was claimed by a different local process in each."""
-    clone_a = build_mission(tmp_path / "a", shell_pid=4242, shell_pid_created_at="1735689600.0", **kwargs)  # type: ignore[arg-type]
-    clone_b = build_mission(tmp_path / "b", shell_pid=7777, shell_pid_created_at="1735700000.0", **kwargs)  # type: ignore[arg-type]
+    clone_a = build_mission(tmp_path / "a", shell_pid=4242, shell_pid_created_at="1735689600.0", **kwargs)
+    clone_b = build_mission(tmp_path / "b", shell_pid=7777, shell_pid_created_at="1735700000.0", **kwargs)
     return clone_a, clone_b
 
 
