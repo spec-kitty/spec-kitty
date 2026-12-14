@@ -112,13 +112,17 @@ and so `PlacementSeam.write_target`, raises one of these for every artifact kind
 These are `RuntimeError`s, not `ActionContextError`s: several callers read the latter as
 "unresolvable" and fall back to the checked-out branch.
 
-Two cases are outside this guard:
+Three cases are outside this guard:
 
 - `PlacementSeam.write_dir` does not run it. A command that writes into the working tree
   without committing (`orchestrator-api append-history`, `agent tasks add-history`) still
   writes, exit 0, for a Mission that nothing records. Whether to guard it is with the operator.
 - A `meta.json` that is present but records no `target_branch` is not "absent": the target
   is still read from the checked-out branch, as before.
+- A landing read off a ref is a `merged_at` that parses as a timestamp, the rule the
+  checked-out read uses, but it does not read the lifecycle event log: a target branch that
+  kept `merged_at` after a `MissionReopened` recorded elsewhere still reads as landed here.
+  `spec-kitty mission reopen` clears `merged_at` too, so this needs a ref that missed the reopen.
 
 **This is the intent, not a landed invariant with zero exceptions** — see
 [Honest bounds](#honest-bounds) for the measured count of direct callers that reach either root

@@ -421,3 +421,17 @@ def test_one_directory_recorded_under_two_mission_ids_is_refused_as_ambiguous(tm
     assert "01M8BBBBBBBBBBBBBBBBBBBBBB" in str(refusal.value)
     assert "01M8CCCCCCCCCCCCCCCCCCCCCC" in str(refusal.value)
     assert "has landed" not in str(refusal.value)
+
+
+def test_an_unparseable_merged_at_on_the_target_is_not_a_landing(tmp_path: Path) -> None:
+    """The ref read uses the rule the checked-out read uses: only a ``merged_at`` that parses as a timestamp is a landing."""
+    repo = _repo(tmp_path)
+    _commit_meta(repo, _TARGET, _landed_meta(merged_at="yes"))
+    _leave_root_on_an_unrelated_branch(repo)
+
+    with pytest.raises(mission_runtime.PlanningCheckoutMissing) as refusal:
+        resolve_placement_only(repo, _SLUG, kind=MissionArtifactKind.STATUS_STATE)
+
+    assert f"`git switch {_TARGET}`" in str(refusal.value)
+    assert "has landed" not in str(refusal.value)
+    assert "git switch -c" not in str(refusal.value)
