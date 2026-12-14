@@ -308,7 +308,7 @@ def test_json_without_dry_run_errors_and_exits_one(tmp_path: Path, monkeypatch: 
     reached. Use a real fixture mission so resolution succeeds and the flow
     reaches the ``--json``-without-``--dry-run`` check.
     """
-    mission = create_mission_fixture(tmp_path)
+    mission = create_mission_fixture(tmp_path, accepted=True)
     monkeypatch.chdir(mission.repo_root)
     _patch_dry_run_git_boundaries(monkeypatch, mission)
     runner = CliRunner()
@@ -334,7 +334,7 @@ def test_resume_with_no_interrupted_merge_exits_one(tmp_path: Path, monkeypatch:
     mission (with no merge state written) so resolution succeeds and the flow
     reaches the no-interrupted-merge check.
     """
-    mission = create_mission_fixture(tmp_path)
+    mission = create_mission_fixture(tmp_path, accepted=True)
     monkeypatch.chdir(mission.repo_root)
     _patch_dry_run_git_boundaries(monkeypatch, mission)
     runner = CliRunner()
@@ -457,7 +457,7 @@ def _write_retention_spec(mission: MissionFixture) -> None:
 
 def test_clean_dry_run_json_payload_key_set_is_frozen(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     """``merge --dry-run --json`` on a clean mission carries exactly the contract keys."""
-    mission = create_mission_fixture(tmp_path)
+    mission = create_mission_fixture(tmp_path, accepted=True)
     write_work_package(mission, WorkPackageSpec(lane="approved"))
     append_status_event(
         mission,
@@ -490,7 +490,7 @@ def test_clean_dry_run_json_payload_key_set_is_frozen(tmp_path: Path, monkeypatc
 
 def test_retained_mission_requires_explicit_cleanup_choice(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     """A retained mission blocks default cleanup and honors explicit choices."""
-    mission = create_mission_fixture(tmp_path)
+    mission = create_mission_fixture(tmp_path, accepted=True)
     _write_retention_spec(mission)
     write_work_package(mission, WorkPackageSpec(lane="approved"))
     append_status_event(
@@ -548,7 +548,7 @@ def test_retained_mission_requires_explicit_cleanup_choice(tmp_path: Path, monke
 
 def test_real_merge_with_retention_never_reaches_default_cleanup(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     """Default cleanup is blocked before the real merge executor is entered."""
-    mission = create_mission_fixture(tmp_path)
+    mission = create_mission_fixture(tmp_path, accepted=True)
     _write_retention_spec(mission)
     monkeypatch.chdir(mission.repo_root)
     _patch_dry_run_git_boundaries(monkeypatch, mission)
@@ -595,7 +595,7 @@ def test_dry_run_json_emits_rejected_review_artifact_conflict(tmp_path: Path, mo
     ``review_result`` event on the SAME transition is what the gate
     actually consults.
     """
-    mission = create_mission_fixture(tmp_path)
+    mission = create_mission_fixture(tmp_path, accepted=True)
     write_work_package(mission, WorkPackageSpec(lane="approved"))
     append_status_event(
         mission,

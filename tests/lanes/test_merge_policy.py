@@ -37,6 +37,8 @@ def test_merge_dry_run_loads_lane_manifest(monkeypatch, tmp_path) -> None:
     # real run (#7267, MISSION_BRANCH_MISSING). This test is not about that refusal,
     # so model the branch as present.
     monkeypatch.setattr("specify_cli.consolidation.forecast._check_mission_branch", lambda *_a, **_k: (True, None))
+    # The lane manifest load is under test, not acceptance: this fixture Mission never accepts (#8241).
+    monkeypatch.setattr("specify_cli.consolidation.forecast.acceptance_not_recorded_refusal", lambda *_a, **_k: None)
 
     result = runner.invoke(cli_app, ["consolidate", "--json", "--dry-run", "--mission", "010-feat", "--target", "main"])
 
