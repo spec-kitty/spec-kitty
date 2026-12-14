@@ -1662,8 +1662,8 @@ def _mt_gate_created_paths(worktree_path: Path | None, dirty_before: tuple[str, 
 
     Lexical on purpose: a symlink the run created names itself, never its target. A test run's
     output is not a deliverable: the ``for_review`` auto-commit takes it only where it matches the
-    work package's ``owned_files``, and removes an unowned one only while it is untracked
-    (``_mt_keep_owned_lane_deliverables``). An unknown snapshot on either side yields nothing.
+    work package's ``owned_files``, and sets an untracked unowned one aside in the git common directory,
+    never deleting it (``_mt_keep_owned_lane_deliverables``): it may be the implementer's own. An unknown snapshot on either side yields nothing.
     """
     if worktree_path is None or dirty_before is None:
         return {}

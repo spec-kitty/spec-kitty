@@ -8,14 +8,15 @@ pathspec, and ``consolidate`` landed them on the target at exit 0.
 The guarantee pinned here, through the real CLI in subprocesses on a default-topology Mission
 (settled ``lanes_with_coord``, target ``main``, no ``--force``, no override):
 
-* the auto-commit carries the owned files only;
+* the auto-commit carries the owned files only, and only when no other dirty file is left: a move
+  that will be refused commits nothing, so the lane branch does not move;
 * every other dirty file stays on disk, byte for byte, and never enters the lane branch;
 * the move is refused (exit 1) and the refusal names each such file, in human and ``--json`` output;
 * the two ways out both work: remove the file, or commit it deliberately with ``safe-commit``,
   which still warns that the path is outside the work package's scope;
 * the pre-review gate's own test run output (here a real ``__pycache__`` entry) is spec-kitty's,
-  not the implementer's: it is removed rather than committed, so it never refuses a retry or the
-  later approval. A file of the same kind the implementer left before the gate ran is not the
+  not the implementer's: it is set aside in the git common directory (never deleted, never committed), so it
+  never refuses a retry or the later approval. A file of the same kind the implementer left before the gate ran is not the
   gate's, and is named like any other.
 
 The consolidate leg (nothing unowned reaches ``main``) is
@@ -55,7 +56,8 @@ def _configure_gate_scope(journey: Journey) -> None:
 
 
 def _pycache(checkout: Path) -> set[str]:
-    return {line[3:] for line in git(checkout, "status", "--porcelain", "--untracked-files=all").splitlines() if "__pycache__" in line}
+    lines = git(checkout, "status", "--porcelain", "--untracked-files=all").splitlines()
+    return {line[3:] for line in lines if "__pycache__" in line}
 
 
 def _head_files(checkout: Path) -> tuple[str, set[str]]:
@@ -90,6 +92,7 @@ def test_for_review_commits_owned_files_only_and_refuses_on_the_rest(tmp_path: P
     (lane1 / _STALE_PYC).write_bytes(b"stale")
     lane2 = _claim_with_dirty_work(journey, "WP02", "src/m2/real.py")
     (lane2 / _SHARED).write_text(_SHARED_EDITED, encoding="utf-8")
+    lane1_head, lane2_head = git(lane1, "rev-parse", "HEAD"), git(lane2, "rev-parse", "HEAD")
 
     # An untracked scratch file, moved from the repository root checkout.
     refused = journey.move("WP01", "for_review", agent="alice")
@@ -97,9 +100,10 @@ def test_for_review_commits_owned_files_only_and_refuses_on_the_rest(tmp_path: P
     assert refused.returncode == 1, f"a dirty file outside owned_files must refuse the move:\n{output}"
     assert _SCRATCH in output and "owned_files" in output, f"the refusal names the file and why it was left:\n{output}"
     assert "pre-review test run created" in output, f"fixture: the gate must have run and written output:\n{output}"
-    assert _pycache(lane1) == {_STALE_PYC}, "the gate's own output is removed; the implementer's stale file is not"
+    assert _pycache(lane1) == {_STALE_PYC}, "the gate's own output is set aside; the implementer's stale file is not"
     assert _STALE_PYC in output, "the implementer's stale file is named like any other left-out file"
-    assert _head_files(lane1) == (f"chore(WP01): {_AUTO_COMMIT_SUBJECT}", {"src/m1/real.py"}), "the owned deliverable is recovered, alone"
+    assert git(lane1, "rev-parse", "HEAD") == lane1_head, "a refused move commits nothing"
+    assert (lane1 / "src/m1/real.py").exists(), "the owned deliverable stays in the working tree"
     assert (lane1 / _SCRATCH).read_text(encoding="utf-8") == "scratch\n", "the unowned file stays on disk, untouched"
     assert _SCRATCH not in journey.tree(journey.lane_branch("WP01"))
 
@@ -107,8 +111,8 @@ def test_for_review_commits_owned_files_only_and_refuses_on_the_rest(tmp_path: P
     refused = journey.move("WP02", "for_review", agent="alice", cwd=lane2, json_output=True)
     assert refused.returncode == 1, refused.stdout + refused.stderr
     error = str(json.loads(refused.stdout)["error"])
-    assert _SHARED in error and "safe-commit" in error, f"the --json refusal carries the file and a way out:\n{error}"
-    assert _head_files(lane2) == (f"chore(WP02): {_AUTO_COMMIT_SUBJECT}", {"src/m2/real.py"})
+    assert _SHARED in error and "owned_files" in error, f"the --json refusal carries the file and why it was left:\n{error}"
+    assert git(lane2, "rev-parse", "HEAD") == lane2_head, "a refused move commits nothing"
     assert (lane2 / _SHARED).read_text(encoding="utf-8") == _SHARED_EDITED, "the edit stays in the working tree"
     assert git(journey.repo, "show", f"{journey.lane_branch('WP02')}:{_SHARED}") + "\n" == _SHARED_COMMITTED, "and is not on the lane branch"
     assert journey.lanes() == {"WP01": "in_progress", "WP02": "in_progress", "WP03": "planned"}, "a refused move changes no status"
@@ -119,7 +123,8 @@ def test_for_review_commits_owned_files_only_and_refuses_on_the_rest(tmp_path: P
     (lane1 / _STALE_PYC).unlink()
     moved = journey.move("WP01", "for_review", agent="alice")
     assert moved.returncode == 0, moved.stdout + moved.stderr
-    assert _pycache(lane1) == set(), "the retry's gate output is removed too"
+    assert _pycache(lane1) == set(), "the retry's gate output is set aside too"
+    assert _head_files(lane1) == (f"chore(WP01): {_AUTO_COMMIT_SUBJECT}", {"src/m1/real.py"}), "the owned deliverable is recovered, alone"
 
     # Way out 2: the file is part of the work, so it is committed deliberately. Still allowed, still warned about.
     deliberate = journey.sk("safe-commit", _SHARED, "-m", "feat(WP02): shared constant", "--to-branch", journey.lane_branch("WP02"), cwd=lane2)

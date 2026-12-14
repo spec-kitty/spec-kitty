@@ -3,7 +3,10 @@
 These drive the REAL ``_mt_commit_lane_deliverables`` on a real git lane checkout, with the
 workspace resolution stubbed, and then the REAL uncommitted-changes guard on what it left:
 
-* a dirty file outside ``owned_files`` is not committed, stays on disk and is named;
+* when every dirty file is owned, all of them are committed;
+* when any dirty file is outside ``owned_files``, NOTHING is committed (the guard will refuse, and
+  a refused move leaves HEAD, index and working tree unchanged), and every such file is named;
+* nothing is ever deleted, a file the pre-review test run created included;
 * a work package whose ownership cannot be read, or is empty, commits nothing (fail-safe,
   dispatcher decision on #7876) and names every dirty path with the reason;
 * the guard refuses on what was left, with the three ways out, and keeps the generic
@@ -121,15 +124,33 @@ def _head(repo: Path) -> str:
     return _git(repo, "rev-parse", "HEAD").strip()
 
 
-def test_only_owned_files_are_committed_and_the_rest_refuses(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]) -> None:
-    repo = _lane(tmp_path)
+def _index(repo: Path) -> str:
+    return _git(repo, "ls-files", "--stage")
 
-    st = _collect(repo, monkeypatch, work_package_owning(tmp_path / "tasks", "WP01", "src/owned/**"))
+
+def test_everything_owned_is_committed(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]) -> None:
+    repo = _lane(tmp_path)
+    (repo / _SCRATCH).unlink()
+
+    st = _collect(repo, monkeypatch, work_package_owning(tmp_path / "tasks", "WP01", "src/**"))
+
+    assert set(_git(repo, "show", "--name-only", "--pretty=format:", "HEAD").split()) == {_OWNED, _SHARED}
+    assert _OWNED in capsys.readouterr().out
+    assert st.lane_files_left is None
+    assert _guard(repo, st.lane_files_left) is None
+
+
+def test_an_unowned_file_commits_nothing_and_refuses(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]) -> None:
+    repo = _lane(tmp_path)
+    head_before, index_before = _head(repo), _index(repo)
+
+    wp = work_package_owning(tmp_path / "tasks", "WP01", "src/owned/**")
+    st = _collect(repo, monkeypatch, wp)
     note = capsys.readouterr().out
 
-    assert set(_git(repo, "show", "--name-only", "--pretty=format:", "HEAD").split()) == {_OWNED}, "the owned deliverable is recovered, alone"
-    assert _OWNED in note, f"the committed paths are printed; got {note!r}"
-    assert (repo / _SCRATCH).read_text(encoding="utf-8") == "scratch\n" and (repo / _SHARED).read_text(encoding="utf-8") == "A = 2\n"
+    assert _head(repo) == head_before and _index(repo) == index_before, "a move that will be refused commits nothing"
+    assert "committed nothing" in note, note
+    assert (repo / _OWNED).exists() and (repo / _SCRATCH).read_text(encoding="utf-8") == "scratch\n" and (repo / _SHARED).read_text(encoding="utf-8") == "A = 2\n"
     assert st.lane_files_left is not None and st.lane_files_left.paths == (_SCRATCH, _SHARED)
     assert "src/owned/**" in st.lane_files_left.reason
 
@@ -137,9 +158,29 @@ def test_only_owned_files_are_committed_and_the_rest_refuses(tmp_path: Path, mon
     assert _SCRATCH in guidance and _SHARED in guidance, guidance
     assert "git checkout -- <path>" in guidance and "spec-kitty safe-commit" in guidance, guidance
     assert f"--to-branch {_LANE_BRANCH}" in guidance, guidance
+    assert f"`owned_files` frontmatter list of {wp.path}" in guidance, guidance
     ignore_line = next(line for line in guidance.splitlines() if "safe-commit .gitignore" in line)
     assert _SCRATCH not in ignore_line and _SHARED not in ignore_line, "the .gitignore recipe commits .gitignore alone, never the ignored file"
-    assert "Commit your work first" not in guidance, "every dirty file is a left-out file, so the generic recipe is not printed"
+    assert "Commit your work first" in guidance, "the owned file is still dirty, so the generic recipe stays"
+
+
+def test_rename_of_an_owned_file_to_an_unowned_path_changes_nothing(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Committing only the owned (old) side would land a bare deletion on a refused move."""
+    repo = _lane(tmp_path)
+    (repo / _SCRATCH).unlink()
+    _git(repo, "checkout", "--", _SHARED)
+    _git(repo, "add", _OWNED)
+    _git(repo, "commit", "-q", "-m", "owned file")
+    _git(repo, "mv", _OWNED, "src/moved.py")
+    head_before, index_before = _head(repo), _index(repo)
+
+    st = _collect(repo, monkeypatch, work_package_owning(tmp_path / "tasks", "WP01", "src/owned/**"))
+
+    assert _head(repo) == head_before, "the lane HEAD did not move"
+    assert _index(repo) == index_before, "the index is unchanged"
+    assert (repo / "src/moved.py").read_text(encoding="utf-8") == "X = 1\n" and not (repo / _OWNED).exists()
+    assert st.lane_files_left is not None and "src/moved.py" in st.lane_files_left.paths
+    assert _guard(repo, st.lane_files_left) is not None, "the move is refused"
 
 
 def test_dirt_the_auto_commit_never_judged_keeps_the_generic_recipe(tmp_path: Path) -> None:
@@ -212,11 +253,17 @@ def test_another_missions_specs_file_is_named_with_its_real_way_out(tmp_path: Pa
     (repo / _OTHER_SPECS).write_text("a,b\r\n", encoding="utf-8")  # a line-ending-only touch, as in the report
     (repo / _SCRATCH).unlink()
     _git(repo, "checkout", "--", _SHARED)
+    _git(repo, "add", _OWNED)
+    _git(repo, "commit", "-q", "-m", "owned work")
+    (repo / _OWNED).write_text("X = 2\n", encoding="utf-8")
+    index_before = _index(repo)
 
     st = _collect(repo, monkeypatch, work_package_owning(tmp_path / "tasks", "WP01", "src/owned/**"))
     note = capsys.readouterr().out
 
-    assert set(_git(repo, "show", "--name-only", "--pretty=format:", "HEAD").split()) == {_OWNED}
+    assert _git(repo, "log", "-1", "--pretty=%s").strip() == "owned work", "nothing is committed, not even the owned edit"
+    assert _index(repo) == index_before
+    _git(repo, "checkout", "--", _OWNED)
     assert st.lane_files_left is not None and st.lane_files_left.other_mission_specs == (_OTHER_SPECS,)
     assert "another Mission" in note and "safe-commit" not in note, note
     guidance = "\n".join(_guard(repo, st.lane_files_left) or [])
@@ -228,24 +275,25 @@ def test_another_missions_specs_file_is_named_with_its_real_way_out(tmp_path: Pa
     assert _guard(repo, st.lane_files_left) is None, "following the remedy unblocks the move"
 
 
-def test_gate_output_is_removed_only_while_untracked(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]) -> None:
-    """The gate's test run can create files and also modify tracked ones (a lockfile, say).
+def test_a_file_created_during_the_gate_run_survives_the_refusal(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]) -> None:
+    """A file that appeared while the gate ran may be the implementer's own: it is set aside, never deleted.
 
-    An untracked file it created is removed, since it is its own output. A tracked file it modified
-    is never deleted: it is left in place, unchanged, and named, so nothing turns into a deletion
-    that the printed recipe would then commit.
+    A tracked file the run modified is left in place and named; it still refuses the move.
     """
     repo = _lane(tmp_path)
     (repo / _SCRATCH).unlink()
-    created = "tests/__pycache__/test_x.pyc"
+    created = "notes/written-during-gate.md"
     (repo / created).parent.mkdir(parents=True)
-    (repo / created).write_bytes(b"gate output")
+    (repo / created).write_text("mine\n", encoding="utf-8")
+    head_before = _head(repo)
 
     st = _collect(repo, monkeypatch, work_package_owning(tmp_path / "tasks", "WP01", "src/owned/**"), gate_dirtied=(created, _SHARED))
     note = capsys.readouterr().out
 
-    assert not (repo / created).exists(), "the gate's untracked output is removed"
+    backups = list((repo / ".git" / "spec-kitty").rglob("written-during-gate.md"))
+    assert [b.read_text(encoding="utf-8") for b in backups] == ["mine\n"], "the file survives, set aside outside the working tree"
     assert "pre-review test run created" in note and created in note, note
     assert (repo / _SHARED).read_text(encoding="utf-8") == "A = 2\n", "a tracked file the run modified keeps its content"
+    assert _head(repo) == head_before, "the modified tracked file is unowned, so nothing is committed"
     assert " D " not in _git(repo, "status", "--porcelain"), "nothing is turned into a deletion"
     assert st.lane_files_left is not None and st.lane_files_left.paths == (_SHARED,), "the modified tracked file is named"
