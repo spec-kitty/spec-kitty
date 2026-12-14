@@ -17,19 +17,19 @@ commission. Core base: `origin/main` at `dc5ac462`.
 
 ## PRs
 
-| PR | Branch | Change | State (13 Dec, 23:50 UTC) |
+| PR | Branch | Change | State (14 Dec, 03:00 UTC) |
 |---|---|---|---|
-| #8211 | `claude/ub2-reachability-package-root` | Reachability guard enumerates `mission_runtime` as one package | RC9. Ready, green, head `cea8e753`, lander told |
-| #8212 | `claude/ub2-retire-size-ratchet` | Charter 1.11.0 (Allowlist Policy), ADR 2026-09-30-1 Amendment 2026-12-13 [D] | RC9. Ready, green (67 passed), head `9d157889` |
-| #8213 | `claude/ub2-status-without-charter` | `import specify_cli.status` loads no charter activation | RC9. Ready, green, head `572d4207`, lander told |
-| #8214 | `claude/ub2-saas-sync-flag-residue` | Flag residue removed | RC9. Ready, green (74 passed), head `854ed130`, lander told |
-| #8215 | `claude/ub2-retire-size-ratchet-removal` | Size-ratchet meta-test, `_baselines.yaml`, ratio floor, gate-local caps deleted | RC9. Ready, green (30 passed), head `4191b31d`, lander told |
-| #8202 | `claude/ub2-baseline-wording` | One `AGENTS.md` bullet | RC9. Ready, green (61 passed), head `87d76f7f`, lander told |
-| #8220 | `claude/ub2-docs-site-0.8.1` | Docs site on doc-toolkit 0.8.1 | RC9. Ready, green (25 passed, docs-site build included), head `074b5d4e`; no delegated review run, lander told so |
-| #8218 | `claude/ub2-retired-surface-cruft` | `merge` stub removed; `agent mission merge` renamed `consolidate`; 34 page pairs renamed | Draft, head `df566a63`, CI re-running after three test fixes |
-| #8222 | `claude/ub2-invocation-propagator-removal` | Whole inert propagator, seam and policy table removed; supersedes D-1 (SC-008, #3109) | Draft, head `9d1da5ac`, delegated review folded |
-| #8224 | `claude/ub2-retire-remaining-counts` | Five more gate-local counts retired; stacked on #8215 | Draft, head `980f8a58`, delegated review folded |
-| #8225 | `claude/ub2-retired-surface-pages` | 13 pages say what is true now; burn-down 18 to 5 pages | Draft, head `95efd7db`, delegated review running |
+| #8211 | `claude/ub2-reachability-package-root` | Reachability guard follows the `mission_runtime` root's re-exports (reworked after the lander's review) | **Merged** |
+| #8212 | `claude/ub2-retire-size-ratchet` | Charter 1.11.0 (Allowlist Policy), ADR 2026-09-30-1 Amendment 2026-12-13 [D] | **Merged** (`4577fdcf`) |
+| #8213 | `claude/ub2-status-without-charter` | `import specify_cli.status` loads no charter activation | **Merged** |
+| #8214 | `claude/ub2-saas-sync-flag-residue` | Flag residue removed | **Merged** |
+| #8215 | `claude/ub2-retire-size-ratchet-removal` | Size-ratchet meta-test, `_baselines.yaml`, ratio floor, gate-local caps deleted | **Merged** |
+| #8202 | `claude/ub2-baseline-wording` | One `AGENTS.md` bullet | **Merged** (`e394d90c`) |
+| #8220 | `claude/ub2-docs-site-0.8.1` | Docs site on doc-toolkit 0.8.1 | **Merged** (`461d52d2`) |
+| #8224 | `claude/ub2-retire-remaining-counts` | Five more gate-local counts retired | Not RC9. Ready, green (35 passed), head `97ea8299`, base main |
+| #8218 | `claude/ub2-retired-surface-cruft` | `merge` stub removed; `agent mission merge` renamed `consolidate`; 34 page pairs renamed | Not RC9. Ready, green (78 passed), head `4dd02e7a`, base main |
+| #8222 | `claude/ub2-invocation-propagator-removal` | Whole inert propagator, seam and policy table removed; supersedes D-1 (SC-008, #3109) | Not RC9. Ready, head `423555b6`, stacked on #8218, one check running |
+| #8225 | `claude/ub2-retired-surface-pages` | 13 pages say what is true now; burn-down 18 to 5 pages | Not RC9. Ready, green (24 passed), head `277fa1ae`, stacked on #8218 |
 
 ## 1. Reachability guard against the package-root rule (#8211)
 
@@ -424,3 +424,42 @@ statement; `RATIO_EXEMPT_MODULES` is misnamed after the ratio floor went.
 - **Stream C closing list**: all three items already covered (sections 1, 5).
 - **Lesson** [I]: a new worktree borrowed another worktree's environment and
   had no synced packs; that produced one false failure and one false error.
+
+## 11. Landing (14 Dec, to 03:00 UTC)
+
+- **RC9 set merged**: #8211, #8212, #8213, #8214, #8215, #8202, #8220.
+- **#8211 was reworked** [D, lander's review]. The first version stopped
+  enumerating all 15 loose `mission_runtime` modules, 11 of which were guarded
+  and passing; my note on `mission_resolver_port` was also wrong. The landed
+  version follows the root's re-exports and skips nothing. Three rows removed;
+  `mission_resolver_port` stays as honest dark debt. [RV] a planted
+  unreferenced module fails the guard; 29 passed; `tests/ci` 3440 passed,
+  2 skipped.
+- **#8215 folds** [D, lander]: ADR amendment cites the ratio-floor ruling; four
+  statements that said "shrink-only" or "follow-up change" corrected. Rebased
+  twice onto main. The deleted sealed-allowlist test lost only caps: its class
+  and reason checks are duplicated by the census gate (lines 330-338).
+- **#8214 folds** [D, lander]: four stale comments deleted, one fixture and one
+  test renamed. Not changed: `docs/migrations/tracker-egress-refusal.md`, one
+  of the five escalated pages.
+- **#8218** [RV]: its delegated review found a real bug, fixed:
+  `agent mission consolidate --auto-retry` re-ran the old subcommand name. CI
+  then found the skill-digest file stale for two renamed skill references.
+- **Mistakes of mine worth keeping** [I]: (1) a CI monitor that counted
+  cancelled runs as failures raised a false alarm after a base retarget;
+  (2) a shell chain ran an edit in the middle of a stopped rebase because the
+  pipe hid the rebase's exit code; (3) a mechanical rename missed a command
+  string built as a list.
+
+**Open with the operator (through the dispatcher).**
+1. Five pages whose subject is the retired name (section 10).
+2. Emptiness assertions for dead-modules categories 4 and 6 and the loop-aware
+   allowlist (lander's question; my recommendation: yes).
+3. The `>= 23` scan-scope floor left in #8224.
+4. The charter (lines 579, 582), `.kittify/config.yaml` and a PowerShell
+   template still name `spec-kitty merge`.
+
+**For other owners.** The built-in glossary pack names a path under the retired
+doctrine prefix (`spec-kitty-open-packs`); `migration/legacy_charter_gate.py`
+still exempts the unregistered `live-work hook`; nine coverage-baseline rows
+are stale (#8198 carries that cleanup).
