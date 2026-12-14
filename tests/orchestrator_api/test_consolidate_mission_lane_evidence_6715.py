@@ -18,6 +18,7 @@ from pathlib import Path
 import pytest
 
 from tests.integration.test_6715_consolidate_lane_evidence import _commit_specs, _git, _sk, drive, on_target, setup_mission
+from tests._meta_write_support import stamp_fixture_acceptance
 
 # Each case drives ~50 real CLI calls over four work packages; the default 240 s budget is too
 # tight on a loaded runner, so the cases carry their own (pytest.ini: mark, never raise the default).
@@ -69,6 +70,8 @@ def test_hollow_work_package_is_refused_by_accept_and_consolidate_mission(tmp_pa
     assert isinstance(accept_data, dict)
     assert accept_data.get("evidence_error_codes") == ["IMPLEMENTATION_MISSING"], accept_env
 
+    # accept-mission refused, so nothing is accepted; record acceptance (#8241) so the hollow-work backstop is what is judged.
+    stamp_fixture_acceptance(mission.repo, mission.slug)
     before = _refs(mission)
     result = _sk(mission, "orchestrator-api", "consolidate-mission", "--mission", mission.slug, "--strategy", "squash")
     envelope = _envelope(result)
