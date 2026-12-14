@@ -200,8 +200,8 @@ class ProjectStatus:
             state == BELOW_FLOOR (for the human message; not in the JSON contract).
         recorded_version_parseable: False when that recorded version is not a
             version at all, which is gated like one below the floor.
-        floor_ledger_shortfall: When state == BELOW_FLOOR and the project records
-            no version, why its migration ledger does not show the floor (#8216).
+        floor_ledger_shortfall: When state == BELOW_FLOOR and the metadata
+            records no version, why its migration ledger does not show the floor (#8216).
     """
 
     state: ProjectState
@@ -590,8 +590,8 @@ def _scan_project(
         min_supported: Minimum supported schema version.
         max_supported: Maximum supported schema version.
         cli_version: The installed CLI version. When given, a readable project
-            (LEGACY, STALE or COMPATIBLE schema), or a ``.kittify/`` with no
-            metadata, that the upgrade floor refuses is reported as BELOW_FLOOR (:func:`specify_cli.upgrade.floor.recorded_version_shortfall`).
+            (LEGACY, STALE or COMPATIBLE schema) below the upgrade floor is
+            reported as BELOW_FLOOR (:func:`specify_cli.upgrade.floor.recorded_version_shortfall`).
 
     Returns:
         A :class:`ProjectStatus`.
@@ -620,20 +620,15 @@ def _scan_project(
 
     metadata_path = project_root / ".kittify" / "metadata.yaml"
 
-    # No .kittify/ or missing metadata → UNINITIALIZED, unless a .kittify/ is there: such a
-    # project records no version and is judged by its migration ledger, as ``upgrade``
-    # judges it (#8216); without ``.kittify/`` the floor has nothing to judge.
+    # No .kittify/ or missing metadata → UNINITIALIZED
     if not metadata_path.exists():
-        return _below_floor_or(
-            ProjectStatus(
-                state=ProjectState.UNINITIALIZED,
-                project_root=project_root,
-                schema_version=None,
-                min_supported=min_supported,
-                max_supported=max_supported,
-                metadata_error=None,
-            ),
-            cli_version,
+        return ProjectStatus(
+            state=ProjectState.UNINITIALIZED,
+            project_root=project_root,
+            schema_version=None,
+            min_supported=min_supported,
+            max_supported=max_supported,
+            metadata_error=None,
         )
 
     # Read schema version
@@ -709,13 +704,12 @@ def _scan_project(
 def _below_floor_or(status: ProjectStatus, cli_version: str | None) -> ProjectStatus:
     """*status* as BELOW_FLOOR when the upgrade floor refuses its project, else unchanged.
 
-    Applies to a readable project (LEGACY, STALE, COMPATIBLE) and to a ``.kittify/`` with no
-    metadata (UNINITIALIZED); a corrupt or too-new project keeps its own, stronger block.
-    The floor overrides those states because ``spec-kitty upgrade``, their remedy, refuses
-    such a project. A recorded version decides when there is one, below the floor or not a
-    version at all; a project that records none is judged by its migration ledger, the rule
-    ``spec-kitty upgrade`` applies (:func:`specify_cli.upgrade.floor.unrecorded_version_shortfall`,
-    #8216).
+    Applies to a readable project only (LEGACY, STALE, COMPATIBLE); a corrupt or too-new
+    project keeps its own, stronger block. The floor overrides STALE and LEGACY because
+    ``spec-kitty upgrade``, the remedy those states name, refuses such a project. A recorded
+    version decides when there is one, below the floor or not a version at all; metadata that
+    names no version is judged by the migration ledger, the rule ``spec-kitty upgrade``
+    applies (:func:`specify_cli.upgrade.floor.unrecorded_version_shortfall`, #8216).
     """
     if cli_version is None or status.project_root is None:
         return status

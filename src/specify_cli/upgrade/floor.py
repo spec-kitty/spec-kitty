@@ -5,7 +5,8 @@ project must be upgraded through that release first. This module is the one auth
 that rule. ``spec-kitty upgrade`` refuses through :func:`upgrade_target_refusal`; the compat
 planner (every mutating command), ``spec-kitty migrate`` and ``spec-kitty init`` refuse through
 :func:`recorded_version_shortfall`. A project that records no version is judged by one
-rule for all of them, :func:`unrecorded_version_shortfall` (#8216). It lives outside ``runner.py`` so a caller does not load the
+rule for all of them, :func:`unrecorded_version_shortfall` (#8216); only ``upgrade`` applies it
+to a ``.kittify/`` with no metadata file at all. It lives outside ``runner.py`` so a caller does not load the
 migration runner's own dependencies; importing it still runs ``specify_cli.upgrade/__init__``.
 """
 
@@ -243,17 +244,6 @@ class RecordedVersionShortfall:
         return _display_version(self.recorded) if self.recorded is not None else ""
 
 
-def _is_runtime_home(project_path: Path) -> bool:
-    """Whether *project_path*'s ``.kittify/`` is the user-global runtime home, not a project's."""
-    from specify_cli.runtime.home import get_kittify_home  # noqa: PLC0415 - only on the no-version path
-
-    try:
-        kittify: Path = (project_path / KITTIFY_DIR).resolve()
-        return kittify == Path(get_kittify_home()).resolve()
-    except (OSError, RuntimeError):
-        return False
-
-
 def recorded_version_shortfall(project_path: Path, cli_version: str) -> RecordedVersionShortfall | None:
     """Why the project's version keeps a CLI at *cli_version* from changing it, or ``None``.
 
@@ -261,10 +251,12 @@ def recorded_version_shortfall(project_path: Path, cli_version: str) -> Recorded
     ``init``). It fails closed on a recorded version: one below the floor is a shortfall,
     and so is one that does not parse, which ``spec-kitty upgrade`` refuses too
     (:func:`upgrade_target_refusal`). A project that records no version
-    (:func:`recorded_project_version`) is judged as ``upgrade`` judges it, by its migration
-    ledger (:func:`unrecorded_version_shortfall`, #8216), unless its ``.kittify/`` is the
-    user-global runtime home: the root walk these callers use reaches ``~/.kittify`` as a
-    marker from any directory under the home directory, and it is no project. As in
+    (:func:`recorded_project_version`) while it has a ``.kittify/metadata.yaml`` is judged as
+    ``upgrade`` judges it, by its migration ledger (:func:`unrecorded_version_shortfall`,
+    #8216). A ``.kittify/`` with no metadata file is not judged here: it is the
+    not-initialized state (the gate's ``UNINITIALIZED``, ``init``'s FR-007
+    back-up-then-proceed case), and the root walk these callers use also reaches the
+    user-global runtime home ``~/.kittify`` that way. As in
     :func:`upgrade_target_refusal`, a build that reports a version below the floor is not a
     release the floor governs.
     """
@@ -276,7 +268,7 @@ def recorded_version_shortfall(project_path: Path, cli_version: str) -> Recorded
         return None
     recorded = recorded_project_version(project_path)
     if recorded is None:
-        if _is_runtime_home(project_path):
+        if not (project_path / KITTIFY_DIR / "metadata.yaml").is_file():
             return None
         reason = unrecorded_version_shortfall(project_path)
         return RecordedVersionShortfall(None, parseable=False, ledger_shortfall=reason) if reason is not None else None
