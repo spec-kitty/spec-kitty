@@ -63,6 +63,7 @@ from mission_runtime.context import (
 )
 from mission_runtime.identity import handle_names_mission, mid8_from_slug, resolve_mid8
 from mission_runtime.lifecycle_phase import (
+    CONSOLIDATION_CLOSED_PHASES,
     _GIT_PROBE_TIMEOUT,
     LifecyclePhase,
     LifecyclePhaseProbeError,
@@ -260,7 +261,6 @@ def _is_published_write_short_circuit_kind(kind: MissionArtifactKind) -> bool:
 #: routes to the consolidated surface (the Target Ref while E1, the Primary Branch once E2), and
 #: the same kinds are read there. ``CONSOLIDATING`` (consolidate's own late-bookkeeping window) is
 #: deliberately absent.
-_CONSOLIDATION_CLOSED_PHASES: frozenset[LifecyclePhase] = frozenset({LifecyclePhase.CONSOLIDATED, LifecyclePhase.PUBLISHED})
 
 
 def _is_closed_write_kind(kind: MissionArtifactKind) -> bool:
@@ -317,7 +317,7 @@ def _consolidated_destination(repo_root: Path, mission_slug: str, kind: MissionA
     if kind in _PRIMARY_ARTIFACT_KINDS or not _is_closed_write_kind(kind):
         return None
     phase = resolve_lifecycle_phase(mission_slug, repo_root, resolver=None)
-    if phase not in _CONSOLIDATION_CLOSED_PHASES:
+    if phase not in CONSOLIDATION_CLOSED_PHASES:
         return None
     checkout = _invoking_checkout(repo_root)
     branch = _git_out(checkout, "symbolic-ref", "--quiet", "--short", "HEAD")
@@ -2987,7 +2987,7 @@ def resolve_placement_only(
     # kind takes (its Target Ref), below; CONSOLIDATING -- consolidate's own
     # late-bookkeeping window -- keeps the topology route (coordination).
     phase = resolve_lifecycle_phase(mission_slug, repo_root, resolver=resolver)
-    consolidated = _consolidated_destination(repo_root, mission_slug, kind, strict=False) if phase in _CONSOLIDATION_CLOSED_PHASES else None
+    consolidated = _consolidated_destination(repo_root, mission_slug, kind, strict=False) if phase in CONSOLIDATION_CLOSED_PHASES else None
     if consolidated is not None:
         return CommitTarget(ref=consolidated[1])
     if phase is LifecyclePhase.PUBLISHED and _is_closed_write_kind(kind):
@@ -3626,7 +3626,7 @@ class PlacementSeam:
         phase = resolve_lifecycle_phase(self.mission_slug, self.repo_root, resolver=None)
         if self.owned is not None and phase is LifecyclePhase.PUBLISHED and _is_published_write_short_circuit_kind(kind):
             return self._published_e2_write_dir()
-        if self.owned is None and phase in _CONSOLIDATION_CLOSED_PHASES and _is_closed_write_kind(kind):
+        if self.owned is None and phase in CONSOLIDATION_CLOSED_PHASES and _is_closed_write_kind(kind):
             consolidated = _consolidated_destination(self.repo_root, self.mission_slug, kind, strict=False)
             fallback = self._published_e2_write_dir()
             if consolidated is None:
@@ -4092,7 +4092,7 @@ def resolve_artifact_surface(
     # The STATUS_STATE read stays unchanged (SC-005; the status read door owns its landed
     # source).
     closed_read = _is_closed_write_kind(kind) and kind is not MissionArtifactKind.STATUS_STATE and not is_primary_artifact_kind(kind)
-    if phase in _CONSOLIDATION_CLOSED_PHASES and closed_read:
+    if phase in CONSOLIDATION_CLOSED_PHASES and closed_read:
         consolidated = _consolidated_destination(primary_root, canonical_slug, kind, strict=False)
         read_path = consolidated[0] / primary_dir.relative_to(primary_root) if consolidated is not None else primary_dir
         return ResolvedSurface(path=read_path, surface_kind=TopologySurface.CONSOLIDATED)
