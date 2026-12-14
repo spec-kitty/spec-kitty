@@ -2646,6 +2646,7 @@ pages:
     - {slug: "negative-accepted-trade-offs", text: "Negative / accepted trade-offs", level: 3}
     - {slug: "neutral", text: "Neutral", level: 3}
     - {slug: "alternatives-considered", text: "Alternatives considered", level: 2}
+    - {slug: "amendment-2026-12-13-the-target-ref-still-exists-no-longer-means-not-yet-published-8149", text: "Amendment 2026-12-13 — \"the Target Ref still exists\" no longer means \"not yet published\" (#8149)", level: 2}
     - {slug: "more-information", text: "More Information", level: 2}
   - path: "docs/adr/3.x/2026-08-02-1-charter-wheel-assessment.md"
     title: "ADR: Charter-Wheel Assessment — Extractable in Principle, Cut Over Kernel→Doctrine→Charter as One No-Partial Follow-On"
@@ -3180,6 +3181,7 @@ pages:
     - {slug: "amendment-2026-11-17-a-retarget-is-a-recorded-run-mutation-inside-the-one-door-7692", text: "Amendment 2026-11-17 — a retarget is a recorded run mutation inside the one door (#7692)", level: 3}
     - {slug: "amendment-2026-11-26-the-rollback-restores-the-run-s-own-auto-rebase-lane-moves-7767", text: "Amendment 2026-11-26 — the rollback restores the run's own auto-rebase lane moves (#7767)", level: 3}
     - {slug: "amendment-2026-12-08-a-rollback-restores-only-what-this-run-proved-it-wrote-8030", text: "Amendment 2026-12-08 — a rollback restores only what this run proved it wrote (#8030)", level: 3}
+    - {slug: "amendment-2026-12-13-the-re-run-after-a-full-restore-starts-its-coordination-windows-itself-8051", text: "Amendment 2026-12-13 — the re-run after a full restore starts its coordination windows itself (#8051)", level: 3}
     - {slug: "alternatives-considered", text: "Alternatives Considered", level: 2}
     - {slug: "references", text: "References", level: 2}
   - path: "docs/adr/3.x/2026-09-20-1-canonical-mission-type-source.md"
@@ -3401,7 +3403,7 @@ pages:
   - path: "docs/adr/4.x/2026-09-30-1-allowlist-ratchets-are-priced-debt.md"
     title: "ADR: allowlist ratchets are priced debt"
     divio_type: "none"
-    abstract: "Accepted: an allowlist ratchet costs CI money on every run and keeps a known defect alive, so it is owned, time-boxed and drained; a defect-class gate closes with no allowlist."
+    abstract: "Accepted: an allowlist costs CI on every run and keeps a known defect alive, so each entry has an owner and an ending condition; a defect-class gate closes with no allowlist."
     anchors:
     - {slug: "context-and-problem-statement", text: "Context and Problem Statement", level: 2}
     - {slug: "decision-drivers", text: "Decision Drivers", level: 2}
@@ -3414,6 +3416,7 @@ pages:
     - {slug: "2-ban-allowlists-entirely", text: "2. Ban allowlists entirely", level: 3}
     - {slug: "3-priced-debt-empty-by-default-chosen", text: "3. Priced debt, empty by default (chosen)", level: 3}
     - {slug: "more-information", text: "More Information", level: 2}
+    - {slug: "amendment-2026-12-13-accepted-an-ending-condition-not-a-central-baseline-and-a-date", text: "Amendment 2026-12-13 (Accepted): an ending condition, not a central baseline and a date", level: 2}
   - path: "docs/adr/4.x/2026-10-01-1-dead-symbol-allowlist-module-name-identity.md"
     title: "ADR: dead-symbol allowlist identity is (module, name)"
     divio_type: "none"
@@ -5036,8 +5039,7 @@ pages:
     - {slug: "specify-template-repo", text: "SPECIFY_TEMPLATE_REPO", level: 3}
     - {slug: "spec-kitty-non-interactive", text: "SPEC_KITTY_NON_INTERACTIVE", level: 3}
     - {slug: "spec-kitty-worktree-removal-delay", text: "SPEC_KITTY_WORKTREE_REMOVAL_DELAY", level: 3}
-    - {slug: "hosted-auth-and-sync", text: "Hosted Auth and Sync", level: 2}
-    - {slug: "spec-kitty-enable-saas-sync", text: "SPEC_KITTY_ENABLE_SAAS_SYNC", level: 3}
+    - {slug: "review-gate", text: "Review Gate", level: 2}
     - {slug: "spec-kitty-skip-pre-review-gate", text: "SPEC_KITTY_SKIP_PRE_REVIEW_GATE", level: 3}
     - {slug: "release-channel", text: "Release Channel", level: 2}
     - {slug: "spec-kitty-prerelease", text: "SPEC_KITTY_PRERELEASE", level: 3}
@@ -13509,6 +13511,7 @@ pages:
     - {slug: "deferred-invariants-and-the-post-consolidation-gate", text: "Deferred Invariants and the Post-Consolidation Gate", level: 3}
     - {slug: "consolidate-into-the-target-branch", text: "Consolidate into the target branch", level: 2}
     - {slug: "when-local-main-is-not-publishable", text: "When Local `main` Is Not Publishable", level: 3}
+    - {slug: "recording-a-verdict-after-consolidation", text: "Recording a Verdict After Consolidation", level: 2}
     - {slug: "after-consolidation", text: "After Consolidation", level: 2}
     - {slug: "consolidation-strategies", text: "Consolidation Strategies", level: 2}
     - {slug: "cleanup", text: "Cleanup", level: 2}
@@ -13792,7 +13795,7 @@ pages:
     - {slug: "a-lane-failed-to-merge", text: "A lane failed to merge", level: 3}
     - {slug: "reconciliation-failed-or-refused", text: "Reconciliation FAILED or refused", level: 3}
     - {slug: "a-failed-run-that-rolled-back-completely-drops-its-baseline", text: "A failed run that rolled back completely drops its baseline", level: 3}
-    - {slug: "coordination-missions-clear-the-record-before-you-re-run", text: "Coordination Missions: clear the record before you re-run", level: 3}
+    - {slug: "coordination-missions-clearing-the-record-before-a-re-run-is-optional", text: "Coordination Missions: clearing the record before a re-run is optional", level: 3}
     - {slug: "an-un-attributable-verdict-after-merging-a-dependency-branch", text: "An `un-attributable` verdict after merging a dependency branch", level: 3}
     - {slug: "a-lane-changed-after-its-work-package-was-approved", text: "A lane changed after its work package was approved", level: 3}
     - {slug: "a-merge-on-an-approved-lane-was-never-reviewed", text: "A merge on an approved lane was never reviewed", level: 3}
@@ -14482,6 +14485,7 @@ pages:
     - {slug: "upgrade-in-two-hops", text: "Upgrade in two hops", level: 2}
     - {slug: "what-still-works-before-you-upgrade", text: "What still works before you upgrade", level: 2}
     - {slug: "what-the-refusal-does-not-cover", text: "What the refusal does not cover", level: 2}
+    - {slug: "after-the-two-hops-check-the-charter-s-languages", text: "After the two hops: check the charter's languages", level: 2}
     - {slug: "projects-from-very-old-releases", text: "Projects from very old releases", level: 2}
     - {slug: "if-the-refusal-names-a-version-you-did-not-expect", text: "If the refusal names a version you did not expect", level: 2}
     - {slug: "if-the-refusal-says-the-recorded-version-is-not-a-valid-version", text: "If the refusal says the recorded version is not a valid version", level: 2}
