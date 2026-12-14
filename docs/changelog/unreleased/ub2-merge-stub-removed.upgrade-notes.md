@@ -1,0 +1,1 @@
+- **Replace the removed `merge` command names in scripts and agent command files.** Change `spec-kitty merge` to `spec-kitty consolidate`, and `spec-kitty agent mission merge` to `spec-kitty agent mission consolidate`. The old names now fail with "No such command 'merge'." and exit code 2. The flags are unchanged.
