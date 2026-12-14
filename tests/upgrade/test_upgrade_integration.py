@@ -185,8 +185,9 @@ def test_a_malformed_ledger_line_does_not_hide_a_record_at_the_floor(tmp_path: P
         (['["a", "list"]'], "skipped line 1 of migration-ledger.jsonl"),
         ([_ledger_line("3.2.6"), _ledger_line("0.0.0-dev")], "no well-formed record"),
         ([_ledger_line("unknown")], "no well-formed record"),
+        ([_ledger_line("3.2.6").replace('"3.2.6"', "4")], "no well-formed record"),
     ],
-    ids=["empty", "not-json", "record-missing-fields", "not-an-object", "below-floor-versions", "no-version"],
+    ids=["empty", "not-json", "record-missing-fields", "not-an-object", "below-floor-versions", "no-version", "non-string-version"],
 )
 def test_target_validator_refuses_an_unknown_version_project_whose_ledger_proves_nothing(tmp_path: Path, lines: list[str], reason: str) -> None:
     """An empty, malformed or implausible ledger is not evidence that the project is at the floor."""

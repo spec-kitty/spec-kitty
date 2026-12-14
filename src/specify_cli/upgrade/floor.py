@@ -89,7 +89,7 @@ def _ledger_floor_shortfall(project_path: Path) -> str | None:
         try:
             if Version(recorded) >= floor:
                 return None
-        except InvalidVersion:
+        except (InvalidVersion, TypeError):  # a non-string cli_version proves nothing
             continue
     if not found.versions and not found.unreadable:
         return "its migration ledger is empty"
