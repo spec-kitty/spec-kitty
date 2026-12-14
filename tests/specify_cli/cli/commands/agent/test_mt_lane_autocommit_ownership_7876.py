@@ -188,3 +188,37 @@ def test_unknown_ownership_commits_nothing(
     assert reason_part in st.lane_files_left.reason and reason_part in note, (st.lane_files_left.reason, note)
     assert (repo / _OWNED).exists() and (repo / _SCRATCH).exists(), "nothing is deleted"
     assert _guard(repo, st.lane_files_left) is not None, "the move is refused"
+
+
+_OTHER_SPECS = "kitty-specs/other-01M9AAAA/research/evidence-log.csv"
+
+
+def test_another_missions_specs_file_is_named_with_its_real_way_out(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]) -> None:
+    """Another Mission's ``kitty-specs/`` edit is not this Mission's to commit anywhere.
+
+    The remedy used to send it to this Mission's coordination branch and print a ``safe-commit``
+    onto the lane, which the commit guard refuses for ``kitty-specs/``. The refusal now says to
+    undo it here or commit it in that Mission, and following that unblocks the move.
+    """
+    repo = _lane(tmp_path)
+    (repo / _OTHER_SPECS).parent.mkdir(parents=True)
+    (repo / _OTHER_SPECS).write_text("a,b\n", encoding="utf-8")
+    _git(repo, "add", _OTHER_SPECS)
+    _git(repo, "commit", "-q", "-m", "another Mission's file")
+    (repo / _OTHER_SPECS).write_text("a,b\r\n", encoding="utf-8")  # a line-ending-only touch, as in the report
+    (repo / _SCRATCH).unlink()
+    _git(repo, "checkout", "--", _SHARED)
+
+    st = _collect(repo, monkeypatch, work_package_owning(tmp_path / "tasks", "WP01", "src/owned/**"))
+    note = capsys.readouterr().out
+
+    assert set(_git(repo, "show", "--name-only", "--pretty=format:", "HEAD").split()) == {_OWNED}
+    assert st.lane_files_left is not None and st.lane_files_left.other_mission_specs == (_OTHER_SPECS,)
+    assert "another Mission" in note and "safe-commit" not in note, note
+    guidance = "\n".join(_guard(repo, st.lane_files_left) or [])
+    assert _OTHER_SPECS in guidance and "another Mission" in guidance and "git checkout -- <path>" in guidance, guidance
+    assert "safe-commit" not in guidance, f"no commit of another Mission's file from this lane can succeed; got:\n{guidance}"
+
+    _git(repo, "checkout", "--", _OTHER_SPECS)
+
+    assert _guard(repo, st.lane_files_left) is None, "following the remedy unblocks the move"

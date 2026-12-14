@@ -589,9 +589,11 @@ class LaneFilesLeftUncommitted:
 
     wp_id: str
     #: Repository-relative paths, sorted.
-    paths: tuple[str, ...]
+    paths: tuple[str, ...] = ()
     #: Why the auto-commit left them, as one sentence.
-    reason: str
+    reason: str = ""
+    #: ``kitty-specs/<other>/`` files of another Mission changed in this lane, sorted.
+    other_mission_specs: tuple[str, ...] = ()
 
 
 def _listed(paths: Sequence[str]) -> list[str]:
@@ -631,6 +633,17 @@ def _left_out_guidance(left_out: LaneFilesLeftUncommitted, *, worktree_path: Pat
         ]
     )
     return guidance
+
+
+def _other_mission_specs_guidance(paths: Sequence[str], *, worktree_path: Path) -> list[str]:
+    """Another Mission's ``kitty-specs/`` files changed in this lane: undo them here, or commit them in that Mission."""
+    count = len(paths)
+    return [
+        f"Not committed: {count} file{'' if count == 1 else 's'} of another Mission's kitty-specs/, which no lane of this Mission may commit:",
+        *_listed(paths),
+        f"In {worktree_path}, undo each change: `git checkout -- <path>` for an edit, or delete a file that is new here.",
+        "To keep a change, make it in that Mission's own checkout and commit it there; it is not part of this work package.",
+    ]
 
 
 def _check_uncommitted_worktree_changes(
@@ -689,10 +702,14 @@ def _check_uncommitted_worktree_changes(
 
     _deliverable_branch = _get_branch_for_deliverable(worktree_path)
     only_left_out = False
-    if left_out is not None and left_out.paths:
-        guidance.extend(_left_out_guidance(left_out, worktree_path=worktree_path, branch=_deliverable_branch))
-        guidance.append("")
-        left_out_set = frozenset(left_out.paths)
+    if left_out is not None and (left_out.paths or left_out.other_mission_specs):
+        if left_out.paths:
+            guidance.extend(_left_out_guidance(left_out, worktree_path=worktree_path, branch=_deliverable_branch))
+            guidance.append("")
+        if left_out.other_mission_specs:
+            guidance.extend(_other_mission_specs_guidance(left_out.other_mission_specs, worktree_path=worktree_path))
+            guidance.append("")
+        left_out_set = frozenset(left_out.paths) | frozenset(left_out.other_mission_specs)
         only_left_out = all(_entry_is_left_out(entry, left_out_set) for entry in uncommitted_in_worktree)
     if not only_left_out:
         guidance.append("Commit your work first:")
