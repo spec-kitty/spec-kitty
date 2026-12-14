@@ -51,7 +51,7 @@ Spec-kitty uses a Python CLI that works across all platforms:
 - `spec-kitty agent workflow implement <WPID> --agent <name>` - Start implementing a work package
 - `spec-kitty agent workflow review <WPID> --agent <name>` - Start reviewing a work package
 - `spec-kitty agent tasks move-task <WPID> --to for_review` - Complete implementation (move to review)
-- `spec-kitty merge` - Merge completed mission
+- `spec-kitty consolidate` - Consolidate a completed mission
 
 ### Parameter Naming Convention
 

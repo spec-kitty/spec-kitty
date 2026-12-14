@@ -576,10 +576,10 @@ requires them to pass — a failing run has no power to block a PR. The binding 
 
 ### Agent Push Authorization (binding)
 
-Agents are **not allowed** to push directly to `origin/main` under any circumstances. This includes `spec-kitty merge`.
+Agents are **not allowed** to push directly to `origin/main` under any circumstances. This includes `spec-kitty consolidate`.
 
 **Required workflow for mission merges:**
-1. Run `spec-kitty merge` locally — this merges lane branches into local `main`.
+1. Run `spec-kitty consolidate` locally — this merges lane branches into local `main`.
 2. Create the ticket branch: `git checkout -b issue-<n>-<slug>`
 3. Push it: `git push origin issue-<n>-<slug>`
 4. Open a PR targeting `main`: `gh pr create --title "..." --body "..."`
