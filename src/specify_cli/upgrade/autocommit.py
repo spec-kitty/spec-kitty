@@ -208,8 +208,9 @@ def _checkout_relative(checkout: Path, path: str | Path) -> str:
     """*path* as the checkout-relative POSIX path a commit list holds (an absolute path under *checkout* is relativized)."""
     candidate = Path(path)
     if candidate.is_absolute():
+        # Resolve the parent only: a held file that is itself a symlink keeps its own name, as git commits the link.
         with suppress(ValueError):
-            candidate = candidate.resolve().relative_to(checkout.resolve())
+            candidate = (candidate.parent.resolve() / candidate.name).relative_to(checkout.resolve())
     return to_posix(candidate)
 
 
