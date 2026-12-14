@@ -572,13 +572,30 @@ def _resume_pending(root: Path, feature_dir: Path) -> bool:
         return True
 
 
+def _committed_on_coordination_branch(feature_dir: Path, destination: str) -> bool:
+    """Whether *destination* is the Mission's declared ``coordination_branch``.
+
+    An unreadable ``meta.json`` answers ``True``: unknown counts as stranded, so the write is
+    reported as not landed with a recovery that works either way (as :func:`_resume_pending`).
+    """
+    from specify_cli.core.paths import MissionMetaReadError, load_meta_fail_closed
+
+    try:
+        meta = load_meta_fail_closed(feature_dir) or {}
+    except MissionMetaReadError:
+        return True
+    return bool(meta.get("coordination_branch") == destination)
+
+
 def _stranded_on_retained_branch(root: Path, mission_slug: str, feature_dir: Path, matrix_dir: Path, result: WriteSeamResult) -> dict[str, str] | None:
     """#7990: a commit on a branch that a landed Mission never brings to its target again, with how to land it.
 
-    After ``consolidate --keep-branch --keep-worktree`` the coordination branch stays the write
-    surface (the resolver leaves the consolidated phase's routing unchanged), but no later run
-    lands it: the commit sits there while the target keeps the old row. ``None`` when the write
-    reached the target, or did not commit, or the Mission has not landed.
+    The one such branch is the Mission's retained coordination branch (``consolidate --keep-branch
+    --keep-worktree``): no later run lands it, so a commit there sits while the target keeps the
+    old row. Since #8149 a closed Mission's verdict commits on the invoking checkout's branch, which
+    carries the landing (the target, the Primary Branch it was published to, or a topic branch the
+    operator integrates by pull request), so that write is not stranded. ``None`` when the write did
+    not land on the coordination branch, or did not commit, or the Mission has not landed.
     """
     from mission_runtime import mission_has_landed
 
@@ -590,6 +607,8 @@ def _stranded_on_retained_branch(root: Path, mission_slug: str, feature_dir: Pat
         return None
     target = get_feature_target_branch(root, mission_slug)
     if not target or result.destination_surface == target:
+        return None
+    if not _committed_on_coordination_branch(feature_dir, result.destination_surface):
         return None
     prefix = _git_text(matrix_dir, "rev-parse", "--show-prefix") or ""
     rel = f"{prefix}{ISSUE_MATRIX_JSON_FILENAME}"
