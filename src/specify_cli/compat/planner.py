@@ -200,6 +200,8 @@ class ProjectStatus:
             state == BELOW_FLOOR (for the human message; not in the JSON contract).
         recorded_version_parseable: False when that recorded version is not a
             version at all, which is gated like one below the floor.
+        floor_ledger_shortfall: When state == BELOW_FLOOR and the project records
+            no version, why its migration ledger does not show the floor (#8216).
     """
 
     state: ProjectState
@@ -210,6 +212,7 @@ class ProjectStatus:
     metadata_error: str | None
     recorded_version: str | None = None
     recorded_version_parseable: bool = True
+    floor_ledger_shortfall: str | None = None
 
 
 @dataclass(frozen=True)
@@ -587,8 +590,8 @@ def _scan_project(
         min_supported: Minimum supported schema version.
         max_supported: Maximum supported schema version.
         cli_version: The installed CLI version. When given, a readable project
-            (LEGACY, STALE or COMPATIBLE schema) below the upgrade floor is
-            reported as BELOW_FLOOR (:func:`specify_cli.upgrade.floor.recorded_version_shortfall`).
+            (LEGACY, STALE or COMPATIBLE schema), or a ``.kittify/`` with no
+            metadata, that the upgrade floor refuses is reported as BELOW_FLOOR (:func:`specify_cli.upgrade.floor.recorded_version_shortfall`).
 
     Returns:
         A :class:`ProjectStatus`.
@@ -617,15 +620,20 @@ def _scan_project(
 
     metadata_path = project_root / ".kittify" / "metadata.yaml"
 
-    # No .kittify/ or missing metadata → UNINITIALIZED
+    # No .kittify/ or missing metadata → UNINITIALIZED, unless a .kittify/ is there: such a
+    # project records no version and is judged by its migration ledger, as ``upgrade``
+    # judges it (#8216); without ``.kittify/`` the floor has nothing to judge.
     if not metadata_path.exists():
-        return ProjectStatus(
-            state=ProjectState.UNINITIALIZED,
-            project_root=project_root,
-            schema_version=None,
-            min_supported=min_supported,
-            max_supported=max_supported,
-            metadata_error=None,
+        return _below_floor_or(
+            ProjectStatus(
+                state=ProjectState.UNINITIALIZED,
+                project_root=project_root,
+                schema_version=None,
+                min_supported=min_supported,
+                max_supported=max_supported,
+                metadata_error=None,
+            ),
+            cli_version,
         )
 
     # Read schema version
@@ -701,12 +709,13 @@ def _scan_project(
 def _below_floor_or(status: ProjectStatus, cli_version: str | None) -> ProjectStatus:
     """*status* as BELOW_FLOOR when the upgrade floor refuses its project, else unchanged.
 
-    Applies to a readable project only (LEGACY, STALE, COMPATIBLE); a corrupt or too-new
-    project keeps its own, stronger block. The floor overrides STALE and LEGACY because
-    ``spec-kitty upgrade``, the remedy those states name, refuses such a project. Only a
-    recorded version decides here, below the floor or not a version at all: a project whose
-    metadata names no version keeps its schema verdict, and ``spec-kitty upgrade`` reports
-    its own unknown-version refusal.
+    Applies to a readable project (LEGACY, STALE, COMPATIBLE) and to a ``.kittify/`` with no
+    metadata (UNINITIALIZED); a corrupt or too-new project keeps its own, stronger block.
+    The floor overrides those states because ``spec-kitty upgrade``, their remedy, refuses
+    such a project. A recorded version decides when there is one, below the floor or not a
+    version at all; a project that records none is judged by its migration ledger, the rule
+    ``spec-kitty upgrade`` applies (:func:`specify_cli.upgrade.floor.unrecorded_version_shortfall`,
+    #8216).
     """
     if cli_version is None or status.project_root is None:
         return status
@@ -715,7 +724,13 @@ def _below_floor_or(status: ProjectStatus, cli_version: str | None) -> ProjectSt
     shortfall = recorded_version_shortfall(status.project_root, cli_version)
     if shortfall is None:
         return status
-    return replace(status, state=ProjectState.BELOW_FLOOR, recorded_version=shortfall.recorded, recorded_version_parseable=shortfall.parseable)
+    return replace(
+        status,
+        state=ProjectState.BELOW_FLOOR,
+        recorded_version=shortfall.recorded,
+        recorded_version_parseable=shortfall.parseable,
+        floor_ledger_shortfall=shortfall.ledger_shortfall,
+    )
 
 
 def _migration_step_from(migration: Any) -> MigrationStep:
