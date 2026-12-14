@@ -9,6 +9,7 @@ from typer.testing import CliRunner
 
 from specify_cli import app as cli_app
 from tests.lane_test_utils import write_single_lane_manifest
+from tests._meta_write_support import ACCEPTED_META_FIELDS
 
 pytestmark = pytest.mark.git_repo
 
@@ -23,6 +24,7 @@ def test_merge_dry_run_loads_lane_manifest(monkeypatch, tmp_path) -> None:
     feature_dir = repo_root / "kitty-specs" / "010-feat"
     feature_dir.mkdir(parents=True)
     write_single_lane_manifest(feature_dir, wp_ids=("WP01", "WP02"), target_branch="main")
+    (feature_dir / "meta.json").write_text(json.dumps(ACCEPTED_META_FIELDS), encoding="utf-8")  # #8241: an accepted Mission
 
     def fake_run_command(cmd, capture=False, **_kwargs):
         if cmd[:4] == ["git", "rev-parse", "--verify", "refs/heads/main"]:
@@ -37,8 +39,6 @@ def test_merge_dry_run_loads_lane_manifest(monkeypatch, tmp_path) -> None:
     # real run (#7267, MISSION_BRANCH_MISSING). This test is not about that refusal,
     # so model the branch as present.
     monkeypatch.setattr("specify_cli.consolidation.forecast._check_mission_branch", lambda *_a, **_k: (True, None))
-    # The lane manifest load is under test, not acceptance: this fixture Mission never accepts (#8241).
-    monkeypatch.setattr("specify_cli.consolidation.forecast.acceptance_not_recorded_refusal", lambda *_a, **_k: None)
 
     result = runner.invoke(cli_app, ["consolidate", "--json", "--dry-run", "--mission", "010-feat", "--target", "main"])
 

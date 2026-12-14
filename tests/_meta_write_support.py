@@ -47,3 +47,23 @@ def accept_before_consolidate(repo: Path, args: Sequence[str]) -> None:
     if not args or args[0] != "consolidate" or "--abort" in args or "--resume" in args or "--mission" not in args:
         return
     record_fixture_acceptance(repo, args[args.index("--mission") + 1])
+
+
+def stamp_fixture_acceptance(repo: Path, mission_slug: str) -> None:
+    """Merge :data:`ACCEPTED_META_FIELDS` into the ``meta.json`` ``accept`` writes, and commit it when it is tracked.
+
+    For a fixture whose minimal ``meta.json`` the real recorder's validation would reject (it lacks
+    fields ``agent mission create`` writes). Reads the same directory ``consolidate`` reads.
+    """
+    import json
+    import subprocess
+
+    from specify_cli.acceptance import accept_record_dir
+
+    meta_path = accept_record_dir(repo, mission_slug) / "meta.json"
+    meta = json.loads(meta_path.read_text(encoding="utf-8"))
+    meta.update(ACCEPTED_META_FIELDS)
+    meta_path.write_text(json.dumps(meta, indent=2) + "\n", encoding="utf-8")
+    tracked = subprocess.run(["git", "-C", str(meta_path.parent), "ls-files", "--error-unmatch", "meta.json"], capture_output=True, check=False)
+    if tracked.returncode == 0:
+        subprocess.run(["git", "-C", str(meta_path.parent), "commit", "-qm", "chore: record fixture acceptance", "--", "meta.json"], check=True)
