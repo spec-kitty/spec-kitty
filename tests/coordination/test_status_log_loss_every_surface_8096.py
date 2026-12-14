@@ -536,3 +536,15 @@ def test_a_bare_slug_mission_tolerates_extra_uncommitted_rows(tmp_path: Path, mo
 
     assert second.exit_code == 0, second.output
     assert log.read_text(encoding="utf-8").startswith(with_uncommitted) and len(log.read_text(encoding="utf-8")) > len(with_uncommitted)
+
+
+def test_validate_names_the_code_when_committed_history_cannot_be_compared(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    from specify_cli.cli.commands.agent.status import app as status_app
+
+    _bare_mission(tmp_path, monkeypatch, (_seed_row(44821), _seed_row(55555), _BARE_ROWS[1]))
+
+    outcome = CliRunner().invoke(status_app, ["validate", "--mission", _BARE_SLUG, "--json"])
+    report = json.loads(outcome.output)
+
+    assert report["passed"] is False
+    assert any(error.startswith(f"{_UNREADABLE}: ") and "different payload" in error for error in report["errors"]), report["errors"]

@@ -1018,7 +1018,7 @@ def _committed_history_findings(feature_dir: Path) -> list[str]:
     try:
         loss = committed_events_missing_from_checkout(events_path)
     except BookkeepingStatusSurfaceUnreadable as exc:
-        return [f"Committed history could not be compared: {exc.reason}"]
+        return [f"{exc.error_code}: committed history could not be compared: {exc.reason}"]
     if loss is None:
         return []
     root, missing = loss
