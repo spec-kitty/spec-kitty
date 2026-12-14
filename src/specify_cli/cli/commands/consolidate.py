@@ -47,8 +47,7 @@ Recovery semantics (WP01 / 067):
 #   resume_recovery.py       the executor's phase helpers, split by phase (#2026)
 #
 # RULES (do NOT regress):
-#   * This shim owns ONLY the ``consolidate`` command (plus the hidden
-#     ``merge`` migration-error stub), its dispatch helpers, and the
+#   * This shim owns ONLY the ``consolidate`` command, its dispatch helpers, and the
 #     re-export ``__all__`` (kept byte-stable so the 3 src consumers +
 #     ~41 importing test files need zero edits — INV-4 / FR-006).
 #   * One-way imports: seams never import this shim (no cycles — C-006/INV-2).

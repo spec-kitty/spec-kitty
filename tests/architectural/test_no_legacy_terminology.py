@@ -478,8 +478,8 @@ def test_lane_consolidation_baseline_entries_are_currently_real() -> None:
 # --------------------------------------------------------------------------- #
 #
 # Mission #3080 (consolidate-canonical-terminology) renamed the lane-consolidation
-# CLI command from ``spec-kitty merge`` to ``spec-kitty consolidate`` and left a
-# hidden, non-functional migration-error stub under the old name (C-004). This is
+# CLI command from ``spec-kitty merge`` to ``spec-kitty consolidate``. The old name
+# is no longer registered (its migration-error stub was removed). This is
 # a SEPARATE ratchet from the lane-consolidation-sense phrase guard above: that
 # guard catches descriptive phrases ("lane merge", "merging lanes"); this one
 # catches the literal COMMAND-INVOCATION phrase "spec-kitty merge" (with optional
