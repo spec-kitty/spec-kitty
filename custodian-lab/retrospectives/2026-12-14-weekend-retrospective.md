@@ -383,8 +383,6 @@ Every PR was opened under the operator's account (`stijn-dejongh`), except one c
 | 7 | 01E5wJU9bj9w | 9 | Open Packs |
 | 8 | 019C2Tk2VFnb | 8 | Core |
 
-**By model trailer (PRs carrying the trailer).** Generic "Claude": 133; Opus 5.5: 131; Fable 5.2: 8; Sonnet 5.5: 3; Codebuff: 1.
-
 **Honourable mentions.**
 
 - 🧹 **Biggest broom:** #8132, upgrade floor, −40,780 lines.
