@@ -545,7 +545,11 @@ remedy first reopens the approved WP (`move-task <WP> --to planned --review-feed
 a re-review; `implement` refuses an approved WP, #7754), then prints
 `spec-kitty agent action implement <WP> --mission <handle> --agent <agent>` (the lane sync point;
 every printed `implement` line carries `--agent`), never a `cd .worktrees/...` or `git merge`
-recipe. When the overlap comes from a sibling lane consolidated ahead of it (#7755), the refusal
+recipe. One exception (#7927): the `for_review` refusal for a lane checked against a branch other
+than the coordination branch (no coordination topology, an explicit `--base`, or a remote ref)
+prints `git merge --no-edit <base>`, because `implement` merges only the coordination branch into a
+lane and cannot clear it; an `approved` or `done` WP still gets the reopen route
+(`tasks_dependency_graph._refresh_route` decides). When the overlap comes from a sibling lane consolidated ahead of it (#7755), the refusal
 carries the in-run auto-rebase halt reason, names the sibling lane(s) and their branches, and
 prints the re-review route one command per line (`lanes/stale_check.py::_incorporate_route`):
 `implement <WP> --mission <handle> --agent <agent>`, then per sibling
