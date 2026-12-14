@@ -1075,15 +1075,20 @@ def _resolve_mission_identity(
     return mission_dir.name, mission_dir
 
 
-def _refuse_after_closed_consolidation(mission_slug: str, mission_dir: Path, json_output: bool, tracker: StepTracker) -> None:
+def _refuse_after_closed_consolidation(mission_slug: str, mission_dir: Path, json_output: bool, tracker: StepTracker, *, merge_commit: str | None) -> None:
     """Refuse ``accept`` once ``consolidate`` has closed the Mission, before anything is written (#8219).
 
     The supported order is ``accept``, then ``consolidate``. After the close the lane branches are
     gone and every route used to fail late, with an evidence refusal that asked for the pruned lanes
     back. Closed means the one landed reader (:func:`mission_runtime.landing.mission_has_landed`)
     answers ``True`` and the landing is not one ``accept --mode pr --merge-commit`` recorded (#8161),
-    whose re-run stays allowed. Recording acceptance after a close is not supported yet.
+    whose re-run stays allowed. A run that supplies ``--merge-commit`` is never refused here: that
+    route verifies its own landing evidence, and ``merged_at`` can come from the rc8 backfill
+    migration on a Mission that never passed through ``consolidate``. Recording acceptance after a
+    close is not supported yet.
     """
+    if merge_commit is not None:
+        return
     from mission_runtime.landing import mission_has_landed
     from specify_cli.mission_metadata import load_meta_or_empty
 
@@ -1906,7 +1911,7 @@ def accept(
     )
     tracker = _start_tracker(json_output)
     mission_slug, mission_dir = _resolve_mission_identity(mission, repo_root, owned, json_output, tracker)
-    _refuse_after_closed_consolidation(mission_slug, mission_dir, json_output, tracker)
+    _refuse_after_closed_consolidation(mission_slug, mission_dir, json_output, tracker, merge_commit=merge_commit)
     run = _plan_run(
         json_output=json_output,
         tracker=tracker,

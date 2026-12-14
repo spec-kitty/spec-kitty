@@ -191,8 +191,8 @@ live** against the working tree at accept time — it does not trust a stored
   line is added by the consolidation), it cannot pass while the mission still lives on
   its lane branch. Do not run `spec-kitty consolidate` first to make it pass:
   `spec-kitty accept` refuses a Mission whose consolidation has already closed, with
-  `CONSOLIDATION_ALREADY_CLOSED`, on every target branch, protected or not, and writes
-  nothing. Keep the supported order:
+  `CONSOLIDATION_ALREADY_CLOSED`, whether the target branch is protected or not, and
+  writes nothing. Keep the supported order:
 
   ```bash
   spec-kitty accept         # first, while the Mission's lanes still exist
@@ -349,9 +349,11 @@ the write went to the coordination branch. Finish the run with
 record the verdict again from a topic branch.
 
 `spec-kitty accept` itself is not part of this route. Once consolidation has
-closed, `accept` refuses with `CONSOLIDATION_ALREADY_CLOSED` and writes nothing,
-from any branch: run `accept` before `consolidate`. Recording acceptance after
-the close is not supported yet
+closed, `accept` refuses with `CONSOLIDATION_ALREADY_CLOSED` and writes nothing:
+run `accept` before `consolidate`. The refusal reads the landing record in the
+checkout you run from, so a checkout whose branch does not carry the landing, or
+a Mission whose landing `accept --mode pr --merge-commit` recorded, still fails
+later instead. Recording acceptance after the close is not supported yet
 ([#8219](https://github.com/spec-kitty/spec-kitty/issues/8219)).
 
 ## After Consolidation
