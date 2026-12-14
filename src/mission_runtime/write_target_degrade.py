@@ -70,6 +70,7 @@ def resolve_write_target_or_degrade(
     terminus_write: bool = False,
     owned: OwnedCheckout | None = None,
     for_read: bool = False,
+    degrade_ref_is_callers_checkout: bool = False,
 ) -> CommitTarget:
     """Resolve write target via the placement port, or degrade to a caller-supplied ref.
 
@@ -103,6 +104,12 @@ def resolve_write_target_or_degrade(
         for_read: The caller only reads from the resolved surface (a status read that
             shares the write preamble). The absent-``meta.json`` guard (#8176) is a write
             rule and is skipped, so reading a Mission folder nothing records keeps working.
+        degrade_ref_is_callers_checkout: The caller writes in a checkout it names itself and
+            has verified that checkout holds ``degrade_ref``. The absent-``meta.json`` guard
+            (#8176) exists because a degrade ref is otherwise a guess at the branch the
+            repository root checkout holds; a branch the caller's own checkout holds is not
+            that guess, so the guard is skipped and the degrade stands. A resolvable Mission
+            still gets its placement-port target.
         owned: Optional validated owned-checkout fact (#6320). When given, the
             ``meta.json`` existence gate reads the OWNED checkout's meta (an
             owned-only mission has none at ``repo_root``) and the fact is
@@ -146,7 +153,7 @@ def resolve_write_target_or_degrade(
             if terminus_write:
                 assert_coord_write_materialized(repo_root, mission_slug, kind, resolved, owned=owned)
             return resolved
-    elif owned is None and not for_read:
+    elif owned is None and not for_read and not (degrade_ref_is_callers_checkout and degrade_ref):
         # #8176: inside a git repository an absent ``meta.json`` never degrades. Either a ref
         # records the Mission (held on another branch) or nothing does; both refuse, because
         # the caller's ``degrade_ref`` is then a guess at the checked-out branch. Only a

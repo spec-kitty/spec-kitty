@@ -172,6 +172,8 @@ class TestMergeIncludesPlanningLane:
         # so it states them rather than tripping the evidence refusal.
         for wp_id in ("WP01", "WP02", "WP03", "WP04"):
             _write_wp_file(feature_dir, wp_id)
+        # #8176: a Mission no ref records is refused by the placement seam; record this one.
+        _write_meta(feature_dir, slug)
         _git(tmp_path, "add", "-A")
         _git(tmp_path, "commit", "-m", "declare ownership")
         manifest.planning_commit_sha = _git(tmp_path, "rev-parse", "HEAD").stdout.strip()
