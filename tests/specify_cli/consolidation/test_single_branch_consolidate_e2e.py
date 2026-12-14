@@ -251,6 +251,7 @@ def test_consolidate_from_target_names_the_mission_branch_when_lanes_json_is_abs
 
     repo, slug, minted = _approved_mission(tmp_path, monkeypatch, "cons-from-main")
     _git(repo, "checkout", "-q", "main")
+    refs_before = _git(repo, "for-each-ref", "--format=%(refname) %(objectname)")
 
     with pytest.raises(typer.Exit) as excinfo:
         _consolidate(repo, slug)
@@ -259,3 +260,9 @@ def test_consolidate_from_target_names_the_mission_branch_when_lanes_json_is_abs
     out = " ".join(capsys.readouterr().out.split())
     assert f"git switch {minted}" in out
     assert "finalize-tasks" not in out
+    # #8241: the Mission is accepted on its branch; the absent meta.json on main is not read as a
+    # missing acceptance, and this refusal moves nothing and leaves no merge record behind.
+    assert "ACCEPTANCE_NOT_RECORDED" not in out
+    assert _git(repo, "for-each-ref", "--format=%(refname) %(objectname)") == refs_before, "no ref may move"
+    assert not list((repo / ".kittify" / "runtime" / "merge").glob("*/state.json")), "no merge record"
+    assert _git(repo, "status", "--porcelain") == "", "the checkout is unchanged"
