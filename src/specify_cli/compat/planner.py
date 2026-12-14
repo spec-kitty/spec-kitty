@@ -455,8 +455,6 @@ def decide(
 # plan() entry point (T024)
 # ---------------------------------------------------------------------------
 
-_MAX_METADATA_BYTES = 262_144  # 256 KiB
-
 #: What ``_scan_project`` reports for a recorded ``schema_version`` that is not a stamp:
 #: below every supported schema, and outside the range the JSON contract carries.
 _NOT_A_STAMP = -1
@@ -630,35 +628,13 @@ def _scan_project(
             metadata_error=None,
         )
 
-    # Size guard: refuse > 256 KiB (CHK020)
-    try:
-        file_size = metadata_path.stat().st_size
-    except OSError as exc:
-        return ProjectStatus(
-            state=ProjectState.CORRUPT,
-            project_root=project_root,
-            schema_version=None,
-            min_supported=min_supported,
-            max_supported=max_supported,
-            metadata_error=f"stat failed: {exc}",
-        )
-
-    if file_size > _MAX_METADATA_BYTES:
-        return ProjectStatus(
-            state=ProjectState.CORRUPT,
-            project_root=project_root,
-            schema_version=None,
-            min_supported=min_supported,
-            max_supported=max_supported,
-            metadata_error="oversized",
-        )
-
     # Read schema version
     try:
         from specify_cli.migration.schema_version import get_project_schema_version, invalid_schema_stamp, metadata_parse_error
 
-        # #8152: a file that is not valid YAML is unreadable, not a project with no
-        # schema field; ``upgrade`` refuses it before any migration, exit 6.
+        # #8152: a file that is not valid YAML, or over the size limit (CHK020), is
+        # unreadable, not a project with no schema field; ``upgrade`` refuses it before
+        # any migration, exit 6. ``metadata_parse_error`` is the one definition.
         parse_error = metadata_parse_error(project_root)
         if parse_error is not None:
             return ProjectStatus(

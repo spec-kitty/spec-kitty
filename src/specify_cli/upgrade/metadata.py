@@ -12,6 +12,7 @@ from typing import Any
 import yaml
 
 from specify_cli.core.atomic import atomic_write
+from specify_cli.migration.schema_version import METADATA_READ_ERRORS
 
 logger = logging.getLogger(__name__)
 
@@ -94,7 +95,7 @@ class ProjectMetadata:
         try:
             with open(metadata_path, encoding="utf-8-sig") as f:
                 data = yaml.safe_load(f)
-        except (OSError, UnicodeDecodeError, yaml.YAMLError):
+        except METADATA_READ_ERRORS:
             return None
 
         # #8152: a document that is not a mapping, or a ``spec_kitty`` value that is not one,
@@ -277,7 +278,7 @@ def _parse_mapping_text(text: str | None, metadata_path: Path) -> dict[str, Any]
         return {}
     try:
         data = yaml.safe_load(text)
-    except yaml.YAMLError as exc:
+    except METADATA_READ_ERRORS as exc:
         raise ValueError(f"metadata.yaml is not valid YAML, refusing to rewrite it: {metadata_path}") from exc
     return data if isinstance(data, dict) else {}
 
@@ -339,7 +340,7 @@ def _parse_metadata_mapping(raw: bytes) -> dict[str, object] | None:
     """Parse ``metadata.yaml`` bytes into a mapping, or ``None`` when unreadable or not a mapping."""
     try:
         data = yaml.safe_load(raw.decode("utf-8-sig"))
-    except (UnicodeDecodeError, yaml.YAMLError):
+    except METADATA_READ_ERRORS:
         return None
     return data if isinstance(data, dict) else None
 

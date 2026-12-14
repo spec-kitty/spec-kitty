@@ -17,6 +17,7 @@ import yaml
 from packaging.version import InvalidVersion, Version
 
 from specify_cli.core.constants import KITTIFY_DIR
+from specify_cli.migration.schema_version import METADATA_READ_ERRORS
 
 from .ledger import LedgerEvidenceError, recorded_cli_versions
 
@@ -201,7 +202,7 @@ def recorded_project_version(project_path: Path) -> str | None:
     """
     try:
         data = yaml.safe_load((project_path / KITTIFY_DIR / "metadata.yaml").read_text(encoding="utf-8-sig"))
-    except (OSError, UnicodeDecodeError, yaml.YAMLError):
+    except METADATA_READ_ERRORS:
         return None
     block = data.get("spec_kitty") if isinstance(data, dict) else None
     version = block.get("version") if isinstance(block, dict) else None

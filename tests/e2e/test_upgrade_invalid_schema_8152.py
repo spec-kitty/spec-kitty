@@ -276,3 +276,45 @@ def test_read_only_reports_still_run_on_unreadable_metadata(tmp_path: Path, run_
     for run in (status, ledger, preview):
         assert "Traceback" not in run.stdout + run.stderr and "internal error" not in run.stdout + run.stderr, run.stdout + run.stderr
     assert _git(project, "status", "--porcelain", "--ignored") == "", "a report changed the checkout"
+
+
+_STAMPED = 'spec_kitty:\n  version: "4.0.0rc8"\n  schema_version: 3\n'
+
+
+@pytest.mark.parametrize(
+    "metadata_text",
+    [
+        _STAMPED + "  when: 2001-99-99\n",
+        "a: " + "[" * 3000 + "]" * 3000 + "\n",
+        _STAMPED + "#" + "x" * 300_000 + "\n",
+    ],
+    ids=["a-timestamp-that-is-no-date", "nesting-past-the-recursion-limit", "over-the-size-limit"],
+)
+def test_metadata_no_reader_can_load_gets_one_answer_on_every_surface(tmp_path: Path, run_cli, metadata_text: str) -> None:
+    """Metadata PyYAML fails on outside its own error type, or over the size limit, is unreadable everywhere.
+
+    Before the fix the first two crashed ``upgrade``, its previews and ``migrate`` with a
+    traceback (exit 1), and the third was refused by the JSON previews and mutating
+    commands while ``upgrade``, its text preview and ``migrate backfill-identity`` ran.
+    """
+    project = _project(tmp_path / "p", metadata_text, ledger=True)
+
+    preview = _preview(run_cli, project)
+    assert (preview["decision"], preview["exit_code"]) == ("BLOCK_PROJECT_CORRUPT", 6), preview
+    refused = {
+        "--plan-json": run_cli(project, "upgrade", "--plan-json", "--no-nag"),
+        "--dry-run": run_cli(project, "upgrade", "--dry-run", "--no-nag"),
+        "upgrade": run_cli(project, "upgrade", "--yes"),
+        "a mutating command": run_cli(project, "agent", "config", "add", "codex"),
+        "a migrate repair": run_cli(project, "migrate", "backfill-identity"),
+    }
+    report = run_cli(project, "migrate", "ledger")
+
+    for surface, run in refused.items():
+        assert run.returncode == 6, f"{surface}: {run.stdout}{run.stderr}"
+    assert report.returncode == 0, report.stdout + report.stderr
+    for surface, run in {**refused, "migrate ledger": report}.items():
+        assert "Traceback" not in run.stdout + run.stderr, surface
+    assert "BLOCK_PROJECT_CORRUPT" in refused["upgrade"].stdout
+    assert (project / ".kittify" / "metadata.yaml").read_text(encoding="utf-8") == metadata_text
+    assert _git(project, "status", "--porcelain", "--ignored") == "", "a refused run or a report changed the checkout"

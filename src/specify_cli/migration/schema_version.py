@@ -57,7 +57,20 @@ CURRENT_SCHEMA_CAPABILITIES: dict[str, bool] = {
     name: True for name in SCHEMA_CAPABILITIES[MAX_SUPPORTED_SCHEMA]
 }
 
+#: Largest ``.kittify/metadata.yaml`` read as project metadata (CHK020). The one size
+#: limit: the compat planner, ``upgrade`` and ``migrate`` all ask
+#: :func:`metadata_parse_error`.
+MAX_METADATA_BYTES: int = 262_144  # 256 KiB
+
+#: What reading ``metadata.yaml`` raises for a file that is not readable metadata. Besides
+#: the I/O and YAML errors, PyYAML raises ``ValueError`` for a timestamp that is no date
+#: (``2001-99-99``; ``UnicodeDecodeError`` is one too) and deep nesting exhausts the
+#: interpreter's recursion limit.
+METADATA_READ_ERRORS: tuple[type[BaseException], ...] = (OSError, yaml.YAMLError, ValueError, RecursionError)
+
 __all__ = [
+    "MAX_METADATA_BYTES",
+    "METADATA_READ_ERRORS",
     "MIN_SUPPORTED_SCHEMA",
     "MAX_SUPPORTED_SCHEMA",
     "REQUIRED_SCHEMA_VERSION",
@@ -117,7 +130,7 @@ def get_project_schema_version(repo_root: Path) -> int | None:
     try:
         with open(metadata_path, encoding="utf-8-sig") as fh:
             data = yaml.safe_load(fh)
-    except (OSError, UnicodeDecodeError, yaml.YAMLError):
+    except METADATA_READ_ERRORS:
         return None
 
     if not isinstance(data, dict):
@@ -152,13 +165,17 @@ def metadata_parse_error(repo_root: Path) -> str | None:
     :func:`get_project_schema_version` answers ``None`` both for an absent field and
     for a file that is not valid YAML, so a reader that needs the difference asks
     this. ``None`` when the file is absent or parses to a mapping (an empty file
-    included); a description when it cannot be read or parsed, or parses to
-    something other than a mapping.
+    included); a description when it cannot be read or parsed, is larger than
+    :data:`MAX_METADATA_BYTES`, or parses to something other than a mapping. This is
+    the one definition of "cannot be read": the compat planner, ``upgrade`` and
+    ``migrate`` all ask it.
     """
     metadata_path = repo_root / ".kittify" / "metadata.yaml"
     if not metadata_path.exists():
         return None
     try:
+        if metadata_path.stat().st_size > MAX_METADATA_BYTES:
+            return f"metadata.yaml is larger than {MAX_METADATA_BYTES // 1024} KiB"
         with open(metadata_path, encoding="utf-8-sig") as fh:
             data = yaml.safe_load(fh)
     except OSError as exc:
@@ -168,6 +185,8 @@ def metadata_parse_error(repo_root: Path) -> str | None:
         return f"metadata.yaml is not valid YAML: {_plain(first_line)}"
     except UnicodeDecodeError:
         return "metadata.yaml is not UTF-8 text"
+    except (ValueError, RecursionError) as exc:  # see METADATA_READ_ERRORS
+        return f"metadata.yaml is not valid YAML: {_plain(str(exc).splitlines()[0] if str(exc) else type(exc).__name__)}"
     if data is not None and not isinstance(data, dict):
         return "metadata.yaml is not a mapping"
     if isinstance(data, dict) and "spec_kitty" in data and not isinstance(data["spec_kitty"], dict):
@@ -202,7 +221,7 @@ def _recorded_schema_stamp(repo_root: Path) -> object:
     try:
         with open(metadata_path, encoding="utf-8-sig") as fh:
             data = yaml.safe_load(fh)
-    except (OSError, UnicodeDecodeError, yaml.YAMLError):
+    except METADATA_READ_ERRORS:
         return None
     if data is None:
         return _ABSENT
