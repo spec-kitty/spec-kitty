@@ -54,6 +54,7 @@ from specify_cli.consolidation.config import MergeStrategy
 from specify_cli.consolidation.entry_preflight import _pre_mutation_safety_preflight
 from tests.consolidation.executor_family import patch_executor_family
 from tests.terminus.conftest import pin_planning_commit
+from tests._meta_write_support import ACCEPTED_META_FIELDS
 
 pytestmark = [pytest.mark.git_repo, pytest.mark.non_sandbox, pytest.mark.regression]
 
@@ -89,6 +90,7 @@ def _write_meta(feature_dir: Path, slug: str, *, extra: dict[str, object] | None
         "mission_slug": slug,
         "mission_number": None,
         "mission_type": "software-dev",
+        **ACCEPTED_META_FIELDS,
         "target_branch": "main",
         "purpose_tldr": "lane/coord worktree safety regression pin",
         "purpose_context": "real-merge #4753 preflight test",
