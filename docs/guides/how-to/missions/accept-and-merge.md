@@ -353,8 +353,11 @@ closed, `accept` refuses with `CONSOLIDATION_ALREADY_CLOSED` and writes nothing:
 run `accept` before `consolidate`. The refusal reads the landing record in the
 checkout you run from, so a checkout whose branch does not carry the landing, or
 a Mission whose landing `accept --mode pr --merge-commit` recorded, still fails
-later instead. Recording acceptance after the close is not supported yet
-([#8219](https://github.com/spec-kitty/spec-kitty/issues/8219)).
+later instead. A Mission that landed through a pull request merge commit can
+still record acceptance with `spec-kitty accept --mission <handle> --mode pr
+--merge-commit <sha>`, which the refusal names. `orchestrator-api accept-mission`
+does not have this early refusal yet. Recording acceptance after the close is not
+supported yet ([#8219](https://github.com/spec-kitty/spec-kitty/issues/8219)).
 
 ## After Consolidation
 

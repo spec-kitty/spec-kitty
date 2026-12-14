@@ -1104,7 +1104,9 @@ def _refuse_after_closed_consolidation(mission_slug: str, mission_dir: Path, jso
         f"{_CONSOLIDATION_ALREADY_CLOSED}: Mission {mission_slug} is already consolidated: its landing on "
         f"{target}{landed_at} is recorded, so `spec-kitty accept` cannot run on it. Nothing was written. "
         "The supported order is `spec-kitty accept` before `spec-kitty consolidate`: accept a Mission while "
-        "its lanes still exist, then consolidate it. Recording acceptance for a Mission whose consolidation "
+        "its lanes still exist, then consolidate it. If the Mission landed through a pull request merge "
+        f"commit, record acceptance against that commit instead: `spec-kitty accept --mission {mission_slug} "
+        "--mode pr --merge-commit <sha>`. Recording acceptance for a Mission whose consolidation "
         "has closed is not supported yet (https://github.com/spec-kitty/spec-kitty/issues/8219)."
     )
     _fail(
