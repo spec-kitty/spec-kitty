@@ -74,6 +74,7 @@ def _preview(migrations: list[BaseMigration], project: Path) -> None:
         dry_run=True,
         verbose=True,
         confirm=True,
+        target_version="4.0.0",
     )
 
 

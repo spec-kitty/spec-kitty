@@ -771,7 +771,7 @@ class _MigrationForecast:
         return f"Apply {self.count} migration(s)? ({self.candidates - self.count} of the {self.candidates} candidates are not needed on the current tree)"
 
 
-def _forecast_migrations(project_path: Path, target_version: str, candidates: int) -> _MigrationForecast:
+def _forecast_migrations(project_path: Path, target_version: str, migrations: Sequence[BaseMigration]) -> _MigrationForecast:
     """Dry-run the main checkout's migrations: the verdicts ``upgrade --dry-run`` reports (#7993).
 
     The runner is the one authority for what a run applies, so the forecast asks it in
@@ -781,10 +781,11 @@ def _forecast_migrations(project_path: Path, target_version: str, candidates: in
 
     from specify_cli.upgrade.runner import MigrationRunner
 
+    candidates = len(migrations)
     if candidates == 0:
         return _MigrationForecast(candidates=0)
     try:
-        result = MigrationRunner(project_path, Console(file=io.StringIO())).upgrade(target_version, dry_run=True, include_worktrees=False)
+        result = MigrationRunner(project_path, Console(file=io.StringIO())).upgrade(target_version, dry_run=True, include_worktrees=False, candidates=migrations)
     except Exception as exc:  # noqa: BLE001 -- the forecast only informs the prompt; the real run reports its own failure
         return _MigrationForecast(candidates=candidates, unavailable=str(exc) or type(exc).__name__)
     settled = set(result.migrations_applied) | set(result.migrations_skipped)
@@ -826,7 +827,7 @@ def _show_migration_plan_and_confirm(
     prompts = not dry_run and not confirm
     if json_output and not prompts:
         return
-    forecast = _forecast_migrations(project_path, target_version, len(migrations_needed))
+    forecast = _forecast_migrations(project_path, target_version, migrations_needed)
     if not json_output:
         table = Table(title=forecast.title(), show_lines=False, header_style="bold cyan")
         table.add_column("Migration", style="bright_white")

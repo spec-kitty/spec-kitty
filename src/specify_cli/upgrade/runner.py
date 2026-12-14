@@ -8,7 +8,7 @@ import sys
 from dataclasses import dataclass, field
 from kernel.clock import datetime, now_utc
 from pathlib import Path
-from collections.abc import Container, Mapping
+from collections.abc import Container, Mapping, Sequence
 from typing import Any, cast
 
 from rich.console import Console
@@ -252,6 +252,7 @@ class MigrationRunner:
         include_worktrees: bool = True,
         auto_commit: bool = False,
         worktree_selection: WorktreeSelection | None = None,
+        candidates: Sequence[BaseMigration] | None = None,
     ) -> UpgradeResult:
         """Run all needed migrations to reach target version.
 
@@ -268,6 +269,9 @@ class MigrationRunner:
                 write (#7173). ``None`` selects none, the safe default for every
                 programmatic caller; ``WorktreeSelection.all()`` is the former
                 behaviour.
+            candidates: The migrations to consider, in order; ``None`` selects them
+                from the registry. ``upgrade``'s plan forecast passes the list it
+                shows, so the forecast and the plan describe one list (#7993).
 
         Returns:
             UpgradeResult with details of the upgrade
@@ -285,6 +289,7 @@ class MigrationRunner:
                 include_worktrees=include_worktrees,
                 auto_commit=auto_commit,
                 worktree_selection=worktree_selection,
+                candidates=candidates,
             )
 
     def _upgrade(
@@ -295,6 +300,7 @@ class MigrationRunner:
         include_worktrees: bool,
         auto_commit: bool,
         worktree_selection: WorktreeSelection | None = None,
+        candidates: Sequence[BaseMigration] | None = None,
     ) -> UpgradeResult:
         """The body of :meth:`upgrade`, run inside the legacy activation scope."""
         from_version = self.detector.detect_version()
@@ -314,10 +320,14 @@ class MigrationRunner:
 
         # Get applicable migrations
         version_for_migration = "0.0.0" if from_version == "unknown" else from_version
-        migrations = MigrationRegistry.get_applicable(
-            version_for_migration,
-            target_version,
-            project_path=self.project_path,
+        migrations = (
+            list(candidates)
+            if candidates is not None
+            else MigrationRegistry.get_applicable(
+                version_for_migration,
+                target_version,
+                project_path=self.project_path,
+            )
         )
 
         if not migrations:
