@@ -784,7 +784,8 @@ and the reducer keeps one), so they never refuse a write.
 
 Since #8096 the same comparison protects every topology, in two places:
 
-- Every status write asks it before anything is written: the status
+- Every lane transition, and every annotation written through the status
+  transaction, asks it before anything is written: the status
   transaction, and the flat write path a Mission whose directory is the bare
   `<slug>` takes outside the transaction. On a checkout that is not a coordination worktree (the repository root
   checkout, an owned checkout, the checkout holding a Mission branch) the loss
@@ -816,7 +817,17 @@ emptied or deleted log is reported too. On a coordination worktree `validate`
 and the commit door use this code as well; only the status write there keeps
 `COORD_STATUS_SURFACE_DIVERGED` and its remedies.
 
-Not covered: rows that were never committed; a row whose content was changed
+Not covered at the write: an annotation row (subtask marks, notes, requirement
+mappings and other runtime metadata) appended with the plain
+`status.emit_inner_state_changed`. Six call sites use it directly
+(`cli/commands/agent/tasks.py`, `workflow_executor.py` twice,
+`tasks_map_requirements.py`, `tasks_materialization.py` and
+`orchestrator_api/wp_lifecycle.py`), and so does `emit_runtime_annotation` when
+auto-commit is off. On a log that lost committed events the row is appended
+without a refusal. Committed history stays protected: the commit door refuses
+that log when a command tries to commit it, and `validate` reports the loss.
+
+Not covered at all: rows that were never committed; a row whose content was changed
 while its event id was kept (the comparison is by event id); anything committed
 with plain `git`; and a merge or ref move, which carries a whole tree and not a
 working-tree file. The log is append-only by convention and by these checks, not
