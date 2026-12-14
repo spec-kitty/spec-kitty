@@ -9,8 +9,12 @@ auto-commit" for a commit that had already landed.
 
 These tests drive the REAL ``_mt_commit_lane_deliverables``:
 
-* the issue's fixture (untracked directory, **empty** hooks dir) must commit
-  exactly the directory's files, say so, and never mention a hook (SC-001);
+* an untracked directory the work package owns (**empty** hooks dir) must commit
+  exactly the directory's files, say so, and never mention a hook (SC-001). The
+  issue's own directory was a build cache (``.zig-cache``) no work package owns;
+  since #7876 the collector stages owned files only, so that cache is now left on
+  disk and named (its own test below), and the expansion rule is pinned on an
+  owned directory;
 * a genuine hook-swept path must still be caught, naming only that path, and the
   collector must report that the commit LANDED (SC-002) -- the guard must not go
   vacuous to fix a false positive;
@@ -25,12 +29,17 @@ from pathlib import Path
 
 import pytest
 
+from tests._support.wp_ownership import work_package_owning
+
 pytestmark = [pytest.mark.integration, pytest.mark.git_repo]
 
 _MISSION_SLUG = "mt-6750-repro-01M67HVC"
 _LANE_BRANCH = "kitty/mission-mt-6750-lane-a"
 _README = "README.md"
 _UNRELATED = "unrelated.txt"
+_OWNED_GLOB = "src/gen/**"
+_NEW_DIR = "src/gen"
+_NEW_FILES = ("src/gen/one.bin", "src/gen/two.bin")
 _CACHE_DIR = ".zig-cache"
 _CACHE_FILES = (".zig-cache/one.bin", ".zig-cache/two.bin")
 
@@ -45,7 +54,7 @@ def _git(repo: Path, *args: str) -> str:
     return subprocess.run(["git", "-C", str(repo), *args], capture_output=True, text=True, check=True).stdout
 
 
-def _make_fixture(tmp_path: Path, *, hook: str | None = None) -> Path:
+def _make_fixture(tmp_path: Path, *, hook: str | None = None, new_dir: str = _NEW_DIR, new_files: tuple[str, ...] = _NEW_FILES) -> Path:
     """A lane worktree: committed README + an unrelated tracked file, an untracked
     directory of two files, and (optionally) one real pre-commit hook."""
     repo = tmp_path / "repo"
@@ -67,14 +76,14 @@ def _make_fixture(tmp_path: Path, *, hook: str | None = None) -> Path:
         hook_path.write_text(hook, encoding="utf-8")
         hook_path.chmod(0o755)
 
-    (repo / _CACHE_DIR).mkdir()
-    for rel in _CACHE_FILES:
+    (repo / new_dir).mkdir(parents=True)
+    for rel in new_files:
         (repo / rel).write_text("generated\n", encoding="utf-8")
     return repo
 
 
-def _drive_collector(repo: Path, monkeypatch: pytest.MonkeyPatch) -> tuple[str, str]:
-    """Run the real collector against ``repo``; return (head_before, head_after)."""
+def _drive_collector(repo: Path, monkeypatch: pytest.MonkeyPatch, *, owned: tuple[str, ...] = (_OWNED_GLOB,)) -> tuple[str, str]:
+    """Run the real collector against ``repo`` for a work package owning *owned*; return (head_before, head_after)."""
     from specify_cli.cli.commands.agent import tasks as _tasks
     from specify_cli.cli.commands.agent.tasks_move_task import (
         _MoveTaskState,
@@ -118,6 +127,7 @@ def _drive_collector(repo: Path, monkeypatch: pytest.MonkeyPatch) -> tuple[str, 
     )
     st.main_repo_root = repo
     st.mission_slug = _MISSION_SLUG
+    st.wp = work_package_owning(repo.parent / "tasks", "WP01", *owned)
     head_before = _git(repo, "rev-parse", "HEAD").strip()
     _mt_commit_lane_deliverables(st)
     return head_before, _git(repo, "rev-parse", "HEAD").strip()
@@ -129,7 +139,7 @@ def _committed_paths(repo: Path, sha: str) -> set[str]:
 
 
 # ---------------------------------------------------------------------------
-# SC-001: the issue's fixture -- untracked directory, empty hooks dir
+# SC-001: an owned untracked directory, empty hooks dir
 # ---------------------------------------------------------------------------
 
 
@@ -138,7 +148,7 @@ def test_collector_commits_an_untracked_directory_without_blaming_a_hook(
     monkeypatch: pytest.MonkeyPatch,
     capsys: pytest.CaptureFixture[str],
 ) -> None:
-    """RED on the pre-fix collector: it forwards ``.zig-cache`` and reports "could
+    """RED on the pre-#6750 collector: it forwards the directory and reports "could
     not auto-commit ... a pre-commit hook staged them" although the commit landed."""
     repo = _make_fixture(tmp_path)
 
@@ -147,11 +157,35 @@ def test_collector_commits_an_untracked_directory_without_blaming_a_hook(
 
     assert head_after != head_before, "the collector must commit the lane's deliverables"
     committed = _committed_paths(repo, head_after)
-    assert committed == set(_CACHE_FILES), f"the commit must carry exactly the directory's files; got {sorted(committed)!r}"
+    assert committed == set(_NEW_FILES), f"the commit must carry exactly the directory's files; got {sorted(committed)!r}"
     assert "pre-commit hook" not in output, f"git expanded the requested directory; no hook is involved. Output: {output!r}"
     assert "could not auto-commit" not in output, f"the commit landed, so it cannot be reported as failed. Output: {output!r}"
     assert "Committed lane deliverables" in output, f"the collector must report the commit; got {output!r}"
+    assert all(rel in output for rel in _NEW_FILES), f"the collector must name the committed files; got {output!r}"
     assert not _git(repo, "status", "--porcelain").strip(), "the lane tree is clean after the commit"
+
+
+def test_collector_leaves_an_unowned_build_cache_on_disk(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    """#7876: the issue's own directory, a build cache no work package owns, is not committed.
+
+    Before #7876 this fixture pinned a commit of ``.zig-cache``. Nothing owned is dirty here, so
+    no commit lands; the cache files stay untouched and are named, and nothing blames a hook.
+    """
+    repo = _make_fixture(tmp_path, new_dir=_CACHE_DIR, new_files=_CACHE_FILES)
+
+    head_before, head_after = _drive_collector(repo, monkeypatch)
+    output = "".join(capsys.readouterr())
+
+    assert head_after == head_before, "a build cache outside owned_files must not be committed"
+    assert all((repo / rel).read_text(encoding="utf-8") == "generated\n" for rel in _CACHE_FILES), "the files stay on disk, unchanged"
+    assert set(_git(repo, "status", "--porcelain", "--untracked-files=all").split()) >= set(_CACHE_FILES), "and stay untracked"
+    assert all(rel in output for rel in _CACHE_FILES), f"each left-out file is named; got {output!r}"
+    assert _OWNED_GLOB in output, f"the note says what the work package owns; got {output!r}"
+    assert "pre-commit hook" not in output and "could not auto-commit" not in output, output
 
 
 # ---------------------------------------------------------------------------
@@ -177,7 +211,7 @@ def test_genuine_hook_sweep_still_raises_unrequested_paths(tmp_path: Path) -> No
             worktree_root=repo,
             destination_ref=_LANE_BRANCH,
             message="commit the requested files",
-            paths=tuple(repo / rel for rel in _CACHE_FILES),
+            paths=tuple(repo / rel for rel in _NEW_FILES),
         )
 
     err = excinfo.value

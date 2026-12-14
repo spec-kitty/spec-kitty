@@ -43,6 +43,8 @@ from typer.testing import CliRunner
 from specify_cli.lanes.lane_tip import read_tip
 from specify_cli.policy.lane_tip_recorder import install_lane_tip_recorder
 
+from tests._support.wp_ownership import work_package_owning
+
 pytestmark = [pytest.mark.integration, pytest.mark.git_repo]
 
 _FOREIGN_HOOK_BODY = "#!/bin/sh\necho custom-hook\nexit 0\n"
@@ -152,6 +154,7 @@ def test_for_review_auto_commit_records_tip_despite_foreign_hook(tmp_path: Path,
     )
     st.main_repo_root = repo
     st.mission_slug = mission_slug
+    st.wp = work_package_owning(tmp_path / "tasks", "WP01", "src/**")
 
     _mt_commit_lane_deliverables(st)
 

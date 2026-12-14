@@ -45,6 +45,7 @@ from specify_cli.coordination.surface_authority import (
 )
 from specify_cli.cli.commands.agent.tasks_outline import TaskIdResolutionOutcome, TaskIdResult
 from specify_cli.cli.commands.agent.tasks_parsing_validation import (
+    LaneFilesLeftUncommitted,
     LaneSpecsDiffUnreadableError,
     _validate_ready_for_review as _seam_validate_ready_for_review,
 )
@@ -629,6 +630,7 @@ def _validate_ready_for_review(
     review_base_ref: str | None = None,
     check_kitty_specs: bool = True,
     json_output: bool = False,
+    left_out: LaneFilesLeftUncommitted | None = None,
 ) -> tuple[bool, list[str]]:
     """Validate that WP is ready for review by checking for uncommitted changes.
 
@@ -655,6 +657,7 @@ def _validate_ready_for_review(
         review_base_ref=review_base_ref,
         check_kitty_specs=check_kitty_specs,
         json_output=json_output,
+        left_out=left_out,
         get_main_repo_root=_tasks.get_main_repo_root,
         get_mission_type=_tasks.get_mission_type,
         get_feature_target_branch=_tasks.get_feature_target_branch,

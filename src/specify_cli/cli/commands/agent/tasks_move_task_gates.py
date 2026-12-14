@@ -1635,6 +1635,7 @@ def _mt_run_transition_gates(st: _MoveTaskState) -> None:
     inputs, dirty_before, verdicts = _mt_resolve_transition_gate_verdicts(st, _tasks)
     worktree_path = inputs.worktree_path if inputs is not None else None
     byproduct_snapshots = _mt_enrol_gate_byproducts(worktree_path, dirty_before)
+    st.gate_byproducts = _mt_gate_created_paths(worktree_path, byproduct_snapshots)
     block_enabled = _mt_pre_review_block_enabled(st.repo_root)
     effect = _mt_translate_gate_verdicts(
         verdicts,
@@ -1654,6 +1655,19 @@ def _mt_run_transition_gates(st: _MoveTaskState) -> None:
         restore_generated_artifact_snapshots(byproduct_snapshots)
     st.pre_review_gate_metadata = effect.metadata
     _mt_emit_transition_gate_effect(st, effect, _tasks)
+
+
+def _mt_gate_created_paths(worktree_path: Path | None, byproduct_snapshots: dict[Path, bytes | None]) -> dict[str, Path]:
+    """The files the gate's test run created in the lane checkout, repository-relative path -> absolute path (#7876).
+
+    A test run's output is not a deliverable: the ``for_review`` auto-commit takes it only where
+    it matches the work package's ``owned_files``, and an unowned one neither lands nor refuses
+    the move (``_mt_keep_owned_lane_deliverables``).
+    """
+    if worktree_path is None:
+        return {}
+    root = worktree_path.resolve()
+    return {path.relative_to(root).as_posix(): path for path in byproduct_snapshots if path.is_relative_to(root)}
 
 
 def _mt_enrol_gate_byproducts(worktree_path: Path | None, dirty_before: tuple[str, ...] | None) -> dict[Path, bytes | None]:
