@@ -168,6 +168,7 @@ def test_executor_preflight_identity_reads_primary_mission_id(
     from specify_cli.consolidation import executor
 
     ctx = coord_topology_mission_sentinel_meta
+    stamp_fixture_acceptance(ctx.repo, ctx.slug)  # #8241: consolidate refuses an unaccepted Mission
     captured: dict[str, Any] = {}
 
     def _fake_require_no_sparse_checkout(**kwargs: Any) -> NoReturn:
@@ -219,6 +220,7 @@ def test_executor_lanes_and_canonical_id_read_primary(
     from specify_cli.consolidation import executor
 
     ctx = coord_topology_mission_sentinel_meta
+    stamp_fixture_acceptance(ctx.repo, ctx.slug)  # #8241: consolidate refuses an unaccepted Mission
     captured: dict[str, Any] = {}
 
     monkeypatch.setattr(

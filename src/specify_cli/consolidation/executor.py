@@ -1131,6 +1131,9 @@ def _run_lane_based_consolidation(
     # so it may precede the origin gate below.
     if rematerialize_coordination_surface(main_repo, mission_slug):
         seam = placement_seam(main_repo, mission_slug)
+    # #8241: a Mission whose acceptance was never recorded is refused first: the check is local
+    # (it reads meta.json only), so it precedes the origin gate's remote contact.
+    _refuse_unaccepted_mission_or_continue(main_repo, mission_slug, target_override)
     # #5780: the origin freshness check runs BEFORE the status dir is resolved (that
     # resolution can seed or commit the coordination surface) and before any branch moves.
     if not origin_gated:
@@ -1258,7 +1261,6 @@ def _run_lane_based_consolidation(
     # below (a provably-non-destructive ``git reset --hard HEAD`` over phantom
     # staged deletions); every other outcome remains refuse (byte-identical) or
     # proceed.
-    _refuse_unaccepted_mission_or_continue(main_repo, mission_slug, lanes_manifest)
     retarget_pair = _refuse_protected_status_target_or_continue(main_repo, mission_slug, lanes_manifest, canonical_id, retarget=retarget)
     _refuse_skip_worktree_landing_or_continue(main_repo, mission_slug, lanes_manifest, canonical_id)
     _pre_mutation_safety_preflight_with_recovery(

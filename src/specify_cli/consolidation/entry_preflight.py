@@ -554,14 +554,16 @@ def _refuse_skip_worktree_landing_or_continue(main_repo: Path, mission_slug: str
     raise typer.Exit(1)
 
 
-def _refuse_unaccepted_mission_or_continue(main_repo: Path, mission_slug: str, lanes_manifest: LanesManifest) -> None:
+def _refuse_unaccepted_mission_or_continue(main_repo: Path, mission_slug: str, target_branch: str | None = None) -> None:
     """#8241: refuse, before any branch moves, a Mission whose acceptance was never recorded (``ACCEPTANCE_NOT_RECORDED``).
 
     The verdict is :func:`~specify_cli.consolidation.preflight_acceptance.acceptance_not_recorded_refusal`, which
-    the ``--dry-run`` forecast and ``orchestrator-api consolidate-mission`` read too. Pre-lock, so a refusal
-    writes no merge record (NFR-001); a run with a merge record is never refused by it.
+    the ``--dry-run`` forecast and ``orchestrator-api consolidate-mission`` read too. Runs before the origin
+    gate and before the status directory is resolved (it is local and reads only ``meta.json``), so an
+    unaccepted Mission is told so before any remote is contacted. Pre-lock, so a refusal writes no merge
+    record (NFR-001); a run with a merge record is never refused by it.
     """
-    verdict = acceptance_not_recorded_refusal(main_repo, mission_slug, target_branch=lanes_manifest.target_branch)
+    verdict = acceptance_not_recorded_refusal(main_repo, mission_slug, target_branch=target_branch)
     if verdict is None:
         return
     console.print(f"Error: {verdict.error_code}: {verdict.message}", markup=False, soft_wrap=True)

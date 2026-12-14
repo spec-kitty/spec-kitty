@@ -127,7 +127,6 @@ def test_refusal_precedes_the_first_lane_merge(repo: Path) -> None:
     with (
         patch("specify_cli.lanes.persistence.require_lanes_json", return_value=manifest),
         patch.object(orchestrator_consolidation, "_planning_read_dir", return_value=repo),
-        patch.object(orchestrator_consolidation, "_refuse_unaccepted_mission"),
         patch.object(orchestrator_consolidation, "_refuse_persisted_retarget"),
         patch.object(orchestrator_consolidation, "_refuse_skip_worktree_landing"),
         patch.object(orchestrator_consolidation, "_refuse_protected_status_target"),
@@ -172,7 +171,6 @@ def _lane_merge_patches(repo: Path, manifest: MagicMock, *, planning_only: bool,
     return [
         patch("specify_cli.lanes.persistence.require_lanes_json", return_value=manifest),
         patch.object(orchestrator_consolidation, "_planning_read_dir", return_value=repo),
-        patch.object(orchestrator_consolidation, "_refuse_unaccepted_mission"),
         patch.object(orchestrator_consolidation, "_refuse_persisted_retarget"),
         patch.object(orchestrator_consolidation, "_refuse_skip_worktree_landing"),
         patch.object(orchestrator_consolidation, "_refuse_protected_status_target"),
