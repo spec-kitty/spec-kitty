@@ -17,15 +17,15 @@ Use it to build a governed software factory around Claude Code, Codex, Cursor, G
 [![License: MIT](https://img.shields.io/badge/license-MIT-yellow?style=flat-square)](LICENSE)
 [![Python 3.11+](https://img.shields.io/badge/python-3.11+-blue?style=flat-square)](https://www.python.org/downloads/)
 
-## Latest release candidate: 4.0.0rc8
+## Latest release candidate: 4.0.0rc9
 
 `main` carries the 4.x release-candidate line. To try the latest candidate, install its exact version:
 
 ```bash
-uv tool install --index https://docs.spec-kitty.ai/simple/ 'spec-kitty-cli==4.0.0rc8'
+uv tool install --index https://docs.spec-kitty.ai/simple/ 'spec-kitty-cli==4.0.0rc9'
 ```
 
-Then run `spec-kitty upgrade` in each project and commit the result. What changed and what to do is in the [4.0.0rc8 release notes](https://github.com/spec-kitty/spec-kitty/releases/tag/v4.0.0rc8).
+Then run `spec-kitty upgrade` in each project and commit the result. What changed and what to do is in the [4.0.0rc9 release notes](https://github.com/spec-kitty/spec-kitty/releases/tag/v4.0.0rc9).
 
 Release candidates are for qualification; stable launch acceptance is still pending.
 A normal install without a version still selects the latest stable release.
