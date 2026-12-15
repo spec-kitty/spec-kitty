@@ -26,6 +26,8 @@ from pathlib import Path
 
 import typer
 
+from kernel.site_urls import DOCS_BASE_URL, PROJECT_URL
+
 from ..enums import ToolSurfaceKind
 from ..findings import (
     BUNDLE_COMPONENT_MISSING,
@@ -66,6 +68,7 @@ from ._builder import (
 )
 from .claude_wrapper import wrapper_bash_content, wrapper_cmd_content
 
+
 # Claude Code plugin layout: manifest lives under ``.claude-plugin/``; hooks and
 # MCP config use ``hooks/hooks.json`` and ``.mcp.json`` (NEVER ``settings.json``).
 _MANIFEST_DIR = ".claude-plugin"
@@ -81,8 +84,8 @@ _CLAUDE_LAYOUT: dict[ToolSurfaceKind, str] = {
 }
 
 # Identity and links the directory resolves the listing from.
-_PROJECT_URL = "https://github.com/spec-kitty/spec-kitty"
-_PROJECT_HOMEPAGE = "https://spec-kitty.ai/"
+_PROJECT_URL = PROJECT_URL
+_PROJECT_HOMEPAGE = f"{DOCS_BASE_URL}/"
 
 # Required surface kinds a complete Claude Code bundle must carry.
 _REQUIRED_KINDS: frozenset[ToolSurfaceKind] = frozenset(
@@ -356,7 +359,7 @@ class ClaudeBundleProjector:
                     "name": "spec-kitty",
                     "source": {
                         "source": "git-subdir",
-                        "url": "https://github.com/spec-kitty/spec-kitty.git",
+                        "url": f"{PROJECT_URL}.git",
                         "path": "dist/spec-kitty-plugins/claude-code",
                     },
                     "category": "Developer Tools",

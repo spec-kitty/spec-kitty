@@ -128,7 +128,7 @@ def rewrite_command_invocations(text: str, commands: Iterable[str]) -> str:
 
     ``/spec-kitty.<cmd>``, ``$spec-kitty.<cmd>`` and ``/skill:spec-kitty.<cmd>``
     become the same sigil followed by ``spec-kitty-<cmd>``. Only canonical
-    commands on a token boundary are rewritten; ``spec-kitty.ai``,
+    commands on a token boundary are rewritten; ``spec-kitty.example``,
     ``spec-kitty.analysis-report`` and file names such as
     ``.claude/commands/spec-kitty.plan.md`` are left alone. The result does not
     depend on the agent, so one body serves every command-skill agent.

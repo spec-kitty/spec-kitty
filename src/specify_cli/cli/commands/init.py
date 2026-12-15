@@ -8,6 +8,7 @@ import shutil
 import stat
 import subprocess
 from kernel.clock import now_utc
+from kernel.site_urls import DOCS_BASE_URL
 from pathlib import Path
 from collections.abc import Callable
 from typing import TYPE_CHECKING, Literal, NoReturn
@@ -1719,7 +1720,7 @@ def init(  # noqa: C901
     steps_lines.append("- [cyan]spec-kitty retrospect summary[/cyan] - review learning status after merge")
     steps_lines.append(f"- [cyan]{_agent_command_token(primary_agent, 'analyze')}[/cyan] - check artifact alignment")
     steps_lines.append("")
-    steps_lines.append("[dim]Docs: https://docs.spec-kitty.ai/[/dim]")
+    steps_lines.append(f"[dim]Docs: {DOCS_BASE_URL}/[/dim]")
 
     steps_panel = Panel("\n".join(steps_lines), title="Next Steps", border_style="cyan", padding=(1, 2))
     _console.print()

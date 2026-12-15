@@ -156,7 +156,7 @@ def test_rewrite_rewrites_invocation_tokens(text: str, expected: str) -> None:
 @pytest.mark.parametrize(
     "text",
     [
-        "https://spec-kitty.ai",
+        "https://spec-kitty.example",
         "see spec-kitty.analysis-report",
         "/spec-kitty.analysis-report",
         ".claude/commands/spec-kitty.plan.md",

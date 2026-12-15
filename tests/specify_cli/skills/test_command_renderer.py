@@ -462,12 +462,12 @@ def test_rendered_body_rewrites_command_invocations_to_the_skill_name(tmp_path: 
     template.write_text(
         "---\ndescription: A command\n---\n## User Input\n\n```text\n$ARGUMENTS\n```\n\n"
         "## Next\n\nRun `/spec-kitty.plan`, then `$spec-kitty.tasks-outline` or /skill:spec-kitty.review.\n"
-        "Keep https://spec-kitty.ai, spec-kitty.analysis-report and .claude/commands/spec-kitty.plan.md.\n",
+        "Keep https://spec-kitty.example, spec-kitty.analysis-report and .claude/commands/spec-kitty.plan.md.\n",
         encoding="utf-8",
     )
     skill = render(template, "codex", _TEST_VERSION)
     assert "Run `/spec-kitty-plan`, then `$spec-kitty-tasks-outline` or /skill:spec-kitty-review." in skill.body
-    assert "Keep https://spec-kitty.ai, spec-kitty.analysis-report and .claude/commands/spec-kitty.plan.md." in skill.body
+    assert "Keep https://spec-kitty.example, spec-kitty.analysis-report and .claude/commands/spec-kitty.plan.md." in skill.body
 
 
 def test_rendered_body_rewrite_is_agent_independent() -> None:

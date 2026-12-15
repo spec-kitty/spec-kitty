@@ -78471,7 +78471,7 @@
       "tests/specify_cli/skills/test_command_skill_names.py::test_rewrite_rewrites_invocation_tokens[`/spec-kitty.implement WP01`-`/spec-kitty-implement WP01`]": 0.0022,
       "tests/specify_cli/skills/test_command_skill_names.py::test_rewrite_rewrites_invocation_tokens[/spec-kitty.analyze,-/spec-kitty-analyze,]": 0.0023,
       "tests/specify_cli/skills/test_command_skill_names.py::test_rewrite_rewrites_invocation_tokens[line\\n/spec-kitty.plan-line\\n/spec-kitty-plan]": 0.0022,
-      "tests/specify_cli/skills/test_command_skill_names.py::test_rewrite_leaves_non_tokens_alone[https://spec-kitty.ai]": 0.0022,
+      "tests/specify_cli/skills/test_command_skill_names.py::test_rewrite_leaves_non_tokens_alone[https://spec-kitty.example]": 0.0022,
       "tests/specify_cli/skills/test_command_skill_names.py::test_rewrite_leaves_non_tokens_alone[see spec-kitty.analysis-report]": 0.0021,
       "tests/specify_cli/skills/test_command_skill_names.py::test_rewrite_leaves_non_tokens_alone[/spec-kitty.analysis-report]": 0.0022,
       "tests/specify_cli/skills/test_command_skill_names.py::test_rewrite_leaves_non_tokens_alone[.claude/commands/spec-kitty.plan.md]": 0.0021,

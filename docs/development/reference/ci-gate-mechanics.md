@@ -891,17 +891,18 @@ The prose of those pages is linted by a separate, always-on job: see
 
 ### Where the docs site deploys from
 
-`docs.spec-kitty.ai` is deployed by `.github/workflows/docs-pages.yml` from
+The docs site, `https://open-kitty.github.io/spec-kitty/`, is deployed by
+`.github/workflows/docs-pages.yml` from
 this repository's `main`. The workflow runs on pushes to `main` that touch an
 input of the doc-kitty build (`docs/**`, `site/**`, the `scripts/docs` modules
 the build runs, and the two workflow files) or on manual dispatch. It first
 probes whether GitHub Pages is configured and skips cleanly if not. The `build`
 job then calls `.github/workflows/docs-site-build.yml`, so `main` deploys only
 a site built by the definition the required `docs-site` pull-request gate runs.
-The `deploy` job runs only for `spec-kitty/spec-kitty` on
+The `deploy` job runs only for `open-kitty/spec-kitty` on
 `refs/heads/main`; a `workflow_dispatch` on another branch builds but does not
 deploy. After each deploy, the `smoketest` job runs
-`scripts/docs/site_live_probe.py` against `https://docs.spec-kitty.ai`, and a
+`scripts/docs/site_live_probe.py` against `https://open-kitty.github.io/spec-kitty`, and a
 mismatch turns the run red. The legacy generator the cutover replaced is retired
 (#6943): rolling back to it means reverting that pull request and the cutover
 (#7558), so rolling forward is preferred.

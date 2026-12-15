@@ -264,7 +264,7 @@ def test_a_figure_on_a_page_without_a_source_diagram_is_reported(site: tuple[Pat
 REDIRECT_STUB = (
     "<!doctype html><title>Redirecting to: /architecture/flows/</title>"
     '<meta http-equiv="refresh" content="0;url=/architecture/flows/"><meta name="robots" content="noindex">'
-    '<link rel="canonical" href="https://docs.spec-kitty.ai/architecture/flows/">'
+    '<link rel="canonical" href="https://open-kitty.github.io/spec-kitty/architecture/flows/">'
     '<body><a href="/architecture/flows/">Redirecting from <code>/architecture/flows.html</code> to <code>/architecture/flows/</code></a></body>'
 )
 
