@@ -63,7 +63,8 @@
       "last_transition_at": "2026-12-15T06:56:16.446113+00:00",
       "model": "__resolved_model_absent__",
       "notes": [
-        "2 BDD scenarios accept the Mission; locally 2 ran, 0 failures; scenario contract gate 42 passed"
+        "2 BDD scenarios accept the Mission; locally 2 ran, 0 failures; scenario contract gate 42 passed",
+        "Approved: sparse-checkout scenario now arranges a real approved+accepted Mission (real accept via MissionLifecycle.accept) so the sparse-checkout preflight is reached after the intended acceptance-first check; HEAD/commits/branches-unchanged assertions kept, branches recorded after acceptance. Rejected-after-approval scenario accepts before the rejection and still asserts the consolidate refusal (not merge-ready / missing review approval / WP01), #4941. No assertion removed."
       ],
       "provider": "__resolved_provider_absent__",
       "review_result": {
