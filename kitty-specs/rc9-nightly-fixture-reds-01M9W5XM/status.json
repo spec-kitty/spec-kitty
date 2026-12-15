@@ -20,7 +20,7 @@
   "work_packages": {
     "WP01": {
       "actor": "claude",
-      "agent": "claude",
+      "agent": "claude::implementer-ivan",
       "agent_profile": "__resolved_profile_absent__",
       "agent_profile_version": "__resolved_profile_version_absent__",
       "force_count": 0,
@@ -29,6 +29,9 @@
       "last_event_id": "01M9W75YW2DYA47Y650MVNR0A3",
       "last_transition_at": "2026-12-15T06:45:31.138584+00:00",
       "model": "__resolved_model_absent__",
+      "notes": [
+        "16 nightly reds fixed in fixtures; 8 touched files: 88 passed locally"
+      ],
       "provider": "__resolved_provider_absent__",
       "role": "implementer",
       "shell_pid": 4544,
