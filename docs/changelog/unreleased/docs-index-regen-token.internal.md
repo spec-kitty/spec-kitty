@@ -1,0 +1,1 @@
+- The docs-index regeneration bot uses its own `DOCS_INDEX_REGEN_TOKEN` secret instead of the shard-recapture token (#6986).
