@@ -2,7 +2,7 @@
 
 ## Work Package WP01: Pytest fixtures meet the acceptance and Mission-metadata refusals (Priority: P1)
 
-**Goal**: the 16 nightly pytest reds pass with unchanged assertions.
+**Goal**: the 15 nightly pytest reds pass with unchanged assertions.
 **Requirements**: FR-001, FR-002, FR-003, FR-005
 
 ### Included Subtasks
