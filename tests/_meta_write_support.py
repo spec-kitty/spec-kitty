@@ -43,10 +43,21 @@ def record_fixture_acceptance(repo: Path, mission_slug: str) -> None:
 
 
 def accept_before_consolidate(repo: Path, args: Sequence[str]) -> None:
-    """Record fixture acceptance when *args* is a fresh ``consolidate --mission <slug>`` run (not ``--abort`` / ``--resume``)."""
+    """Record fixture acceptance when *args* is a fresh ``consolidate --mission <slug>`` run (not ``--abort`` / ``--resume``).
+
+    Leaves acceptance alone when the directory ``accept`` would write holds no ``meta.json``, the
+    way ``consolidate`` defers an absent ``meta.json`` to its placement refusal: a re-run after
+    ``--abort`` reads a coordination surface the CLI rematerializes itself, so a Mission accepted
+    there earlier stays accepted, and one never accepted is still refused by the CLI.
+    """
     if not args or args[0] != "consolidate" or "--abort" in args or "--resume" in args or "--mission" not in args:
         return
-    record_fixture_acceptance(repo, args[args.index("--mission") + 1])
+    from specify_cli.acceptance import accept_record_dir
+
+    mission_slug = args[args.index("--mission") + 1]
+    if not (accept_record_dir(repo, mission_slug) / "meta.json").is_file():
+        return
+    record_fixture_acceptance(repo, mission_slug)
 
 
 def stamp_fixture_acceptance(repo: Path, mission_slug: str) -> None:

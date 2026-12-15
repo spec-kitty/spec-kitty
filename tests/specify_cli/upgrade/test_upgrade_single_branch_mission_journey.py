@@ -34,6 +34,8 @@ from pathlib import Path
 import pytest
 import yaml
 
+from tests._meta_write_support import record_fixture_acceptance
+
 pytestmark = [pytest.mark.integration, pytest.mark.git_repo]
 
 _SRC = Path(__file__).resolve().parents[3] / "src"
@@ -200,6 +202,7 @@ def test_the_printed_recovery_gets_a_planning_phase_mission_through_the_gate_to_
     _ok(_cli(project, "agent", "tasks", "move-task", "WP01", "--to", "for_review", "--mission", slug, "--agent", "claude", "--note", "ready"))
     _ok(_cli(project, "agent", "action", "review", "WP01", "--mission", slug, "--agent", "codex"))
     _ok(_cli(project, "agent", "tasks", "move-task", "WP01", "--to", "approved", "--mission", slug, "--agent", "codex", "--note", "Review passed"))
+    record_fixture_acceptance(project, slug)
 
     landed = _cli(project, "consolidate", "--mission", slug)
 

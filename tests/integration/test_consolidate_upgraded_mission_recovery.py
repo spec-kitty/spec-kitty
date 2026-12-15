@@ -22,6 +22,7 @@ from typing import Literal
 
 import pytest
 
+from tests._meta_write_support import record_fixture_acceptance
 from tests.integration.target_owned_fixtures import (
     DECISION_INDEX_GITATTRIBUTES_LINE,
     GITATTRIBUTES_PATH,
@@ -96,6 +97,9 @@ def _broken_project(tmp_path: Path, *, lanes: int, status_json_divergence: bool 
     commit_broken_upgrade_state(project)
     if approved == "after_upgrade":
         stamp_approvals(project)
+    # Accepted while the fixture is built, so a test's pre-run branch snapshot already holds
+    # the acceptance commit ``consolidate`` requires (#8241).
+    record_fixture_acceptance(project.repo, project.slug)
     return project
 
 
@@ -248,6 +252,7 @@ def _mission_branch_upgrade_project(tmp_path: Path) -> LanesProject:
     commit_broken_upgrade_state(project, branches=[*project.branches(), project.mission_branch])
     stamp_approvals(project)
     _diverge_target_status_json(project)
+    record_fixture_acceptance(project.repo, project.slug)
     return project
 
 
