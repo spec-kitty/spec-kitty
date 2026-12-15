@@ -50,6 +50,7 @@ _REVIEWER_ACTOR = "reviewer-renata"
 # private helpers is an established pattern in this suite (e.g.
 # tests/merge/test_executor_coord_reconcile.py imports from
 # tests/merge/test_issue_2367_bake_strand.py).
+from tests._meta_write_support import record_fixture_acceptance
 from tests._support.legacy_mission import write_legacy_mission
 from tests.specify_cli.test_specify_topology_flag import (
     _git,
@@ -409,7 +410,9 @@ def _run_real_merge(repo: Path, slug: str) -> None:
     from specify_cli.cli.commands.consolidate import _run_lane_based_consolidation
 
     # The consolidation never reaches the implement command: no workspace
-    # allocation or claim stub is needed around it.
+    # allocation or claim stub is needed around it. The Mission is accepted
+    # first, as ``consolidate`` requires (#8241).
+    record_fixture_acceptance(repo, slug)
     with _real_merge_external_mocks(repo):
         _run_lane_based_consolidation(
             repo_root=repo,

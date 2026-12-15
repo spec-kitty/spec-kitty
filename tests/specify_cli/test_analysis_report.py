@@ -20,6 +20,7 @@ from specify_cli.analysis_report import (
 from specify_cli.cli.commands.agent.mission import app as mission_app
 from specify_cli.cli.commands.agent.workflow import _require_current_analysis_report
 from specify_cli.frontmatter import FrontmatterManager
+from tests._meta_write_support import write_meta_canonical
 
 
 def _write_required_artifacts(feature_dir):
@@ -27,6 +28,16 @@ def _write_required_artifacts(feature_dir):
     (feature_dir / "spec.md").write_text("# Spec\n\nFR-001.\n", encoding="utf-8")
     (feature_dir / "plan.md").write_text("# Plan\n", encoding="utf-8")
     (feature_dir / "tasks.md").write_text("# Tasks\n", encoding="utf-8")
+
+
+def _record_mission(feature_dir: Path, *, target_branch: str) -> None:
+    """Write the ``meta.json`` every created Mission carries, committed with the project.
+
+    Placement refuses a write for a Mission folder that nothing records
+    (``MISSION_METADATA_UNRECORDED``, #8176), and ``record-analysis`` writes.
+    """
+    meta = {"mission_slug": feature_dir.name, "mission_id": "01M9W6BBBBBBBBBBBBBBBBBBBB", "target_branch": target_branch, "friendly_name": "Sample"}
+    write_meta_canonical(feature_dir / "meta.json", meta)
 
 
 def _init_committed_git_project(repo_root: Path, *, branch: str = "feature") -> None:
@@ -573,6 +584,7 @@ def test_record_analysis_refuses_dirty_worktree_before_write(tmp_path, monkeypat
     repo_root = tmp_path
     feature_dir = repo_root / "kitty-specs" / "sample-01KS"
     _write_required_artifacts(feature_dir)
+    _record_mission(feature_dir, target_branch="feature")
     _init_committed_git_project(repo_root, branch="feature")
     # #7556: the gate refuses only on THIS Mission's own uncommitted paths; a
     # root-level scratch file is now a warning (pinned in
@@ -613,6 +625,7 @@ def test_record_analysis_succeeds_on_protected_branch_via_materialize(tmp_path, 
     repo_root = tmp_path
     feature_dir = repo_root / "kitty-specs" / "sample-01KS"
     _write_required_artifacts(feature_dir)
+    _record_mission(feature_dir, target_branch="main")
     _init_committed_git_project(repo_root, branch="main")
     input_file = tmp_path.parent / f"{tmp_path.name}-analysis.md"
     input_file.write_text("# Analysis\n\nPASS\n", encoding="utf-8")

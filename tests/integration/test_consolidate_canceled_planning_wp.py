@@ -20,6 +20,7 @@ from pathlib import Path
 
 import pytest
 
+from tests._meta_write_support import record_fixture_acceptance
 from tests.integration import test_consolidate_planning_lane as shape
 
 pytestmark = [pytest.mark.integration, pytest.mark.git_repo, pytest.mark.timeout(1500)]
@@ -66,6 +67,7 @@ def test_a_dropped_planning_work_package_is_named_and_its_printed_remedy_lands(t
     verdict = ("--criterion", "FR-001", "--result", "pass", "--actor", "operator", "--evidence", "qa")
     shape._sk(mission, "agent", "acceptance-verdict", "--mission", mission.slug, *verdict)
     shape._commit_bookkeeping(mission)
+    record_fixture_acceptance(mission.repo, mission.slug)
 
     refused = shape._sk(mission, "consolidate", "--mission", mission.slug)
     said = _flat(refused.stdout + refused.stderr)

@@ -28,6 +28,7 @@ from pathlib import Path
 
 import pytest
 
+from tests._meta_write_support import record_fixture_acceptance
 from tests.integration.test_default_mission_consolidate_lands_primary import (
     _ANALYSIS,
     _SHIM,
@@ -185,6 +186,9 @@ def test_closeout_accept_late_failure_abort_rerun(tmp_path: Path) -> None:
 @pytest.mark.timeout(1800)
 def test_closeout_after_kill_in_done_commits(tmp_path: Path) -> None:
     built = _build(tmp_path)
+    # Accepted before the snapshot the --abort is held to (#8241); not inside _build, whose
+    # other callers run the real ``accept``.
+    record_fixture_acceptance(built.root, built.slug)
     topic_before = git(built.root, "rev-parse", built.mission.topic)
     env, marker = _install_kill_wrapper(tmp_path)
 

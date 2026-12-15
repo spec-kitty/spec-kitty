@@ -13,6 +13,7 @@ from specify_cli.cli.commands.agent.mission import app as feature_app
 from specify_cli.cli.commands.agent.tasks import app as tasks_app
 from specify_cli.coordination.commit_router import CommitRouterResult
 from specify_cli.frontmatter import read_frontmatter
+from tests._meta_write_support import write_meta_canonical
 
 import pytest
 
@@ -579,6 +580,16 @@ class TestMapRequirementsValidation:
         assert reasons["unknown_spec_id"] == ["FR-999"]
 
 
+def _record_mission(feature_dir: Path) -> None:
+    """Write the ``meta.json`` every created Mission carries.
+
+    Placement refuses a write for a Mission folder that nothing records
+    (``MISSION_METADATA_UNRECORDED``, #8176), and ``finalize-tasks`` writes.
+    """
+    meta = {"mission_slug": feature_dir.name, "mission_id": "01M9W6AAAAAAAAAAAAAAAAAAAA", "target_branch": "main", "friendly_name": "Test"}
+    write_meta_canonical(feature_dir / "meta.json", meta)
+
+
 class TestFinalizeTasksWithFrontmatterRefs:
     """Tests for finalize-tasks reading from WP frontmatter."""
 
@@ -616,6 +627,7 @@ class TestFinalizeTasksWithFrontmatterRefs:
         tasks_dir = feature_dir / "tasks"
         tasks_dir.mkdir(parents=True)
         mock_find.return_value = feature_dir
+        _record_mission(feature_dir)
 
         (feature_dir / "spec.md").write_text(SPEC_CONTENT, encoding="utf-8")
         (feature_dir / "tasks.md").write_text(
@@ -679,6 +691,7 @@ class TestFinalizeTasksWithFrontmatterRefs:
         tasks_dir = feature_dir / "tasks"
         tasks_dir.mkdir(parents=True)
         mock_find.return_value = feature_dir
+        _record_mission(feature_dir)
 
         (feature_dir / "spec.md").write_text(SPEC_CONTENT, encoding="utf-8")
         (feature_dir / "tasks.md").write_text(
