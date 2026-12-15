@@ -75,8 +75,8 @@
         },
         "latest_source": {
           "type": "string",
-          "enum": ["pypi", "none"],
-          "description": "Where the latest_version came from. 'none' means no fetch happened or fetch failed."
+          "enum": ["pypi", "simple_index", "none"],
+          "description": "Where the latest_version came from. 'simple_index' is the release index (the stock source since 4.0.0rc9); 'pypi' is the PyPI JSON API; 'none' means no fetch happened or fetch failed."
         },
         "is_outdated": {
           "type": "boolean",

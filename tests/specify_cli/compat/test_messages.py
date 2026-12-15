@@ -11,7 +11,9 @@ Covers:
 
 from __future__ import annotations
 
+import dataclasses
 import json
+import typing
 from kernel.clock import UTC, datetime
 from pathlib import Path
 
@@ -313,6 +315,35 @@ class TestRenderJson:
         assert obj["case"] == "none"
         assert obj["decision"] == "ALLOW"
         assert obj["exit_code"] == 0
+
+    @pytest.mark.parametrize(
+        "latest_source",
+        typing.get_args(typing.get_type_hints(CliStatus)["latest_source"]),
+    )
+    def test_every_latest_source_the_planner_emits_is_in_the_contract(self, latest_source: str) -> None:
+        """The contract admits every ``cli.latest_source`` the planner can emit.
+
+        #8284 made the stock provider report ``"simple_index"`` while the
+        contract still allowed only ``"pypi"`` and ``"none"``, so a live
+        ``upgrade --dry-run --json`` broke its own schema whenever the release
+        index answered. Reading the values from ``CliStatus`` keeps the two from
+        drifting again, with no network involved.
+        """
+        p = _make_plan(Decision.ALLOW, Fr023Case.NONE)
+        p = dataclasses.replace(p, cli_status=dataclasses.replace(p.cli_status, latest_source=latest_source))
+        obj = render_json(p)
+        self._validate_against_schema(obj)
+        assert obj["cli"]["latest_source"] == latest_source
+
+    def test_unknown_latest_source_is_rejected_by_the_contract(self) -> None:
+        """The ``latest_source`` enum is enforced, not just documented."""
+        import jsonschema
+
+        p = _make_plan(Decision.ALLOW, Fr023Case.NONE)
+        obj = render_json(p)
+        obj["cli"]["latest_source"] = "somewhere_else"
+        with pytest.raises(jsonschema.ValidationError, match="is not one of"):
+            self._validate_against_schema(obj)
 
     def test_allow_with_nag_plan(self) -> None:
         p = _make_plan(
