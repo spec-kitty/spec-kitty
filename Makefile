@@ -74,13 +74,13 @@ docs-site: ## Build the doc-kitty docsite (site/) as CI does: contract check, fr
 	cd site && pnpm exec dockitty-plantuml-guard --astro-config astro.config.mjs
 	cd site && pnpm run build
 	cd site && pnpm exec dockitty-assert-diagrams dist
-	cd site && SOURCE_DATE_EPOCH="$$(git log -1 --format=%ct)" pnpm exec dockitty-pdf --dist dist --base /
+	cd site && SOURCE_DATE_EPOCH="$$(git log -1 --format=%ct)" pnpm exec dockitty-pdf --dist dist --base /spec-kitty/
 	cd site && pnpm exec dockitty-assert-pdf dist
 	uv run --frozen python -m scripts.docs.site_built_check site/dist --docs docs
 	cd site && pnpm exec dockitty-check-redirect-coverage url-baseline.txt dist --docs ../docs --declared-redirects legacy-redirects.json --astro-config astro.config.mjs
 	cd site && pnpm exec dockitty-check-redirect-coverage url-baseline.txt dist --astro-config astro.config.mjs
 	uv run --frozen python -m scripts.docs.site_redirects_selftest site/dist
-	uv run --frozen python -m scripts.docs.site_link_gates built-links -- pnpm --dir site exec dockitty-assert-no-broken-links dist --base / --site https://docs.spec-kitty.ai --docs ../docs --astro-config astro.config.mjs
+	uv run --frozen python -m scripts.docs.site_link_gates built-links -- pnpm --dir site exec dockitty-assert-no-broken-links dist --base /spec-kitty/ --site https://spec-kitty.github.io --docs ../docs --astro-config astro.config.mjs
 
 # Build-mode diagram rendering for every docs-site step (the canary reads the server URL too).
 docs-site: export DK_DIAGRAM_BUILD_RENDER := build

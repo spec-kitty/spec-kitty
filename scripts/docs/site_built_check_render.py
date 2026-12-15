@@ -109,7 +109,7 @@ def surface(dist: Path, routes: frozenset[str]) -> Iterator[Finding]:
 
     *routes* (the unpublished routes) are the other surfaces' concern, not this one's.
     """
-    from scripts.docs.site_built_check import SITE_ORIGIN, Finding  # noqa: PLC0415  (site_built_check registers this surface; a top-level import is a cycle)
+    from scripts.docs.site_built_check import SITE_URL, Finding  # noqa: PLC0415  (site_built_check registers this surface; a top-level import is a cycle)
 
     del routes
     for page in sorted(dist.rglob(f"*{_HTML_SUFFIX}")):
@@ -117,6 +117,6 @@ def surface(dist: Path, routes: frozenset[str]) -> Iterator[Finding]:
         html = page.read_text(encoding="utf-8", errors="replace")
         if redirect_stub_target(html) is not None:
             continue  # a redirect stub (#6933) is not a page: no description, its canonical is its target
-        url = own_url(rel, SITE_ORIGIN)
+        url = own_url(rel, SITE_URL)
         for defect in page_defects(html, url):
-            yield Finding(SURFACE, url.removeprefix(SITE_ORIGIN), f"{rel}: {defect}")
+            yield Finding(SURFACE, url.removeprefix(SITE_URL), f"{rel}: {defect}")

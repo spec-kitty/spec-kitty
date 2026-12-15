@@ -25,7 +25,9 @@ from scripts.docs._dockitty_contract import LLMS_STANCE
 
 pytestmark = [pytest.mark.unit, pytest.mark.fast]
 
-SITE = "https://docs.spec-kitty.ai"
+#: The published site URL (origin plus the GitHub Pages base); built hrefs carry the base.
+SITE = "https://spec-kitty.github.io/spec-kitty"
+BASE = "/spec-kitty"
 
 
 def _check() -> ModuleType:
@@ -68,7 +70,7 @@ def site(tmp_path: Path) -> tuple[Path, Path]:
     _write(docs, "plans/engineering-notes/note.md", _page("deprecated"))
 
     dist = tmp_path / "dist"
-    _write(dist, "index.html", _html("/", '<a href="/guides/live/">Live</a> <a href="https://github.com/x/y">GH</a>'))
+    _write(dist, "index.html", _html("/", f'<a href="{BASE}/guides/live/">Live</a> <a href="https://github.com/x/y">GH</a>'))
     _write(dist, "guides/live/index.html", _html("/guides/live/", '<a href="../../">Home</a> <a href="./#top">Top</a> <a href="wip.md">raw source link</a>'))
     _write(dist, "404.html", _html("/404/", "<p>Not found</p>"))
     _write(dist, "sitemap-index.xml", f"<sitemapindex><sitemap><loc>{SITE}/sitemap-0.xml</loc></sitemap></sitemapindex>")
@@ -100,7 +102,7 @@ def _plant_page(dist: Path) -> None:
 
 
 def _plant_link(dist: Path) -> None:
-    _write(dist, "guides/index.html", '<nav><a class="card" href="/guides/wip/">WIP</a></nav>')
+    _write(dist, "guides/index.html", f'<nav><a class="card" href="{BASE}/guides/wip/">WIP</a></nav>')
 
 
 def _plant_relative_link(dist: Path) -> None:
@@ -231,10 +233,10 @@ def test_a_corrupt_search_fragment_is_reported_not_skipped(site: tuple[Path, Pat
 def _stub(target: str, source: str) -> str:
     return (
         f"<!doctype html><title>Redirecting to: {target}</title>"
-        f'<meta http-equiv="refresh" content="0;url={target}">'
+        f'<meta http-equiv="refresh" content="0;url={BASE}{target}">'
         '<meta name="robots" content="noindex">'
         f'<link rel="canonical" href="{SITE}{target}">'
-        f'<body>\t<a href="{target}">Redirecting from <code>{source}</code> to <code>{target}</code></a></body>'
+        f'<body>\t<a href="{BASE}{target}">Redirecting from <code>{source}</code> to <code>{target}</code></a></body>'
     )
 
 
@@ -250,3 +252,13 @@ def test_a_redirect_stub_pointing_at_an_unpublished_route_is_still_reported(site
     _write(dist, "guides/old.html", _stub("/guides/wip/", "/guides/old.html"))
 
     assert _findings(docs, dist) == ["link: /guides/wip/ (guides/old.html)"]
+
+
+def test_a_link_outside_the_base_names_no_site_route() -> None:
+    """Under the GitHub Pages base, `/guides/wip/` is another site on the host, not this site's route."""
+    check = _check()
+
+    assert check.normalise_url(f"{BASE}/guides/wip/") == "/guides/wip/"
+    assert check.normalise_url(f"{SITE}/guides/wip/index.html") == "/guides/wip/"
+    assert check.normalise_url("/guides/wip/") is None
+    assert check.normalise_url(f"{BASE}/") == "/"

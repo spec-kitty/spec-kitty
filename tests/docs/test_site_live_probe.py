@@ -634,3 +634,37 @@ def test_an_unreadable_ledger_exits_2(tmp_path: Path, capsys: pytest.CaptureFixt
 
     assert code == 2
     assert message in capsys.readouterr().err
+
+
+# --- a site under a path prefix (the GitHub Pages project site, /spec-kitty/) -------------------
+
+
+def _prefixed_site(root: Path, prefix: str) -> None:
+    """The good site as the build writes it under *prefix*: stubs name their targets with it."""
+    site = root / prefix.strip("/")
+    _good_site(site)
+    for stub in site.rglob("*.html"):
+        text = stub.read_text(encoding="utf-8")
+        if "Redirecting to:" in text:
+            stub.write_text(text.replace("url=/", f"url={prefix}/").replace("to: /", f"to: {prefix}/"), encoding="utf-8")
+
+
+def test_the_command_passes_a_site_under_a_path_prefix(site: tuple[Path, str], tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    _prefixed_site(site[0], "/spec-kitty")
+
+    code = _probe().main([f"{site[1]}/spec-kitty", "--attempts", "1", "--delay", "0", *_ledgers(tmp_path)])
+
+    lines = [line for line in capsys.readouterr().out.splitlines() if line.startswith(("PASS", "FAIL"))]
+    assert code == 0, lines
+    assert len(lines) == len(CLASSES)
+
+
+def test_a_stub_that_drops_the_path_prefix_fails(site: tuple[Path, str], tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    _prefixed_site(site[0], "/spec-kitty")
+    _write(site[0], "/spec-kitty/a/x.html", _stub("/a/x/"))  # base-less: 404 on the project site
+
+    code = _probe().main([f"{site[1]}/spec-kitty", "--attempts", "1", "--delay", "0", *_ledgers(tmp_path)])
+
+    out = capsys.readouterr().out
+    assert code == 1
+    assert any(line.startswith("FAIL") and "own-page-key" in line and "/spec-kitty/a/x/" in line for line in out.splitlines()), out

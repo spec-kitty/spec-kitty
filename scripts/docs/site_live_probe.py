@@ -18,7 +18,10 @@ class with no match refuses (exit 2) rather than probing less.
 Each URL is fetched without following HTTP redirects. A page answers 200 and is not a redirect
 stub; a key answers 200 with a stub (judged by ``redirect_stub_target``, the one predicate)
 naming the map's target, and that target answers 200 with a page. GitHub Pages serves a flat
-stub and a trailing-slash directory directly, so a 3xx is a failure. Each failing URL is retried
+stub and a trailing-slash directory directly, so a 3xx is a failure. The ledgers hold base-less
+site paths; a site served under a path prefix (the GitHub Pages project site,
+``https://spec-kitty.github.io/spec-kitty``) is probed at that prefix, and a stub there must name
+its target with the prefix, as the build writes it. Each failing URL is retried
 up to ``--attempts`` times, ``--delay`` seconds apart, for Pages propagation.
 
 Each URL has a time budget of :data:`URL_BUDGET` seconds (NFR-001), whatever the options: every
@@ -32,8 +35,8 @@ over :data:`MAX_BODY_BYTES` fails. A URL that runs out fails with "budget exhaus
 
 Usage::
 
-    python -m scripts.docs.site_live_probe https://docs.spec-kitty.ai
-    python -m scripts.docs.site_live_probe http://127.0.0.1:8000 --attempts 1
+    python -m scripts.docs.site_live_probe https://spec-kitty.github.io/spec-kitty
+    python -m scripts.docs.site_live_probe http://127.0.0.1:8000/spec-kitty --attempts 1
 
 Exit 0 when every URL passes, 1 on any mismatch, 2 when the sample cannot be derived. Standard
 library plus PyYAML (through ``moves_ledger``); run with ``PYTHONPATH=.:src``.
@@ -48,6 +51,7 @@ import sys
 import threading
 import time
 import urllib.error
+import urllib.parse
 import urllib.request
 from collections.abc import Callable, Iterable, Iterator, Mapping, Sequence
 from dataclasses import dataclass
@@ -276,8 +280,21 @@ def _check_target(probe: Probe, target: str, fetch: _BoundFetch) -> Outcome:
     return Outcome(probe, True, f"stub -> {target} (HTTP 200)")
 
 
-def check(probe: Probe, fetch: _BoundFetch) -> Outcome:
-    """The verdict on *probe*: status, stub-ness, the stub's target and the target's answer."""
+def _site_path(href: str, base_path: str) -> str | None:
+    """The base-less site path a stub's *href* names under *base_path*; ``None`` when it is outside it."""
+    if not base_path:
+        return href
+    if href == base_path or href.startswith(f"{base_path}/"):
+        return href.removeprefix(base_path) or "/"
+    return None
+
+
+def check(probe: Probe, fetch: _BoundFetch, *, base_path: str = "") -> Outcome:
+    """The verdict on *probe*: status, stub-ness, the stub's target and the target's answer.
+
+    *base_path* is the site's path prefix (``/spec-kitty``; empty at a host root): a stub's
+    target must sit under it, and is compared with the map's base-less target without it.
+    """
     answer = fetch(probe.path)
     if probe.expect is Expect.GONE:
         return Outcome(probe, answer.status == _GONE, _status_text(answer))
@@ -290,9 +307,10 @@ def check(probe: Probe, fetch: _BoundFetch) -> Outcome:
         return Outcome(probe, True, "HTTP 200")
     if stub is None:
         return Outcome(probe, False, "HTTP 200 but not a redirect stub")
-    if stub != probe.target:
-        return Outcome(probe, False, f"stub -> {stub}, the map says -> {probe.target}")
-    return _check_target(probe, stub, fetch)
+    target = _site_path(stub, base_path)
+    if target is None or target != probe.target:
+        return Outcome(probe, False, f"stub -> {stub}, the map says -> {base_path}{probe.target}")
+    return _check_target(probe, target, fetch)
 
 
 def _within(fetch: Fetch, path: str, left: float) -> Response:
@@ -347,15 +365,16 @@ def run(
     sleep: Callable[[float], None] = time.sleep,
     clock: Callable[[], float] = time.monotonic,
     budget: float = URL_BUDGET,
+    base_path: str = "",
 ) -> Iterator[Outcome]:
     """Each probe's final outcome: up to *attempts* tries, *delay* s apart, within *budget* s (default :data:`URL_BUDGET`)."""
     for probe in probes:
         deadline = clock() + budget
         bounded = _bound(fetch, clock, deadline)
-        outcome, tries = check(probe, bounded), 1
+        outcome, tries = check(probe, bounded, base_path=base_path), 1
         while tries < attempts and _probe_once_more(outcome, delay=delay, clock=clock, deadline=deadline):
             sleep(delay)
-            outcome, tries = check(probe, bounded), tries + 1
+            outcome, tries = check(probe, bounded, base_path=base_path), tries + 1
         if not outcome.ok and tries < attempts and _BUDGET_EXHAUSTED not in outcome.detail:
             outcome = Outcome(probe, False, f"{outcome.detail}; {_BUDGET_EXHAUSTED} ({budget:g} s) after {tries} of {attempts} tries")
         yield outcome
@@ -376,7 +395,7 @@ def _bounded(kind: type[int] | type[float], low: float, high: float) -> Callable
 
 def _parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0] if __doc__ else None)
-    parser.add_argument("base_url", help="the site to probe, e.g. https://docs.spec-kitty.ai")
+    parser.add_argument("base_url", help="the site to probe, with its path prefix, e.g. https://spec-kitty.github.io/spec-kitty")
     parser.add_argument("--attempts", type=_bounded(int, 1, _MAX_ATTEMPTS), default=5, help="tries per URL (1-6, default 5)")
     parser.add_argument("--delay", type=_bounded(float, 0, 120), default=10.0, help="seconds between tries (default 10)")
     parser.add_argument("--timeout", type=_bounded(float, 1, _MAX_TIMEOUT), default=15.0, help="seconds per request (1-30, default 15)")
@@ -396,7 +415,8 @@ def main(argv: list[str] | None = None) -> int:
         return 2
     fetch = http_fetcher(args.base_url, timeout=args.timeout)
     failures = 0
-    for outcome in run(probes, fetch, attempts=args.attempts, delay=args.delay):
+    base_path = urllib.parse.urlsplit(args.base_url).path.rstrip("/")
+    for outcome in run(probes, fetch, attempts=args.attempts, delay=args.delay, base_path=base_path):
         failures += not outcome.ok
         print(f"{'PASS' if outcome.ok else 'FAIL'}  {outcome.probe.url_class:<16} {outcome.probe.path}  {outcome.detail}", flush=True)
     print(f"site live probe: {len(probes) - failures}/{len(probes)} passed against {args.base_url}")

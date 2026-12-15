@@ -59,10 +59,15 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 from scripts.docs._dockitty_contract import SECTION_INDEX_FILE, redirect_stub_target, route_of, unpublished_routes  # noqa: E402  (after the path bootstrap above)
 from scripts.docs import site_built_check_diagrams, site_built_check_llms, site_built_check_render  # noqa: E402  (surfaces kept in their own modules)
 
-__all__ = ["SITE_ORIGIN", "SOURCE_SURFACES", "SURFACES", "Finding", "check", "main", "normalise_url", "unpublished_routes"]
+__all__ = ["SITE_BASE", "SITE_ORIGIN", "SITE_URL", "SOURCE_SURFACES", "SURFACES", "Finding", "check", "main", "normalise_url", "unpublished_routes"]
 
-#: The site's origin (``site`` in ``site/astro.config.mjs``); absolute URLs on it are site routes.
-SITE_ORIGIN: Final[str] = "https://docs.spec-kitty.ai"
+#: The site's origin (``site`` in ``site/astro.config.mjs``).
+SITE_ORIGIN: Final[str] = "https://spec-kitty.github.io"
+#: The site's path prefix (``base`` in ``site/astro.config.mjs``, without the trailing slash): the
+#: GitHub Pages project site serves every route under it. Routes in this module never carry it.
+SITE_BASE: Final[str] = "/spec-kitty"
+#: Where route ``/`` is published; absolute URLs under it are site routes.
+SITE_URL: Final[str] = f"{SITE_ORIGIN}{SITE_BASE}"
 
 _SITE_HOST: Final[str] = urlsplit(SITE_ORIGIN).netloc
 _INDEX_HTML: Final[str] = "index.html"
@@ -88,14 +93,19 @@ class Finding:
 def normalise_url(url: str, page_route: str = "/") -> str | None:
     """The site route *url* names, resolved against *page_route*; ``None`` when it is off-site.
 
-    ``/guides/x``, ``../x/``, ``https://docs.spec-kitty.ai/guides/x/#a`` and
-    ``/guides/x/index.html`` all name ``/guides/x/``. A path with a file extension
-    (``x.md``, ``rss.xml``) keeps it, so it names no page route.
+    Routes carry no base: ``/spec-kitty/guides/x``, ``../x/``,
+    ``https://spec-kitty.github.io/spec-kitty/guides/x/#a`` and
+    ``/spec-kitty/guides/x/index.html`` all name ``/guides/x/``. A root-relative path outside
+    the base (``/guides/x``) is another site on the same host, so it names no route. A path
+    with a file extension (``x.md``, ``rss.xml``) keeps it, so it names no page route.
     """
-    parts = urlsplit(urljoin(f"{SITE_ORIGIN}{page_route}", url.strip()))
+    parts = urlsplit(urljoin(f"{SITE_URL}{page_route}", url.strip()))
     if parts.scheme not in ("http", "https") or parts.netloc != _SITE_HOST:
         return None
     path = unquote(parts.path) or "/"
+    if path != SITE_BASE and not path.startswith(f"{SITE_BASE}/"):
+        return None
+    path = path.removeprefix(SITE_BASE) or "/"
     if path.endswith(f"/{_INDEX_HTML}"):
         path = path[: -len(_INDEX_HTML)]
     last = path.rsplit("/", 1)[-1]
@@ -177,7 +187,8 @@ def _search(dist: Path, routes: frozenset[str]) -> Iterator[Finding]:
         except (OSError, EOFError, zlib.error, ValueError, KeyError, TypeError):
             yield Finding("search", "unreadable", where)
             continue
-        target = normalise_url(url)
+        # Pagefind records base-less site paths (its runtime adds the base), so one is joined to the site URL.
+        target = normalise_url(f"{SITE_URL}{url}" if url.startswith("/") else url)
         if target in routes:
             yield Finding("search", target, where)
 

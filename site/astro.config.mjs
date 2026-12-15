@@ -1,4 +1,4 @@
-// docs.spec-kitty.ai, built with doc-kitty (ADR docs/adr/4.x/2026-10-31-1, D-1).
+// The Spec Kitty docs (https://spec-kitty.github.io/spec-kitty/, GitHub Pages, no custom domain), built with doc-kitty (ADR docs/adr/4.x/2026-10-31-1, D-1).
 //
 // `site/` is a sub-project; the pages stay in `../docs`. The folders the site leaves out and
 // the section index basenames come from scripts/docs/_dockitty_contract.py, the single
@@ -48,18 +48,22 @@ const contract = JSON.parse(readFileSync(new URL('./dockitty-contract.json', imp
 const legacyHtmlRedirects = JSON.parse(readFileSync(new URL('./legacy-redirects.json', import.meta.url), 'utf8'));
 
 export default defineConfig({
-  site: 'https://docs.spec-kitty.ai',
-  base: '/',
+  // GitHub Pages project site: every route lives under /spec-kitty/. Astro and doc-kitty prefix the base
+  // onto generated links and legacy stubs, whose map stays base-less; Astro's `redirects` below do not.
+  site: 'https://spec-kitty.github.io',
+  base: '/spec-kitty/',
+  // Astro applies the base to a redirect's source but not to its destination, so each destination
+  // carries the base itself (doc-kitty's legacyHtmlRedirects, below, adds it to its own stubs).
   redirects: {
-    '/architecture/adr-template/': '/architecture/',
-    '/retrospective-learning-loop/': '/architecture/retrospective-learning-loop/',
-    '/assets/': '/',
+    '/architecture/adr-template/': '/spec-kitty/architecture/',
+    '/retrospective-learning-loop/': '/spec-kitty/architecture/retrospective-learning-loop/',
+    '/assets/': '/spec-kitty/',
   },
   integrations: defineDocKittyIntegrations({
     title: 'Spec Kitty',
     description: 'Spec Kitty documentation: governed, spec-driven delivery from agreed intent to a verified result.',
     docsDir: '../docs',
-    base: '/',
+    base: '/spec-kitty/',
     indexBasename: contract.indexBasename,
     exclude: contract.exclude,
     legacyHtmlRedirects,

@@ -1,4 +1,4 @@
 User-agent: *
 Allow: /
 
-Sitemap: https://docs.spec-kitty.ai/sitemap-index.xml
+Sitemap: https://spec-kitty.github.io/spec-kitty/sitemap-index.xml
