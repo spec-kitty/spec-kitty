@@ -85,7 +85,7 @@
       "wp": "WP01"
     },
     "#8276": {
-      "evidence_ref": "<link or commit>",
+      "evidence_ref": "PR #8280: stale fixtures repaired; affected tests pass locally; next nightly on main confirms",
       "fr": null,
       "nfr": null,
       "repo": null,
@@ -93,8 +93,8 @@
       "scope": null,
       "source_file": "spec.md",
       "title": "<fill at WP-implementation time>",
-      "verdict": "unknown",
-      "wp": null
+      "verdict": "fixed",
+      "wp": "WP02"
     },
     "#8277": {
       "evidence_ref": "PR #8280: stale fixtures repaired; affected tests pass locally; next nightly on main confirms",
