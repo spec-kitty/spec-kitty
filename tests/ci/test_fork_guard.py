@@ -29,7 +29,7 @@ pytestmark = pytest.mark.fast
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 WORKFLOWS_DIR = REPO_ROOT / ".github" / "workflows"
-CORE_REPOSITORY = "spec-kitty/spec-kitty"
+CORE_REPOSITORY = "open-kitty/spec-kitty"
 
 AUTOMATED_TRIGGERS = frozenset({"schedule", "push", "workflow_run"})
 

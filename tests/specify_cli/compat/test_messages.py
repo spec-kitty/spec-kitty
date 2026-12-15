@@ -266,7 +266,7 @@ class TestRenderHuman:
             install_method=InstallMethod.UV_TOOL,
         )
         text = render_human(p)
-        assert "uv tool install --force --extra-index-url https://spec-kitty.github.io/spec-kitty/simple/ spec-kitty-cli==3.2.2" in text
+        assert "uv tool install --force --extra-index-url https://open-kitty.github.io/spec-kitty/simple/ spec-kitty-cli==3.2.2" in text
         assert "<unavailable>" not in text
 
 

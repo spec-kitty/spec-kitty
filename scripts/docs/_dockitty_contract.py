@@ -142,8 +142,8 @@ DRAFT_FOLDERS: Final[tuple[str, ...]] = ("plans/engineering-notes", "plans/inves
 LLMS_STANCE: Final[str] = (
     "## Current Version Stance\n"
     "\n"
-    "- Current docs: https://spec-kitty.github.io/spec-kitty/\n"
-    "- Current overview: https://spec-kitty.github.io/spec-kitty/context/\n"
+    "- Current docs: https://open-kitty.github.io/spec-kitty/\n"
+    "- Current overview: https://open-kitty.github.io/spec-kitty/context/\n"
     "- Current runtime model: Charter-era Spec Kitty\n"
     "- Current project governance source: `.kittify/charter/charter.md`\n"
     "- Current mission loop command: `spec-kitty next --agent <name> --mission <slug>`\n"

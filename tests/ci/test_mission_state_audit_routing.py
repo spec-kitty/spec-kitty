@@ -540,7 +540,7 @@ def test_the_nightly_run_audits_main() -> None:
     assert "changes" not in job.get("needs", []), "no path gating: the nightly audits main unconditionally"
     assert "changes." not in str(job.get("if", ""))
     assert name in jobs["nightly-summary"]["needs"]
-    assert "github.repository == 'spec-kitty/spec-kitty'" in str(job["if"]), "the fork guard"
+    assert "github.repository == 'open-kitty/spec-kitty'" in str(job["if"]), "the fork guard"
 
 
 ESCALATION_STEP_PREFIX = "Escalate mission-state audit red"

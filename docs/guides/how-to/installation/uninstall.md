@@ -119,13 +119,13 @@ If a CLI upgrade or project migration left you in a bad state, roll back in two 
 
 ```bash
 # pipx
-pipx install --force --pip-args="--extra-index-url https://spec-kitty.github.io/spec-kitty/simple/" spec-kitty-cli==<previous-version>
+pipx install --force --pip-args="--extra-index-url https://open-kitty.github.io/spec-kitty/simple/" spec-kitty-cli==<previous-version>
 
 # uv tool
-uv tool install --force --index https://spec-kitty.github.io/spec-kitty/simple/ spec-kitty-cli==<previous-version>
+uv tool install --force --index https://open-kitty.github.io/spec-kitty/simple/ spec-kitty-cli==<previous-version>
 
 # pip in venv
-pip install --force-reinstall --extra-index-url https://spec-kitty.github.io/spec-kitty/simple/ 'spec-kitty-cli==<previous-version>'
+pip install --force-reinstall --extra-index-url https://open-kitty.github.io/spec-kitty/simple/ 'spec-kitty-cli==<previous-version>'
 ```
 
 Verify:
@@ -157,7 +157,7 @@ git revert <upgrade-commit-sha>
 Uninstalling does not lock you out. To reinstall:
 
 ```bash
-pipx install --pip-args="--pre --extra-index-url https://spec-kitty.github.io/spec-kitty/simple/" spec-kitty-cli
+pipx install --pip-args="--pre --extra-index-url https://open-kitty.github.io/spec-kitty/simple/" spec-kitty-cli
 cd /path/to/project
 spec-kitty init . --ai claude   # idempotent; re-creates agent dirs only for configured agents
 ```

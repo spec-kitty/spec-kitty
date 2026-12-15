@@ -216,16 +216,16 @@ class TestBuildUpgradeHintPackageArg:
 
     def test_uv_tool_target_version_overrides_receipt_pin(self) -> None:
         hint = build_upgrade_hint(InstallMethod.UV_TOOL, target_version="3.2.2")
-        assert hint.command == "uv tool install --force --extra-index-url https://spec-kitty.github.io/spec-kitty/simple/ spec-kitty-cli==3.2.2"
+        assert hint.command == "uv tool install --force --extra-index-url https://open-kitty.github.io/spec-kitty/simple/ spec-kitty-cli==3.2.2"
 
     def test_uv_tool_invalid_target_version_falls_back_to_unpinned(self) -> None:
         hint = build_upgrade_hint(InstallMethod.UV_TOOL, target_version="3.2.2;rm")
-        assert hint.command == "uv tool install --force --extra-index-url https://spec-kitty.github.io/spec-kitty/simple/ spec-kitty-cli"
+        assert hint.command == "uv tool install --force --extra-index-url https://open-kitty.github.io/spec-kitty/simple/ spec-kitty-cli"
 
     def test_pipx_passes_the_index_through_pip_args(self) -> None:
         """pipx has no --extra-index-url option; the index must reach pip via --pip-args."""
         hint = build_upgrade_hint(InstallMethod.PIPX)
-        assert hint.command == "pipx upgrade --pip-args=--extra-index-url=https://spec-kitty.github.io/spec-kitty/simple/ spec-kitty-cli"
+        assert hint.command == "pipx upgrade --pip-args=--extra-index-url=https://open-kitty.github.io/spec-kitty/simple/ spec-kitty-cli"
         assert hint.command is not None
         pipx_tokens = hint.command.split()
         assert "--extra-index-url" not in pipx_tokens

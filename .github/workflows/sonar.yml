@@ -92,7 +92,7 @@ permissions:
 # names only events this workflow is triggered by (#7704). Pinned by tests/ci/test_fork_guard.py.
 jobs:
   scan:
-    if: (github.repository == 'spec-kitty/spec-kitty' || github.event_name == 'workflow_dispatch')
+    if: (github.repository == 'open-kitty/spec-kitty' || github.event_name == 'workflow_dispatch')
     name: SonarCloud scan (informational, after CI Nightly or on dispatch)
     runs-on: ubuntu-24.04
     timeout-minutes: 20

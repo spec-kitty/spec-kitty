@@ -45,7 +45,7 @@ failed with HTTP 403 at "Publish companion to PyPI" and nothing reached PyPI. Re
    installs `spec-kitty-cli==X` through it (PyPI never held that version, so the install proves the
    index served it) and resolves `spec-kitty-cli[services]==X`.
 4. **The index URL has one definition.** `specify_cli.distribution.release_index.RELEASE_INDEX_URL`
-   (`https://spec-kitty.github.io/spec-kitty/simple/`). The stock upgrade check (`SimpleIndexProvider`, the
+   (`https://open-kitty.github.io/spec-kitty/simple/`). The stock upgrade check (`SimpleIndexProvider`, the
    upgrade probe) reads it, the stock profile adds it to upgrade commands as an extra index, and
    `tests/ci/test_release_github_distribution.py` keeps the workflow and install-doc copies equal
    to it.
@@ -61,7 +61,7 @@ failed with HTTP 403 at "Publish companion to PyPI" and nothing reached PyPI. Re
   waiver and the PyPI staging and verification script (`scripts/release/pypi_publication.py`)
   are retired: the release carries both distributions or is not created.
 - The index is served at the repository's default GitHub Pages address,
-  `https://spec-kitty.github.io/spec-kitty/simple/`, with no custom domain: a custom domain
+  `https://open-kitty.github.io/spec-kitty/simple/`, with no custom domain: a custom domain
   would make GitHub redirect that address, and the CLI's upgrade check never follows redirects.
   Moving the index would mean changing `RELEASE_INDEX_URL`, releasing a CLI, and updating the
   install docs; installs made with the old URL keep working only as long as it resolves.

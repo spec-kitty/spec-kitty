@@ -36,6 +36,8 @@ _SKIPPED_DIR_NAMES: frozenset[str] = frozenset({"__pycache__", ".git", "node_mod
 
 # Built from fragments so this module never matches its own scan.
 _UNOWNED_DOMAIN = "spec-kitty" + ".dev"
+#: The Pages host of the former ``spec-kitty`` org, no longer first-party after the move to ``open-kitty``.
+_FORMER_PAGES_HOST = "spec-kitty" + ".github.io"
 
 #: A dotted host name that carries the brand, e.g. ``docs.spec-kitty.ai``.
 _BRANDED_HOST = re.compile(r"(?<![\w.-])((?:[a-z0-9-]+\.)*spec-kitty(?:\.[a-z0-9-]+)+)", re.IGNORECASE)
@@ -44,8 +46,8 @@ _BRANDED_HOST = re.compile(r"(?<![\w.-])((?:[a-z0-9-]+\.)*spec-kitty(?:\.[a-z0-9
 #: The project's default GitHub Pages host. It serves the release index
 #: (``specify_cli.distribution.release_index.RELEASE_INDEX_URL``) with no custom domain,
 #: because GitHub would redirect it to a custom domain and the index is read without
-#: following redirects. The org account ``spec-kitty`` on github.io is first-party.
-_GITHUB_PAGES_HOST = "spec-kitty.github.io"
+#: following redirects. The org account ``open-kitty`` on github.io is first-party.
+_GITHUB_PAGES_HOST = "open-kitty.github.io"
 
 
 def is_owned_host(host: str) -> bool:
@@ -123,8 +125,8 @@ def test_scan_is_not_vacuous() -> None:
         ("https://docs.spec-kitty.ai/guides/x", []),
         ("https://spec-kitty.ai/schemas/x", []),
         ("https://github.com/spec-kitty/spec-kitty", []),
-        ("https://spec-kitty.github.io/spec-kitty/simple/", []),
-        ("https://other.spec-kitty.github.io/x", ["other.spec-kitty.github.io"]),
+        ("https://open-kitty.github.io/spec-kitty/simple/", []),
+        ("https://" + _FORMER_PAGES_HOST + "/x", [_FORMER_PAGES_HOST]),
         ("run /spec-kitty.implement then spec-kitty.review.md", []),
         ("https://spec-kitty-dev.fly.dev", []),
     ],

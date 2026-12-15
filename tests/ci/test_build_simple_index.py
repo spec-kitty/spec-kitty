@@ -30,7 +30,7 @@ _CLI = "spec_kitty_cli-4.0.0rc9-py3-none-any.whl"
 _SDIST = "spec_kitty_cli-4.0.0rc9.tar.gz"
 _SERVICES = "spec_kitty_services-4.0.0rc9-py3-none-manylinux_2_39_x86_64.whl"
 _A, _B, _C = "a" * 64, "b" * 64, "c" * 64
-_DOWNLOAD = "https://github.com/spec-kitty/spec-kitty/releases/download/v4.0.0rc9/"
+_DOWNLOAD = "https://github.com/open-kitty/spec-kitty/releases/download/v4.0.0rc9/"
 
 
 @pytest.fixture(scope="module")
@@ -73,8 +73,8 @@ def test_every_released_distribution_is_listed_with_the_checksum_its_release_rec
     release = _release(_asset(_CLI, _A), _asset(_SDIST), _asset(_SERVICES, _C))
     pages = index.render(index.collect_files([release], _SUMS.__getitem__).files)
 
-    cli = index.listed_digests(pages["spec-kitty-cli/index.html"], "https://spec-kitty.github.io/spec-kitty/simple/spec-kitty-cli/")
-    services = index.listed_digests(pages["spec-kitty-services/index.html"], "https://spec-kitty.github.io/spec-kitty/simple/spec-kitty-services/")
+    cli = index.listed_digests(pages["spec-kitty-cli/index.html"], "https://open-kitty.github.io/spec-kitty/simple/spec-kitty-cli/")
+    services = index.listed_digests(pages["spec-kitty-services/index.html"], "https://open-kitty.github.io/spec-kitty/simple/spec-kitty-services/")
     assert cli == {_CLI: _A, _SDIST: _B}
     assert services == {_SERVICES: _C}
     assert _DOWNLOAD + _CLI in pages["spec-kitty-cli/index.html"]
@@ -177,5 +177,5 @@ def test_build_refuses_an_index_without_the_cli(index: ModuleType, tmp_path: Pat
     """An API answer with no releases must fail the deploy, never publish an empty /simple/."""
     monkeypatch.setattr(index, "fetch_releases", lambda _repository, _token: [])
     out = tmp_path / "simple"
-    assert index.main(["build", "--repository", "spec-kitty/spec-kitty", "--out", str(out)]) == 1
+    assert index.main(["build", "--repository", "open-kitty/spec-kitty", "--out", str(out)]) == 1
     assert not out.exists()

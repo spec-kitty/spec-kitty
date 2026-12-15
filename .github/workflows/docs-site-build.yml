@@ -215,7 +215,7 @@ jobs:
         working-directory: site
         env:
           PYTHONPATH: ..:../src
-        run: python3 -m scripts.docs.site_link_gates built-links -- pnpm exec dockitty-assert-no-broken-links dist --base /spec-kitty/ --site https://spec-kitty.github.io --docs ../docs --astro-config astro.config.mjs
+        run: python3 -m scripts.docs.site_link_gates built-links -- pnpm exec dockitty-assert-no-broken-links dist --base /spec-kitty/ --site https://open-kitty.github.io --docs ../docs --astro-config astro.config.mjs
       - name: Probe the built site over local HTTP, the post-deploy smoketest's live-site probe (#6938, #2361)
         # The URL classes of ADR D-13, derived from the ledgers, against site/dist served on
         # loopback: a ledger change that drops a class, or a build that stops answering one, fails

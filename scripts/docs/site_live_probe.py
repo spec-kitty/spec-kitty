@@ -20,7 +20,7 @@ stub; a key answers 200 with a stub (judged by ``redirect_stub_target``, the one
 naming the map's target, and that target answers 200 with a page. GitHub Pages serves a flat
 stub and a trailing-slash directory directly, so a 3xx is a failure. The ledgers hold base-less
 site paths; a site served under a path prefix (the GitHub Pages project site,
-``https://spec-kitty.github.io/spec-kitty``) is probed at that prefix, and a stub there must name
+``https://open-kitty.github.io/spec-kitty``) is probed at that prefix, and a stub there must name
 its target with the prefix, as the build writes it. Each failing URL is retried
 up to ``--attempts`` times, ``--delay`` seconds apart, for Pages propagation.
 
@@ -35,7 +35,7 @@ over :data:`MAX_BODY_BYTES` fails. A URL that runs out fails with "budget exhaus
 
 Usage::
 
-    python -m scripts.docs.site_live_probe https://spec-kitty.github.io/spec-kitty
+    python -m scripts.docs.site_live_probe https://open-kitty.github.io/spec-kitty
     python -m scripts.docs.site_live_probe http://127.0.0.1:8000/spec-kitty --attempts 1
 
 Exit 0 when every URL passes, 1 on any mismatch, 2 when the sample cannot be derived. Standard
@@ -395,7 +395,7 @@ def _bounded(kind: type[int] | type[float], low: float, high: float) -> Callable
 
 def _parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0] if __doc__ else None)
-    parser.add_argument("base_url", help="the site to probe, with its path prefix, e.g. https://spec-kitty.github.io/spec-kitty")
+    parser.add_argument("base_url", help="the site to probe, with its path prefix, e.g. https://open-kitty.github.io/spec-kitty")
     parser.add_argument("--attempts", type=_bounded(int, 1, _MAX_ATTEMPTS), default=5, help="tries per URL (1-6, default 5)")
     parser.add_argument("--delay", type=_bounded(float, 0, 120), default=10.0, help="seconds between tries (default 10)")
     parser.add_argument("--timeout", type=_bounded(float, 1, _MAX_TIMEOUT), default=15.0, help="seconds per request (1-30, default 15)")

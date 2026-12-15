@@ -61,7 +61,7 @@ permissions:
 jobs:
   regenerate-docs-index:
     # Never publish a topic branch's regeneration: a dispatch from another ref skips.
-    if: ${{ (github.repository == 'spec-kitty/spec-kitty' || github.event_name == 'workflow_dispatch') && github.ref == 'refs/heads/main' }}
+    if: ${{ (github.repository == 'open-kitty/spec-kitty' || github.event_name == 'workflow_dispatch') && github.ref == 'refs/heads/main' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
@@ -85,7 +85,7 @@ jobs:
       # Core repository only: a fork's dispatch has no secret and nothing to propose to,
       # so it skips here (the script also skips with a notice off the core repository).
       - name: Publish the regeneration proposal
-        if: ${{ steps.regen.outputs.changed == 'true' && github.repository == 'spec-kitty/spec-kitty' }}
+        if: ${{ steps.regen.outputs.changed == 'true' && github.repository == 'open-kitty/spec-kitty' }}
         env:
           CHARTER_SHARD_RECAPTURE_TOKEN: ${{ secrets.CHARTER_SHARD_RECAPTURE_TOKEN }}
         run: |

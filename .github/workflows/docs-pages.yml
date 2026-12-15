@@ -60,7 +60,7 @@ concurrency:
 # names only events this workflow is triggered by (#7704). Pinned by tests/ci/test_fork_guard.py.
 jobs:
   pages:
-    if: (github.repository == 'spec-kitty/spec-kitty' || github.event_name == 'workflow_dispatch')
+    if: (github.repository == 'open-kitty/spec-kitty' || github.event_name == 'workflow_dispatch')
     runs-on: ubuntu-24.04
     # Reads the Pages site and runs configure-pages without enablement: read only.
     permissions:
@@ -148,7 +148,7 @@ jobs:
   deploy:
     runs-on: ubuntu-24.04
     needs: [build]
-    if: github.repository == 'spec-kitty/spec-kitty' && github.ref == 'refs/heads/main' && needs.build.result == 'success'
+    if: github.repository == 'open-kitty/spec-kitty' && github.ref == 'refs/heads/main' && needs.build.result == 'success'
     permissions:
       pages: write
       id-token: write
@@ -168,7 +168,7 @@ jobs:
   smoketest:
     runs-on: ubuntu-24.04
     needs: [deploy]
-    if: github.repository == 'spec-kitty/spec-kitty' && github.ref == 'refs/heads/main' && needs.deploy.result == 'success'
+    if: github.repository == 'open-kitty/spec-kitty' && github.ref == 'refs/heads/main' && needs.deploy.result == 'success'
     timeout-minutes: 60
     permissions:
       contents: read
@@ -180,4 +180,4 @@ jobs:
         # Standard library plus PyYAML (through moves_ledger), which the runner's python3 has.
         env:
           PYTHONPATH: .:src
-        run: python3 -m scripts.docs.site_live_probe https://spec-kitty.github.io/spec-kitty
+        run: python3 -m scripts.docs.site_live_probe https://open-kitty.github.io/spec-kitty

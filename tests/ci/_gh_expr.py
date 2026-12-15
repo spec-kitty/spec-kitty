@@ -133,7 +133,7 @@ def github_context(
     action: str | None = None,
     label: str | None = None,
     labels: Sequence[str] = (),
-    repository: str = "spec-kitty/spec-kitty",
+    repository: str = "open-kitty/spec-kitty",
     ref: str = "refs/pull/7/merge",
     sha: str = "a" * 40,
     run_id: int = 1001,

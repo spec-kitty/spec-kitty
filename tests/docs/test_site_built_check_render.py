@@ -2,7 +2,7 @@
 
 ``scripts/docs/site_built_check_render.py`` is a surface of the built-site check
 (``site_built_check.py``): every built HTML page carries a non-empty meta
-description, a canonical link equal to its own URL on https://spec-kitty.github.io/spec-kitty,
+description, a canonical link equal to its own URL on https://open-kitty.github.io/spec-kitty,
 and ``og:title``, ``og:description`` and ``og:url`` (the tags the legacy site's SEO
 scripts guaranteed before they retired, #6943), and no page shows a
 literal GitHub alert marker (``[!NOTE]`` ...) outside code. A clean fixture build
@@ -20,7 +20,7 @@ import pytest
 
 pytestmark = [pytest.mark.unit, pytest.mark.fast]
 
-SITE = "https://spec-kitty.github.io/spec-kitty"
+SITE = "https://open-kitty.github.io/spec-kitty"
 
 
 def _render() -> ModuleType:

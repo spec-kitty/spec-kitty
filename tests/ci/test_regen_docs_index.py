@@ -189,7 +189,7 @@ def repo(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     monkeypatch.setattr(regen, "REPO_ROOT", root)
     for name in ("GITHUB_OUTPUT", "GITHUB_STEP_SUMMARY", "GH_TOKEN", "GITHUB_TOKEN"):
         monkeypatch.delenv(name, raising=False)
-    monkeypatch.setenv("GITHUB_REPOSITORY", "spec-kitty/spec-kitty")
+    monkeypatch.setenv("GITHUB_REPOSITORY", "open-kitty/spec-kitty")
     return root
 
 
@@ -378,7 +378,7 @@ def test_workflow_hands_the_pat_to_the_publish_step_only(workflow: dict[Any, Any
     publish = secret_steps[0]
     assert publish["env"] == {regen.SECRET_NAME: "${{ secrets.CHARTER_SHARD_RECAPTURE_TOKEN }}"}
     assert "regen_docs_index publish" in publish["run"]
-    assert publish["if"] == "${{ steps.regen.outputs.changed == 'true' && github.repository == 'spec-kitty/spec-kitty' }}"
+    assert publish["if"] == "${{ steps.regen.outputs.changed == 'true' && github.repository == 'open-kitty/spec-kitty' }}"
     regenerate = next(step for step in steps if step.get("id") == "regen")
     assert "regen_docs_index regenerate" in regenerate["run"]
     assert "env" not in regenerate

@@ -62,7 +62,7 @@ from scripts.docs import site_built_check_diagrams, site_built_check_llms, site_
 __all__ = ["SITE_BASE", "SITE_ORIGIN", "SITE_URL", "SOURCE_SURFACES", "SURFACES", "Finding", "check", "main", "normalise_url", "unpublished_routes"]
 
 #: The site's origin (``site`` in ``site/astro.config.mjs``).
-SITE_ORIGIN: Final[str] = "https://spec-kitty.github.io"
+SITE_ORIGIN: Final[str] = "https://open-kitty.github.io"
 #: The site's path prefix (``base`` in ``site/astro.config.mjs``, without the trailing slash): the
 #: GitHub Pages project site serves every route under it. Routes in this module never carry it.
 SITE_BASE: Final[str] = "/spec-kitty"
@@ -94,7 +94,7 @@ def normalise_url(url: str, page_route: str = "/") -> str | None:
     """The site route *url* names, resolved against *page_route*; ``None`` when it is off-site.
 
     Routes carry no base: ``/spec-kitty/guides/x``, ``../x/``,
-    ``https://spec-kitty.github.io/spec-kitty/guides/x/#a`` and
+    ``https://open-kitty.github.io/spec-kitty/guides/x/#a`` and
     ``/spec-kitty/guides/x/index.html`` all name ``/guides/x/``. A root-relative path outside
     the base (``/guides/x``) is another site on the same host, so it names no route. A path
     with a file extension (``x.md``, ``rss.xml``) keeps it, so it names no page route.

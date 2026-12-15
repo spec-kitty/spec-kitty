@@ -26,7 +26,7 @@ from scripts.docs._dockitty_contract import LLMS_STANCE
 pytestmark = [pytest.mark.unit, pytest.mark.fast]
 
 #: The published site URL (origin plus the GitHub Pages base); built hrefs carry the base.
-SITE = "https://spec-kitty.github.io/spec-kitty"
+SITE = "https://open-kitty.github.io/spec-kitty"
 BASE = "/spec-kitty"
 
 

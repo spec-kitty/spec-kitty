@@ -77,7 +77,7 @@ __all__ = [
 SECRET_NAME = "CHARTER_SHARD_RECAPTURE_TOKEN"  # noqa: S105  # env-var name, not a secret value
 
 #: The repository the bot proposes to; a fork skips the publish phase.
-CORE_REPOSITORY = "spec-kitty/spec-kitty"
+CORE_REPOSITORY = "open-kitty/spec-kitty"
 
 PHASE_REGENERATE = "regenerate"
 PHASE_PUBLISH = "publish"

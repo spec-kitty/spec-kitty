@@ -21,7 +21,7 @@ import pytest
 
 pytestmark = [pytest.mark.unit, pytest.mark.fast]
 
-SITE = "https://spec-kitty.github.io/spec-kitty"
+SITE = "https://open-kitty.github.io/spec-kitty"
 HEADER = "# Spec Kitty\n\n> Spec Kitty documentation.\n\n"
 SECTIONS = """\
 version: 1

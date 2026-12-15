@@ -12,8 +12,8 @@ spec -> plan -> tasks -> next -> review -> accept -> merge
 
 Use it to build a governed software factory around Claude Code, Codex, Cursor, Gemini, GitHub Copilot, Windsurf, OpenCode, and other AI coding agents. Spec Kitty keeps specs, plans, work packages, acceptance criteria, review state, and merge decisions in your repository, then gives agents isolated git worktrees so implementation can happen in parallel without branch chaos.
 
-[![Latest release](https://img.shields.io/github/v/release/spec-kitty/spec-kitty?style=flat-square&logo=github)](https://github.com/spec-kitty/spec-kitty/releases/latest)
-[![Latest prerelease](https://img.shields.io/github/v/release/spec-kitty/spec-kitty?include_prereleases&label=prerelease&style=flat-square&logo=github&color=orange)](https://github.com/spec-kitty/spec-kitty/releases)
+[![Latest release](https://img.shields.io/github/v/release/open-kitty/spec-kitty?style=flat-square&logo=github)](https://github.com/open-kitty/spec-kitty/releases/latest)
+[![Latest prerelease](https://img.shields.io/github/v/release/open-kitty/spec-kitty?include_prereleases&label=prerelease&style=flat-square&logo=github&color=orange)](https://github.com/open-kitty/spec-kitty/releases)
 [![License: MIT](https://img.shields.io/badge/license-MIT-yellow?style=flat-square)](LICENSE)
 [![Python 3.11+](https://img.shields.io/badge/python-3.11+-blue?style=flat-square)](https://www.python.org/downloads/)
 
@@ -22,10 +22,10 @@ Use it to build a governed software factory around Claude Code, Codex, Cursor, G
 `main` carries the 4.x release-candidate line. To try the latest candidate, install it through the release index:
 
 ```bash
-uv tool install --prerelease=allow --index https://spec-kitty.github.io/spec-kitty/simple/ spec-kitty-cli
+uv tool install --prerelease=allow --index https://open-kitty.github.io/spec-kitty/simple/ spec-kitty-cli
 ```
 
-Then run `spec-kitty upgrade` in each project and commit the result. What changed and what to do is in the [4.0.0rc9 release notes](https://github.com/spec-kitty/spec-kitty/releases/tag/v4.0.0rc9).
+Then run `spec-kitty upgrade` in each project and commit the result. What changed and what to do is in the [4.0.0rc9 release notes](https://github.com/open-kitty/spec-kitty/releases/tag/v4.0.0rc9).
 
 Release candidates are for qualification; stable launch acceptance is still pending.
 A normal install without a version still selects the latest stable release.
@@ -88,10 +88,10 @@ The primary standalone governance command is:
 Install the CLI:
 
 ```bash
-pipx install --pip-args="--pre --extra-index-url https://spec-kitty.github.io/spec-kitty/simple/" spec-kitty-cli
+pipx install --pip-args="--pre --extra-index-url https://open-kitty.github.io/spec-kitty/simple/" spec-kitty-cli
 ```
 
-> **Where Spec Kitty is published.** Spec Kitty is released on [GitHub Releases](https://github.com/spec-kitty/spec-kitty/releases) and installed through the release index `https://spec-kitty.github.io/spec-kitty/simple/`, not PyPI: versions after 4.0.0rc8 are not published to PyPI. Every install command passes that index (`--index` for uv, `--extra-index-url` for pip and pipx); the CLI's own dependencies still come from PyPI.
+> **Where Spec Kitty is published.** Spec Kitty is released on [GitHub Releases](https://github.com/open-kitty/spec-kitty/releases) and installed through the release index `https://open-kitty.github.io/spec-kitty/simple/`, not PyPI: versions after 4.0.0rc8 are not published to PyPI. Every install command passes that index (`--index` for uv, `--extra-index-url` for pip and pipx); the CLI's own dependencies still come from PyPI.
 
 `pipx` is the preferred installer for the CLI because it keeps Spec Kitty in its
 own virtual environment and avoids the `externally-managed-environment` errors
@@ -102,9 +102,9 @@ common on modern Linux distributions.
 Other supported install methods:
 
 ```bash
-uv tool install --prerelease=allow --index https://spec-kitty.github.io/spec-kitty/simple/ spec-kitty-cli
+uv tool install --prerelease=allow --index https://open-kitty.github.io/spec-kitty/simple/ spec-kitty-cli
 # or, inside an activated virtual environment
-python -m pip install --pre --extra-index-url https://spec-kitty.github.io/spec-kitty/simple/ spec-kitty-cli
+python -m pip install --pre --extra-index-url https://open-kitty.github.io/spec-kitty/simple/ spec-kitty-cli
 ```
 
 Create or initialize a project:

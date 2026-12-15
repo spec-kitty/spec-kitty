@@ -123,7 +123,7 @@ def test_shared_package_drift_preserves_candidate_trust_and_skip_policy() -> Non
     skip_policy = " && ".join(f"!contains(github.event.pull_request.labels.*.name, '{label}')" for label in ("pr:deferred", "pr:skip-ci", "pr:pause-ci"))
     # prepare is the root job, so it also carries the fork guard (tests/ci/test_fork_guard.py);
     # verify needs it and skips with it.
-    fork_guard = "(github.repository == 'spec-kitty/spec-kitty' || github.event_name == 'pull_request' || github.event_name == 'workflow_dispatch')"
+    fork_guard = "(github.repository == 'open-kitty/spec-kitty' || github.event_name == 'pull_request' || github.event_name == 'workflow_dispatch')"
     assert prepare["if"] == f"${{{{ {fork_guard} && {skip_policy} }}}}"
     assert verify["if"] == f"${{{{ {skip_policy} }}}}"
     assert verify["needs"] == ["prepare-candidate-metadata"]
@@ -472,7 +472,7 @@ def _schedule(
     *,
     event_name: str,
     ref: str = "refs/heads/main",
-    repository: str = "spec-kitty/spec-kitty",
+    repository: str = "open-kitty/spec-kitty",
     fails: frozenset[str] = frozenset(),
 ) -> dict[str, str]:
     """Each job's result ("success", "failure" or "skipped") for one run of docs-pages.yml.
@@ -615,8 +615,8 @@ def test_docs_pages_a_failed_smoketest_leaves_the_run_red() -> None:
     [
         ("push", "refs/heads/main", _FORK),
         ("workflow_dispatch", "refs/heads/main", _FORK),
-        ("workflow_dispatch", "refs/heads/topic", "spec-kitty/spec-kitty"),
-        ("push", "refs/heads/2.x", "spec-kitty/spec-kitty"),
+        ("workflow_dispatch", "refs/heads/topic", "open-kitty/spec-kitty"),
+        ("push", "refs/heads/2.x", "open-kitty/spec-kitty"),
     ],
 )
 def test_docs_pages_publishes_and_probes_production_only_from_main_of_the_core_repository(event_name: str, ref: str, repository: str) -> None:
@@ -664,7 +664,7 @@ def test_docs_pages_smoketest_runs_the_live_site_probe_against_the_production_do
 
     assert uses == [_CHECKOUT_PIN]
     assert checkout["with"] == {"persist-credentials": False}
-    assert "python3 -m scripts.docs.site_live_probe https://spec-kitty.github.io/spec-kitty" in run
+    assert "python3 -m scripts.docs.site_live_probe https://open-kitty.github.io/spec-kitty" in run
     assert "|| true" not in run
     assert "continue-on-error" not in smoketest and all("continue-on-error" not in step for step in smoketest["steps"])
     assert 0 < smoketest["timeout-minutes"] <= 60

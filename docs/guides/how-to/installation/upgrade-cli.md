@@ -26,9 +26,9 @@ Upgrade the `spec-kitty` binary to a newer release. This page covers the CLI its
 
 | Install method | Upgrade command |
 |---|---|
-| pipx | `pipx upgrade --pip-args="--pre --extra-index-url https://spec-kitty.github.io/spec-kitty/simple/" spec-kitty-cli` |
-| uv tool | `uv tool upgrade --prerelease=allow --index https://spec-kitty.github.io/spec-kitty/simple/ spec-kitty-cli` |
-| pip (in venv) | `pip install --upgrade --pre --extra-index-url https://spec-kitty.github.io/spec-kitty/simple/ spec-kitty-cli` |
+| pipx | `pipx upgrade --pip-args="--pre --extra-index-url https://open-kitty.github.io/spec-kitty/simple/" spec-kitty-cli` |
+| uv tool | `uv tool upgrade --prerelease=allow --index https://open-kitty.github.io/spec-kitty/simple/ spec-kitty-cli` |
+| pip (in venv) | `pip install --upgrade --pre --extra-index-url https://open-kitty.github.io/spec-kitty/simple/ spec-kitty-cli` |
 
 Let the CLI tell you which one applies:
 
@@ -47,31 +47,31 @@ operations remain standalone; combining them with `--cli`, `--project --json`,
 ## pipx
 
 ```bash
-pipx upgrade --pip-args="--pre --extra-index-url https://spec-kitty.github.io/spec-kitty/simple/" spec-kitty-cli
+pipx upgrade --pip-args="--pre --extra-index-url https://open-kitty.github.io/spec-kitty/simple/" spec-kitty-cli
 ```
 
 To force a reinstall (handy after a corrupted upgrade):
 
 ```bash
-pipx install --force --pip-args="--pre --extra-index-url https://spec-kitty.github.io/spec-kitty/simple/" spec-kitty-cli
+pipx install --force --pip-args="--pre --extra-index-url https://open-kitty.github.io/spec-kitty/simple/" spec-kitty-cli
 ```
 
 To pin a specific version, replace `<version>` with a released version such as `4.0.0rc8`:
 
 ```bash
-pipx install --force --pip-args="--extra-index-url https://spec-kitty.github.io/spec-kitty/simple/" 'spec-kitty-cli==<version>'
+pipx install --force --pip-args="--extra-index-url https://open-kitty.github.io/spec-kitty/simple/" 'spec-kitty-cli==<version>'
 ```
 
 ## uv tool
 
 ```bash
-uv tool upgrade --prerelease=allow --index https://spec-kitty.github.io/spec-kitty/simple/ spec-kitty-cli
+uv tool upgrade --prerelease=allow --index https://open-kitty.github.io/spec-kitty/simple/ spec-kitty-cli
 ```
 
 Or reinstall pinned:
 
 ```bash
-uv tool install --force --index https://spec-kitty.github.io/spec-kitty/simple/ 'spec-kitty-cli==<version>'
+uv tool install --force --index https://open-kitty.github.io/spec-kitty/simple/ 'spec-kitty-cli==<version>'
 ```
 
 ## pip in a venv
@@ -79,13 +79,13 @@ uv tool install --force --index https://spec-kitty.github.io/spec-kitty/simple/ 
 Activate the venv first, then:
 
 ```bash
-pip install --upgrade --pre --extra-index-url https://spec-kitty.github.io/spec-kitty/simple/ spec-kitty-cli
+pip install --upgrade --pre --extra-index-url https://open-kitty.github.io/spec-kitty/simple/ spec-kitty-cli
 ```
 
 Or pin a version:
 
 ```bash
-pip install --upgrade --extra-index-url https://spec-kitty.github.io/spec-kitty/simple/ 'spec-kitty-cli==<version>'
+pip install --upgrade --extra-index-url https://open-kitty.github.io/spec-kitty/simple/ 'spec-kitty-cli==<version>'
 ```
 
 ## Verify the upgrade
@@ -111,7 +111,7 @@ When a newer CLI version is available on the release index, spec-kitty prints a 
 
 ## Troubleshooting
 
-**`pipx upgrade` says "already at latest" but a newer version is released** — Your pipx cache is stale. Run `pipx install --force --pip-args="--pre --extra-index-url https://spec-kitty.github.io/spec-kitty/simple/" spec-kitty-cli`.
+**`pipx upgrade` says "already at latest" but a newer version is released** — Your pipx cache is stale. Run `pipx install --force --pip-args="--pre --extra-index-url https://open-kitty.github.io/spec-kitty/simple/" spec-kitty-cli`.
 
 **`uv tool upgrade` fails with "tool not installed"** — You installed via pipx, not uv. Use the matching upgrade command for your original install method.
 

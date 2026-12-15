@@ -20,7 +20,7 @@ __all__ = [
     "release_index_provider",
 ]
 
-RELEASE_INDEX_URL = "https://spec-kitty.github.io/spec-kitty/simple/"
+RELEASE_INDEX_URL = "https://open-kitty.github.io/spec-kitty/simple/"
 """The PEP 503 simple index on the repository's default GitHub Pages address.
 
 Deliberately a literal, not built from :mod:`kernel.site_urls`: the index lives on GitHub Pages

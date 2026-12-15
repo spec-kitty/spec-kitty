@@ -27,7 +27,7 @@ env:
   # The PEP 503 simple index the docs Pages site serves (ADR docs/adr/4.x/2026-12-15-1). Its one
   # definition is specify_cli.distribution.release_index.RELEASE_INDEX_URL;
   # tests/ci/test_release_github_distribution.py keeps this copy equal to it.
-  RELEASE_INDEX_URL: https://spec-kitty.github.io/spec-kitty/simple/
+  RELEASE_INDEX_URL: https://open-kitty.github.io/spec-kitty/simple/
   RELEASE_TAG: ${{ github.event_name == 'workflow_dispatch' && inputs.tag || github.ref_name }}
   RELEASE_REF: ${{ github.event_name == 'workflow_dispatch' && inputs.tag || github.ref_name }}
 
@@ -509,7 +509,7 @@ jobs:
         shell: bash
 
       # Provenance for every released file, verifiable with `gh attestation verify <file>
-      # --repo spec-kitty/spec-kitty`. Replaces the PyPI trusted-publishing provenance.
+      # --repo open-kitty/spec-kitty`. Replaces the PyPI trusted-publishing provenance.
       - name: Attest build provenance of the released files
         uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
         with:

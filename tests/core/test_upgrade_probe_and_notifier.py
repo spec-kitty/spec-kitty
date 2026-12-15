@@ -52,7 +52,7 @@ def _make_index_page(latest: str, releases: list[str]) -> str:
     """Build a minimal PEP 503 project page listing one wheel per version."""
     versions = dict.fromkeys([*releases, latest])
     anchors = "".join(
-        f'<a href="https://github.com/spec-kitty/spec-kitty/releases/download/v{v}/'
+        f'<a href="https://github.com/open-kitty/spec-kitty/releases/download/v{v}/'
         f'spec_kitty_cli-{v}-py3-none-any.whl#sha256={"0" * 64}">spec_kitty_cli-{v}-py3-none-any.whl</a>'
         for v in versions
     )
@@ -208,7 +208,7 @@ class TestProbeChannelClassification:
     def test_a_yanked_file_is_not_an_upgrade_target(self) -> None:
         page = _make_index_page("3.2.0", ["3.2.0"]).replace(
             "</body>",
-            '<a href="https://github.com/spec-kitty/spec-kitty/releases/download/v3.3.0/spec_kitty_cli-3.3.0-py3-none-any.whl" data-yanked="">x</a></body>',
+            '<a href="https://github.com/open-kitty/spec-kitty/releases/download/v3.3.0/spec_kitty_cli-3.3.0-py3-none-any.whl" data-yanked="">x</a></body>',
         )
         respx.get(RELEASE_INDEX_PROJECT_URL).mock(return_value=httpx.Response(200, text=page))
 
