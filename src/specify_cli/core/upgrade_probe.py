@@ -15,8 +15,8 @@ The probe applies the **secure-design-checklist** tactic
 external surface. Specifically:
 
 - **Least Privilege**: a single GET against a public endpoint, no auth, no PII.
-- **Bounded input**: redirects are not followed and the body is capped at
-  1 MiB; every version is regex-validated before use.
+- **Bounded input**: redirects are not followed and the body is streamed
+  and abandoned once it passes 1 MiB; every version is regex-validated before use.
 - **Fail-Safe Defaults**: every exception is caught and resolves to
   ``UpgradeChannel.UNKNOWN`` with the error captured. No exception escapes
   into the CLI hot path.
@@ -55,6 +55,27 @@ _MAX_RESPONSE_BYTES = 1_048_576
 
 DEFAULT_TIMEOUT_S = 2.0
 """Hard ceiling on the probe wall-clock budget. Any timeout resolves to UNKNOWN."""
+
+
+def _read_capped(client: httpx.Client, url: str) -> bytes | None:
+    """GET *url* and return its body, or ``None`` once it exceeds the cap.
+
+    The body is streamed and the read stops at the first chunk past
+    ``_MAX_RESPONSE_BYTES``, so an oversized response is never buffered whole.
+    """
+    with client.stream("GET", url) as response:
+        response.raise_for_status()
+        declared = response.headers.get("Content-Length", "")
+        if declared.isdigit() and int(declared) > _MAX_RESPONSE_BYTES:
+            return None
+        chunks: list[bytes] = []
+        size = 0
+        for chunk in response.iter_bytes():
+            size += len(chunk)
+            if size > _MAX_RESPONSE_BYTES:
+                return None
+            chunks.append(chunk)
+        return b"".join(chunks)
 
 
 class UpgradeChannel(StrEnum):
@@ -169,11 +190,8 @@ def probe_pypi(
             client_kwargs["transport"] = transport
 
         with httpx.Client(follow_redirects=False, **client_kwargs) as client:
-            response = client.get(RELEASE_INDEX_PROJECT_URL)
-            response.raise_for_status()
-            raw = response.content
-
-        if len(raw) > _MAX_RESPONSE_BYTES:
+            raw = _read_capped(client, RELEASE_INDEX_PROJECT_URL)
+        if raw is None:
             return _unknown(cli_version, probed_at, "release index response is oversized")
 
         from specify_cli.distribution.simple_index import _highest_version, _versions_from_html

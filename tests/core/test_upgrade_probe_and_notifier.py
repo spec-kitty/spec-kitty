@@ -16,6 +16,7 @@ Per the WP09 contract (`contracts/upgrade-probe-and-notifier.md`) and the
 from __future__ import annotations
 
 import time
+from collections.abc import Iterator
 from kernel.clock import datetime, timedelta, UTC
 from io import StringIO
 from pathlib import Path
@@ -183,6 +184,25 @@ class TestProbeChannelClassification:
         result = probe_pypi("3.2.0")
 
         assert result.channel == UpgradeChannel.UNKNOWN
+
+    def test_an_oversized_stream_is_abandoned_without_reading_it_all(self) -> None:
+        # No Content-Length and an unbounded body: the probe must stop at the cap.
+        served = 0
+        chunk = b" " * 65_536
+
+        class _Endless(httpx.SyncByteStream):
+            def __iter__(self) -> Iterator[bytes]:
+                nonlocal served
+                while served < 64 * 1_048_576:
+                    served += len(chunk)
+                    yield chunk
+
+        transport = httpx.MockTransport(lambda request: httpx.Response(200, stream=_Endless()))
+
+        result = probe_pypi("3.2.0", transport=transport)
+
+        assert result.channel == UpgradeChannel.UNKNOWN
+        assert served <= 1_048_576 + 2 * len(chunk)
 
     @respx.mock
     def test_a_yanked_file_is_not_an_upgrade_target(self) -> None:
