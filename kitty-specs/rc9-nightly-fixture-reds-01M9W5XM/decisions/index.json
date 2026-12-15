@@ -1,0 +1,46 @@
+{
+  "entries": [
+    {
+      "created_at": "2026-12-15T06:23:53.128337Z",
+      "decision_id": "01M9W5YB98XDDDTNYYKDD5H22K",
+      "final_answer": "All RC9 nightly reds on 0f655dce (new #8241 acceptance reds, BDD x2, and the pre-existing #8176 meta.json reds). Operator: 'remediate all of them'. Code-grounding squad verdict: every one is a stale test fixture; production refusal order and meta.json reader are as intended (sent to dispatcher before implementing).",
+      "input_key": "scope_reds",
+      "mission_id": "01M9W5XMA9M56WPNX8C9GRKNN6",
+      "mission_slug": "rc9-nightly-fixture-reds-01M9W5XM",
+      "opened_by": "cli",
+      "options": [],
+      "origin_flow": "specify",
+      "other_answer": false,
+      "question": "Which nightly reds does this Mission remediate, and is each a production defect or a stale test fixture?",
+      "rationale": null,
+      "resolved_at": "2026-12-15T06:23:55.952900Z",
+      "resolved_by": null,
+      "slot_key": "specify.scope.reds",
+      "status": "resolved",
+      "step_id": null,
+      "summary_json": null
+    },
+    {
+      "created_at": "2026-12-15T06:23:59.017579Z",
+      "decision_id": "01M9W5YH19G768WPM3Z70J4EJE",
+      "final_answer": "Prefer the shared helpers in tests/_meta_write_support.py (record_fixture_acceptance pattern from #8267); record acceptance before a test's pre-run snapshot; preserve each test's assertion meaning; no coverage-only tests; no gate or production changes (dispatcher brief).",
+      "input_key": "fixture_approach",
+      "mission_id": "01M9W5XMA9M56WPNX8C9GRKNN6",
+      "mission_slug": "rc9-nightly-fixture-reds-01M9W5XM",
+      "opened_by": "cli",
+      "options": [],
+      "origin_flow": "specify",
+      "other_answer": false,
+      "question": "How should fixtures be repaired?",
+      "rationale": null,
+      "resolved_at": "2026-12-15T06:24:01.936207Z",
+      "resolved_by": null,
+      "slot_key": "specify.approach.fixtures",
+      "status": "resolved",
+      "step_id": null,
+      "summary_json": null
+    }
+  ],
+  "mission_id": "01M9W5XMA9M56WPNX8C9GRKNN6",
+  "version": 1
+}
