@@ -284,6 +284,11 @@ def main(argv: list[str] | None = None) -> int:
         collected = collect_files(releases, texts.__getitem__)
         for reason in collected.rejected:
             print(f"::warning title=Release index::left out {reason}", file=sys.stderr)
+        if not any(item.project == "spec-kitty-cli" for item in collected.files):
+            # An empty index would deploy cleanly and turn every installed CLI's upgrade check
+            # to UNKNOWN, and send pip back to the frozen PyPI copies: refuse instead.
+            print("::error title=Release index::no spec-kitty-cli file to list; refusing to write an index without one", file=sys.stderr)
+            return 1
         write_index(render(collected.files), args.out)
         print(f"Wrote the release index ({len(collected.files)} files) to {args.out}")
         return 0

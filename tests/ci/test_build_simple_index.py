@@ -169,3 +169,11 @@ def test_check_fails_at_once_when_the_index_lists_other_bytes(index: ModuleType,
 
 def test_check_gives_up_when_the_version_never_appears(index: ModuleType, live_index: str, tmp_path: Path) -> None:
     assert _check(index, live_index, _sums_file(tmp_path, f"{_A}  dist/spec_kitty_cli-9.9.9-py3-none-any.whl\n"), "0") == 1
+
+
+def test_build_refuses_an_index_without_the_cli(index: ModuleType, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """An API answer with no releases must fail the deploy, never publish an empty /simple/."""
+    monkeypatch.setattr(index, "fetch_releases", lambda _repository, _token: [])
+    out = tmp_path / "simple"
+    assert index.main(["build", "--repository", "spec-kitty/spec-kitty", "--out", str(out)]) == 1
+    assert not out.exists()
