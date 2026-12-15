@@ -19,10 +19,10 @@ Use it to build a governed software factory around Claude Code, Codex, Cursor, G
 
 ## Latest release candidate: 4.0.0rc9
 
-`main` carries the 4.x release-candidate line. To try the latest candidate, install its exact version:
+`main` carries the 4.x release-candidate line. To try the latest candidate, install it through the release index:
 
 ```bash
-uv tool install --index https://spec-kitty.github.io/spec-kitty/simple/ 'spec-kitty-cli==4.0.0rc9'
+uv tool install --prerelease=allow --index https://spec-kitty.github.io/spec-kitty/simple/ spec-kitty-cli
 ```
 
 Then run `spec-kitty upgrade` in each project and commit the result. What changed and what to do is in the [4.0.0rc9 release notes](https://github.com/spec-kitty/spec-kitty/releases/tag/v4.0.0rc9).
