@@ -334,3 +334,37 @@ def test_the_full_plan_of_a_too_new_project_still_describes_its_target(tmp_path:
     assert code == 5
     assert plan["target"]["valid"] is False
     assert "not-a-version" in plan["target"]["reason"]
+
+
+def test_a_release_index_source_reads_in_each_preview_in_its_own_contract_vocabulary(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """A cached release-index lookup keeps both previews inside their contracts.
+
+    Since the move to GitHub Releases the upgrade check records its source as
+    ``simple_index``. The live (version-2) preview reports it as itself; the frozen
+    ``--plan-json`` envelope (version 1) knows only ``pypi`` and ``none`` and names
+    the remote lookup ``pypi``. Seeding the cache makes this independent of the
+    network and of which test touched the cache first.
+    """
+    from kernel.clock import now_utc
+
+    from specify_cli.compat.cache import NagCache, NagCacheRecord
+    from specify_cli.compat.planner import _cache_version_key, _get_installed_version
+    from specify_cli.core.channel import prerelease_enabled
+
+    monkeypatch.setenv("XDG_CACHE_HOME", str(tmp_path / "cache"))
+    NagCache.default().write(
+        NagCacheRecord(
+            cli_version_key=_cache_version_key(_get_installed_version(), prerelease=prerelease_enabled()),
+            latest_version=_get_installed_version(),
+            latest_source="simple_index",
+            fetched_at=now_utc(),
+            last_shown_at=None,
+        )
+    )
+    project = _project(tmp_path / "p", version=UPGRADE_FLOOR_VERSION)
+
+    _, preview = _preview(project, monkeypatch)
+    _, plan = _full_plan(project, monkeypatch)
+
+    assert preview["cli"]["latest_source"] == "simple_index"  # type: ignore[index]
+    assert plan["compatibility"]["cli"]["latest_source"] == "pypi"  # type: ignore[index]
