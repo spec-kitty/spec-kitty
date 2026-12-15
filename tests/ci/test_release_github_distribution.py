@@ -22,7 +22,7 @@ pytestmark = pytest.mark.fast
 
 _ROOT = Path(__file__).resolve().parents[2]
 _WORKFLOWS = _ROOT / ".github" / "workflows"
-_RELEASE_ACTION = "softprops/action-gh-release@"
+_RELEASE_CREATE = "gh release create"
 
 
 def _load(name: str) -> dict[str, Any]:
@@ -51,7 +51,7 @@ def _ancestors(jobs: dict[str, Any], name: str) -> set[str]:
 
 
 def _release_jobs(jobs: dict[str, Any]) -> dict[str, Any]:
-    return {n: j for n, j in jobs.items() if any(str(s.get("uses", "")).startswith(_RELEASE_ACTION) for s in j.get("steps", []))}
+    return {n: j for n, j in jobs.items() if any(_RELEASE_CREATE in str(s.get("run", "")) for s in j.get("steps", []))}
 
 
 def _step_runs(job: dict[str, Any]) -> str:
@@ -79,17 +79,34 @@ def test_the_release_is_created_only_after_both_builds_succeeded(jobs: dict[str,
     assert "sha256sum -c SHA256SUMS-services.txt" in run
 
 
-def test_the_release_carries_cli_companion_checksums_and_provenance(jobs: dict[str, Any]) -> None:
+def _step_index(steps: list[dict[str, Any]], needle: str) -> int:
+    (index,) = [i for i, s in enumerate(steps) if needle in str(s.get("run", ""))]
+    return index
+
+
+def test_the_release_is_a_draft_until_every_asset_verified(jobs: dict[str, Any]) -> None:
     (job,) = _release_jobs(jobs).values()
     steps = job["steps"]
-    release = next(s for s in steps if str(s.get("uses", "")).startswith(_RELEASE_ACTION))
-    files = release["with"]["files"].split()
-    assert {"dist/*.whl", "dist/*.tar.gz", "dist-services/*.whl", "SHA256SUMS.txt", "SHA256SUMS-services.txt", "sbom.cdx.json"} <= set(files)
-    assert release["with"]["prerelease"] == "${{ steps.release_channel.outputs.is_prerelease }}"
+    create = _step_index(steps, _RELEASE_CREATE)
+    upload = _step_index(steps, "gh release upload")
+    verify = _step_index(steps, "github_release_assets.py verify")
+    publish = _step_index(steps, "--draft=false")
+    assert create < upload < verify < publish == len(steps) - 1
+    assert "--draft" in steps[create]["run"]
+    # Nothing is overwritten: the upload goes through the collision plan and never clobbers.
+    assert "github_release_assets.py plan" in steps[upload]["run"]
+    assert "--clobber" not in _step_runs(job)
+    files = set(steps[upload]["run"].split())
+    assert {"dist/*.whl", "dist/*.tar.gz", "dist-services/*.whl", "SHA256SUMS.txt", "SHA256SUMS-services.txt", "sbom.cdx.json"} <= files
+    assert "--sums SHA256SUMS.txt --sums SHA256SUMS-services.txt" in steps[verify]["run"]
+    assert "steps.release_channel.outputs.is_prerelease" in str(steps[publish]["env"])
 
+
+def test_provenance_is_attested_before_anything_is_uploaded(jobs: dict[str, Any]) -> None:
+    (job,) = _release_jobs(jobs).values()
+    steps = job["steps"]
     attest_index = next(i for i, s in enumerate(steps) if str(s.get("uses", "")).startswith("actions/attest-build-provenance@"))
-    release_index = steps.index(release)
-    assert attest_index < release_index  # provenance exists before the files are public
+    assert attest_index < _step_index(steps, _RELEASE_CREATE)
     attest = steps[attest_index]
     assert re.fullmatch(r"actions/attest-build-provenance@[0-9a-f]{40}", attest["uses"])
     assert {"dist/*.whl", "dist-services/*.whl"} <= set(attest["with"]["subject-path"].split())

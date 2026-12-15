@@ -116,6 +116,15 @@ python3 scripts/release/build_simple_index.py check --index-url https://docs.spe
   --project spec-kitty-cli --sums SHA256SUMS.txt --timeout 0
 ```
 
+### `github_release_assets.py`
+
+Keeps the GitHub Release upload safe (standard library only). `release.yml` creates the release
+as a draft, uploads the files `plan` lists, downloads them again and runs `verify` against the
+`SHA256SUMS*.txt` files, and publishes the release as its last step, so a public release never
+lacks an asset. `plan` skips a file already on the release with the same sha256 and refuses an
+asset of the same name with a different (or unreported) sha256, and any upload to a release that
+is already published: a re-run for an existing tag never overwrites or completes a public release.
+
 ## Workflow Integration
 
 - PR release metadata validation: `.github/workflows/release-readiness.yml`
