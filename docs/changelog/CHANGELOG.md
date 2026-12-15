@@ -22,6 +22,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 _Next candidate cycle. Entries land here until the release chore finalizes
 this section at publish._
 
+### Upgrade Notes
+
+- **PyPI installs need one manual upgrade to reach rc9** (#8284). Spec Kitty moved from PyPI to GitHub Releases and the release index `https://spec-kitty.github.io/spec-kitty/simple/`. A CLI installed from PyPI (3.2.7, 4.0.0rc8 or earlier) still checks PyPI, so it does not announce rc9. Upgrade once with `uv tool upgrade --prerelease=allow --index https://spec-kitty.github.io/spec-kitty/simple/ spec-kitty-cli` (uv), `pipx upgrade --pip-args="--pre --extra-index-url https://spec-kitty.github.io/spec-kitty/simple/" spec-kitty-cli` (pipx) or `pip install --upgrade --pre --extra-index-url https://spec-kitty.github.io/spec-kitty/simple/ spec-kitty-cli` (pip); from then on the upgrade check reads the release index.
+
 ## [4.0.0rc9] - 2026-12-15
 
 4.0.0rc9 is the ninth release candidate for Spec Kitty 4.0.0, and the first of the Legacy line that ends with 4.0.0. If you are upgrading from rc8 or from 3.2.7, read **Breaking**, **Upgrade Notes**, **Supported Operating Envelope** and **Known Limitations** first. In short:
