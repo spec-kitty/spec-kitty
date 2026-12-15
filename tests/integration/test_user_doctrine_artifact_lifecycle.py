@@ -161,22 +161,46 @@ A test charter that uses the *workaround* path: instead of selecting the
 styleguide directly (unsupported today), it selects a wrapper directive
 whose body cites the styleguide id.
 
-## Directives
-
-### DIRECTIVE_CAVEMAN_WRAPPER — Caveman Comment Wrapper (severity: warn)
-
-When you write a code comment, apply the ``caveman-comments`` styleguide.
-The styleguide body lives at ``.kittify/charter-packs/styleguide/``.
-
-## Doctrine Selection
-
-```yaml
-template_set: software-dev-default
-available_tools: [git, spec-kitty, pytest]
-selected_directives:
-  - DIRECTIVE_CAVEMAN_WRAPPER
-```
+The wrapper directive is a project doctrine artifact
+(``.kittify/charter-packs/directive/``) and the selection lives in
+``charter.yaml`` (#2773); this file contributes prose only.
 """
+
+
+# The wrapper directive, authored as a project-layer doctrine artifact. A
+# directive written as charter.md prose is not an artifact, and a fenced YAML
+# selection in charter.md is no longer read (#2773).
+_CAVEMAN_WRAPPER_DIRECTIVE_YAML = textwrap.dedent(
+    """\
+    schema_version: "1.0"
+    id: DIRECTIVE_CAVEMAN_WRAPPER
+    title: Caveman Comment Wrapper
+    intent: When you write a code comment, apply the caveman-comments styleguide.
+    enforcement: advisory
+    """
+)
+
+
+_CHARTER_YAML_SELECTING_DIRECTIVE_WRAPPER = textwrap.dedent(
+    """\
+    schema_version: '2.0.0'
+    governance:
+      charter:
+        selected_directives:
+          - DIRECTIVE_CAVEMAN_WRAPPER
+    catalog:
+      languages:
+        - python
+    """
+)
+
+
+def _write_project_directive(repo_root: Path, *, file_stem: str, body: str) -> Path:
+    target_dir = repo_root / ".kittify" / "charter-packs" / "directive"
+    target_dir.mkdir(parents=True, exist_ok=True)
+    target = target_dir / f"{file_stem}.directive.yaml"
+    target.write_text(body, encoding="utf-8")
+    return target
 
 
 _CHARTER_WITH_CONTEXT_SCOPED_ACTIVATION = """\
@@ -389,11 +413,24 @@ def test_case_1_styleguide_via_charter_directive_wrapper_works_today(
 
     See pre-flight → "Net for Case 1: today you can get partial coverage by
     (a) authoring a wrapper directive..."
+
+    The wrapper is a project directive artifact selected in ``charter.yaml``
+    (#2773). An earlier version of this test kept the directive as charter.md
+    prose and selected it in a fenced YAML block in charter.md, which nothing
+    reads any more; it passed only because the Policy Summary fallback copied
+    the ``- DIRECTIVE_CAVEMAN_WRAPPER`` line out of that code fence, which it
+    no longer does (#7908).
     """
     from charter.activation.context import build_charter_context
 
     repo_root = project_with_caveman_styleguide
+    _write_project_directive(
+        repo_root,
+        file_stem="caveman-wrapper",
+        body=_CAVEMAN_WRAPPER_DIRECTIVE_YAML,
+    )
     _write_charter(repo_root, _CHARTER_SELECTING_DIRECTIVE_WRAPPER)
+    _write_charter_yaml(repo_root, _CHARTER_YAML_SELECTING_DIRECTIVE_WRAPPER)
 
     result = build_charter_context(
         repo_root,
@@ -402,17 +439,15 @@ def test_case_1_styleguide_via_charter_directive_wrapper_works_today(
         mark_loaded=False,
     )
 
-    has_wrapper_id = "DIRECTIVE_CAVEMAN_WRAPPER" in result.text or (
-        "DIR-" in result.text and "Caveman Comment Wrapper" in result.text
+    assert "DIRECTIVE_CAVEMAN_WRAPPER" in result.text, (
+        "The directive-wrapper workaround MUST surface the selected wrapper "
+        "directive's id in the implement prompt. If THIS test fails, the "
+        "directive-selection path is broken — a regression beyond the Mission B "
+        "scope. See pre-flight Case 1, 'partial coverage' paragraph."
     )
-    has_wrapper_body = "caveman-comments" in result.text or (
-        "Caveman" in result.text and "comment" in result.text.lower()
-    )
-    assert has_wrapper_id or has_wrapper_body, (
-        "The directive-wrapper workaround MUST surface the wrapper directive's id "
-        "or body in the implement prompt. If THIS test fails too, then even the "
-        "directive-selection path is broken — that's a regression beyond the "
-        "Mission B scope. See pre-flight Case 1, 'partial coverage' paragraph."
+    assert "apply the caveman-comments styleguide" in result.text, (
+        "The implement prompt names the wrapper directive but not its intent, so "
+        "the agent is never told to apply the caveman-comments styleguide."
     )
 
 
