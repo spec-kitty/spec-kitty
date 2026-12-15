@@ -180,4 +180,4 @@ jobs:
         # Standard library plus PyYAML (through moves_ledger), which the runner's python3 has.
         env:
           PYTHONPATH: .:src
-        run: python3 -m scripts.docs.site_live_probe https://docs.spec-kitty.ai
+        run: python3 -m scripts.docs.site_live_probe https://spec-kitty.github.io/spec-kitty

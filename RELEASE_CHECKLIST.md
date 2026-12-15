@@ -3,7 +3,7 @@
 Use this checklist for releases from `main`.
 
 > `main` is the primary release line. A release is published as a GitHub Release (the CLI and the
-> `spec-kitty-services` companion), and users install it through the release index `https://docs.spec-kitty.ai/simple/`, a PEP 503
+> `spec-kitty-services` companion), and users install it through the release index `https://spec-kitty.github.io/spec-kitty/simple/`, a PEP 503
 > simple index derived from the releases (ADR `docs/adr/4.x/2026-12-15-1`). Nothing new is published to
 > PyPI; releases up to 4.0.0rc8 stay there.
 > `1.x-maintenance` is deprecated overall and reserved for critical maintenance only.
@@ -71,10 +71,11 @@ Use this checklist for releases from `main`.
 - [ ] Confirm open PRs are targeted intentionally:
   - New product work should target `main`.
   - Maintenance-only fixes should target `1.x-maintenance`.
-- [ ] Confirm GitHub Pages is enabled with the custom domain `docs.spec-kitty.ai`, and that the
-  `github-pages` environment lets `main` deploy: `docs-pages.yml` is the one Pages deployer and
-  serves the release index at `/simple/`. Without the custom domain the index URL every install
-  command names stops resolving (the ADR records the `github.io` fallback).
+- [ ] Confirm GitHub Pages is enabled with no custom domain (the site is served at
+  `https://spec-kitty.github.io/spec-kitty/`), and that the `github-pages` environment lets
+  `main` deploy: `docs-pages.yml` is the one Pages deployer and serves the release index at
+  `/simple/`. A custom domain would make GitHub redirect the index URL every install command
+  names, and the CLI's upgrade check never follows redirects.
 - [ ] Confirm `publish-index` can dispatch `docs-pages.yml` (Actions write; it uses
   `RELEASE_NIGHTLY_DISPATCH_TOKEN` when set, else the workflow token).
 
@@ -339,7 +340,7 @@ deploy did not run or failed, or the index check or the install check failed.
    release's checksum file.
    ```bash
    gh release download vX.Y.Z -p 'SHA256SUMS*.txt' -D /tmp/rel
-   python3 scripts/release/build_simple_index.py check --index-url https://docs.spec-kitty.ai/simple/ \
+   python3 scripts/release/build_simple_index.py check --index-url https://spec-kitty.github.io/spec-kitty/simple/ \
      --project spec-kitty-cli --sums /tmp/rel/SHA256SUMS.txt \
      --project spec-kitty-services --sums /tmp/rel/SHA256SUMS-services.txt --timeout 0
    ```
@@ -375,8 +376,8 @@ does not advance beyond latest tag" until this step lands (#4290).
 
 - [ ] Verify the release index lists the new version and the extra resolves the companion:
   ```bash
-  python -m pip index versions --pre --index-url https://docs.spec-kitty.ai/simple/ spec-kitty-cli
-  python -m pip install --dry-run --pre --extra-index-url https://docs.spec-kitty.ai/simple/ "spec-kitty-cli[services]==X.Y.Z"
+  python -m pip index versions --pre --index-url https://spec-kitty.github.io/spec-kitty/simple/ spec-kitty-cli
+  python -m pip install --dry-run --pre --extra-index-url https://spec-kitty.github.io/spec-kitty/simple/ "spec-kitty-cli[services]==X.Y.Z"
   ```
 - [ ] Verify the GitHub release is public and includes the wheel, sdist, companion wheels,
   checksums and SBOM, and that a file's provenance verifies:
@@ -388,14 +389,14 @@ does not advance beyond latest tag" until this step lands (#4290).
 
 - [ ] Test a fresh install:
   ```bash
-  python -m pip install --force-reinstall --extra-index-url https://docs.spec-kitty.ai/simple/ spec-kitty-cli==X.Y.Z
+  python -m pip install --force-reinstall --extra-index-url https://spec-kitty.github.io/spec-kitty/simple/ spec-kitty-cli==X.Y.Z
   spec-kitty --version
   ```
 - [ ] Test an exact prerelease install path in a clean virtualenv:
   ```bash
   python -m venv /tmp/spec-kitty-release-check
   /tmp/spec-kitty-release-check/bin/python -m pip install --upgrade pip
-  /tmp/spec-kitty-release-check/bin/python -m pip install --extra-index-url https://docs.spec-kitty.ai/simple/ "spec-kitty-cli==X.Y.ZaN"
+  /tmp/spec-kitty-release-check/bin/python -m pip install --extra-index-url https://spec-kitty.github.io/spec-kitty/simple/ "spec-kitty-cli==X.Y.ZaN"
   /tmp/spec-kitty-release-check/bin/spec-kitty --version
   ```
 - [ ] Test upgrade from the previous stable release on a sample project.

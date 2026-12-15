@@ -73,8 +73,8 @@ def test_every_released_distribution_is_listed_with_the_checksum_its_release_rec
     release = _release(_asset(_CLI, _A), _asset(_SDIST), _asset(_SERVICES, _C))
     pages = index.render(index.collect_files([release], _SUMS.__getitem__).files)
 
-    cli = index.listed_digests(pages["spec-kitty-cli/index.html"], "https://docs.spec-kitty.ai/simple/spec-kitty-cli/")
-    services = index.listed_digests(pages["spec-kitty-services/index.html"], "https://docs.spec-kitty.ai/simple/spec-kitty-services/")
+    cli = index.listed_digests(pages["spec-kitty-cli/index.html"], "https://spec-kitty.github.io/spec-kitty/simple/spec-kitty-cli/")
+    services = index.listed_digests(pages["spec-kitty-services/index.html"], "https://spec-kitty.github.io/spec-kitty/simple/spec-kitty-services/")
     assert cli == {_CLI: _A, _SDIST: _B}
     assert services == {_SERVICES: _C}
     assert _DOWNLOAD + _CLI in pages["spec-kitty-cli/index.html"]

@@ -22,7 +22,7 @@ After upgrading the CLI, existing projects may need a one-time migration to matc
 
 Run a project upgrade when:
 
-- You just upgraded the CLI (`pipx upgrade --pip-args="--pre --extra-index-url https://docs.spec-kitty.ai/simple/" spec-kitty-cli` or equivalent).
+- You just upgraded the CLI (`pipx upgrade --pip-args="--pre --extra-index-url https://spec-kitty.github.io/spec-kitty/simple/" spec-kitty-cli` or equivalent).
 - A spec-kitty command exits with code **4** and says `This project needs Spec Kitty project migrations`.
 - You opened an older project on a newer CLI for the first time.
 
@@ -140,7 +140,7 @@ A Mission folder outside any git checkout gets its identity normally, even when 
 | 1    | Upgrade refused or failed, for example a project below the upgrade floor (`UPGRADE_FLOOR_REFUSED`) | Read the message; for the floor, see [the upgrade floor](../../../migrations/upgrade-floor.md). |
 | 2    | Usage error (e.g. `--cli` with `--project`) | Fix command-line flags. |
 | 4    | Project needs migration | Run `spec-kitty upgrade` (this command). |
-| 5    | Project too new for CLI | Upgrade the CLI first (`pipx upgrade --pip-args="--pre --extra-index-url https://docs.spec-kitty.ai/simple/" spec-kitty-cli`). |
+| 5    | Project too new for CLI | Upgrade the CLI first (`pipx upgrade --pip-args="--pre --extra-index-url https://spec-kitty.github.io/spec-kitty/simple/" spec-kitty-cli`). |
 | 6    | Project metadata unreadable (`.kittify/metadata.yaml` is not valid YAML, not UTF-8 text, larger than 256 KiB, or not a mapping) | Restore the file from the project's history: `git log -- .kittify/metadata.yaml` shows its earlier versions. Until then `upgrade` and commands that change the project are refused; read-only reports still run, except those that need a readable project (`charter status`, `agent config list`, `agent config status`, `verify-setup` and `service status`). |
 
 `--dry-run --json` exits 0 and carries its verdict in the document, with two
@@ -158,7 +158,7 @@ the real run exits 1. `--plan-json` reports its process code directly in
 
 **`spec-kitty upgrade` or `spec-kitty init` refuses with `UPGRADE_FLOOR_REFUSED`, or a command says it cannot run on a project older than 3.2.7** — Spec Kitty older than 3.2.7 last upgraded the project, and the current release no longer carries the migrations for it. Until the project is upgraded, only read-only commands run. Upgrade through 3.2.7 first: see [Upgrading a project older than 3.2.7](../../../migrations/upgrade-floor.md).
 
-**`spec-kitty upgrade` says my project schema is too new** — The installed CLI is older than the schema in `.kittify/metadata.yaml`. Upgrade the CLI: `pipx upgrade --pip-args="--pre --extra-index-url https://docs.spec-kitty.ai/simple/" spec-kitty-cli`.
+**`spec-kitty upgrade` says my project schema is too new** — The installed CLI is older than the schema in `.kittify/metadata.yaml`. Upgrade the CLI: `pipx upgrade --pip-args="--pre --extra-index-url https://spec-kitty.github.io/spec-kitty/simple/" spec-kitty-cli`.
 
 **I want to skip a specific migration** — Migrations are non-optional; they exist because the runtime depends on the new layout. Investigate the root cause instead.
 
@@ -173,7 +173,7 @@ git restore .kittify/ .claude/ .agents/skills/
 Then reinstall the previous CLI version:
 
 ```bash
-pipx install --force --pip-args="--extra-index-url https://docs.spec-kitty.ai/simple/" spec-kitty-cli==<previous-version>
+pipx install --force --pip-args="--extra-index-url https://spec-kitty.github.io/spec-kitty/simple/" spec-kitty-cli==<previous-version>
 ```
 
 See [Uninstall](uninstall.md) for the full rollback procedure.

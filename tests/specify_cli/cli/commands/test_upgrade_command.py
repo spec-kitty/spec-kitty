@@ -298,7 +298,7 @@ def test_agent_check_uv_tool_command_targets_latest_version(tmp_path: Path, monk
     assert result.exit_code == 0
     payload = json.loads(result.output)
     assert payload["action"] == "prompt"
-    assert payload["upgrade_command"] == "uv tool install --force --extra-index-url https://docs.spec-kitty.ai/simple/ spec-kitty-cli==999.0.0"
+    assert payload["upgrade_command"] == "uv tool install --force --extra-index-url https://spec-kitty.github.io/spec-kitty/simple/ spec-kitty-cli==999.0.0"
 
 
 def test_agent_choice_not_now_records_snooze(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -488,7 +488,7 @@ def _assert_too_new_project_human_output(output: str) -> None:
     assert "This project uses Spec Kitty project schema 7" in normalized
     assert "supports up to schema" in normalized
     assert "Upgrade your CLI:" in plain
-    assert "pip install --upgrade --extra-index-url https://docs.spec-kitty.ai/simple/ spec-kitty-cli" in plain
+    assert "pip install --upgrade --extra-index-url https://spec-kitty.github.io/spec-kitty/simple/ spec-kitty-cli" in plain
 
 
 def test_project_too_new_for_cli_command_exit_5(tmp_path: Path) -> None:

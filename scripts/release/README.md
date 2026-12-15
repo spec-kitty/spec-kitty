@@ -95,7 +95,7 @@ python scripts/release/check_exact_install.py \
   --package spec-kitty-cli \
   --version X.Y.Z \
   --from-index \
-  --extra-index-url https://docs.spec-kitty.ai/simple/ \
+  --extra-index-url https://spec-kitty.github.io/spec-kitty/simple/ \
   --console-script spec-kitty \
   --console-arg=--version
 ```
@@ -107,12 +107,12 @@ library only; ADR `docs/adr/4.x/2026-12-15-1`). `build` reads the Releases API a
 `index.html` plus one page per project, each file linking its release asset with the
 `#sha256=` digest from the release's own `SHA256SUMS*.txt`; a file whose GitHub digest
 disagrees with that checksum is left out with a warning. `docs-pages.yml` runs it and serves
-the tree at `https://docs.spec-kitty.ai/simple/`. `check` waits until a live index lists every
+the tree at `https://spec-kitty.github.io/spec-kitty/simple/`. `check` waits until a live index lists every
 file a checksum file names for a project with that digest, and fails at once on a mismatch.
 
 ```bash
 GH_TOKEN=... python3 scripts/release/build_simple_index.py build --repository spec-kitty/spec-kitty --out simple
-python3 scripts/release/build_simple_index.py check --index-url https://docs.spec-kitty.ai/simple/ \
+python3 scripts/release/build_simple_index.py check --index-url https://spec-kitty.github.io/spec-kitty/simple/ \
   --project spec-kitty-cli --sums SHA256SUMS.txt --timeout 0
 ```
 

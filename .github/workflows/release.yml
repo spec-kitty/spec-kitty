@@ -27,7 +27,7 @@ env:
   # The PEP 503 simple index the docs Pages site serves (ADR docs/adr/4.x/2026-12-15-1). Its one
   # definition is specify_cli.distribution.release_index.RELEASE_INDEX_URL;
   # tests/ci/test_release_github_distribution.py keeps this copy equal to it.
-  RELEASE_INDEX_URL: https://docs.spec-kitty.ai/simple/
+  RELEASE_INDEX_URL: https://spec-kitty.github.io/spec-kitty/simple/
   RELEASE_TAG: ${{ github.event_name == 'workflow_dispatch' && inputs.tag || github.ref_name }}
   RELEASE_REF: ${{ github.event_name == 'workflow_dispatch' && inputs.tag || github.ref_name }}
 

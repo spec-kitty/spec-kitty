@@ -41,10 +41,17 @@ _UNOWNED_DOMAIN = "spec-kitty" + ".dev"
 _BRANDED_HOST = re.compile(r"(?<![\w.-])((?:[a-z0-9-]+\.)*spec-kitty(?:\.[a-z0-9-]+)+)", re.IGNORECASE)
 
 
+#: The project's default GitHub Pages host. It serves the release index
+#: (``specify_cli.distribution.release_index.RELEASE_INDEX_URL``) with no custom domain,
+#: because GitHub would redirect it to a custom domain and the index is read without
+#: following redirects. The org account ``spec-kitty`` on github.io is first-party.
+_GITHUB_PAGES_HOST = "spec-kitty.github.io"
+
+
 def is_owned_host(host: str) -> bool:
-    """True when ``host`` is the owned domain or one of its subdomains."""
+    """True when ``host`` is the owned domain, one of its subdomains, or the project's Pages host."""
     host = host.lower().rstrip(".")
-    return host == OWNED_DOMAIN or host.endswith("." + OWNED_DOMAIN)
+    return host in (OWNED_DOMAIN, _GITHUB_PAGES_HOST) or host.endswith("." + OWNED_DOMAIN)
 
 
 def unowned_branded_hosts(text: str) -> list[str]:
@@ -116,6 +123,8 @@ def test_scan_is_not_vacuous() -> None:
         ("https://docs.spec-kitty.ai/guides/x", []),
         ("https://spec-kitty.ai/schemas/x", []),
         ("https://github.com/spec-kitty/spec-kitty", []),
+        ("https://spec-kitty.github.io/spec-kitty/simple/", []),
+        ("https://other.spec-kitty.github.io/x", ["other.spec-kitty.github.io"]),
         ("run /spec-kitty.implement then spec-kitty.review.md", []),
         ("https://spec-kitty-dev.fly.dev", []),
     ],

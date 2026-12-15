@@ -46,7 +46,7 @@ Install the `spec-kitty` CLI on macOS using your preferred Python tooling. Three
 ```bash
 brew install pipx
 pipx ensurepath
-pipx install --pip-args="--pre --extra-index-url https://docs.spec-kitty.ai/simple/" spec-kitty-cli
+pipx install --pip-args="--pre --extra-index-url https://spec-kitty.github.io/spec-kitty/simple/" spec-kitty-cli
 ```
 
 Open a new shell so the PATH change takes effect, then verify:
@@ -62,7 +62,7 @@ spec-kitty --version
 
 ```bash
 brew install uv
-uv tool install --prerelease=allow --index https://docs.spec-kitty.ai/simple/ spec-kitty-cli
+uv tool install --prerelease=allow --index https://spec-kitty.github.io/spec-kitty/simple/ spec-kitty-cli
 spec-kitty --version
 ```
 
@@ -75,7 +75,7 @@ Use this only when you are intentionally managing the Python environment yoursel
 ```bash
 python3 -m venv .venv
 source .venv/bin/activate
-pip install --pre --extra-index-url https://docs.spec-kitty.ai/simple/ spec-kitty-cli
+pip install --pre --extra-index-url https://spec-kitty.github.io/spec-kitty/simple/ spec-kitty-cli
 spec-kitty --version
 ```
 

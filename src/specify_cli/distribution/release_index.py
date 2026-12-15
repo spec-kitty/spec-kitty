@@ -13,7 +13,6 @@ release workflow and the install docs carry copies that
 
 from __future__ import annotations
 
-from kernel.site_urls import DOCS_BASE_URL
 from specify_cli.distribution.simple_index import SimpleIndexProvider
 
 __all__ = [
@@ -21,12 +20,12 @@ __all__ = [
     "release_index_provider",
 ]
 
-RELEASE_INDEX_URL = f"{DOCS_BASE_URL}/simple/"
-"""The PEP 503 simple index on the docs site's custom domain.
+RELEASE_INDEX_URL = "https://spec-kitty.github.io/spec-kitty/simple/"
+"""The PEP 503 simple index on the repository's default GitHub Pages address.
 
-The same tree is reachable at the repository's default GitHub Pages address only once the
-custom domain is removed (GitHub redirects that address to the custom domain while one is set,
-and the providers never follow redirects); see the ADR for that fallback.
+Deliberately a literal, not built from :mod:`kernel.site_urls`: the index lives on GitHub Pages
+with no custom domain (GitHub would redirect a custom-domain site's ``github.io`` address, and
+the providers never follow redirects), so it does not depend on the owned docs domain.
 """
 
 

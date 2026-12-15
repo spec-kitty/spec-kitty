@@ -100,7 +100,10 @@ def test_a_draft_page_without_a_description_is_not_in_the_published_set(tmp_path
 
 
 def test_static_site_files_exist() -> None:
-    """The custom domain and robots file ship from the site's ``public/`` folder."""
-    for name in ("robots.txt", "CNAME"):
-        assert (SITE_PUBLIC / name).is_file(), f"Missing site/public/{name}"
-    assert (SITE_PUBLIC / "CNAME").read_text(encoding="utf-8").strip() == "docs.spec-kitty.ai"
+    """robots.txt ships from ``public/``; no CNAME does, so Pages serves the default address.
+
+    A custom domain would make GitHub redirect ``spec-kitty.github.io/spec-kitty/``, and the
+    release index there (``RELEASE_INDEX_URL``) is read without following redirects.
+    """
+    assert (SITE_PUBLIC / "robots.txt").is_file(), "Missing site/public/robots.txt"
+    assert not (SITE_PUBLIC / "CNAME").exists()

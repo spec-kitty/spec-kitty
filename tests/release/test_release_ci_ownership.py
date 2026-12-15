@@ -664,7 +664,7 @@ def test_docs_pages_smoketest_runs_the_live_site_probe_against_the_production_do
 
     assert uses == [_CHECKOUT_PIN]
     assert checkout["with"] == {"persist-credentials": False}
-    assert "python3 -m scripts.docs.site_live_probe https://docs.spec-kitty.ai" in run
+    assert "python3 -m scripts.docs.site_live_probe https://spec-kitty.github.io/spec-kitty" in run
     assert "|| true" not in run
     assert "continue-on-error" not in smoketest and all("continue-on-error" not in step for step in smoketest["steps"])
     assert 0 < smoketest["timeout-minutes"] <= 60

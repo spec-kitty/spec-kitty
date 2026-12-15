@@ -45,7 +45,7 @@ failed with HTTP 403 at "Publish companion to PyPI" and nothing reached PyPI. Re
    installs `spec-kitty-cli==X` through it (PyPI never held that version, so the install proves the
    index served it) and resolves `spec-kitty-cli[services]==X`.
 4. **The index URL has one definition.** `specify_cli.distribution.release_index.RELEASE_INDEX_URL`
-   (`https://docs.spec-kitty.ai/simple/`). The stock upgrade check (`SimpleIndexProvider`, the
+   (`https://spec-kitty.github.io/spec-kitty/simple/`). The stock upgrade check (`SimpleIndexProvider`, the
    upgrade probe) reads it, the stock profile adds it to upgrade commands as an extra index, and
    `tests/ci/test_release_github_distribution.py` keeps the workflow and install-doc copies equal
    to it.
@@ -60,12 +60,11 @@ failed with HTTP 403 at "Publish companion to PyPI" and nothing reached PyPI. Re
 - Publication needs no PyPI credential, environment or trusted publisher. The `skip_companion`
   waiver and the PyPI staging and verification script (`scripts/release/pypi_publication.py`)
   are retired: the release carries both distributions or is not created.
-- The index URL depends on the custom domain `docs.spec-kitty.ai`. If the domain lapses, the same
-  tree is served at `https://spec-kitty.github.io/spec-kitty/simple/` once the custom domain is
-  removed from the Pages settings (while one is set, GitHub redirects that address to it, and
-  the CLI's upgrade check never follows redirects). Moving would mean changing
-  `RELEASE_INDEX_URL`, releasing a CLI, and updating the install docs; installs made with the old
-  URL keep working only as long as it resolves.
+- The index is served at the repository's default GitHub Pages address,
+  `https://spec-kitty.github.io/spec-kitty/simple/`, with no custom domain: a custom domain
+  would make GitHub redirect that address, and the CLI's upgrade check never follows redirects.
+  Moving the index would mean changing `RELEASE_INDEX_URL`, releasing a CLI, and updating the
+  install docs; installs made with the old URL keep working only as long as it resolves.
 - A new version reaches the index only after the docs site redeploys (minutes). `release.yml`
   waits for it; an index generation failure blocks docs deploys until fixed.
 - `pip --extra-index-url` merges candidates from both indexes. That is safe while the PyPI

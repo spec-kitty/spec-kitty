@@ -44,13 +44,13 @@ _Stylized splash — decorative only. Platform install paths and CLI steps are i
 
 #### From the release index (Recommended)
 
-> **Where Spec Kitty is published.** Spec Kitty is released on [GitHub Releases](https://github.com/spec-kitty/spec-kitty/releases) and installed through the release index `https://docs.spec-kitty.ai/simple/`, not PyPI: versions after 4.0.0rc8 are not published to PyPI. Every install command passes that index (`--index` for uv, `--extra-index-url` for pip and pipx); the CLI's own dependencies still come from PyPI.
+> **Where Spec Kitty is published.** Spec Kitty is released on [GitHub Releases](https://github.com/spec-kitty/spec-kitty/releases) and installed through the release index `https://spec-kitty.github.io/spec-kitty/simple/`, not PyPI: versions after 4.0.0rc8 are not published to PyPI. Every install command passes that index (`--index` for uv, `--extra-index-url` for pip and pipx); the CLI's own dependencies still come from PyPI.
 
 > **4.x is in release candidate.** Until 4.0.0 is released, a plain install gets the latest stable 3.x release, which has no `consolidate` command. The pre-release flag in each install command on this page (`--pip-args=--pre` for pipx, `--prerelease=allow` for uv, `--pre` for pip) installs the latest 4.x release candidate.
 
 **Using pipx (preferred):**
 ```bash
-pipx install --pip-args="--pre --extra-index-url https://docs.spec-kitty.ai/simple/" spec-kitty-cli
+pipx install --pip-args="--pre --extra-index-url https://spec-kitty.github.io/spec-kitty/simple/" spec-kitty-cli
 ```
 
 `pipx` installs Spec Kitty as an application in an isolated virtual environment
@@ -74,12 +74,12 @@ spec-kitty --version
 
 **Using uv:**
 ```bash
-uv tool install --prerelease=allow --index https://docs.spec-kitty.ai/simple/ spec-kitty-cli
+uv tool install --prerelease=allow --index https://spec-kitty.github.io/spec-kitty/simple/ spec-kitty-cli
 ```
 
 **Using pip in an activated virtual environment or managed CI Python image:**
 ```bash
-python -m pip install --pre --extra-index-url https://docs.spec-kitty.ai/simple/ spec-kitty-cli
+python -m pip install --pre --extra-index-url https://spec-kitty.github.io/spec-kitty/simple/ spec-kitty-cli
 ```
 
 Use `pip` when you are already inside a project-specific virtual environment,
@@ -208,7 +208,7 @@ refuse direct system-wide `pip install spec-kitty-cli` commands because the OS
 owns the system Python environment. Install the CLI with `pipx` instead:
 
 ```bash
-pipx install --pip-args="--pre --extra-index-url https://docs.spec-kitty.ai/simple/" spec-kitty-cli
+pipx install --pip-args="--pre --extra-index-url https://spec-kitty.github.io/spec-kitty/simple/" spec-kitty-cli
 pipx ensurepath
 ```
 
@@ -217,7 +217,7 @@ If you must use `pip`, create and activate a virtual environment first:
 ```bash
 python -m venv .venv
 source .venv/bin/activate
-python -m pip install --pre --extra-index-url https://docs.spec-kitty.ai/simple/ spec-kitty-cli
+python -m pip install --pre --extra-index-url https://spec-kitty.github.io/spec-kitty/simple/ spec-kitty-cli
 ```
 
 ### Git Credential Manager on Linux
