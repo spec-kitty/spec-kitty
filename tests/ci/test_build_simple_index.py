@@ -34,13 +34,15 @@ _DOWNLOAD = "https://github.com/spec-kitty/spec-kitty/releases/download/v4.0.0rc
 
 
 @pytest.fixture(scope="module")
-def index() -> ModuleType:
+def index() -> Iterator[ModuleType]:
     spec = importlib.util.spec_from_file_location("build_simple_index", _SCRIPT)
     assert spec and spec.loader
     module = importlib.util.module_from_spec(spec)
-    sys.modules[spec.name] = module
-    spec.loader.exec_module(module)
-    return module
+    # Registered for the dataclasses the script defines, and removed again after the module.
+    with pytest.MonkeyPatch.context() as patch:
+        patch.setitem(sys.modules, spec.name, module)
+        spec.loader.exec_module(module)
+        yield module
 
 
 def _asset(name: str, digest: str | None = None) -> dict[str, object]:
