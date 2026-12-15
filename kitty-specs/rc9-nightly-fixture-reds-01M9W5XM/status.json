@@ -1,7 +1,7 @@
 {
-  "event_count": 5,
-  "last_event_id": "01M9W75YW2DYA47Y650MVNR0A3",
-  "materialized_at": "2026-12-15T06:45:31.138584+00:00",
+  "event_count": 7,
+  "last_event_id": "01M9W76BFV9P0SCZD8SF6G9X4R",
+  "materialized_at": "2026-12-15T06:45:44.050876+00:00",
   "mission_number": "",
   "mission_slug": "rc9-nightly-fixture-reds-01M9W5XM",
   "mission_type": "software-dev",
@@ -13,9 +13,9 @@
     "claimed": 0,
     "done": 0,
     "for_review": 1,
-    "in_progress": 0,
+    "in_progress": 1,
     "in_review": 0,
-    "planned": 1
+    "planned": 0
   },
   "work_packages": {
     "WP01": {
@@ -45,11 +45,20 @@
       }
     },
     "WP02": {
-      "actor": "finalize-tasks",
+      "actor": "claude",
+      "agent": "claude::implementer-ivan",
+      "agent_profile": "__resolved_profile_absent__",
+      "agent_profile_version": "__resolved_profile_version_absent__",
       "force_count": 0,
-      "lane": "planned",
-      "last_event_id": "01M9W62SH2EGRJ69VM55MT97G5",
-      "last_transition_at": "2026-12-15T06:26:18.786758+00:00"
+      "implementer_of_record": "claude::implementer-ivan",
+      "lane": "in_progress",
+      "last_event_id": "01M9W76BFV9P0SCZD8SF6G9X4R",
+      "last_transition_at": "2026-12-15T06:45:44.050876+00:00",
+      "model": "__resolved_model_absent__",
+      "provider": "__resolved_provider_absent__",
+      "role": "implementer",
+      "shell_pid": 26952,
+      "shell_pid_created_at": "1797317139.81"
     }
   }
 }
