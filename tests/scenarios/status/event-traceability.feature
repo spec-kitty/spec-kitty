@@ -37,6 +37,7 @@ Feature: Recorded work-package decisions are honoured in the order they happen
 
   Scenario: A Mission whose work package was rejected after approval is refused at consolidation
     Given a Mission whose work package "WP01" has been approved
+    And the mission "demo" has been accepted
     And a reviewer has recorded a rejection of "WP01" after that approval
     When I consolidate the Mission
     Then consolidation is refused because "WP01" is not approved
