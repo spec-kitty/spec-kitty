@@ -259,7 +259,7 @@ _ALWAYS_ON_JOB_NAMES = (
     "architectural-fast",
 )
 
-_FORK_GUARD = "(github.repository == 'spec-kitty/spec-kitty' || github.event_name == 'pull_request' || github.event_name == 'workflow_dispatch')"
+_FORK_GUARD = "(github.repository == 'open-kitty/spec-kitty' || github.event_name == 'pull_request' || github.event_name == 'workflow_dispatch')"
 # `pr:pause-ci` is the one sanctioned extra conjunct on an always-on job: it is vacuously true off
 # pull_request events and is the operator's pause switch (tests/ci/test_pause_ci_label.py).
 _PAUSE_GUARD = "!contains(github.event.pull_request.labels.*.name, 'pr:pause-ci')"

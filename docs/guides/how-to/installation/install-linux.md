@@ -18,7 +18,7 @@ os: linux
 
 Install the `spec-kitty` CLI on a Linux distribution using your preferred Python tooling.
 
-> The PyPI distribution is named **`spec-kitty-cli`**; the binary it installs is **`spec-kitty`**.
+> The distribution is named **`spec-kitty-cli`**; the binary it installs is **`spec-kitty`**.
 
 ## Prerequisites
 
@@ -63,7 +63,7 @@ pipx ensurepath
 Then install Spec Kitty:
 
 ```bash
-pipx install --pip-args=--pre spec-kitty-cli
+pipx install --pip-args="--pre --extra-index-url https://open-kitty.github.io/spec-kitty/simple/" spec-kitty-cli
 spec-kitty --version
 ```
 
@@ -76,7 +76,7 @@ spec-kitty --version
 curl -LsSf https://astral.sh/uv/install.sh | sh
 
 # install spec-kitty
-uv tool install --prerelease=allow spec-kitty-cli
+uv tool install --prerelease=allow --index https://open-kitty.github.io/spec-kitty/simple/ spec-kitty-cli
 spec-kitty --version
 ```
 
@@ -87,7 +87,7 @@ The Astral installer places `uv` and its tool shims under `~/.local/bin` (some o
 ```bash
 python3 -m venv .venv
 source .venv/bin/activate
-pip install --pre spec-kitty-cli
+pip install --pre --extra-index-url https://open-kitty.github.io/spec-kitty/simple/ spec-kitty-cli
 spec-kitty --version
 ```
 
@@ -145,7 +145,7 @@ If `uv` is in `~/.cargo/bin` instead of `~/.local/bin`, add that path too.
 
 **`SSL: CERTIFICATE_VERIFY_FAILED`** — Usually means an outdated `ca-certificates` package. `sudo apt install --reinstall ca-certificates` (Debian/Ubuntu) or the equivalent for your distro.
 
-**Old Python on enterprise Linux (RHEL 8, CentOS 7)** — System Python is too old. Install Python 3.11+ from your distro's modules or from [python.org source](https://www.python.org/downloads/source/), then `pipx install --python /path/to/python3.11 spec-kitty-cli`.
+**Old Python on enterprise Linux (RHEL 8, CentOS 7)** — System Python is too old. Install Python 3.11+ from your distro's modules or from [python.org source](https://www.python.org/downloads/source/), then `pipx install --python /path/to/python3.11 --pip-args="--pre --extra-index-url https://open-kitty.github.io/spec-kitty/simple/" spec-kitty-cli`.
 
 ## Next steps
 

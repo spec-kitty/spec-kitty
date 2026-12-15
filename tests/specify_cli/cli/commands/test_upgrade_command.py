@@ -220,17 +220,17 @@ def test_agent_check_json_prompts_when_update_available(tmp_path: Path, monkeypa
     monkeypatch.delenv("SPEC_KITTY_NO_NAG", raising=False)  # agent containers export it; this test needs the nag on
     from specify_cli.compat._detect.install_method import InstallMethod
     from specify_cli.compat.cache import NagCache
-    from specify_cli.compat.provider import PyPIProvider
+    from specify_cli.distribution.simple_index import SimpleIndexProvider
 
     monkeypatch.setattr("specify_cli.compat.cache.NagCache.default", lambda: NagCache(tmp_path / "agent-cache.json"))
     monkeypatch.setattr(
-        PyPIProvider,
+        SimpleIndexProvider,
         "get_latest",
-        lambda self, package: LatestVersionResult("999.0.0", "pypi", None),
+        lambda self, package, prerelease=False: LatestVersionResult("999.0.0", "simple_index", None),
     )
     monkeypatch.setattr("specify_cli.compat._detect.install_method.detect_install_method", lambda: InstallMethod.PIPX)
     # The agent-check producer builds its Invocation with ``env_ci=is_ci_env()``;
-    # under CI the planner selects NoNetworkProvider and the PyPIProvider mock
+    # under CI the planner selects NoNetworkProvider and the release-index provider mock
     # never fires (latest_version stays None → action=none). Pin network-allowed
     # so the real "update available → prompt" decision path is the one exercised,
     # independent of whether the suite itself runs in a CI environment.
@@ -250,17 +250,17 @@ def test_agent_check_guidance_when_upgrade_command_unavailable(tmp_path: Path, m
     monkeypatch.delenv("SPEC_KITTY_NO_NAG", raising=False)  # agent containers export it; this test needs the nag on
     from specify_cli.compat._detect.install_method import InstallMethod
     from specify_cli.compat.cache import NagCache
-    from specify_cli.compat.provider import PyPIProvider
+    from specify_cli.distribution.simple_index import SimpleIndexProvider
 
     monkeypatch.setattr("specify_cli.compat.cache.NagCache.default", lambda: NagCache(tmp_path / "agent-cache.json"))
     monkeypatch.setattr(
-        PyPIProvider,
+        SimpleIndexProvider,
         "get_latest",
-        lambda self, package: LatestVersionResult("999.0.0", "pypi", None),
+        lambda self, package, prerelease=False: LatestVersionResult("999.0.0", "simple_index", None),
     )
     monkeypatch.setattr("specify_cli.compat._detect.install_method.detect_install_method", lambda: InstallMethod.UNKNOWN)
     # See test_agent_check_json_prompts_when_update_available: pin network-allowed
-    # so the PyPIProvider mock fires under CI and the real "manual upgrade required
+    # so the release-index provider mock fires under CI and the real "manual upgrade required
     # → guidance" path is exercised rather than the CI network-suppressed action=none.
     monkeypatch.setattr("specify_cli.compat.is_ci_env", lambda: False)
 
@@ -278,7 +278,7 @@ def test_agent_check_uv_tool_command_targets_latest_version(tmp_path: Path, monk
     monkeypatch.delenv("SPEC_KITTY_NO_NAG", raising=False)  # agent containers export it; this test needs the nag on
     from specify_cli.compat._detect.install_method import InstallMethod
     from specify_cli.compat.cache import NagCache
-    from specify_cli.compat.provider import PyPIProvider
+    from specify_cli.distribution.simple_index import SimpleIndexProvider
 
     monkeypatch.setattr("specify_cli.compat.cache.NagCache.default", lambda: NagCache(tmp_path / "agent-cache.json"))
     # Use a high sentinel for the mocked "latest" (matching the 999.0.0 convention
@@ -286,9 +286,9 @@ def test_agent_check_uv_tool_command_targets_latest_version(tmp_path: Path, monk
     # package version across release bumps and the upgrade-available ('prompt')
     # path is always exercised — never coupled to the current pyproject version.
     monkeypatch.setattr(
-        PyPIProvider,
+        SimpleIndexProvider,
         "get_latest",
-        lambda self, package: LatestVersionResult("999.0.0", "pypi", None),
+        lambda self, package, prerelease=False: LatestVersionResult("999.0.0", "simple_index", None),
     )
     monkeypatch.setattr("specify_cli.compat._detect.install_method.detect_install_method", lambda: InstallMethod.UV_TOOL)
     monkeypatch.setattr("specify_cli.compat.is_ci_env", lambda: False)
@@ -298,7 +298,7 @@ def test_agent_check_uv_tool_command_targets_latest_version(tmp_path: Path, monk
     assert result.exit_code == 0
     payload = json.loads(result.output)
     assert payload["action"] == "prompt"
-    assert payload["upgrade_command"] == "uv tool install --force spec-kitty-cli==999.0.0"
+    assert payload["upgrade_command"] == "uv tool install --force --extra-index-url https://open-kitty.github.io/spec-kitty/simple/ spec-kitty-cli==999.0.0"
 
 
 def test_agent_choice_not_now_records_snooze(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -488,7 +488,7 @@ def _assert_too_new_project_human_output(output: str) -> None:
     assert "This project uses Spec Kitty project schema 7" in normalized
     assert "supports up to schema" in normalized
     assert "Upgrade your CLI:" in plain
-    assert "pip install --upgrade spec-kitty-cli" in plain
+    assert "pip install --upgrade --extra-index-url https://open-kitty.github.io/spec-kitty/simple/ spec-kitty-cli" in plain
 
 
 def test_project_too_new_for_cli_command_exit_5(tmp_path: Path) -> None:

@@ -2,8 +2,8 @@
 import StarlightPage from '@astrojs/starlight/components/StarlightPage.astro';
 ---
 
-<StarlightPage frontmatter={{ title: 'Page not found', description: 'This page does not exist on docs.spec-kitty.ai.', template: 'splash' }}>
-  <p>This page does not exist. Use the search or start from the <a href="/">documentation home</a>.</p>
+<StarlightPage frontmatter={{ title: 'Page not found', description: 'This page does not exist in the Spec Kitty documentation.', template: 'splash' }}>
+  <p>This page does not exist. Use the search or start from the <a href={import.meta.env.BASE_URL}>documentation home</a>.</p>
   <p>
     Looking for a Mission under <code>/kitty-specs/</code>? The Mission dashboards are no longer published on this
     site. Read a Mission's specification and status in the

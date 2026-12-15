@@ -476,8 +476,29 @@ def _plan_pipx(
         argv = ("pipx", "upgrade", packaging.package_name)
     else:
         argv = ("pipx", "install", "--include-deps", f"{packaging.package_name}[test]")
-    argv = _with_index_before_package(argv, packaging)
+    argv = _with_pipx_pip_args(argv, packaging)
     return RemediationCommand(intent=intent, argv=argv, env={}, note=None)
+
+
+def _with_pipx_pip_args(
+    argv: tuple[str, ...],
+    packaging: _RemediationPackaging,
+) -> tuple[str, ...]:
+    """Pass index flags to pipx as one ``--pip-args=...`` token before the package.
+
+    pipx has no ``--index-url`` / ``--extra-index-url`` options of its own; the
+    flags reach pip only through ``--pip-args``.  Each flag uses the
+    ``--flag=value`` form so a single index URL needs no shell quoting (the
+    rendered command stays inside the CHK028 character class).
+    """
+    pip_flags: list[str] = []
+    if packaging.index_url:
+        pip_flags.append(f"--index-url={packaging.index_url}")
+    if packaging.extra_index_url:
+        pip_flags.append(f"--extra-index-url={packaging.extra_index_url}")
+    if not pip_flags:
+        return argv
+    return argv[:-1] + (f"--pip-args={' '.join(pip_flags)}",) + argv[-1:]
 
 
 def _plan_brew(

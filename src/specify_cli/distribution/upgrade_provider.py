@@ -1,13 +1,14 @@
 """Resolve the active ``LatestVersionProvider`` via packager entry points.
 
 Downstream packagers register under ``spec_kitty.upgrade_provider``. Stock
-installs with no registrations use :class:`PyPIProvider`.
+installs with no registrations use the release index
+(:func:`~specify_cli.distribution.release_index.release_index_provider`).
 
 Resolution rules (every failure falls back to the built-in default; never
 raises):
 
 1. Discover entry points in the ``spec_kitty.upgrade_provider`` group.
-2. If none are registered, return :class:`PyPIProvider`.
+2. If none are registered, return the release-index provider.
 3. If exactly one is registered, load and return it.
 4. If several are registered, select by ``SPEC_KITTY_UPGRADE_PROVIDER=<name>``;
    otherwise pick the first name alphabetically (deterministic).
@@ -21,7 +22,7 @@ import os
 from importlib.metadata import EntryPoint, entry_points
 from typing import cast
 
-from specify_cli.compat.provider import LatestVersionProvider, PyPIProvider
+from specify_cli.compat.provider import LatestVersionProvider
 
 __all__ = [
     "PROVIDER_SELECT_ENV_VAR",
@@ -46,7 +47,9 @@ def clear_upgrade_provider_cache() -> None:
 
 
 def _default_provider() -> LatestVersionProvider:
-    return PyPIProvider()
+    from specify_cli.distribution.release_index import release_index_provider
+
+    return release_index_provider()
 
 
 def _select_entry_point(discovered: list[EntryPoint]) -> EntryPoint | None:

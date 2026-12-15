@@ -2,7 +2,7 @@
   "name": "spec-kitty-docsite",
   "private": true,
   "type": "module",
-  "description": "docs.spec-kitty.ai built with doc-kitty from ../docs (ADR 2026-10-31-1). Bump the toolkit with `make docs-site-bump REF=<tag|sha>`.",
+  "description": "The Spec Kitty docs (https://open-kitty.github.io/spec-kitty/) built with doc-kitty from ../docs (ADR 2026-10-31-1). Bump the toolkit with `make docs-site-bump REF=<tag|sha>`.",
   "packageManager": "pnpm@10.28.0",
   "engines": {
     "node": ">=22.22.0"

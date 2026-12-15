@@ -53,7 +53,7 @@ time.
 | JDK download (Temurin release on GitHub) | `api.adoptium.net`, `github.com`, `objects.githubusercontent.com`, `release-assets.githubusercontent.com` |
 | Gradle distribution and plugins | `services.gradle.org`, `downloads.gradle.org`, `plugins.gradle.org`, `plugins-artifacts.gradle.org` |
 | Maven Central and its mirror | `repo.maven.apache.org`, `repo1.maven.org`, `maven-central.storage-download.googleapis.com` |
-| Spec Kitty docsite | `docs.spec-kitty.ai`, `spec-kitty.github.io` |
+| Spec Kitty docsite | `open-kitty.github.io` |
 | SonarCloud reports (`scripts/ci/sonarcloud_branch_review.sh`) | `sonarcloud.io` |
 | GitHub Actions logs and artifacts | `productionresultssa0.blob.core.windows.net` to `productionresultssa4.blob.core.windows.net`, plus `productionresultssa18`, `productionresultssa31` and `productionresultssa32` on the same domain |
 | Sigstore trust root for `gh attestation verify` (service pin provenance) | `tuf-repo-cdn.sigstore.dev`, `tuf-repo.github.com` |

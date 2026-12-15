@@ -44,7 +44,7 @@ BUILD_JOB = "build"
 GROUP = "docs_site"
 JOB = "docs-site"
 _SHA_PIN = re.compile(r"^[^@\s]+@[0-9a-f]{40}$")
-_CORE_GUARD = "(github.repository == 'spec-kitty/spec-kitty' || github.event_name == 'pull_request' || github.event_name == 'workflow_dispatch')"
+_CORE_GUARD = "(github.repository == 'open-kitty/spec-kitty' || github.event_name == 'pull_request' || github.event_name == 'workflow_dispatch')"
 _ASTRO_CONFIG = "--astro-config astro.config.mjs"
 _DOCKITTY_CALL = re.compile(r"\bdockitty-[a-z-]+\b")
 #: The dockitty-* bins that read no site config, so take no ``--astro-config``: ``dockitty-assert-diagrams``

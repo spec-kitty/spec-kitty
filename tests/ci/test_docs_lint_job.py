@@ -64,7 +64,7 @@ def _run_text(job: dict[str, Any]) -> str:
 # merge path — it only spares a fork's own push/schedule runs. It is the ONLY
 # `if:` docs-lint may carry: absence trips #5454's fork-guard gate, and any
 # other `if:` (e.g. a path filter) could skip the job and defeat FR-013.
-_FORK_GUARD_IF = "(github.repository == 'spec-kitty/spec-kitty' || github.event_name == 'pull_request' || github.event_name == 'workflow_dispatch')"
+_FORK_GUARD_IF = "(github.repository == 'open-kitty/spec-kitty' || github.event_name == 'pull_request' || github.event_name == 'workflow_dispatch')"
 
 
 _PAUSE_GUARD = "!contains(github.event.pull_request.labels.*.name, 'pr:pause-ci')"

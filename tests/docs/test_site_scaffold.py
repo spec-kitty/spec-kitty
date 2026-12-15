@@ -215,11 +215,15 @@ def _astro_redirects() -> dict[str, str]:
 
 
 def test_unpublished_directory_urls_redirect() -> None:
-    """The doc-kitty site served these pages at trailing-slash URLs until #7681 made them drafts."""
+    """The doc-kitty site served these pages at trailing-slash URLs until #7681 made them drafts.
+
+    Astro prefixes the site base onto a redirect's source but not its destination, so each
+    destination carries the GitHub Pages base (`/spec-kitty/`) itself.
+    """
     assert _astro_redirects() == {
-        "/architecture/adr-template/": "/architecture/",
-        "/retrospective-learning-loop/": "/architecture/retrospective-learning-loop/",
-        "/assets/": "/",
+        "/architecture/adr-template/": "/spec-kitty/architecture/",
+        "/retrospective-learning-loop/": "/spec-kitty/architecture/retrospective-learning-loop/",
+        "/assets/": "/spec-kitty/",
     }
 
 

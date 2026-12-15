@@ -1761,7 +1761,7 @@ _EVENT_NAME_RE = re.compile(r"^github\.event_name\s*(==|!=)\s*'([A-Za-z_]+)'$")
 _EVENT_ACTION_OR_LABEL_RE = re.compile(r"^github\.event\.(?:action|label\.name)\s*(==|!=)\s*'[^']*'$")
 # The fork guard (tests/ci/test_fork_guard.py) names the core repository. This
 # model reasons about upstream ``main``, where that term always holds.
-_CORE_REPOSITORY_RE = re.compile(r"^github\.repository\s*==\s*'spec-kitty/spec-kitty'$")
+_CORE_REPOSITORY_RE = re.compile(r"^github\.repository\s*==\s*'open-kitty/spec-kitty'$")
 _EXPRESSION_WRAPPER_RE = re.compile(r"^\$\{\{(?P<inner>.*)\}\}$", re.DOTALL)
 
 _AND = "&&"

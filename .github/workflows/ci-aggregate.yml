@@ -120,7 +120,7 @@ jobs:
       actions: read
     runs-on: ubuntu-24.04
     if: >-
-      (github.repository == 'spec-kitty/spec-kitty' || github.event_name == 'workflow_dispatch' || github.event.workflow_run.event == 'pull_request') &&
+      (github.repository == 'open-kitty/spec-kitty' || github.event_name == 'workflow_dispatch' || github.event.workflow_run.event == 'pull_request') &&
       github.event.workflow_run.event != 'merge_group' &&
       (github.event_name == 'workflow_dispatch' ||
       github.event.workflow_run.conclusion == 'success' ||
@@ -338,7 +338,7 @@ jobs:
     permissions:
       contents: read
     if: >-
-      (github.repository == 'spec-kitty/spec-kitty' || github.event_name == 'workflow_dispatch' || github.event.workflow_run.event == 'pull_request') &&
+      (github.repository == 'open-kitty/spec-kitty' || github.event_name == 'workflow_dispatch' || github.event.workflow_run.event == 'pull_request') &&
       github.event.workflow_run.event != 'merge_group' &&
       always() &&
       (needs.collect.outputs.mode == 'full' ||
@@ -680,7 +680,7 @@ jobs:
   aggregate-gate:
     name: CI Aggregate gate
     needs: [collect, diff-cover]
-    if: ${{ (github.repository == 'spec-kitty/spec-kitty' || github.event_name == 'workflow_dispatch' || github.event.workflow_run.event == 'pull_request') && github.event.workflow_run.event != 'merge_group' && github.event.workflow_run.conclusion != 'skipped' && always() }}
+    if: ${{ (github.repository == 'open-kitty/spec-kitty' || github.event_name == 'workflow_dispatch' || github.event.workflow_run.event == 'pull_request') && github.event.workflow_run.event != 'merge_group' && github.event.workflow_run.conclusion != 'skipped' && always() }}
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:

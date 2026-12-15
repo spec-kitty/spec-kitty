@@ -6,7 +6,8 @@ from typing import Any
 
 import pytest
 
-from specify_cli.compat.provider import FakeLatestVersionProvider, PyPIProvider
+from specify_cli.compat.provider import FakeLatestVersionProvider
+from specify_cli.distribution.simple_index import SimpleIndexProvider
 from specify_cli.distribution.upgrade_provider import (
 
     PROVIDER_SELECT_ENV_VAR,
@@ -51,7 +52,7 @@ def test_default_pypi_when_none_registered(monkeypatch: pytest.MonkeyPatch) -> N
         lambda group: [],
     )
     provider = resolve_upgrade_provider()
-    assert isinstance(provider, PyPIProvider)
+    assert isinstance(provider, SimpleIndexProvider)
 
 
 def test_single_registered_provider(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -108,7 +109,7 @@ def test_load_failure_returns_pypi(monkeypatch: pytest.MonkeyPatch) -> None:
         lambda group: [_FakeEntryPoint("broken", RuntimeError("nope"))],
     )
     provider = resolve_upgrade_provider()
-    assert isinstance(provider, PyPIProvider)
+    assert isinstance(provider, SimpleIndexProvider)
 
 
 def test_missing_get_latest_returns_pypi(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -117,7 +118,7 @@ def test_missing_get_latest_returns_pypi(monkeypatch: pytest.MonkeyPatch) -> Non
         lambda group: [_FakeEntryPoint("bad", _BadProvider)],
     )
     provider = resolve_upgrade_provider()
-    assert isinstance(provider, PyPIProvider)
+    assert isinstance(provider, SimpleIndexProvider)
 
 
 def test_never_raises_on_entry_points_blowup(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -129,7 +130,7 @@ def test_never_raises_on_entry_points_blowup(monkeypatch: pytest.MonkeyPatch) ->
         boom,
     )
     provider = resolve_upgrade_provider()
-    assert isinstance(provider, PyPIProvider)
+    assert isinstance(provider, SimpleIndexProvider)
 
 
 def test_memoizes_provider(monkeypatch: pytest.MonkeyPatch) -> None:

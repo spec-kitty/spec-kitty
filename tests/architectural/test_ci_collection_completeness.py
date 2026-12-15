@@ -93,7 +93,7 @@ def test_job_runs_under_honours_an_active_group() -> None:
 def test_fork_guard_holds_on_the_core_repository() -> None:
     """The fork guard is modelled for upstream ``main``: a push still runs the job."""
     guard = (
-        "(github.repository == 'spec-kitty/spec-kitty' || github.event_name == 'pull_request'"
+        "(github.repository == 'open-kitty/spec-kitty' || github.event_name == 'pull_request'"
         " || github.event_name == 'workflow_dispatch') && needs.changes.outputs.cli == 'true'"
     )
     assert gc.job_runs_under(guard, event_name=gc.PUSH_EVENT, active_groups=frozenset({"cli"}))

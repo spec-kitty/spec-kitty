@@ -32,7 +32,7 @@ concurrency:
 # Pinned by tests/ci/test_fork_guard.py.
 jobs:
   identify:
-    if: (github.repository == 'spec-kitty/spec-kitty')
+    if: (github.repository == 'open-kitty/spec-kitty')
     permissions:
       contents: read
       actions: read

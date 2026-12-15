@@ -15,10 +15,10 @@ pytestmark = [pytest.mark.unit, pytest.mark.fast]
 _REPO_ROOT = Path(__file__).resolve().parents[2]
 
 
-def test_docs_base_is_the_owned_docs_site() -> None:
-    cname = (_REPO_ROOT / "site" / "public" / "CNAME").read_text(encoding="utf-8").strip()
-    assert urlsplit(DOCS_BASE_URL) == ("https", cname, "", "", "")
-    assert cname.endswith("." + OWNED_DOMAIN)
+def test_docs_base_is_on_the_owned_domain() -> None:
+    host = urlsplit(DOCS_BASE_URL).hostname or ""
+    assert urlsplit(DOCS_BASE_URL).scheme == "https"
+    assert host.endswith("." + OWNED_DOMAIN)
 
 
 def test_install_and_upgrade_page_exists() -> None:

@@ -34,7 +34,7 @@ permissions:
 # workflow is triggered by (#7704). Pinned by tests/ci/test_fork_guard.py.
 jobs:
   check-merge-compliance:
-    if: (github.repository == 'spec-kitty/spec-kitty')
+    if: (github.repository == 'open-kitty/spec-kitty')
     runs-on: ubuntu-24.04
     steps:
       - name: Check out repository

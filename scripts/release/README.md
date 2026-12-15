@@ -95,25 +95,35 @@ python scripts/release/check_exact_install.py \
   --package spec-kitty-cli \
   --version X.Y.Z \
   --from-index \
+  --extra-index-url https://open-kitty.github.io/spec-kitty/simple/ \
   --console-script spec-kitty \
   --console-arg=--version
 ```
 
-### `pypi_publication.py`
+### `build_simple_index.py`
 
-Stages and verifies a PyPI publication against the build's `SHA256SUMS` file
-(standard library only). `stage` copies into `--out` the files PyPI does not
-hold yet and refuses a filename PyPI holds with a different sha256 (PyPI never
-replaces a file). `verify` requires PyPI's files for the version to equal the
-checksum file and each to carry a provenance bundle from `--repository` /
-`--workflow`; it retries while PyPI does not show the upload yet.
+Builds and checks the release index, a PEP 503 simple index of the GitHub Releases (standard
+library only; ADR `docs/adr/4.x/2026-12-15-1`). `build` reads the Releases API and writes
+`index.html` plus one page per project, each file linking its release asset with the
+`#sha256=` digest from the release's own `SHA256SUMS*.txt`; a file whose GitHub digest
+disagrees with that checksum is left out with a warning. `docs-pages.yml` runs it and serves
+the tree at `https://open-kitty.github.io/spec-kitty/simple/`. `check` waits until a live index lists every
+file a checksum file names for a project with that digest, and fails at once on a mismatch.
 
 ```bash
-python scripts/release/pypi_publication.py stage --package spec-kitty-cli --version X.Y.Z \
-  --sums SHA256SUMS.txt --out pypi-upload
-python scripts/release/pypi_publication.py verify --package spec-kitty-cli --version X.Y.Z \
-  --sums SHA256SUMS.txt --repository spec-kitty/spec-kitty --attempts 1
+GH_TOKEN=... python3 scripts/release/build_simple_index.py build --repository open-kitty/spec-kitty --out simple
+python3 scripts/release/build_simple_index.py check --index-url https://open-kitty.github.io/spec-kitty/simple/ \
+  --project spec-kitty-cli --sums SHA256SUMS.txt --timeout 0
 ```
+
+### `github_release_assets.py`
+
+Keeps the GitHub Release upload safe (standard library only). `release.yml` creates the release
+as a draft, uploads the files `plan` lists, downloads them again and runs `verify` against the
+`SHA256SUMS*.txt` files, and publishes the release as its last step, so a public release never
+lacks an asset. `plan` skips a file already on the release with the same sha256 and refuses an
+asset of the same name with a different (or unreported) sha256, and any upload to a release that
+is already published: a re-run for an existing tag never overwrites or completes a public release.
 
 ## Workflow Integration
 

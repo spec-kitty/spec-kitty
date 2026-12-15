@@ -40,7 +40,7 @@ permissions: {}
 
 jobs:
   pause:
-    if: ${{ github.repository == 'spec-kitty/spec-kitty' && github.event.label.name == 'pr:pause-ci' && github.event.action == 'labeled' }}
+    if: ${{ github.repository == 'open-kitty/spec-kitty' && github.event.label.name == 'pr:pause-ci' && github.event.action == 'labeled' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions:
@@ -85,7 +85,7 @@ jobs:
           done
 
   resume:
-    if: ${{ github.repository == 'spec-kitty/spec-kitty' && github.event.label.name == 'pr:pause-ci' && github.event.action == 'unlabeled' }}
+    if: ${{ github.repository == 'open-kitty/spec-kitty' && github.event.label.name == 'pr:pause-ci' && github.event.action == 'unlabeled' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions:

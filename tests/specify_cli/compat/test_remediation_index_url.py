@@ -42,7 +42,6 @@ def _runtime(method: InstallMethod) -> InstalledCliRuntime:
 @pytest.mark.parametrize(
     "method",
     [
-        InstallMethod.PIPX,
         InstallMethod.PIP_USER,
         InstallMethod.PIP_SYSTEM,
         InstallMethod.UV_TOOL,
@@ -80,6 +79,33 @@ def test_extra_index_url_flag() -> None:
     assert "--extra-index-url" in cmd.argv
     rendered = cmd.render("posix")
     assert len(rendered) <= COMMAND_ALLOWLIST_MAX_LEN
+
+
+@pytest.mark.parametrize("intent", [RemediationIntent.UPGRADE, RemediationIntent.REINSTALL_WITH_TEST])
+def test_pipx_index_flags_go_through_pip_args(intent: RemediationIntent) -> None:
+    cmd = plan_remediation(
+        _runtime(InstallMethod.PIPX),
+        intent,
+        None,
+        package_name="acme-cli",
+        extra_index_url="https://extra.example.invalid/simple/",
+    )
+    assert cmd.argv is not None
+    assert not any(a.startswith(("--extra-index-url", "--index-url")) for a in cmd.argv)
+    assert cmd.argv[-2] == "--pip-args=--extra-index-url=https://extra.example.invalid/simple/"
+    assert cmd.argv[-1].startswith("acme-cli")
+
+
+def test_pipx_upgrade_renders_index_url_through_pip_args() -> None:
+    cmd = plan_remediation(
+        _runtime(InstallMethod.PIPX),
+        RemediationIntent.UPGRADE,
+        None,
+        package_name="acme-cli",
+        index_url=_INDEX,
+    )
+    assert cmd.argv == ("pipx", "upgrade", f"--pip-args=--index-url={_INDEX}", "acme-cli")
+    assert cmd.render("posix") == f"pipx upgrade --pip-args=--index-url={_INDEX} acme-cli"
 
 
 def test_brew_ignores_index_url() -> None:

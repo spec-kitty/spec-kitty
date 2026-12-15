@@ -123,7 +123,7 @@ def test_shared_package_drift_preserves_candidate_trust_and_skip_policy() -> Non
     skip_policy = " && ".join(f"!contains(github.event.pull_request.labels.*.name, '{label}')" for label in ("pr:deferred", "pr:skip-ci", "pr:pause-ci"))
     # prepare is the root job, so it also carries the fork guard (tests/ci/test_fork_guard.py);
     # verify needs it and skips with it.
-    fork_guard = "(github.repository == 'spec-kitty/spec-kitty' || github.event_name == 'pull_request' || github.event_name == 'workflow_dispatch')"
+    fork_guard = "(github.repository == 'open-kitty/spec-kitty' || github.event_name == 'pull_request' || github.event_name == 'workflow_dispatch')"
     assert prepare["if"] == f"${{{{ {fork_guard} && {skip_policy} }}}}"
     assert verify["if"] == f"${{{{ {skip_policy} }}}}"
     assert verify["needs"] == ["prepare-candidate-metadata"]
@@ -452,7 +452,7 @@ _STATUS_CALL = re.compile(r"\b(?:always|cancelled|success|failure)\(\)")
 _DEPLOY_PAGES_PIN = "actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346"
 _CHECKOUT_PIN = "actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8"
 _SHARED_BUILD = "./.github/workflows/docs-site-build.yml"
-_DOCS_JOBS = ("pages", "build", "deploy", "smoketest")
+_DOCS_JOBS = ("pages", "release-index", "build", "deploy", "smoketest")
 _FORK = "someone/spec-kitty"
 
 
@@ -472,7 +472,7 @@ def _schedule(
     *,
     event_name: str,
     ref: str = "refs/heads/main",
-    repository: str = "spec-kitty/spec-kitty",
+    repository: str = "open-kitty/spec-kitty",
     fails: frozenset[str] = frozenset(),
 ) -> dict[str, str]:
     """Each job's result ("success", "failure" or "skipped") for one run of docs-pages.yml.
@@ -524,9 +524,9 @@ def test_docs_pages_main_builds_the_doc_kitty_site_deploys_it_then_smoketests_th
     results = _schedule(event_name=event_name)
 
     assert results == dict.fromkeys(_DOCS_JOBS, "success"), "exactly these jobs, all run, all green"
-    assert _ancestors(jobs, "build") == {"pages"}
-    assert _ancestors(jobs, "deploy") == {"pages", "build"}, "only the doc-kitty build feeds the deploy"
-    assert _ancestors(jobs, "smoketest") == {"pages", "build", "deploy"}, "the live site is probed after the deploy"
+    assert _ancestors(jobs, "build") == {"pages", "release-index"}
+    assert _ancestors(jobs, "deploy") == {"pages", "release-index", "build"}, "only the doc-kitty build (with the release index) feeds the deploy"
+    assert _ancestors(jobs, "smoketest") == {"pages", "release-index", "build", "deploy"}, "the live site is probed after the deploy"
 
 
 @pytest.mark.parametrize("event_name", ["push", "workflow_dispatch"])
@@ -536,6 +536,15 @@ def test_docs_pages_never_deploys_after_a_failed_doc_kitty_build(event_name: str
     assert results["build"] == "failure"
     assert results["deploy"] == "skipped"
     assert results["smoketest"] == "skipped"
+
+
+@pytest.mark.parametrize("event_name", ["push", "workflow_dispatch"])
+def test_docs_pages_never_deploys_a_site_without_the_release_index(event_name: str) -> None:
+    """A failed index generation stops the deploy: a site without /simple/ would break installs."""
+    results = _schedule(event_name=event_name, fails=frozenset({"release-index"}))
+
+    assert results["build"] == "skipped"
+    assert results["deploy"] == "skipped"
 
 
 def _may_swallow(continue_on_error: object) -> bool:
@@ -606,8 +615,8 @@ def test_docs_pages_a_failed_smoketest_leaves_the_run_red() -> None:
     [
         ("push", "refs/heads/main", _FORK),
         ("workflow_dispatch", "refs/heads/main", _FORK),
-        ("workflow_dispatch", "refs/heads/topic", "spec-kitty/spec-kitty"),
-        ("push", "refs/heads/2.x", "spec-kitty/spec-kitty"),
+        ("workflow_dispatch", "refs/heads/topic", "open-kitty/spec-kitty"),
+        ("push", "refs/heads/2.x", "open-kitty/spec-kitty"),
     ],
 )
 def test_docs_pages_publishes_and_probes_production_only_from_main_of_the_core_repository(event_name: str, ref: str, repository: str) -> None:
@@ -629,7 +638,7 @@ def test_docs_pages_builds_through_the_shared_definition_and_deploys_its_default
     (deploy_step,) = deploy["steps"]
 
     assert build["uses"] == _SHARED_BUILD
-    assert build["with"] == {"pages-artifact": True}, "the shared build's default Pages artifact name, github-pages"
+    assert build["with"] == {"pages-artifact": True, "release-index-artifact": "release-index"}, "the shared build's default Pages artifact name, github-pages"
     assert "steps" not in build, "no second build definition beside the shared one (D-11)"
     assert deploy_step["uses"].split(" ")[0] == _DEPLOY_PAGES_PIN
     assert "with" not in deploy_step, "deploy-pages reads the default github-pages artifact the build uploads"
@@ -655,7 +664,7 @@ def test_docs_pages_smoketest_runs_the_live_site_probe_against_the_production_do
 
     assert uses == [_CHECKOUT_PIN]
     assert checkout["with"] == {"persist-credentials": False}
-    assert "python3 -m scripts.docs.site_live_probe https://docs.spec-kitty.ai" in run
+    assert "python3 -m scripts.docs.site_live_probe https://open-kitty.github.io/spec-kitty" in run
     assert "|| true" not in run
     assert "continue-on-error" not in smoketest and all("continue-on-error" not in step for step in smoketest["steps"])
     assert 0 < smoketest["timeout-minutes"] <= 60
@@ -828,7 +837,7 @@ def test_deleting_any_disposition_row_reds_the_enforcer() -> None:
         assert disposition_paths(disposition, mutated) != disposition_paths(disposition)
 
 
-@pytest.mark.parametrize("job_name", ["build-release", "publish-pypi"])
+@pytest.mark.parametrize("job_name", ["build-release", "publish-github-release"])
 @pytest.mark.parametrize(
     ("version", "is_prerelease"),
     [
