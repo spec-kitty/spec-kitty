@@ -87,7 +87,7 @@ As a maintainer, I want fixtures that create Mission folders to carry a `meta.js
 
 ### Measurable Outcomes
 
-- **SC-001**: All 16 pytest reds and 2 BDD scenarios listed above pass on the branch with unchanged assertions — [ratchet] · no-op passable: no
+- **SC-001**: All 15 pytest reds and 2 BDD scenarios listed above pass on the branch with unchanged assertions — [ratchet] · no-op passable: no
 - **SC-002**: The next nightly on main after merge shows none of these reds in issues #8270, #8271, #8276, #8277, #8278 — [ratchet] · no-op passable: no
 
 ## Assumptions

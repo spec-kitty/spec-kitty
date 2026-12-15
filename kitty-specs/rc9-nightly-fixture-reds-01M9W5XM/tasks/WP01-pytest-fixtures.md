@@ -44,7 +44,7 @@ tracker_refs: []
 
 ## Objective
 
-Repair the 16 stale nightly pytest fixtures listed in the spec's grounding table, preserving every assertion.
+Repair the 15 stale nightly pytest fixtures listed in the spec's grounding table, preserving every assertion.
 
 ## Subtasks
 
