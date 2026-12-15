@@ -36,6 +36,7 @@ from scripts.ci.recapture_shard_timings import (
     PHASE_CAPTURE,
     PHASE_PUBLISH,
     RECAPTURE_BRANCH,
+    RecaptureResult,
     SECRET_NAME,
     capture_is_trustworthy,
     find_open_recapture_pr,
@@ -315,12 +316,20 @@ def test_write_github_output_falls_back_to_stdout_when_unset(monkeypatch: pytest
     assert capsys.readouterr().out.strip() == "drift=false"
 
 
-def _recapture_job() -> dict[str, Any]:
+def _workflow_job(name: str) -> dict[str, Any]:
     import yaml
 
     workflow = yaml.safe_load(WORKFLOW_PATH.read_text(encoding="utf-8"))
-    job: dict[str, Any] = workflow["jobs"]["recapture-shard-timings"]
+    job: dict[str, Any] = workflow["jobs"][name]
     return job
+
+
+def _recapture_job() -> dict[str, Any]:
+    return _workflow_job("recapture-shard-timings")
+
+
+def _capture_module_job() -> dict[str, Any]:
+    return _workflow_job("capture-module")
 
 
 def test_workflow_never_overrides_runner_default_github_env_vars() -> None:
@@ -336,10 +345,12 @@ def test_recapture_job_only_runs_on_main() -> None:
     """F4: a `workflow_dispatch` from a topic branch must never commit that branch's
     capture onto the fixed recapture branch (or open a PR from it) -- the job is gated
     to `refs/heads/main`."""
-    # The leading conjunct is the fork guard (tests/ci/test_fork_guard.py).
-    assert _recapture_job().get("if") == (
-        "${{ (github.repository == 'open-kitty/spec-kitty' || github.event_name == 'workflow_dispatch') && github.ref == 'refs/heads/main' }}"
-    )
+    # The leading conjunct is the fork guard (tests/ci/test_fork_guard.py). `plan` starts the
+    # chain on main only; the merge/publish job repeats the main gate and adds `!cancelled()`
+    # so it still publishes when a module's capture job failed.
+    main_gate = "(github.repository == 'open-kitty/spec-kitty' || github.event_name == 'workflow_dispatch') && github.ref == 'refs/heads/main'"
+    assert _workflow_job("plan").get("if") == "${{ " + main_gate + " }}"
+    assert _recapture_job().get("if") == "${{ " + main_gate + " && !cancelled() && needs.plan.result != 'skipped' }}"
 
 
 _OUTPUT_ARTIFACT = "shard-timings-recapture-output"
@@ -1817,16 +1828,25 @@ def _recapture_job_key() -> str:
 
 def test_the_token_reaches_only_the_detect_and_publish_steps() -> None:
     carrying = [step["name"] for step in _recapture_job()["steps"] if SECRET_NAME in step.get("env", {})]
-    assert len(carrying) == 2
-    assert not any("Capture" in name for name in carrying)
-    assert SECRET_NAME not in _step("Capture").get("env", {})
+    assert carrying == ["Detect an open recapture proposal", "Publish the recapture proposal"]
+    plan_carrying = [step["name"] for step in _workflow_job("plan")["steps"] if SECRET_NAME in step.get("env", {})]
+    assert plan_carrying == ["Detect an open recapture proposal"]
+    # The capture jobs run whole module suites: no credential anywhere in them.
+    assert SECRET_NAME not in str(_capture_module_job())
+
+
+def _module_capture_step() -> dict[str, Any]:
+    return next(step for step in _capture_module_job()["steps"] if step.get("id") == "capture")
 
 
 def test_the_capture_step_writes_with_a_budget_and_publish_runs_when_something_was_captured() -> None:
-    capture_run = str(_step("Capture")["run"])
+    capture = _module_capture_step()
+    capture_run = str(capture["run"])
     assert "--write" in capture_run
     assert "--budget-seconds" in capture_run
-    assert recapture.PROPOSAL_OPEN_ENV_VAR in _step("Capture")["env"]
+    assert '--module "$MODULE"' in capture_run
+    assert capture["env"]["MODULE"] == "${{ matrix.module }}"
+    assert capture["env"][recapture.PROPOSAL_OPEN_ENV_VAR] == "${{ needs.plan.outputs.proposal_open }}"
     publish = _step("Publish")
     assert "steps.capture.outputs.drift == 'true'" in publish["if"]
     assert "!cancelled()" in publish["if"]  # a run that captured some and failed others still publishes the good ones
@@ -1839,14 +1859,14 @@ def test_the_job_timeout_covers_the_budget_plus_one_late_capture_and_publishing(
     its own timeout, so budget + capture timeout + setup/publish headroom fits the job limit."""
     import re
 
-    capture_run = str(_step("Capture")["run"])
+    capture_run = str(_module_capture_step()["run"])
     budget_match = re.search(r"--budget-seconds\s+(\d+)", capture_run)
     assert budget_match is not None
     budget = int(budget_match.group(1))
     timeout_match = re.search(r"--capture-timeout-seconds\s+(\d+)", capture_run)
     capture_timeout = int(timeout_match.group(1)) if timeout_match else recapture.DEFAULT_CAPTURE_TIMEOUT_SECONDS
-    job_limit = int(_recapture_job()["timeout-minutes"]) * 60
-    headroom = 10 * 60  # checkout, uv sync, detect, publish
+    job_limit = int(_capture_module_job()["timeout-minutes"]) * 60
+    headroom = 10 * 60  # checkout, uv sync, the pack and extras sync, the part upload
     # #7656: the late capture is one part, then the parts are merged under their own bound.
     assert budget + capture_timeout + recapture.MERGE_PARTS_TIMEOUT_SECONDS + headroom <= job_limit
     assert budget > 0
@@ -2125,3 +2145,86 @@ def test_proposal_check_refuses_the_recapture_pat_and_needs_the_read_token(world
     monkeypatch.delenv("GH_TOKEN")
     assert recapture.main([recapture.PHASE_PROPOSAL_CHECK]) == 1
     assert calls == []
+
+
+# --------------------------------------------------------------------------- #
+# Parallel capture: plan -> capture-module (matrix) -> merge (2026-12-15).     #
+# --------------------------------------------------------------------------- #
+
+
+def test_plan_lists_the_drifted_modules_without_writing() -> None:
+    steps = _workflow_job("plan")["steps"]
+    drift = next(step for step in steps if step.get("id") == "drift")
+    assert "recapture_shard_timings capture" in drift["run"] and "--write" not in drift["run"]
+    assert SECRET_NAME not in drift.get("env", {})
+    listing = next(step for step in steps if step.get("id") == "plan")
+    # A module the count pass could not judge (failed/deferred) gets a capture job too.
+    assert ".drifted" in listing["run"] and ".failed" in listing["run"] and ".deferred" in listing["run"]
+    assert _workflow_job("plan")["outputs"] == {
+        "modules": "${{ steps.plan.outputs.modules }}",
+        "proposal_open": "${{ steps.proposal.outputs.proposal_open }}",
+    }
+
+
+def test_each_drifted_module_is_captured_in_its_own_job_and_handed_to_the_merge() -> None:
+    job = _capture_module_job()
+    assert job["needs"] == "plan"
+    assert job["strategy"]["matrix"]["module"] == "${{ fromJSON(needs.plan.outputs.modules) }}"
+    assert job["strategy"]["fail-fast"] is False, "one module's failure must not cancel the others"
+    assert 1 <= int(job["strategy"]["max-parallel"]) <= 10
+    assert "needs.plan.outputs.modules != '[]'" in job["if"], "an empty plan starts no job"
+    upload = next(step for step in job["steps"] if str(step.get("uses", "")).startswith("actions/upload-artifact@"))
+    assert upload["with"]["name"] == "recapture-part-${{ matrix.module }}"
+    stage = next(step for step in job["steps"] if "Stage the part" in str(step.get("name", "")))
+    assert f"$PART/{recapture.PART_TIMINGS_NAME}" in stage["run"] and f"$PART/{recapture.PART_RESULT_NAME}" in stage["run"]
+
+
+def test_the_merge_step_reads_every_part_and_the_planned_modules() -> None:
+    job = _recapture_job()
+    assert job["needs"] == ["plan", "capture-module"]
+    steps = job["steps"]
+    download = next(step for step in steps if str(step.get("uses", "")).startswith("actions/download-artifact@"))
+    assert download["with"]["pattern"] == "recapture-part-*"
+    merge = next(step for step in steps if step.get("id") == "capture")
+    assert "recapture_shard_timings merge --parts-dir" in merge["run"]
+    assert merge["env"]["MODULES"] == "${{ needs.plan.outputs.modules }}"
+    assert SECRET_NAME not in merge.get("env", {})
+    battery = next(step for step in steps if step.get("id") == "battery")
+    assert int(job["timeout-minutes"]) * 60 >= int(battery["timeout-minutes"]) * 60 + 10 * 60
+
+
+def _part_result(**fields: Any) -> RecaptureResult:
+    return RecaptureResult(**{key: tuple(value) if isinstance(value, list) else value for key, value in fields.items()})
+
+
+def test_combine_results_unions_the_parts_and_fails_a_planned_module_with_no_part() -> None:
+    combined = recapture.combine_results(
+        [
+            _part_result(drifted=["a"], captured=["a"], drift_reasons={"a": "count 1 -> 2"}),
+            _part_result(drifted=["b"], failed=["b"], reasons={"b": "invalid capture"}),
+        ],
+        ["a", "b", "c"],
+    )
+    assert combined.drifted == ("a", "b", "c")
+    assert combined.captured == ("a",)
+    assert combined.failed == ("b", "c")
+    assert combined.reasons == {"b": "invalid capture", "c": "its capture job left no result"}
+    assert combined.drift_reasons == {"a": "count 1 -> 2"}
+    assert combined.publishable
+
+
+def test_merge_parts_moves_only_the_modules_a_part_captured() -> None:
+    baseline = _payload({"a": _entry_tables(2, captured_at=OLD), "b": _entry_tables(3, captured_at=OLD)})
+    part_a = _payload({"a": _entry_tables(4, captured_at=NEWEST, run_id="part-a"), "b": _entry_tables(3, captured_at=OLD)})
+    part_b_failed = _payload({"a": _entry_tables(2, captured_at=OLD), "b": _entry_tables(3, captured_at=OLD)})
+    merged = recapture.merge_parts(baseline, [(part_a, _part_result(captured=["a"])), (part_b_failed, _part_result(failed=["b"]))])
+    assert merged["module_test_count"] == {"a": 4, "b": 3}
+    assert merged["module_capture_provenance"]["a"]["run_id"] == "part-a"
+    assert merged["module_capture_provenance"]["b"] == baseline["module_capture_provenance"]["b"]
+
+
+def test_merge_phase_needs_a_parts_dir(monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]) -> None:
+    for name in (SECRET_NAME, "GH_TOKEN", "GITHUB_TOKEN"):
+        monkeypatch.delenv(name, raising=False)
+    assert recapture.main(["merge"]) == 2
+    assert "--parts-dir" in capsys.readouterr().err

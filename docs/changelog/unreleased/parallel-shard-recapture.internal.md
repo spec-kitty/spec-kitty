@@ -1,0 +1,1 @@
+- The nightly shard-timings recapture captures each drifted module in its own job (a matrix, at most 8 at once) and merges them, so it no longer defers modules past a shared time budget.

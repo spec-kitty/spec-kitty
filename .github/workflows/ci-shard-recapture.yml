@@ -13,20 +13,19 @@
 # the automatic remediation plus the invariant's real, scheduled, hard-failing
 # home (Standing Order #5):
 #
-#   * `recapture-shard-timings`: re-captures every registry module
-#     whose recorded shard timings drifted
+#   * `plan` -> `capture-module` (matrix) -> `recapture-shard-timings`: re-captures
+#     every registry module whose recorded shard timings drifted
 #     (`scripts/ci/recapture_shard_timings.py`, mission
-#     shared-collection-and-shard-recapture-01M42V58 WP04). A count-only pass
+#     shared-collection-and-shard-recapture-01M42V58 WP04). `plan`'s count-only pass
 #     (`pytest --collect-only`, seconds per module) finds the modules whose
 #     collected count differs from the committed one or whose provenance record
-#     is missing or invalid; only those are captured, each in its own
-#     subprocess per resolved test directory through the canonical producer
-#     (part-wise, #7656: each directory has its own timeout and the producer
-#     merges the parts into the module's one record), oldest first, until the
-#     time budget is spent (the rest are reported as deferred and picked up by
-#     the next run). A failed capture of one module leaves that module's committed
-#     data unchanged and does not stop the others; the run is then marked
-#     failed.
+#     is missing or invalid; since 2026-12-15 each of those is captured in its own
+#     `capture-module` job (at most 8 at once), one subprocess per resolved test
+#     directory through the canonical producer (part-wise, #7656: each directory has
+#     its own timeout and the producer merges the parts into the module's one
+#     record). `recapture-shard-timings` merges the jobs' output (`merge` phase). A
+#     failed capture of one module leaves that module's committed data unchanged and
+#     does not stop the others; the run is then marked failed.
 #     The result is proposed on a fixed branch: a new pull request when none is
 #     open, otherwise an ordinary follow-up commit on the open proposal (never a
 #     forced push). Pushes and opens the PR with a dedicated PAT/App-token
@@ -145,54 +144,28 @@ permissions:
 # only. On a fork the guarded jobs skip; workflow_dispatch still runs everywhere. The guard
 # names only events this workflow is triggered by (#7704). Pinned by tests/ci/test_fork_guard.py.
 jobs:
-  recapture-shard-timings:
+  # Parallel capture (operator decision, 2026-12-15). One job captured every drifted module in
+  # series inside a 70-minute budget, and main now drifts more modules a night than that fits
+  # (charter alone ~18 min, cli/upgrade ~10 each), so the rest were deferred and the strict
+  # check went red every morning. Now `plan` lists the drifted modules (a count-only pass),
+  # `capture-module` captures each in its own job (at most 8 at a time), and
+  # `recapture-shard-timings` merges their output, refreshes the battery tables and publishes,
+  # exactly as before. A night's wall time is the slowest module's, not the sum. The repository
+  # is public, so the extra jobs cost setup time on free hosted runners, not money.
+  plan:
     # F4: never publish a topic branch's capture -- see the header comment.
     if: ${{ (github.repository == 'open-kitty/spec-kitty' || github.event_name == 'workflow_dispatch') && github.ref == 'refs/heads/main' }}
     runs-on: ubuntu-24.04
-    # `actions: read` lets the read-only workflow token list the nightly runs and
-    # download their battery junit artefact (the battery refresh step only).
     permissions:
       contents: read
-      actions: read
-    # Time arithmetic (NFR-007). The capture step stops STARTING capture parts after
-    # `--budget-seconds 4200` (70 min, counted from the script's start, so the
-    # count-only pass is inside it) and reports the rest as deferred. A module is
-    # captured one resolved test directory per subprocess (#7656) and the budget is
-    # checked before every part, so a module the budget cuts off between two parts is
-    # restored and deferred. A part that starts just under the budget can still run
-    # for its own timeout, 35 min (`DEFAULT_CAPTURE_TIMEOUT_SECONDS`, per part; the
-    # largest single directory, `tests/consolidation`, took about 18 min serial in
-    # #7656's measurement, and the whole `consolidation` module about 32 min, which is
-    # what stopped fitting one 35-minute capture), then the parts are merged
-    # (`MERGE_PARTS_TIMEOUT_SECONDS`, 5 min; JSON only, seconds in practice). So the
-    # script finishes within 70 + 35 + 5 = 110 min, and 130 min leaves 20 min for
-    # checkout, `uv sync`, the pack and service-extras sync (cached on their pins; the
-    # extras are ~230 KB, #7654), `detect`, the battery refresh (its own 10-minute step
-    # limit; per suite up to three runs' report downloads, 15 small artefacts in all, and a
-    # junit parse bounded at 2 min, seconds in practice), the output upload
-    # (one ~2 MB file) and `publish`: at most one part can start late and the job cannot
-    # time out in the middle of the next one.
-    timeout-minutes: 130
+    # The count-only pass collects every module (`pytest --collect-only`, seconds to a minute
+    # each, bounded per module by COUNT_PASS_TIMEOUT_SECONDS) after the usual setup.
+    timeout-minutes: 45
+    outputs:
+      modules: ${{ steps.plan.outputs.modules }}
+      proposal_open: ${{ steps.proposal.outputs.proposal_open }}
     steps:
-      # Credential wiring (F1, #5271 landing pass). The write PAT must never
-      # be reachable by the long in-process pytest captures (they run whole
-      # module suites) or by `uv sync`, so:
-      #   * checkout uses the default read-only GITHUB_TOKEN and
-      #     `persist-credentials: false` -- no credential lands in
-      #     .git/config at all;
-      #   * the `capture` step's env has NO secret (the script refuses to run
-      #     the capture if CHARTER_SHARD_RECAPTURE_TOKEN is present);
-      #   * only the `detect` step (one `gh pr list`, no test code) and the
-      #     `publish` step receive the PAT, and the script hands it
-      #     per-subprocess: `git fetch`/`git push` via a one-shot
-      #     GIT_CONFIG_COUNT/GIT_CONFIG_KEY_n/GIT_CONFIG_VALUE_n
-      #     `http.https://github.com/.extraheader` entry in that subprocess's env
-      #     only, `gh` via GH_TOKEN in its env only; `git add`/`git commit` get
-      #     neither. Every bot git call that can fire a hook (commit, push,
-      #     fetch, checkout) runs with `-c core.hooksPath=/dev/null`, and
-      #     commit/push add `--no-verify`, so no hook runs near the PAT (#7662).
-      # There is no GITHUB_TOKEN fallback anywhere: a missing/empty PAT fails
-      # the detect step before any gh/git call -- early, before the long capture.
+      # Same credential wiring as the recapture job below: only `detect` sees the PAT.
       - uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8 # v5.0.0
         with:
           persist-credentials: false
@@ -200,46 +173,159 @@ jobs:
         uses: astral-sh/setup-uv@20cfd1bf945f4377ade1205e4dbc17946fc9a30d # v10.0.1
       - name: Set up environment
         run: uv sync --frozen --all-extras
-      # The captures run whole module suites, so they need the same fetched inputs a
-      # module-tests shard has (#7654): the pinned packs/built-in and packs/internal trees
-      # (without them execution_context's charter-compile tests raise UnknownArtifactIdError
-      # and debrief's asset-sidecar test fails to collect) and the pinned service extras
-      # (tests/pinned_service_assets.py fails closed with SERVICE_* codes without them).
-      # extras-only mirrors module-tests.yml, so the capture times what a shard runs.
-      # Neither step receives the recapture PAT.
+      # Collection needs the same fetched inputs the capture does (#7654).
       - name: Sync packs
         uses: ./.github/actions/sync-packs
       - name: Sync the pinned service extras
         uses: ./.github/actions/sync-services
         with:
           extras-only: 'true'
-      # Is a recapture proposal already open? When it is, the capture starts from
-      # that branch's data for the modules it already refreshed, so the nightly
-      # runs make progress instead of repeating the same first modules.
       - name: Detect an open recapture proposal
         id: proposal
         env:
           CHARTER_SHARD_RECAPTURE_TOKEN: ${{ secrets.CHARTER_SHARD_RECAPTURE_TOKEN }}
         run: |
           uv run --frozen python -m scripts.ci.recapture_shard_timings detect
-      # Token-free: finds the drifted modules, captures them within the time
-      # budget (each in its own subprocess), and records `drift` (something was
-      # captured) and `result` (drifted/captured/failed/deferred as JSON) as step
-      # outputs. The step fails when any module failed; the modules that did
-      # capture are still published below.
-      - name: Capture drifted shard timings (no credentials)
-        id: capture
+      # Report-only (no --write): finds the drifted modules against the same baseline the
+      # capture jobs start from. A module it could not count is reported failed or deferred,
+      # and is handed to a capture job too, which retries the count and reports for itself.
+      - name: Find the drifted modules (no credentials)
+        id: drift
         env:
           RECAPTURE_PROPOSAL_OPEN: ${{ steps.proposal.outputs.proposal_open }}
         run: |
-          uv run --frozen python -m scripts.ci.recapture_shard_timings capture --write --budget-seconds 4200
-      # Battery per-file timings (#6365). Runs after the module capture (whose open-
-      # proposal overlay already carried any battery table the proposal refreshed),
-      # even when a module failed. Gets the read-only workflow token as GH_TOKEN for
-      # `gh run list` / `gh run download` only -- never the recapture PAT, which the
-      # script refuses. Re-emits the combined result (module + battery) as its own
-      # `drift` / `result` outputs; a failed refresh fails the step, the module
-      # captures are still published.
+          uv run --frozen python -m scripts.ci.recapture_shard_timings capture
+      - name: List the modules to capture
+        id: plan
+        if: ${{ !cancelled() }}
+        env:
+          RESULT: ${{ steps.drift.outputs.result }}
+        run: |
+          result=${RESULT:-'{}'}
+          modules=$(jq -c '[(.drifted // [])[], (.failed // [])[], (.deferred // [])[]] | unique' <<<"$result")
+          echo "modules=$modules" >> "$GITHUB_OUTPUT"
+          echo "modules to capture: $modules"
+
+  capture-module:
+    needs: plan
+    if: ${{ (github.repository == 'open-kitty/spec-kitty' || github.event_name == 'workflow_dispatch') && !cancelled() && needs.plan.outputs.modules != '' && needs.plan.outputs.modules != '[]' }}
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      max-parallel: 8
+      matrix:
+        module: ${{ fromJSON(needs.plan.outputs.modules) }}
+    # Time arithmetic (NFR-007), per module. The capture stops STARTING parts after
+    # `--budget-seconds 4200` (70 min) and reports the rest deferred; a part that starts just
+    # under the budget can run for its own timeout, 35 min (`DEFAULT_CAPTURE_TIMEOUT_SECONDS`),
+    # then the parts are merged (`MERGE_PARTS_TIMEOUT_SECONDS`, 5 min): 110 min at most, and
+    # 130 min leaves 20 for checkout, `uv sync`, the pack and extras sync and the upload. One
+    # module rarely needs more than its own ~35 minutes (`consolidation`, #7656).
+    timeout-minutes: 130
+    steps:
+      # No credential at all: this job runs a whole module suite.
+      - uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8 # v5.0.0
+        with:
+          persist-credentials: false
+      - name: Install uv
+        uses: astral-sh/setup-uv@20cfd1bf945f4377ade1205e4dbc17946fc9a30d # v10.0.1
+      - name: Set up environment
+        run: uv sync --frozen --all-extras
+      - name: Sync packs
+        uses: ./.github/actions/sync-packs
+      - name: Sync the pinned service extras
+        uses: ./.github/actions/sync-services
+        with:
+          extras-only: 'true'
+      - name: Capture ${{ matrix.module }} (no credentials)
+        id: capture
+        env:
+          RECAPTURE_PROPOSAL_OPEN: ${{ needs.plan.outputs.proposal_open }}
+          MODULE: ${{ matrix.module }}
+        run: |
+          uv run --frozen python -m scripts.ci.recapture_shard_timings capture --write --budget-seconds 4200 --module "$MODULE"
+      # The merge reads one directory per module: the timings file this job left behind and
+      # its result. A capture that failed still hands over its result, so the merge reports it.
+      - name: Stage the part for the merge
+        if: ${{ !cancelled() && steps.capture.outputs.result != '' }}
+        env:
+          RESULT: ${{ steps.capture.outputs.result }}
+          PART: ${{ runner.temp }}/recapture-part
+        run: |
+          mkdir -p "$PART"
+          cp .github/ci-shard-timings.json "$PART/ci-shard-timings.json"
+          printf '%s' "$RESULT" > "$PART/result.json"
+      - name: Upload the part
+        if: ${{ !cancelled() && steps.capture.outputs.result != '' }}
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: recapture-part-${{ matrix.module }}
+          path: ${{ runner.temp }}/recapture-part
+          if-no-files-found: error
+          overwrite: true
+          retention-days: 3
+
+  recapture-shard-timings:
+    needs: [plan, capture-module]
+    # F4 and the fork guard as before; `!cancelled()` so it merges, refreshes the battery tables
+    # and publishes even when a module's capture job failed (the merge reports that module).
+    if: ${{ (github.repository == 'open-kitty/spec-kitty' || github.event_name == 'workflow_dispatch') && github.ref == 'refs/heads/main' && !cancelled() && needs.plan.result != 'skipped' }}
+    runs-on: ubuntu-24.04
+    # `actions: read` lets the read-only workflow token list the nightly runs and
+    # download their battery junit artefact (the battery refresh step only).
+    permissions:
+      contents: read
+      actions: read
+    # Merge (JSON only, seconds), the battery refresh (its own 10-minute limit), the output
+    # upload and `publish`, after checkout and `uv sync`.
+    timeout-minutes: 30
+    steps:
+      # Credential wiring (F1, #5271 landing pass): checkout persists no credential; only the
+      # `detect` and `publish` steps receive the PAT, handed per subprocess by the script
+      # (git via a one-shot extraheader in that subprocess's env, `gh` via GH_TOKEN); every bot
+      # git call runs hook-free (#7662). There is no GITHUB_TOKEN fallback anywhere.
+      - uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8 # v5.0.0
+        with:
+          persist-credentials: false
+      - name: Install uv
+        uses: astral-sh/setup-uv@20cfd1bf945f4377ade1205e4dbc17946fc9a30d # v10.0.1
+      - name: Set up environment
+        run: uv sync --frozen --all-extras
+      # Re-detected here (not taken from `plan`) so `publish` acts on the state right before it.
+      - name: Detect an open recapture proposal
+        id: proposal
+        env:
+          CHARTER_SHARD_RECAPTURE_TOKEN: ${{ secrets.CHARTER_SHARD_RECAPTURE_TOKEN }}
+        run: |
+          uv run --frozen python -m scripts.ci.recapture_shard_timings detect
+      - name: Download the per-module captures
+        if: ${{ needs.capture-module.result != 'skipped' }}
+        uses: actions/download-artifact@fa0a91b85d4f404e444e00e005971372dc801d16 # v4.1.8
+        with:
+          pattern: recapture-part-*
+          path: ${{ runner.temp }}/recapture-parts
+      # Token-free. Lays each part's captured module over the same baseline the capture jobs
+      # started from (the committed data and the open proposal's refreshed modules) and records
+      # `drift` / `result` for the steps below, as the single capture step did. A module the plan
+      # listed with no part (its job failed before capturing) is reported failed; the step then
+      # fails, and the modules that did capture are still published below.
+      - name: Merge the per-module captures (no credentials)
+        id: capture
+        env:
+          RECAPTURE_PROPOSAL_OPEN: ${{ steps.proposal.outputs.proposal_open }}
+          MODULES: ${{ needs.plan.outputs.modules }}
+        run: |
+          args=()
+          while IFS= read -r module; do
+            [ -n "$module" ] && args+=(--module "$module")
+          done < <(jq -r '.[]' <<<"${MODULES:-[]}")
+          uv run --frozen python -m scripts.ci.recapture_shard_timings merge --parts-dir "$RUNNER_TEMP/recapture-parts" "${args[@]}"
+      # Battery per-file timings (#6365). Runs after the merge, even when a module failed. Gets
+      # the read-only workflow token as GH_TOKEN for `gh run list` / `gh run download` only --
+      # never the recapture PAT, which the script refuses. Re-emits the combined result
+      # (module + battery) as its own `drift` / `result` outputs.
       - name: Refresh battery timings from nightly junit (read-only token)
         id: battery
         if: ${{ !cancelled() }}
@@ -250,11 +336,9 @@ jobs:
         run: |
           uv run --frozen python -m scripts.ci.recapture_battery_timings --junit-root "$RUNNER_TEMP/nightly-battery-junit"
       # #7114: hand this run's output to the strict check (the next job). Uploaded before
-      # `publish`, which moves the working tree to the proposal branch. Runs whenever the
-      # job got this far, so a failed capture still shows the strict check what this run
-      # left behind. `.github/` is a hidden directory, which upload-artifact skips by default.
-      # `overwrite` lets a re-run of this job replace an earlier attempt's output, so the
-      # strict job never grades the previous attempt's file.
+      # `publish`, which moves the working tree to the proposal branch. `.github/` is a hidden
+      # directory, which upload-artifact skips by default. `overwrite` lets a re-run replace an
+      # earlier attempt's output, so the strict job never grades the previous attempt's file.
       - name: Upload the recapture output for the strict check
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
@@ -267,21 +351,17 @@ jobs:
           if-no-files-found: error
           overwrite: true
           retention-days: 7
-      # Runs when something was captured, even if another module failed (the
-      # failure keeps the job red). Re-checks for an open recapture PR
-      # immediately before publishing: none open -> push the branch (force is
-      # acceptable only here, the branch has no open PR) and open a PR; one open
-      # -> add a follow-up commit with a plain push, never a force.
+      # Runs when something was captured, even if another module failed (the failure keeps the
+      # job red). Re-checks for an open recapture PR immediately before publishing: none open ->
+      # push the branch (force is acceptable only here) and open a PR; one open -> a follow-up
+      # commit with a plain push, never a force.
       - name: Publish the recapture proposal
         if: ${{ !cancelled() && (steps.capture.outputs.drift == 'true' || steps.battery.outputs.drift == 'true') }}
         env:
           CHARTER_SHARD_RECAPTURE_TOKEN: ${{ secrets.CHARTER_SHARD_RECAPTURE_TOKEN }}
-          # The battery step's combined result when it ran; the module result alone otherwise.
+          # The battery step's combined result when it ran; the merged module result otherwise.
           RECAPTURE_RESULT: ${{ steps.battery.outputs.result || steps.capture.outputs.result }}
-          # GITHUB_SERVER_URL/GITHUB_REPOSITORY/GITHUB_RUN_ID/GITHUB_STEP_SUMMARY
-          # are runner defaults and deliberately NOT re-declared here: there is
-          # no `github.step_summary` context property, so re-declaring it would
-          # blank the summary path and silently drop the summary.
+          # GITHUB_* runner defaults are deliberately NOT re-declared here (F3).
         run: |
           uv run --frozen python -m scripts.ci.recapture_shard_timings publish
 

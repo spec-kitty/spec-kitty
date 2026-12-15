@@ -7,8 +7,12 @@ spec-kitty#5189).
 shard collects and how long each took. A module's recorded count drifts away from
 live collection whenever tests are added or removed, and the per-PR gate only warns
 about it. This script is the automatic remediation: a scheduled workflow invokes
-:func:`main` in up to three phases (``detect`` / ``capture`` / ``publish``) and the
-result is a pull request that refreshes the stale entries.
+:func:`main` in up to four phases (``detect`` / ``capture`` / ``merge`` / ``publish``) and
+the result is a pull request that refreshes the stale entries. The workflow runs
+``capture`` twice: once without ``--write`` to list the drifted modules, then once per
+drifted module (``--write --module <name>``) in parallel jobs, so the run's time is the
+slowest module's instead of the sum of all of them; ``merge`` folds those jobs' output into
+one timings file and one result for the battery refresh and ``publish``.
 
 What a ``capture`` run does
 ---------------------------
@@ -108,7 +112,12 @@ PHASE_DETECT = "detect"
 PHASE_CAPTURE = "capture"
 PHASE_PUBLISH = "publish"
 PHASE_PROPOSAL_CHECK = "proposal-check"
-PHASES = (PHASE_DETECT, PHASE_CAPTURE, PHASE_PUBLISH, PHASE_PROPOSAL_CHECK)
+PHASE_MERGE = "merge"
+PHASES = (PHASE_DETECT, PHASE_CAPTURE, PHASE_MERGE, PHASE_PUBLISH, PHASE_PROPOSAL_CHECK)
+
+#: In a ``merge`` part directory: the timings file a per-module capture job left behind, and its result.
+PART_TIMINGS_NAME = "ci-shard-timings.json"
+PART_RESULT_NAME = "result.json"
 
 #: An open recapture proposal older than this fails the strict job (#7114): the strict check
 #: grades the recapture output, so main's committed tables are only as fresh as the proposal's merge.
@@ -830,11 +839,16 @@ class Options:
     budget_seconds: float | None = None
     write: bool = False
     capture_timeout_seconds: float = DEFAULT_CAPTURE_TIMEOUT_SECONDS
+    parts_dir: str | None = None
 
 
 def _build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="recapture_shard_timings", description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("phase", choices=PHASES, help="detect: is a proposal open; capture: refresh drifted modules; publish: propose the refresh")
+    parser.add_argument(
+        "phase",
+        choices=PHASES,
+        help="detect: is a proposal open; capture: refresh drifted modules; merge: fold per-module captures into one; publish: propose the refresh",
+    )
     parser.add_argument("--module", action="append", dest="modules", default=[], help="restrict to this registry module (repeatable); default every module")
     parser.add_argument("--budget-seconds", type=float, default=None, help="stop starting captures once this many seconds have elapsed")
     parser.add_argument("--write", action="store_true", help="capture and write refreshed data (without it, report drift only)")
@@ -843,6 +857,11 @@ def _build_parser() -> argparse.ArgumentParser:
         type=float,
         default=DEFAULT_CAPTURE_TIMEOUT_SECONDS,
         help="kill a single module capture after this many seconds",
+    )
+    parser.add_argument(
+        "--parts-dir",
+        default=None,
+        help="merge: the directory holding one sub-directory per module capture job (its timings file and result.json)",
     )
     return parser
 
@@ -860,6 +879,7 @@ def _parse_options(argv: Sequence[str]) -> Options | int:
         budget_seconds=args.budget_seconds,
         write=args.write,
         capture_timeout_seconds=args.capture_timeout_seconds,
+        parts_dir=args.parts_dir,
     )
 
 
@@ -969,6 +989,94 @@ def run_capture_phase(options: Options) -> int:
             captured_with_failures=result.captured_with_failures,
             drift_reasons=result.drift_reasons,
         )
+    _emit_result(result)
+    return 1 if result.failed else 0
+
+
+def combine_results(results: Sequence[RecaptureResult], expected: Sequence[str] = ()) -> RecaptureResult:
+    """One result for a run whose modules were captured by separate jobs.
+
+    Each part's lists and reasons are unioned in part order. A module in *expected* (the
+    plan's drifted list) that no part reported is ``failed``: its capture job left no result,
+    so the module's committed data stays and the run must not read as complete.
+    """
+
+    def union(attr: str) -> tuple[str, ...]:
+        seen: dict[str, None] = {}
+        for result in results:
+            for name in getattr(result, attr):
+                seen.setdefault(name, None)
+        return tuple(seen)
+
+    reasons: dict[str, str] = {}
+    drift: dict[str, str] = {}
+    for result in results:
+        reasons.update(result.reasons)
+        drift.update(result.drift_reasons)
+    reported = {module for result in results for module in (*result.drifted, *result.captured, *result.failed, *result.deferred)}
+    missing = tuple(module for module in expected if module not in reported)
+    for module in missing:
+        reasons[module] = "its capture job left no result"
+    return RecaptureResult(
+        drifted=tuple(dict.fromkeys((*union("drifted"), *missing))),
+        captured=union("captured"),
+        failed=(*union("failed"), *missing),
+        deferred=union("deferred"),
+        reasons=reasons,
+        captured_with_failures=union("captured_with_failures"),
+        drift_reasons=drift,
+    )
+
+
+def merge_parts(baseline: Mapping[str, Any], parts: Sequence[tuple[Mapping[str, Any], RecaptureResult]]) -> dict[str, Any]:
+    """*baseline* with each part's captured modules laid over it.
+
+    Every part started from the same baseline and refreshed only its own modules, so a
+    module's four tables move exactly when its provenance record changed
+    (:func:`overlay_proposal`'s rule). A part whose capture failed left its module's committed
+    data in place and moves nothing.
+    """
+    merged: dict[str, Any] = dict(baseline)
+    for timings, result in parts:
+        if result.captured:
+            merged = overlay_proposal(merged, timings)
+    return merged
+
+
+def _read_parts(parts_dir: Path) -> list[tuple[dict[str, Any], RecaptureResult]]:
+    parts: list[tuple[dict[str, Any], RecaptureResult]] = []
+    if not parts_dir.is_dir():
+        return parts
+    for part in sorted(path for path in parts_dir.iterdir() if path.is_dir()):
+        timings_path, result_path = part / PART_TIMINGS_NAME, part / PART_RESULT_NAME
+        if not (timings_path.is_file() and result_path.is_file()):
+            print(f"::warning::{part.name}: no {PART_TIMINGS_NAME} and {PART_RESULT_NAME}; skipped", file=sys.stderr)
+            continue
+        parts.append((_read_timings(timings_path), RecaptureResult.from_json(result_path.read_text(encoding="utf-8"))))
+    return parts
+
+
+def run_merge_phase(options: Options) -> int:
+    """The ``merge`` phase: fold the per-module capture jobs' output into one timings file.
+
+    Token-free, like ``capture``. Starts from the same baseline the capture jobs started from
+    (the committed data with an open proposal's refreshed modules), lays each part's captured
+    modules over it, writes the result to the working tree and emits the combined ``drift`` /
+    ``result`` outputs, so the battery refresh and ``publish`` take it exactly as they took a
+    single capture's. ``--module`` names the modules the plan expected; one with no part is
+    reported failed. Returns 1 when any module failed.
+    """
+    if _refuse_if_token_present():
+        return 1
+    if options.parts_dir is None:
+        print("::error::merge needs --parts-dir", file=sys.stderr)
+        return 2
+    parts = _read_parts(Path(options.parts_dir))
+    baseline = _baseline_timings()
+    merged = merge_parts(baseline, parts)
+    if merged != _read_timings():
+        _write_timings(merged)
+    result = combine_results([result for _, result in parts], options.modules)
     _emit_result(result)
     return 1 if result.failed else 0
 
@@ -1210,7 +1318,7 @@ def run_publish_phase() -> int:
 
 
 def main(argv: Sequence[str] | None = None) -> int:
-    """Dispatch to :func:`run_detect_phase`, :func:`run_capture_phase` or :func:`run_publish_phase`.
+    """Dispatch to :func:`run_detect_phase`, :func:`run_capture_phase`, :func:`run_merge_phase` or :func:`run_publish_phase`.
 
     A usage error (missing or unknown phase, bad option) exits 2 before any phase's own
     work -- including :func:`require_recapture_token` -- runs.
@@ -1223,6 +1331,8 @@ def main(argv: Sequence[str] | None = None) -> int:
         return run_detect_phase()
     if options.phase == PHASE_CAPTURE:
         return run_capture_phase(options)
+    if options.phase == PHASE_MERGE:
+        return run_merge_phase(options)
     if options.phase == PHASE_PROPOSAL_CHECK:
         return run_proposal_check_phase()
     return run_publish_phase()

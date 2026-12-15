@@ -3,7 +3,7 @@ title: 'CI and Architectural Gate Mechanics'
 description: 'What trips each spec-kitty CI gate — marker gates, the architectural battery, docs-freshness registration, and accept-to-consolidate close-out — with symptom and repro.'
 doc_status: active
 kind: Reference
-updated: '2026-11-12T00:00:00Z'
+updated: '2026-12-15T00:00:00Z'
 audience:
 - profile: internal/maintainer
   guidance_text: Written for the Maintainer reader.
@@ -708,15 +708,19 @@ only on the primary branch (`main`)) refreshes the drifted entries for **every**
 registry module and proposes the change as a pull request. The code is
 `scripts/ci/recapture_shard_timings.py`.
 
-The job `recapture-shard-timings` runs the script in three steps:
+Three jobs run the script (parallel since 2026-12-15): `plan` finds the drifted modules,
+`capture-module` captures each of them in its own job (a matrix, at most 8 at once), and
+`recapture-shard-timings` merges their output, refreshes the battery tables and publishes.
 
-| Phase | Holds the token | What it does |
-| --- | --- | --- |
-| `detect` | yes | Asks `gh` whether a recapture pull request is open on the proposal branch. |
-| `capture` | no | Finds drifted modules, captures them, and writes the result (`drifted`, `captured`, `failed`, `deferred`) as a step output and a job-summary table. |
-| `publish` | yes | Pushes the refreshed file and opens or refreshes the pull request. |
+| Phase | Job | Holds the token | What it does |
+| --- | --- | --- | --- |
+| `detect` | `plan`, `recapture-shard-timings` | yes | Asks `gh` whether a recapture pull request is open on the proposal branch. |
+| `capture` (no `--write`) | `plan` | no | Finds the drifted modules; the job hands them, with any it could not count, to the matrix. |
+| `capture --write --module <m>` | `capture-module` | no | Captures one module and hands its timings file and result to the merge. |
+| `merge` | `recapture-shard-timings` | no | Lays each job's captured module over the baseline and writes the combined result (`drifted`, `captured`, `failed`, `deferred`) as a step output and a job-summary table. A planned module with no result is `failed`. |
+| `publish` | `recapture-shard-timings` | yes | Pushes the refreshed file and opens or refreshes the pull request. |
 
-The `capture` phase runs test code for a long time, so it refuses to run when
+The `capture` and `merge` phases refuse to run when
 `CHARTER_SHARD_RECAPTURE_TOKEN` is in its environment and starts every subprocess
 without any token variable.
 
@@ -730,16 +734,18 @@ retired positional shape with no node ids (a recapture is what migrates it), or
 when its committed tables disagree with each other. A reordered but identical id
 set is not drift: the weights are keyed by id.
 
-**Capturing.** Each drifted module is captured by
-`python -m scripts.ci.capture_shard_timings --module <m> --write` in its own
-subprocess, longest-untouched first.
+**Capturing.** Each drifted module is captured in its own `capture-module` job by
+`python -m scripts.ci.capture_shard_timings --module <m> --write`, one subprocess per
+resolved test directory (#7656). Until 2026-12-15 one job captured them in series,
+longest-untouched first, and main came to drift more modules a night than its budget
+fitted, so the strict check went red on the deferred ones every morning.
 
-**Time budget.** The workflow passes `--budget-seconds 4200`, counted from the start
-of the `capture` phase, so the count-only passes are inside it. No count pass and no
-capture starts once the budget is spent; the modules left over are reported as
-`deferred`, never as clean, and the next run recomputes drift (no state is kept).
-A count pass is capped at 300 s per module, a capture at 2,100 s, and the job at
-130 minutes (70 minutes to start work, up to 35 for the last capture and 25 for setup, battery refresh and publication).
+**Time budget.** Each `capture-module` job passes `--budget-seconds 4200`, counted from
+the start of its `capture` phase. No capture part starts once the budget is spent; a
+module cut off between parts is reported as `deferred`, never as clean, and the next run
+recomputes drift (no state is kept). A count pass is capped at 300 s per module, a capture
+part at 2,100 s, and a `capture-module` job at 130 minutes (70 to start work, up to 35 for
+the last part and 25 for setup and the upload). The merge job is capped at 30 minutes.
 
 **The valid-capture rule.** A capture is kept when its provenance record carries
 the run id the script passed in, the pytest exit status was 0 or 1, at least one
