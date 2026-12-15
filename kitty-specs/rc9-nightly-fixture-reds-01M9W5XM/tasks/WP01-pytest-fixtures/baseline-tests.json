@@ -1,0 +1,14 @@
+{
+  "wp_id": "WP01",
+  "captured_at": "2026-12-15T06:45:28Z",
+  "base_branch": "99017d9fe0eeac4941ef295423649f2569e427f1",
+  "base_commit": "99017d9fe0eeac4941ef295423649f2569e427f1",
+  "test_runner": "custom",
+  "total": 0,
+  "passed": 0,
+  "failed": 0,
+  "skipped": 0,
+  "failures": [],
+  "source_identity": "DeclaredCommandScopeSource/junit_xml",
+  "test_timeout_seconds": 1200
+}
