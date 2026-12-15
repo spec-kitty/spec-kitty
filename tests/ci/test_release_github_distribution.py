@@ -174,3 +174,12 @@ def test_every_copy_of_the_index_url_equals_the_cli_constant() -> None:
         # Every index URL on a spec-kitty host (forks' example indexes are not copies).
         for url in re.findall(r"https://[\w.-]*spec-kitty[\w.-]*/simple/?", text):
             assert url.rstrip("/") + "/" == RELEASE_INDEX_URL, f"{path}: {url}"
+
+
+def test_every_action_the_release_job_runs_is_pinned_to_a_commit(jobs: dict[str, Any]) -> None:
+    # The job holds contents: write and id-token: write; a moved tag must not run code with them.
+    (job,) = _release_jobs(jobs).values()
+    for step in job["steps"]:
+        uses = str(step.get("uses", ""))
+        if uses and not uses.startswith("./"):
+            assert re.fullmatch(r"[\w.-]+/[\w.-]+@[0-9a-f]{40}", uses), uses
