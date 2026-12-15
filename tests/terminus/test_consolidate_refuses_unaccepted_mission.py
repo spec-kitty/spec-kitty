@@ -52,22 +52,44 @@ def _unaccepted(tmp_path: Path, mid8: str) -> CoordMission:
     return mission
 
 
+def _cli_in_process(mission: CoordMission, *args: str) -> tuple[int, str]:
+    """Run ``spec-kitty <args>`` in this process (CliRunner), in the mission repo with the harness's CLI environment.
+
+    In-process, unlike :func:`run_terminus`, so the refusal code paths are measured by coverage.
+    """
+    from typer.testing import CliRunner
+
+    from specify_cli import app as cli_app
+    from tests.terminus.conftest import _cli_env
+
+    with pytest.MonkeyPatch.context() as patch:
+        patch.chdir(mission.repo)
+        for key in ("SPEC_KITTY_ORIGIN_CHECK", "VIRTUAL_ENV"):
+            patch.delenv(key, raising=False)
+        for key in ("HOME", "SPEC_KITTY_NO_UPGRADE_CHECK"):
+            patch.setenv(key, _cli_env(mission.home)[key])
+        result = CliRunner().invoke(cli_app, list(args))
+    output = result.output + (result.stderr if result.stderr_bytes is not None else "")
+    assert result.exception is None or isinstance(result.exception, SystemExit), repr(result.exception)
+    return result.exit_code, output
+
+
 def test_an_unaccepted_mission_is_refused_before_any_branch_moves_and_lands_once_accepted(tmp_path: Path) -> None:
     mission = _unaccepted(tmp_path, "01M8241A")
     before = _snapshot(mission)
 
-    forecast, payload = dry_run(mission)
-    assert forecast.returncode == 1, flat(forecast)
+    forecast_code, forecast_output = _cli_in_process(mission, "consolidate", "--dry-run", "--json", "--mission", mission.slug)
+    assert forecast_code == 1, forecast_output
+    payload = json.loads(forecast_output.strip().splitlines()[-1])
     assert payload.get("error_code") == _CODE, payload
 
-    result = _consolidate(mission)
+    exit_code, raw = _cli_in_process(mission, "consolidate", "--mission", mission.slug, "--yes")
 
-    output = flat(result)
-    assert result.returncode == 1, output
+    output = " ".join(raw.split())
+    assert exit_code == 1, output
     assert _CODE in output and PREFLIGHT_LINE in output, output
     assert f"spec-kitty accept --mission {mission.slug}" in output, output
     assert "Reconciliation verified" not in output, output
-    assert "Traceback" not in result.stderr, result.stderr
     assert _snapshot(mission) == before, f"no branch may move. output={output}"
     assert _merge_records(mission) == [], output
     assert not blob_present_at(mission.repo, _TARGET, CODE_FILE), output
@@ -176,5 +198,44 @@ def test_an_absent_meta_json_defers_to_the_placement_refusal(tmp_path: Path) -> 
 
     mission = _unaccepted(tmp_path, "01M8241G")
     (mission.feature_dir / "meta.json").unlink()
+
+    assert acceptance_not_recorded_refusal(mission.repo, mission.slug, target_branch=_TARGET) is None
+
+
+@pytest.mark.parametrize("unresolvable", ["action_context", "status_read_path"])
+def test_an_unresolvable_placement_defers_to_the_callers_own_refusal(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, unresolvable: str) -> None:
+    """When the Mission's placement cannot be resolved there is no directory to read: no acceptance verdict, no refusal."""
+    import specify_cli.acceptance as acceptance
+    from mission_runtime import ActionContextError, StatusReadPathNotFound
+    from specify_cli.consolidation.preflight_acceptance import acceptance_not_recorded_refusal
+
+    mission = _unaccepted(tmp_path, "01M8241H")
+    error: Exception = (
+        ActionContextError("MISSION_NOT_FOUND", "no such Mission")
+        if unresolvable == "action_context"
+        else StatusReadPathNotFound(
+            repo_root=mission.repo, mission_slug=mission.slug, mid8=mission.mid8, coord_candidate=tmp_path / "coord", primary_candidate=tmp_path / "primary"
+        )
+    )
+
+    def _raise(*_args: object, **_kwargs: object) -> Path:
+        raise error
+
+    monkeypatch.setattr(acceptance, "accept_record_dir", _raise)
+
+    assert acceptance_not_recorded_refusal(mission.repo, mission.slug, target_branch=_TARGET) is None
+
+
+def test_an_unreadable_merge_record_counts_as_a_run_in_flight(tmp_path: Path) -> None:
+    """A merge record that cannot be decoded still marks a run in flight: the unaccepted Mission is not refused (its recovery owns it)."""
+    from specify_cli.consolidation.preflight_acceptance import acceptance_not_recorded_refusal
+    from specify_cli.consolidation.preflight_retarget import merge_record_key
+    from specify_cli.consolidation.state import get_state_path
+
+    mission = _unaccepted(tmp_path, "01M8241J")
+    assert acceptance_not_recorded_refusal(mission.repo, mission.slug, target_branch=_TARGET) is not None, "control: refused with no record"
+    record = get_state_path(mission.repo, merge_record_key(mission.repo, mission.slug))
+    record.parent.mkdir(parents=True, exist_ok=True)
+    record.write_text("{not json", encoding="utf-8")
 
     assert acceptance_not_recorded_refusal(mission.repo, mission.slug, target_branch=_TARGET) is None
