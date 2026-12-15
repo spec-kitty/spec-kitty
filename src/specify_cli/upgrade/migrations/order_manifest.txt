@@ -44,7 +44,6 @@ unify_charter_activation_promote_answers  # tie: shares target_version 3.2.6rc1;
 3.2.7_heal_provenance_paths
 # kept below the 3.2.7 upgrade floor -- shared implementation: the doctor env-file check reads its governed operator variables
 3.2.8_provision_kitty_env  # tie: shares target_version 3.2.6rc2; auto-discovery import order preserved
-4_0_0_retired_hosted_target
 4.0.0rc5_decision_index_merge_driver
 4_0_0rc5_heal_run_index_paths  # tie: shares target_version 4.0.0rc5; auto-discovery import order preserved
 4_0_0rc5_heal_template_set_provenance  # tie: shares target_version 4.0.0rc5; auto-discovery import order preserved

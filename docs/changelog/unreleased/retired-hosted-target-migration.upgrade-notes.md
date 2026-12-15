@@ -1,0 +1,1 @@
+- **The `4_0_0_retired_hosted_target` upgrade migration is removed** (operator decision, 2026-12-15). It deleted a `config.toml [sync].server_url` that named the retired hosted endpoint. A project that has not run it keeps that dead setting, which nothing reads any more; delete the `[sync]` table from `config.toml` by hand if you want it gone.
