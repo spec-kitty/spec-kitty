@@ -89,7 +89,7 @@ _DEFAULT_PROMPT_MAX_LEN = 128
 
 # Identity and links the directory resolves the listing from.
 _AUTHOR_NAME = "Spec Kitty"
-_DEVELOPER_NAME = "Spec Kitty, Inc."
+_DEVELOPER_NAME = "Open Kitty Community"
 _PROJECT_URL = "https://github.com/spec-kitty/spec-kitty"
 _PROJECT_HOMEPAGE = "https://spec-kitty.ai/"
 _PROJECT_DOCS_URL = "https://docs.spec-kitty.ai/"
