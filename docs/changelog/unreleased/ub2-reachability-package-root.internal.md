@@ -1,1 +1,0 @@
-- The reachability guard follows the re-exports of the `mission_runtime` package root, so a submodule tested through `from mission_runtime import X` counts as reached; a submodule no test reaches by any route is still reported.

@@ -1,1 +1,0 @@
-- **A shipped-skill or digest-generator edit runs `tests/specify_cli/skills` in the `cli` module shard on its pull request** (#7788, #7790).

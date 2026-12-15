@@ -3,7 +3,7 @@ title: 'Packs Extraction — Domain Plan'
 description: 'Durable domain plan for re-extracting the doctrine layer from src/charter/offering/ and packs/built-in/ into separately released units: invariants, sub-areas, open epics.'
 doc_status: durable
 kind: Planning
-updated: '2026-10-19T00:00:00Z'
+updated: '2026-12-12T00:00:00Z'
 audience:
 - profile: internal/maintainer
   guidance_text: Written for the Maintainer reader.
@@ -17,6 +17,13 @@ related:
 ---
 
 # Packs Extraction — Domain Plan
+
+> **Status note (2026-12-12).** The charter work this plan calls a "GA gate leg" no longer
+> gates 4.0.0. The Legacy release (`4.0.0rc9` → `4.0.0`) gates on local CLI integrity and the
+> release-process controls only; the charter seam, the activation switch and the mission-status
+> API are successor-architecture work (charter, Release Versioning; #8039). Read this page's
+> "GA gate leg" and "GA-gating" wording as history; the current gate is in the
+> [4.0.0 Milestone Roadmap](../4-0-0-milestone-roadmap.md#exit-criteria-for-400).
 
 **Audience:** maintainers deciding what to build next in the doctrine layer's
 packaging.

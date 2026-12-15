@@ -1,1 +1,0 @@
-- **`KITTY_SPECS_DIR` is owned by `kernel.project_layout`**. `specify_cli.core.constants` re-exports it, so imports are unchanged. `import mission_runtime` no longer loads `specify_cli`.

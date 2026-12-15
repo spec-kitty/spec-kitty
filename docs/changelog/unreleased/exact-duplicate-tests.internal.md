@@ -1,1 +1,0 @@
-- **Tests: four exact duplicates are removed.** Four `intake --clear` tests in `tests/specify_cli/cli/commands/test_intake.py` repeated, case for case, the four in `tests/cli/commands/test_intake.py`, which run on every pull request.

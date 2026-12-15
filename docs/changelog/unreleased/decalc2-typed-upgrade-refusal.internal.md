@@ -1,1 +1,0 @@
-- The upgrade preview reads the target refusal's code from a typed result (`upgrade_target_refusal`) instead of matching the start of its message; the real run and the preview now share one definition of which refusal is the upgrade floor.
