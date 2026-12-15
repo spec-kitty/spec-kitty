@@ -12,6 +12,8 @@ from specify_cli.compat.provider import (
     NoNetworkProvider,
     PyPIProvider,
 )
+from specify_cli.distribution.release_index import RELEASE_INDEX_URL
+from specify_cli.distribution.simple_index import SimpleIndexProvider
 from specify_cli.distribution import profile
 from specify_cli.distribution.package_name import (
     DEFAULT_CLI_PACKAGE_NAME,
@@ -56,10 +58,11 @@ def test_stock_profile_defaults() -> None:
     profile = stock_distribution_profile()
     assert profile.package_name == DEFAULT_CLI_PACKAGE_NAME
     assert profile.package_aliases == ()
-    assert isinstance(profile.upgrade_provider, PyPIProvider)
+    assert isinstance(profile.upgrade_provider, SimpleIndexProvider)
     assert profile.disable_public_pypi_notifier is False
+    # Upgrades add the release index; the CLI's dependencies still come from PyPI.
     assert profile.index_url is None
-    assert profile.extra_index_url is None
+    assert profile.extra_index_url == RELEASE_INDEX_URL
     assert profile.version_label is None
 
 

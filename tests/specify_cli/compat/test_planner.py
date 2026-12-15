@@ -82,8 +82,10 @@ def test_read_only_plan_preserves_cache_without_calling_provider(
     before = snapshot({"fixture": tmp_path})
     result = plan(_make_invocation(), latest_version_provider=provider, nag_cache=cache, now=_NOW, project_root_resolver=resolver, read_only=True)
     assert result.project_status.state == ProjectState.COMPATIBLE
-    assert result.cli_status.latest_source == ("pypi" if cached_source == "pypi" else "none")
-    assert result.cli_status.latest_version == (_LATEST if cached_source == "pypi" else None)
+    # The stock source is the release index (simple_index); a cached answer from
+    # either cacheable source is reported without a fetch.
+    assert result.cli_status.latest_source == cached_source
+    assert result.cli_status.latest_version == _LATEST
     assert_unchanged(before, snapshot({"fixture": tmp_path}))
 
 

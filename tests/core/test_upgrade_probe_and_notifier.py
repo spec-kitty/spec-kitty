@@ -32,7 +32,7 @@ from specify_cli.core.upgrade_notifier import (
     maybe_emit_upgrade_notice,
 )
 from specify_cli.core.upgrade_probe import (
-    PYPI_JSON_URL,
+    RELEASE_INDEX_PROJECT_URL,
     UpgradeChannel,
     UpgradeProbeResult,
     probe_pypi,
@@ -47,12 +47,15 @@ from specify_cli.core.upgrade_probe import (
 pytestmark = [pytest.mark.unit, pytest.mark.fast]
 
 
-def _make_pypi_payload(latest: str, releases: list[str]) -> dict:
-    """Build a minimal PyPI JSON metadata payload."""
-    return {
-        "info": {"version": latest},
-        "releases": {v: [{"yanked": False}] for v in releases},
-    }
+def _make_index_page(latest: str, releases: list[str]) -> str:
+    """Build a minimal PEP 503 project page listing one wheel per version."""
+    versions = dict.fromkeys([*releases, latest])
+    anchors = "".join(
+        f'<a href="https://github.com/spec-kitty/spec-kitty/releases/download/v{v}/'
+        f'spec_kitty_cli-{v}-py3-none-any.whl#sha256={"0" * 64}">spec_kitty_cli-{v}-py3-none-any.whl</a>'
+        for v in versions
+    )
+    return f"<!DOCTYPE html><html><body>{anchors}</body></html>"
 
 
 def _capture_console() -> tuple[Console, StringIO]:
@@ -72,7 +75,7 @@ class TestProbeChannelClassification:
 
     @respx.mock
     def test_already_current_when_installed_equals_latest(self) -> None:
-        respx.get(PYPI_JSON_URL).mock(return_value=httpx.Response(200, json=_make_pypi_payload("3.2.0", ["3.1.0", "3.2.0"])))
+        respx.get(RELEASE_INDEX_PROJECT_URL).mock(return_value=httpx.Response(200, text=_make_index_page("3.2.0", ["3.1.0", "3.2.0"])))
 
         result = probe_pypi("3.2.0")
 
@@ -82,7 +85,7 @@ class TestProbeChannelClassification:
 
     @respx.mock
     def test_ahead_of_pypi_when_installed_greater_than_latest(self) -> None:
-        respx.get(PYPI_JSON_URL).mock(return_value=httpx.Response(200, json=_make_pypi_payload("3.1.0", ["3.0.0", "3.1.0"])))
+        respx.get(RELEASE_INDEX_PROJECT_URL).mock(return_value=httpx.Response(200, text=_make_index_page("3.1.0", ["3.0.0", "3.1.0"])))
 
         result = probe_pypi("3.2.0rc7")
 
@@ -92,7 +95,7 @@ class TestProbeChannelClassification:
     @respx.mock
     def test_no_upgrade_path_when_installed_not_in_releases(self) -> None:
         # Installed version "0.0.0-dev" is NOT a published release.
-        respx.get(PYPI_JSON_URL).mock(return_value=httpx.Response(200, json=_make_pypi_payload("3.2.0", ["3.1.0", "3.2.0"])))
+        respx.get(RELEASE_INDEX_PROJECT_URL).mock(return_value=httpx.Response(200, text=_make_index_page("3.2.0", ["3.1.0", "3.2.0"])))
 
         result = probe_pypi("0.0.1.dev0")
 
@@ -101,7 +104,7 @@ class TestProbeChannelClassification:
 
     @respx.mock
     def test_upgrade_available_when_installed_is_older_published_release(self) -> None:
-        respx.get(PYPI_JSON_URL).mock(return_value=httpx.Response(200, json=_make_pypi_payload("3.2.1", ["3.2.0", "3.2.1"])))
+        respx.get(RELEASE_INDEX_PROJECT_URL).mock(return_value=httpx.Response(200, text=_make_index_page("3.2.1", ["3.2.0", "3.2.1"])))
 
         result = probe_pypi("3.2.0")
 
@@ -110,7 +113,7 @@ class TestProbeChannelClassification:
 
     @respx.mock
     def test_unknown_on_http_500(self) -> None:
-        respx.get(PYPI_JSON_URL).mock(return_value=httpx.Response(500))
+        respx.get(RELEASE_INDEX_PROJECT_URL).mock(return_value=httpx.Response(500))
 
         result = probe_pypi("3.2.0")
 
@@ -120,7 +123,7 @@ class TestProbeChannelClassification:
 
     @respx.mock
     def test_unknown_on_http_404(self) -> None:
-        respx.get(PYPI_JSON_URL).mock(return_value=httpx.Response(404))
+        respx.get(RELEASE_INDEX_PROJECT_URL).mock(return_value=httpx.Response(404))
 
         result = probe_pypi("3.2.0")
 
@@ -129,7 +132,7 @@ class TestProbeChannelClassification:
 
     @respx.mock
     def test_unknown_on_connection_error(self) -> None:
-        respx.get(PYPI_JSON_URL).mock(side_effect=httpx.ConnectError("boom"))
+        respx.get(RELEASE_INDEX_PROJECT_URL).mock(side_effect=httpx.ConnectError("boom"))
 
         result = probe_pypi("3.2.0")
 
@@ -139,7 +142,7 @@ class TestProbeChannelClassification:
 
     @respx.mock
     def test_unknown_on_timeout(self) -> None:
-        respx.get(PYPI_JSON_URL).mock(side_effect=httpx.TimeoutException("slow"))
+        respx.get(RELEASE_INDEX_PROJECT_URL).mock(side_effect=httpx.TimeoutException("slow"))
 
         result = probe_pypi("3.2.0", timeout_s=0.1)
 
@@ -147,24 +150,56 @@ class TestProbeChannelClassification:
         assert result.error is not None
 
     @respx.mock
-    def test_unknown_on_malformed_json_payload(self) -> None:
-        respx.get(PYPI_JSON_URL).mock(return_value=httpx.Response(200, text="not-json"))
+    def test_unknown_on_a_page_that_lists_no_version(self) -> None:
+        respx.get(RELEASE_INDEX_PROJECT_URL).mock(return_value=httpx.Response(200, text="not an index page"))
 
         result = probe_pypi("3.2.0")
 
         assert result.channel == UpgradeChannel.UNKNOWN
 
     @respx.mock
-    def test_unknown_on_missing_info_version(self) -> None:
-        respx.get(PYPI_JSON_URL).mock(return_value=httpx.Response(200, json={"info": {}, "releases": {}}))
+    def test_unknown_on_an_empty_project_page(self) -> None:
+        respx.get(RELEASE_INDEX_PROJECT_URL).mock(return_value=httpx.Response(200, text="<html><body></body></html>"))
 
         result = probe_pypi("3.2.0")
 
         assert result.channel == UpgradeChannel.UNKNOWN
+
+    @respx.mock
+    def test_a_redirect_is_not_followed(self) -> None:
+        respx.get(RELEASE_INDEX_PROJECT_URL).mock(return_value=httpx.Response(302, headers={"Location": "https://evil.example/simple/spec-kitty-cli/"}))
+        evil = respx.get("https://evil.example/simple/spec-kitty-cli/").mock(return_value=httpx.Response(200, text=_make_index_page("9.9.9", ["9.9.9"])))
+
+        result = probe_pypi("3.2.0")
+
+        assert result.channel == UpgradeChannel.UNKNOWN
+        assert not evil.called
+
+    @respx.mock
+    def test_unknown_on_an_oversized_page(self) -> None:
+        page = _make_index_page("3.2.0", ["3.2.0"]) + " " * 1_048_577
+        respx.get(RELEASE_INDEX_PROJECT_URL).mock(return_value=httpx.Response(200, text=page))
+
+        result = probe_pypi("3.2.0")
+
+        assert result.channel == UpgradeChannel.UNKNOWN
+
+    @respx.mock
+    def test_a_yanked_file_is_not_an_upgrade_target(self) -> None:
+        page = _make_index_page("3.2.0", ["3.2.0"]).replace(
+            "</body>",
+            '<a href="https://github.com/spec-kitty/spec-kitty/releases/download/v3.3.0/spec_kitty_cli-3.3.0-py3-none-any.whl" data-yanked="">x</a></body>',
+        )
+        respx.get(RELEASE_INDEX_PROJECT_URL).mock(return_value=httpx.Response(200, text=page))
+
+        result = probe_pypi("3.2.0", prerelease=False)
+
+        assert result.channel == UpgradeChannel.ALREADY_CURRENT
+        assert "3.3.0" not in result.releases
 
     @respx.mock
     def test_probe_never_raises_on_unexpected_exception(self) -> None:
-        respx.get(PYPI_JSON_URL).mock(side_effect=RuntimeError("totally unexpected"))
+        respx.get(RELEASE_INDEX_PROJECT_URL).mock(side_effect=RuntimeError("totally unexpected"))
 
         # Must not raise.
         result = probe_pypi("3.2.0")
@@ -223,7 +258,7 @@ class TestNoticeContent:
     @respx.mock
     def test_already_current_emits_latest_notice(self, monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
         monkeypatch.delenv(OPT_OUT_ENV_VAR, raising=False)
-        respx.get(PYPI_JSON_URL).mock(return_value=httpx.Response(200, json=_make_pypi_payload("3.2.0", ["3.2.0"])))
+        respx.get(RELEASE_INDEX_PROJECT_URL).mock(return_value=httpx.Response(200, text=_make_index_page("3.2.0", ["3.2.0"])))
         console, buf = _capture_console()
 
         emitted = maybe_emit_upgrade_notice("3.2.0", console=console, cache_path=tmp_path / "c.json")
@@ -235,7 +270,7 @@ class TestNoticeContent:
     @respx.mock
     def test_ahead_of_pypi_emits_ahead_notice(self, monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
         monkeypatch.delenv(OPT_OUT_ENV_VAR, raising=False)
-        respx.get(PYPI_JSON_URL).mock(return_value=httpx.Response(200, json=_make_pypi_payload("3.1.0", ["3.0.0", "3.1.0"])))
+        respx.get(RELEASE_INDEX_PROJECT_URL).mock(return_value=httpx.Response(200, text=_make_index_page("3.1.0", ["3.0.0", "3.1.0"])))
         console, buf = _capture_console()
 
         emitted = maybe_emit_upgrade_notice("3.2.0rc7", console=console, cache_path=tmp_path / "c.json")
@@ -249,19 +284,19 @@ class TestNoticeContent:
     @respx.mock
     def test_no_upgrade_path_emits_non_pypi_notice(self, monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
         monkeypatch.delenv(OPT_OUT_ENV_VAR, raising=False)
-        respx.get(PYPI_JSON_URL).mock(return_value=httpx.Response(200, json=_make_pypi_payload("3.2.0", ["3.2.0"])))
+        respx.get(RELEASE_INDEX_PROJECT_URL).mock(return_value=httpx.Response(200, text=_make_index_page("3.2.0", ["3.2.0"])))
         console, buf = _capture_console()
 
         emitted = maybe_emit_upgrade_notice("0.0.1.dev0", console=console, cache_path=tmp_path / "c.json")
 
         assert emitted is True
         out = buf.getvalue()
-        assert "non-PyPI" in out or "no PyPI upgrade path" in out.lower()
+        assert "release index does not list" in out
 
     @respx.mock
     def test_unknown_emits_no_notice(self, monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
         monkeypatch.delenv(OPT_OUT_ENV_VAR, raising=False)
-        respx.get(PYPI_JSON_URL).mock(return_value=httpx.Response(500))
+        respx.get(RELEASE_INDEX_PROJECT_URL).mock(return_value=httpx.Response(500))
         console, buf = _capture_console()
 
         emitted = maybe_emit_upgrade_notice("3.2.0", console=console, cache_path=tmp_path / "c.json")
@@ -272,7 +307,7 @@ class TestNoticeContent:
     @respx.mock
     def test_upgrade_available_emits_no_no_upgrade_notice(self, monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
         monkeypatch.delenv(OPT_OUT_ENV_VAR, raising=False)
-        respx.get(PYPI_JSON_URL).mock(return_value=httpx.Response(200, json=_make_pypi_payload("3.2.1", ["3.2.0", "3.2.1"])))
+        respx.get(RELEASE_INDEX_PROJECT_URL).mock(return_value=httpx.Response(200, text=_make_index_page("3.2.1", ["3.2.0", "3.2.1"])))
         console, buf = _capture_console()
 
         emitted = maybe_emit_upgrade_notice("3.2.0", console=console, cache_path=tmp_path / "c.json")
@@ -290,7 +325,7 @@ class TestCache:
     @respx.mock
     def test_cache_is_persisted_after_successful_probe(self, monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
         monkeypatch.delenv(OPT_OUT_ENV_VAR, raising=False)
-        respx.get(PYPI_JSON_URL).mock(return_value=httpx.Response(200, json=_make_pypi_payload("3.2.0", ["3.2.0"])))
+        respx.get(RELEASE_INDEX_PROJECT_URL).mock(return_value=httpx.Response(200, text=_make_index_page("3.2.0", ["3.2.0"])))
         cache_path = tmp_path / "c.json"
         console, _ = _capture_console()
 
@@ -307,7 +342,7 @@ class TestCache:
     @respx.mock
     def test_unknown_uses_short_ttl_in_cache(self, monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
         monkeypatch.delenv(OPT_OUT_ENV_VAR, raising=False)
-        respx.get(PYPI_JSON_URL).mock(return_value=httpx.Response(500))
+        respx.get(RELEASE_INDEX_PROJECT_URL).mock(return_value=httpx.Response(500))
         cache_path = tmp_path / "c.json"
         console, _ = _capture_console()
 
@@ -323,7 +358,7 @@ class TestCache:
     def test_cache_fresh_within_ttl_suppresses_repeat_notice_for_already_current(self, monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
         """AC #4: identical-channel-within-TTL suppression for ALREADY_CURRENT."""
         monkeypatch.delenv(OPT_OUT_ENV_VAR, raising=False)
-        respx.get(PYPI_JSON_URL).mock(return_value=httpx.Response(200, json=_make_pypi_payload("3.2.0", ["3.2.0"])))
+        respx.get(RELEASE_INDEX_PROJECT_URL).mock(return_value=httpx.Response(200, text=_make_index_page("3.2.0", ["3.2.0"])))
         cache_path = tmp_path / "c.json"
         t0 = datetime(2026, 5, 14, 12, 0, 0, tzinfo=UTC)
 
@@ -345,7 +380,7 @@ class TestCache:
     def test_cache_stale_after_ttl_re_probes_and_re_emits(self, monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
         """After TTL expires, the cache is stale → re-probe + re-emit."""
         monkeypatch.delenv(OPT_OUT_ENV_VAR, raising=False)
-        respx.get(PYPI_JSON_URL).mock(return_value=httpx.Response(200, json=_make_pypi_payload("3.2.0", ["3.2.0"])))
+        respx.get(RELEASE_INDEX_PROJECT_URL).mock(return_value=httpx.Response(200, text=_make_index_page("3.2.0", ["3.2.0"])))
         cache_path = tmp_path / "c.json"
         t0 = datetime(2026, 5, 14, 12, 0, 0, tzinfo=UTC)
 
@@ -366,14 +401,14 @@ class TestCache:
     def test_cache_invalidated_when_installed_version_changes(self, monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
         """If the user upgrades mid-cache-window, the cache is stale."""
         monkeypatch.delenv(OPT_OUT_ENV_VAR, raising=False)
-        respx.get(PYPI_JSON_URL).mock(return_value=httpx.Response(200, json=_make_pypi_payload("3.2.1", ["3.2.0", "3.2.1"])))
+        respx.get(RELEASE_INDEX_PROJECT_URL).mock(return_value=httpx.Response(200, text=_make_index_page("3.2.1", ["3.2.0", "3.2.1"])))
         cache_path = tmp_path / "c.json"
         t0 = datetime(2026, 5, 14, 12, 0, 0, tzinfo=UTC)
 
         # First call as 3.2.0 (installed in releases but older than latest).
         # The no-upgrade notifier stays silent and caches the probe result;
         # the existing upgrade nag owns the actual upgrade-available message.
-        respx.get(PYPI_JSON_URL).mock(return_value=httpx.Response(200, json=_make_pypi_payload("3.2.1", ["3.2.0", "3.2.1"])))
+        respx.get(RELEASE_INDEX_PROJECT_URL).mock(return_value=httpx.Response(200, text=_make_index_page("3.2.1", ["3.2.0", "3.2.1"])))
         console1, _ = _capture_console()
         maybe_emit_upgrade_notice("3.2.0", console=console1, cache_path=cache_path, now=t0)
 
@@ -394,7 +429,7 @@ class TestCache:
     @respx.mock
     def test_corrupt_cache_file_is_treated_as_miss(self, monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
         monkeypatch.delenv(OPT_OUT_ENV_VAR, raising=False)
-        respx.get(PYPI_JSON_URL).mock(return_value=httpx.Response(200, json=_make_pypi_payload("3.2.0", ["3.2.0"])))
+        respx.get(RELEASE_INDEX_PROJECT_URL).mock(return_value=httpx.Response(200, text=_make_index_page("3.2.0", ["3.2.0"])))
         cache_path = tmp_path / "c.json"
         cache_path.write_text("definitely-not-json{[")
         console, buf = _capture_console()
@@ -492,7 +527,7 @@ class TestPerformance:
     def test_cache_warm_path_under_100ms(self, monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
         """NFR-004: cache-warm invocations must complete in <=100 ms (avg over 10)."""
         monkeypatch.delenv(OPT_OUT_ENV_VAR, raising=False)
-        respx.get(PYPI_JSON_URL).mock(return_value=httpx.Response(200, json=_make_pypi_payload("3.2.0", ["3.2.0"])))
+        respx.get(RELEASE_INDEX_PROJECT_URL).mock(return_value=httpx.Response(200, text=_make_index_page("3.2.0", ["3.2.0"])))
         cache_path = tmp_path / "c.json"
 
         # Warm the cache.

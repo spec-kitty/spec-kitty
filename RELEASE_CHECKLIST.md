@@ -2,8 +2,11 @@
 
 Use this checklist for releases from `main`.
 
-> `main` is the primary release line and publishes both GitHub releases and PyPI packages.
-> `1.x-maintenance` is deprecated overall, reserved for critical maintenance only, and should not receive new PyPI releases.
+> `main` is the primary release line. A release is published as a GitHub Release (the CLI and the
+> `spec-kitty-services` companion), and users install it through the release index `https://docs.spec-kitty.ai/simple/`, a PEP 503
+> simple index derived from the releases (ADR `docs/adr/4.x/2026-12-15-1`). Nothing new is published to
+> PyPI; releases up to 4.0.0rc8 stay there.
+> `1.x-maintenance` is deprecated overall and reserved for critical maintenance only.
 > Historical 2.x release notes remain in Git tags and changelog history; the 4.x release-candidate line ships from `main`; 3.x remains the previously published stable line.
 
 ## Pre-Release Preparation
@@ -21,7 +24,7 @@ Use this checklist for releases from `main`.
 ### Release-Line Sanity
 
 - **Release nightly-gate prerequisite (#5034):** `.github/workflows/release.yml`
-  (`Publish Release`) gates `build-release` / `publish-pypi` on a **green
+  (`Publish Release`) gates `build-release` / `publish-github-release` on a **green
   `ci-nightly` for the exact release SHA** — it dispatches the nightly by the
   release tag and blocks publishing until that run is green (fail-closed on a
   missing, stale, red, or in-progress nightly). Because the `performance` job
@@ -68,13 +71,12 @@ Use this checklist for releases from `main`.
 - [ ] Confirm open PRs are targeted intentionally:
   - New product work should target `main`.
   - Maintenance-only fixes should target `1.x-maintenance`.
-- [ ] Confirm PyPI Trusted Publishing is configured for `spec-kitty-cli` against `.github/workflows/release.yml`.
-- [ ] Confirm the PyPI project `spec-kitty-services` exists and is owned by the Spec Kitty maintainers (a pending
-  Trusted Publisher does not reserve the name), that its Trusted Publisher is bound to
-  `.github/workflows/release.yml` and the GitHub environment `pypi-services`, and that the environment exists
-  (ADR 2026-10-29-1, Amendment 2026-10-31). The companion publishes before the CLI.
-- [ ] Watch the companion project's storage: about four 60–85 MB wheels per release against PyPI's 10 GB default
-  project quota. Prune old release-candidate files or request a larger quota before it runs out.
+- [ ] Confirm GitHub Pages is enabled with the custom domain `docs.spec-kitty.ai`, and that the
+  `github-pages` environment lets `main` deploy: `docs-pages.yml` is the one Pages deployer and
+  serves the release index at `/simple/`. Without the custom domain the index URL every install
+  command names stops resolving (the ADR records the `github.io` fallback).
+- [ ] Confirm `publish-index` can dispatch `docs-pages.yml` (Actions write; it uses
+  `RELEASE_NIGHTLY_DISPATCH_TOKEN` when set, else the workflow token).
 
 ### Code Quality
 
@@ -255,7 +257,8 @@ git push origin vX.Y.ZaN
 ```
 
 If this release depends on a newly pinned shared package, release that upstream
-package first, verify it is installable from PyPI, and only then tag the CLI.
+package first, verify it is installable from PyPI (shared packages such as
+`spec-kitty-events` are still consumed from PyPI), and only then tag the CLI.
 
 The tag push starts `Publish Release`. If that run never started, or its nightly
 gate failed and you have fixed the cause (see Release-Line Sanity), start it
@@ -273,11 +276,9 @@ one waits. Before dispatching, confirm no earlier run for this tag published
 anything (`gh run list --workflow release.yml`); if one did, follow the
 partial-failure runbook below instead.
 
-> **Reruns of older tags.** Both publish jobs now run
-> `scripts/release/pypi_publication.py` from a checkout of the release tag, so
-> re-running the release workflow for a tag cut before this change (rc8 or
-> earlier) fails at that step: those tags do not contain the script. The rc9 tag,
-> and every later tag, must contain the publication-integrity change.
+> **Reruns of older tags.** A tag cut before the move to GitHub Releases (rc8 or
+> earlier) carries the PyPI publication jobs in its own `release.yml`; do not re-run
+> those. The rc9 tag, and every later tag, must contain the GitHub Releases workflow.
 
 ### 7. Monitor Automated Publishing
 
@@ -294,17 +295,18 @@ partial-failure runbook below instead.
   - fetches and digest-verifies the pinned services (`sync_services.py --service all`, then `--check`)
   - builds distributions
   - builds and verifies the companion wheels (`build-companion-wheels`)
-  - publishes the companion `spec-kitty-services` to PyPI first (`publish-companion-pypi`, environment `pypi-services`),
-    then verifies it: PyPI's files for the version equal `SHA256SUMS-services.txt` and each carries a provenance
-    bundle from `release.yml`
-  - publishes after tag-time release checks pass
-  - publishes the CLI to PyPI and verifies it the same way against `SHA256SUMS.txt`
-  - creates the GitHub release only after that verification
-  - verifies exact installability from PyPI with no local wheel
+  - re-verifies the downloaded files against `SHA256SUMS.txt` and `SHA256SUMS-services.txt`
+  - attests build provenance of every released file (`actions/attest-build-provenance`)
+  - creates the GitHub Release (`publish-github-release`) only after both builds passed, with
+    the CLI wheel and sdist, the companion wheels, both checksum files and the SBOM
+  - dispatches the Pages deploy (`publish-index`), which regenerates the release index
+  - waits until the index lists every file with its checksum, then verifies exact
+    installability through the index with no local wheel, and that
+    `spec-kitty-cli[services]==X.Y.Z` resolves the companion of that version
 - [ ] Confirm the full CLI test-suite result was recorded before the tag.
 - [ ] If this is a prerelease, confirm GitHub marks the release as `Pre-release`.
 - [ ] Verify the publishing workflow result separately from branch health.
-  A successful PyPI/GitHub release proves publication only; it does not prove
+  A successful GitHub release proves publication only; it does not prove
   that `main` is green.
 - [ ] Verify CI Quality, Check Shared Package Drift, and other release evidence
   checks on the released commit are green, or record every failing check with an
@@ -320,45 +322,30 @@ partial-failure runbook below instead.
 
 ### Partial-failure runbook
 
-A publication is partial when some job after the first PyPI upload failed or was
-cancelled: the companion is on PyPI but the CLI is not, the CLI is on PyPI but
-the GitHub release is missing, or a verification step failed.
+A publication is partial when the GitHub Release exists but a later job failed: the Pages
+deploy did not run or failed, or the index check or the install check failed.
 
 1. **Re-run the failed jobs of the same run; never re-dispatch first.**
    ```bash
    gh run rerun <run-id> --failed
    ```
-   A re-run reuses the artifacts this run already built and uploaded, so the
-   bytes are the ones PyPI may already hold. A new dispatch rebuilds them, and
-   a rebuilt sdist or wheel need not be byte-identical: PyPI never replaces a
-   filename, so the mismatch is permanent. Each publish job stages only the
-   files PyPI does not have yet and refuses a file PyPI holds with different
-   bytes; that refusal is the signal to stop, not to retry.
-2. **Check the hashes by hand** before and after the re-run, for each package
-   (`spec-kitty-services` against `SHA256SUMS-services.txt`, `spec-kitty-cli`
-   against `SHA256SUMS.txt`, both from the run's artifacts):
+   A re-run reuses the artifacts this run built, so the release assets keep their bytes.
+2. **A failed Pages deploy** is fixed in `docs-pages.yml`'s run (its `release-index` job
+   reads the Releases API); re-run it, or dispatch it on `main`:
    ```bash
-   gh run download <run-id> -n release-distributions -D /tmp/rel-cli
-   gh run download <run-id> -n companion-distributions -D /tmp/rel-svc
-   curl -fsS https://pypi.org/pypi/spec-kitty-cli/X.Y.Z/json \
-     | python3 -c 'import json,sys; [print(u["digests"]["sha256"]+"  dist/"+u["filename"]) for u in json.load(sys.stdin)["urls"]]' \
-     | sort | diff - <(sort /tmp/rel-cli/SHA256SUMS.txt) && echo "CLI: PyPI equals the build"
-   python3 scripts/release/pypi_publication.py verify --package spec-kitty-cli --version X.Y.Z \
-     --sums /tmp/rel-cli/SHA256SUMS.txt --repository spec-kitty/spec-kitty --attempts 1
-   python3 scripts/release/pypi_publication.py verify --package spec-kitty-services --version X.Y.Z \
-     --sums /tmp/rel-svc/SHA256SUMS-services.txt --repository spec-kitty/spec-kitty --attempts 1
+   gh workflow run docs-pages.yml --ref main
    ```
-   (The `curl | diff` line is the same for the companion with
-   `spec-kitty-services`, `dist-services/` and `/tmp/rel-svc/SHA256SUMS-services.txt`.)
-   An empty `diff` and exit 0 from `verify` are the pass. A file PyPI lacks is
-   fine before the re-run; a file PyPI holds with a different digest is not.
-3. **If PyPI holds different bytes for a filename**, stop: this build cannot
-   complete the version. Record the mismatch on the release issue and hand the
-   decision to the operator (usually: yank the version, see the Rollback
-   Procedure, and cut the next one). Do not publish over it with
-   `skip_companion` or a re-dispatch.
-4. Re-dispatch (from the tag, as in step 6) only when the run's artifacts have
-   expired (30 days) and nothing of the version is on PyPI.
+3. **Check the hashes by hand**: the index must list each file with the digest of the
+   release's checksum file.
+   ```bash
+   gh release download vX.Y.Z -p 'SHA256SUMS*.txt' -D /tmp/rel
+   python3 scripts/release/build_simple_index.py check --index-url https://docs.spec-kitty.ai/simple/ \
+     --project spec-kitty-cli --sums /tmp/rel/SHA256SUMS.txt \
+     --project spec-kitty-services --sums /tmp/rel/SHA256SUMS-services.txt --timeout 0
+   ```
+   The index leaves out (with a warning in the deploy log) any file whose GitHub digest
+   differs from its checksum file. If the release's own files differ, stop and hand the
+   decision to the operator (usually: delete the broken assets, cut the next version).
 
 ### 8. Open the Next Development Cycle
 
@@ -386,33 +373,29 @@ does not advance beyond latest tag" until this step lands (#4290).
 
 ### Package Availability
 
-- [ ] Verify PyPI shows the new version:
+- [ ] Verify the release index lists the new version and the extra resolves the companion:
   ```bash
-  python -m pip index versions spec-kitty-cli
+  python -m pip index versions --pre --index-url https://docs.spec-kitty.ai/simple/ spec-kitty-cli
+  python -m pip install --dry-run --pre --extra-index-url https://docs.spec-kitty.ai/simple/ "spec-kitty-cli[services]==X.Y.Z"
   ```
-- [ ] Verify the GitHub release is public and includes the wheel, sdist, and checksums.
-- [ ] Verify the companion shows the same version and the extra resolves it:
+- [ ] Verify the GitHub release is public and includes the wheel, sdist, companion wheels,
+  checksums and SBOM, and that a file's provenance verifies:
   ```bash
-  python -m pip index versions spec-kitty-services
-  python -m pip install --dry-run --pre "spec-kitty-cli[services]==X.Y.Z"
-  ```
-- [ ] If this is a prerelease, verify installation with:
-  ```bash
-  python -m pip install --upgrade --pre "spec-kitty-cli==X.Y.ZaN"
+  gh attestation verify spec_kitty_cli-X.Y.Z-py3-none-any.whl --repo spec-kitty/spec-kitty
   ```
 
 ### Installation and Upgrade
 
 - [ ] Test a fresh install:
   ```bash
-  python -m pip install --force-reinstall spec-kitty-cli==X.Y.Z
+  python -m pip install --force-reinstall --extra-index-url https://docs.spec-kitty.ai/simple/ spec-kitty-cli==X.Y.Z
   spec-kitty --version
   ```
 - [ ] Test an exact prerelease install path in a clean virtualenv:
   ```bash
   python -m venv /tmp/spec-kitty-release-check
   /tmp/spec-kitty-release-check/bin/python -m pip install --upgrade pip
-  /tmp/spec-kitty-release-check/bin/python -m pip install "spec-kitty-cli==X.Y.ZaN"
+  /tmp/spec-kitty-release-check/bin/python -m pip install --extra-index-url https://docs.spec-kitty.ai/simple/ "spec-kitty-cli==X.Y.ZaN"
   /tmp/spec-kitty-release-check/bin/spec-kitty --version
   ```
 - [ ] Test upgrade from the previous stable release on a sample project.
@@ -423,12 +406,12 @@ does not advance beyond latest tag" until this step lands (#4290).
 - [ ] If release-track policy changed, call it out explicitly:
   - `main` is the `4.x` release-candidate line until stable acceptance
   - `1.x-maintenance` is deprecated maintenance-only
-  - no new `1.x` PyPI releases are planned
+  - no new `1.x` releases are planned
 
 ## Maintenance-Line Policy
 
 - [ ] Only cut `1.x-maintenance` releases for critical fixes.
-- [ ] Do not publish new `1.x` releases to PyPI.
+- [ ] Do not publish new `1.x` releases.
 - [ ] If a `1.x-maintenance` release is needed, use GitHub tags/releases only and state clearly that the line is deprecated.
 
 ## Rollback Procedure
@@ -436,7 +419,7 @@ does not advance beyond latest tag" until this step lands (#4290).
 If a critical issue is discovered after release:
 
 1. Cut a hotfix from `vX.Y.Z` and release `X.Y.(Z+1)` as soon as practical.
-2. If the PyPI artifact is broken and no hotfix is ready yet, yank the PyPI release and update the GitHub release notes with the replacement plan.
+2. If a released artifact is broken and no hotfix is ready yet, mark the GitHub release as a pre-release or delete its broken assets (the next Pages deploy drops them from the index), and update the release notes with the replacement plan. A version still on PyPI (4.0.0rc8 or earlier) is yanked there.
 3. Prefer forward fixes over deleting published tags.
 
 ## Common Gotchas
@@ -477,8 +460,8 @@ sources — leave them.
   this is expected until the next cycle is open; see step 8 of the Release Process.
 - **Validation fails with "CHANGELOG.md lacks a populated section"**:
   add `## [X.Y.Z]` with real release notes before tagging.
-- **PyPI publish fails**:
-  check PyPI Trusted Publishing configuration for the workflow and repository, not a legacy token secret.
+- **The index check times out**:
+  check the `docs-pages.yml` run `publish-index` started (its `release-index` job and the deploy).
 - **Fresh install still shows the old version**:
   wait a few minutes for package indexes to refresh, then retry with `pip cache purge` if needed.
 - **Prerelease install does not resolve**:

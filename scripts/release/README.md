@@ -95,24 +95,25 @@ python scripts/release/check_exact_install.py \
   --package spec-kitty-cli \
   --version X.Y.Z \
   --from-index \
+  --extra-index-url https://docs.spec-kitty.ai/simple/ \
   --console-script spec-kitty \
   --console-arg=--version
 ```
 
-### `pypi_publication.py`
+### `build_simple_index.py`
 
-Stages and verifies a PyPI publication against the build's `SHA256SUMS` file
-(standard library only). `stage` copies into `--out` the files PyPI does not
-hold yet and refuses a filename PyPI holds with a different sha256 (PyPI never
-replaces a file). `verify` requires PyPI's files for the version to equal the
-checksum file and each to carry a provenance bundle from `--repository` /
-`--workflow`; it retries while PyPI does not show the upload yet.
+Builds and checks the release index, a PEP 503 simple index of the GitHub Releases (standard
+library only; ADR `docs/adr/4.x/2026-12-15-1`). `build` reads the Releases API and writes
+`index.html` plus one page per project, each file linking its release asset with the
+`#sha256=` digest from the release's own `SHA256SUMS*.txt`; a file whose GitHub digest
+disagrees with that checksum is left out with a warning. `docs-pages.yml` runs it and serves
+the tree at `https://docs.spec-kitty.ai/simple/`. `check` waits until a live index lists every
+file a checksum file names for a project with that digest, and fails at once on a mismatch.
 
 ```bash
-python scripts/release/pypi_publication.py stage --package spec-kitty-cli --version X.Y.Z \
-  --sums SHA256SUMS.txt --out pypi-upload
-python scripts/release/pypi_publication.py verify --package spec-kitty-cli --version X.Y.Z \
-  --sums SHA256SUMS.txt --repository spec-kitty/spec-kitty --attempts 1
+GH_TOKEN=... python3 scripts/release/build_simple_index.py build --repository spec-kitty/spec-kitty --out simple
+python3 scripts/release/build_simple_index.py check --index-url https://docs.spec-kitty.ai/simple/ \
+  --project spec-kitty-cli --sums SHA256SUMS.txt --timeout 0
 ```
 
 ## Workflow Integration

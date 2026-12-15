@@ -105,7 +105,6 @@ class TestPyPIProviderChannelGate:
     )
     @respx.mock
     def test_prerelease_requires_a_live_file(self, newer_files: list[dict[str, bool]], expected: str) -> None:
-        from specify_cli.core.upgrade_probe import probe_pypi
 
         payload = {
             "info": {"version": "3.2.7"},
@@ -117,7 +116,6 @@ class TestPyPIProviderChannelGate:
         }
         respx.get(_PYPI_URL).mock(return_value=httpx.Response(200, json=payload))
         assert PyPIProvider().get_latest("spec-kitty-cli", prerelease=True).version == expected
-        assert probe_pypi("3.2.7", prerelease=True).latest_pypi_version == expected
 
     @respx.mock
     def test_default_off_returns_stable_even_with_newer_rc_on_index(self) -> None:

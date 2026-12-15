@@ -33,7 +33,7 @@ Spec Kitty never silently upgrades itself and never touches projects you are not
 For new installations, prefer `pipx`:
 
 ```bash
-pipx install --pip-args=--pre spec-kitty-cli
+pipx install --pip-args="--pre --extra-index-url https://docs.spec-kitty.ai/simple/" spec-kitty-cli
 pipx ensurepath
 spec-kitty --version
 ```
@@ -47,12 +47,12 @@ installations.
 Other supported install methods:
 
 ```bash
-uv tool install --prerelease=allow spec-kitty-cli
+uv tool install --prerelease=allow --index https://docs.spec-kitty.ai/simple/ spec-kitty-cli
 ```
 
 ```bash
 # Inside an activated virtual environment or managed CI Python image
-python -m pip install --pre spec-kitty-cli
+python -m pip install --pre --extra-index-url https://docs.spec-kitty.ai/simple/ spec-kitty-cli
 ```
 
 Use `pip` when you are intentionally managing the Python environment yourself.
@@ -72,9 +72,9 @@ Spec Kitty detects your install method and prints the right command:
 
 | Install method | Upgrade command |
 |---|---|
-| pipx (preferred) | `pipx upgrade --pip-args=--pre spec-kitty-cli` |
-| pip (user) | `pip install --upgrade --user --pre spec-kitty-cli` |
-| pip (venv/system) | `pip install --upgrade --pre spec-kitty-cli` |
+| pipx (preferred) | `pipx upgrade --pip-args="--pre --extra-index-url https://docs.spec-kitty.ai/simple/" spec-kitty-cli` |
+| pip (user) | `pip install --upgrade --user --pre --extra-index-url https://docs.spec-kitty.ai/simple/ spec-kitty-cli` |
+| pip (venv/system) | `pip install --upgrade --pre --extra-index-url https://docs.spec-kitty.ai/simple/ spec-kitty-cli` |
 | Homebrew | `brew upgrade spec-kitty` |
 | System package | use your package manager |
 
@@ -233,7 +233,7 @@ spec-kitty agent tasks status --mission <mission>
 
 When `CI=1` is set (or stdout is not a TTY):
 
-- The nag is **suppressed** and no PyPI fetch is made.
+- The nag is **suppressed** and no release-index fetch is made.
 - The **project compatibility gate still runs** — incompatible projects exit with
   code 4 or 5 as normal.
 

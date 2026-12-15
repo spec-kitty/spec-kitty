@@ -33,6 +33,13 @@ def parse_args() -> argparse.Namespace:
         help="Optional pip --index-url for --from-index verification.",
     )
     parser.add_argument(
+        "--extra-index-url",
+        help=(
+            "Optional pip --extra-index-url for --from-index verification "
+            "(the release index; dependencies still resolve from PyPI)."
+        ),
+    )
+    parser.add_argument(
         "--python",
         default=sys.executable,
         help="Interpreter used to create the temporary virtualenv.",
@@ -157,6 +164,8 @@ def main() -> int:
         install_cmd = [*pip_cmd, "install", "--no-cache-dir"]
         if args.from_index and args.index_url:
             install_cmd.extend(["--index-url", args.index_url])
+        if args.from_index and args.extra_index_url:
+            install_cmd.extend(["--extra-index-url", args.extra_index_url])
         install_cmd.append(install_target)
         install = run(install_cmd)
         install_label = "index install" if args.from_index else "wheel install"

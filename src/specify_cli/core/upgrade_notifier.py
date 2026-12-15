@@ -5,7 +5,7 @@ This module is the rendering half of the WP09 feature. It:
 1. Honours ``SPEC_KITTY_NO_UPGRADE_CHECK=1`` opt-out (checked on every call).
 2. Reads / writes a per-user cache, ``upgrade-check.json`` inside
    :func:`kernel.user_dirs.user_cache_dir` (the one per-user authority, #6488).
-3. Probes PyPI via :mod:`upgrade_probe` only when the cache is missing or stale.
+3. Probes the release index via :mod:`upgrade_probe` only when the cache is missing or stale.
 4. Suppresses identical-channel notices within the cache TTL window (AC #4).
 5. Emits a single-line dim notice via Rich's ``Console.print``.
 
@@ -22,7 +22,7 @@ The notifier **never raises** to the caller. All exceptions inside the
 function are caught at the boundary; see :func:`maybe_emit_upgrade_notice`.
 
 This module applies the **secure-design-checklist** tactic to the new external
-surface (the PyPI probe) — see :mod:`upgrade_probe` for the full audit.
+surface (the release-index probe) — see :mod:`upgrade_probe` for the full audit.
 """
 
 from __future__ import annotations
@@ -172,8 +172,8 @@ def _is_fresh(
 
 _NOTICE_TEMPLATES: dict[UpgradeChannel, str] = {
     UpgradeChannel.ALREADY_CURRENT: ("[dim]spec-kitty-cli {version} — you are on the latest supported version.[/dim]"),
-    UpgradeChannel.AHEAD_OF_PYPI: ("[dim]spec-kitty-cli {version} — build is ahead of the latest PyPI release ({latest}). No upgrade required.[/dim]"),
-    UpgradeChannel.NO_UPGRADE_PATH: ("[dim]spec-kitty-cli {version} — installed from a non-PyPI build/channel. No PyPI upgrade path is available.[/dim]"),
+    UpgradeChannel.AHEAD_OF_PYPI: ("[dim]spec-kitty-cli {version} — build is ahead of the latest release ({latest}). No upgrade required.[/dim]"),
+    UpgradeChannel.NO_UPGRADE_PATH: ("[dim]spec-kitty-cli {version} — installed from a build the release index does not list. No upgrade path is available.[/dim]"),
     # UPGRADE_AVAILABLE intentionally emits no no-upgrade notice; the existing
     # upgrade nag owns that user-facing path.
     # UNKNOWN intentionally emits no notice (contract: "do not block on inability to probe").
@@ -226,7 +226,7 @@ def maybe_emit_upgrade_notice(
 
     1. Returns ``False`` immediately if ``SPEC_KITTY_NO_UPGRADE_CHECK=1``.
     2. Loads the cache; if fresh and pinned to ``cli_version``, uses it.
-    3. Otherwise probes PyPI (via :func:`upgrade_probe.probe_pypi`).
+    3. Otherwise probes the release index (via :func:`upgrade_probe.probe_pypi`).
     4. Suppresses the notice if the previous cache entry within TTL was the
        same channel AND the channel is ALREADY_CURRENT (anti-noise rule).
     5. Renders the notice via ``console.print``.

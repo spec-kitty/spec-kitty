@@ -514,10 +514,11 @@ def _default_latest_provider(*, network_suppressed: bool, profile: Any) -> Any:
 
     When network is suppressed, always use :class:`NoNetworkProvider`.
     Otherwise prefer ``profile.upgrade_provider``, then
-    :func:`resolve_upgrade_provider` (stock PyPI fallback).
+    :func:`resolve_upgrade_provider` (stock release-index fallback).
     """
-    from specify_cli.compat.provider import NoNetworkProvider, PyPIProvider
+    from specify_cli.compat.provider import NoNetworkProvider
     from specify_cli.distribution import resolve_upgrade_provider
+    from specify_cli.distribution.release_index import release_index_provider
 
     if network_suppressed:
         return NoNetworkProvider()
@@ -525,8 +526,8 @@ def _default_latest_provider(*, network_suppressed: bool, profile: Any) -> Any:
         return profile.upgrade_provider
     try:
         return resolve_upgrade_provider()
-    except Exception:  # noqa: BLE001 — fail-open to stock PyPI
-        return PyPIProvider()
+    except Exception:  # noqa: BLE001 — fail-open to the stock release index
+        return release_index_provider()
 
 
 def _write_nag_cache_for_fetch(
@@ -826,7 +827,7 @@ def plan(
         invocation: The parsed invocation context.
         latest_version_provider: Override for the version provider.
             Defaults to :class:`NoNetworkProvider` when
-            ``invocation.suppresses_network()`` else :class:`PyPIProvider`.
+            ``invocation.suppresses_network()`` else the profile's provider (stock: the release index).
         nag_cache: Override for the nag cache.
             Defaults to ``NagCache.default()``.
         config: Override for the upgrade configuration.
@@ -1001,8 +1002,8 @@ def _resolve_latest_version(
             reproduces the pre-WP05 provider call byte-for-byte (C-CHN-1).
     """
     if read_only and not query_latest:
-        if cache_record is not None and cache_record.latest_source == "pypi":
-            return cache_record.latest_version, "pypi", cache_record.fetched_at
+        if cache_record is not None and cache_record.latest_source != "none":
+            return cache_record.latest_version, cache_record.latest_source, cache_record.fetched_at
         return None, "none", None
     if cache_data_fresh:
         # Cache data is fresh — trust it; no network call.

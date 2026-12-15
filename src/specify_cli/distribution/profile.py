@@ -11,7 +11,7 @@ Precedence for :func:`resolve_distribution_profile`:
 Never raises. Multi-registration picks the first entry point name
 alphabetically (same deterministic rule as the upgrade-provider resolver).
 A registered profile that cannot be loaded or constructed resolves to the
-degraded sentinel instead of substituting the public-PyPI stock profile.
+degraded sentinel instead of substituting the stock profile.
 """
 
 from __future__ import annotations
@@ -23,11 +23,14 @@ from importlib.metadata import EntryPoint, entry_points
 from specify_cli.compat.provider import (
     LatestVersionProvider,
     NoNetworkProvider,
-    PyPIProvider,
 )
 from specify_cli.distribution.package_name import (
     DEFAULT_CLI_PACKAGE_NAME,
     resolve_cli_package_name,
+)
+from specify_cli.distribution.release_index import (
+    RELEASE_INDEX_URL,
+    release_index_provider,
 )
 from specify_cli.distribution.upgrade_provider import resolve_upgrade_provider
 
@@ -89,13 +92,17 @@ def clear_distribution_profile_cache() -> None:
 
 
 def stock_distribution_profile() -> DistributionProfile:
-    """Return the public-PyPI / ``spec-kitty-cli`` stock profile."""
+    """Return the stock ``spec-kitty-cli`` profile.
+
+    New versions are looked up on the release index, and upgrade commands add
+    it as an extra index: the CLI's own dependencies still resolve from PyPI.
+    """
     return DistributionProfile(
         package_name=DEFAULT_CLI_PACKAGE_NAME,
         package_aliases=(),
-        upgrade_provider=PyPIProvider(),
+        upgrade_provider=release_index_provider(),
         index_url=None,
-        extra_index_url=None,
+        extra_index_url=RELEASE_INDEX_URL,
         data_freshness_seconds=None,
         disable_public_pypi_notifier=False,
         version_label=None,
@@ -140,7 +147,7 @@ def _synthesize_from_phase1() -> DistributionProfile:
     try:
         provider: LatestVersionProvider | object | None = resolve_upgrade_provider()
     except Exception:
-        provider = PyPIProvider()
+        provider = release_index_provider()
 
     # Derive from the single stock definition so field defaults (index_url,
     # freshness TTL, notifier flag, …) live in one place and cannot drift; only
