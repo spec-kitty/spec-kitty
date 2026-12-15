@@ -1,0 +1,16 @@
+{
+  "created_at": "2026-12-15T06:23:30.691100+00:00",
+  "flattened": false,
+  "friendly_name": "RC9 nightly fixture reds",
+  "mid8": "01M9W5XM",
+  "mission_id": "01M9W5XMA9M56WPNX8C9GRKNN6",
+  "mission_number": null,
+  "mission_slug": "rc9-nightly-fixture-reds-01M9W5XM",
+  "mission_type": "software-dev",
+  "purpose_context": "This mission advances RC9 nightly fixture reds on claude/ub2-rc9-nightly-reds so stakeholders can track the work from mission creation onward.",
+  "purpose_tldr": "Bring stale nightly-only test fixtures in line with the acceptance and Mission-metadata refusals",
+  "slug": "rc9-nightly-fixture-reds-01M9W5XM",
+  "target_branch": "claude/ub2-rc9-nightly-reds",
+  "topology": "single_branch",
+  "topology_source": "explicit"
+}
