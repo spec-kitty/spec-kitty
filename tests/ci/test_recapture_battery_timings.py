@@ -670,17 +670,16 @@ def test_the_downloaded_artefact_is_the_one_the_nightly_backstop_uploads() -> No
     assert NIGHTLY_WORKFLOW.name == battery.NIGHTLY_WORKFLOW
 
 
-def test_the_job_timeout_still_covers_the_capture_budget_plus_the_battery_step() -> None:
-    import re
+def test_the_job_timeout_covers_the_merge_and_the_battery_step() -> None:
 
+    # Since the parallel capture (2026-12-15) the module captures run in their own jobs; this
+    # job merges their output (JSON only), so its limit covers setup, the battery step and publish.
     job = _recapture_job()
-    capture_step = job["steps"][_step_index(job["steps"], "capture")]
-    budget_match = re.search(r"--budget-seconds\s+(\d+)", capture_step["run"])
-    assert budget_match is not None
+    merge_step = job["steps"][_step_index(job["steps"], "capture")]
+    assert "--budget-seconds" not in merge_step["run"] and "recapture_shard_timings merge" in merge_step["run"]
     battery_step = job["steps"][_step_index(job["steps"], "battery")]
-    setup_and_publish = 10 * 60
-    capture = int(budget_match.group(1)) + recapture.DEFAULT_CAPTURE_TIMEOUT_SECONDS + recapture.MERGE_PARTS_TIMEOUT_SECONDS
-    total = capture + int(battery_step["timeout-minutes"]) * 60 + setup_and_publish
+    setup_merge_and_publish = 10 * 60
+    total = int(battery_step["timeout-minutes"]) * 60 + setup_merge_and_publish
     assert total <= int(job["timeout-minutes"]) * 60
 
 
