@@ -1,0 +1,35 @@
+{
+  "version": 1,
+  "mission_slug": "rc9-nightly-fixture-reds-01M9W5XM",
+  "mission_id": "01M9W5XMA9M56WPNX8C9GRKNN6",
+  "mission_branch": "claude/ub2-rc9-nightly-reds",
+  "target_branch": "claude/ub2-rc9-nightly-reds",
+  "lanes": [
+    {
+      "lane_id": "lane-planning",
+      "wp_ids": [
+        "WP01",
+        "WP02"
+      ],
+      "write_scope": [
+        "tests/_meta_write_support.py",
+        "tests/integration/test_consolidate_canceled_planning_wp.py",
+        "tests/integration/test_consolidate_upgraded_mission_recovery.py",
+        "tests/integration/test_coord_closeout_recovery_7544.py",
+        "tests/migration/test_birth_cutover.py",
+        "tests/scenarios/consolidate/sparse-checkout.feature",
+        "tests/scenarios/status/event-traceability.feature",
+        "tests/specify_cli/test_analysis_report.py",
+        "tests/specify_cli/test_cli/test_map_requirements.py",
+        "tests/specify_cli/upgrade/test_upgrade_single_branch_mission_journey.py"
+      ],
+      "predicted_surfaces": [],
+      "depends_on_lanes": [],
+      "parallel_group": 0
+    }
+  ],
+  "computed_at": "2026-12-15T06:26:20.001364+00:00",
+  "computed_from": "dependency_graph+ownership",
+  "planning_artifact_wps": [],
+  "planning_commit_sha": "60f1d972e5b7c2332d750ef1815864f24ddb4918"
+}
