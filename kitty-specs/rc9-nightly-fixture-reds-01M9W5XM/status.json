@@ -34,7 +34,8 @@
       "shell_pid": 4544,
       "shell_pid_created_at": "1797316023.38",
       "subtasks": {
-        "T001": "done"
+        "T001": "done",
+        "T002": "done"
       }
     },
     "WP02": {
