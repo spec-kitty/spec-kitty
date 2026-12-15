@@ -72,9 +72,9 @@ __all__ = [
     "regenerate",
 ]
 
-#: The PAT secret NAME (never a value). Shared, for now, with ``ci-shard-recapture.yml``;
-#: a dedicated secret is tracked in spec-kitty/spec-kitty#6986. Never ``GITHUB_TOKEN``.
-SECRET_NAME = "CHARTER_SHARD_RECAPTURE_TOKEN"  # noqa: S105  # env-var name, not a secret value
+#: The PAT secret NAME (never a value): this workflow's own token (open-kitty/spec-kitty#6986),
+#: no longer shared with ``ci-shard-recapture.yml``. Never ``GITHUB_TOKEN``.
+SECRET_NAME = "DOCS_INDEX_REGEN_TOKEN"  # noqa: S105  # env-var name, not a secret value
 
 #: The repository the bot proposes to; a fork skips the publish phase.
 CORE_REPOSITORY = "open-kitty/spec-kitty"

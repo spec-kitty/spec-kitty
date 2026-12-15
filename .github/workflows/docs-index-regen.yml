@@ -22,10 +22,10 @@
 #   * The PAT, never GITHUB_TOKEN, pushes and opens the PR, so the bot PR triggers normal
 #     per-PR CI like a human-authored one (a GITHUB_TOKEN push would not).
 #
-# Secret: the shared CHARTER_SHARD_RECAPTURE_TOKEN PAT is reused as an INTERIM measure
-# (the token ci-shard-recapture.yml already uses); a dedicated secret is tracked in
-# spec-kitty/spec-kitty#6986. It needs `contents: write` and `pull-requests: write` on
-# this repository.
+# Secret: DOCS_INDEX_REGEN_TOKEN, this workflow's own token (open-kitty/spec-kitty#6986; it
+# replaced the CHARTER_SHARD_RECAPTURE_TOKEN shared with ci-shard-recapture.yml on 2026-12-15).
+# A fine-grained PAT (or GitHub App token) for this repository only, with Contents: read and
+# write and Pull requests: read and write (Metadata: read is implied).
 #
 # Triggers: a push to `main` that touches docs/** (the bot PR's own merge re-runs it
 # once and finds nothing to do), a daily backstop and manual dispatch. No
@@ -40,8 +40,8 @@ on:
     paths:
       - 'docs/**'
   schedule:
-    # 05:37 UTC daily -- off a round minute and away from ci-nightly.yml (17 3 * * *),
-    # ci-shard-recapture.yml (41 4 * * *) and ci-stale-running-sweep.yml (23 */4 * * *).
+    # 05:37 UTC daily -- off a round minute and away from ci-nightly.yml (17 3 * * *)
+    # and ci-shard-recapture.yml (41 4 * * *).
     - cron: '37 5 * * *'
   workflow_dispatch:
 
@@ -87,6 +87,6 @@ jobs:
       - name: Publish the regeneration proposal
         if: ${{ steps.regen.outputs.changed == 'true' && github.repository == 'open-kitty/spec-kitty' }}
         env:
-          CHARTER_SHARD_RECAPTURE_TOKEN: ${{ secrets.CHARTER_SHARD_RECAPTURE_TOKEN }}
+          DOCS_INDEX_REGEN_TOKEN: ${{ secrets.DOCS_INDEX_REGEN_TOKEN }}
         run: |
           uv run --frozen python -m scripts.ci.regen_docs_index publish

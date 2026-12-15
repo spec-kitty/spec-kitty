@@ -52,8 +52,8 @@ def test_the_surface_definition_is_stdlib_only() -> None:
     assert imported <= {"__future__", "re"}
 
 
-def test_secret_is_the_shared_recapture_pat_never_github_token() -> None:
-    assert regen.SECRET_NAME == "CHARTER_SHARD_RECAPTURE_TOKEN"
+def test_secret_is_its_own_pat_never_github_token() -> None:
+    assert regen.SECRET_NAME == "DOCS_INDEX_REGEN_TOKEN"
     assert regen.REGEN_BRANCH == "ci/regen-docs-index"
 
 
@@ -376,7 +376,7 @@ def test_workflow_hands_the_pat_to_the_publish_step_only(workflow: dict[Any, Any
     secret_steps = [step for step in steps if "secrets." in str(step)]
     assert len(secret_steps) == 1
     publish = secret_steps[0]
-    assert publish["env"] == {regen.SECRET_NAME: "${{ secrets.CHARTER_SHARD_RECAPTURE_TOKEN }}"}
+    assert publish["env"] == {regen.SECRET_NAME: "${{ secrets.DOCS_INDEX_REGEN_TOKEN }}"}
     assert "regen_docs_index publish" in publish["run"]
     assert publish["if"] == "${{ steps.regen.outputs.changed == 'true' && github.repository == 'open-kitty/spec-kitty' }}"
     regenerate = next(step for step in steps if step.get("id") == "regen")
@@ -395,8 +395,8 @@ def test_workflow_checkout_persists_no_credential_and_pins_the_recapture_actions
             assert f"uses: {step['uses']}" in recapture_text, f"{step['uses']} is not the SHA ci-shard-recapture.yml pins"
 
 
-def test_workflow_header_marks_the_shared_token_as_interim() -> None:
+def test_workflow_header_names_its_own_token_and_its_rights() -> None:
     header = WORKFLOW_PATH.read_text(encoding="utf-8").split("name:", 1)[0]
-    assert "CHARTER_SHARD_RECAPTURE_TOKEN" in header
-    assert "spec-kitty/spec-kitty#6986" in header
-    assert "INTERIM" in header
+    assert "DOCS_INDEX_REGEN_TOKEN" in header
+    assert "open-kitty/spec-kitty#6986" in header
+    assert "Contents: read and" in header and "Pull requests: read and write" in header
