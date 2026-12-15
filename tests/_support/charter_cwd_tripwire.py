@@ -96,9 +96,10 @@ from collections.abc import Callable, Iterator, Sequence
 from importlib.machinery import ModuleSpec
 from pathlib import Path
 from types import ModuleType
-from typing import Any
 
 import pytest
+
+from tests._support.on_import import AfterExecLoader as _AfterExecLoader
 
 #: The checkout that contains this ``tests/`` tree: the repository root checkout, or the linked worktree pytest runs from.
 INVOKING_CHECKOUT = Path(__file__).resolve().parents[2]
@@ -221,35 +222,6 @@ class _Tripwire:
             if getattr(module, GUARD_NAME, None) is wrapper:
                 patch.undo()
         self._installed.clear()
-
-
-class _AfterExecLoader(importlib.abc.Loader):
-    """Run the real loader, then ``after``. Everything else is the real loader's."""
-
-    def __init__(self, inner: importlib.abc.Loader, after: Callable[[], None]) -> None:
-        self._inner = inner
-        self._after = after
-
-    def create_module(self, spec: ModuleSpec) -> ModuleType | None:
-        return self._inner.create_module(spec)
-
-    def exec_module(self, module: ModuleType) -> None:
-        try:
-            self._inner.exec_module(module)
-        finally:
-            self._hand_back_real_loader(module)
-        self._after()
-
-    def _hand_back_real_loader(self, module: ModuleType) -> None:
-        """Point the module and its spec at the real loader again, so this proxy does not outlive the import."""
-        spec = getattr(module, "__spec__", None)
-        if spec is not None and spec.loader is self:
-            spec.loader = self._inner
-        if getattr(module, "__loader__", None) is self:
-            module.__loader__ = self._inner
-
-    def __getattr__(self, name: str) -> Any:
-        return getattr(self._inner, name)
 
 
 #: Names whose (re-)execution re-binds the guard: the package, whose ``__init__`` imports the command modules, and each

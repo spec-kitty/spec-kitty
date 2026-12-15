@@ -15,11 +15,7 @@ burn-down ``scripts/docs/retired_surface_burndown.yaml``, each with the section 
   lower its count, so the list shrinks);
 * ``REFILL``: a burn-down pair the landing set ``scripts/docs/retired_surface_landing.yaml`` does
   not list, or a count above the landing one: the burn-down only shrinks, so a swap (drain one
-  pair, add another, same count) fails here on its own;
-* ``BASELINE``: the number of burned-down pairs, :data:`BURN_DOWN`, differs from
-  ``test_retired_surface_gate.burn_down`` in ``tests/architectural/_baselines.yaml``. A pull
-  request that drains a pair lowers that number with it, so a drained pair put back is above
-  it. The shared ratchet there also fails on growth.
+  pair, add another, same count) fails here on its own.
 
 The body, the ``title`` and the ``description`` are scanned: they are what the site publishes.
 It runs in the always-on ``docs-lint`` job::
@@ -32,7 +28,6 @@ Exit 0 when clean, 1 with one line per finding on stderr. No git history is read
 from __future__ import annotations
 
 import argparse
-import functools
 import sys
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
@@ -54,11 +49,8 @@ __all__ = [
     "DEFAULT_BURNDOWN",
     "BurnDownEntry",
     "BurnDownError",
-    "DEFAULT_BASELINES",
-    "baseline_findings",
     "burn_down_counts",
     "check",
-    "load_baseline",
     "DEFAULT_LANDING",
     "load_burndown",
     "load_landing",
@@ -72,10 +64,6 @@ __all__ = [
 DEFAULT_BURNDOWN: Final[Path] = _REPO_ROOT / "scripts" / "docs" / "retired_surface_burndown.yaml"
 #: The burn-down as it stood at landing, frozen: the burn-down may only shrink from it.
 DEFAULT_LANDING: Final[Path] = _REPO_ROOT / "scripts" / "docs" / "retired_surface_landing.yaml"
-#: The one authority for the burn-down's pair count (``test_retired_surface_gate.burn_down``).
-DEFAULT_BASELINES: Final[Path] = _REPO_ROOT / "tests" / "architectural" / "_baselines.yaml"
-_BASELINE_SECTION: Final[str] = "test_retired_surface_gate"
-_BASELINE_LEAF: Final[str] = "burn_down"
 _DEFAULT_DOCS: Final[Path] = _REPO_ROOT / "docs"
 BURNDOWN_KIND: Final[str] = "retired-surface-burndown"
 _LANDING_KIND: Final[str] = "retired-surface-landing"
@@ -197,77 +185,27 @@ def refill_findings(counts: Mapping[tuple[str, str], int], landing: Mapping[tupl
     ]
 
 
-def load_baseline(path: Path) -> int:
-    """The recorded burn-down pair count, ``test_retired_surface_gate.burn_down`` in *path*."""
-    data: Any = yaml.safe_load(path.read_text(encoding="utf-8"))
-    section = data.get(_BASELINE_SECTION) if isinstance(data, Mapping) else None
-    value = section.get(_BASELINE_LEAF) if isinstance(section, Mapping) else None
-    if not isinstance(value, int):
-        raise BurnDownError(f"{path} must record {_BASELINE_SECTION}.{_BASELINE_LEAF} as an integer")
-    return value
-
-
-def baseline_findings(pairs: frozenset[tuple[str, str]], baseline: int) -> list[str]:
-    """``BASELINE`` findings: the burn-down's pair count must equal the recorded baseline.
-
-    Equality, not only "at most", makes leaving one-way for this gate: a pull request that
-    drains a pair lowers the baseline with it, and a drained pair put back is then above the
-    baseline. (The shared ratchet in ``tests/architectural/test_ratchet_baselines.py`` only
-    fails on growth; this check is the gate's own and changes no other key.)
-    """
-    count = len(pairs)
-    if count > baseline:
-        return [f"BASELINE the burn-down holds {count} pairs, above the recorded {baseline}: a pair was added back; fix the page instead"]
-    if count < baseline:
-        return [
-            f"BASELINE the burn-down holds {count} pairs, below the recorded {baseline}: lower "
-            f"{_BASELINE_SECTION}.{_BASELINE_LEAF} in tests/architectural/_baselines.yaml to {count} in the same pull request"
-        ]
-    return []
-
-
 def main(argv: list[str] | None = None) -> int:
     """Run the gate; exit 1 on any finding."""
     parser = argparse.ArgumentParser(prog="retired_surface_gate", description="Fail when a published living page newly names a retired surface.")
     parser.add_argument("--docs-root", type=Path, default=_DEFAULT_DOCS)
     parser.add_argument("--burndown", type=Path, default=DEFAULT_BURNDOWN)
-    parser.add_argument("--baselines", type=Path, default=DEFAULT_BASELINES)
     parser.add_argument("--landing", type=Path, default=DEFAULT_LANDING)
     args = parser.parse_args(argv)
     entries = load_burndown(args.burndown)
     counts = burn_down_counts(entries)
-    findings = (
-        check(args.docs_root, entries) + refill_findings(counts, load_landing(args.landing)) + baseline_findings(frozenset(counts), load_baseline(args.baselines))
-    )
+    findings = check(args.docs_root, entries) + refill_findings(counts, load_landing(args.landing))
     for finding in findings:
         print(finding, file=sys.stderr)
     if findings:
         print(
             "retired_surface_gate: name the replacement the 'retired:' note gives, or drop the mention where it "
-            "gives none. A STALE entry leaves scripts/docs/retired_surface_burndown.yaml, and "
-            "test_retired_surface_gate.burn_down in tests/architectural/_baselines.yaml is lowered to match "
-            "in the same pull request.",
+            "gives none. A STALE entry leaves scripts/docs/retired_surface_burndown.yaml in the same pull request.",
             file=sys.stderr,
         )
         return 1
     print("retired_surface_gate: clean")
     return 0
-
-
-@functools.cache
-def _burn_down() -> frozenset[tuple[str, str]]:
-    return frozenset(burn_down_counts(load_burndown(DEFAULT_BURNDOWN)))
-
-
-def __getattr__(name: str) -> frozenset[tuple[str, str]]:
-    """``BURN_DOWN``: the burned-down (page, surface) pairs, read on first use, not at import.
-
-    Their count is ratcheted in ``tests/architectural/_baselines.yaml``. A module attribute
-    (not a function) because the shared ratchet reads it by name.
-    """
-    if name == "BURN_DOWN":
-        return _burn_down()
-    raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
 
 
 if __name__ == "__main__":  # pragma: no cover - CLI entry point

@@ -108,8 +108,7 @@ allowlist identity ADR under ``docs/adr/4.x/``.
 To add an entry, first try to wire the symbol, drop it from ``__all__`` or
 delete it. If an exception is genuinely warranted, add a ``(module, name)``
 entry to the YAML file under the right category, with a rationale and, where
-the category requires one, a follow-up issue (FR-303). The file's size is
-capped by the shrink-only ratchet in ``_baselines.yaml``.
+the category requires one, a follow-up issue (FR-303).
 """
 
 from __future__ import annotations

@@ -28,6 +28,7 @@ from specify_cli.status.models import TransitionRequest
 from tests.lane_test_utils import commit_lane_implementation, derive_mission_id, write_single_lane_manifest
 
 import pytest
+from tests._meta_write_support import ACCEPTED_META_FIELDS
 
 pytestmark = pytest.mark.git_repo
 
@@ -1100,6 +1101,44 @@ class TestStartReview:
 
 
 class TestTransition:
+    def test_rejection_from_for_review_records_the_reviewer_role(self, tmp_path):
+        """#8099: a transition that records a review verdict records its actor as the reviewer."""
+        repo_root, mission_dir = _make_mission(tmp_path, "099-test-mission")
+        from specify_cli.status.emit import emit_status_transition
+
+        for lane in ("claimed", "in_progress", "for_review"):
+            emit_status_transition(TransitionRequest(feature_dir=mission_dir, mission_slug="099-test-mission", wp_id="WP01", to_lane=lane, actor="claude"))
+        verdict = json.dumps({"reviewer": "codex", "verdict": "changes_requested", "reference": "review:WP01"})
+
+        with patch("specify_cli.orchestrator_api._common._get_main_repo_root", return_value=repo_root):
+            result = runner.invoke(
+                app,
+                [
+                    "transition",
+                    "--mission",
+                    "099-test-mission",
+                    "--wp",
+                    "WP01",
+                    "--to",
+                    "planned",
+                    "--actor",
+                    "codex",
+                    "--force",
+                    "--note",
+                    "rework",
+                    "--review-ref",
+                    "review:WP01",
+                    "--review-result-json",
+                    verdict,
+                ],
+            )
+
+        assert result.exit_code == 0, result.output
+        rows = [json.loads(line) for line in (mission_dir / "status.events.jsonl").read_text(encoding="utf-8").splitlines() if line.strip()]
+        last = [row for row in rows if "to_lane" in row][-1]
+        assert (last["from_lane"], last["to_lane"]) == ("for_review", "planned")
+        assert last["actor"]["role"] == "reviewer", last["actor"]
+
     def test_invalid_transition_rejected(self, tmp_path):
         repo_root, mission_dir = _make_mission(tmp_path, "099-test-mission")
         mission_slug = "099-test-mission"
@@ -1723,6 +1762,8 @@ class TestMergeMission:
 
     def test_merge_success(self, tmp_path):
         repo_root, mission_dir = _make_mission(tmp_path, "099-test-mission")
+        meta_path = mission_dir / "meta.json"  # #8241: consolidate-mission refuses an unaccepted Mission
+        meta_path.write_text(json.dumps({**json.loads(meta_path.read_text(encoding="utf-8")), **ACCEPTED_META_FIELDS}), encoding="utf-8")
         mission_slug = "099-test-mission"
 
         mock_preflight = MagicMock()
@@ -1769,6 +1810,8 @@ class TestMergeMission:
 
     def test_rebase_strategy_success(self, tmp_path):
         repo_root, mission_dir = _make_mission(tmp_path, "099-test-mission")
+        meta_path = mission_dir / "meta.json"  # #8241: consolidate-mission refuses an unaccepted Mission
+        meta_path.write_text(json.dumps({**json.loads(meta_path.read_text(encoding="utf-8")), **ACCEPTED_META_FIELDS}), encoding="utf-8")
         mission_slug = "099-test-mission"
 
         mock_preflight = MagicMock()
@@ -1820,6 +1863,7 @@ class TestMergeMission:
         meta = json.loads(meta_path.read_text(encoding="utf-8"))
         meta["mission_number"] = 99
         meta["mission_type"] = "research"
+        meta.update(ACCEPTED_META_FIELDS)  # #8241: consolidate-mission refuses an unaccepted Mission
         meta_path.write_text(json.dumps(meta, indent=2, sort_keys=True) + "\n", encoding="utf-8")
 
         lane = MagicMock()

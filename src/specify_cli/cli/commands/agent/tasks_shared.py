@@ -45,13 +45,13 @@ from specify_cli.coordination.surface_authority import (
 )
 from specify_cli.cli.commands.agent.tasks_outline import TaskIdResolutionOutcome, TaskIdResult
 from specify_cli.cli.commands.agent.tasks_parsing_validation import (
+    LaneFilesLeftUncommitted,
     LaneSpecsDiffUnreadableError,
     _validate_ready_for_review as _seam_validate_ready_for_review,
 )
 from specify_cli.cli.selector_resolution import resolve_mission_handle
-from specify_cli.coordination.coherence import is_coord_residue_churn
-from specify_cli.mission_v1.events import is_mission_event_log_path
-from specify_cli.core.constants import KITTY_SPECS_DIR, is_occurrence_map_path
+from specify_cli.core.constants import KITTY_SPECS_DIR
+from specify_cli.lanes.lane_specs_hygiene import is_tool_written_lane_specs_path
 from specify_cli.core.vcs.git import git_diff_names_checked, merge_base_changed_files_checked
 from specify_cli.paths import RUNTIME_STATE_DIR_NAME
 from specify_cli.mission_metadata import resolve_mission_identity
@@ -630,6 +630,7 @@ def _validate_ready_for_review(
     review_base_ref: str | None = None,
     check_kitty_specs: bool = True,
     json_output: bool = False,
+    left_out: LaneFilesLeftUncommitted | None = None,
 ) -> tuple[bool, list[str]]:
     """Validate that WP is ready for review by checking for uncommitted changes.
 
@@ -656,6 +657,7 @@ def _validate_ready_for_review(
         review_base_ref=review_base_ref,
         check_kitty_specs=check_kitty_specs,
         json_output=json_output,
+        left_out=left_out,
         get_main_repo_root=_tasks.get_main_repo_root,
         get_mission_type=_tasks.get_mission_type,
         get_feature_target_branch=_tasks.get_feature_target_branch,
@@ -781,37 +783,10 @@ def _list_wp_branch_mission_specs_changes(worktree_path: Path, base_branch: str)
             continue
         if path in seen:
             continue
-        # #2980: a bulk-edit mission's own occurrence map is the single permitted
-        # kitty-specs/ lane write (DIRECTIVE_035). Honor the same exception the
-        # pre-commit guard applies, expressed once in is_occurrence_map_path, so
-        # the two kitty-specs guards agree instead of warn-here / block-there.
-        if is_occurrence_map_path(path):
-            continue
-        # FIX-M2-04: a coord-topology lane branch is PARENTED on the
-        # coordination branch (worktree_allocator.py module docstring, #1348
-        # WP04) and then FR-009-merges the recorded planning commit on top
-        # (PlanningCommitMergeConflictError's docstring, #2993) — so the
-        # lane branch's own history legitimately contains the coordination
-        # branch's COORD-partition commits (status.events.jsonl / status.json
-        # / acceptance-matrix.json / issue-matrix.md / decisions.events.jsonl
-        # / tracer files / review-cycle artifacts). Those files can never be
-        # byte-identical to the planning branch's tip — the coordination
-        # branch writes them from its own independent history, never mirrors
-        # the planning branch — so ``_filter_by_planning_tip_content`` cannot
-        # exempt them and every coord-topology mission tripped this guard
-        # structurally (not from anything an implementer committed). Classify
-        # by declared MissionArtifactKind, the same coord-residue authority
-        # ``implement.py``/``implement_cores.py`` already use to drop these
-        # SAME kinds from the sibling primary-root claim commit, so both
-        # guards agree on what "lane contamination" means.
-        if is_coord_residue_churn(path):
-            continue
-        # #5938: ``next`` commits this Mission's event log on the coordination
-        # branch, so a lane parented there inherits it exactly like the
-        # status pair above. It is tool-written and append-only, never
-        # implementer work; it has no artifact kind on purpose (#5669), so it
-        # is recognised by its one structural predicate instead.
-        if is_mission_event_log_path(path):
+        # One rule with the pre-commit guard (#5744): the occurrence map (#2980),
+        # coordination residue a coord-parented lane inherits (FIX-M2-04) and the
+        # Mission event log (#5938) are tool-written, never implementer work.
+        if is_tool_written_lane_specs_path(path):
             continue
         seen.add(path)
         candidates.append(path)

@@ -27,6 +27,7 @@ from pathlib import Path
 import pytest
 
 from tests.integration.test_6715_consolidate_lane_evidence import _BANNER, _Mission, _git, _sk, accept, drive, lanes_of, setup_mission
+from tests._meta_write_support import record_fixture_acceptance
 
 pytestmark = [pytest.mark.integration, pytest.mark.git_repo, pytest.mark.timeout(1200)]
 
@@ -107,6 +108,7 @@ def test_the_attestation_lifts_implementation_missing_for_an_independently_revie
 def test_the_attestation_never_lifts_review_not_independent(tmp_path: Path) -> None:
     mission = setup_mission(tmp_path, "coord")
     _drive_mission(mission, wp02_reviewer="claude")
+    record_fixture_acceptance(mission.repo, mission.slug)  # #8241: committed before the snapshot, so consolidate's helper call is a no-op
     main_before = _git(mission.repo, "rev-parse", "main")
 
     refused = _sk(mission, "consolidate", "--mission", mission.slug, "--attest-no-implementation", "WP02", "--attest-reason", "docs-only")

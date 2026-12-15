@@ -398,15 +398,9 @@ def test_windows_case_folding_is_not_full_unicode_casefold(monkeypatch: pytest.M
 def test_owned_checkout_module_declares_no_specify_cli_import() -> None:
     """Statically pins C-003: the module's own source imports nothing from ``specify_cli``.
 
-    A *runtime* ``"specify_cli" not in sys.modules`` assertion after ``import
-    mission_runtime.owned_checkout`` cannot be used here: importing a
-    submodule always imports its parent package first, and
-    ``mission_runtime/__init__.py`` already transitively imports
-    ``specify_cli`` (pre-existing, unrelated to this module) via sibling
-    submodules. The static source check plus ``test_layer_rules.py``'s
-    ``mission_runtime -> specify_cli`` outbound ledger (which this module
-    does not grow) are the two checks the T001 checklist names as
-    alternatives.
+    This static check also covers function-local imports. The runtime half
+    (``import mission_runtime`` loads no ``specify_cli`` module) is pinned for
+    the whole package by ``test_package_cold_import.py``.
     """
     import ast
 

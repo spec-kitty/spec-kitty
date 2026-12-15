@@ -54,10 +54,11 @@ from specify_cli.cli.commands._owned_checkout import (
     OwnedCheckoutOption,
     resolve_owned_or_refuse,
 )
-from specify_cli.cli.console import console
+from specify_cli.cli.console import console, err_console
 from specify_cli.cli.selector_resolution import resolve_mission_handle
 from specify_cli.core.owned_mission import LIFECYCLE_OWNED_TOPOLOGIES
 from specify_cli.core.paths import locate_project_root
+from specify_cli.coordination.write_seam import WRITE_SUCCESS_STATUSES, open_consolidation_record_warning, restore_uncommitted_write
 from specify_cli.git.protection_policy import ProtectionPolicy
 from specify_cli.status import (
     BOUNDED_STATUS_LOCK_TIMEOUT_SECONDS,
@@ -83,7 +84,6 @@ if TYPE_CHECKING:
 #: shape (data-model.md "Entity: Write-routing result").
 _ZERO_WRITE_REFUSAL_DEFERRED_TO = "#3033"
 
-_WRITE_SUCCESS_STATUSES = frozenset({"committed", "unchanged"})
 
 #: #7990: the payload status of a write that committed to a branch the consolidated Mission never lands again.
 _STATUS_STRANDED = "stranded"
@@ -109,26 +109,6 @@ def _uncommitted(path: Path) -> bool:
         return bool(status_entries(path.parent, pathspecs=(path.name,)))
     except GitCommandError:
         return False
-
-
-def _restore_uncommitted(path: Path, prior: bytes | None) -> bool:
-    """#7971: put *path* back to *prior* when a write left it changed and uncommitted; True when it did.
-
-    A write the seam did not commit must not leave the matrix silently modified. The file is
-    restored only while git reports it changed against its checkout's ``HEAD`` (an uncommitted
-    copy), so a write that did commit is never undone. *prior* ``None``: the file did not exist.
-    """
-    if not path.exists() and prior is None:
-        return False
-    if path.exists() and prior is not None and path.read_bytes() == prior:
-        return False
-    if not _uncommitted(path):
-        return False
-    if prior is None:
-        path.unlink()
-    else:
-        path.write_bytes(prior)
-    return True
 
 
 class IssueVerdictError(Exception):
@@ -382,7 +362,7 @@ def _locked_reread_splice_and_write(
             matrix_dir=matrix_dir,
             owned=owned,
         )
-        restored = result.status not in _WRITE_SUCCESS_STATUSES and _restore_uncommitted(matrix_path, prior)
+        restored = result.status not in WRITE_SUCCESS_STATUSES and restore_uncommitted_write(matrix_path, prior)
         return _MatrixWrite(result=result, restored=restored)
 
 
@@ -516,7 +496,7 @@ def do_issue_verdict(
 
     result = written.result
     payload: dict[str, object] = {
-        "ok": result.status in _WRITE_SUCCESS_STATUSES,
+        "ok": result.status in WRITE_SUCCESS_STATUSES,
         "kind": "ISSUE_MATRIX",
         "destination_surface": result.destination_surface,
         "row_or_entry_ref": issue_ref,
@@ -536,6 +516,9 @@ def do_issue_verdict(
         payload["ok"] = False
         payload["status"] = _STATUS_STRANDED
         payload["stranded"] = stranded
+    warning = open_consolidation_record_warning(root, mission_slug, result)
+    if warning is not None:
+        err_console.print(warning, markup=False, soft_wrap=True)
     return payload
 
 
@@ -589,13 +572,44 @@ def _resume_pending(root: Path, feature_dir: Path) -> bool:
         return True
 
 
+def _committed_on_unintegrated_branch(feature_dir: Path, destination: str) -> bool:
+    """Whether *destination* is a branch of this Mission that nothing integrates once it has landed.
+
+    Those are the Mission's declared ``coordination_branch`` and its code lane branches (read from
+    ``lanes.json``), both retained by ``consolidate --keep-branch``. Any other branch (the target,
+    the branch a published Mission landed on, an operator topic branch) is not stranded (#8230).
+    Unknown counts as stranded, so the write is reported as not landed with a recovery that works
+    either way (as :func:`_resume_pending`): an unreadable ``meta.json``, or an unreadable
+    ``lanes.json`` on a Mission with a coordination or lanes topology.
+    """
+    from specify_cli.core.paths import MissionMetaReadError, load_meta_fail_closed
+    from specify_cli.lanes.branch_naming import PLANNING_LANE_ID, code_lane_branch_name
+    from specify_cli.lanes.persistence import CorruptLanesError, read_lanes_json
+
+    try:
+        meta = load_meta_fail_closed(feature_dir) or {}
+    except MissionMetaReadError:
+        return True
+    if meta.get("coordination_branch") == destination:
+        return True
+    try:
+        manifest = read_lanes_json(feature_dir)
+    except CorruptLanesError:
+        return bool(meta.get("coordination_branch")) or meta.get("topology") in {"lanes", "lanes_with_coord", "coord"}
+    if manifest is None:
+        return False
+    return any(lane.lane_id != PLANNING_LANE_ID and code_lane_branch_name(manifest.mission_slug, lane.lane_id) == destination for lane in manifest.lanes)
+
+
 def _stranded_on_retained_branch(root: Path, mission_slug: str, feature_dir: Path, matrix_dir: Path, result: WriteSeamResult) -> dict[str, str] | None:
     """#7990: a commit on a branch that a landed Mission never brings to its target again, with how to land it.
 
-    After ``consolidate --keep-branch --keep-worktree`` the coordination branch stays the write
-    surface (the resolver leaves the consolidated phase's routing unchanged), but no later run
-    lands it: the commit sits there while the target keeps the old row. ``None`` when the write
-    reached the target, or did not commit, or the Mission has not landed.
+    Such branches are the Mission's retained coordination and code lane branches (``consolidate
+    --keep-branch --keep-worktree``): no later run lands them, so a commit there sits while the target keeps the
+    old row. Since #8149 a closed Mission's verdict commits on the invoking checkout's branch, which
+    carries the landing (the target, the Primary Branch it was published to, or a topic branch the
+    operator integrates by pull request), so that write is not stranded. ``None`` when the write did
+    not land on the coordination branch, or did not commit, or the Mission has not landed.
     """
     from mission_runtime import mission_has_landed
 
@@ -607,6 +621,8 @@ def _stranded_on_retained_branch(root: Path, mission_slug: str, feature_dir: Pat
         return None
     target = get_feature_target_branch(root, mission_slug)
     if not target or result.destination_surface == target:
+        return None
+    if not _committed_on_unintegrated_branch(feature_dir, result.destination_surface):
         return None
     prefix = _git_text(matrix_dir, "rev-parse", "--show-prefix") or ""
     rel = f"{prefix}{ISSUE_MATRIX_JSON_FILENAME}"

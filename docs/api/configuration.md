@@ -3,7 +3,7 @@ title: Configuration Reference
 description: Reference for Spec Kitty configurations. Explore parameters for meta.json, work package frontmatter, the docsite build, config.yaml's env_file pointer, and agent settings.
 doc_status: active
 kind: Reference
-updated: '2026-11-12T00:00:00Z'
+updated: '2026-12-13T00:00:00Z'
 related:
 - api/agent-subcommands
 - api/cli-commands
@@ -227,24 +227,16 @@ artifacts:
 
 ---
 
-## hosted (repository opt-in for live drain)
+## hosted (no longer read)
 
-`.kittify/config.yaml` → `hosted.drain` (bool, default absent/off): the repository's half of the
-two-scope live-drain opt-in (moments, presence, capability minting, relay). Effective drain
-requires this **and** the developer's personal runtime-root `config.toml` `[hosted] drain` to both
-be `true`; either off or absent is off, and no environment variable can turn either scope on —
-managed via `spec-kitty moments drain`, see
-[ADR: hosted interaction is opt-in, twice, with no packaged endpoint](../adr/3.x/2026-09-26-3-hosted-interaction-opt-in.md).
-
-```yaml
-hosted:
-  drain: true
-```
-
-Manage both scopes with `spec-kitty moments drain on|off [--repo]`; inspect the resolved posture
-(both scopes' values and source files, active narrowers, and all four hosted-posture file paths)
-with `spec-kitty moments drain status [--json]`. See
-[Context: Team Kitty and Zeitgeist](../context/team-kitty.md) for the full model.
+`.kittify/config.yaml` → `hosted.drain` was the repository's half of the live-drain opt-in for
+the hosted surfaces. Those surfaces, and the command that managed the key, were removed from this
+repository in [#6164](https://github.com/spec-kitty/spec-kitty/issues/6164). Nothing reads
+`hosted.drain`, or the personal `config.toml` `[hosted] drain` setting, now, so neither has any
+effect and you can delete both. The decision it implemented is
+recorded in
+[ADR: hosted interaction is opt-in, twice, with no packaged endpoint](../adr/3.x/2026-09-26-3-hosted-interaction-opt-in.md);
+[Context: Team Kitty and Zeitgeist](../context/team-kitty.md) explains what remains.
 
 ## ledger (local execution-state projection refresh)
 

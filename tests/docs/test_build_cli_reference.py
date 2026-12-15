@@ -130,15 +130,6 @@ class TestWalker:
         old = next(e for e in entries if e.path == ("old",))
         assert old.deprecated is True
 
-    def test_walk_tags_saas_sync_paths(self, synthetic_app: typer.Typer) -> None:
-        entries = walk(synthetic_app)
-        saas_paths = {e.path for e in entries if e.requires_saas_sync}
-        assert ("tracker",) in saas_paths
-        assert ("tracker", "list") in saas_paths
-        assert ("issue-search",) in saas_paths
-        # Non-saas
-        assert ("foo",) not in saas_paths
-
     def test_walk_emits_kind_field(self, synthetic_app: typer.Typer) -> None:
         entries = walk(synthetic_app)
         kinds = {e.path: e.kind for e in entries}
@@ -256,7 +247,6 @@ class TestRendering:
             help_summary=summary,
             source_file=None,
             source_function=None,
-            requires_saas_sync=False,
         )
 
     def test_render_section_emits_title(self) -> None:
@@ -333,7 +323,6 @@ class TestPartition:
             help_summary="x",
             source_file=None,
             source_function=None,
-            requires_saas_sync=False,
         )
 
     def test_partition_separates_agent_subtree(self) -> None:
@@ -485,26 +474,6 @@ class TestBuildCli:
         assert "Classification table" in text
         assert "deprecated" in text
 
-    def test_main_refuses_env_flag_off(
-        self,
-        tmp_path: Path,
-        monkeypatch: pytest.MonkeyPatch,
-        stub_specify_cli: None,
-    ) -> None:
-        monkeypatch.setitem(os.environ, "SPEC_KITTY_ENABLE_SAAS_SYNC", "0")
-        rc = build.main(
-            [
-                "--output",
-                str(tmp_path / "a.md"),
-                "--agent-output",
-                str(tmp_path / "b.md"),
-                "--repo-root",
-                str(tmp_path),
-                "--skip-help-capture",
-            ]
-        )
-        assert rc == 3
-
     def test_main_dry_run_does_not_write(
         self,
         tmp_path: Path,
@@ -556,7 +525,7 @@ class TestCaptureHelp:
         assert captured["cmd"][-1] == "--help"
         env = captured["env"]
         assert isinstance(env, dict)
-        assert env["SPEC_KITTY_ENABLE_SAAS_SYNC"] == "1"
+        assert env["SPEC_KITTY_NO_UPGRADE_CHECK"] == "1"
 
 
 # ---------------------------------------------------------------------------

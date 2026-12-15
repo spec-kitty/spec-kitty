@@ -44,6 +44,7 @@ from charter.offering.spdd_reasons import append_spdd_reasons_guidance, is_spdd_
 if TYPE_CHECKING:
     from pathlib import Path
 
+    from charter.activation.charter_md_parsing import PolicySummary
     from charter.activation.context import _ActionGovernanceBundle
     from charter.activation.schemas import GovernanceCharterConfig
     from charter.activation.scope import CharterScope
@@ -58,6 +59,7 @@ BOOTSTRAP_HEADER = "Charter Context (Bootstrap):"
 FIRST_LOAD_GUIDANCE = "  - This is the first load for this action. Use the summary and follow references as needed."
 POLICY_SUMMARY_HEADER = "Policy Summary:"
 NO_POLICY_SUMMARY_MESSAGE = "  - No explicit policy summary section found in charter.md."
+INCOMPLETE_SUMMARY_MARKER = "INCOMPLETE"
 REFERENCE_DOCS_HEADER = "Reference Docs:"
 MISSING_REFERENCES_MESSAGE = "  - No references manifest found."
 # WP01 (deliver-loaded-doctrine): the action-doctrine glossary block heading,
@@ -186,13 +188,41 @@ def _render_glossary_lines(lines: list[str], governance_bundle: _ActionGovernanc
         lines.extend(rendered)
 
 
-def _append_policy_summary_lines(lines: list[str], summary: list[str]) -> None:
-    """Append up to 8 policy-summary bullet lines, or the "no summary" fallback."""
-    if not summary:
+def _append_policy_summary_lines(lines: list[str], summary: PolicySummary, charter_path: Path) -> None:
+    """Append every policy-summary bullet, and say what the output leaves out.
+
+    The list items of an authored ``Policy Summary`` section are all
+    delivered. Whatever is not delivered is named on a closing line that counts
+    it and points at the file to read (#7908): section lines that are not list
+    items, or, without a section, the bullets beyond the bounded excerpt.
+    This output must never pass for the complete policy when it is not.
+    """
+    if not summary.items and not summary.unshown_lines:
         lines.append(NO_POLICY_SUMMARY_MESSAGE)
         return
-    for item in summary[:8]:
-        lines.append(f"  - {item}")
+    for item in summary.items:
+        # A nested item carries its own indentation and marker.
+        lines.append(f"  {item}" if item[:1].isspace() else f"  - {item}")
+    if not summary.complete:
+        lines.append(_incomplete_summary_notice(summary, charter_path))
+
+
+def _incomplete_summary_notice(summary: PolicySummary, charter_path: Path) -> str:
+    """The line that marks the delivered summary as incomplete."""
+    shown = len(summary.items)
+    if summary.from_section:
+        detail = (
+            f"the 'Policy Summary' section of charter.md has {summary.unshown_lines} line(s) that are not "
+            "list items (prose, tables, code or sub-headings); they are not shown."
+        )
+    elif summary.omitted:
+        detail = (
+            "charter.md has no 'Policy Summary' heading. The lines above are the first "
+            f"{shown} of {shown + summary.omitted} bullets in the document; {summary.omitted} more are not shown."
+        )
+    else:
+        detail = f"charter.md has no 'Policy Summary' heading. The lines above are the {shown} bullet(s) found in the document."
+    return f"  - {INCOMPLETE_SUMMARY_MARKER}: {detail} This is not the complete policy. Read the full charter: {charter_path}"
 
 
 def _append_block(lines: list[str], block: str) -> None:
@@ -265,7 +295,7 @@ def _render_bootstrap_text(
     *,
     charter_path: Path,
     action: str,
-    summary: list[str],
+    summary: PolicySummary,
     governance_bundle: _ActionGovernanceBundle,
     references: list[dict[str, str]],
     profile: AgentProfile | None = None,
@@ -284,7 +314,7 @@ def _render_bootstrap_text(
         "",
         POLICY_SUMMARY_HEADER,
     ]
-    _append_policy_summary_lines(lines, summary)
+    _append_policy_summary_lines(lines, summary, charter_path)
 
     # WP04 (FR-003) — authority paths block, between Policy Summary and the
     # action-critical bodies (resolved-context anchor order, data-model.md §3).

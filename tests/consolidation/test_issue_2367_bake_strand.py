@@ -128,6 +128,7 @@ from tests.consolidation.test_issue_2711_merge_rollback_resume_coherence import 
     _merge_external_mocks,
 )
 from tests.terminus.conftest import implementer_claim_events, record_evidence_prerequisites
+from tests._meta_write_support import ACCEPTED_META_FIELDS
 
 pytestmark = [pytest.mark.git_repo, pytest.mark.non_sandbox]
 
@@ -160,6 +161,7 @@ def _write_meta(feature_dir: Path) -> None:
         "mid8": MID8,
         "mission_number": None,
         "mission_type": "software-dev",
+        **ACCEPTED_META_FIELDS,
         "target_branch": "main",
         "coordination_branch": COORD_BRANCH,
         "purpose_tldr": "#2367-B bake-mid-write-set strand regression",

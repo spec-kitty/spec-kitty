@@ -99,16 +99,11 @@ _SKIP_FILENAME_PREFIXES: tuple[str, ...] = ("_compat",)
 
 
 # Allowlist of modules whose lack of static src/ callers is documented and
-# intentional. The allowlist is split into per-category frozensets so the
-# ratchet-baseline meta-test (`tests/architectural/test_ratchet_baselines.py`)
-# can size-ratchet categories 2-7 individually (Cat-7, grandfathered orphans,
-# separately from the rest). Category 1 (auto-discovered migrations) and the
-# dispatched/auto-discovered categories 8-9 carry no `_baselines.yaml` leaf:
-# each is the single authority for its own membership. See Slice F FR-112 for
-# the refactor rationale.
+# intentional. The allowlist is split into per-category frozensets, one per
+# reason a module has no static caller.
 #
-# THIS ALLOWLIST IS A RATCHET. When an entry gains a real caller, remove
-# it from this set -- the test enforces shrinkage. When a new orphan
+# When an entry gains a real caller, remove it from this set -- the test
+# fails on a stale entry. When a new orphan
 # appears, do NOT add it here as a reflex: investigate first, then
 # either wire it from runtime, delete it, or add it under category 7
 # with a ``# TODO(triage):`` comment and a follow-up tracker ticket.
@@ -237,15 +232,6 @@ _CATEGORY_1_AUTO_DISCOVERED_MIGRATIONS: frozenset[str] = frozenset(
         # unowned-gate edit (WP18 does not own this test file); disclosed in
         # the WP18 implementation report.
         "specify_cli.upgrade.migrations.m_3_2_7_review_cycle_merge_driver",
-        # WIRE-M2-03 (2026-08-22): wires the F2-T1 one-shot F1-strict
-        # lifecycle-envelope rewrite into `spec-kitty upgrade`, over the
-        # project-level and every mission-level event log. Auto-discovered
-        # via pkgutil.iter_modules + @MigrationRegistry.register; never
-        # statically imported by runtime code -- same sibling shape as the
-        # m_zz_* backfill migrations above. (This is also why
-        # `specify_cli.status.migrate_lifecycle_envelope` was removed from
-        # Category 7 above -- it now has a real src/ caller: this module.)
-        "specify_cli.upgrade.migrations.m_3_2_9_migrate_lifecycle_envelope",
         # #6164: the one-way retired-hosted-target cleanup migration is kept
         # (self-contained, no hosted imports); it is auto-discovered via
         # pkgutil.iter_modules + @MigrationRegistry.register, never imported.
@@ -352,7 +338,7 @@ _CATEGORY_3_EXTERNAL_CLI_ENTRYPOINTS: frozenset[str] = frozenset(
 # Fully drained by unshim-wave1 WP02 (#2289): ``specify_cli.tasks_support``
 # was the last documented back-compat shim; its ~35 test sites were re-anchored
 # onto ``specify_cli.task_utils`` and the module deleted, so this category is now
-# empty (baseline category_4_backcompat_shims: 0).
+# empty.
 #
 # 0 -> 1 -> 0: ``doctrine`` (src/doctrine.py, the CR-06 deprecation shim added by
 # charter-code-topology-01M152G1) was deleted past its 3.3.0 removal release
@@ -406,8 +392,7 @@ _CATEGORY_5_WP_IN_FLIGHT_ADAPTERS: frozenset[str] = frozenset(
         # (#4785 WP03+WP04): activate.py/deactivate.py (WP03) and
         # generate.py/synthesize.py/resynthesize.py (WP04) now wire
         # resolve_charter_write_root as real src/ callers (resolve_write_root_or_exit),
-        # reaching the WP-in-flight trigger WP02's comment named. Category count
-        # decremented 3->2 in tests/architectural/_baselines.yaml.
+        # reaching the WP-in-flight trigger WP02's comment named.
     }
 )
 
@@ -425,8 +410,7 @@ _CATEGORY_6_FROZEN_RUNTIME_REEXPORTS: frozenset[str] = frozenset()
 # into one of the categories above. Do not add new entries to
 # this category without filing a follow-up tracker ticket.
 #
-# Per Slice F C-006 (binding), Cat-7 MUST shrink by >= 2 entries
-# per major release; target = 0 by 4.0. WP01 of Slice F shrinks
+# WP01 of Slice F shrinks
 # this list from 10 -> 7 by deleting three modules outright
 # (charter.offering.templates.repository, glossary.prompts,
 # glossary.rendering) per DM-01KRX6N0YAFBY7MTJC0CN3D3E4.
@@ -447,7 +431,7 @@ _CATEGORY_7_GRANDFATHERED_ORPHANS: frozenset[str] = frozenset(
         #   transport.md, with execution deferred under the HiC C-001 no-touch
         #   boundary; removing the frozen hosted surfaces deleted the whole
         #   specify_cli.auth package, so the deferred delete is now executed and
-        #   the allowlist entry retired. Shrinks Cat-7 (C-006 burn-down).
+        #   the allowlist entry retired.
         # - policy.audit: KEEP -> adopt-as-follow-up. Real designed
         #   governance-evidence seam (append-only policy-audit.jsonl);
         #   wiring is design work tracked in a follow-up issue, not deleted.
@@ -455,9 +439,9 @@ _CATEGORY_7_GRANDFATHERED_ORPHANS: frozenset[str] = frozenset(
         # - decisions.ownership: DELETED (#6164, 2026-10-14, operator ruling).
         #   Its only caller was the hosted `decision widen` command, removed
         #   with the frozen hosted surfaces; the module and its tests went with
-        #   it, so Cat-7 shrinks 2 -> 1 (C-006 burn-down).
+        #   it, so Cat-7 shrinks 2 -> 1.
         # charter.parser + charter.activation.template_resolver were PRUNED
-        # (Cat-7 burn-down, #6009): both were genuine orphans (zero static
+        # (#6009): both were genuine orphans (zero static
         # src/ callers; only the charter/__init__.py string-literal re-export
         # facade + docstrings referenced them), deleted outright in one
         # lockstep commit with their re-export entries, dedicated tests, and
@@ -502,8 +486,7 @@ _CATEGORY_7_GRANDFATHERED_ORPHANS: frozenset[str] = frozenset(
         # sandbox ran targeted suites and never this gate. Registered here so the
         # fact is visible, not hidden (M2-CANONICAL-INTEGRATION.json lists them).
         # All four were wired and removed in turn by WIRE-M2-01..04 (2026-08-22,
-        # LOCAL-RC train lrc-w1; see tests/architectural/_baselines.yaml's
-        # category_7_grandfathered_orphans for the full 7 -> 3 shrink sequence):
+        # LOCAL-RC train lrc-w1):
         # tracker.gateway: REMOVED (WIRE-M2-01). Wired into
         #   LocalTrackerService._build_engine (local_service.py) -- Beads
         #   mutations now build their connector via
@@ -519,6 +502,7 @@ _CATEGORY_7_GRANDFATHERED_ORPHANS: frozenset[str] = frozenset(
         #   auto-discovered upgrade migration
         #   `upgrade.migrations.m_3_2_9_migrate_lifecycle_envelope`, so the module
         #   has a live `src/` caller and is no longer an orphan. Shrink 5 -> 4.
+        #   Both modules were later deleted with the migration (#8095).
         # zeitgeist_client.grammar: REMOVED (WIRE-M2-04, HIC-M2-DISPOSITIONS-
         #   2026-08-22 item 2). live_frame.py now imports grammar (`from . import
         #   grammar`) and routes every identity field it parses (session_ref,
@@ -534,7 +518,6 @@ _CATEGORY_7_GRANDFATHERED_ORPHANS: frozenset[str] = frozenset(
         # handler as its caller. BURNED (E3 #8, 2026-08-25):
         # status/zeitgeist_bridge.py resolves credentials at the fan-out seam,
         # so the module has a live src/ caller and is no longer an orphan.
-        # Shrink 4 -> 3 (baseline updated in _baselines.yaml).
     }
 )
 
@@ -583,9 +566,7 @@ _CATEGORY_9_AUTO_DISCOVERED_DOCTOR_SIBLINGS: frozenset[str] = frozenset(
 
 # Aggregate of every per-category set. The existing
 # `test_no_new_dead_modules_under_src` check below treats this as the
-# effective allowlist; the category 2-7 frozensets above are the surface
-# inspected by the ratchet-baseline meta-test
-# (tests/architectural/test_ratchet_baselines.py `_SIZE_RATCHETS`).
+# effective allowlist.
 _ALLOWLIST: frozenset[str] = (
     _CATEGORY_1_AUTO_DISCOVERED_MIGRATIONS
     | _CATEGORY_2_BUILD_SCHEMA_GENERATORS
@@ -756,8 +737,7 @@ def _format_failure(
             f"  - {bullets}\n"
             "\n"
             "Fix: remove these entries from `_ALLOWLIST` in\n"
-            "tests/architectural/test_no_dead_modules.py so the ratchet\n"
-            "correctly reflects the smaller orphan surface."
+            "tests/architectural/test_no_dead_modules.py."
         )
     return "\n\n".join(parts)
 
@@ -879,6 +859,14 @@ def _closed_packages(
         if not _is_resource_anchor(pkg) and not _has_external_importer(pkg, ".".join(pkg.relative_to(_SRC_ROOT).parts), file_imports)
     }
     return {dotted for pkg, dotted in closed.items() if not any(other in pkg.parents for other in closed)}
+
+
+def test_drained_dead_module_categories_stay_empty() -> None:
+    """Categories 4 and 6 were drained; a module is deleted or re-homed, not added back here."""
+    assert not _CATEGORY_4_BACKCOMPAT_SHIMS, "operator ruling 2026-12-14: category 4 (back-compat shims) stays empty; delete the shim and re-anchor its callers"
+    assert not _CATEGORY_6_FROZEN_RUNTIME_REEXPORTS, (
+        "operator ruling 2026-12-14: category 6 (frozen runtime re-exports) stays empty; do not re-export from _internal_runtime"
+    )
 
 
 def test_no_package_is_only_imported_by_itself() -> None:

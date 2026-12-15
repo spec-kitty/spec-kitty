@@ -30,19 +30,16 @@ from typing import TYPE_CHECKING
 
 from mission_runtime.artifacts import MissionArtifactKind
 from mission_runtime.context import CommitTarget
+from mission_runtime.refusals import StatusReadPathNotFound
 from mission_runtime.resolution import (
     _MISSION_CONTEXT_UNRESOLVED_CODE,
     ActionContextError,
+    refuse_unplaced_mission,
     resolve_placement_only,
 )
 
 if TYPE_CHECKING:
     from mission_runtime.owned_checkout import OwnedCheckout
-
-    # Type-checking-only: satisfies the ``StatusReadPathNotFound`` annotation
-    # below without a real module-level import (see the deferred-import note
-    # further down for why a runtime module-level import here is unsafe).
-    from specify_cli.missions._read_path_resolver import StatusReadPathNotFound
 
 __all__ = ["assert_coord_write_materialized", "resolve_write_target_or_degrade"]
 
@@ -57,26 +54,11 @@ logger = logging.getLogger(__name__)
 # ``error_code`` lets callers route on it without string parsing.
 _COORD_WRITE_UNMATERIALIZED_CODE = "COORD_WRITE_SURFACE_UNMATERIALIZED"
 
-# NOTE on the ``specify_cli.missions._read_path_resolver`` imports below: they
-# are deliberately LOCAL (function-scoped), matching the established
-# ``mission_runtime -> specify_cli`` upward-edge convention every other site
-# under the ledgered "missions" exception uses (see
-# ``resolution.py``'s repeated in-function
-# ``from specify_cli.missions._read_path_resolver import (...)`` calls and
-# ``tests/architectural/test_layer_rules.py``'s
-# ``_MISSION_RUNTIME_ALLOWED_SPECIFY_CLI["missions"]`` ledger entry). A
-# MODULE-LEVEL import here creates a genuine circular import: whenever
-# ``specify_cli.missions._read_path_resolver`` is the module that FIRST
-# touches the ``mission_runtime`` package (its own line importing
-# ``MissionArtifactKind`` triggers ``mission_runtime/__init__.py``, which
-# imports this module, which would then import BACK from
-# ``_read_path_resolver`` while it is still mid-initialization -- an
-# ``ImportError: cannot import name 'StatusReadPathNotFound' from partially
-# initialized module`` at whatever call site happens to touch
-# ``specify_cli.acceptance`` (or any other consumer) first). Deferring the
-# import to call time (well after both modules have finished initializing)
-# closes that hole exactly the way every sibling ``resolution.py`` call site
-# already does.
+# NOTE on the ``specify_cli`` imports below: they are function-scoped. A
+# module-level import of ``specify_cli.missions._read_path_resolver`` here is a
+# circular import whenever that module is the first to touch ``mission_runtime``
+# (it imports this package's root while it is still initializing). The refusal
+# type ``StatusReadPathNotFound`` needs no such import: ``refusals.py`` owns it.
 
 
 def resolve_write_target_or_degrade(
@@ -87,6 +69,8 @@ def resolve_write_target_or_degrade(
     degrade_ref: str | None,
     terminus_write: bool = False,
     owned: OwnedCheckout | None = None,
+    for_read: bool = False,
+    degrade_ref_is_callers_checkout: bool = False,
 ) -> CommitTarget:
     """Resolve write target via the placement port, or degrade to a caller-supplied ref.
 
@@ -117,6 +101,15 @@ def resolve_write_target_or_degrade(
             :func:`assert_coord_write_materialized`, refusing the wrong-surface write
             #4970 exploits. Default ``False`` preserves every existing (fail-open /
             fail-closed-via-``degrade_ref``) caller byte-identically.
+        for_read: The caller only reads from the resolved surface (a status read that
+            shares the write preamble). The absent-``meta.json`` guard (#8176) is a write
+            rule and is skipped, so reading a Mission folder nothing records keeps working.
+        degrade_ref_is_callers_checkout: The caller writes in a checkout it names itself and
+            has verified that checkout holds ``degrade_ref``. The absent-``meta.json`` guard
+            (#8176) exists because a degrade ref is otherwise a guess at the branch the
+            repository root checkout holds; a branch the caller's own checkout holds is not
+            that guess, so the guard is skipped and the degrade stands. A resolvable Mission
+            still gets its placement-port target.
         owned: Optional validated owned-checkout fact (#6320). When given, the
             ``meta.json`` existence gate reads the OWNED checkout's meta (an
             owned-only mission has none at ``repo_root``) and the fact is
@@ -144,12 +137,12 @@ def resolve_write_target_or_degrade(
         ``CoordinationBranchDeleted`` (a ``StatusReadPathNotFound`` subclass)
         never gets flattened into a generic, chain-less error. Only failures
         *outside* the caught set (ambiguous/malformed mission, etc.) propagate
-        verbatim. Additionally raises ``ActionContextError`` (code
+        verbatim. ``PlanningCheckoutMissing`` / ``PlanningWriteRefUnavailable``
+        (#8176) when no ``meta.json`` is found inside a git repository, whether a ref
+        records the Mission or nothing does: never degraded (``for_read`` excepted). Additionally raises ``ActionContextError`` (code
         ``COORD_WRITE_SURFACE_UNMATERIALIZED``) when ``terminus_write`` is ``True``
         and the resolved coord surface is unmaterialized/unresolved (#4970).
     """
-    from specify_cli.missions._read_path_resolver import StatusReadPathNotFound
-
     resolution_exc: ActionContextError | StatusReadPathNotFound | FileNotFoundError | None = None
     if _mission_meta_exists(repo_root, mission_slug, owned=owned):
         try:
@@ -160,6 +153,14 @@ def resolve_write_target_or_degrade(
             if terminus_write:
                 assert_coord_write_materialized(repo_root, mission_slug, kind, resolved, owned=owned)
             return resolved
+    elif owned is None and not for_read and not (degrade_ref_is_callers_checkout and degrade_ref):
+        # #8176: inside a git repository an absent ``meta.json`` never degrades. Either a ref
+        # records the Mission (held on another branch) or nothing does; both refuse, because
+        # the caller's ``degrade_ref`` is then a guess at the checked-out branch. Only a
+        # folder no repository holds still reaches the degrade below.
+        from specify_cli.core.paths import get_main_repo_root
+
+        refuse_unplaced_mission(get_main_repo_root(repo_root), mission_slug, refuse_unrecorded=True)
     if degrade_ref is None or terminus_write:
         raise _fail_closed_error(mission_slug, resolution_exc) from resolution_exc
     return CommitTarget(ref=degrade_ref)
@@ -338,8 +339,6 @@ def _fail_closed_error(
     since ``raise ... from ...`` cannot be expressed inside a plain constructor
     call.
     """
-    from specify_cli.missions._read_path_resolver import StatusReadPathNotFound
-
     if isinstance(resolution_exc, ActionContextError):
         return ActionContextError(resolution_exc.code, str(resolution_exc))
     if isinstance(resolution_exc, StatusReadPathNotFound):

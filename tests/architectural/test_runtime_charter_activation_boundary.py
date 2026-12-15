@@ -24,9 +24,8 @@ debt drained as consumers move onto ``charter.activation.api``:
 * a **new** internal reach (current - baseline) **FAILS** the gate (regression — the
   seam must not be bypassed by new code);
 * a **drained** reach (baseline - current) is a **stale row and FAILS** too, so the
-  ratchet is shrink-only: evict the row from the YAML and lower the
-  ``_baselines.yaml`` count in the same change. (Stricter than the charter
-  Burn-down Policy's warn-on-shrinkage default, matching the offering seam gate.)
+  ratchet is shrink-only: evict the row from the YAML in the same change
+  (matching the offering seam gate).
 
 ``if TYPE_CHECKING:`` imports are erased at runtime and are **not** reach-throughs,
 so they are exempt (identical treatment to the offering seam gate).
@@ -183,12 +182,6 @@ def _load_baseline() -> set[tuple[str, str]]:
     return {(entry["file"], entry["module"]) for entry in raw}
 
 
-#: Exposed for ``tests/architectural/test_ratchet_baselines.py`` (its
-#: ``_baselines.yaml`` leaf ``test_runtime_charter_activation_boundary.boundary_baseline``
-#: records ``len(BASELINE)``; growing the YAML beyond that count fails the meta-test).
-BASELINE: frozenset[tuple[str, str]] = frozenset(_load_baseline())
-
-
 def test_boundary_predicate_has_prohibited_and_compliant_controls() -> None:
     """Non-vacuity: an internal reach is flagged; the seam and TYPE_CHECKING are not."""
     assert _is_activation_internal("charter.activation.compiler")
@@ -230,8 +223,7 @@ def test_external_consumers_add_no_new_activation_internal_reach() -> None:
     A new (file, module) reach into a ``charter.activation`` internal fails the gate.
     A baselined pair that no longer exists also fails, so the ratchet is shrink-only:
     the drained row must be evicted from ``charter_activation_boundary_baseline.yaml``
-    (and the ``_baselines.yaml`` count lowered) in the same change, which stops that
-    reach being re-added silently. Mirrors
+    in the same change. Mirrors
     ``test_runtime_has_no_new_lazy_offering_imports`` in the offering seam gate.
     """
     current = current_violators()
@@ -249,9 +241,7 @@ def test_external_consumers_add_no_new_activation_internal_reach() -> None:
     )
     assert not stale, (
         "Stale baseline rows: these (file, module) reaches no longer exist. Evict them from\n"
-        "tests/architectural/charter_activation_boundary_baseline.yaml and lower\n"
-        "boundary_baseline in tests/architectural/_baselines.yaml, so a drained reach cannot\n"
-        "be re-added silently:\n  - " + "\n  - ".join(f"{f} -> {m}" for f, m in stale)
+        "tests/architectural/charter_activation_boundary_baseline.yaml:\n  - " + "\n  - ".join(f"{f} -> {m}" for f, m in stale)
     )
 
 

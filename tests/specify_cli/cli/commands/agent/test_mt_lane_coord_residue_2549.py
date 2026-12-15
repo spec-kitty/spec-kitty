@@ -24,6 +24,8 @@ from pathlib import Path
 
 import pytest
 
+from tests._support.wp_ownership import work_package_owning
+
 pytestmark = [pytest.mark.integration, pytest.mark.git_repo]
 
 _MISSION_SLUG = "mt-2549-repro-01KZZD69"
@@ -148,6 +150,7 @@ def test_mt_2549_status_never_committed_on_lane_branch(
     )
     st.main_repo_root = repo
     st.mission_slug = _MISSION_SLUG
+    st.wp = work_package_owning(tmp_path / "tasks", "WP01", "src/**")
 
     _mt_commit_lane_deliverables(st)
 

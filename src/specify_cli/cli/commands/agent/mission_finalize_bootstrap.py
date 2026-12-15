@@ -25,6 +25,7 @@ import typer
 
 from kernel._safe_re import re
 from mission_runtime import MissionArtifactKind
+from mission_runtime import MissionTopology
 from mission_runtime import OwnedCheckout
 from kernel.atomic import atomic_write
 from specify_cli.frontmatter import FrontmatterManager, locked_update_frontmatter
@@ -59,6 +60,7 @@ if TYPE_CHECKING:
     from specify_cli.cli.commands.agent.mission_finalize_planning_pin import PlanningCommitResolution
     from specify_cli.cli.commands.agent.mission_finalize_validation import _DependencyResolution
     from specify_cli.lanes.frozen_membership import FrozenLaneMembership
+    from specify_cli.lanes.topology_settlement import TopologyDecision
 from specify_cli.cli.commands.agent.mission_finalize_seams import (
     FINALIZE_TASKS_COMMAND_NAME,
     INVALID_WP_OWNED_FILES_KITTY_SPECS,
@@ -850,12 +852,16 @@ def _emit_validate_only_report(
     planning_sha: PlanningCommitResolution | None = None,
     refresh_status_findings: list[str] | None = None,
     frozen: FrozenLaneMembership | None = None,
+    topology_decision: TopologyDecision | None = None,
 ) -> None:
     """Phase: emit the --validate-only report (INV-6: zero mutation).
 
     Runs bootstrap + lane computation in dry-run mode only. The lane preview
     reads back the previous ``lanes.json`` and honours *frozen* (#5573), so its
-    ``lane_ids`` match what a real run would write.
+    ``lane_ids`` match what a real run would write. When *topology_decision* is
+    present (a provisional Mission this run would settle, ADR 2026-11-06-3) the
+    preview is computed for the topology it settles to, not the provisional one
+    in ``meta.json`` (#7744).
     """
 
     from specify_cli.cli.commands.agent import mission_finalize as _mf
@@ -889,6 +895,8 @@ def _emit_validate_only_report(
         mission_id = raw_mission_id if isinstance(raw_mission_id, str) else None
         raw_mission_branch = meta.get("mission_branch") if meta else None
         mission_branch = raw_mission_branch if isinstance(raw_mission_branch, str) else None
+        # #7744: preview the lanes of the topology this run would settle to.
+        preview_topology = MissionTopology(topology_decision.to_topology) if topology_decision else topology_from_meta(meta or {}, planning_dir)
         lanes_manifest_dry = _compute_lanes_validate(
             dependency_graph=wp_dependencies,
             ownership_manifests=wp_manifests,
@@ -897,7 +905,7 @@ def _emit_validate_only_report(
             wp_bodies=wp_bodies,
             mission_id=mission_id,
             previous_lanes=read_lanes_json(planning_dir),
-            topology=topology_from_meta(meta or {}, planning_dir),
+            topology=preview_topology,
             mission_branch=mission_branch,
             frozen=frozen,
         )

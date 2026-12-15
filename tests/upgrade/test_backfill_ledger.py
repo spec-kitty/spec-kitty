@@ -173,7 +173,7 @@ def test_first_adoption_also_settles_the_version_floor(tmp_path: Path) -> None:
 
     tracked = {r.id: r for r in MigrationLedger(project).read_tracked()}
     assert _PRIOR_ID in tracked
-    assert "migrate_lifecycle_envelope" in tracked, "a migration below the recorded 3.2.7 is settled"
+    assert "3.2.7_heal_provenance_paths" in tracked, "a migration below the recorded 3.2.7 is settled"
     assert all(record.result == "success" for record in tracked.values())
     assert "4_0_0rc5_heal_run_index_paths" not in tracked, "a migration above the recorded version stays pending"
 

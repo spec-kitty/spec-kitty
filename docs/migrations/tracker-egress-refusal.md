@@ -3,7 +3,7 @@ title: 'Migration: Tracker Egress Refusal'
 description: 'Why every existing beads/fp tracker binding now needs a recorded consent decision, what the two channels are, and how to remediate each refusing state.'
 doc_status: active
 kind: How-To
-updated: '2026-08-04T00:00:00Z'
+updated: '2026-12-14T00:00:00Z'
 related:
 - migrations
 ---
@@ -81,6 +81,11 @@ it: not at all, unless you separately say so.
 
 ## How to Tell Which Channel Is Refusing You
 
+**No longer current.** The top-level sync command group and its `doctor`
+subcommand were removed, the arming variable is no longer read, and
+`spec-kitty tracker` is always registered. This section is kept as the
+record of the transition; the command below no longer exists.
+
 Run:
 
 ```bash
@@ -93,13 +98,12 @@ hosted service destination (`jira`/`linear`/`github`/`gitlab`) — naming which
 channel is refusing on each row, plus the exact remedy text. Check this
 first, before guessing.
 
-`sync doctor` is the diagnostic surface for this, deliberately, rather than a
-`spec-kitty tracker`-side command: the `spec-kitty tracker` command group is
-**conditionally registered** and does not exist at all unless hosted SaaS
-sync is armed on the machine (`SPEC_KITTY_ENABLE_SAAS_SYNC=1`). A
-`tracker`-side diagnostic would be unreachable in exactly the configuration
-where an operator refusing hosted sync most needs it. `sync doctor` has no
-such precondition.
+When this note was written, `sync doctor` was the diagnostic surface for this,
+deliberately, rather than a `spec-kitty tracker`-side command: the
+`spec-kitty tracker` command group was then **conditionally registered** and
+existed only while hosted SaaS sync was armed on the machine, so a
+`tracker`-side diagnostic would have been unreachable in exactly the
+configuration where an operator refusing hosted sync most needed it.
 
 ## The Three Channel-1 States and Their Remedies
 

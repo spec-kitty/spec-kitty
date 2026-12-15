@@ -36,12 +36,11 @@ import logging
 from pathlib import Path
 from typing import Any
 
-from mission_runtime import CommitTarget, OwnedCheckout, OwnedRefusalCode, routes_through_coordination
+from mission_runtime import CommitTarget, OwnedCheckout, OwnedRefusalCode, resolve_mid8, routes_through_coordination
 from runtime.next import runtime_bridge_identity as _identity_seam
 from runtime.next._internal_runtime.events import RuntimeEventEmitter
 from specify_cli.coordination.workspace import CoordinationWorkspace
-from specify_cli.core.constants import KITTY_SPECS_DIR
-from specify_cli.lanes.branch_naming import resolve_mid8
+from kernel.project_layout import KITTY_SPECS_DIR
 
 logger = logging.getLogger(__name__)
 
@@ -94,7 +93,7 @@ def resolve_commit_target(
 ) -> tuple[str, Path, CommitTarget]:
     """Pure decision lifted out of ``_wrap_with_decision_git_log`` (T019, #2531 WP05; moved here by #2560).
 
-    Derives ``mid8`` (:func:`specify_cli.lanes.branch_naming.resolve_mid8`, a
+    Derives ``mid8`` (:func:`mission_runtime.resolve_mid8`, a
     pure string derivation), enforces the fail-closed mid8-required invariant
     for a coordination-routing mission, and computes the ``CommitTarget`` plus
     the worktree_root CANDIDATE the caller should land decisions on.
@@ -179,6 +178,28 @@ def _mission_routes_through_coordination(
     except (FileNotFoundError, ValueError, OSError, MissionMetaReadError):
         return False
     return routes_through_coordination(topology)
+
+
+def _consolidated_decision_target(repo_root: Path, mission_slug: str) -> Any:
+    """#8149: the ``CommitTarget`` a closed Mission's decision log commits to, else ``None``.
+
+    The one closed-phase gate (``commit_router.closed_phase_write_destination``) decides it, as
+    for every other coordination write: once consolidation has closed, the log lands on the
+    invoking checkout's branch when it carries the landing (operator ruling 2026-12-13). A branch
+    that does not carry the landing, or a protected one, refuses with
+    :class:`DecisionGitLogUnavailable` before any event is appended, so nothing is left behind.
+    ``None`` (not closed) keeps the coordination route and its defence-in-depth refusal below.
+    """
+    from mission_runtime import ClosedPhaseWriteRefused, MissionArtifactKind, placement_seam
+    from specify_cli.coordination.commit_router import closed_phase_write_destination
+
+    try:
+        destination = closed_phase_write_destination(repo_root, mission_slug, MissionArtifactKind.DECISION_LOG)
+    except ClosedPhaseWriteRefused as exc:
+        raise DecisionGitLogUnavailable(str(exc)) from exc
+    if destination is None:
+        return None
+    return placement_seam(repo_root, mission_slug).write_target(MissionArtifactKind.DECISION_LOG)
 
 
 def _wrap_with_decision_git_log(
@@ -279,7 +300,16 @@ def _wrap_with_decision_git_log(
         # itself (FR-014: a COORD writer never re-derives a write location).
         if coord_routing_topology:
             location = placement_seam(repo_root, mission_slug, owned=owned).write_dir(MissionArtifactKind.DECISION_LOG)
-            if location.surface is not TopologySurface.COORD:
+            off_coord = owned is None and location.surface is not TopologySurface.COORD
+            consolidated_target = _consolidated_decision_target(repo_root, mission_slug) if off_coord else None
+            if consolidated_target is not None:
+                # #8149 (operator ruling 2026-12-13): once consolidation has closed, the
+                # decision log is written in the invoking checkout ``write_dir`` returned, which
+                # carries the landing, and committed to its branch, never the coordination branch
+                # nothing integrates again. This is the one sanctioned PRIMARY answer here.
+                coordination_branch = consolidated_target.ref
+                decision_target = consolidated_target
+            elif location.surface is not TopologySurface.COORD:
                 # Defense in depth (review cycle 2, "same family" as B1-
                 # residual): ``coord_routing_topology`` is True (the STORED
                 # topology routes through coordination), so ``write_dir``

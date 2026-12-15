@@ -53,6 +53,7 @@ from specify_cli.core import ledger_posture
 from specify_cli.core.commit_guard import GuardCapability
 from specify_cli.core.errors import StructuredError
 from specify_cli.git.commit_helpers import SafeCommitRecoveryFailed
+from specify_cli.coordination.status_surface_guard import committed_events_missing_from_checkout
 from specify_cli.coordination.status_service import (
     EventLogReadContract,
     read_event_log,
@@ -61,8 +62,10 @@ from specify_cli.coordination.status_service import (
 )
 from specify_cli.coordination.transaction import (
     BookkeepingPolicyRefused,
+    BookkeepingStatusSurfaceDiverged,
     BookkeepingTransaction,
     BookkeepingWorktreeMissing,
+    StatusLogDropsCommittedEvents,
 )
 from specify_cli.coordination.types import PROTECTED_BRANCH_REFUSED, Refused
 from specify_cli.lanes._git import branch_exists as _branch_exists
@@ -366,6 +369,31 @@ def _emit_via_non_transactional_fallback(
     return primary_emit()
 
 
+def _refuse_flat_write_on_lost_events(feature_dir: Path, *, coordination: bool = False) -> None:
+    """Refuse a status write outside ``BookkeepingTransaction`` whose log lost committed events (#8096).
+
+    The flat shell (a Mission whose directory is the bare ``<slug>``, and the degraded
+    annotation arm) never enters the transaction, so its guard step never runs for it.
+    This asks the same question, in the same strict mode, before anything is written:
+    *feature_dir* is canonicalized as the flat shell does, and the checkout is the one
+    that holds the log. Extra uncommitted rows are not a loss; this arm leaves its own
+    rows uncommitted.
+
+    Raises:
+        StatusLogDropsCommittedEvents: the working-tree log lacks events committed at
+            HEAD (:class:`BookkeepingStatusSurfaceDiverged` with *coordination*).
+        BookkeepingStatusSurfaceUnreadable: the committed log could not be read, is
+            malformed, or holds conflicting rows for one event id.
+    """
+    events_path = (canonicalize_feature_dir(feature_dir) / _EVENTS_FILENAME).resolve()
+    loss = committed_events_missing_from_checkout(events_path)
+    if loss is None:
+        return
+    root, missing = loss
+    refusal = BookkeepingStatusSurfaceDiverged if coordination else StatusLogDropsCommittedEvents
+    raise refusal(worktree_root=root, events_path=events_path, missing_event_ids=missing)
+
+
 def _commit_status_artifacts_to_coord(*, repo_root: Path, mission_slug: str, coord_worktree: Path, coord_feature_dir: Path) -> None:
     """Commit the just-emitted status artifacts to the coord branch (FR-004 row 7).
 
@@ -533,6 +561,8 @@ def _emit_on_coord_then_commit(
     # design-notes/WP01-lock-rules.md for why this L1-across-git take is
     # accepted (rollback-safety) and bounded instead of eliminated.
     with coord_status_lock(identity.repo_root, coord_fd):
+        # #8096: asked before the emit, not answered by the commit door after it.
+        _refuse_flat_write_on_lost_events(coord_fd, coordination=True)
         point = _snapshot_coord_status_artifacts(coord_fd, identity.repo_root)
         pre_size = point.pre_event_size
         try:
@@ -578,6 +608,7 @@ def _fallback_emit_single(
     """
 
     def _primary() -> StatusEvent:
+        _refuse_flat_write_on_lost_events(request.feature_dir or request.mission_dir or identity.feature_dir)
         event = _emit.emit_status_transition(request)
         _tombstone_lane_workspace_context_on_cancel(
             repo_root=identity.repo_root,
@@ -648,6 +679,7 @@ def _fallback_emit_batch(
     """
 
     def _primary() -> list[StatusEvent]:
+        _refuse_flat_write_on_lost_events(requests[0].feature_dir or requests[0].mission_dir or identity.feature_dir)
         # Local annotation re-narrows the cross-module (``Any``) emit result.
         events: list[StatusEvent] = _emit.emit_status_transition_batch(requests)
         return events
@@ -833,7 +865,7 @@ def _canonical_primary_feature_dir(repo_root: Path, mission_slug: str, fallback:
     return resolved.primary_anchor
 
 
-def _resolve_write_target(repo_root: Path, mission_slug: str, coord_branch: str | None) -> str:
+def _resolve_write_target(repo_root: Path, mission_slug: str, coord_branch: str | None, *, for_read: bool = False) -> str:
     """Resolve the status write-target ref via the canonical placement resolver.
 
     FR-004 / D-2 adoption (the latent-bug fix): the prior inline selector was
@@ -927,13 +959,14 @@ def _resolve_write_target(repo_root: Path, mission_slug: str, coord_branch: str 
             mission_slug,
             MissionArtifactKind.STATUS_STATE,
             degrade_ref=coord_branch or None,
+            for_read=for_read,
         ).ref
     except ActionContextError:
         fallback_ref: str = get_feature_target_branch(repo_root, mission_slug)
         return fallback_ref
 
 
-def _identity_for_request(request: TransitionRequest) -> _TransactionIdentity:
+def _identity_for_request(request: TransitionRequest, *, for_read: bool = False) -> _TransactionIdentity:
     raw_feature_dir = request.feature_dir or request.mission_dir
     if raw_feature_dir is None:
         raise TypeError("transactional status emit requires feature_dir/mission_dir")
@@ -1025,7 +1058,7 @@ def _identity_for_request(request: TransitionRequest) -> _TransactionIdentity:
             owned=fact,
         ).ref
     else:
-        destination_ref = _resolve_write_target(repo_root, mission_slug, coord_branch)
+        destination_ref = _resolve_write_target(repo_root, mission_slug, coord_branch, for_read=for_read)
     return _TransactionIdentity(
         repo_root=repo_root,
         feature_dir=feature_dir,
@@ -1234,7 +1267,8 @@ def read_current_wp_state_transactional(
             to_lane=Lane.PLANNED,
             actor="status-read",
             repo_root=repo_root,
-        )
+        ),
+        for_read=True,
     )
     contract = _read_contract_from_transaction_target(identity, mission_slug)
     stream = read_event_stream_log(contract)
@@ -1426,7 +1460,8 @@ def read_events_transactional(
             actor="status-read",
             repo_root=repo_root,
             owned=owned,
-        )
+        ),
+        for_read=True,
     )
     return _read_events_from_transaction_target(identity, mission_slug)
 
@@ -1446,7 +1481,8 @@ def read_event_stream_transactional(
             to_lane=Lane.PLANNED,
             actor="status-read",
             repo_root=repo_root,
-        )
+        ),
+        for_read=True,
     )
     return _read_event_stream_from_transaction_target(identity, mission_slug)
 
@@ -1468,7 +1504,8 @@ def has_transition_to_transactional(
             to_lane=Lane.PLANNED,
             actor="status-read",
             repo_root=repo_root,
-        )
+        ),
+        for_read=True,
     )
     return any(event.wp_id == wp_id and str(event.to_lane) == str(to_lane) for event in _read_events_from_transaction_target(identity, mission_slug))
 
@@ -1846,6 +1883,7 @@ def emit_inner_state_changed_transactional(
         raise ActionContextError("OWNED_TRANSACTION_UNAVAILABLE", "Owned annotation requires transactional status metadata.")
 
     def _uncommitted_emit() -> InnerStateChanged:
+        _refuse_flat_write_on_lost_events(feature_dir)
         return _emit.emit_inner_state_changed(
             feature_dir,
             wp_id,

@@ -475,6 +475,51 @@ def _prepare_project_minimal(project_path: Path) -> None:
 _OPERATOR_AUTHORED_SUBTREES = ("missions", "memory")
 
 
+def _refuse_project_below_upgrade_floor(project_path: Path) -> None:
+    """Exit 1 when the upgrade floor refuses the existing project in *project_path*.
+
+    That is a ``.kittify/metadata.yaml`` recording a Spec Kitty version below the upgrade
+    floor or one that does not parse, and (#8216) one that records no version where the
+    migration ledger does not show the floor, the rule ``spec-kitty upgrade`` applies. A
+    ``.kittify/`` without a metadata file is the FR-007 back-up-then-proceed case (a failed
+    earlier init, a reset), which init keeps.
+    """
+    from specify_cli import __version__  # noqa: PLC0415
+    from specify_cli.upgrade.floor import UPGRADE_FLOOR_VERSION, recorded_version_shortfall  # noqa: PLC0415
+
+    shortfall = recorded_version_shortfall(project_path, __version__)
+    if shortfall is None:
+        return
+    floor = UPGRADE_FLOOR_VERSION
+    assert _console is not None
+    if shortfall.recorded is None:
+        # Restamping such a project would let `upgrade` skip every migration it never ran.
+        _console.print(
+            f"[red]UPGRADE_FLOOR_REFUSED:[/red] this directory already contains a Spec Kitty configuration (.kittify/) "
+            f"whose metadata records no Spec Kitty version, and {escape(shortfall.ledger_shortfall or '')}, so it cannot be shown to be "
+            f"at {floor} or later. If Spec Kitty {floor} or later last upgraded it, restore .kittify/metadata.yaml from the "
+            f"project's history (git log -- .kittify/metadata.yaml). Otherwise upgrade it through an earlier release first "
+            f"(install spec-kitty-cli=={floor}, run `spec-kitty upgrade` and commit, then return to this release), or "
+            "remove .kittify/ (back it up first) and run `spec-kitty init` again. "
+            f'See "Upgrading a project older than {floor}" in the Spec Kitty upgrade guide.',
+            soft_wrap=True,
+        )
+        raise typer.Exit(1)
+    # One that does not parse proves nothing about the floor; restamping it would launder the
+    # project. The text is the project's own, so it is printed without control characters.
+    recorded = shortfall.display
+    _console.print(
+        f"[red]UPGRADE_FLOOR_REFUSED:[/red] this directory already contains a Spec Kitty configuration (.kittify/) "
+        f"recorded at version {escape(recorded)}. This release upgrades only projects at {floor} or later, so it cannot "
+        "initialize or upgrade this one automatically. Either upgrade it through an earlier release first "
+        f"(install spec-kitty-cli=={floor}, run `spec-kitty upgrade` and commit, then return to this release), or "
+        "remove .kittify/ (back it up first) and run `spec-kitty init` again. "
+        f'See "Upgrading a project older than {floor}" in the Spec Kitty upgrade guide.',
+        soft_wrap=True,
+    )
+    raise typer.Exit(1)
+
+
 def _has_operator_authored_content(project_path: Path) -> bool:
     """Detect operator-authored ``.kittify`` content beyond ``config.yaml`` (FR-007).
 
@@ -1195,6 +1240,17 @@ def init(  # noqa: C901
         if invalid_agents:
             _console.print(f"[red]Error:[/red] Invalid AI assistant(s): {', '.join(invalid_agents)}. Choose from: {', '.join(AI_CHOICES.keys())}")
             raise typer.Exit(1)
+
+    # #8132 operator ruling 2026-12-13: an existing project whose recorded version is
+    # below the upgrade floor, or is not a version at all, is refused before anything is
+    # written. Re-running init there used to stamp this release's version and seed the
+    # migration ledger, which let `spec-kitty upgrade` pass the floor without the
+    # transformations this release no longer ships.
+    # #8216: metadata.yaml that records NO usable spec_kitty.version is judged as
+    # `spec-kitty upgrade` judges it, by its migration ledger, and refused when the ledger
+    # does not show the floor. Not closed: a .kittify/ with no metadata.yaml at all (the
+    # FR-007 case) is not refused here; `spec-kitty upgrade` still refuses it.
+    _refuse_project_below_upgrade_floor(project_path)
 
     # T004 — Idempotency check: exit 0 cleanly if already initialized.
     # This prevents silent re-init and makes CI-driven init safe to re-run.

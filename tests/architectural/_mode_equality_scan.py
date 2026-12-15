@@ -59,7 +59,7 @@ A comparison between two observations of the same node (a concurrency guard)
 or between two planned states (a conflict check) is legitimately exact on every
 host. Such sites are listed, with their rationale, in the gate's adjudicated
 table; they are permanent classifications, not debt to drain (ADR
-``2026-09-30-1``), so the gate needs no ``_baselines.yaml`` entry.
+``2026-09-30-1``).
 """
 
 from __future__ import annotations

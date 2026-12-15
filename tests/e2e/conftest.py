@@ -53,19 +53,6 @@ def _write_built_in_only_manifest(project: Path) -> None:
     (project / ".kittify" / "charter-packs" / "graph.yaml").unlink(missing_ok=True)
 
 
-@pytest.fixture(autouse=True)
-def _disable_saas_sync_for_e2e_tests(monkeypatch: pytest.MonkeyPatch) -> None:
-    """Disable hosted sync preflight for local workflow e2e tests.
-
-    The root conftest enables SPEC_KITTY_ENABLE_SAAS_SYNC=1 so hosted
-    sync/auth coverage stays live in the suites that intentionally exercise
-    it. The tests in this tree drive local CLI workflows in temporary
-    projects without hosted credentials, so the preflight would otherwise
-    fail before the behavior under test runs.
-    """
-    monkeypatch.setenv("SPEC_KITTY_ENABLE_SAAS_SYNC", "0")
-
-
 # ---------------------------------------------------------------------------
 # Source-checkout pollution-guard helpers (T002)
 # ---------------------------------------------------------------------------

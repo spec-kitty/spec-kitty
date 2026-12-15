@@ -26,7 +26,12 @@ from pathlib import Path
 # Charter facade re-exports for charter.offering.resolver — see mission
 # charter-mediated-doctrine-selection-01KRTZCA, contract
 # contracts/charter-facade-modules.md.
-from charter.offering.resolver import ResolutionResult, ResolutionTier
+from charter.offering.resolver import (
+    ResolutionResult,
+    ResolutionTier,
+    asset_tier_candidates,
+    mission_config_tier_candidates,
+)
 
 # The single git-topology probe (mission write-path-integrity-01KZZD69 WP01,
 # #3373). This resolver is the richest historical copy — cached, classifying
@@ -36,12 +41,8 @@ from kernel.git_topology import (
     GitTopologyUnavailableError,
     NotAGitRepositoryError,
     clear_caches as _clear_topology_caches,
-    git_common_dir,
-    git_configured_worktree,
+    git_main_worktree,
 )
-
-# The directory name git gives a git dir that sits inside its working tree.
-_DOT_GIT = ".git"
 
 
 class NotInsideRepositoryError(RuntimeError):
@@ -77,7 +78,17 @@ class GitCommonDirUnavailableError(RuntimeError):
 
 
 def resolve_canonical_repo_root(path: Path) -> Path:
-    """Resolve ``path`` to the canonical (main-checkout) project root.
+    """Resolve ``path`` to the main working tree of the git repository that owns it.
+
+    This answers a git question (which repository, which main checkout). It does
+    not locate a Spec Kitty project: it never reads ``.kittify/``. Charter callers
+    read ``.kittify/charter`` under the returned root, so they must pass a path
+    that is already inside the project's own repository. For a git submodule
+    without ``.kittify/`` inside a project, this returns the submodule, where no
+    charter exists; which directory such a submodule's charter reads should use
+    is an open decision (#5411). The rule itself lives in
+    :func:`kernel.git_topology.git_main_worktree`; this facade keeps the charter
+    error types.
 
     See ``contracts/canonical-root-resolver.contract.md`` for the full
     behavioral matrix and error surface. That contract is a frozen archived
@@ -92,31 +103,22 @@ def resolve_canonical_repo_root(path: Path) -> Path:
     submodule's absorbed ``<super>/.git/modules/<name>``) costs one extra cold
     ``git config --get core.worktree`` probe, also cached.
 
-    The probe itself is delegated to the unified
-    :func:`kernel.git_topology.git_common_dir` primitive (mission
-    write-path-integrity-01KZZD69 WP01, #3373); this facade preserves the
-    repo-**root** return shape, the cache, and the historical error surface by
-    mapping the primitive's typed errors onto
+    The rule and its probes live in :mod:`kernel.git_topology` (mission
+    write-path-integrity-01KZZD69 WP01, #3373); see
+    :func:`kernel.git_topology.git_main_worktree` for how the main working tree
+    is derived from the common dir, including the submodule row (#2011, #5353)
+    and the no-``core.worktree`` fallback. This facade preserves the
+    repo-**root** return shape, the cache hook, and the historical error
+    surface by mapping the kernel's typed errors onto
     :class:`NotInsideRepositoryError` / :class:`GitCommonDirUnavailableError`.
-
-    The root is the main working tree that owns the common dir:
-
-    * a common dir named ``.git`` sits inside its working tree, so the root is
-      its parent (plain checkouts and their linked worktrees);
-    * otherwise the root is the common dir's configured ``core.worktree``. For
-      a submodule that is the submodule's own working tree (``<super>/submod``,
-      what ``git rev-parse --show-toplevel`` prints there), never the
-      superproject (#2011) and never ``<super>/.git/modules``. A linked
-      worktree of a submodule resolves to the submodule's main working tree;
-    * with no ``core.worktree`` configured (e.g. ``--separate-git-dir``), the
-      parent of the common dir is kept as before.
 
     Args:
         path: Any path (file or directory). May be absolute or relative. File
             inputs are normalized to their parent directory before invocation.
 
     Returns:
-        Absolute path to the canonical project root (the main checkout).
+        Absolute path to the main working tree of the owning git repository
+        (the parent of the common dir in the no-``core.worktree`` fallback).
 
     Raises:
         NotInsideRepositoryError: ``path`` is not inside any git repo, or is
@@ -124,17 +126,12 @@ def resolve_canonical_repo_root(path: Path) -> Path:
         GitCommonDirUnavailableError: ``git`` binary missing or
             ``git rev-parse --git-common-dir`` failed for any other reason.
     """
-    abs_path = path.resolve()
     try:
-        common_dir = git_common_dir(abs_path)
-        if common_dir.name == _DOT_GIT:
-            return common_dir.parent
-        configured = git_configured_worktree(common_dir)
+        return git_main_worktree(path)
     except NotAGitRepositoryError as exc:
         raise NotInsideRepositoryError(exc.path) from exc
     except GitTopologyUnavailableError as exc:
         raise GitCommonDirUnavailableError(exc.path, exc.detail) from exc
-    return configured if configured is not None else common_dir.parent
 
 
 # Expose ``cache_clear`` on the public surface so tests that mutate the
@@ -149,5 +146,7 @@ __all__ = [
     "NotInsideRepositoryError",
     "ResolutionResult",
     "ResolutionTier",
+    "asset_tier_candidates",
+    "mission_config_tier_candidates",
     "resolve_canonical_repo_root",
 ]

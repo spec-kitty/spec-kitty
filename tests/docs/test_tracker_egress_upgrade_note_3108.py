@@ -4,9 +4,9 @@ Mission `tracker-egress-refusal-3108-01KYWF1R`, WP08. Every existing `beads`/`fp
 stops working on upgrade unless its project records a decision at one of the two consent channels
 (mission `#3108`). SC-018 requires the upgrade note carrying every remediation path to be "pinned
 by an anchor check that fails in CI if the section is removed or renamed" -- the `#3030` FR-018
-pattern already used by :mod:`tests.docs.test_env_var_scope_warning`.
+pattern.
 
-That sibling test's own docstring states the design constraint this file follows too: assertions
+The design constraint of that pattern applies here too: assertions
 run against the *substance* (the load-bearing sentences), never only a heading, because a heading
 anchor passes happily against an emptied section. :func:`check_note_substance` takes the note's
 *text*, never a path, precisely so this module can point it at the real file (must pass) and at
@@ -111,9 +111,9 @@ _SUBSTANCE_PHRASES: Final[tuple[tuple[str, str], ...]] = (
         "two consent channels**, and **absence of both channels denies**.",
     ),
     (
-        "How to Tell -- why sync doctor, not a tracker-side command",
-        "the `spec-kitty tracker` command group is **conditionally registered** "
-        "and does not exist at all unless hosted SaaS sync is armed on the machine",
+        "How to Tell -- the diagnostic command and the conditional tracker group are gone",
+        "The top-level sync command group and its `doctor` subcommand were removed, the arming variable is no longer read, "
+        "and `spec-kitty tracker` is always registered.",
     ),
     (
         "Which Commands Are Gated -- the four non-gated commands construct no connector",

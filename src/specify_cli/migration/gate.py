@@ -98,8 +98,8 @@ def check_schema_version(
     - If the invoked subcommand is in ``_EXEMPT_COMMANDS``: skip (defense-in-depth;
       these are also SAFE in the compat.safety registry).
     - Otherwise: build an Invocation and delegate to ``compat.planner.plan()``.
-      Block if the decision is BLOCK_PROJECT_MIGRATION, BLOCK_CLI_UPGRADE, or
-      BLOCK_PROJECT_CORRUPT.
+      Block if the decision is BLOCK_PROJECT_MIGRATION, BLOCK_CLI_UPGRADE,
+      BLOCK_PROJECT_CORRUPT or BLOCK_UPGRADE_FLOOR.
 
     Args:
         repo_root: Root of the project (parent of ``.kittify/``).
@@ -149,6 +149,77 @@ def check_schema_version(
         Decision.BLOCK_PROJECT_MIGRATION,
         Decision.BLOCK_CLI_UPGRADE,
         Decision.BLOCK_PROJECT_CORRUPT,
+        Decision.BLOCK_UPGRADE_FLOOR,
     }:
         typer.echo(result.rendered_human, err=True)
         raise SystemExit(int(result.exit_code))
+
+
+#: ``migrate`` subcommands that write no tracked project state and no event log in any form.
+#: ``ledger`` only reports. ``repin-hooks`` rewrites this clone's ``.git/hooks`` alone: it is the
+#: repair for a moved interpreter, which reinstalling the CLI on the route through the floor
+#: causes. Judge a new subcommand by that condition, not by its name.
+_MIGRATE_NO_PROJECT_WRITE: frozenset[str] = frozenset({"ledger", "repin-hooks"})
+
+
+def check_upgrade_floor_for_migrate(subcommand: str | None, *, dry_run: bool, project_root: Path | None) -> None:
+    """Block a ``migrate`` command that would change a project below the upgrade floor (#8132).
+
+    ``migrate`` defers the root bootstrap, so :func:`check_schema_version` and the safety
+    registry never run for it (its subcommands repair schema-stale state by design); this is
+    the group's one floor rule. The floor still binds it: this release no longer ships the
+    steps that bring such a project to the floor, so a repair here would work on files no
+    supported upgrade produced. What writes no tracked project state and no event log stays
+    reachable: :data:`_MIGRATE_NO_PROJECT_WRITE` and a ``--dry-run`` form. *dry_run* and
+    *project_root* are the parsed values of the command, never tokens of the command line.
+    The projects judged are the one the command resolves from the current directory and the
+    one *project_root* names. The floor rule and the message are the compat gate's
+    (:func:`specify_cli.upgrade.floor.recorded_version_shortfall`,
+    :func:`specify_cli.compat.messages.render_floor_refusal`).
+    """
+    if subcommand in _MIGRATE_NO_PROJECT_WRITE or dry_run:
+        return
+    from specify_cli.core.paths import locate_project_root  # noqa: PLC0415 - read-only root walk
+
+    roots = {root.resolve() for root in (locate_project_root(), project_root) if root is not None}
+    for repo_root in sorted(roots):
+        _refuse_root_below_floor(repo_root)
+        _refuse_root_with_unreadable_metadata(repo_root)
+
+
+def _refuse_root_with_unreadable_metadata(repo_root: Path) -> None:
+    """Refuse, exit 6, a ``migrate`` command that would change a project whose metadata cannot be read.
+
+    Operator ruling 2026-12-14: on unreadable project metadata a read-only report still
+    runs and a mutating command is refused. The compat gate applies that to every other
+    command; ``migrate`` defers the root bootstrap, so it applies the rule here, to the
+    forms the floor check above already judges as writing project state. The reading and
+    the message are the compat gate's
+    (:func:`specify_cli.migration.schema_version.metadata_parse_error`,
+    :func:`specify_cli.compat.messages.render_unreadable_metadata`).
+    """
+    if not (repo_root / ".kittify").is_dir():
+        return
+    from specify_cli.compat.messages import render_unreadable_metadata
+    from specify_cli.migration.schema_version import metadata_parse_error
+
+    reason = metadata_parse_error(repo_root)
+    if reason is None:
+        return
+    typer.echo(render_unreadable_metadata(reason), err=True)
+    raise SystemExit(6)
+
+
+def _refuse_root_below_floor(repo_root: Path) -> None:
+    if not (repo_root / ".kittify").is_dir():
+        return
+    from specify_cli import __version__  # noqa: PLC0415
+    from specify_cli.compat.messages import render_floor_refusal  # noqa: PLC0415
+    from specify_cli.upgrade.floor import recorded_version_shortfall  # noqa: PLC0415
+
+    shortfall = recorded_version_shortfall(repo_root, __version__)
+    if shortfall is None:
+        return
+    # The recorded version is untrusted project text: the renderer sanitises it.
+    typer.echo(render_floor_refusal(shortfall.recorded, parseable=shortfall.parseable, ledger_shortfall=shortfall.ledger_shortfall), err=True)
+    raise SystemExit(1)

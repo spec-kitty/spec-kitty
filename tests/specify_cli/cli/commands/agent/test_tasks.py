@@ -1593,6 +1593,10 @@ def _init_real_git_mission_repo(tmp_path: Path, mission_slug: str) -> tuple[Path
     run(["git", "config", "user.email", "test@example.com"], cwd=tmp_path)
     run(["git", "config", "user.name", "Test"], cwd=tmp_path)
     feature_dir, wp01_file = _build_wp_file(tmp_path, mission_slug, "WP01")
+    if not (feature_dir / "meta.json").exists():
+        # Recorded: placement refuses a write for a Mission folder nothing records (#8176).
+        meta = {"mission_slug": mission_slug, "mission_id": "01KXFXTR000000000000000000", "target_branch": "main", "topology": "single_branch"}
+        (feature_dir / "meta.json").write_text(json.dumps(meta), encoding="utf-8")
     run(["git", "add", "."], cwd=tmp_path)
     run(["git", "commit", "-m", "init"], cwd=tmp_path)
     return feature_dir, wp01_file

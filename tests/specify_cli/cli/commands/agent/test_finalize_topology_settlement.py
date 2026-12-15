@@ -337,6 +337,35 @@ def test_validate_only_previews_and_writes_nothing(tmp_path: Path) -> None:
     assert current_branch(mission.root) == mission.topic and not mission.coord_mission_dir.exists()
 
 
+def _lanes_preview_ids(payload: dict[str, object]) -> list[str]:
+    return list(payload["validation"]["lanes_preview"]["lane_ids"])
+
+
+def test_validate_only_lanes_preview_matches_the_lanes_the_run_writes(tmp_path: Path) -> None:
+    """#7744: the preview names the lanes of the topology the run settles to."""
+    mission = make_default_mission(tmp_path, THREE_LANES)
+    tips = branch_tips(mission.root)
+    status = git(mission.root, "status", "--porcelain", "--untracked-files=all")
+    code, preview = run_finalize(mission, "--validate-only")
+    assert code == 0, preview
+    assert branch_tips(mission.root) == tips
+    assert git(mission.root, "status", "--porcelain", "--untracked-files=all") == status
+    code, payload = run_finalize(mission)
+    assert code == 0, payload
+    written = json.loads(git(mission.root, "show", f"{mission.topic}:kitty-specs/{mission.slug}/lanes.json"))
+    written_ids = [lane["lane_id"] for lane in written["lanes"]]
+    assert len(written_ids) == len(THREE_LANES), written_ids
+    assert _lanes_preview_ids(preview) == written_ids
+
+
+def test_validate_only_lanes_preview_stays_planning_lane_when_run_stays_single_branch(tmp_path: Path) -> None:
+    mission = make_default_mission(tmp_path, ("src/one.py", "src/two.py"))
+    code, preview = run_finalize(mission, "--validate-only")
+    assert code == 0, preview
+    assert preview["topology_decision"]["settled_topology"] == "single_branch"
+    assert _lanes_preview_ids(preview) == ["lane-planning"]
+
+
 def test_finalize_json_reports_decision(tmp_path: Path) -> None:
     mission = make_default_mission(tmp_path, ("src/one.py", "src/two.py"))
     code, payload = run_finalize(mission)

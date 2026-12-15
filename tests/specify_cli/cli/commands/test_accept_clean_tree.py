@@ -390,6 +390,11 @@ def test_residual_acceptance_commit_is_scoped_to_mission_paths(
     feature_dir.mkdir(parents=True)
     matrix_path = feature_dir / "acceptance-matrix.json"
     matrix_path.write_text('{"version": 1}\n')
+    # #8176: a Mission folder nothing records is refused before placement, so the fixture
+    # records its Mission, with ``topic`` (the checked-out branch) as its target.
+    (feature_dir / "meta.json").write_text(
+        json.dumps({"mission_slug": _SLUG, "mission_id": "01KXFXTR000000000000000000", "target_branch": "topic", "topology": "single_branch"})
+    )
     _git(repo_root, "add", "-A")
     _git(repo_root, "commit", "-m", "baseline")
 

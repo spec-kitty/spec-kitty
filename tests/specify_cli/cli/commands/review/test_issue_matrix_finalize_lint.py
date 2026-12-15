@@ -69,20 +69,6 @@ The operator accidentally pasted a second table below.
 """
 
 
-@pytest.fixture(autouse=True)
-def _disable_saas_sync_for_finalize_lint_tests(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    """Keep these unit tests on the offline finalize-tasks path.
-
-    ``tests/conftest.py`` enables SaaS sync globally so sync/auth tests keep
-    exercising the hosted path. These tests patch git/event/bootstrap/commit
-    collaborators in-process and are not testing the SaaS boundary preflight;
-    leaving the flag enabled makes finalize refuse before the lint phase runs.
-    """
-    monkeypatch.setenv("SPEC_KITTY_ENABLE_SAAS_SYNC", "0")
-
-
 def _make_bootstrap_result() -> BootstrapResult:
     return BootstrapResult(total_wps=2, already_initialized=0, newly_seeded=2, skipped=0)
 

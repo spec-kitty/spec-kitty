@@ -19,6 +19,7 @@ from specify_cli.cli.commands.consolidate import (
 from specify_cli.consolidation.state import ConsolidationState, get_state_path, load_state, save_state
 from specify_cli.consolidation.workspace import get_merge_workspace_path
 from tests.consolidation.executor_family import setattr_executor_family
+from tests._meta_write_support import ACCEPTED_META_FIELDS
 
 pytestmark = pytest.mark.fast
 
@@ -131,6 +132,13 @@ def _invoke_merge_dry_run(*, json_output: bool) -> None:
     )
 
 
+
+def _write_accepted_meta(repo_root: Path) -> None:
+    """An acceptance-only ``meta.json`` (#8241): these Missions are accepted; the mission-branch check is under test."""
+    feature_dir = repo_root / "kitty-specs" / MISSION_SLUG
+    feature_dir.mkdir(parents=True, exist_ok=True)
+    (feature_dir / "meta.json").write_text(json.dumps(ACCEPTED_META_FIELDS), encoding="utf-8")
+
 class TestCheckMissionBranch:
     # Modern slug (no NNN- prefix, no embedded mid8) + a declared mission_id:
     # the #1978 seam resolves the canonical <human-slug>-<mid8> branch. The
@@ -241,6 +249,7 @@ class TestMergeDryRunMissingBranch:
                     "mission_slug": mission_slug,
                     "slug": mission_slug,
                     "target_branch": "main",
+                    **ACCEPTED_META_FIELDS,
                 }
             ),
             encoding="utf-8",
@@ -299,6 +308,7 @@ class TestMergeDryRunMissingBranch:
                     "mission_slug": mission_slug,
                     "slug": mission_slug,
                     "target_branch": "main",
+                    **ACCEPTED_META_FIELDS,
                 }
             ),
             encoding="utf-8",
@@ -399,6 +409,7 @@ class TestMergeDryRunMissingBranch:
                     "mission_slug": mission_slug,
                     "slug": mission_slug,
                     "target_branch": "main",
+                    **ACCEPTED_META_FIELDS,
                 }
             ),
             encoding="utf-8",
@@ -492,6 +503,7 @@ class TestMergeDryRunMissingBranch:
                     "mission_slug": mission_slug,
                     "slug": mission_slug,
                     "target_branch": "main",
+                    **ACCEPTED_META_FIELDS,
                 }
             ),
             encoding="utf-8",
@@ -566,6 +578,7 @@ class TestMergeDryRunMissingBranch:
                     "mission_slug": mission_slug,
                     "slug": mission_slug,
                     "target_branch": "main",
+                    **ACCEPTED_META_FIELDS,
                 }
             ),
             encoding="utf-8",
@@ -647,6 +660,7 @@ class TestMergeDryRunMissingBranch:
         capsys: pytest.CaptureFixture[str],
     ) -> None:
         """Real merge is blocked before irreversible git operations."""
+        _write_accepted_meta(tmp_path)
         setattr_executor_family(monkeypatch, "get_main_repo_root", lambda repo_root: repo_root)
         monkeypatch.setattr("specify_cli.consolidation.executor.require_no_sparse_checkout", lambda *_args, **_kwargs: None)
         monkeypatch.setattr("specify_cli.consolidation.entry_preflight.require_lanes_json", lambda _feature_dir: _manifest())
@@ -683,6 +697,7 @@ class TestMergeDryRunMissingBranch:
         monkeypatch: pytest.MonkeyPatch,
     ) -> None:
         """Retrying an interrupted --push merge must still run push preflight."""
+        _write_accepted_meta(tmp_path)
         state = SimpleNamespace(push_requested=True)
         preflight_calls: list[dict[str, object]] = []
 
@@ -777,6 +792,7 @@ class TestMergeDryRunHappyPath:
         capsys: pytest.CaptureFixture[str],
     ) -> None:
         """Existing happy-path preflight behavior is unaffected."""
+        _write_accepted_meta(tmp_path)
         _prepare_dry_run(monkeypatch, tmp_path, branch_ok=True)
         monkeypatch.setattr(
             "specify_cli.consolidation.forecast.needs_number_assignment", lambda _feature_dir: False

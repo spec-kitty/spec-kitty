@@ -456,7 +456,6 @@ def test_delegator_propagates_status_read_path_not_found(
     """
     from unittest.mock import patch
 
-    import specify_cli.missions._read_path_resolver as rpr
     from specify_cli.missions._read_path_resolver import (
         StatusReadPathNotFound,
         resolve_surface_dir_or_typed_error,
@@ -480,7 +479,7 @@ def test_delegator_propagates_status_read_path_not_found(
         resolve_surface_dir_or_typed_error(
             real_git_repo, _REAL_SLUG, on_missing_meta=real_git_repo
         )
-    assert caught.value.error_code == rpr.STATUS_READ_PATH_NOT_FOUND_CODE
+    assert caught.value.error_code == "STATUS_READ_PATH_NOT_FOUND"
     # Pin the diagnostic message frame operators/callers rely on.
     message = str(caught.value)
     assert "Status read path not found for" in message

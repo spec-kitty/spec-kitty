@@ -186,14 +186,14 @@ def _maybe_auto_retry_in_worktree(
     if not retry_worktree:
         raise RuntimeError(f"Could not find worktree for mission {resolved_feature} under {repo_root / '.worktrees'}.")
 
-    console.print(f"[yellow]Auto-retry:[/yellow] Not on mission branch ({current_branch}). Running merge in {retry_worktree.name}")
+    console.print(f"[yellow]Auto-retry:[/yellow] Not on mission branch ({current_branch}). Running consolidate in {retry_worktree.name}")
 
     # Set env var to prevent infinite recursion
     env = os.environ.copy()
     env["SPEC_KITTY_AUTORETRY"] = "1"
 
     # Re-run command in worktree; pass canonical slug so retry is unambiguous.
-    retry_cmd = ["spec-kitty", "agent", "mission", "merge"]
+    retry_cmd = ["spec-kitty", "agent", "mission", "consolidate"]
     retry_cmd.extend(["--mission", resolved_feature])
     retry_cmd.extend(["--target", target, "--strategy", strategy])
     if push:
@@ -286,32 +286,29 @@ def merge_feature(
         bool, typer.Option("--auto-retry/--no-auto-retry", help="Auto-navigate to a deterministic mission worktree if in the wrong location")
     ] = False,
 ) -> None:
-    """Merge mission branch into target branch.
+    """Consolidate an accepted Mission into its target branch.
 
-    This command:
-    1. Validates the mission is accepted
-    2. Merges the mission branch into target (usually 'main')
-    3. Cleans up worktree
-    4. Deletes the mission branch
+    A wrapper around ``spec-kitty consolidate`` with agent-side flag names: it
+    resolves the Mission and its target branch, then runs the same
+    consolidation with the given strategy, cleanup choices, ``--push`` and
+    ``--dry-run``. Use ``spec-kitty consolidate`` directly for ``--resume``,
+    ``--abort`` and the attestation options.
 
-    Auto-retry logic:
-    If current branch doesn't match feature pattern and auto-retry is enabled,
-    it retries only when --mission is provided so worktree selection is deterministic.
-
-    Delegates to existing tasks_cli.py merge implementation.
+    With ``--auto-retry``, a run from the wrong location retries from a
+    deterministic Mission worktree; that needs ``--mission``.
 
     Examples:
-        # Merge into main branch
-        spec-kitty agent mission merge --mission 077-my-mission
+        # Consolidate into the recorded target branch
+        spec-kitty agent mission consolidate --mission 077-my-mission
 
-        # Merge into specific branch with push
-        spec-kitty agent mission merge --mission 077-my-mission --target develop --push
+        # Consolidate into a named branch
+        spec-kitty agent mission consolidate --mission 077-my-mission --target develop
 
-        # Dry-run mode
-        spec-kitty agent mission merge --mission 077-my-mission --dry-run
+        # Forecast only
+        spec-kitty agent mission consolidate --mission 077-my-mission --dry-run
 
-        # Keep worktree and branch after merge
-        spec-kitty agent mission merge --mission 077-my-mission --keep-worktree --keep-branch
+        # Keep the worktree and branch afterwards
+        spec-kitty agent mission consolidate --mission 077-my-mission --keep-worktree --keep-branch
     """
     # The ``mission`` lookup honors the historical ``mission.<name>`` patch seams
     # (``locate_project_root`` / ``resolve_mission_handle`` / ``get_feature_target_branch``).

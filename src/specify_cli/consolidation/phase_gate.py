@@ -45,6 +45,8 @@ from specify_cli.consolidation.run_state import (
     _CONSOLIDATE_ABORT_COMMAND,
     _MergeRunState,
     _NOTHING_TORN_DOWN,
+    continues_interrupted_attempt,
+    coord_window_anchor,
     record_landed_coordination_ref,
     _resume_reconciliation_already_passed,
     unproven_coord_window_base,
@@ -143,14 +145,15 @@ def _lane_recheck_verdict(run: _MergeRunState, claim: ApprovedWpCommitSet) -> Ve
 def _foreign_pre_landing_commits(run: _MergeRunState) -> list[str]:
     """#7300 containment (#7935): commits another writer landed on the coordination branch before the landing.
 
-    Only a first run can tell: it holds the in-memory record of its own advances. The window is
-    ``pre_mutation_coord_sha..coord_landing_tip`` on the Mission branch, and only when that branch is the
+    Only a run that starts with no earlier attempt's commit on a branch can tell (a first run, or a
+    resume of a re-baselined record, #8051): it holds the in-memory record of its own advances. The window is
+    ``coord_window_anchor..coord_landing_tip`` on the Mission branch, and only when that branch is the
     coordination ref (the only shape the late window covers). A git failure propagates into the rollback
     door, so an unreadable window refuses instead of reading as "nothing foreign".
     """
     branch = run.lanes_manifest.mission_branch
     checkpoint = run.coord_checkpoint
-    base = run.state.pre_mutation_coord_sha
+    base = coord_window_anchor(run)
     if checkpoint is None or checkpoint.ref not in (branch, f"refs/heads/{branch}") or not base or not run.coord_landing_tip:
         return []
     advances = [(old, new) for moved, old, new in run.own_ref_advances if moved in (branch, f"refs/heads/{branch}")]
@@ -181,7 +184,7 @@ def _record_reconciliation_pass(run: _MergeRunState, verified_sha: str | None) -
         return
     covered_tip = unproven_coord_window_base(run)
     run.state.record_reconciliation_pass(verified_sha, covered_tip)
-    if not run.is_resume:
+    if not continues_interrupted_attempt(run):
         run.state.pre_landing_foreign_commits = _foreign_pre_landing_commits(run)
     save_state(run.state, run.main_repo)
     record_landed_coordination_ref(run, covered_tip)

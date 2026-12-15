@@ -14,6 +14,7 @@ from tests.lane_test_utils import write_single_lane_manifest
 
 
 import pytest
+from tests._meta_write_support import ACCEPTED_META_FIELDS
 
 pytestmark = [pytest.mark.unit, pytest.mark.fast]
 
@@ -35,17 +36,12 @@ def _extract_json(output: str) -> dict[str, object]:
 def _write_feature_config(feature_dir: Path, target_branch: str, *, with_meta: bool = True) -> None:
     feature_dir.mkdir(parents=True, exist_ok=True)
     write_single_lane_manifest(feature_dir, target_branch=target_branch)
+    # #8241: consolidate refuses a Mission with no recorded acceptance. Without ``with_meta`` the
+    # meta.json carries only that record (no ``target_branch``), so the fallback is still exercised.
+    meta: dict[str, object] = dict(ACCEPTED_META_FIELDS)
     if with_meta:
-        (feature_dir / "meta.json").write_text(
-            json.dumps(
-                {
-                    "feature_number": "049",
-                    "slug": feature_dir.name,
-                    "target_branch": target_branch,
-                }
-            ),
-            encoding="utf-8",
-        )
+        meta.update({"feature_number": "049", "slug": feature_dir.name, "target_branch": target_branch})
+    (feature_dir / "meta.json").write_text(json.dumps(meta), encoding="utf-8")
 
 
 def _force_main_repo(monkeypatch, repo_root: Path) -> None:

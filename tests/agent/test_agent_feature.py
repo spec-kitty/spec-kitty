@@ -19,28 +19,6 @@ from specify_cli.core.checkout_identity import CheckoutIdentity
 pytestmark = [pytest.mark.integration, pytest.mark.git_repo]
 
 
-@pytest.fixture(autouse=True)
-def _disable_saas_sync_for_setup_plan_contract_tests(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    """Opt out of the autouse ``SPEC_KITTY_ENABLE_SAAS_SYNC=1`` fixture.
-
-    `tests/conftest.py` flips the SAAS_SYNC flag on globally so legacy
-    sync/auth tests still exercise the wired path. This module tests
-    `setup-plan` / `finalize-tasks` JSON-output contracts and error
-    handling — NOT sync emission. With the flag on, upstream commit
-    ``cc5e1ca9`` adds an FR-011 auth-presence gate at the head of
-    `setup-plan` that exits 2 (`SAAS_SYNC_UNAUTHENTICATED`) before any
-    of the assertions in this file can run, because the test
-    environment has no auth scope.
-
-    Unset the flag for the duration of these tests. Tests that DO
-    exercise the SAAS_SYNC-gated path live in
-    ``tests/runtime/test_setup_plan_sync_evidence.py`` and re-enable
-    the flag explicitly.
-    """
-    monkeypatch.setenv("SPEC_KITTY_ENABLE_SAAS_SYNC", "0")
-
 runner = CliRunner()
 _ULID_RE = re.compile(r"^[0-9A-HJKMNP-TV-Z]{26}$")
 
@@ -141,8 +119,14 @@ def _write_committed_substantive_spec(repo_root: Path, feature_dir: Path) -> Non
     )
     spec_file = feature_dir / "spec.md"
     spec_file.write_text(SUBSTANTIVE_SPEC, encoding="utf-8")
+    # Recorded: placement refuses a planning write for a Mission folder nothing records (#8176).
+    meta = {"mission_slug": feature_dir.name, "mission_id": "01KXFXTR000000000000000000", "mission_type": "software-dev", "target_branch": "main"}
+    meta["topology"] = "single_branch"
+    (repo_root / ".kittify").mkdir(exist_ok=True)
+    (repo_root / ".kittify" / "config.yaml").write_text("mission_type_activations:\n  - software-dev\n", encoding="utf-8")
+    (feature_dir / "meta.json").write_text(json.dumps(meta), encoding="utf-8")
     subprocess.run(
-        ["git", "add", str(spec_file.relative_to(repo_root))],
+        ["git", "add", str(feature_dir.relative_to(repo_root))],
         cwd=repo_root,
         check=True,
         capture_output=True,
@@ -1282,6 +1266,9 @@ title: "WP01"
         feature_dir = tmp_path / "kitty-specs" / "001-test"
         tasks_dir = feature_dir / "tasks"
         tasks_dir.mkdir(parents=True)
+        # Recorded: placement refuses a write for a Mission folder nothing records (#8176).
+        recorded = {"mission_slug": "001-test", "mission_id": "01KXFXTR000000000000000000", "target_branch": "main"}
+        (feature_dir / "meta.json").write_text(json.dumps(recorded), encoding="utf-8")
 
         (feature_dir / "spec.md").write_text(
             """# Spec
@@ -1541,7 +1528,7 @@ class TestSetupPlanCommand:
     @patch("specify_cli.cli.commands.agent.mission.locate_project_root")
     @patch("specify_cli.cli.commands.agent.mission._find_feature_directory")
     @patch("specify_cli.cli.commands.agent.mission._show_branch_context", return_value=(None, "main"))
-    @patch("specify_cli.cli.commands.agent.mission.resolve_template")
+    @patch("specify_cli.cli.commands.agent.mission.resolve_configured_template")
     def test_errors_when_template_not_found(
         self,
         mock_resolve_template: Mock,

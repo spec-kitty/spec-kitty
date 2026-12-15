@@ -48,11 +48,39 @@ from .safety import Safety, _InvocationProtocol, register_safety
 # ---------------------------------------------------------------------------
 # Doctor
 # ---------------------------------------------------------------------------
-# sparse-checkout --fix applies git remediation (disk mutation).
-# All other doctor flags are read-only diagnostic output controls.
-_DOCTOR_UNSAFE_FLAGS: frozenset[str] = frozenset(
+# The doctor flags that write: ``--fix`` (several subcommands), ``--apply`` (event-logs),
+# ``--prune`` (workspaces), ``--repair`` (decisions) and ``--close-stale`` (ops). Every other
+# doctor flag only shapes a report. A new writing flag must be added here.
+_DOCTOR_UNSAFE_FLAGS: frozenset[str] = frozenset({"--fix", "--apply", "--prune", "--repair", "--close-stale"})
+
+#: Every ``doctor`` subcommand that is SAFE in its report form and UNSAFE with a flag of
+#: :data:`_DOCTOR_UNSAFE_FLAGS` (#8132: the diagnostics must stay reachable on a project the
+#: gate blocks). ``tests/specify_cli/compat/test_safety_modes_classify_every_command.py`` fails when a
+#: doctor subcommand is missing, so a new one is classified on purpose, never by default.
+_DOCTOR_REPORT_SUBCOMMANDS: frozenset[str] = frozenset(
     {
-        "--fix",
+        "bytecode",
+        "channel",
+        "charter-packs",
+        "command-files",
+        "contracts",
+        "coordination",
+        "cutover",
+        "decisions",
+        "env-file",
+        "event-logs",
+        "identity",
+        "invocation-pairing",
+        "mission-type",
+        "ops",
+        "provenance",
+        "review-cycle-reconcile",
+        "run-index",
+        "skills",
+        "state-roots",
+        "tool-surfaces",
+        "topology",
+        "workspaces",
     }
 )
 
@@ -64,7 +92,7 @@ def _doctor_predicate(invocation: _InvocationProtocol) -> Safety:
     and exits; no disk mutation).  Each subcommand is registered separately
     via ``register_mode_predicates()`` so the full command path matches.
     """
-    if any(flag in invocation.raw_args for flag in _DOCTOR_UNSAFE_FLAGS):
+    if any(arg.split("=", 1)[0] in _DOCTOR_UNSAFE_FLAGS for arg in invocation.raw_args):
         return Safety.UNSAFE
     return Safety.SAFE
 
@@ -91,15 +119,43 @@ def _mission_state_predicate(invocation: _InvocationProtocol) -> Safety:
 # Orchestrator API
 # ---------------------------------------------------------------------------
 # Read-only API verbs and parser/usage errors must keep their JSON contract.
-# Known state-mutating verbs remain unsafe under schema mismatch.
+# State-mutating verbs are unsafe under a schema mismatch or the upgrade floor.
+# ``tests/specify_cli/compat/test_safety_modes_classify_every_command.py`` requires every verb of the
+# orchestrator-api app to be in exactly one of the two sets (#8132: the mutating list had
+# gone stale, naming ``merge-mission`` and missing a dozen verbs).
+_ORCHESTRATOR_API_READ_ONLY_SUBCOMMANDS: frozenset[str] = frozenset(
+    {
+        "artifact-read",
+        "check-prerequisites",
+        "contract-version",
+        "design-context",
+        "design-status",
+        "design-validate",
+        "list-ready",
+        "mission-state",
+        "resolve-workspace",
+    }
+)
 _ORCHESTRATOR_API_UNSAFE_SUBCOMMANDS: frozenset[str] = frozenset(
     {
+        "accept-mission",
+        "answer-decision",
+        "append-history",
+        "artifact-submit",
+        "cancel-decision",
+        "consolidate-mission",
+        "defer-decision",
+        "interview-record",
+        "next",  # it can advance the lifecycle; classified by verb, not by its query/advance mode
+        "open-decision",
+        "plan",
+        "record-analysis",
+        "resolve-decision",
+        "specify",
         "start-implementation",
         "start-review",
+        "tasks",
         "transition",
-        "append-history",
-        "accept-mission",
-        "merge-mission",
     }
 )
 
@@ -148,11 +204,9 @@ def register_mode_predicates() -> None:
     """
     # Bare ``doctor`` (no subcommand — prints help, no disk mutation)
     register_safety(("doctor",), predicate=_doctor_predicate)
-    # Doctor subcommands — all read-only except mode-aware repair commands.
-    register_safety(("doctor", "command-files"), predicate=None)  # read-only
-    register_safety(("doctor", "skills"), predicate=_doctor_predicate)  # mode-aware
-    register_safety(("doctor", "state-roots"), predicate=None)  # read-only
-    register_safety(("doctor", "identity"), predicate=None)  # read-only
+    # Doctor subcommands: SAFE in report form, UNSAFE with a writing flag.
+    for subcommand in _DOCTOR_REPORT_SUBCOMMANDS:
+        register_safety(("doctor", subcommand), predicate=_doctor_predicate)
     register_safety(("doctor", "mission-state"), predicate=_mission_state_predicate)  # mode-aware
     register_safety(("doctor", "sparse-checkout"), predicate=_sparse_checkout_predicate)  # mode-aware
     # Orchestrator API — JSON parser/read-only paths safe; state transitions unsafe.

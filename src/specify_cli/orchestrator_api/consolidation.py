@@ -22,7 +22,7 @@ if TYPE_CHECKING:
 import click
 import typer
 
-from mission_runtime import placement_seam
+from mission_runtime import consolidation_run, placement_seam
 from specify_cli.consolidation.entry_preflight import merge_record_may_exist
 from specify_cli.consolidation.lane_cleanup import LaneCleanupReport
 from specify_cli.consolidation.origin_gate import origin_lane_branches
@@ -658,6 +658,21 @@ def _refuse_skip_worktree_landing(main_repo_root: Path, mission_slug: str, lanes
         raise CodedPreflightRefused(f"{verdict.error_code}: {verdict.message} Next step: {verdict.next_step}", error_code=verdict.error_code)
 
 
+def _refuse_unaccepted_mission(main_repo_root: Path, mission_slug: str, target_branch: str) -> None:
+    """#8241: refuse, before any branch moves, a Mission whose acceptance was never recorded.
+
+    The CLI's one verdict (:func:`~specify_cli.consolidation.preflight_acceptance.acceptance_not_recorded_refusal`);
+    ``accept-mission`` records the acceptance it reads. The first refusal of ``_execute_lane_merge``, so it
+    runs after this command's origin gate (unlike the CLI, which checks before its gate). A :class:`CodedPreflightRefused`
+    (``ACCEPTANCE_NOT_RECORDED``, contract 1.40.0).
+    """
+    from specify_cli.consolidation.preflight_acceptance import acceptance_not_recorded_refusal
+
+    verdict = acceptance_not_recorded_refusal(main_repo_root, mission_slug, target_branch=target_branch)
+    if verdict is not None:
+        raise CodedPreflightRefused(f"{verdict.error_code}: {verdict.message} Next step: {verdict.next_step}", error_code=verdict.error_code)
+
+
 def _orchestrator_refusal_text(refusal: str) -> str:
     """The lane-check refusal for this command's envelope: ``consolidate-mission`` has no attestation flag.
 
@@ -884,6 +899,7 @@ def _refuse_hollow_or_self_reviewed_content(main_repo_root: Path, mission_dir: P
         )
 
 
+@consolidation_run
 def _execute_lane_merge(
     main_repo_root: Path,
     mission_dir: Path,
@@ -917,6 +933,7 @@ def _execute_lane_merge(
     # #7940: the mission branch as found before the first check judges it -- the one read every check and
     # the cleanup's foreign-commit window share, so a commit made while the checks run is foreign too.
     start_tip = _branch_tip_sha(main_repo_root, lanes_manifest.mission_branch)
+    _refuse_unaccepted_mission(main_repo_root, mission_slug, target_branch)
     _refuse_persisted_retarget(main_repo_root, mission_slug)
     _refuse_skip_worktree_landing(main_repo_root, mission_slug, lanes_manifest)
     _refuse_protected_status_target(main_repo_root, mission_slug, lanes_manifest)

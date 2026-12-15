@@ -54,6 +54,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from kernel.git import GitCommandError, status_entries
+from specify_cli.git.commit_signing import CommitSigningUnavailableError, ensure_commit_signing_ready
 
 __all__ = [
     "MergeConclusionRefused",
@@ -104,19 +105,25 @@ class FreshWorktree:
             raise TypeError("FreshWorktree is minted only by mint_fresh_worktree()")
 
 
-def _gpg_prefix(disable_gpgsign: bool) -> list[str]:
-    return ["-c", "commit.gpgsign=false"] if disable_gpgsign else []
-
-
-def _run_git(worktree: Path, args: Sequence[str], env: Env, *, disable_gpgsign: bool = False) -> subprocess.CompletedProcess[str]:
+def _run_git(worktree: Path, args: Sequence[str], env: Env) -> subprocess.CompletedProcess[str]:
     return subprocess.run(
-        ["git", *_gpg_prefix(disable_gpgsign), *args],
+        ["git", *args],
         cwd=str(worktree),
         capture_output=True,
         text=True,
         check=False,
         env=env,
     )
+
+
+def _require_signing_ready(worktree: Path, env: Env) -> None:
+    """Refuse before git starts when the user's signer cannot sign without a prompt (#5197)."""
+    try:
+        ensure_commit_signing_ready(worktree, env=env)
+    except CommitSigningUnavailableError as exc:
+        raise MergeConclusionRefused(worktree, str(exc)) from exc
+    except RuntimeError as exc:  # the signing setting could not be read; never guessed
+        raise MergeConclusionRefused(worktree, f"commit.gpgsign could not be read: {exc}") from exc
 
 
 def _git_output(worktree: Path, args: Sequence[str], env: Env) -> str:
@@ -189,9 +196,11 @@ def run_committing_op(
     args: Sequence[str],
     *,
     env: Env,
-    disable_gpgsign: bool,
 ) -> subprocess.CompletedProcess[str]:
-    """Run ``git [-c commit.gpgsign=false] <op> <args...>`` in *worktree*, a merge or revert that commits.
+    """Run ``git <op> <args...>`` in *worktree*, a merge or revert that commits.
+
+    Signing follows the user's ``commit.gpgsign`` (#5197); a signer that cannot sign
+    without a prompt is refused before git starts.
 
     The argv is the caller's own, unchanged; git itself refuses to start over an
     unrelated staged file (git facts 4 and 6). The completed process is returned
@@ -210,7 +219,8 @@ def run_committing_op(
     refused = [arg for arg in args if arg in _REFUSED_ARGS or arg.lower().startswith(_HOOKS_PATH_KEY)]
     if refused:
         raise MergeConclusionRefused(worktree, f"git {op} may not run with {refused}")
-    return _run_git(worktree, [op, *args], env, disable_gpgsign=disable_gpgsign)
+    _require_signing_ready(worktree, env)
+    return _run_git(worktree, [op, *args], env)
 
 
 def conclude_in_progress_op(
@@ -219,11 +229,11 @@ def conclude_in_progress_op(
     env: Env,
     message: str | None = None,
     fresh: FreshWorktree | None = None,
-    disable_gpgsign: bool = True,
 ) -> subprocess.CompletedProcess[str]:
     """Commit the merge, revert, cherry-pick or squash in progress in *worktree*.
 
-    Runs ``git [-c commit.gpgsign=false] commit --no-edit`` (or ``-m message``):
+    Runs ``git commit --no-edit`` (or ``-m message``), signed when the user's
+    ``commit.gpgsign`` asks for it (#5197):
     never ``-a``, ``--no-verify``, a pathspec or ``--allow-empty``. A squash
     (``SQUASH_MSG`` present, no ``*_HEAD``) also requires *fresh*, minted for
     this worktree at its current HEAD. The completed process is returned; a
@@ -240,6 +250,7 @@ def conclude_in_progress_op(
         raise MergeConclusionRefused(worktree, "no merge, revert, cherry-pick or squash is in progress")
     if op == _SQUASH:
         _require_fresh(worktree, fresh, env)
+    _require_signing_ready(worktree, env)
     if message is None:
-        return _run_git(worktree, ["commit", "--no-edit"], env, disable_gpgsign=disable_gpgsign)
-    return _run_git(worktree, ["commit", "-m", message], env, disable_gpgsign=disable_gpgsign)
+        return _run_git(worktree, ["commit", "--no-edit"], env)
+    return _run_git(worktree, ["commit", "-m", message], env)

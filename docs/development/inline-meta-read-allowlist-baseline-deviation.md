@@ -21,10 +21,15 @@ related:
 (the `inline_meta_read` composite-key allow-list) and its gate
 `tests/architectural/test_inline_meta_read_gate.py`.
 
+**Note (2026-12-13):** `tests/architectural/_baselines.yaml` and the rule that required a
+count baseline there were retired (charter Allowlist Policy; ADR `2026-09-30-1`, Amendment
+2026-12-13). No allow-list is registered there any more, so this is no longer a deviation;
+the text below records the decision as it was taken.
+
 ## Summary
 
 `#3240` asks whether the inline-meta-read allow-list should be registered in
-[`tests/architectural/_baselines.yaml`](https://github.com/spec-kitty/spec-kitty/blob/main/tests/architectural/_baselines.yaml)
+`tests/architectural/_baselines.yaml`
 under its §(a) count-baseline schema, the way other `tests/architectural/*`
 gated allow-lists are.
 

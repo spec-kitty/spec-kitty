@@ -3,7 +3,7 @@ title: Running the test suite in parallel
 description: 'How to run the Spec Kitty test suite in parallel locally and in CI: the one correct command, why it is shaped that way, and reproducing the coverage-neutrality gates.'
 doc_status: active
 kind: How-To
-updated: '2026-11-02T00:00:00Z'
+updated: '2026-12-13T00:00:00Z'
 audience:
 - profile: internal/lead-developer
   guidance_text: Written for the Lead Developer reader.
@@ -362,12 +362,12 @@ in engineering notes — this how-to page stays focused on the durable local wor
 ## Reproducing #3115 (the folded-uuid render-width defect)
 
 > **Historical recipe.** The `sync` surface this section reproduces a defect on was retired
-> with the local sync transport (Convergence #3881); `src/specify_cli/cli/commands/sync.py`
-> no longer exists. The recipe is retained as the record of how #3115 was isolated — the
+> with the local sync transport (Convergence #3881); the command module that
+> defined it no longer exists. The recipe is retained as the record of how #3115 was isolated — the
 > `rich` dumb-terminal 80-column fold behavior it demonstrates is still the general lesson.
 
 `sync status` / `sync doctor` render a `Project` column with `overflow="fold"`
-(`src/specify_cli/cli/commands/sync.py:1440`, deliberate). At an 80-column
+(a deliberate choice in that command module). At an 80-column
 console width a 36-character project uuid folds across two lines and stops
 being a contiguous substring of the captured output, so a plain `uuid in out`
 assertion fails even though the journal is fully populated. The 80-column

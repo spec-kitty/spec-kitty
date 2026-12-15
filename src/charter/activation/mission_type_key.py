@@ -1,7 +1,11 @@
 """Single boundary-safe mission-type key canonicalizer (WP-CANON, FR-012).
 
-This module is the *one* canonicalizer for the mission-type key that both the
-``charter`` and ``specify_cli`` layers consume. It lives in ``charter/`` because
+This module is the canonicalizer for the mission-type key that the ``charter``
+layer and the ``specify_cli`` governance readers consume. One reader does not
+import it: ``specify_cli.mission_metadata`` reads the persisted field itself,
+because ``specify_cli.status`` imports that module and must not load the
+activation layer. ``tests/architectural/test_mission_type_reader_invariants.py``
+holds that reader to this module's answer. It lives in ``charter/`` because
 the layer rule permits ``specify_cli -> charter`` but forbids the reverse
 (C-001, ``tests/architectural/test_layer_rules.py``): placing it here lets both
 layers import it without either crossing the boundary the wrong way.
@@ -54,8 +58,8 @@ def canonical_mission_type_key(raw: str | None) -> str | None:
 def read_mission_type(meta: dict[str, Any]) -> str | None:
     """Return the canonical mission-type key recorded in a ``meta.json`` dict.
 
-    This is the **one** runtime-neutral reader that every in-scope mission-type
-    reader delegates to (rc3 M5, FR-001). It reads **only** the canonical
+    This is the runtime-neutral reader that the in-scope mission-type readers
+    delegate to, ``specify_cli.mission_metadata`` excepted (see the module docstring) (rc3 M5, FR-001). It reads **only** the canonical
     ``mission_type`` field — the legacy ``mission`` field is deliberately NOT
     consulted (FR-002, operator ruling 2026-08-20: legacy ``{"mission": …}``
     resolution is retired; a legacy-only mission must be backfilled via

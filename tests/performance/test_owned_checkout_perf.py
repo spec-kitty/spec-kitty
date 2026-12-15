@@ -81,7 +81,6 @@ def _cli(args: list[str], *, cwd: Path, home: Path, plant: Path | None = None) -
         **os.environ,
         "PYTHONPATH": str(REPO_ROOT / "src"),
         "SPEC_KITTY_HOME": str(home),
-        "SPEC_KITTY_ENABLE_SAAS_SYNC": "0",
         "PWHEADLESS": "1",
     }
     env.pop("SPECIFY_REPO_ROOT", None)

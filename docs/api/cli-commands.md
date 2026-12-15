@@ -125,7 +125,7 @@ Stable codes that appear in the output. Match on the code, not on the surroundin
 | `CANCELED_REACHABLE_VIA_DEPENDENCY` | Content of a fully-canceled dependency lane reached an approved lane, is still live there and is on the target. The run FAILs and rolls back. Content that every carrying lane fully superseded is not counted. | Undo the change on the carrying lane through a surviving WP's governed work, then re-run. Not overridable: `--attest-canceled-superseded` never lifts it. |
 | `OTHER_MISSION_STATUS_CHANGED` | The reconciliation gate found that this landing changed another Mission's `status.json` or `status.events.jsonl` (under `kitty-specs/<other>/`). A landing writes only its own Mission's status, so the run FAILs and rolls back, even when an approved lane authored the change. Another Mission's other planning files are not judged. | Restore the named file on the mission branch from the target branch (`git checkout <target> -- <path>`), commit, then re-run. Not overridable. |
 | `COORD_MOVED_AFTER_LANDING` | Exit code `75`, see above. The message ends with `Error code: COORD_MOVED_AFTER_LANDING.` | Coordination branch: review the late commit(s) with the `git log` command in the message, then run `spec-kitty consolidate --resume`, which lands them on the target and finishes the teardown. Mission branch without a coordination topology: land the commit(s) and delete the branch yourself. |
-| `COORD_LATE_PROJECTION_REFUSED` | The teardown found a change on the coordination branch it cannot prove landed on the target: a status event, a coordination record (a gate matrix verdict, a trace), a primary artifact such as `meta.json`, or a deletion. A first run judges what was committed after the coordination tip it verified. A `--resume` whose landing an earlier run verified judges the same window: what was committed after the coordination tip recorded with that verified landing (while that tip is still on the coordination branch), so the Mission's own merges of primary artifacts that the target changed later are not judged again (#7491). Any other `--resume` judges everything the coordination branch changed since the merge began. A real late change that did not land still refuses. Exit code `1`. The coordination branch, worktree and marker are kept and the verified landing is not rolled back. | Follow the repair the message names for the kind of refusal, then run `spec-kitty consolidate --resume` again. `spec-kitty consolidate --abort` does not clear it. |
+| `COORD_LATE_PROJECTION_REFUSED` | The teardown found a change on the coordination branch it cannot prove landed on the target: a status event, a coordination record (a gate matrix verdict, a trace), a primary artifact such as `meta.json`, or a deletion. A first run judges what was committed after the coordination tip it verified. A `--resume` whose landing an earlier run verified judges the same window: what was committed after the coordination tip recorded with that verified landing (while that tip is still on the coordination branch), so the Mission's own merges of primary artifacts that the target changed later are not judged again (#7491). The re-run after a reconciliation failure whose rollback restored every branch also judges like a first run, and a `--resume` of that re-run judges what was committed after the coordination tip the re-run started at (#8051). Any other `--resume` judges everything the coordination branch changed since the merge began. A real late change that did not land still refuses. Exit code `1`. The coordination branch, worktree and marker are kept and the verified landing is not rolled back. | Follow the repair the message names for the kind of refusal, then run `spec-kitty consolidate --resume` again. `spec-kitty consolidate --abort` does not clear it. When it names the Mission's own planning file and calls itself a spec-kitty defect, an earlier release resumed a record a reconciliation FAIL had rolled back. The current release no longer produces that case, but no repair, `--resume` or `--abort` clears a Mission already in it (nothing is lost) ([troubleshooting](../guides/how-to/recovery/troubleshoot-merge.md#coordination-missions-clearing-the-record-before-a-re-run-is-optional), #8051). |
 | `DEPENDENCY_REF_COVERS_MISSION_WORK` | A `--dependency-ref` would exempt Mission-authored work: the ref is named inside the Mission's branch namespace, or its window holds a commit on a lane or the mission branch spine, a `lane_head` stamp a work package recorded, or a recorded lane work tip. Exit code `1`, before any branch moves. | Declare only an external dependency branch. Mission work that left a recorded lane head, lane-tip ref or namespaced branch is refused even after its branch is deleted; work that left none of these cannot be detected. |
 | `DEPENDENCY_REF_MOVED` | A declared ref was pinned to a commit when the claim was built and now resolves elsewhere (checked at the reconciliation gate and on `--resume`). The message names both SHAs. The run rolls back. | Restore the ref to the pinned SHA, or `spec-kitty consolidate --abort` and re-run with the new ref. |
 | `DEPENDENCY_REF_SET_CHANGED` | `--dependency-ref` names a different set than the interrupted run recorded. Exit code `1`; the record is kept. | Re-run with the recorded set (or none), or `spec-kitty consolidate --abort` and start again. |
@@ -1472,8 +1472,9 @@ _Resolve shipped and overlay charter pack assets (no install — C-002)._
 │                           contracts/charter-preflight-json.md).              │
 │ --auto-refresh            When checks fail and the worktree has no           │
 │                           uncommitted generated artifacts, run the safe      │
-│                           refresh sequence (charter generate / upgrade --yes │
-│                           -> synthesize -> bundle validate).                 │
+│                           refresh sequence (the charter_source remediation,  │
+│                           when it names one -> synthesize -> bundle          │
+│                           validate).                                         │
 │ --strict                  Exit non-zero on any non-fresh state (default:     │
 │                           exit zero unless a hard error occurs).             │
 │ --help          -h        Show this message and exit.                        │
@@ -3598,34 +3599,36 @@ _Migration commands: update .kittify/ layout and backfill identity fields in leg
 │ --help     -h        Show this message and exit.                             │
 ╰──────────────────────────────────────────────────────────────────────────────╯
 ╭─ Commands ───────────────────────────────────────────────────────────────────╮
-│ backfill-identity          Write a ULID mission_id into any meta.json that   │
-│                            lacks one.                                        │
-│ backfill-merge-commit      Record a GitHub PR's real merge commit as a       │
-│                            mission's review baseline (#4231).                │
-│ backfill-topology          Persist each legacy mission's MissionTopology     │
-│                            into its meta.json.                               │
-│ backfill-mission-type      Mint a profile-resolving ``mission_type`` into    │
-│                            legacy ``meta.json`` (rc3 M0).                    │
-│ charter-encoding           Scan charter content for non-UTF-8 encodings;     │
-│                            normalize-or-fail-loud.                           │
-│ backfill-provenance        FR-014: backfill provenance onto legacy           │
-│                            acceptance-matrix.json invariants.                │
-│ normalize-lifecycle        Normalize legacy ``kitty-specs`` missions for the │
-│                            MVP lifecycle model.                              │
-│ rewrite-opposed-by         Rewrite a pack's legacy ``opposed_by`` entries    │
-│                            into DRG edges.                                   │
-│ backfill-runtime-state     Seed legacy runtime state as events, verify       │
-│                            fail-closed, and flip status_phase.               │
-│ backfill-wp-status         Seed the lane events a Mission's WP files lack,   │
-│                            so the status snapshot counts every WP (#5579).   │
-│ rebaseline-dossier-hashes  One-time re-baseline of recorded dossier snapshot │
-│                            hashes (FR-009, WP05).                            │
-│ repin-hooks                Re-pin this repository's pre-commit hook to the   │
-│                            current interpreter (#254).                       │
-│ ledger                     Report the migration ledger: which setup steps    │
-│                            have run, and their state.                        │
-│ activation-ledger          Move charter activation keys into the activation  │
-│                            ledger, and nothing else.                         │
+│ backfill-identity            Write a ULID mission_id into any meta.json that │
+│                              lacks one.                                      │
+│ backfill-merge-commit        Record a GitHub PR's real merge commit as a     │
+│                              mission's review baseline (#4231).              │
+│ backfill-topology            Persist each legacy mission's MissionTopology   │
+│                              into its meta.json.                             │
+│ backfill-mission-type        Mint a profile-resolving ``mission_type`` into  │
+│                              legacy ``meta.json`` (rc3 M0).                  │
+│ charter-encoding             Scan charter content for non-UTF-8 encodings;   │
+│                              normalize-or-fail-loud.                         │
+│ backfill-provenance          FR-014: backfill provenance onto legacy         │
+│                              acceptance-matrix.json invariants.              │
+│ normalize-lifecycle          Normalize legacy ``kitty-specs`` missions for   │
+│                              the MVP lifecycle model.                        │
+│ rewrite-opposed-by           Rewrite a pack's legacy ``opposed_by`` entries  │
+│                              into DRG edges.                                 │
+│ backfill-runtime-state       Seed legacy runtime state as events, verify     │
+│                              fail-closed, and flip status_phase.             │
+│ backfill-wp-status           Seed the lane events a Mission's WP files lack, │
+│                              so the status snapshot counts every WP (#5579). │
+│ backfill-verdict-provenance  Backfill stranded review verdicts into the      │
+│                              event log (#8098).                              │
+│ rebaseline-dossier-hashes    One-time re-baseline of recorded dossier        │
+│                              snapshot hashes (FR-009, WP05).                 │
+│ repin-hooks                  Re-pin this repository's pre-commit hook to the │
+│                              current interpreter (#254).                     │
+│ ledger                       Report the migration ledger: which setup steps  │
+│                              have run, and their state.                      │
+│ activation-ledger            Move charter activation keys into the           │
+│                              activation ledger, and nothing else.            │
 ╰──────────────────────────────────────────────────────────────────────────────╯
 ```
 
@@ -4257,6 +4260,46 @@ _Migration commands: update .kittify/ layout and backfill identity fields in leg
 │ --mission          SLUG  Scope to a single mission slug (e.g. 083-foo-bar).  │
 │                          Omit to process all.                                │
 │ --help     -h            Show this message and exit.                         │
+╰──────────────────────────────────────────────────────────────────────────────╯
+```
+
+## spec-kitty migrate backfill-verdict-provenance
+
+```
+ Usage: spec-kitty migrate backfill-verdict-provenance
+            [OPTIONS]
+
+ Backfill stranded review verdicts into the event log (#8098).
+
+ A work package whose terminal ``review-cycle-N.md`` carries a legacy
+ frontmatter verdict, while ``status.events.jsonl`` has no ``review_result``
+ for it, is *stranded*: the event log is the only verdict authority, so the
+ verdict is invisible. ``spec-kitty accept`` reports it. This command appends
+ the historical ``review_result`` event (timestamped with the artifact's own
+ ``reviewed_at``) to the Mission's event log. It is idempotent: a re-run
+ appends nothing. Nothing is committed; commit the changed event logs.
+
+ A Mission whose status log lives on a live coordination surface is refused
+ (``COORD_SURFACE_LIVE``, nothing written): consolidate it first.
+
+ Exit codes: ``0`` when every visited Mission was repaired, needed nothing or
+ was refused as ``COORD_SURFACE_LIVE``; ``1`` on a per-Mission error or a
+ refused selector; ``2`` for an unknown or ambiguous ``--mission`` handle
+ (human output; ``1`` under ``--json``).
+
+ Examples:
+
+     spec-kitty migrate backfill-verdict-provenance --dry-run
+
+     spec-kitty migrate backfill-verdict-provenance --mission my-mission
+
+╭─ Options ────────────────────────────────────────────────────────────────────╮
+│ --dry-run                  Report the work packages that would be            │
+│                            backfilled; write nothing.                        │
+│ --mission          HANDLE  Scope to a single mission (mission_id / mid8 /    │
+│                            slug). Omit to process the whole corpus.          │
+│ --json                     Emit the per-Mission result as structured JSON.   │
+│ --help     -h              Show this message and exit.                       │
 ╰──────────────────────────────────────────────────────────────────────────────╯
 ```
 

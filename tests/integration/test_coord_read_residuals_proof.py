@@ -45,6 +45,8 @@ from pathlib import Path
 from typing import Any, NoReturn
 
 import pytest
+
+from tests._meta_write_support import stamp_fixture_acceptance
 import typer
 
 from tests.integration.coord_topology_fixture import (
@@ -269,6 +271,7 @@ def test_dry_run_forecast_returns_primary_wp_set(
     from specify_cli.consolidation.config import MergeStrategy
 
     ctx = coord_topology_mission_sentinel_meta
+    stamp_fixture_acceptance(ctx.repo, ctx.slug)  # #8241: consolidate refuses an unaccepted Mission
     _assert_divergence_triad(ctx)
     # The STATUS partition is not under test here (forecast asserts the LANE_STATE WP set). The
     # forecast's claim reads the approved WP01 seeded on the coord log, not the PRIMARY decoy log.
@@ -441,6 +444,7 @@ def test_executor_status_feature_dir_stays_coord_aware(
     from specify_cli.consolidation import executor
 
     ctx = coord_topology_mission_sentinel_meta
+    stamp_fixture_acceptance(ctx.repo, ctx.slug)  # #8241: consolidate refuses an unaccepted Mission
     _assert_divergence_triad(ctx)
 
     captured: dict[Any, Path] = {}
@@ -529,6 +533,7 @@ def test_flat_topology_forecast_is_noop(
     from specify_cli.lanes.compute import PLANNING_LANE_ID
 
     ctx = flat_topology_mission
+    stamp_fixture_acceptance(ctx.repo, ctx.slug)  # #8241: consolidate refuses an unaccepted Mission
     # Empty the (single-surface) event log so the review-artifact preflight
     # materialises cleanly.
     (ctx.primary_feature_dir / "status.events.jsonl").write_text("", encoding="utf-8")
@@ -551,6 +556,7 @@ def test_flat_topology_forecast_ignores_a_linked_checkouts_manifest(
     from specify_cli.lanes.compute import PLANNING_LANE_ID
 
     ctx = flat_topology_mission
+    stamp_fixture_acceptance(ctx.repo, ctx.slug)  # #8241: consolidate refuses an unaccepted Mission
     (ctx.primary_feature_dir / "status.events.jsonl").write_text("", encoding="utf-8")
     _seed_approved_single_branch_wp01(ctx)
     linked = tmp_path / "linked-checkout"

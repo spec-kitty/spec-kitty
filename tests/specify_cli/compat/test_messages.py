@@ -204,7 +204,8 @@ class TestRenderHuman:
         )
         text = render_human(p)
         assert "oversized" in text
-        assert "spec-kitty doctor" in text
+        # Every spec-kitty command is blocked in this state, so the remedy must not be one.
+        assert "spec-kitty" not in text and "git log -- .kittify/metadata.yaml" in text
         assert len(text.splitlines()) <= 4
 
     def test_at_most_4_lines(self) -> None:

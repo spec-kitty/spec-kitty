@@ -103,6 +103,13 @@ def _is_timezone_aware_iso8601(value: object) -> bool:
         return False
 
 
+def _is_rewritten_envelope(created: dict[str, Any]) -> bool:
+    """A ``MissionCreated`` row the retired envelope migration rewrote stays resumable (#8095)."""
+    from specify_cli.status import is_rewritten_lifecycle_envelope
+
+    return is_rewritten_lifecycle_envelope(created)
+
+
 def _mission_created_envelope_problems(created: dict[str, Any]) -> list[str]:
     from spec_kitty_events import normalize_event_id
 
@@ -114,7 +121,7 @@ def _mission_created_envelope_problems(created: dict[str, Any]) -> list[str]:
         normalize_event_id(event_id)
     except (TypeError, ValueError):
         problems.append("MissionCreated envelope event_id is not a valid ULID or UUID")
-    if created.get("schema_version") != "5.0.0":
+    if created.get("schema_version") != "5.0.0" and not _is_rewritten_envelope(created):
         problems.append("MissionCreated envelope schema_version is not canonical local version '5.0.0'")
     if not _is_timezone_aware_iso8601(created.get("timestamp")):
         problems.append("MissionCreated envelope timestamp is not a timezone-aware ISO-8601 timestamp")
@@ -315,7 +322,7 @@ def _mission_created_snapshot_problems(
     created = created_rows[0]
     if created.get("aggregate_id") != meta.get("mission_id"):
         problems.append("MissionCreated aggregate_id disagrees with meta.json mission_id")
-    if created.get("aggregate_type") != "Mission":
+    if created.get("aggregate_type") != "Mission" and not _is_rewritten_envelope(created):
         problems.append("MissionCreated aggregate_type is not 'Mission'")
     problems.extend(_mission_created_envelope_problems(created))
     if payload.get("wp_count") != 0:
@@ -747,6 +754,7 @@ def check_prerequisites(
             invoking_root=resolve_checkout_identity(cwd, Intent.PRIMARY_READ).invoking_root,
             owned=owned,
             fallback_branch=_resolve_feature_target_branch(feature_dir, repo_root),
+            read_only=True,
         )
         _emit_check_prerequisites_result(
             validation_result=validation_result,

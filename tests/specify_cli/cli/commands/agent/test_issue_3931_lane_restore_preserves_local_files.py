@@ -15,6 +15,11 @@ This test builds that exact scenario, takes the remedy the real gate prints,
 runs it verbatim, and asserts the lane-local files survive and no foreign
 planning content is dragged in. RED before the fix (directory scope from the
 planning tip); GREEN after (named files from the merge-base).
+
+#5744 follow-up: restoring from the merge-base still deleted a file the lane
+created, so a file the lane holds is now carried to the Mission's lane artifact
+home instead and the remedy prints no restore for it (see
+``test_lane_specs_remedy_is_lossless.py``).
 """
 
 from __future__ import annotations
@@ -103,25 +108,14 @@ def test_lane_restore_remedy_preserves_lane_local_files(tmp_path: Path) -> None:
 
     assert guidance is not None
 
-    # Run the printed remedy verbatim, exactly as an operator would paste it.
-    # (Pre-fix this was `git restore --source <planning-tip> ... -- kitty-specs/`;
-    # post-fix it names only the offending file and sources from the merge-base.)
-    restore_line = next(line.strip() for line in guidance if line.strip().startswith("git restore"))
-    subprocess.run(restore_line, cwd=repo, shell=True, check=True, capture_output=True, text=True)
-
-    # The core guarantee (RED pre-fix, GREEN post-fix): lane-local files the
-    # operator wrote MUST survive following the printed remedy.
-    assert (repo / "kitty-specs/demo/issue-matrix.json").read_text(encoding="utf-8") == '{"WP02": "open"}\n', (
-        "following the printed remedy deleted a lane-local file (#3931 F-30 data-loss)"
-    )
+    # #5744: a file the lane holds is carried to the planning branch, never
+    # restored away, so the remedy prints no restore at all here: nothing in the
+    # lane is deleted, lane-local or otherwise.
+    assert not [line for line in guidance if line.strip().startswith("git restore")]
+    carry = [line.strip() for line in guidance if "git apply --3way" in line]
+    assert len(carry) == 1 and carry[0].endswith("lane -- kitty-specs/demo/tasks/WP02-note.md | git apply --3way")
+    assert (repo / "kitty-specs/demo/issue-matrix.json").read_text(encoding="utf-8") == '{"WP02": "open"}\n'
     assert (repo / "kitty-specs/demo/acceptance-matrix.json").read_text(encoding="utf-8") == '{"WP02": "pending"}\n'
-    # The unrelated mission's planning content is NOT dragged into the lane.
-    assert not (repo / "kitty-specs/other-mission/notes.md").exists()
-    # The contaminating note is cleaned (it did not exist at the merge-base).
-    assert not (repo / "kitty-specs/demo/tasks/WP02-note.md").exists()
-
-    # And the remedy is file-scoped from a resolved merge-base, never the whole
-    # directory and never the planning tip.
-    assert restore_line.rstrip().endswith("kitty-specs/demo/tasks/WP02-note.md")
-    assert not restore_line.rstrip().endswith("kitty-specs/")
-    assert "$(" not in restore_line  # a concrete merge-base SHA was resolved
+    assert (repo / "kitty-specs/demo/tasks/WP02-note.md").exists()
+    # No remedy line restores a directory or reads the planning tip.
+    assert not any(line.rstrip().endswith("kitty-specs/") for line in guidance)

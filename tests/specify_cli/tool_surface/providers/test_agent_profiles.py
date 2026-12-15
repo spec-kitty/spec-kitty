@@ -601,7 +601,7 @@ def test_profile_preparation_write_observer_and_negative_controls(tmp_path: Path
             attempts.append(event)
 
     sys.addaudithook(observe)
-    sync_setting = os.environ["SPEC_KITTY_ENABLE_SAAS_SYNC"]
+    environment_before = dict(os.environ)
     before = snapshot({"project": tmp_path})
     active = True
     try:
@@ -621,7 +621,7 @@ def test_profile_preparation_write_observer_and_negative_controls(tmp_path: Path
     with pytest.raises(AssertionError):
         assert attempts == []
     assert {"open", "os.remove"} <= set(attempts)
-    assert os.environ["SPEC_KITTY_ENABLE_SAAS_SYNC"] == sync_setting
+    assert dict(os.environ) == environment_before
 
 
 def test_profile_preparation_immutable_clock_and_owner_controls(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:

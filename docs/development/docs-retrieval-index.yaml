@@ -2646,6 +2646,7 @@ pages:
     - {slug: "negative-accepted-trade-offs", text: "Negative / accepted trade-offs", level: 3}
     - {slug: "neutral", text: "Neutral", level: 3}
     - {slug: "alternatives-considered", text: "Alternatives considered", level: 2}
+    - {slug: "amendment-2026-12-13-the-target-ref-still-exists-no-longer-means-not-yet-published-8149", text: "Amendment 2026-12-13 — \"the Target Ref still exists\" no longer means \"not yet published\" (#8149)", level: 2}
     - {slug: "more-information", text: "More Information", level: 2}
   - path: "docs/adr/3.x/2026-08-02-1-charter-wheel-assessment.md"
     title: "ADR: Charter-Wheel Assessment — Extractable in Principle, Cut Over Kernel→Doctrine→Charter as One No-Partial Follow-On"
@@ -2668,6 +2669,7 @@ pages:
     - {slug: "option-b-assess-and-sequence-one-atomic-cutover-chosen", text: "Option B — Assess and sequence one atomic cutover (chosen)", level: 3}
     - {slug: "option-c-abandon-the-split", text: "Option C — Abandon the split", level: 3}
     - {slug: "more-information", text: "More Information", level: 2}
+    - {slug: "amendment-2026-12-13-the-wheel-cutover-was-canceled-what-stays-and-what-goes", text: "Amendment 2026-12-13: the wheel cutover was canceled; what stays and what goes", level: 2}
   - path: "docs/adr/3.x/2026-08-03-1-review-cycle-artifacts-are-coord-partition.md"
     title: "ADR: Review-Cycle Artifacts Are COORD-Partition Per-WP Bookkeeping"
     divio_type: "none"
@@ -3179,6 +3181,7 @@ pages:
     - {slug: "amendment-2026-11-17-a-retarget-is-a-recorded-run-mutation-inside-the-one-door-7692", text: "Amendment 2026-11-17 — a retarget is a recorded run mutation inside the one door (#7692)", level: 3}
     - {slug: "amendment-2026-11-26-the-rollback-restores-the-run-s-own-auto-rebase-lane-moves-7767", text: "Amendment 2026-11-26 — the rollback restores the run's own auto-rebase lane moves (#7767)", level: 3}
     - {slug: "amendment-2026-12-08-a-rollback-restores-only-what-this-run-proved-it-wrote-8030", text: "Amendment 2026-12-08 — a rollback restores only what this run proved it wrote (#8030)", level: 3}
+    - {slug: "amendment-2026-12-13-the-re-run-after-a-full-restore-starts-its-coordination-windows-itself-8051", text: "Amendment 2026-12-13 — the re-run after a full restore starts its coordination windows itself (#8051)", level: 3}
     - {slug: "alternatives-considered", text: "Alternatives Considered", level: 2}
     - {slug: "references", text: "References", level: 2}
   - path: "docs/adr/3.x/2026-09-20-1-canonical-mission-type-source.md"
@@ -3400,7 +3403,7 @@ pages:
   - path: "docs/adr/4.x/2026-09-30-1-allowlist-ratchets-are-priced-debt.md"
     title: "ADR: allowlist ratchets are priced debt"
     divio_type: "none"
-    abstract: "Accepted: an allowlist ratchet costs CI money on every run and keeps a known defect alive, so it is owned, time-boxed and drained; a defect-class gate closes with no allowlist."
+    abstract: "Accepted: an allowlist costs CI on every run and keeps a known defect alive, so each entry has an owner and an ending condition; a defect-class gate closes with no allowlist."
     anchors:
     - {slug: "context-and-problem-statement", text: "Context and Problem Statement", level: 2}
     - {slug: "decision-drivers", text: "Decision Drivers", level: 2}
@@ -3413,6 +3416,7 @@ pages:
     - {slug: "2-ban-allowlists-entirely", text: "2. Ban allowlists entirely", level: 3}
     - {slug: "3-priced-debt-empty-by-default-chosen", text: "3. Priced debt, empty by default (chosen)", level: 3}
     - {slug: "more-information", text: "More Information", level: 2}
+    - {slug: "amendment-2026-12-13-accepted-an-ending-condition-not-a-central-baseline-and-a-date", text: "Amendment 2026-12-13 (Accepted): an ending condition, not a central baseline and a date", level: 2}
   - path: "docs/adr/4.x/2026-10-01-1-dead-symbol-allowlist-module-name-identity.md"
     title: "ADR: dead-symbol allowlist identity is (module, name)"
     divio_type: "none"
@@ -4136,6 +4140,7 @@ pages:
     - {slug: "amendment-2026-11-11-cutover", text: "Amendment 2026-11-11 (cutover)", level: 2}
     - {slug: "amendment-2026-11-12-docfx-retired", text: "Amendment 2026-11-12 (DocFX retired)", level: 2}
     - {slug: "amendment-2026-11-12-section-indexes-renamed", text: "Amendment 2026-11-12 (section indexes renamed)", level: 2}
+    - {slug: "amendment-2026-12-13-d-2-the-installed-toolkit-is-verified-against-its-pinned-commit", text: "Amendment 2026-12-13 (D-2: the installed toolkit is verified against its pinned commit)", level: 2}
   - path: "docs/adr/4.x/2026-11-01-1-pull-requests-touch-no-shared-generated-files-and-land-through-a-merge-queue.md"
     title: "ADR: pull requests touch no shared generated file and land through a merge queue"
     divio_type: "none"
@@ -4465,9 +4470,9 @@ pages:
     - {slug: "spec-kitty-agent-mission-acceptance-verdict", text: "spec-kitty agent mission acceptance-verdict", level: 2}
     - {slug: "spec-kitty-agent-mission-branch-context", text: "spec-kitty agent mission branch-context", level: 2}
     - {slug: "spec-kitty-agent-mission-check-prerequisites", text: "spec-kitty agent mission check-prerequisites", level: 2}
+    - {slug: "spec-kitty-agent-mission-consolidate", text: "spec-kitty agent mission consolidate", level: 2}
     - {slug: "spec-kitty-agent-mission-create", text: "spec-kitty agent mission create", level: 2}
     - {slug: "spec-kitty-agent-mission-finalize-tasks", text: "spec-kitty agent mission finalize-tasks", level: 2}
-    - {slug: "spec-kitty-agent-mission-merge", text: "spec-kitty agent mission merge", level: 2}
     - {slug: "spec-kitty-agent-mission-record-analysis", text: "spec-kitty agent mission record-analysis", level: 2}
     - {slug: "spec-kitty-agent-mission-repair", text: "spec-kitty agent mission repair", level: 2}
     - {slug: "spec-kitty-agent-mission-setup-plan", text: "spec-kitty agent mission setup-plan", level: 2}
@@ -4682,55 +4687,6 @@ pages:
     - {slug: "when-to-reach-for-it", text: "When to reach for it", level: 2}
     - {slug: "how-to-load-it-from-your-harness", text: "How to load it from your harness", level: 2}
     - {slug: "see-also", text: "See also", level: 2}
-  - path: "docs/api/batch-api-contract.md"
-    title: "Batch Event Ingest API Contract"
-    divio_type: "reference"
-    abstract: "Batch event ingest API contract for Spec Kitty — authentication flow, event envelope fields, request/response format, event schemas, lane vocabulary, and error categorization."
-    anchors:
-    - {slug: "table-of-contents", text: "Table of Contents", level: 2}
-    - {slug: "1-authentication-flow", text: "1. Authentication Flow", level: 2}
-    - {slug: "1-1-login-obtain-tokens", text: "1.1 Login (Obtain Tokens)", level: 3}
-    - {slug: "1-2-token-refresh", text: "1.2 Token Refresh", level: 3}
-    - {slug: "1-3-authorization-header", text: "1.3 Authorization Header", level: 3}
-    - {slug: "1-4-automatic-token-refresh-behavior", text: "1.4 Automatic Token Refresh Behavior", level: 3}
-    - {slug: "1-5-credential-storage", text: "1.5 Credential Storage", level: 3}
-    - {slug: "2-event-envelope-field-reference", text: "2. Event Envelope Field Reference", level: 2}
-    - {slug: "2-1-core-fields-pydantic-event-model", text: "2.1 Core Fields (Pydantic `Event` model)", level: 3}
-    - {slug: "2-2-extended-fields-added-by-eventemitter", text: "2.2 Extended Fields (Added by EventEmitter)", level: 3}
-    - {slug: "2-3-ulid-format-specification", text: "2.3 ULID Format Specification", level: 3}
-    - {slug: "2-4-uuid-v4-format", text: "2.4 UUID v4 Format", level: 3}
-    - {slug: "3-batch-request-response-format", text: "3. Batch Request/Response Format", level: 2}
-    - {slug: "3-1-batch-request", text: "3.1 Batch Request", level: 3}
-    - {slug: "3-2-success-response-http-200", text: "3.2 Success Response (HTTP 200)", level: 3}
-    - {slug: "3-3-validation-error-response-http-400", text: "3.3 Validation Error Response (HTTP 400)", level: 3}
-    - {slug: "3-4-authentication-error-response-http-401", text: "3.4 Authentication Error Response (HTTP 401)", level: 3}
-    - {slug: "3-5-permission-error-response-http-403", text: "3.5 Permission Error Response (HTTP 403)", level: 3}
-    - {slug: "3-6-server-error-responses-http-5xx", text: "3.6 Server Error Responses (HTTP 5xx)", level: 3}
-    - {slug: "4-event-types-and-payload-schemas", text: "4. Event Types and Payload Schemas", level: 2}
-    - {slug: "4-1-wpstatuschanged", text: "4.1 WPStatusChanged", level: 3}
-    - {slug: "4-2-wpcreated", text: "4.2 WPCreated", level: 3}
-    - {slug: "4-3-wpassigned", text: "4.3 WPAssigned", level: 3}
-    - {slug: "4-4-featurecreated", text: "4.4 FeatureCreated", level: 3}
-    - {slug: "4-5-featurecompleted", text: "4.5 FeatureCompleted", level: 3}
-    - {slug: "4-6-historyadded", text: "4.6 HistoryAdded", level: 3}
-    - {slug: "4-7-errorlogged", text: "4.7 ErrorLogged", level: 3}
-    - {slug: "4-8-dependencyresolved", text: "4.8 DependencyResolved", level: 3}
-    - {slug: "5-lane-vocabulary-canonical-7-lane", text: "5. Lane Vocabulary (Canonical 7-Lane)", level: 2}
-    - {slug: "5-1-canonical-lanes", text: "5.1 Canonical Lanes", level: 3}
-    - {slug: "5-2-saas-acceptance-requirements", text: "5.2 SaaS Acceptance Requirements", level: 3}
-    - {slug: "5-3-alias-resolution-cli-side-only", text: "5.3 Alias Resolution (CLI-Side Only)", level: 3}
-    - {slug: "6-error-categorization", text: "6. Error Categorization", level: 2}
-    - {slug: "6-1-categories", text: "6.1 Categories", level: 3}
-    - {slug: "6-2-failure-report-format", text: "6.2 Failure Report Format", level: 3}
-    - {slug: "7-fixture-data", text: "7. Fixture Data", level: 2}
-    - {slug: "fixture-1-single-wpstatuschanged-happy-path", text: "Fixture 1: Single WPStatusChanged (Happy Path)", level: 3}
-    - {slug: "fixture-2-mixed-batch-3-event-types", text: "Fixture 2: Mixed Batch (3 Event Types)", level: 3}
-    - {slug: "fixture-3-duplicate-event", text: "Fixture 3: Duplicate Event", level: 3}
-    - {slug: "fixture-4-rejected-event-missing-required-field", text: "Fixture 4: Rejected Event (Missing Required Field)", level: 3}
-    - {slug: "fixture-5-http-400-error-response", text: "Fixture 5: HTTP 400 Error Response", level: 3}
-    - {slug: "8-tracker-snapshot-publish-payload-feature-048", text: "8. Tracker Snapshot Publish Payload (Feature 048)", level: 2}
-    - {slug: "appendix-a-full-event-lifecycle", text: "Appendix A: Full Event Lifecycle", level: 2}
-    - {slug: "appendix-b-source-file-reference", text: "Appendix B: Source File Reference", level: 2}
   - path: "docs/api/bulk-edit-gate.md"
     title: "Bulk-edit gate reference"
     divio_type: "reference"
@@ -4889,6 +4845,7 @@ pages:
     - {slug: "spec-kitty-migrate-charter-encoding", text: "spec-kitty migrate charter-encoding", level: 2}
     - {slug: "spec-kitty-migrate-ledger", text: "spec-kitty migrate ledger", level: 2}
     - {slug: "spec-kitty-migrate-normalize-lifecycle", text: "spec-kitty migrate normalize-lifecycle", level: 2}
+    - {slug: "spec-kitty-migrate-backfill-verdict-provenance", text: "spec-kitty migrate backfill-verdict-provenance", level: 2}
     - {slug: "spec-kitty-migrate-rebaseline-dossier-hashes", text: "spec-kitty migrate rebaseline-dossier-hashes", level: 2}
     - {slug: "spec-kitty-migrate-repin-hooks", text: "spec-kitty migrate repin-hooks", level: 2}
     - {slug: "spec-kitty-migrate-rewrite-opposed-by", text: "spec-kitty migrate rewrite-opposed-by", level: 2}
@@ -5002,7 +4959,7 @@ pages:
     - {slug: "docsite-build-doc-kitty", text: "Docsite build (doc-kitty)", level: 2}
     - {slug: "charter-md-project-principles", text: "charter.md (Project Principles)", level: 2}
     - {slug: "mission-configuration-advanced", text: "Mission Configuration (Advanced)", level: 2}
-    - {slug: "hosted-repository-opt-in-for-live-drain", text: "hosted (repository opt-in for live drain)", level: 2}
+    - {slug: "hosted-no-longer-read", text: "hosted (no longer read)", level: 2}
     - {slug: "ledger-local-execution-state-projection-refresh", text: "ledger (local execution-state projection refresh)", level: 2}
     - {slug: "vcs-configuration", text: "VCS configuration", level: 2}
     - {slug: "project-level-vcs-settings", text: "Project-Level VCS Settings", level: 3}
@@ -5033,8 +4990,7 @@ pages:
     - {slug: "specify-template-repo", text: "SPECIFY_TEMPLATE_REPO", level: 3}
     - {slug: "spec-kitty-non-interactive", text: "SPEC_KITTY_NON_INTERACTIVE", level: 3}
     - {slug: "spec-kitty-worktree-removal-delay", text: "SPEC_KITTY_WORKTREE_REMOVAL_DELAY", level: 3}
-    - {slug: "hosted-auth-and-sync", text: "Hosted Auth and Sync", level: 2}
-    - {slug: "spec-kitty-enable-saas-sync", text: "SPEC_KITTY_ENABLE_SAAS_SYNC", level: 3}
+    - {slug: "review-gate", text: "Review Gate", level: 2}
     - {slug: "spec-kitty-skip-pre-review-gate", text: "SPEC_KITTY_SKIP_PRE_REVIEW_GATE", level: 3}
     - {slug: "release-channel", text: "Release Channel", level: 2}
     - {slug: "spec-kitty-prerelease", text: "SPEC_KITTY_PRERELEASE", level: 3}
@@ -6542,6 +6498,55 @@ pages:
     - {slug: "6-invariants-acceptance-criteria", text: "6. Invariants & acceptance criteria", level: 2}
     - {slug: "7-explicitly-out-of-scope-later-missions", text: "7. Explicitly out of scope (later missions)", level: 2}
     - {slug: "see-also", text: "See also", level: 2}
+  - path: "docs/archive/api/batch-api-contract.md"
+    title: "Batch Event Ingest API Contract"
+    divio_type: "reference"
+    abstract: "Batch event ingest API contract for Spec Kitty — authentication flow, event envelope fields, request/response format, event schemas, lane vocabulary, and error categorization."
+    anchors:
+    - {slug: "table-of-contents", text: "Table of Contents", level: 2}
+    - {slug: "1-authentication-flow", text: "1. Authentication Flow", level: 2}
+    - {slug: "1-1-login-obtain-tokens", text: "1.1 Login (Obtain Tokens)", level: 3}
+    - {slug: "1-2-token-refresh", text: "1.2 Token Refresh", level: 3}
+    - {slug: "1-3-authorization-header", text: "1.3 Authorization Header", level: 3}
+    - {slug: "1-4-automatic-token-refresh-behavior", text: "1.4 Automatic Token Refresh Behavior", level: 3}
+    - {slug: "1-5-credential-storage", text: "1.5 Credential Storage", level: 3}
+    - {slug: "2-event-envelope-field-reference", text: "2. Event Envelope Field Reference", level: 2}
+    - {slug: "2-1-core-fields-pydantic-event-model", text: "2.1 Core Fields (Pydantic `Event` model)", level: 3}
+    - {slug: "2-2-extended-fields-added-by-eventemitter", text: "2.2 Extended Fields (Added by EventEmitter)", level: 3}
+    - {slug: "2-3-ulid-format-specification", text: "2.3 ULID Format Specification", level: 3}
+    - {slug: "2-4-uuid-v4-format", text: "2.4 UUID v4 Format", level: 3}
+    - {slug: "3-batch-request-response-format", text: "3. Batch Request/Response Format", level: 2}
+    - {slug: "3-1-batch-request", text: "3.1 Batch Request", level: 3}
+    - {slug: "3-2-success-response-http-200", text: "3.2 Success Response (HTTP 200)", level: 3}
+    - {slug: "3-3-validation-error-response-http-400", text: "3.3 Validation Error Response (HTTP 400)", level: 3}
+    - {slug: "3-4-authentication-error-response-http-401", text: "3.4 Authentication Error Response (HTTP 401)", level: 3}
+    - {slug: "3-5-permission-error-response-http-403", text: "3.5 Permission Error Response (HTTP 403)", level: 3}
+    - {slug: "3-6-server-error-responses-http-5xx", text: "3.6 Server Error Responses (HTTP 5xx)", level: 3}
+    - {slug: "4-event-types-and-payload-schemas", text: "4. Event Types and Payload Schemas", level: 2}
+    - {slug: "4-1-wpstatuschanged", text: "4.1 WPStatusChanged", level: 3}
+    - {slug: "4-2-wpcreated", text: "4.2 WPCreated", level: 3}
+    - {slug: "4-3-wpassigned", text: "4.3 WPAssigned", level: 3}
+    - {slug: "4-4-featurecreated", text: "4.4 FeatureCreated", level: 3}
+    - {slug: "4-5-featurecompleted", text: "4.5 FeatureCompleted", level: 3}
+    - {slug: "4-6-historyadded", text: "4.6 HistoryAdded", level: 3}
+    - {slug: "4-7-errorlogged", text: "4.7 ErrorLogged", level: 3}
+    - {slug: "4-8-dependencyresolved", text: "4.8 DependencyResolved", level: 3}
+    - {slug: "5-lane-vocabulary-canonical-7-lane", text: "5. Lane Vocabulary (Canonical 7-Lane)", level: 2}
+    - {slug: "5-1-canonical-lanes", text: "5.1 Canonical Lanes", level: 3}
+    - {slug: "5-2-saas-acceptance-requirements", text: "5.2 SaaS Acceptance Requirements", level: 3}
+    - {slug: "5-3-alias-resolution-cli-side-only", text: "5.3 Alias Resolution (CLI-Side Only)", level: 3}
+    - {slug: "6-error-categorization", text: "6. Error Categorization", level: 2}
+    - {slug: "6-1-categories", text: "6.1 Categories", level: 3}
+    - {slug: "6-2-failure-report-format", text: "6.2 Failure Report Format", level: 3}
+    - {slug: "7-fixture-data", text: "7. Fixture Data", level: 2}
+    - {slug: "fixture-1-single-wpstatuschanged-happy-path", text: "Fixture 1: Single WPStatusChanged (Happy Path)", level: 3}
+    - {slug: "fixture-2-mixed-batch-3-event-types", text: "Fixture 2: Mixed Batch (3 Event Types)", level: 3}
+    - {slug: "fixture-3-duplicate-event", text: "Fixture 3: Duplicate Event", level: 3}
+    - {slug: "fixture-4-rejected-event-missing-required-field", text: "Fixture 4: Rejected Event (Missing Required Field)", level: 3}
+    - {slug: "fixture-5-http-400-error-response", text: "Fixture 5: HTTP 400 Error Response", level: 3}
+    - {slug: "8-tracker-snapshot-publish-payload-feature-048", text: "8. Tracker Snapshot Publish Payload (Feature 048)", level: 2}
+    - {slug: "appendix-a-full-event-lifecycle", text: "Appendix A: Full Event Lifecycle", level: 2}
+    - {slug: "appendix-b-source-file-reference", text: "Appendix B: Source File Reference", level: 2}
   - path: "docs/archive/architecture/01_context/README.md"
     title: "2.x System Context"
     divio_type: "none"
@@ -6831,6 +6836,74 @@ pages:
     divio_type: "how-to"
     abstract: "The logged-out teamspace recovery flow was removed from open-core Spec Kitty in #6164; this page remains only so that old links resolve."
     anchors: []
+  - path: "docs/archive/operations/manual-test-plan.md"
+    title: "Comprehensive Manual Test Plan"
+    divio_type: "reference"
+    abstract: "Full-ecosystem manual verification plan for Spec Kitty Beta/GA readiness: SaaS staging, CLI, tracker connectors, and webhook integrations across all repositories."
+    anchors:
+    - {slug: "prerequisites", text: "Prerequisites", level: 2}
+    - {slug: "accounts-required", text: "Accounts Required", level: 3}
+    - {slug: "local-environment", text: "Local Environment", level: 3}
+    - {slug: "staging-infrastructure", text: "Staging Infrastructure", level: 3}
+    - {slug: "section-1-cli-core-functionality", text: "Section 1: CLI Core Functionality", level: 2}
+    - {slug: "1-1-installation-and-version", text: "1.1 Installation and Version", level: 3}
+    - {slug: "1-2-mission-lifecycle-software-dev", text: "1.2 Mission Lifecycle (software-dev)", level: 3}
+    - {slug: "1-3-status-model", text: "1.3 Status Model", level: 3}
+    - {slug: "1-4-local-status-view", text: "1.4 Local Status View", level: 3}
+    - {slug: "1-5-merge-system-feature-017", text: "1.5 Merge System (Feature 017)", level: 3}
+    - {slug: "section-2-authentication-and-sync", text: "Section 2: Authentication and Sync", level: 2}
+    - {slug: "2-1-cli-authentication", text: "2.1 CLI Authentication", level: 3}
+    - {slug: "2-2-event-sync-cli-saas", text: "2.2 Event Sync (CLI → SaaS)", level: 3}
+    - {slug: "2-3-websocket-connection", text: "2.3 WebSocket Connection", level: 3}
+    - {slug: "section-3-saas-dashboard", text: "Section 3: SaaS Dashboard", level: 2}
+    - {slug: "3-1-account-and-team-management", text: "3.1 Account and Team Management", level: 3}
+    - {slug: "3-2-project-and-feature-views", text: "3.2 Project and Feature Views", level: 3}
+    - {slug: "3-3-collaboration-panel", text: "3.3 Collaboration Panel", level: 3}
+    - {slug: "3-4-decision-inbox", text: "3.4 Decision Inbox", level: 3}
+    - {slug: "3-5-dossier-mission-artifacts", text: "3.5 Dossier (Mission Artifacts)", level: 3}
+    - {slug: "3-6-glossary-dashboard", text: "3.6 Glossary Dashboard", level: 3}
+    - {slug: "section-4-connector-flows-e2e", text: "Section 4: Connector Flows (E2E)", level: 2}
+    - {slug: "4-1-jira-integration", text: "4.1 Jira Integration", level: 3}
+    - {slug: "4-2-linear-integration", text: "4.2 Linear Integration", level: 3}
+    - {slug: "4-3-github-issues-integration", text: "4.3 GitHub Issues Integration", level: 3}
+    - {slug: "4-4-gitlab-issues-integration", text: "4.4 GitLab Issues Integration", level: 3}
+    - {slug: "4-5-slack-integration", text: "4.5 Slack Integration", level: 3}
+    - {slug: "4-6-connector-operations-and-telemetry", text: "4.6 Connector Operations and Telemetry", level: 3}
+    - {slug: "section-5-spontaneous-stand-ups", text: "Section 5: Spontaneous Stand-ups", level: 2}
+    - {slug: "5-1-stand-up-trigger-llm-initiated", text: "5.1 Stand-up Trigger (LLM-Initiated)", level: 3}
+    - {slug: "5-2-stand-up-trigger-human-initiated", text: "5.2 Stand-up Trigger (Human-Initiated)", level: 3}
+    - {slug: "5-3-stand-up-discussion-and-resolution", text: "5.3 Stand-up Discussion and Resolution", level: 3}
+    - {slug: "5-4-stand-up-edge-cases", text: "5.4 Stand-up Edge Cases", level: 3}
+    - {slug: "section-6-payments-and-billing-polar", text: "Section 6: Payments and Billing (Polar)", level: 2}
+    - {slug: "6-1-subscription-lifecycle", text: "6.1 Subscription Lifecycle", level: 3}
+    - {slug: "6-2-polar-webhook-handling", text: "6.2 Polar Webhook Handling", level: 3}
+    - {slug: "section-7-transactional-emails", text: "Section 7: Transactional Emails", level: 2}
+    - {slug: "7-1-account-emails-existing", text: "7.1 Account Emails (Existing)", level: 3}
+    - {slug: "7-2-workflow-notification-emails", text: "7.2 Workflow Notification Emails", level: 3}
+    - {slug: "7-3-email-preferences", text: "7.3 Email Preferences", level: 3}
+    - {slug: "section-8-status-parity-local-cli-vs-saas", text: "Section 8: Status Parity (Local CLI vs SaaS)", level: 2}
+    - {slug: "8-1-status-comparison", text: "8.1 Status Comparison", level: 3}
+    - {slug: "8-2-brand-token-verification", text: "8.2 Brand Token Verification", level: 3}
+    - {slug: "section-9-api-and-integration-contracts", text: "Section 9: API and Integration Contracts", level: 2}
+    - {slug: "9-1-rest-api", text: "9.1 REST API", level: 3}
+    - {slug: "9-2-websocket", text: "9.2 WebSocket", level: 3}
+    - {slug: "section-10-monitoring-and-observability", text: "Section 10: Monitoring and Observability", level: 2}
+    - {slug: "10-1-health-checks", text: "10.1 Health Checks", level: 3}
+    - {slug: "10-2-prometheus-metrics", text: "10.2 Prometheus Metrics", level: 3}
+    - {slug: "10-3-sentry-integration", text: "10.3 Sentry Integration", level: 3}
+    - {slug: "section-11-security", text: "Section 11: Security", level: 2}
+    - {slug: "11-1-authentication-security", text: "11.1 Authentication Security", level: 3}
+    - {slug: "11-2-authorization", text: "11.2 Authorization", level: 3}
+    - {slug: "section-12-edge-cases-and-error-handling", text: "Section 12: Edge Cases and Error Handling", level: 2}
+    - {slug: "12-1-concurrent-agent-operations", text: "12.1 Concurrent Agent Operations", level: 3}
+    - {slug: "12-2-network-failures", text: "12.2 Network Failures", level: 3}
+    - {slug: "12-3-data-integrity", text: "12.3 Data Integrity", level: 3}
+    - {slug: "section-13-performance-smoke-tests", text: "Section 13: Performance Smoke Tests", level: 2}
+    - {slug: "section-14-ga-readiness-gate-checklist", text: "Section 14: GA Readiness Gate Checklist", level: 2}
+    - {slug: "execution-notes", text: "Execution Notes", level: 2}
+    - {slug: "test-order-recommendation", text: "Test Order Recommendation", level: 3}
+    - {slug: "reporting", text: "Reporting", level: 3}
+    - {slug: "retest-policy", text: "Retest Policy", level: 3}
   - path: "docs/archive/operations/sync-daemon-orphan-cleanup.md"
     title: "Sync Daemon Orphan Cleanup — Operator Runbook"
     divio_type: "how-to"
@@ -13506,6 +13579,7 @@ pages:
     - {slug: "deferred-invariants-and-the-post-consolidation-gate", text: "Deferred Invariants and the Post-Consolidation Gate", level: 3}
     - {slug: "consolidate-into-the-target-branch", text: "Consolidate into the target branch", level: 2}
     - {slug: "when-local-main-is-not-publishable", text: "When Local `main` Is Not Publishable", level: 3}
+    - {slug: "recording-a-verdict-after-consolidation", text: "Recording a Verdict After Consolidation", level: 2}
     - {slug: "after-consolidation", text: "After Consolidation", level: 2}
     - {slug: "consolidation-strategies", text: "Consolidation Strategies", level: 2}
     - {slug: "cleanup", text: "Cleanup", level: 2}
@@ -13789,6 +13863,7 @@ pages:
     - {slug: "a-lane-failed-to-merge", text: "A lane failed to merge", level: 3}
     - {slug: "reconciliation-failed-or-refused", text: "Reconciliation FAILED or refused", level: 3}
     - {slug: "a-failed-run-that-rolled-back-completely-drops-its-baseline", text: "A failed run that rolled back completely drops its baseline", level: 3}
+    - {slug: "coordination-missions-clearing-the-record-before-a-re-run-is-optional", text: "Coordination Missions: clearing the record before a re-run is optional", level: 3}
     - {slug: "an-un-attributable-verdict-after-merging-a-dependency-branch", text: "An `un-attributable` verdict after merging a dependency branch", level: 3}
     - {slug: "a-lane-changed-after-its-work-package-was-approved", text: "A lane changed after its work package was approved", level: 3}
     - {slug: "a-merge-on-an-approved-lane-was-never-reviewed", text: "A merge on an approved lane was never reviewed", level: 3}
@@ -14476,8 +14551,12 @@ pages:
     anchors:
     - {slug: "what-changed", text: "What changed", level: 2}
     - {slug: "upgrade-in-two-hops", text: "Upgrade in two hops", level: 2}
+    - {slug: "what-still-works-before-you-upgrade", text: "What still works before you upgrade", level: 2}
+    - {slug: "what-the-refusal-does-not-cover", text: "What the refusal does not cover", level: 2}
+    - {slug: "after-the-two-hops-check-the-charter-s-languages", text: "After the two hops: check the charter's languages", level: 2}
     - {slug: "projects-from-very-old-releases", text: "Projects from very old releases", level: 2}
     - {slug: "if-the-refusal-names-a-version-you-did-not-expect", text: "If the refusal names a version you did not expect", level: 2}
+    - {slug: "if-the-refusal-says-the-recorded-version-is-not-a-valid-version", text: "If the refusal says the recorded version is not a valid version", level: 2}
     - {slug: "if-the-refusal-says-the-project-records-no-version", text: "If the refusal says the project records no version", level: 2}
     - {slug: "records-of-removed-migrations", text: "Records of removed migrations", level: 2}
   - path: "docs/migrations/upgrade-to-0-12-0.md"
@@ -14572,74 +14651,6 @@ pages:
     abstract: "Retired record of the former drift-detector required CI check, which ran the canonical-registry recognition test on every PR until the sync transport it policed was deleted."
     anchors:
     - {slug: "admin-action", text: "Admin Action", level: 2}
-  - path: "docs/operations/manual-test-plan.md"
-    title: "Comprehensive Manual Test Plan"
-    divio_type: "reference"
-    abstract: "Full-ecosystem manual verification plan for Spec Kitty Beta/GA readiness: SaaS staging, CLI, tracker connectors, and webhook integrations across all repositories."
-    anchors:
-    - {slug: "prerequisites", text: "Prerequisites", level: 2}
-    - {slug: "accounts-required", text: "Accounts Required", level: 3}
-    - {slug: "local-environment", text: "Local Environment", level: 3}
-    - {slug: "staging-infrastructure", text: "Staging Infrastructure", level: 3}
-    - {slug: "section-1-cli-core-functionality", text: "Section 1: CLI Core Functionality", level: 2}
-    - {slug: "1-1-installation-and-version", text: "1.1 Installation and Version", level: 3}
-    - {slug: "1-2-mission-lifecycle-software-dev", text: "1.2 Mission Lifecycle (software-dev)", level: 3}
-    - {slug: "1-3-status-model", text: "1.3 Status Model", level: 3}
-    - {slug: "1-4-local-status-view", text: "1.4 Local Status View", level: 3}
-    - {slug: "1-5-merge-system-feature-017", text: "1.5 Merge System (Feature 017)", level: 3}
-    - {slug: "section-2-authentication-and-sync", text: "Section 2: Authentication and Sync", level: 2}
-    - {slug: "2-1-cli-authentication", text: "2.1 CLI Authentication", level: 3}
-    - {slug: "2-2-event-sync-cli-saas", text: "2.2 Event Sync (CLI → SaaS)", level: 3}
-    - {slug: "2-3-websocket-connection", text: "2.3 WebSocket Connection", level: 3}
-    - {slug: "section-3-saas-dashboard", text: "Section 3: SaaS Dashboard", level: 2}
-    - {slug: "3-1-account-and-team-management", text: "3.1 Account and Team Management", level: 3}
-    - {slug: "3-2-project-and-feature-views", text: "3.2 Project and Feature Views", level: 3}
-    - {slug: "3-3-collaboration-panel", text: "3.3 Collaboration Panel", level: 3}
-    - {slug: "3-4-decision-inbox", text: "3.4 Decision Inbox", level: 3}
-    - {slug: "3-5-dossier-mission-artifacts", text: "3.5 Dossier (Mission Artifacts)", level: 3}
-    - {slug: "3-6-glossary-dashboard", text: "3.6 Glossary Dashboard", level: 3}
-    - {slug: "section-4-connector-flows-e2e", text: "Section 4: Connector Flows (E2E)", level: 2}
-    - {slug: "4-1-jira-integration", text: "4.1 Jira Integration", level: 3}
-    - {slug: "4-2-linear-integration", text: "4.2 Linear Integration", level: 3}
-    - {slug: "4-3-github-issues-integration", text: "4.3 GitHub Issues Integration", level: 3}
-    - {slug: "4-4-gitlab-issues-integration", text: "4.4 GitLab Issues Integration", level: 3}
-    - {slug: "4-5-slack-integration", text: "4.5 Slack Integration", level: 3}
-    - {slug: "4-6-connector-operations-and-telemetry", text: "4.6 Connector Operations and Telemetry", level: 3}
-    - {slug: "section-5-spontaneous-stand-ups", text: "Section 5: Spontaneous Stand-ups", level: 2}
-    - {slug: "5-1-stand-up-trigger-llm-initiated", text: "5.1 Stand-up Trigger (LLM-Initiated)", level: 3}
-    - {slug: "5-2-stand-up-trigger-human-initiated", text: "5.2 Stand-up Trigger (Human-Initiated)", level: 3}
-    - {slug: "5-3-stand-up-discussion-and-resolution", text: "5.3 Stand-up Discussion and Resolution", level: 3}
-    - {slug: "5-4-stand-up-edge-cases", text: "5.4 Stand-up Edge Cases", level: 3}
-    - {slug: "section-6-payments-and-billing-polar", text: "Section 6: Payments and Billing (Polar)", level: 2}
-    - {slug: "6-1-subscription-lifecycle", text: "6.1 Subscription Lifecycle", level: 3}
-    - {slug: "6-2-polar-webhook-handling", text: "6.2 Polar Webhook Handling", level: 3}
-    - {slug: "section-7-transactional-emails", text: "Section 7: Transactional Emails", level: 2}
-    - {slug: "7-1-account-emails-existing", text: "7.1 Account Emails (Existing)", level: 3}
-    - {slug: "7-2-workflow-notification-emails", text: "7.2 Workflow Notification Emails", level: 3}
-    - {slug: "7-3-email-preferences", text: "7.3 Email Preferences", level: 3}
-    - {slug: "section-8-status-parity-local-cli-vs-saas", text: "Section 8: Status Parity (Local CLI vs SaaS)", level: 2}
-    - {slug: "8-1-status-comparison", text: "8.1 Status Comparison", level: 3}
-    - {slug: "8-2-brand-token-verification", text: "8.2 Brand Token Verification", level: 3}
-    - {slug: "section-9-api-and-integration-contracts", text: "Section 9: API and Integration Contracts", level: 2}
-    - {slug: "9-1-rest-api", text: "9.1 REST API", level: 3}
-    - {slug: "9-2-websocket", text: "9.2 WebSocket", level: 3}
-    - {slug: "section-10-monitoring-and-observability", text: "Section 10: Monitoring and Observability", level: 2}
-    - {slug: "10-1-health-checks", text: "10.1 Health Checks", level: 3}
-    - {slug: "10-2-prometheus-metrics", text: "10.2 Prometheus Metrics", level: 3}
-    - {slug: "10-3-sentry-integration", text: "10.3 Sentry Integration", level: 3}
-    - {slug: "section-11-security", text: "Section 11: Security", level: 2}
-    - {slug: "11-1-authentication-security", text: "11.1 Authentication Security", level: 3}
-    - {slug: "11-2-authorization", text: "11.2 Authorization", level: 3}
-    - {slug: "section-12-edge-cases-and-error-handling", text: "Section 12: Edge Cases and Error Handling", level: 2}
-    - {slug: "12-1-concurrent-agent-operations", text: "12.1 Concurrent Agent Operations", level: 3}
-    - {slug: "12-2-network-failures", text: "12.2 Network Failures", level: 3}
-    - {slug: "12-3-data-integrity", text: "12.3 Data Integrity", level: 3}
-    - {slug: "section-13-performance-smoke-tests", text: "Section 13: Performance Smoke Tests", level: 2}
-    - {slug: "section-14-ga-readiness-gate-checklist", text: "Section 14: GA Readiness Gate Checklist", level: 2}
-    - {slug: "execution-notes", text: "Execution Notes", level: 2}
-    - {slug: "test-order-recommendation", text: "Test Order Recommendation", level: 3}
-    - {slug: "reporting", text: "Reporting", level: 3}
-    - {slug: "retest-policy", text: "Retest Policy", level: 3}
   - path: "docs/operations/p0-baseline-refresh.md"
     title: "Baseline Refresh — P0 Test Failures"
     divio_type: "reference"

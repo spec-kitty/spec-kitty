@@ -107,8 +107,8 @@ GA-gating** (via its precondition #645), and the target is the charter's **own r
 must decide:
 
 - whether the released unit is `charter.offering` alone or all of `src/charter/`;
-- whether `kernel` ships as its own wheel first (`src/kernel/pyproject.toml` is dormant
-  metadata for that, per ADR `2026-08-02-1`);
+- whether `kernel` ships as its own wheel first (the dormant `src/kernel/pyproject.toml`
+  written for that was removed; see ADR `2026-08-02-1`, Amendment 2026-12-13);
 - whether the new package starts version-locked to the CLI, as `spec-kitty-events` and
   `spec-kitty-tracker` did (ADR `2026-04-25-1`).
 

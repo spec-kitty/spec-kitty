@@ -133,3 +133,23 @@ def test_full_plan_is_complete_write_free_and_target_refusals_keep_its_shape(tmp
     assert blocked_payload["target"]["relation"] == "invalid"
     assert any(item["code"] == "invalid_target" for item in blocked_payload["diagnostics"])
     assert_unchanged(after_ready, after_blocked)
+
+
+def test_full_plan_with_pending_session_presence_keeps_the_frozen_artifact_purpose(tmp_path: Path) -> None:
+    """A pending presence file names its apply-only temporary path in schema vocabulary (#8205)."""
+    case = prepare_case(tmp_path / "case", CHECKOUT)
+    presence = case.project / "AGENTS.md"
+    assert presence.is_file(), "Fixture no longer writes the session presence file"
+    presence.unlink()
+    before = case.observe()
+
+    ready = case.run("upgrade", "--plan-json", "--no-worktrees")
+
+    assert ready.returncode == 0, ready
+    payload = ready.json()
+    assert payload["decision"] == "ready"
+    artifacts = [item for item in payload["execution_artifacts"] if item["directory"] == "." and item["name_pattern"].startswith(".AGENTS.md.")]
+    assert artifacts, payload["execution_artifacts"]
+    assert {item["purpose"] for item in artifacts} == {"atomic_write"}
+    _validate_full_plan(payload)
+    assert_unchanged(before, case.observe())

@@ -4,7 +4,7 @@ Populates the event authority (``status.events.jsonl``) for **every** existing
 mission before any verdict reader flips to being event-sourced only. Scope is
 strictly:
 
-1. **Backfill** (:func:`_backfill_verdict_provenance`): reduce each WP's
+1. **Backfill** (:func:`backfill_verdict_provenance`): reduce each WP's
    terminal ``review-cycle-N.md`` verdict into a hand-constructed
    ``review_result`` event, when the event log carries no ``review_result``
    opinion for that WP yet.
@@ -134,7 +134,7 @@ class ProvenanceFinding:
 
 @dataclass(frozen=True)
 class BackfillOutcome:
-    """Result of one :func:`_backfill_verdict_provenance` run.
+    """Result of one :func:`backfill_verdict_provenance` run.
 
     ``appended_wp_ids`` is empty on a fully-converged re-run (G1) -- this is
     the idempotency witness a caller/test asserts on, not a bare count.
@@ -349,6 +349,14 @@ def stranded_verdict_findings(feature_dir: Path) -> list[ProvenanceFinding]:
     return findings
 
 
+def _repository_relative(feature_dir: Path, path: Path) -> str:
+    """*path* (under *feature_dir*) as ``kitty-specs/<mission>/...``, the Mission's path inside any checkout."""
+    from specify_cli.core.constants import KITTY_SPECS_DIR
+
+    inside = path.resolve().relative_to(feature_dir.resolve())
+    return (Path(KITTY_SPECS_DIR) / feature_dir.name / inside).as_posix()
+
+
 def _backfill_event_for_wp(
     feature_dir: Path,
     wp_id: str,
@@ -377,7 +385,8 @@ def _backfill_event_for_wp(
         reviewer=artifact.reviewer_agent,
         verdict=bridged_verdict,
         reference=reference,
-        feedback_path=str(path) if is_changes_requested(bridged_verdict) else None,
+        # #7907: committed, so repository-relative (``kitty-specs/<mission>/tasks/...``), never this machine's absolute path.
+        feedback_path=_repository_relative(feature_dir, path) if is_changes_requested(bridged_verdict) else None,
     )
     event_id = str(
         deterministic_ulid(
@@ -400,7 +409,7 @@ def _backfill_event_for_wp(
     )
 
 
-def _backfill_verdict_provenance(feature_dir: Path) -> BackfillOutcome:
+def backfill_verdict_provenance(feature_dir: Path) -> BackfillOutcome:
     """Idempotently backfill ``status.events.jsonl`` from terminal ``.md``
     verdicts (FR-012 core).
 
@@ -468,14 +477,14 @@ def _collect_backfill_events(feature_dir: Path, mission_id: str | None) -> tuple
 
 # Public surface. ``stranded_verdict_findings`` is imported by the ``spec-kitty
 # accept`` provenance diagnostic (``specify_cli.cli.commands.accept``).
-# ``_backfill_verdict_provenance`` lost its only ``src/`` caller, the upgrade
-# migration ``m_zz_verdict_provenance_backfill``, when the migrations below the
-# 3.2.7 upgrade floor were removed (3.2.7 runs that backfill), so it is off the
-# star-export surface again; tests reach it by explicit import. The remaining
-# module-internal helpers (``terminal_review_artifact``, ``BackfillOutcome``, ...)
-# stay ordinary module-level names. #3236 tracks ONLY the function-level census-
-# exclusion narrowing (``_legacy_frontmatter_verdict``'s disclosed reader blind
-# spot).
+# ``backfill_verdict_provenance`` is the spine of ``spec-kitty migrate
+# backfill-verdict-provenance`` (#8098), the repair route that advisory names since the
+# upgrade migration ``m_zz_verdict_provenance_backfill`` was removed with the migrations
+# below the 3.2.7 upgrade floor. The remaining module-internal helpers
+# (``terminal_review_artifact``, ``BackfillOutcome``, ...) stay ordinary module-level
+# names. #3236 tracks ONLY the function-level census-exclusion narrowing
+# (``_legacy_frontmatter_verdict``'s disclosed reader blind spot).
 __all__ = [
+    "backfill_verdict_provenance",
     "stranded_verdict_findings",
 ]

@@ -32,7 +32,7 @@ from pathlib import Path
 
 import pytest
 
-from mission_runtime import MissionArtifactKind
+from mission_runtime import MissionArtifactKind, PlanningWriteRefUnavailable
 from mission_runtime.resolution import resolve_placement_only
 from specify_cli.coordination.status_transition import (
     _current_branch,
@@ -265,18 +265,18 @@ def test_resolve_write_target_stays_coord_after_required_kind(
     assert resolved != TARGET_BRANCH
 
 
-def test_resolve_write_target_helper_no_meta_degrades_to_branch(
+def test_resolve_write_target_helper_no_meta_write_refuses_and_read_degrades(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """The bootstrap window: a no-``meta`` mission degrades cleanly (no churn).
+    """The bootstrap window: a no-``meta`` write refuses (#8176); a read degrades cleanly (no churn).
 
-    With no resolvable ``meta.json`` the placement resolver degrades to the
+    For a read with no resolvable ``meta.json`` the placement resolver degrades to the
     repo's primary/target branch (``get_feature_target_branch`` fallback). On a
     repo whose checked-out branch IS the primary branch, that equals
     ``_current_branch`` — i.e. the helper produces the same value the prior
     inline selector would in the create→first-write window. The ``ActionContextError``
     / ``StatusReadPathNotFound`` arm is the harder failure mode the ``except``
-    guards; here we pin the graceful no-meta degradation.
+    guards; here we pin the refusal of the write and the graceful no-meta degradation of the read.
     """
     repo = tmp_path / "bare-repo"
     repo.mkdir()
@@ -288,11 +288,14 @@ def test_resolve_write_target_helper_no_meta_degrades_to_branch(
     _run_git(repo, "commit", "-q", "-m", "init")
     monkeypatch.chdir(repo)
 
-    resolved = _resolve_write_target(repo, "no-such-mission-01kv9w0x", None)
-    # No meta → the placement resolver degrades to the primary/target branch,
-    # which on this single-branch repo is the checked-out branch — the same
-    # value the prior inline selector produced (idempotency in the bootstrap
-    # window).
+    # #8176 (operator ruling 2026-12-13): a status WRITE for a Mission nothing records
+    # refuses inside a git repository; it no longer degrades to the checked-out branch.
+    with pytest.raises(PlanningWriteRefUnavailable, match="MISSION_METADATA_UNRECORDED"):
+        _resolve_write_target(repo, "no-such-mission-01kv9w0x", None)
+
+    # A status READ keeps the degrade: the primary/target branch, which on this
+    # single-branch repo is the checked-out branch.
+    resolved = _resolve_write_target(repo, "no-such-mission-01kv9w0x", None, for_read=True)
     assert resolved == TARGET_BRANCH == _current_branch(repo)
 
 

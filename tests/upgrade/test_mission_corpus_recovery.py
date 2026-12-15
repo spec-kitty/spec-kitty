@@ -68,7 +68,6 @@ def isolated_env(root: Path) -> dict[str, str]:
         path.mkdir(parents=True, exist_ok=True)
         env[key] = str(path)
     env.update(CI="true", PYTHONDONTWRITEBYTECODE="1", GIT_OPTIONAL_LOCKS="0", PYTEST_ADDOPTS="")
-    env["SPEC_KITTY_ENABLE_SAAS_SYNC"] = "0"
     return env
 
 
@@ -90,7 +89,6 @@ def cli(repo: Path, *args: str) -> tuple[subprocess.CompletedProcess[bytes], dic
                 "exit": result.returncode,
                 "stdout_sha256": sha256(result.stdout),
                 "stderr_sha256": sha256(result.stderr),
-                "sync": env["SPEC_KITTY_ENABLE_SAAS_SYNC"],
             },
             indent=2,
         ),
@@ -161,7 +159,6 @@ def test_original_full_corpus_residue_then_recovered_and_landed_corpus_passes(
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    monkeypatch.setenv("SPEC_KITTY_ENABLE_SAAS_SYNC", "0")
     repo = build_recovery_repo(tmp_path, full=True)
     (repo / ".kittify").mkdir(exist_ok=True)
     original_inventory = inventory(repo)

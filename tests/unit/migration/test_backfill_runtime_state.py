@@ -344,9 +344,10 @@ def test_backfill_seeds_positive_then_snapshot_matches_old_reader(tmp_path: Path
     wp = snap.work_packages["WP01"]
     # The lane history is preserved (claim seed slots BEFORE later transitions).
     assert wp["lane"] == str(Lane.IN_PROGRESS)
-    # Claim state folded from the seed transition's policy_metadata.
-    assert wp["shell_pid"] == 44821
+    # Claim state folded from the seed transition's policy_metadata. The claiming
+    # process's ``shell_pid`` / ``shell_pid_created_at`` are host-local and not seeded.
     assert wp["agent"] == "claude:opus:pedro"
+    assert wp.get("shell_pid") is None and wp.get("shell_pid_created_at") is None
     # Annotation-sourced slots.
     assert wp["assignee"] == "pedro"
     assert sorted(wp["tracker_refs"]) == ["JIRA-1", "JIRA-2"]
@@ -441,12 +442,12 @@ def test_claim_anchor_synthesized_from_frontmatter_when_event_log_missing(tmp_pa
     anchor, ``_build_seed_events`` skipped the WP as "never-claimed",
     ``verify_backfill`` returned a VACUOUS ``ok=True, wp_count=0``, and the
     mission flipped to snapshot authority with an EMPTY runtime —
-    ``reconstruct_wp_view`` then silently lost the ``agent``/``shell_pid``.
+    ``reconstruct_wp_view`` then silently lost the ``agent``.
 
-    After the fix: the claim anchor is synthesized from
-    ``shell_pid_created_at``, the claim IS seeded, verify is non-vacuous
-    (``wp_count > 0``), and the recovered ``agent``/``shell_pid`` round-trip
-    through the reduced snapshot and :func:`reconstruct_wp_view`.
+    After the fix: the claim anchor is synthesized from committed files, the
+    claim IS seeded, verify is non-vacuous (``wp_count > 0``), and the recovered
+    ``agent`` round-trips through the reduced snapshot and
+    :func:`reconstruct_wp_view`. The host-local ``shell_pid`` is not seeded.
     """
     feature_dir = build_mission(tmp_path, with_transitions=False)
     assert not (feature_dir / "status.events.jsonl").exists()
@@ -463,11 +464,11 @@ def test_claim_anchor_synthesized_from_frontmatter_when_event_log_missing(tmp_pa
 
     snap = materialize_snapshot(feature_dir).work_packages["WP01"]
     assert snap["agent"] == "claude:opus:pedro"
-    assert snap["shell_pid"] == 44821
+    assert snap.get("shell_pid") is None
 
     view = reconstruct_wp_view(feature_dir, "WP01")
     assert view.resolved.agent == "claude:opus:pedro"
-    assert view.resolved.shell_pid == "44821"
+    assert view.resolved.shell_pid is None
 
     # Idempotent: a second run seeds nothing new (deterministic seed ids).
     second = b.backfill_runtime_state(feature_dir)
@@ -533,7 +534,7 @@ def test_equal_at_transition_and_annotation_do_not_clobber(tmp_path: Path) -> No
     feature_dir = build_mission(tmp_path)
     b.backfill_runtime_state(feature_dir)
     wp = materialize_snapshot(feature_dir).work_packages["WP01"]
-    assert wp["shell_pid"] == 44821  # transition-sourced slot survived
+    assert wp["agent"] == "claude:opus:pedro"  # transition-sourced slot survived
     assert wp["subtasks"] == {"T001": "done", "T002": "planned"}  # annotation-sourced slot survived
 
 
@@ -621,8 +622,8 @@ def test_scalar_value_mismatch_aborts(tmp_path: Path) -> None:
     corrupt_seed_value(
         feature_dir,
         field_name="claim",
-        slot_name="shell_pid",
-        value=999999,
+        slot_name="agent",
+        value="someone-else",
     )
     result = b.verify_backfill(feature_dir)
     assert result.ok is False
@@ -697,9 +698,9 @@ def test_missing_raw_claim_witness_cannot_be_masked_by_expected_event_builder(
         for mismatch in result.mismatches
         if "raw claim-slot witness missing" in mismatch
     ]
-    # Every non-null legacy claim slot is reported, not just the first.
-    assert len(missing) == len(b._CLAIM_SLOTS)
-    for slot in b._CLAIM_SLOTS:
+    # Every seeded legacy claim slot is reported, not just the first.
+    assert len(missing) == len(b._SEEDED_CLAIM_SLOTS)
+    for slot in b._SEEDED_CLAIM_SLOTS:
         assert any(f"missing for {slot}" in mismatch for mismatch in missing)
 
 
@@ -1016,9 +1017,9 @@ def test_no_claim_carrier_when_authentic_history_already_carries_the_slots(
 
 
 def test_claim_carrier_seeds_only_the_slots_still_missing(tmp_path: Path) -> None:
-    """Partial coverage still migrates the remainder — no silent data loss."""
+    """Partial coverage still migrates the seeded remainder (``agent``) and nothing host-local."""
     feature_dir = _mission_with_modern_claim(
-        tmp_path, policy_metadata={"agent": "claude:opus:pedro"}
+        tmp_path, policy_metadata={"shell_pid": 44821}
     )
 
     b.backfill_runtime_state(feature_dir)
@@ -1029,8 +1030,8 @@ def test_claim_carrier_seeds_only_the_slots_still_missing(tmp_path: Path) -> Non
         if actor_identity_str(e.actor) == b.BACKFILL_ACTOR and e.to_lane == Lane.CLAIMED
     ]
     assert [e.policy_metadata for e in claim_seeds] == [
-        {"shell_pid": 44821, "shell_pid_created_at": "1784458183.44"}
-    ], "exactly one carrier, seeding only the two slots authentic history lacked"
+        {"agent": "claude:opus:pedro"}
+    ], "exactly one carrier, seeding only the slot authentic history lacked"
     snapshot = materialize_snapshot(feature_dir).work_packages["WP01"]
     assert snapshot["shell_pid"] == 44821
     assert snapshot["agent"] == "claude:opus:pedro"
@@ -1045,16 +1046,12 @@ def test_unmigrated_claim_slots_drops_only_already_archived_values() -> None:
     }
     runtime = b.LegacyWPRuntime(wp_id="WP01", **legacy)  # type: ignore[arg-type]
 
-    assert b._unmigrated_claim_slots(runtime, {}) == legacy
-    assert b._unmigrated_claim_slots(
-        runtime, {"agent": "claude:opus:pedro"}
-    ) == {
-        "shell_pid": 44821,
-        "shell_pid_created_at": "1784458183.44",
-    }
+    seeded = {"agent": "claude:opus:pedro"}  # the host-local pid pair is never owed
+    assert b._unmigrated_claim_slots(runtime, {}) == seeded
+    assert b._unmigrated_claim_slots(runtime, {"shell_pid": 44821}) == seeded
     assert b._unmigrated_claim_slots(runtime, dict(legacy)) == {}
     # A DIVERGENT authentic value archives nothing, so the slot is still owed.
-    assert b._unmigrated_claim_slots(runtime, {"agent": "codex:DIVERGENT"}) == legacy
+    assert b._unmigrated_claim_slots(runtime, {"agent": "codex:DIVERGENT"}) == seeded
 
 
 # ---------------------------------------------------------------------------

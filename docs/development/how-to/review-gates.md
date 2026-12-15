@@ -3,7 +3,7 @@ title: 'Review Gates: Pre-PR Hygiene, Review-Cycle Mechanics, and the Consolidat
 description: Review-cycle-artifact and consolidation-gate mechanics, the --skip-review-artifact-check override, and issue-matrix discovery, so review focuses on substance.
 doc_status: active
 kind: How-To
-updated: '2026-11-01T00:00:00Z'
+updated: '2026-12-13T00:00:00Z'
 audience:
 - profile: internal/lead-developer
   guidance_text: Written for the Lead Developer reader.
@@ -583,8 +583,7 @@ toolguide, or glossary pack, reject any of these:
 # repo-local tooling paths
 grep -rEn 'scripts/|\.github/|src/specify_cli|tests/' packs/built-in/
 # source-tree PREFIXES -- the content ships, the `src/` prefix does not
-grep -rEn 'src/doctrine/|src/mission_runtime|src/charter/|src/runtime/|src/glossary/' \
-  packs/built-in/
+grep -rEn 'src/(doctrine|charter|runtime|glossary)/|src/mission_runtime' packs/built-in/
 ```
 
 Neither should return anything a consumer is expected to *resolve or run*. The

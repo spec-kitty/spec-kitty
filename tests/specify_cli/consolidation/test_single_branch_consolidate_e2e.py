@@ -22,6 +22,7 @@ from typer.testing import CliRunner
 
 from specify_cli import app as root_app
 from tests.core.test_mission_create_protected_single_branch import _finalized_protected_mission
+from tests._meta_write_support import record_fixture_acceptance
 
 pytestmark = [pytest.mark.integration, pytest.mark.git_repo]
 
@@ -64,6 +65,7 @@ def _approved_mission(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, name: str
     )
     _git(repo, "add", "-A")
     _git(repo, "commit", "-m", "chore: approve WP01")
+    record_fixture_acceptance(repo, slug)  # #8241: consolidate refuses an unaccepted Mission
     assert _git(repo, "branch", "--show-current") == minted
     return repo, slug, minted
 
@@ -237,15 +239,30 @@ def test_branch_holding_mission_files_finds_the_minted_branch(tmp_path: Path) ->
     assert branch_holding_path(repo, "kitty-specs/other/lanes.json") is None
 
 
-def test_consolidate_from_target_names_the_mission_branch_when_lanes_json_is_absent(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    """Real entry point: on ``main`` (files only on the minted branch) the error names the branch, not ``finalize-tasks``."""
-    from specify_cli.lanes.persistence import MissingLanesError
+def test_consolidate_from_target_names_the_mission_branch_when_lanes_json_is_absent(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """Real entry point: on ``main`` (files only on the minted branch) the refusal names the branch, not ``finalize-tasks``.
+
+    Since #8176 the placement seam refuses first (``PLANNING_CHECKOUT_MISSING``, through the
+    origin gate), before the lanes manifest is looked for.
+    """
+    import typer
 
     repo, slug, minted = _approved_mission(tmp_path, monkeypatch, "cons-from-main")
     _git(repo, "checkout", "-q", "main")
+    refs_before = _git(repo, "for-each-ref", "--format=%(refname) %(objectname)")
 
-    with pytest.raises(MissingLanesError) as excinfo:
+    with pytest.raises(typer.Exit) as excinfo:
         _consolidate(repo, slug)
 
-    assert minted in str(excinfo.value)
-    assert "git checkout" in str(excinfo.value)
+    assert excinfo.value.exit_code == 1
+    out = " ".join(capsys.readouterr().out.split())
+    assert f"git switch {minted}" in out
+    assert "finalize-tasks" not in out
+    # #8241: the Mission is accepted on its branch; the absent meta.json on main is not read as a
+    # missing acceptance, and this refusal moves nothing and leaves no merge record behind.
+    assert "ACCEPTANCE_NOT_RECORDED" not in out
+    assert _git(repo, "for-each-ref", "--format=%(refname) %(objectname)") == refs_before, "no ref may move"
+    assert not list((repo / ".kittify" / "runtime" / "merge").glob("*/state.json")), "no merge record"
+    assert _git(repo, "status", "--porcelain") == "", "the checkout is unchanged"

@@ -81,12 +81,12 @@ spec-kitty agent mission branch-context --json --target-branch <branch>
 
 ## Override the Merge Target Only Intentionally
 
-By default, `spec-kitty merge` lands in the mission's recorded target branch.
+By default, `spec-kitty consolidate` lands in the mission's recorded target branch.
 
 Use this only when you intentionally need a different destination:
 
 ```bash
-spec-kitty merge --target main
+spec-kitty consolidate --target main
 ```
 
 If you are reaching for `--target`, confirm first that the mission was not simply created against the wrong target branch.

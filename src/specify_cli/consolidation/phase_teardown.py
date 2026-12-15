@@ -90,9 +90,11 @@ from specify_cli.consolidation.run_state import (
     CoordMovedAfterLanding,
     CoordinationTeardownError,
     _MergeRunState,
+    continues_interrupted_attempt,
     record_landed_coordination_ref,
     _is_coord_topology_mission,
     landing_verified_for_resume,
+    persisted_coord_window_base,
     unproven_coord_window_base,
 )
 
@@ -490,6 +492,10 @@ def _late_window_base(run: _MergeRunState) -> str | None:
     branch changed since the merge began, which is what a second attempt must not drop
     (#5570/#6791).
 
+    A resume of a re-baselined record (#6770) is judged like a first run (#8051,
+    :func:`~run_state.continues_interrupted_attempt`): no commit of the failed attempt is left, so the
+    persisted snapshot would only add the rework made between the attempts to the window.
+
     A first run does have that record: the mission branch tip read just before it was integrated into
     the target (``run.coord_landing_tip``, :func:`~run_state.unproven_coord_window_base`).
     Everything at or before it is part of the landing; the window then judges everything after it --
@@ -512,9 +518,9 @@ def _late_window_base(run: _MergeRunState) -> str | None:
     """
     # Typed locals: the ``specify_cli.*`` ``follow_imports=skip`` override resolves these
     # cross-module attributes as ``Any``, and returning ``Any`` trips ``no-any-return``.
-    if run.is_resume:
+    if continues_interrupted_attempt(run):
         verified = _verified_resume_base(run)
-        resume_base: str | None = verified if verified is not None else run.state.pre_mutation_coord_sha
+        resume_base: str | None = verified if verified is not None else persisted_coord_window_base(run.state)
         return resume_base
     first_run_base: str | None = unproven_coord_window_base(run)
     return first_run_base
@@ -1048,8 +1054,8 @@ def _topic_primary_window_base(run: _MergeRunState) -> str | None:
     A resume's in-memory checkpoint is read at resume start, after the interrupted run's late
     commits, so it would hide them; the persisted ``state.pre_mutation_coord_sha`` does not.
     """
-    if run.is_resume:
-        resume_base: str | None = run.state.pre_mutation_coord_sha
+    if continues_interrupted_attempt(run):
+        resume_base: str | None = persisted_coord_window_base(run.state)
         return resume_base
     checkpoint = run.coord_checkpoint
     return None if checkpoint is None else str(checkpoint.sha)

@@ -197,7 +197,7 @@ class _Verdicts:
 
 
 def _fixture_mission(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, *, target: str) -> Any:
-    mission = create_mission_fixture(tmp_path)
+    mission = create_mission_fixture(tmp_path, accepted=True)
     write_work_package(mission, WorkPackageSpec(lane="approved"))
     append_status_event(mission, from_lane=Lane.FOR_REVIEW, to_lane=Lane.APPROVED, event_id="01M7M5JAWP02FORECAST00001")
     _write_lanes_json(mission)

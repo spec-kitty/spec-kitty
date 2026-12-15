@@ -9,6 +9,7 @@ WP04 (T010, T011): Verifies that:
 
 from __future__ import annotations
 
+import json
 import inspect
 import subprocess
 from pathlib import Path
@@ -946,6 +947,9 @@ class TestLegacyStagedTreeUnchangedIsBenign:
         mission_dir.mkdir(parents=True)
         events_path = mission_dir / "status.events.jsonl"
         events_path.write_text('{"event_id":"claim-already-committed"}\n', encoding="utf-8")
+        # Recorded: placement refuses a write for a Mission folder nothing records (#8176).
+        meta = {"mission_slug": slug, "mission_id": f"{mid8}000000000000000000", "target_branch": "lanes-target"}
+        (mission_dir / "meta.json").write_text(json.dumps(meta), encoding="utf-8")
         _git(repo, "add", "-A")
         _git(repo, "commit", "-q", "-m", "status claim already committed")
         expected_sha = _head_sha(repo)

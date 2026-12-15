@@ -31,7 +31,7 @@ It is intentionally stricter than the human-facing CLI:
 
 ## Contract Version
 
-- `CONTRACT_VERSION`: `1.37.0`
+- `CONTRACT_VERSION`: `1.40.0`
 - `MIN_PROVIDER_VERSION`: `0.1.0`
 - Startup probe: `spec-kitty orchestrator-api contract-version`
 - A `--provider-version` below `MIN_PROVIDER_VERSION`, or one that does not
@@ -351,6 +351,48 @@ constant in `src/specify_cli/orchestrator_api/envelope.py`):
   consolidate-mission` refuses. `delivery_profile` gains an `experimental` object.
   `accept-mission` is labelled experimental and still runs. A call that used to run can now
   refuse, so a minor bump; no field or `error_code` is removed or renamed.
+- `1.38.0` — the declared `allowed_error_codes` set admits `COMMIT_SIGNING_UNAVAILABLE` (#5197),
+  the `error_code` of `SafeCommitSigningUnavailable`. Safe commit now honors your
+  `commit.gpgsign` setting. When it is true and the signer cannot sign without a prompt, the
+  commit is refused **before** anything is staged or committed, so the index and every ref are
+  unchanged. A new `error_code` value on existing verbs, so a minor bump; no field or
+  `error_code` is removed or renamed.
+- `1.39.0` — `accept-mission` and `consolidate-mission` can newly refuse in their origin gate,
+  before they read evidence or move a branch, when the repository root checkout holds no
+  `meta.json` for the Mission (#8176). The checked-out branch is no longer used as the answer. The
+  envelope `error_code` stays `MISSION_NOT_READY` / `PREFLIGHT_FAILED`;
+  `data.preflight_error_code` / `data.preflight_error_codes` carry `PLANNING_CHECKOUT_MISSING`,
+  `MISSION_METADATA_NOT_CHECKED_OUT`, `MISSION_METADATA_UNRECORDED`,
+  `PLANNING_WRITE_REF_UNAVAILABLE` or `MISSION_AMBIGUOUS_SELECTOR` (see
+  [Origin freshness](#accept-mission-and-consolidate-mission-origin-freshness)). The same refusal
+  reaches the verbs that write for the Mission, each under its existing envelope `error_code`:
+
+  | Verb | Envelope `error_code` | Where the refusal's code is |
+  |---|---|---|
+  | `accept-mission` | `MISSION_NOT_READY` | `data.preflight_error_code`, `data.preflight_error_codes` |
+  | `consolidate-mission` | `PREFLIGHT_FAILED` | `data.preflight_error_code`, `data.preflight_error_codes` |
+  | `transition`, `start-implementation`, `start-review` | `TRANSITION_REJECTED` | `data.preflight_error_code` (new on these verbs) |
+  | `record-analysis` | `PLACEMENT_RESOLUTION_REQUIRED` | `data.preflight_error_code` (new on this verb) |
+  | `plan` | `PLAN_SETUP_FAILED` | `data.error_code` and `data.reason` |
+  | `check-prerequisites` | `CHECK_PREREQUISITES_FAILED` | only the prefix of `data.message`; it has no field for it |
+
+  On these verbs the code is `PLANNING_CHECKOUT_MISSING`, `MISSION_METADATA_NOT_CHECKED_OUT`,
+  `MISSION_METADATA_UNRECORDED` or `PLANNING_WRITE_REF_UNAVAILABLE`, `data.message` is the
+  refusal's own text with its remedy, and nothing was written. `record-analysis` also carries
+  `data.mission_slug`. `check-prerequisites` refuses only
+  for a Mission a branch records; for a folder no branch records it still answers.
+  `append-history` is an exception: it does not refuse. For a Mission folder no branch records
+  it still returns success and appends its annotation row to the uncommitted status files in
+  the repository root checkout (it commits nothing). A call that
+  used to succeed can now refuse, so a minor bump; no field or `error_code` is removed or renamed.
+- `1.40.0` — `consolidate-mission` refuses, before any branch moves, a Mission whose acceptance
+  was never recorded: `meta.json` has no non-empty `accepted_at` (#8241). `accept-mission`
+  records it. The envelope `error_code` is `PREFLIGHT_FAILED`, and `data.preflight_error_code`
+  carries `ACCEPTANCE_NOT_RECORDED`. A Mission with a merge record already (an interrupted run)
+  is not refused by it. The check runs after this command's own origin gate, so an unaccepted
+  Mission whose remote is unreachable gets `ORIGIN_UNREACHABLE` here (the `spec-kitty consolidate`
+  CLI checks acceptance first). A call that could answer `success: true` now refuses, so a minor bump;
+  no field or `error_code` is removed or renamed.
 
 ## Experimental verbs
 
@@ -383,7 +425,7 @@ Every command returns exactly one JSON object with these 7 top-level keys:
 
 ```json
 {
-  "contract_version": "1.37.0",
+  "contract_version": "1.40.0",
   "command": "orchestrator-api.mission-state",
   "timestamp": "2026-04-08T12:00:00+00:00",
   "correlation_id": "corr-0123456789abcdef",
@@ -405,6 +447,17 @@ Every command returns exactly one JSON object with these 7 top-level keys:
 
 Parser and usage failures also return the same envelope shape with
 `error_code="USAGE_ERROR"`.
+
+One refusal has no envelope. Before a verb that changes state runs (every verb except
+`artifact-read`, `check-prerequisites`, `contract-version`, `design-context`, `design-status`,
+`design-validate`, `list-ready`, `mission-state` and `resolve-workspace`), the CLI checks that
+it can work on the project. When the project's schema does not match this CLI, or the project
+is below the 3.2.7 upgrade floor, the verb is refused with plain text on stderr, nothing on
+stdout and a nonzero exit code: 1 below the upgrade floor, 4 when the project needs
+`spec-kitty upgrade`, 5 when the project is newer than the CLI, 6 when its metadata is
+unreadable. Treat empty stdout with one of those exit codes as this refusal. The read-only
+verbs listed above still return their envelope. See
+[Upgrading a project older than 3.2.7](../migrations/upgrade-floor.md).
 
 ## Canonical Mission Identity
 
@@ -667,6 +720,10 @@ delegate code (e.g. `SPEC_REQUIREMENT_IDS_INVALID`, `SPEC_FILE_MISSING`,
 `TEMPLATE_CONFIGURATION_ERROR`, `PLAN_CONTEXT_UNRESOLVED`) is instead
 reported as `PLAN_SETUP_FAILED`, with the real code preserved as
 `data.reason` (requirement-id-grammar-01M3NRCA WP05).
+When the repository root checkout holds no `meta.json` for the Mission, `plan` refuses before it
+writes with `PLAN_SETUP_FAILED`; `data.error_code` and `data.reason` carry
+`PLANNING_CHECKOUT_MISSING`, `MISSION_METADATA_NOT_CHECKED_OUT` or `MISSION_METADATA_UNRECORDED`
+(#8176, contract `1.39.0`).
 
 ### tasks
 
@@ -1202,8 +1259,8 @@ documented in the same change that registers it.
 - `MISSION_NOT_FOUND`
 - `STATUS_READ_PATH_NOT_FOUND`
 - `WP_NOT_FOUND`
-- `TRANSITION_REJECTED`
-- `BOOKKEEPING_FAILED` — `start-implementation`, `start-review`, `transition`: the transactional status write refused; `data.bookkeeping_error_code` carries the refusal's own code (`BOOKKEEPING_LOCK_TIMEOUT` retryable, `BOOKKEEPING_POLICY_REFUSED`, `BOOKKEEPING_WORKTREE_MISSING`, `BOOKKEEPING_COMMIT_FAILED`, `BOOKKEEPING_DOUBLE_EVENT_ID`, `BOOKKEEPING_LEGACY_RESOLUTION_FAILED`, `COORD_STATUS_SURFACE_DIVERGED`, `COORD_STATUS_SURFACE_UNREADABLE`). On `start-implementation` this is a different lock from `STATUS_LOCK_HELD`: `STATUS_LOCK_HELD` means the single_branch write-checkout claim lock stayed held, while `BOOKKEEPING_FAILED` with `BOOKKEEPING_LOCK_TIMEOUT` means the status-write lock did. Both are retryable.
+- `TRANSITION_REJECTED` (on `transition`, `start-implementation` and `start-review`, `data.preflight_error_code` names an absent-metadata refusal when that is the cause; see `1.39.0` above)
+- `BOOKKEEPING_FAILED` — `start-implementation`, `start-review`, `transition`: the transactional status write refused; `data.bookkeeping_error_code` carries the refusal's own code (`BOOKKEEPING_LOCK_TIMEOUT` retryable, `BOOKKEEPING_POLICY_REFUSED`, `BOOKKEEPING_WORKTREE_MISSING`, `BOOKKEEPING_COMMIT_FAILED`, `BOOKKEEPING_DOUBLE_EVENT_ID`, `BOOKKEEPING_LEGACY_RESOLUTION_FAILED`, `COORD_STATUS_SURFACE_DIVERGED`, `COORD_STATUS_SURFACE_UNREADABLE`, and `STATUS_LOG_DROPS_COMMITTED_EVENTS` on a Mission without a coordination topology). On `start-implementation` this is a different lock from `STATUS_LOCK_HELD`: `STATUS_LOCK_HELD` means the single_branch write-checkout claim lock stayed held, while `BOOKKEEPING_FAILED` with `BOOKKEEPING_LOCK_TIMEOUT` means the status-write lock did. Both are retryable.
 - `WP_ALREADY_CLAIMED` (for `start-implementation` on an `in_progress` WP after a reviewer's rework verdict, the WP's implementer of record is admitted as a `no_op` resume rather than refused; an unrelated actor is still refused)
 - `MISSION_NOT_READY` (on `accept-mission`, `data.preflight_error_code` can refine it with an origin freshness code; see below)
 - `WORKFLOW_EVIDENCE_REQUIRED` — a terminal transition's required structured workflow evidence is missing; the current host derives those facts instead of returning this code, but the contract registers it
@@ -1231,11 +1288,12 @@ documented in the same change that registers it.
 - `SAFE_COMMIT_RECOVERY_FAILED`
 - `SAFE_COMMIT_STAGED_TREE_UNCHANGED` — `append-history`: the staged tree scoped to the requested paths matches HEAD, so the safe commit has nothing to record
 - `SAFE_COMMIT_UNREQUESTED_PATHS` (a pre-commit hook swept unrequested tracked paths into the commit, which DID land; `commit_sha` names it; the real index is re-synced for those paths; a `SAFE_COMMIT_RECOVERY_FAILED` refinement, contract `1.15.0`)
+- `COMMIT_SIGNING_UNAVAILABLE` (`commit.gpgsign` is true and the signer cannot sign without a prompt; safe commit refused **before anything is staged or committed**; unlock the signer or run `git config commit.gpgsign false` in the repository, contract `1.38.0`)
 - `MISSION_ALREADY_EXISTS` — `specify`
 - `MISSION_CREATE_FAILED` — `specify`
 - `PLAN_SETUP_FAILED` — `plan`
 - `TASKS_FINALIZE_FAILED` — `tasks`
-- `PLACEMENT_RESOLUTION_REQUIRED` — `record-analysis`
+- `PLACEMENT_RESOLUTION_REQUIRED` — `record-analysis` (`data.preflight_error_code` names an absent-metadata refusal when that is the cause; see `1.39.0` above)
 - `CHECK_PREREQUISITES_FAILED` — `check-prerequisites`
 - `RECORD_ANALYSIS_EMPTY_BODY` — `record-analysis`
 - `RECORD_ANALYSIS_INPUT_FILE_NOT_FOUND` — `record-analysis`
@@ -1363,6 +1421,19 @@ the command already used, `MISSION_NOT_READY` for `accept-mission` and `PREFLIGH
 
 `data.preflight_error_code` is the first code the message names and `data.preflight_error_codes`
 lists every distinct code, as for the codes above.
+
+Since `1.39.0` the same gate refuses, in `enforce` and `warn` mode alike, when the repository
+root checkout holds no `meta.json` for the Mission (#8176). The status evidence branch cannot be
+named then, and the checked-out branch is not used as a guess. `data.origin_freshness` is an
+empty list, and the message carries the remedy. No branch was moved.
+
+| `data.preflight_error_code` | Meaning | What to do |
+|---|---|---|
+| `PLANNING_CHECKOUT_MISSING` | A branch records the Mission, and the repository root checkout is not on it: its Mission branch (not yet landed), or its target branch (also when the Mission has landed there, locally or on the remote that owns that branch; a local target branch that is merely behind that remote copy does not overrule it). | Run the command the message names: `git switch <branch>`, `spec-kitty doctor coordination --mission <slug> --fix` for a coordination Mission, or `git switch -c <topic> <target>` for a Mission that has landed. Then re-run. |
+| `MISSION_METADATA_NOT_CHECKED_OUT` | Branches record the Mission, and none of them names where its work belongs. The message lists them. Also: a remote copy of the target branch records the Mission as landed, and no remote is configured as the owner of that branch, so it is not known whether the Mission has landed. | Check out the branch that holds the Mission in the repository root checkout, or, for the second case, run `git config branch.<target>.remote <name>` and bring the target branch up to date. Then re-run. |
+| `MISSION_METADATA_UNRECORDED` | Nothing records the Mission: a Mission folder without `meta.json` on every local and remote branch, or a handle that names no Mission. | Run `spec-kitty doctor identity`, restore the folder's `meta.json` or re-create the Mission, or correct the handle. Then re-run. |
+| `PLANNING_WRITE_REF_UNAVAILABLE` | git could not read the branches, or a recorded `meta.json` could not be decoded (the message names the ref). | Repair the repository, the ref or that `meta.json`, then re-run. |
+| `MISSION_AMBIGUOUS_SELECTOR` | The handle names more than one Mission the branches record, and the repository root checkout holds none of them. No Mission is picked. | Re-run with the full Mission slug or the full `mission_id`. |
 
 `data.origin_freshness` is a list with one row per branch that failed the check:
 

@@ -59,7 +59,7 @@ record: the 2026-10-01 amendment of
 ## Coordination status writes: refusal on a diverged status log
 
 Applies to `agent status emit`, `agent tasks move-task` and every other agent command that
-records a lane transition on a Mission whose topology is `coord` or `lanes_with_coord`. The
+records a lane transition, on every topology (before #8096: `coord` and `lanes_with_coord` only). The
 rule and its recovery are stated once, in the
 [status model](../architecture/status-model.md#coordination-status-write-guard); this section
 only describes what a caller sees.
@@ -67,9 +67,10 @@ only describes what a caller sees.
 | Code | Meaning |
 |---|---|
 | `COORD_STATUS_SURFACE_DIVERGED` | The coordination worktree's status log lost events its branch HEAD has committed. |
-| `COORD_STATUS_SURFACE_UNREADABLE` | The committed status log (or the working-tree log) cannot be read or is not a valid event log, so the check cannot be answered. |
+| `STATUS_LOG_DROPS_COMMITTED_EVENTS` | The same loss on any other checkout (a Mission without a coordination topology), #8096. Any commit that carries such a log, and `agent status validate`, report it under this code on every checkout. |
+| `COORD_STATUS_SURFACE_UNREADABLE` | The committed status log (or the working-tree log) cannot be read or is not a valid event log (a malformed line, or rows that share an event id over different payloads), so the check cannot be answered. On any topology. |
 
-Both exit `1` and write nothing: the event log, `status.json` and the coordination branch are
+All three exit `1` and write nothing: the event log, `status.json` and the coordination branch are
 unchanged.
 
 - **Human mode** prints `Error: <CODE>: <message>`.
@@ -889,7 +890,7 @@ _Mission lifecycle commands for AI agents_
 │ setup-plan           Scaffold an implementation plan template in the         │
 │                      repository root checkout or an owned checkout.          │
 │ accept               Perform mission acceptance workflow.                    │
-│ merge                Merge mission branch into target branch.                │
+│ consolidate          Consolidate an accepted Mission into its target branch. │
 │ finalize-tasks       Parse dependencies from tasks.md and update WP          │
 │                      frontmatter, then commit to target branch.              │
 │ repair               Detect and forward-only repair a pre-existing           │
@@ -1106,6 +1107,69 @@ _Mission lifecycle commands for AI agents_
 │                                   the repository root checkout, lane         │
 │                                   worktrees and coordination worktrees.      │
 │ --help            -h              Show this message and exit.                │
+╰──────────────────────────────────────────────────────────────────────────────╯
+```
+
+## spec-kitty agent mission consolidate
+
+```
+ Usage: spec-kitty agent mission consolidate [OPTIONS]
+
+ Consolidate an accepted Mission into its target branch.
+
+ A wrapper around ``spec-kitty consolidate`` with agent-side flag names: it
+ resolves the Mission and its target branch, then runs the same
+ consolidation with the given strategy, cleanup choices, ``--push`` and
+ ``--dry-run``. Use ``spec-kitty consolidate`` directly for ``--resume``,
+ ``--abort`` and the attestation options.
+
+ With ``--auto-retry``, a run from the wrong location retries from a
+ deterministic Mission worktree; that needs ``--mission``.
+
+ Examples:
+     # Consolidate into the recorded target branch
+     spec-kitty agent mission consolidate --mission 077-my-mission
+
+     # Consolidate into a named branch
+     spec-kitty agent mission consolidate --mission 077-my-mission --target
+ develop
+
+     # Forecast only
+     spec-kitty agent mission consolidate --mission 077-my-mission --dry-run
+
+     # Keep the worktree and branch afterwards
+     spec-kitty agent mission consolidate --mission 077-my-mission
+ --keep-worktree --keep-branch
+
+╭─ Options ────────────────────────────────────────────────────────────────────╮
+│ --mission                                 <str>  Mission slug (required in   │
+│                                                  multi-mission repos)        │
+│ --target                                  <str>  Target branch for the       │
+│                                                  branch-integration step     │
+│                                                  (required in multi-mission  │
+│                                                  repos)                      │
+│ --strategy                                <str>  Strategy for the            │
+│                                                  branch-integration step:    │
+│                                                  merge, squash, rebase       │
+│                                                  [default: merge]            │
+│ --push                                           Publish to origin after the │
+│                                                  local merge (the operator   │
+│                                                  publish step)               │
+│ --dry-run                                        Show actions without        │
+│                                                  executing                   │
+│ --keep-branch        --delete-branch             Keep or delete mission      │
+│                                                  branch after merge          │
+│                                                  (default: retain-gate       │
+│                                                  choice)                     │
+│ --keep-worktree      --remove-worktree           Keep or remove worktree     │
+│                                                  after merge (default:       │
+│                                                  retain-gate choice)         │
+│ --auto-retry         --no-auto-retry             Auto-navigate to a          │
+│                                                  deterministic mission       │
+│                                                  worktree if in the wrong    │
+│                                                  location                    │
+│                                                  [default: no-auto-retry]    │
+│ --help           -h                              Show this message and exit. │
 ╰──────────────────────────────────────────────────────────────────────────────╯
 ```
 
@@ -1411,73 +1475,6 @@ _Mission lifecycle commands for AI agents_
 │                                            object -- investigate that        │
 │                                            divergence manually.              │
 │ --help                     -h              Show this message and exit.       │
-╰──────────────────────────────────────────────────────────────────────────────╯
-```
-
-## spec-kitty agent mission merge
-
-```
- Usage: spec-kitty agent mission merge [OPTIONS]
-
- Merge mission branch into target branch.
-
- This command:
- 1. Validates the mission is accepted
- 2. Merges the mission branch into target (usually 'main')
- 3. Cleans up worktree
- 4. Deletes the mission branch
-
- Auto-retry logic:
- If current branch doesn't match feature pattern and auto-retry is enabled,
- it retries only when --mission is provided so worktree selection is
- deterministic.
-
- Delegates to existing tasks_cli.py merge implementation.
-
- Examples:
-     # Merge into main branch
-     spec-kitty agent mission merge --mission 077-my-mission
-
-     # Merge into specific branch with push
-     spec-kitty agent mission merge --mission 077-my-mission --target develop
- --push
-
-     # Dry-run mode
-     spec-kitty agent mission merge --mission 077-my-mission --dry-run
-
-     # Keep worktree and branch after merge
-     spec-kitty agent mission merge --mission 077-my-mission --keep-worktree
- --keep-branch
-
-╭─ Options ────────────────────────────────────────────────────────────────────╮
-│ --mission                                 <str>  Mission slug (required in   │
-│                                                  multi-mission repos)        │
-│ --target                                  <str>  Target branch for the       │
-│                                                  branch-integration step     │
-│                                                  (required in multi-mission  │
-│                                                  repos)                      │
-│ --strategy                                <str>  Strategy for the            │
-│                                                  branch-integration step:    │
-│                                                  merge, squash, rebase       │
-│                                                  [default: merge]            │
-│ --push                                           Publish to origin after the │
-│                                                  local merge (the operator   │
-│                                                  publish step)               │
-│ --dry-run                                        Show actions without        │
-│                                                  executing                   │
-│ --keep-branch        --delete-branch             Keep or delete mission      │
-│                                                  branch after merge          │
-│                                                  (default: retain-gate       │
-│                                                  choice)                     │
-│ --keep-worktree      --remove-worktree           Keep or remove worktree     │
-│                                                  after merge (default:       │
-│                                                  retain-gate choice)         │
-│ --auto-retry         --no-auto-retry             Auto-navigate to a          │
-│                                                  deterministic mission       │
-│                                                  worktree if in the wrong    │
-│                                                  location                    │
-│                                                  [default: no-auto-retry]    │
-│ --help           -h                              Show this message and exit. │
 ╰──────────────────────────────────────────────────────────────────────────────╯
 ```
 

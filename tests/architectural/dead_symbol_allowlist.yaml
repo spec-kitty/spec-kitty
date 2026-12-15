@@ -5,7 +5,7 @@
 # Schema and rules L1-L10: tests/architectural/_dead_symbol_allowlist.py (the only reader).
 # Decision record: see docs/adr/4.x (dead-symbol allowlist identity).
 #
-# THIS ALLOWLIST IS A RATCHET. Its size is capped in _baselines.yaml only. Do not add an entry
+# A stale entry fails the gate. Do not add an entry
 # as a reflex: wire the symbol, drop it from __all__, or delete it first.
 # Never add `line:` or `body_hash:` fields; the loader refuses them.
 
@@ -22,9 +22,8 @@ categories:
     rationale: 'B. Grandfathered legacy (out of WP02 scope). Pre-existing public symbols across ``src/charter/offering/``
       + ``src/specify_cli/`` whose ``__all__`` membership predates the WP02 symbol-level gate. WP02 was
       scoped to ``src/charter/`` + ``src/kernel/`` per C-007/FR-121, so these entries were inherited as-is
-      into the ratchet baseline. Per the Slice F ratchet policy (C-004), this category MAY only shrink:
-      growth requires an entry in ``_baselines.yaml`` plus a ``# justification:`` comment and a follow-up
-      tracker ticket (FR-303). relocation-hardened-dead-code-scanners-01KX958P WP02: two stale entries
+      into the allowlist. A new entry in this category
+      names a follow-up tracker ticket (FR-303). relocation-hardened-dead-code-scanners-01KX958P WP02: two stale entries
       dropped (FR-006): ``charter_activate_app`` / ``charter_deactivate_app``
       no longer exist. ``UnifiedBundleMigration`` / ``RefreshOrientationBlockMigration`` moved to the
       T013 structural auto-exempt (the ``_is_registered_migration_class`` ``@MigrationRegistry.register``
@@ -488,21 +487,6 @@ entries:
   category: category_a_slice_f_deferred
   rationale: 'M2 canonical integration 2026-08-22: F2-T1 journal append entry point exported for callers
     that land with the F1-strict cutover. TODO(triage): wire or drop from __all__.'
-- module: specify_cli.status.migrate_lifecycle_envelope
-  name: MigrationAction
-  category: category_a_slice_f_deferred
-  rationale: 'M2 canonical integration 2026-08-22: F2-T1 one-shot migration result type; module not wired
-    yet. TODO(triage): wire or drop from __all__.'
-- module: specify_cli.status.migrate_lifecycle_envelope
-  name: MigrationManifest
-  category: category_a_slice_f_deferred
-  rationale: 'M2 canonical integration 2026-08-22: F2-T1 one-shot migration result type; module not wired
-    yet. TODO(triage): wire or drop from __all__.'
-- module: specify_cli.status.migrate_lifecycle_envelope
-  name: MigrationRowResult
-  category: category_a_slice_f_deferred
-  rationale: 'M2 canonical integration 2026-08-22: F2-T1 one-shot migration result type; module not wired
-    yet. TODO(triage): wire or drop from __all__.'
 - module: charter.encoding_recovery
   name: EncodingRecoveryResult
   category: category_b_grandfathered_legacy
@@ -699,12 +683,6 @@ entries:
   category: category_b_grandfathered_legacy
 - module: specify_cli.intake.brief_writer
   name: atomic_write_text
-  category: category_b_grandfathered_legacy
-- module: specify_cli.invocation.projection_policy
-  name: POLICY_TABLE
-  category: category_b_grandfathered_legacy
-- module: specify_cli.invocation.projection_policy
-  name: ProjectionRule
   category: category_b_grandfathered_legacy
 - module: specify_cli.lanes.lifecycle_sync
   name: LANE_AUTO_REBASE_FAILED
@@ -1311,6 +1289,13 @@ widened_grandfathered_470:
     name: read_audit_events
   - module: specify_cli.retrospective.deprecation
     name: reset_emitted_for_testing
+  # The retrospective package root used to re-export this name, which counted as its caller.
+  # The root re-exports nothing now, and no product code writes the Pydantic record: only
+  # tests do (five files), as the writer for what `reader.read_record` reads. Owner: the
+  # retrospective package. Ends when a product caller exists or the function moves to test
+  # support.
+  - module: specify_cli.retrospective.writer
+    name: write_record
   - module: specify_cli.retrospective.events
     name: ProposalGeneratedPayload
   - module: specify_cli.status.adapters

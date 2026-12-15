@@ -545,7 +545,10 @@ def test_cli_owned_flag_never_bypasses_invalid_or_legacy_claim(tmp_path: Path, c
     assert not (claimed / "kitty-specs").exists()
 
 
-@pytest.mark.parametrize("metadata_kind, expected_exit", [("too-new", 5), ("out-of-range", 6), ("malformed", 4)])
+# #8152: a recorded schema above the supported range is too new (5), as ``upgrade`` itself
+# refuses it; metadata that is not valid YAML is corrupt (6), not a migration ``upgrade``
+# could perform.
+@pytest.mark.parametrize("metadata_kind, expected_exit", [("too-new", 5), ("out-of-range", 5), ("malformed", 6)])
 def test_cli_owned_checkout_keeps_its_schema_gate(tmp_path: Path, metadata_kind: str, expected_exit: int) -> None:
     from specify_cli.migration.schema_version import MAX_SUPPORTED_SCHEMA
     from specify_cli.upgrade.runner import MigrationRunner

@@ -349,19 +349,20 @@ def _resolve_wp_arg(wp_id: str | None, wp: str | None) -> str:
     return normalize_wp_id(chosen)
 
 
-def _emit_actor(ms: MissionStatus, wp_id: str, to_lane: str, actor: str) -> dict[str, str | None]:
+def _emit_actor(ms: MissionStatus, wp_id: str, to_lane: str, actor: str, *, records_review_verdict: bool = False) -> dict[str, str | None]:
     """The structured 4-key actor ``agent status emit`` records (#6400, FR-011).
 
     ``--actor`` is free text: its bare tool fills ``tool`` and a compact
     ``tool:model:profile`` segment fills ``model``/``profile``; ``role`` comes from the
-    hop out of the WP's current lane (:func:`~specify_cli.status.role_for_wp`). A value
+    hop out of the WP's current lane (:func:`~specify_cli.status.role_for_wp`), or is
+    ``reviewer`` when the event records a ``--review-result`` verdict (#8099). A value
     the compact parser rejects or one with more than four segments is stored whole as
     ``tool``, as before (``actor_from_option``). A ``migration:``-shaped value never
     reaches this builder: ``emit`` refuses it up front (#6754).
     """
     from specify_cli.status import actor_from_option, role_for_wp
 
-    structured: dict[str, str | None] = actor_from_option(actor, role_for_wp(ms.read_dir, wp_id, to_lane))
+    structured: dict[str, str | None] = actor_from_option(actor, role_for_wp(ms.read_dir, wp_id, to_lane, records_review_verdict=records_review_verdict))
     return structured
 
 
@@ -505,7 +506,7 @@ def emit(
             mission_slug=mission_slug,
             wp_id=wp_id,
             to_lane=to,
-            actor=_emit_actor(ms, wp_id, to, actor),
+            actor=_emit_actor(ms, wp_id, to, actor, records_review_verdict=review_result is not None),
             force=force,
             reason=reason,
             evidence=evidence,
@@ -971,11 +972,14 @@ def _collect_status_validation_findings(feature_dir: Path, result: Any) -> bool:
         validate_transition_legality,
     )
 
+    history_findings = _committed_history_findings(feature_dir)
     try:
         raw_events = read_events_raw(feature_dir)
 
         if not raw_events:
-            return False
+            # An emptied or deleted log has no events to validate, but it may have lost all of them (#8096).
+            result.errors.extend(history_findings)
+            return bool(history_findings)
 
         status_events = [event.to_dict() for event in read_events(feature_dir)]
 
@@ -995,7 +999,30 @@ def _collect_status_validation_findings(feature_dir: Path, result: Any) -> bool:
     except StoreError as exc:
         result.errors.append(f"status.events.jsonl is corrupt: {exc}")
 
+    result.errors.extend(history_findings)
     return True
+
+
+def _committed_history_findings(feature_dir: Path) -> list[str]:
+    """An error when the working-tree log lacks events its checkout's HEAD has committed (#8096).
+
+    The continuity check cannot tell a missing event from clock skew; committed history can.
+    The question is answered by the predicate every status write asks before it commits.
+    A directory outside a git checkout has no committed history to compare and yields nothing.
+    """
+    from specify_cli.coordination.status_surface_guard import committed_events_missing_from_checkout
+    from specify_cli.coordination.transaction_errors import BookkeepingStatusSurfaceUnreadable, StatusLogDropsCommittedEvents
+    from specify_cli.status import EVENTS_FILENAME
+
+    events_path = feature_dir / EVENTS_FILENAME
+    try:
+        loss = committed_events_missing_from_checkout(events_path)
+    except BookkeepingStatusSurfaceUnreadable as exc:
+        return [f"{exc.error_code}: committed history could not be compared: {exc.reason}"]
+    if loss is None:
+        return []
+    root, missing = loss
+    return [str(StatusLogDropsCommittedEvents(worktree_root=root, events_path=events_path.resolve(), missing_event_ids=missing))]
 
 
 @app.command()

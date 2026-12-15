@@ -165,11 +165,6 @@ def _base_patches(
     return patches
 
 
-@pytest.fixture(autouse=True)
-def _disable_saas_sync(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setenv("SPEC_KITTY_ENABLE_SAAS_SYNC", "0")
-
-
 def _rebase_branch_onto_diverged_upstream(repo_root: Path, branch_name: str) -> str:
     """Simulate a mid-mission rebase via ``git rebase --onto`` against a
     diverged upstream base, rewriting the target branch's tip commit(s) with brand-new

@@ -65,7 +65,6 @@ def _bypass_protected_branch_guard(monkeypatch: pytest.MonkeyPatch) -> None:
     """The documented operator escape hatch for fixtures committing on a
     protected branch (PR #1850 guard-bypass fix)."""
     monkeypatch.setenv("SPEC_KITTY_ALLOW_PROTECTED_BRANCH_COMMITS", "1")
-    monkeypatch.setenv("SPEC_KITTY_ENABLE_SAAS_SYNC", "0")
 
 
 def _setup_feature(

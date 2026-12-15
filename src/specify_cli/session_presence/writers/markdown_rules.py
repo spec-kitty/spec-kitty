@@ -51,9 +51,13 @@ class PreparedPresenceFile:
 
     @property
     def execution_artifacts(self) -> tuple[tuple[str, str, str], ...]:
-        """Bound temporary writes by directory, basename pattern and purpose."""
+        """Bound temporary writes by directory, basename pattern and purpose.
+
+        The purpose is the upgrade plan's frozen vocabulary (``atomic_write`` or
+        ``lock``): the temporary file is replaced into place and gone on return.
+        """
         path = Path(self.path)
-        return ((path.parent.as_posix(), f".{path.name}." + "[0-9a-f]" * 32 + ".tmp", "atomic replacement; removed before return"),) if self.changed else ()
+        return ((path.parent.as_posix(), f".{path.name}." + "[0-9a-f]" * 32 + ".tmp", "atomic_write"),) if self.changed else ()
 
 
 def observe_presence_path(root: Path, relative: str) -> tuple[InputObservation, ...]:

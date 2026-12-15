@@ -84,7 +84,7 @@ class TestGuard1PollutionCheck:
         assert is_coord_residue_churn(_rel(basename), mission_slug=_SLUG) is False
 
     def test_remedy_pathspec_is_file_scoped_to_the_flagged_paths(self, tmp_path: Path) -> None:
-        """Pin the remedy shape: the ``git restore`` recipe is narrowed to the
+        """Pin the remedy shape (#3931, then #5744): the recipe is narrowed to the
         flagged PRIMARY-partition paths, restored from the merge-base — not a
         blanket restore of the whole ``kitty-specs/`` tree from the planning tip.
 
@@ -122,13 +122,13 @@ class TestGuard1PollutionCheck:
 
         assert guidance is not None, "guard must emit remedy guidance when it flags a file"
         remedy = "\n".join(guidance)
-        # File-scoped restore of the flagged path, from the merge-base (#3931):
-        assert f"--staged --worktree -- {flagged}" in remedy
-        assert "--source $(git merge-base HEAD mission-base)" in remedy
-        # The old blanket whole-tree restore recipe is gone:
-        assert f"--staged --worktree -- {KITTY_SPECS_DIR}/\n" not in remedy
-        # The safe-commit cleanup recipe (a commit, not a restore) still names the dir:
-        assert f"safe-commit {KITTY_SPECS_DIR}/" in remedy
+        # #5744: a file the lane holds is carried (three-way) to the planning branch,
+        # file-scoped, instead of being restored away from the lane (which deleted it).
+        assert f"-- {flagged} | git apply --3way" in remedy
+        assert f"--staged --worktree -- {flagged}" not in remedy
+        # Never a directory-scoped restore or commit (#3931):
+        assert f"-- {KITTY_SPECS_DIR}/\n" not in remedy
+        assert f"safe-commit {KITTY_SPECS_DIR}/ " not in remedy
 
 
 # ---------------------------------------------------------------------------

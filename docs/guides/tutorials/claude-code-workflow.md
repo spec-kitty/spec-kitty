@@ -38,7 +38,7 @@ _Stylized splash — the phase flowchart is decorative. CLI setup, prompt launch
 | Tasks | Produce work packages and prompts that Claude can execute | `/spec-kitty.tasks` |
 | Analysis | Ask Claude to sanity-check cross-artifact consistency before coding | `/spec-kitty.analyze` |
 | Implementation | Run Claude on specific prompt files | `/spec-kitty.implement` |
-| Review & Merge | Review, accept readiness, then land the branch | `/spec-kitty.review`, `/spec-kitty.accept`, `/spec-kitty.merge` |
+| Review & Merge | Review, accept readiness, then land the branch | `/spec-kitty.review`, `/spec-kitty.accept`, `/spec-kitty.consolidate` |
 
 ## Setup Checklist
 
@@ -110,7 +110,7 @@ Once Claude (and any partner agents) finish the mission:
 2. Run the guided merge:
  ```bash
   spec-kitty accept
-  spec-kitty merge --remove-worktree
+  spec-kitty consolidate --remove-worktree
   ```
    Run it from any checkout where the mission can be resolved; the CLI automatically performs the Git steps from the main checkout so execution workspaces stay in sync.
    The command documents merge steps, updates activity logs, and optionally removes the execution worktrees to keep the repository tidy.

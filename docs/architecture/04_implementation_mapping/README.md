@@ -3,7 +3,7 @@ title: Implementation Mapping (living)
 description: 'Living implementation mapping (C4 level 4): where each architecture concept lives in the source tree today. A derived view of the enforced module map.'
 doc_status: active
 kind: Hub
-updated: '2026-10-12T00:00:00Z'
+updated: '2026-12-13T00:00:00Z'
 audience:
 - profile: internal/system-architect
   guidance_text: Written for the System Architect reader.
@@ -57,7 +57,7 @@ modules within a single-process CLI application. The main ones map as follows.
 | **Kitty-core** | `src/specify_cli/core/`, `mission.py`, `mission_v1/`, `missions/`, `template/`, `runtime/` | `specify_cli` | Planning pipeline (specify→plan→tasks). The next-action loop itself lives at `src/runtime/next/_internal_runtime/` (`specify_cli/next` is gone). |
 | **Event Store** | `src/specify_cli/status/` | `specify_cli` | JSONL event logs (`store.py`), reducer (`reducer.py`), WP frontmatter, `meta.json`. Filesystem-only today. |
 | **Orchestration** | `src/specify_cli/orchestrator_api/`, `consolidation/`, `post_merge/`, `lanes/`, `workspace/`, `tracker/` | `specify_cli` | Lifecycle engine, worktree management, lane consolidation, tracker projection. (The former local `sync/` transport was retired in the convergence; tracker projection now flows from `status/emit.py`.) |
-| **Dashboard** | None in the CLI (the former `specify_cli.dashboard` package was removed, #5530) | external | The container now lives outside the CLI. Interim read path: `spec-kitty agent tasks status` and `orchestrator-api mission-state`. Replacement UIs, in their own repository, will consume the planned Mission Status Read API (#5528; [ADR 2026-10-01-2](../../adr/4.x/2026-10-01-2-mission-status-read-api-and-dashboard-extraction.md), Accepted — open-core producer surface). |
+| **Dashboard** | None in the CLI (the former dashboard package was removed, #5530) | external | The container now lives outside the CLI. Interim read path: `spec-kitty agent tasks status` and `orchestrator-api mission-state`. Replacement UIs, in their own repository, will consume the planned Mission Status Read API (#5528; [ADR 2026-10-01-2](../../adr/4.x/2026-10-01-2-mission-status-read-api-and-dashboard-extraction.md), Accepted — open-core producer surface). |
 | **Agent Tool Connectors** | `packs/built-in/missions/mission-steps/*/*/prompt.md` (source) → deployed as `.claude/`, `.codex/`, `.amazonq/`, etc. | `charter` (offering source), `specify_cli` (deployment) | Current connector is a rendered markdown prompt template. One "adapter" per agent. Source templates live under `packs/built-in/missions/`; charter offering code lives at `src/charter/offering/`. |
 | **Skills Installer** | `src/specify_cli/skills/` | `specify_cli` | Deployment bridge introduced in mission 055. `SkillRegistry` discovers canonical skills from `src/charter/offering/skills/`; `ManagedSkillManifest` tracks installed files by hash for drift detection; `installer.py` and `verifier.py` deploy skills into agent directories alongside command templates during `spec-kitty init`. |
 | **Charter Offering** | offering code at `src/charter/offering/` (models/repository/validation per kind, `drg/`, `artifact_kinds.py`, `schemas/`) + `src/charter/offering/skills/` (canonical skill packs); pack content at `packs/built-in/` | `charter` (the former standalone `doctrine` package was absorbed here in the convergence) | JSON Schema validation, Pydantic models, repository pattern. Skill packs deployed from `src/charter/offering/skills/`. |
@@ -85,21 +85,21 @@ documented layer chain is
 
 `kernel`, `charter`, and `glossary` are gate-enforced by `tests/architectural/test_layer_rules.py`
 pytestarch `LayerRule`s. `mission_runtime` and `runtime` are gate-enforced by that same suite's
-shrink-only outbound-import ledgers (`TestMissionRuntimeBoundary` /
+subpackage allowlists (`TestMissionRuntimeBoundary` /
 `_MISSION_RUNTIME_ALLOWED_SPECIFY_CLI`, `TestRuntimeSpecifyCliLedger` /
 `_RUNTIME_ALLOWED_SPECIFY_CLI`) rather than a clean `LayerRule`, since a strict
-"should not access specify_cli" rule would red on existing, working code — new
-imports outside the named ledger still red the gate. Only the remaining container boundaries
+"should not access specify_cli" rule would red on existing, working code. An import of a
+`specify_cli` subpackage that is not listed fails the gate; the allowlists do not bound how many
+imports reach a listed one. Only the remaining container boundaries
 are module-level conventions enforced by architectural gates and code review.
 
 ### Retired hosted transports and clients
 
 The convergence retired the local `sync/` transport (daemon, offline queue,
-body outbox, transport-attempts) and the `src/specify_cli/saas/` package. The
-hosted client packages that followed (`zeitgeist_client/`, `saas_client/`), the
-`auth/` package, `core/hosted_posture.py`, `core/saas_sync_config.py`, the
-runtime-moment, live-work and decision-widen surfaces, `status/zeitgeist_bridge.py`
-and the SaaS tracker providers were removed from open-core (#6164; the code is preserved in `spec-kitty/event-router`). Nothing in this map describes
+body outbox, transport-attempts) and the SaaS package beside it. The
+hosted client packages that followed, the auth package, the drain posture and its
+configuration reader, the runtime-moment, live-work and decision-widen surfaces, the
+status bridge to the relay and the SaaS tracker providers were removed from open-core (#6164; the code is preserved in `spec-kitty/event-router`). Nothing in this map describes
 them as live.
 
 These are guarded against silent reintroduction of the retired surfaces by

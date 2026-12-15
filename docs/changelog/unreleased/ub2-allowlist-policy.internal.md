@@ -1,0 +1,1 @@
+- Charter 1.11.0: the Burn-down Policy becomes the Allowlist Policy, with no central size baseline, shrink quota or drain date; ADR `2026-09-30-1` gains an accepted amendment to match.

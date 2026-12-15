@@ -38,6 +38,7 @@ import pytest
 import typer
 
 from specify_cli.frontmatter import write_frontmatter
+from tests._meta_write_support import ACCEPTED_META_FIELDS
 
 pytestmark = [pytest.mark.integration, pytest.mark.git_repo]
 
@@ -101,6 +102,7 @@ def _build_coord_deleted_mission(repo_root: Path) -> Path:
                 "slug": _SLUG_WITH_MID8,
                 "friendly_name": _MISSION_SLUG,
                 "mission_type": "software-dev",
+                **ACCEPTED_META_FIELDS,
                 "coordination_branch": _COORD_BRANCH,
                 "topology": "coord",
             }

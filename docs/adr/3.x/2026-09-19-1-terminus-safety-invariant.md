@@ -5,7 +5,7 @@ status: Accepted
 doc_status: active
 kind: ADR
 date: '2026-09-19'
-updated: '2026-12-08T00:00:00Z'
+updated: '2026-12-13T00:00:00Z'
 ---
 
 ## Context and Problem Statement
@@ -585,7 +585,8 @@ late window (#5570, #6791, #6871) carried residual fixes one at a time. Operator
   phase. Resume: `state.pre_mutation_coord_sha`. The 2026-10-31 re-baseline (#6770) keeps that
   anchor on a coordination topology and drops it where no coordination branch exists, so a resume
   after a full restore still has its base. A first run with no anchor builds no window (#7121,
-  unchanged).
+  unchanged). *Amended 2026-12-13 (#8051), see below: the run that follows a full restore, and a
+  resume of it, no longer count from `pre_mutation_coord_sha`.*
 - **Proof.** Over the tree delta `B → T` of the Mission directory (plus the existing check for paths
   outside it), against the TARGET REF's committed blobs, never the working tree. Blob reads tell
   absence from failure; a read failure refuses. Renames are judged as delete + add. Each changed
@@ -976,6 +977,36 @@ run's own move), `tests/consolidation/test_step_window_intent_proof_8030.py` and
 `tests/consolidation/test_step_window_foreign_commit_8030.py` (attestation and heal windows), and
 `tests/consolidation/test_in_span_intent_gate_8030.py` (the in-span gate).
 
+### Amendment 2026-12-13 — the re-run after a full restore starts its coordination windows itself (#8051)
+
+Issue #8051, PR #8210. The 2026-11-06 **Base** rule above gave a resume after a full restore the
+kept anchor `pre_mutation_coord_sha`, which is the FAILED attempt's coordination tip. The rework an
+operator commits on the coordination branch between the two attempts then sat inside the late
+window, and the re-run refused `COORD_LATE_PROJECTION_REFUSED` over the Mission's own planning
+file after its landing had verified.
+
+- **New record field `coord_window_sha`.** The coordination tip the attempt that follows a
+  full-restore re-baseline started at. The claim phase writes it while that attempt has no
+  pre-mutation snapshot yet (read again on each such claim, so a claim-time refusal does not freeze
+  it); `rollback.rebaseline_after_full_restore` clears it. `None` on every other record.
+- **Base, amended.** The run that starts that attempt takes first-run bases: its landing tip for
+  the late teardown window, its own checkpoint for the topic PRIMARY comparison and for the gate's
+  pre-landing containment, which it records as a first run does. A `--resume` of that attempt is an
+  ordinary resume that counts from `coord_window_sha`. A resume of a record that was never
+  re-baselined is unchanged, and `pre_mutation_coord_sha` stays the claim's base.
+- **Windows only.** The run is still a resume elsewhere (the already-merged-lane and no-op-landing
+  tolerances of the advance phase), so it is not equivalent to `--abort` followed by a fresh run.
+- **The trade.** A change committed on the coordination branch between the two attempts is judged
+  as before the re-run's checkpoint: the landing integration carries it like any commit made before
+  a first run, and the late window no longer judges it. A fresh run after `--abort` has the same
+  exposure. A commit after the re-run's landing tip is still projected and proven, or refused.
+
+**Confirmation.** `tests/integration/test_rerun_after_gate_fail_rollback_8051.py` (real CLI),
+`tests/coordination/test_projection_teardown.py` (`test_rebaselined_rerun_*`: the real projection
+still refuses or lands a commit made after the landing tip),
+`tests/consolidation/test_late_window_base_resume.py` and `test_pre_landing_window.py` (base
+selection, the field's write and clear).
+
 ## Alternatives Considered
 
 - **Two independent point-fixes for #4764 and #4765 only.** Rejected (D1): leaves #4474/#2745
@@ -999,6 +1030,7 @@ run's own move), `tests/consolidation/test_step_window_intent_proof_8030.py` and
 - Amendment 2026-11-06: #7265 (design, slice S10 of epic #7276), #7198, #7199; sequencing with #7280 (S5), #7264 (S4), #7281 (S6); supersedes PRs #7228 and #7226 (author Ivan-Melck); closes #7271; residuals #7300, #7121, #5460; separate: #7201 / PR #7233.
 - Amendment 2026-11-17: #7692; mission `kitty-specs/consolidate-retarget-01M7M5JA/`; builds on #5783 (#7688) and #6464; orchestrator-api rollback door: #7361; kill window between the record commits and the `committed` persist: resumes once, `tests/terminus/test_consolidate_retarget_resume.py`.
 - Amendment 2026-12-08: #8030; siblings #8028, #8029 (context: issuecomment-7512754916, reflog recovery of the pre-fix overwrite); builds on #5931 and #5686; mission `kitty-specs/rollback-never-overwrites-foreign-commit-01M9AFY1/`.
+- Amendment 2026-12-13: #8051 (PR #8210); builds on #6770, #7265 and #7300.
 - Mission: `kitty-specs/terminus-safety-invariant-01M2XFT7/spec.md`; Decision Moments
   `01M2XFVSK8JCCXMXCJNTBB0X5V` (scope), `01M2XFW9B71WKJ4XPCDCH8VYCQ` (warn semantics).
 - Related (separate): #3967 (shared integration view, epic #3894), #4161 (`next` FSM),

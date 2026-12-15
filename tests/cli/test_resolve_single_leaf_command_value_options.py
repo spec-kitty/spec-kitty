@@ -80,13 +80,13 @@ def test_real_version_flag_still_resolves_the_command_that_follows_it() -> None:
     """Regression control: today's only root option (boolean/eager) must
     keep being skipped over so a command after it still resolves."""
     app = _real_app()
-    assert _resolve_single_leaf_command(["spec-kitty", "-v", "merge"], app) == "merge"
-    assert _resolve_single_leaf_command(["spec-kitty", "--version", "merge"], app) == "merge"
+    assert _resolve_single_leaf_command(["spec-kitty", "-v", "consolidate"], app) == "consolidate"
+    assert _resolve_single_leaf_command(["spec-kitty", "--version", "consolidate"], app) == "consolidate"
 
 
 def test_command_with_no_leading_option_still_resolves() -> None:
     app = _real_app()
-    assert _resolve_single_leaf_command(["spec-kitty", "merge"], app) == "merge"
+    assert _resolve_single_leaf_command(["spec-kitty", "consolidate"], app) == "consolidate"
 
 
 def test_synthetic_value_taking_option_falls_back_to_full_registration() -> None:
@@ -96,36 +96,36 @@ def test_synthetic_value_taking_option_falls_back_to_full_registration() -> None
     meets an option it cannot prove is value-less.
 
     The synthetic option value is a REAL ``_COMMAND_REGISTRARS`` key
-    (``"merge"``) so this test is non-vacuous: the naive pre-fix
-    skip-every-dash-token shape would misread "merge" (the --config value)
+    (``"consolidate"``) so this test is non-vacuous: the naive pre-fix
+    skip-every-dash-token shape would misread "consolidate" (the --config value)
     as the resolved command and return it, not ``None``, and "charter" (a
     second real command name) sits right after it so a naive implementation
     that kept scanning would still land on a wrong-but-real command rather
     than coincidentally falling through to ``None``.
     """
     app = _app_with_value_taking_root_option()
-    assert _resolve_single_leaf_command(["spec-kitty", "--config", "merge", "charter"], app) is None
+    assert _resolve_single_leaf_command(["spec-kitty", "--config", "consolidate", "charter"], app) is None
 
 
 def test_synthetic_value_taking_option_alone_also_falls_back() -> None:
     """Same collision as above, without a trailing command token: the naive
-    shape would still misread "merge" (the --config value) as the resolved
+    shape would still misread "consolidate" (the --config value) as the resolved
     command and return it, not ``None``."""
     app = _app_with_value_taking_root_option()
-    assert _resolve_single_leaf_command(["spec-kitty", "--config", "merge"], app) is None
+    assert _resolve_single_leaf_command(["spec-kitty", "--config", "consolidate"], app) is None
 
 
 def test_unrecognized_option_token_falls_back_even_on_the_real_app() -> None:
     """An option the resolver has never seen on the root callback (not even
     the version flag's own spelling) is never guessed at -- fall back."""
     app = _real_app()
-    assert _resolve_single_leaf_command(["spec-kitty", "--totally-unknown-option", "merge"], app) is None
+    assert _resolve_single_leaf_command(["spec-kitty", "--totally-unknown-option", "consolidate"], app) is None
 
 
 def test_help_before_command_still_returns_none() -> None:
     app = _real_app()
     assert _resolve_single_leaf_command(["spec-kitty", "--help"], app) is None
-    assert _resolve_single_leaf_command(["spec-kitty", "-h", "merge"], app) is None
+    assert _resolve_single_leaf_command(["spec-kitty", "-h", "consolidate"], app) is None
 
 
 def test_unresolvable_command_name_still_returns_none() -> None:

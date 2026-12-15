@@ -116,7 +116,6 @@ from runtime.next import runtime_bridge_retrospective as _retrospective_seam
 from specify_cli.core.constants import MISSION_TYPE_SOFTWARE_DEV
 from specify_cli.lanes.persistence import CorruptLanesError, MissingLanesError, is_execution_wedged
 from specify_cli.mission import get_mission_type
-from specify_cli.missions._read_path_resolver import MissionSelectorAmbiguous
 from specify_cli.status import CanonicalStatusNotFoundError, Lane
 from runtime.next.decision import (
     AnalysisCurrency,
@@ -129,7 +128,13 @@ from runtime.next.decision import (
 )
 from runtime.next._internal_runtime.events import RuntimeEventEmitter, runtime_emitter_for_mission, seed_runtime_emitter
 from kernel.locks import LockAcquireTimeout
-from mission_runtime import ActionContextError, OwnedCheckout, OwnedRefusalCode, PlacementSeam
+from mission_runtime import (
+    ActionContextError,
+    MissionSelectorAmbiguous,
+    OwnedCheckout,
+    OwnedRefusalCode,
+    PlacementSeam,
+)
 
 if TYPE_CHECKING:
     from collections.abc import Callable
@@ -469,7 +474,7 @@ def _dn_status_board(repo_root: Path, mission_slug: str, *, owned: OwnedCheckout
     from runtime.next.board_status import board_status_from_surface
     from specify_cli.coordination.status_service import StatusSurfaceRefUnreadable
     from specify_cli.coordination.surface_resolver import WorktreeRegistryUnavailable
-    from specify_cli.missions._read_path_resolver import StatusReadPathNotFound
+    from mission_runtime import StatusReadPathNotFound
     from specify_cli.status import resolve_status_read
 
     try:
@@ -686,7 +691,7 @@ def _history_execution_has_begun(mission_slug: str, repo_root: Path, owned: Owne
 
     Read through the one status door; any failure to read reads as not begun, as the board does.
     """
-    from specify_cli.coordination.surface_resolver import StatusReadPathNotFound
+    from mission_runtime import StatusReadPathNotFound
     from specify_cli.lanes.persistence import any_work_package_left_planned
     from specify_cli.status import StoreError, read_status_stream, resolve_status_read
 

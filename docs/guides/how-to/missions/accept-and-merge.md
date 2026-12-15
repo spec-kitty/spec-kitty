@@ -3,7 +3,7 @@ title: How to Accept and Consolidate a Mission
 description: "How to accept and consolidate a mission with Spec Kitty 3.2: Use this guide to validate mission readiness and consolidate into the mission's target branch."
 doc_status: active
 kind: How-To
-updated: '2026-10-04T00:00:00Z'
+updated: '2026-12-14T00:00:00Z'
 audience:
 - profile: external/project-owner
   guidance_text: Written for the Project Owner reader.
@@ -28,8 +28,17 @@ Use this guide to validate mission readiness and consolidate into the mission's 
 ## Accept the Mission
 
 Run acceptance after the implement-review loop approves every WP and before
-consolidation. This is a readiness nudge for humans and LLMs; consolidation still performs its
-own gates and remains the mission-close operation.
+consolidation. Acceptance is required: `spec-kitty consolidate` refuses a Mission whose
+acceptance was never recorded (`ACCEPTANCE_NOT_RECORDED`, before any branch moves), and
+`consolidate --dry-run` reports the same refusal. Consolidation still performs its own gates
+and remains the mission-close operation.
+
+Acceptance is recorded as `accepted_at` in the Mission's `meta.json` by `spec-kitty accept`
+(`local` or `pr` mode) and by `orchestrator-api accept-mission`; `accept --mode checklist`
+records nothing. Two cases are not refused by this check: a Mission whose landing is already
+recorded (`merged_at`), and a consolidation that already has a merge record (a `--resume`, or a
+re-run after an interrupted attempt). Acceptance recorded before a later work-package transition
+still counts here.
 
 In your agent:
 
@@ -185,26 +194,31 @@ live** against the working tree at accept time — it does not trust a stored
   overwritten the moment accept runs; the invariant's `verification_command` is
   the single source of truth, and it must actually pass in the checkout accept
   runs from.
-- **Consolidated-post-state invariants must be verified after consolidation.** If an invariant
-  asserts a state that only exists **once the mission is consolidated** — for example,
-  "`shell: bash` is present in `ci-quality.yml`" when that line is added by the
-  consolidation — it cannot pass while the mission still lives on its lane branch. For
-  such missions, run `spec-kitty consolidate` (into **local** `main`) **before**
-  `spec-kitty accept`, so the working tree accept inspects already carries the
-  consolidated post-state:
+- **Accept before you consolidate, even when an invariant asserts the consolidated
+  post-state.** If an invariant asserts a state that only exists **once the mission is
+  consolidated** (for example, "`shell: bash` is present in `ci-quality.yml`" when that
+  line is added by the consolidation), it cannot pass while the mission still lives on
+  its lane branch. Do not run `spec-kitty consolidate` first to make it pass:
+  `spec-kitty accept` refuses a Mission whose consolidation has already closed, with
+  `CONSOLIDATION_ALREADY_CLOSED`, whether the target branch is protected or not, and
+  writes nothing. Keep the supported order:
 
   ```bash
-  spec-kitty consolidate    # land into LOCAL main first
-  spec-kitty accept         # now the post-state invariants can verify live
+  spec-kitty accept         # first, while the Mission's lanes still exist
+  spec-kitty consolidate    # then land into LOCAL main
   ```
 
-  This inverts the usual accept-then-consolidate order and is only needed for missions
-  whose negative invariants assert the post-consolidation result. Missions whose
-  invariants describe the lane's own diff verify fine in the normal order.
+  For such an invariant, choose one of these instead:
 
-  If you prefer not to re-order, scope the invariant to a path that exists on the
-  lane branch (see `NegativeInvariant.scope`) or express it as a `custom_command`
-  that is meaningful pre-consolidation.
+  - scope it to a path that exists on the lane branch (see `NegativeInvariant.scope`),
+    or express it as a `custom_command` that is meaningful before consolidation;
+  - let accept defer it: a scoped `grep_absence` invariant whose subject does not exist
+    yet is recorded as `deferred_to_consolidation` (see
+    [Deferred Invariants](#deferred-invariants-and-the-post-consolidation-gate));
+  - record what can only be judged afterwards as a later verdict (see
+    [Recording a Verdict After Consolidation](#recording-a-verdict-after-consolidation)).
+
+  Missions whose invariants describe the lane's own diff need none of this.
 
 ### Deferred Criteria
 
@@ -223,6 +237,10 @@ silent: `spec-kitty accept` lists each one under "Deferred criteria" in the
 console and as a `criteria_deferred` entry in `skipped_checks` in `--json`.
 `--description` and `--notes` replace a criterion's scaffolded text in the same
 command.
+
+To replace the deferral with its real result once the Mission has been
+consolidated, see
+[Recording a Verdict After Consolidation](#recording-a-verdict-after-consolidation).
 
 ### Deferred Invariants and the Post-Consolidation Gate
 
@@ -266,7 +284,7 @@ outstanding.
 In your agent:
 
 ```text
-/spec-kitty.merge --push
+/spec-kitty.consolidate --push
 ```
 
 Or in your terminal:
@@ -305,9 +323,56 @@ Prefer squash-merge when the autonomous run accumulated many orchestration
 commits. For the full end-to-end path, see
 [Run an Autonomous Mission](../collaboration/run-an-autonomous-mission.md).
 
+## Recording a Verdict After Consolidation
+
+Once consolidation has finished, a verdict or other Mission record is committed
+on the branch of the checkout you run the command from. That branch must carry
+the Mission's landing, and it must not be a protected branch. This holds for
+every topology, and for each of these records: the acceptance matrix
+(`agent acceptance-verdict`), the issue matrix (`agent issue-verdict`), the
+tracer, a review cycle, a status write and the decision log. Nothing is written
+to the coordination branch any more.
+
+On a protected branch such as `main`, the command refuses with
+`PROTECTED_BRANCH_REFUSED` and writes nothing. Record it on a topic branch and
+merge that branch by pull request:
+
+```bash
+git switch -c verdict/<slug>-fr-004 main
+spec-kitty agent acceptance-verdict --mission <slug> --criterion FR-004 \
+  --result pass --evidence "<what proved it>"
+git push -u origin verdict/<slug>-fr-004
+gh pr create --base main --fill
+```
+
+A linked worktree on a topic branch made from the target works the same way.
+The record on `main` shows the verdict once the pull request is merged.
+
+A checkout whose branch does not carry the landing (a stale branch, for
+example) refuses with `CONSOLIDATED_CHECKOUT_MISMATCH`, also without writing.
+The message names a branch that does carry it.
+
+If the command prints a warning that the consolidation record is still open,
+the write went to the coordination branch. Finish the run with
+`spec-kitty consolidate --resume`, or run `spec-kitty consolidate --abort` and
+record the verdict again from a topic branch.
+
+`spec-kitty accept` itself is not part of this route. Once consolidation has
+closed, `accept` refuses with `CONSOLIDATION_ALREADY_CLOSED` and writes nothing:
+run `accept` before `consolidate`. The refusal reads the landing record in the
+checkout you run from, so a checkout whose branch does not carry the landing, or
+a Mission whose landing `accept --mode pr --merge-commit` recorded, still fails
+later instead. A Mission that landed through a pull request merge commit can
+still record acceptance with `spec-kitty accept --mission <handle> --mode pr
+--merge-commit <sha>`, which the refusal names. `orchestrator-api accept-mission`
+does not have this early refusal yet. Recording acceptance after the close is not
+supported yet ([#8219](https://github.com/spec-kitty/spec-kitty/issues/8219)).
+
 ## After Consolidation
 
-Complete the following three steps before declaring the mission done.
+Complete the following three steps before declaring the mission done. A verdict
+you record at this stage follows
+[Recording a Verdict After Consolidation](#recording-a-verdict-after-consolidation).
 
 **1. Mission review** — run the post-consolidation mission review to confirm spec→code fidelity and FR
 coverage:

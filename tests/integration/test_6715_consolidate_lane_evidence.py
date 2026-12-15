@@ -35,6 +35,8 @@ from pathlib import Path
 
 import pytest
 
+from tests._meta_write_support import accept_before_consolidate, record_fixture_acceptance
+
 # Each case drives ~50 real CLI calls over four work packages; the default 240 s budget is too
 # tight on a loaded runner, so the cases carry their own (pytest.ini: mark, never raise the default).
 pytestmark = [pytest.mark.integration, pytest.mark.git_repo, pytest.mark.timeout(1200)]
@@ -62,7 +64,6 @@ def _env(home: Path) -> dict[str, str]:
         SPEC_KITTY_NO_UPGRADE_CHECK="1",
         SPEC_KITTY_WORKTREE_REMOVAL_DELAY="0",
         SPEC_KITTY_ALLOW_PROTECTED_BRANCH_COMMITS="1",
-        SPEC_KITTY_ENABLE_SAAS_SYNC="0",
     )
     for key in ("home", "xc", "xcache", "xd"):
         (home / key).mkdir(parents=True, exist_ok=True)
@@ -75,6 +76,7 @@ def _git(repo: Path, *args: str) -> str:
 
 def _sk(mission: _Mission | tuple[Path, dict[str, str]], *args: str, check: bool = False) -> subprocess.CompletedProcess[str]:
     repo, env = (mission.repo, mission.env) if isinstance(mission, _Mission) else mission
+    accept_before_consolidate(repo, args)
     proc = subprocess.run([*_CLI, *args], cwd=repo, env=env, capture_output=True, text=True, timeout=400)
     if check and proc.returncode != 0:
         raise AssertionError(f"fixture setup step failed: spec-kitty {' '.join(args)}\nrc={proc.returncode}\nstdout:\n{proc.stdout}\nstderr:\n{proc.stderr}")
@@ -211,6 +213,7 @@ def test_hollow_and_self_approved_work_packages_are_refused(tmp_path: Path, topo
     before = lanes_of(mission)
     assert all(before.get(wp) == "approved" for wp in ("WP01", "WP02", "WP03", "WP04")), f"fixture: every WP must reach approved; lanes={before}"
     accept(mission)
+    record_fixture_acceptance(mission.repo, mission.slug)  # #8241: committed before the snapshot, so consolidate's helper call is a no-op
     main_before = _git(mission.repo, "rev-parse", "main")
 
     consolidated = _sk(mission, "consolidate", "--mission", mission.slug)

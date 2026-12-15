@@ -1475,7 +1475,7 @@ def test_check_kitty_specs_contamination_blocks_with_planning_branch(tmp_path: P
     text = "\n".join(guidance)
     assert "Committed kitty-specs files on this lane branch:" in text
     assert "Planning artifacts must live on: kitty/plan" in text
-    assert "git show kitty/plan:kitty-specs/demo/spec.md" in text
+    assert "git show kitty/plan:kitty-specs/demo/spec.md" in text  # how to see the planning copy
 
 
 def test_check_kitty_specs_contamination_unknown_planning_branch(tmp_path: Path) -> None:
@@ -1495,8 +1495,8 @@ def test_check_kitty_specs_contamination_unknown_planning_branch(tmp_path: Path)
 def test_check_kitty_specs_contamination_recipe_names_worktree_branch_not_check_branch(
     tmp_path: Path,
 ) -> None:
-    """The cleanup recipe must name
-    ``--to-branch`` with the worktree's OWN checked-out branch -- never
+    """The recipe must never name
+    ``--to-branch`` with
     ``check_branch`` (the diff BASE the lane diverges from; naming it would
     print a recipe safe-commit's own HEAD-match guard refuses to run). A
     revert to ``check_branch`` here must fail this assertion.
@@ -1521,7 +1521,8 @@ def test_check_kitty_specs_contamination_recipe_names_worktree_branch_not_check_
         )
     assert guidance is not None
     text = "\n".join(guidance)
-    assert "--to-branch kitty/mission-demo-lane-a" in text
+    # #5744: a file the lane holds is carried to the planning branch (never restored away).
+    assert "--to-branch kitty/plan" in text
     assert "--to-branch kitty/mission-coord-01ABC" not in text
 
 

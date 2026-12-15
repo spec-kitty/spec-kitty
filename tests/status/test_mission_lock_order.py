@@ -141,7 +141,7 @@ def _drive_verdict_backfill(repo: Path, primary: Path, coord: Path, mp: pytest.M
 
     mp.setattr(module, "_resolve_mission_id", lambda *_a, **_k: "m")
     mp.setattr(module, "_collect_backfill_events", lambda *_a, **_k: ([], []))
-    module._backfill_verdict_provenance(primary)
+    module.backfill_verdict_provenance(primary)
 
 
 def _drive_runtime_backfill(repo: Path, primary: Path, coord: Path, mp: pytest.MonkeyPatch) -> None:
@@ -449,25 +449,6 @@ def test_rebuild_state_replaces_the_event_log_under_the_transaction_lock(mission
     result = module.rebuild_event_log(primary, SLUG, {})
     assert not result.errors
     assert held_at_replace == [True]
-
-
-def test_lifecycle_envelope_migration_replaces_the_log_under_the_transaction_lock(mission: Mission, monkeypatch: pytest.MonkeyPatch) -> None:
-    import specify_cli.status.migrate_lifecycle_envelope as module
-    from specify_cli.status.lifecycle_events import emit_wp_created_local, mission_event_log_path
-
-    repo, primary, _coord = mission
-    emit_wp_created_local(primary, mission_slug=SLUG, wp_id="WP01", wp_title="T", project_uuid="44444444-4444-4444-4444-444444444444", project_slug="demo")
-    held_at_replace: list[bool] = []
-    real_replace = module._atomic_replace_file
-
-    def _replace(path: Path, content: str) -> None:
-        held_at_replace.append(_holds_transaction_lock(repo))
-        real_replace(path, content)
-
-    monkeypatch.setattr(module, "_atomic_replace_file", _replace)
-    manifest = module.migrate_lifecycle_envelope(mission_event_log_path(primary))
-    assert manifest.migrated_count == 1
-    assert held_at_replace and all(held_at_replace)
 
 
 def test_the_key_of_a_primary_checkout_root_never_resolves_a_main_repo_root(mission: Mission, monkeypatch: pytest.MonkeyPatch) -> None:

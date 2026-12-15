@@ -1,14 +1,13 @@
-"""Shrink-only ratchet over `pyproject.toml`'s `[tool.ruff.format].exclude`.
+"""Stale-entry guard over `pyproject.toml`'s `[tool.ruff.format].exclude`.
 
 Issue #559 (filed by the adversarial squad reviewing #531, which introduced
-the exclude list): the formatter-debt baseline was unpinned in both
-directions — nothing stopped it growing (a new unformatted file could be
-appended and the gate would stay green) and nothing caught stale entries
-(a reformatted or renamed file's entry silently drops out of the gate
-forever). This guard closes both gaps the same way
-`test_tid251_enforcement.py` closed the whole-directory `per-file-ignores`
-scope hole: assert the property live, against the real ruff config, rather
-than trusting the list's own header comment.
+the exclude list): nothing caught stale entries (a reformatted or renamed
+file's entry silently drops out of the format gate forever). This guard
+asserts the property live, against the real ruff config: every entry is an
+exact path that exists and that `ruff format` would still reformat.
+
+It does not cap the size of the list. A new entry is visible in the diff of
+`pyproject.toml` and is judged in review (charter, Allowlist Policy).
 """
 
 from __future__ import annotations
@@ -25,29 +24,10 @@ pytestmark = [pytest.mark.architectural, pytest.mark.fast]
 _REPO_ROOT = Path(__file__).resolve().parents[2]
 _PYPROJECT = _REPO_ROOT / "pyproject.toml"
 
-# Shrink-only high-water mark. #559 dropped the list from 2,812 to 2,809 by
-# removing three dead entries under `kitty-specs/isolated-home-pin-guard-r1a-
-# 01KZNMA3/research/` that `ruff.toml`'s `extend-exclude` already drops from
-# collection independently. Growing the list requires bumping this constant
-# in the same PR as the new entry, which is the point of the ratchet.
-_BASELINE_EXCLUDE_COUNT = 2808
-
 
 def _load_exclude_list() -> list[str]:
     config = tomllib.loads(_PYPROJECT.read_text(encoding="utf-8"))
     return config["tool"]["ruff"]["format"]["exclude"]
-
-
-def test_exclude_list_does_not_exceed_baseline() -> None:
-    """Growth requires an explicit, reviewed bump of `_BASELINE_EXCLUDE_COUNT`."""
-    entries = _load_exclude_list()
-    assert len(entries) <= _BASELINE_EXCLUDE_COUNT, (
-        f"`[tool.ruff.format].exclude` grew to {len(entries)} entries, above "
-        f"the pinned baseline of {_BASELINE_EXCLUDE_COUNT}. A new formatter-"
-        "debt entry needs a bump of `_BASELINE_EXCLUDE_COUNT` in this file "
-        "in the same PR, with a reason the new file cannot simply be "
-        "formatted instead."
-    )
 
 
 def test_exclude_list_has_no_duplicate_or_glob_entries() -> None:

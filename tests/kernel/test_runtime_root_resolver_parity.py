@@ -1,14 +1,12 @@
-"""Cross-resolver contract: kernel and specify_cli agree on the runtime root.
+"""Both entry points to the runtime root give one answer on every branch.
 
-``kernel.paths.get_runtime_state_root()`` and
-``specify_cli.paths.windows_paths.get_runtime_root().base`` each claim (in
-their own docstrings) to resolve to *exactly* the same directory. Before this
-test existed the two diverged on one branch: only the ``specify_cli`` side
-wrapped its Windows ``platformdirs.user_data_dir`` call in a
-``try/except Exception`` fallback to ``Path.home() / ".spec-kitty"`` --
-``kernel.paths`` let the exception propagate. This module pins parity across
-every resolution branch, including that platformdirs-failure edge, so the two
-resolvers can never silently drift apart again.
+``specify_cli.paths.windows_paths.get_runtime_root().base`` is
+``kernel.paths.get_runtime_state_root()``: the CLI entry point delegates, it
+does not carry a second copy of the rule. Before it delegated, the two copies
+diverged on one branch (only the ``specify_cli`` side fell back to
+``Path.home() / ".spec-kitty"`` when ``platformdirs.user_data_dir`` raised).
+Each case below asserts the expected directory for both entry points, so a
+reintroduced second rule that disagrees fails here.
 
 No test here touches the real ``HOME`` -- every branch is driven through
 ``monkeypatch``.

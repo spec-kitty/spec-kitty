@@ -233,10 +233,11 @@ def _write_meta(
 def _build_post_consolidation_coord_mission(repo: Path, *, mid8: str) -> tuple[str, Path]:
     """A CONSOLIDATED coord mission whose worktree was never materialized on disk.
 
-    Mirrors ``tests/mission_runtime/test_issue_matrix_content_source.py::
-    _build_post_consolidation_coord_mission`` (WP02): the Target Ref carries a
-    stale ``in-mission`` residue; the retained-but-unmaterialized coordination
-    branch carries the real ``fixed`` verdict.
+    A post-merge review runs after consolidation has closed (#8149): consolidate
+    projected the coordination verdict (``fixed``) onto the Target Ref, and the
+    retained-but-unmaterialized coordination branch, which nothing integrates
+    again, holds a stale ``in-mission`` copy. The read follows the writes to the
+    Target Ref.
     """
     from specify_cli.consolidation.baseline import record_baseline_merge_commit
 
@@ -267,22 +268,17 @@ def _build_post_consolidation_coord_mission(repo: Path, *, mid8: str) -> tuple[s
     meta = load_meta(feature_dir)
     assert meta is not None
     write_meta(feature_dir, meta, validate=False)
-    _git(repo, "add", ".")
-    _git(repo, "commit", "-m", f"chore({mission_slug}): record baseline_merge_commit (E1 consolidation)")
-
-    _git(repo, "checkout", "-q", coordination_branch)
     (feature_dir / "issue-matrix.json").write_text(_matrix_json("fixed"), encoding="utf-8")
     _git(repo, "add", ".")
-    _git(repo, "commit", "-m", f"chore({mission_slug}): author issue-matrix verdict")
-    _git(repo, "checkout", "-q", target_branch)
+    _git(repo, "commit", "-m", f"chore({mission_slug}): record baseline_merge_commit and the projected verdict")
 
     return mission_slug, feature_dir
 
 
 def test_post_consolidation_worktree_gone_reads_ref_content_via_helper(tmp_path: Path) -> None:
-    """A post-merge review with no on-disk coord worktree still resolves the
-    REAL verdict via WP01/WP02's ref-content dispatch, never the stale primary
-    residue."""
+    """A post-merge review with no on-disk coord worktree resolves the landed
+    verdict via WP01/WP02's ref-content dispatch -- since #8149 from the Target
+    Ref, never the stale copy on the retained coordination branch."""
     repo = tmp_path / "repo"
     repo.mkdir()
     _init_git_repo(repo)

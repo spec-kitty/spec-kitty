@@ -415,6 +415,9 @@ def _claim_repo(tmp_path: Path, *, commit_claim: bool) -> _ClaimedRepo:
     _git(repo, "config", "user.name", "t")
     (feature_dir / EVENTS).write_text(_claim_row("before"), encoding="utf-8")
     (feature_dir / "status.json").write_text("{}\n", encoding="utf-8")
+    # Recorded: placement refuses a write for a Mission folder nothing records (#8176).
+    meta = {"mission_slug": "demo", "mission_id": "01ABCDEF000000000000000000", "target_branch": "main", "topology": "single_branch"}
+    (feature_dir / "meta.json").write_text(json.dumps(meta), encoding="utf-8")
     _git(repo, "add", "-A")
     _git(repo, "commit", "-q", "-m", "seed")
     with mission_write_lock(feature_dir, repo_root=repo):

@@ -280,7 +280,7 @@ class TestUs3As5OwnedReviewBaseUnavailable:
 
         Re-pinned from ``test_claim_on_no_commit_is_blocked`` (the claim commit is no longer the
         review base): WP01's stamps are stripped and committed, its claim-base ref dropped, and its
-        claim and submission event ids rewritten to ids no commit introduced (left uncommitted), so
+        claim and submission lines removed in a commit and re-added with ids no commit introduced (left uncommitted), so
         the range has no recorded end, no claim-base ref and no event commit. The block keeps
         ``OWNED_REVIEW_BASE_UNAVAILABLE`` and prints no unscoped diff.
         """

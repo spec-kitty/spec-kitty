@@ -54,7 +54,7 @@ CHECKOUT = Path(__file__).resolve().parents[2]
 MARKED_COMMAND_FILE = "<!-- spec-kitty-command-version: 2.1.0 -->\n# spec-kitty.implement\n"
 
 #: The project version this fixture represents: the oldest one ``spec-kitty upgrade``
-#: still upgrades from (``runner.UPGRADE_FLOOR_VERSION``).
+#: still upgrades from (``specify_cli.upgrade.floor.UPGRADE_FLOOR_VERSION``).
 _FIXTURE_VERSION = "3.2.7"
 
 
@@ -93,7 +93,7 @@ def _seeded_tracked_ledger_jsonl() -> str:
 
 
 _EXPECTED_GIT_KEYS = frozenset({"GIT_OPTIONAL_LOCKS", "GIT_CONFIG_NOSYSTEM", "GIT_CONFIG_GLOBAL", "GIT_TERMINAL_PROMPT"})
-_EXPECTED_SPEC_KITTY_KEYS = frozenset({"SPEC_KITTY_HOME", "SPEC_KITTY_NO_UPGRADE_CHECK", "SPEC_KITTY_ENABLE_SAAS_SYNC"})
+_EXPECTED_SPEC_KITTY_KEYS = frozenset({"SPEC_KITTY_HOME", "SPEC_KITTY_NO_UPGRADE_CHECK"})
 
 
 def upgrade_env(sandbox: Path, checkout_src: Path | None = None) -> dict[str, str]:

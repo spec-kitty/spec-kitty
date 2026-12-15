@@ -156,7 +156,7 @@ def _run_git(args: list[str]) -> subprocess.CompletedProcess[str]:
         capture_output=True,
         text=True,
         check=False,
-        env={**os.environ, "GIT_NO_REPLACE_OBJECTS": "1", "SPEC_KITTY_ENABLE_SAAS_SYNC": "0"},
+        env={**os.environ, "GIT_NO_REPLACE_OBJECTS": "1"},
     )
 
 
@@ -166,13 +166,12 @@ def _run_git(args: list[str]) -> subprocess.CompletedProcess[str]:
 # duplicated verbatim at three call sites (`_git_bytes` here, plus
 # `_read_file_at_rev` and `_run_ls_files` below) -- hoisted to one constant,
 # per this repo's own >=3-repetition hoisting convention (Sonar S1192).
-# `_run_git` above intentionally keeps its own, narrower two-var env (no
+# `_run_git` above intentionally keeps its own, narrower env (no
 # `GIT_OPTIONAL_LOCKS`) -- a pre-existing, distinct helper this finding does
 # not touch.
 _GIT_SUBPROCESS_ENV_OVERRIDES: dict[str, str] = {
     "GIT_NO_REPLACE_OBJECTS": "1",
     "GIT_OPTIONAL_LOCKS": "0",
-    "SPEC_KITTY_ENABLE_SAAS_SYNC": "0",
 }
 
 
@@ -903,7 +902,7 @@ _CONFLICT_MARKER_SCAN_EXEMPTIONS: frozenset[str] = frozenset(
 # for the same-PR-co-edit-is-now-caught proof.
 #
 # spec.md Clarification (k) is cited ONLY for the separate decision not to
-# register this exemption set in `_baselines.yaml` (a three-file-edit problem
+# register this exemption set in a central baseline file (a three-file-edit problem
 # under C-002's two-file blast radius) -- it says nothing about, and is not
 # the basis for, this anti-co-edit anchoring design (PR-VERIFY-001).
 #
@@ -1061,10 +1060,9 @@ def _run_ls_files(root: Path) -> subprocess.CompletedProcess[str]:
     ``_tracked_paths()`` precedent for the identical defect class.
 
     A genuinely new call site -- applies the same ``_GIT_SUBPROCESS_ENV_OVERRIDES``
-    (``GIT_NO_REPLACE_OBJECTS``, ``GIT_OPTIONAL_LOCKS``,
-    ``SPEC_KITTY_ENABLE_SAAS_SYNC``) ``_git_bytes`` and ``_read_file_at_rev``
+    (``GIT_NO_REPLACE_OBJECTS``, ``GIT_OPTIONAL_LOCKS``) ``_git_bytes`` and ``_read_file_at_rev``
     apply, unconditionally, on every call (PR-FRESH2-002). Does not change
-    ``_run_git``'s own, narrower two-var env.
+    ``_run_git``'s own, narrower env.
     """
     return subprocess.run(
         ["git", "-C", str(root), "ls-files", "-z"],

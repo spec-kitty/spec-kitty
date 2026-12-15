@@ -16,8 +16,8 @@ The gate scans ``src/`` (AST only) for the legacy ways of finding a status *sour
   and ``ctx.artifact(STATUS_STATE)`` unless only its ``write_dir`` / ``commit_target`` is used.
 
 Every hit must be in :data:`LEGACY_READ_ALLOWLIST`. The allowlist is **transient, priced debt**
-(charter Standing Order #5, ADR ``2026-09-30-1``): issue #7310 owns it, the follow-up Mission of
-#7310 drains it, and the drain date is :data:`ALLOWLIST_DRAIN_BY`. It is **shrink-only**: a new
+(charter Standing Order #5, ADR ``2026-09-30-1``): issue #7310 owns it, and it ends when the
+follow-up Mission of #7310 has moved every listed reader onto the door. It is **shrink-only**: a new
 hit fails, and an entry that no longer matches a hit fails too, so a migrated reader must take its
 entry out in the same change. The allowlist IS the census (one entry per enclosing function and
 form, grouped by reason); ADR 2026-11-06-2, Amendment 2026-11-08, records its shape at landing.
@@ -44,11 +44,8 @@ pytestmark = pytest.mark.architectural
 _REPO_ROOT = Path(__file__).resolve().parents[2]
 _SRC = _REPO_ROOT / "src"
 
-#: The owning issue and the date by which the follow-up Mission drains the allowlist.
-#: The 2026-12-31 drain date is operator-confirmed; #7310 owns it, and moving it
-#: is the operator's call, recorded on that issue, never a change made here to keep a gate green.
+#: The issue that owns the allowlist; its follow-up Mission drains it.
 ALLOWLIST_ISSUE = "#7310"
-ALLOWLIST_DRAIN_BY = "2026-12-31"
 
 #: Legacy source finders matched by callee name alone.
 _LEGACY_FINDERS = frozenset(
@@ -182,7 +179,7 @@ def _scan_tree() -> tuple[Hit, ...]:
 
 
 # ---------------------------------------------------------------------------
-# The transient allowlist (issue #7310, drain by ALLOWLIST_DRAIN_BY). Shrink-only.
+# The transient allowlist (issue #7310). Shrink-only.
 # Each value says why the reader has not moved yet.
 # ---------------------------------------------------------------------------
 

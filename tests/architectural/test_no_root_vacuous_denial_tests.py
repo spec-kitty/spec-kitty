@@ -27,10 +27,6 @@ Site = tuple[str, str]
 _EXEMPTIONS_FILE = Path(__file__).resolve().parent / "_exemptions" / "root_vacuous_denial.txt"
 _CATEGORIES = frozenset({"kernel-check", "uid-independent"})
 
-#: Shrink-only ceiling: 17 at landing (#5691), 12 once the deferred charter/DRG
-#: tests were converted (#6641). Lower it when an entry is removed; never raise it.
-_MAX_EXEMPTIONS = 12
-
 
 class Exemption(NamedTuple):
     kinds: frozenset[str]
@@ -124,12 +120,6 @@ def test_every_exemption_has_a_category_and_a_reason() -> None:
     bad = {site: entry for site, entry in _load_exemptions().items() if entry.category not in _CATEGORIES or not entry.reason or not entry.kinds}
 
     assert bad == {}, f"each entry needs one of {sorted(_CATEGORIES)} and a reason: {bad}"
-
-
-def test_exemptions_only_shrink() -> None:
-    count = len(_load_exemptions())
-
-    assert count <= _MAX_EXEMPTIONS, f"{count} exemptions exceed the shrink-only ceiling of {_MAX_EXEMPTIONS}; inject at the seam instead of adding an entry."
 
 
 def test_self_mutation_reds_the_gate(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:

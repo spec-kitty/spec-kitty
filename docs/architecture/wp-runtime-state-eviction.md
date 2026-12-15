@@ -166,8 +166,43 @@ backfill  →  verify  →  reader cutover  →  writer cutover
      **clamps to the WP's `claimed` timestamp** rather than fabricating
      precision. "No data loss" is stated against this contract, not as literal
      millisecond fidelity.
+   - **Clone-independent rows (amended 2026-12-13)** — a seed id is the same in
+     every clone, and the event-log merge and the status write guard refuse two
+     rows that share an id over different payloads. A seed row therefore holds
+     only what every clone derives from the same committed content. The claim
+     seed carries `agent` and no longer `shell_pid` / `shell_pid_created_at`:
+     those name a process on the claiming machine and differ per clone. They
+     are stripped from the frontmatter as before and are **not migrated**; "no
+     data loss" for the claim is now stated for `agent` only (operator ruling
+     2026-12-13). With history for the work package (a lane event or an
+     annotation that no migration wrote), every seed's `at` is set just below
+     the earliest such event. With no history, it comes from the Mission's
+     `meta.json` `created_at`, and from `shell_pid_created_at` only when that
+     is absent. Rows an earlier release wrote with the two host slots stay
+     valid; verify reads past them. Two clones with the same committed content
+     write the same set of seed rows; the order of the lines can differ.
+   - **What still differs between clones** — the earliest authentic event for
+     a work package (each clone recorded its own), a different `agent`,
+     `assignee` or `tasks.md`, a `meta.json` without `created_at` (for a work
+     package with no history), and a row from an earlier release against a row
+     from this one. Each gives different rows under one seed id. `spec-kitty
+     doctor mission-state --fix --mission <slug>` then keeps one row per id:
+     a row that, kept alone, leaves what the Mission reduces to unchanged in
+     every order of the id's rows, and among several such rows the one whose
+     line sorts first as plain text. When no row qualifies it reports the id
+     and leaves the Mission directory as it found it (the run's audit manifest
+     under `.kittify/mission-state-audit/` is still written). Rows that differ
+     only in whitespace or key order are the same row: the first in file order
+     stays, so two clones' logs can differ in bytes and still reduce the same.
+     Clones that held different subsets of the rows can keep different rows;
+     they converge when the repair is run again after their logs are merged.
+     The dropped rows are written to the quarantine copy before the log is
+     rewritten. Each check reduces the whole log once per order of an id's
+     rows (at most 5 rows per id), so on a log of several thousand events it
+     takes seconds per id; the command prints one line per id it checks.
 2. **Verify** — read back persisted events; confirm the reduced snapshot equals
-   the pre-migration frontmatter/checkbox state (count + value parity).
+   the pre-migration frontmatter/checkbox state (count + value parity), for
+   every seeded slot.
 3. **Reader cutover** — repoint §4 readers to the snapshot; keep the frontmatter
    fallback **behind a flag** until verify passes for the corpus.
 4. **Writer cutover** — cut every §2 / scope §C2 writer off the file, incl.

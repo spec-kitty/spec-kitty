@@ -342,7 +342,7 @@ def test_committing_merge_refuses_over_a_stray_staged_file(repo: Path) -> None:
     _git(repo, "add", "--", "stray.txt")
     before = _count(repo)
 
-    result = run_committing_op(repo, "merge", ["--no-edit", "-m", "m", "side"], env=None, disable_gpgsign=False)
+    result = run_committing_op(repo, "merge", ["--no-edit", "-m", "m", "side"], env=None)
 
     assert result.returncode != 0
     assert "stray.txt" in _staged(repo)
@@ -355,7 +355,7 @@ def test_committing_revert_refuses_over_a_stray_staged_file(repo: Path) -> None:
     _git(repo, "add", "--", "stray.txt")
     before = _count(repo)
 
-    result = run_committing_op(repo, "revert", ["--no-edit", target], env=None, disable_gpgsign=False)
+    result = run_committing_op(repo, "revert", ["--no-edit", target], env=None)
 
     assert result.returncode != 0
     assert "stray.txt" in _staged(repo)
@@ -365,7 +365,7 @@ def test_committing_revert_refuses_over_a_stray_staged_file(repo: Path) -> None:
 def test_committing_merge_records_its_message_and_parents(repo: Path) -> None:
     _side_branch(repo)
     _commit_file(repo, "mine.txt", "mine\n", "diverge")
-    result = run_committing_op(repo, "merge", ["side", "--no-edit", "-m", "Merge side into work"], env=None, disable_gpgsign=False)
+    result = run_committing_op(repo, "merge", ["side", "--no-edit", "-m", "Merge side into work"], env=None)
     assert result.returncode == 0, result.stderr
     assert _subject(repo) == "Merge side into work"
     assert len(_parents(repo)) == 2
@@ -395,33 +395,36 @@ def test_rejecting_pre_commit_hook_runs_once_and_leaves_the_merge_in_progress(re
 # 9 ---------------------------------------------------------------------------
 
 
-def test_conclusion_signing_follows_the_flag(repo: Path) -> None:
+def test_conclusion_honours_commit_gpgsign_and_refuses_a_broken_signer(repo: Path) -> None:
+    """#5197: signing follows the user's config; a signer that fails is refused before git commits."""
     _conflicted_merge(repo, "merge msg")
     _break_signing(repo)
     before = _count(repo)
 
-    signed = conclude_in_progress_op(repo, env=None, disable_gpgsign=False)
-    assert signed.returncode != 0
+    with pytest.raises(MergeConclusionRefused, match=r"commit\.gpgsign"):
+        conclude_in_progress_op(repo, env=None)
     assert _count(repo) == before
     assert _has_ref(repo, "MERGE_HEAD")
 
-    unsigned = conclude_in_progress_op(repo, env=None, disable_gpgsign=True)
+    _git(repo, "config", "commit.gpgsign", "false")
+    unsigned = conclude_in_progress_op(repo, env=None)
     assert unsigned.returncode == 0, unsigned.stderr
     assert len(_parents(repo)) == 2
 
 
-def test_committing_op_signing_follows_the_flag(repo: Path) -> None:
+def test_committing_op_honours_commit_gpgsign_and_refuses_a_broken_signer(repo: Path) -> None:
     _side_branch(repo)
     _commit_file(repo, "mine.txt", "mine\n", "diverge")
     _break_signing(repo)
     before = _count(repo)
 
-    signed = run_committing_op(repo, "merge", ["--no-edit", "-m", "m", "side"], env=None, disable_gpgsign=False)
-    assert signed.returncode != 0
+    with pytest.raises(MergeConclusionRefused, match=r"commit\.gpgsign"):
+        run_committing_op(repo, "merge", ["--no-edit", "-m", "m", "side"], env=None)
     assert _count(repo) == before
-    _git(repo, "merge", "--abort", check=False)
+    assert not _has_ref(repo, "MERGE_HEAD"), "refused before git started"
 
-    unsigned = run_committing_op(repo, "merge", ["--no-edit", "-m", "m", "side"], env=None, disable_gpgsign=True)
+    _git(repo, "config", "commit.gpgsign", "false")
+    unsigned = run_committing_op(repo, "merge", ["--no-edit", "-m", "m", "side"], env=None)
     assert unsigned.returncode == 0, unsigned.stderr
     assert len(_parents(repo)) == 2
 

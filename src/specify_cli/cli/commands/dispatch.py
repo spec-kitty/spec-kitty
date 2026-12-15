@@ -45,7 +45,6 @@ from specify_cli.invocation.executor import (
 )
 from specify_cli.invocation.modes import ModeOfWork, derive_mode
 from specify_cli.invocation.op_custody import OpWriteRefused, resolve_op_record_root
-from specify_cli.invocation.propagator import InvocationSaaSPropagator
 from specify_cli.invocation.registry import ProfileRegistry
 from specify_cli.invocation.router import ActionRouter
 from specify_cli.task_utils import find_repo_root
@@ -58,15 +57,14 @@ def _get_repo_root() -> Path:
 
 
 def _build_executor(repo_root: Path, *, record_root: Path | None = None) -> ProfileInvocationExecutor:
-    """Construct the executor with router + SaaS propagator (FR-008 parity).
+    """Construct the executor with the action router.
 
     ``repo_root`` is where governance is discovered; ``record_root`` is the
     checkout that owns the Op records (#6564, ``resolve_op_record_root``).
     """
     registry = ProfileRegistry(repo_root)
     router = ActionRouter(registry)
-    propagator = InvocationSaaSPropagator(record_root if record_root is not None else repo_root)
-    return ProfileInvocationExecutor(repo_root, router=router, propagator=propagator, record_root=record_root)
+    return ProfileInvocationExecutor(repo_root, router=router, record_root=record_root)
 
 
 def _detect_actor() -> str:
@@ -567,8 +565,8 @@ def dispatch(
     Uses ActionRouter by default. Pass --profile to bypass routing when the
     request verb is ambiguous. Opens an Op record; the caller closes it with the
     real outcome. Pass --dry-run to get the routing signal only -- no Op is
-    opened, no kitty-ops/ file is written, no glossary event is persisted, and
-    nothing is submitted to the SaaS propagator. Pass --brief to replace the
+    opened, no kitty-ops/ file is written, and no glossary event is persisted.
+    Pass --brief to replace the
     embedded governance text with its digest and the command that fetches it;
     the governance context is still assembled and the Op record is unchanged.
     """

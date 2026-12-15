@@ -155,6 +155,28 @@ class TestDoctorEnvFileCli:
         assert payload["claudeignored"] is False
         assert len(payload["issues"]) == 2
 
+    def test_the_printed_fix_clears_the_issues(self, tmp_path: Path, isolated_home: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+        """The fix names the ignore line to add, and adding it clears the check.
+
+        It used to say ``spec-kitty migrate``, which never runs the provisioning migration
+        (bare ``migrate`` centralizes ``.kittify/``), and ``spec-kitty upgrade`` does not re-run it
+        once the migration ledger has settled it.
+        """
+        env_path = _repo_env_path(tmp_path)
+        env_path.parent.mkdir(parents=True)
+        env_path.write_text("SPEC_KITTY_NON_INTERACTIVE=1\n", encoding="utf-8")
+        monkeypatch.setattr(_env_file_doctor, "locate_project_root", lambda *a, **k: tmp_path)
+        monkeypatch.setenv("COLUMNS", "2000")
+
+        flagged = runner.invoke(doctor_module.app, ["env-file"])
+
+        assert flagged.exit_code == 1
+        assert "add the line .kittify/.kitty.env to every ignore file named above" in flagged.output
+        assert "spec-kitty migrate" not in flagged.output
+        for ignore_file in (".gitignore", ".claudeignore"):
+            (tmp_path / ignore_file).write_text(".kittify/.kitty.env\n", encoding="utf-8")
+        assert runner.invoke(doctor_module.app, ["env-file"]).exit_code == 0
+
     def test_not_in_project_errors(self, monkeypatch: pytest.MonkeyPatch) -> None:
         monkeypatch.setattr(_env_file_doctor, "locate_project_root", lambda *a, **k: None)
 

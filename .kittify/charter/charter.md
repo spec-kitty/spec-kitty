@@ -1,7 +1,17 @@
 # Spec Kitty Charter
 
 > Created: 2026-01-27
-> Version: 1.10.0
+> Version: 1.11.0
+> Updated: 2026-12-13 — the Burn-down Policy becomes the Allowlist Policy (operator ruling
+> 2026-12-13, "Amend and retire"; ADR `2026-09-30-1`, Amendment 2026-12-13). An allowlist is
+> held by its own gate; an entry names an owner and the condition under which it ends, with a
+> date only where someone will act on it. The policy no longer requires a tracker issue per
+> entry, a central size baseline (`tests/architectural/_baselines.yaml`), a shrink quota or a
+> "target 0 by 4.0" commitment: the caps were raised and lowered as routine and nothing read
+> the dates. Standing Order #5 asks for an owner and an ending condition instead of an issue,
+> an owner and an exit date. The 2026-09-30 note below stays as history and is superseded on
+> these points. Version 1.11.0: a substantive governance change. Accepted by the operator on
+> 2026-12-13.
 > Updated: 2026-12-10 — the GA scope is reconciled with the Legacy closure objective (operator
 > direction 2026-12-09; decisions DL7, DL8 and DL14 of 2026-12-10, pending Architect
 > ratification). The Legacy line (rc9 → 4.0.0) gates on local CLI integrity and the
@@ -170,8 +180,8 @@ the cheapest point in the lifecycle.
    NON-VACUOUS call-site gate (concrete floor + self-mutation test); prefer an
    empty-allowlist invariant, and add a gate only when it can start empty or in the
    mission that drains it. Any transient allowlist is priced debt (it re-runs on
-   every CI run and keeps a known defect alive): give it an issue, an owner and an
-   exit date, and drain it. A gate-unmask cannot self-validate. After merge, run the
+   every CI run and keeps a known defect alive): each entry names an owner and the
+   condition under which it ends, and the list is drained. A gate-unmask cannot self-validate. After merge, run the
    full arch-gate sweep with a cross-base pre-existing check. → `DIRECTIVE_043`,
    `architectural-gate-non-vacuity`, `frozen-baseline-shrink-only-ratchet`,
    `post-merge-arch-gate-adjudication`; ADR `2026-09-30-1`.
@@ -566,10 +576,10 @@ requires them to pass — a failing run has no power to block a PR. The binding 
 
 ### Agent Push Authorization (binding)
 
-Agents are **not allowed** to push directly to `origin/main` under any circumstances. This includes `spec-kitty merge`.
+Agents are **not allowed** to push directly to `origin/main` under any circumstances. This includes `spec-kitty consolidate`.
 
 **Required workflow for mission merges:**
-1. Run `spec-kitty merge` locally — this merges lane branches into local `main`.
+1. Run `spec-kitty consolidate` locally — this merges lane branches into local `main`.
 2. Create the ticket branch: `git checkout -b issue-<n>-<slug>`
 3. Push it: `git push origin issue-<n>-<slug>`
 4. Open a PR targeting `main`: `gh pr create --title "..." --body "..."`
@@ -785,18 +795,24 @@ authority_paths:
 
 ---
 
-## Burn-down Policy (binding per HiC §5a.2 / C-004)
+## Allowlist Policy (binding; formerly "Burn-down Policy", HiC §5a.2 / C-004)
 
-(a) Every mutable architectural allowlist is governed by a baseline in
-`tests/architectural/_baselines.yaml`. Growth above baseline **FAILS CI**;
-shrinkage WARNS (informational, non-fatal). A baseline entry is debt: it names a
-tracker issue, an owner and a drain date, and it is removed when it reaches zero.
-A gate with no allowlist needs no baseline entry (ADR `2026-09-30-1`).
+(a) An architectural allowlist is held by its own gate: a site that is not on the
+list fails. A gate that also fails on an entry that no longer matches anything
+keeps that check; this policy adds none. No separate size cap and no central
+baseline file governs a list.
 
-(b) `test_no_dead_modules._CATEGORY_7_GRANDFATHERED` (Cat-7) shrinks by ≥2
-entries per major release; **target 0 by 4.0**.
+(b) An allowlist entry is debt (ADR `2026-09-30-1`): it names an owner and the
+condition under which it ends. It carries a date only where someone will act on
+that date. A gate with no allowlist remains the preferred closing state.
 
-(c) Pure-shim files (`test_compat_shims._ADAPTER_FILES`) **target 0 by 4.0**.
+(c) This policy sets no shrink quota, no drain date and no "target 0 by a
+release" commitment. A list ends when the ending conditions of its entries are met.
+
+(Amended 2026-12-13, operator ruling "Amend and retire". The former policy
+required a baseline in `tests/architectural/_baselines.yaml` for every mutable
+allowlist, a tracker issue and a drain date for every baseline entry, a Cat-7
+quota of two entries per major release and "target 0 by 4.0" for two lists.)
 
 ---
 

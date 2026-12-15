@@ -702,7 +702,9 @@ def test_issue_2985_birth_cutover_preserves_every_wp_lane_and_repairs_old_seed(
     assert snapshot.work_packages["WP01"]["shell_pid"] == 4201
     assert snapshot.work_packages["WP01"]["agent"] == "later-legitimate-agent"
     assert snapshot.work_packages["WP02"]["agent"] == "legacy-agent-2"
-    assert snapshot.work_packages["WP03"]["shell_pid_created_at"] == "1735689603.0"
+    # WP03 is seeded by this run: its ``agent`` is, its host-local pid pair is not.
+    assert snapshot.work_packages["WP03"]["agent"] == "legacy-agent-3"
+    assert snapshot.work_packages["WP03"].get("shell_pid_created_at") is None
 
     from specify_cli.migration.backfill_runtime_state import (
         BACKFILL_ACTOR,
@@ -1208,6 +1210,50 @@ def test_coord_seed_commit_targets_coord_branch_via_real_placement_port(tmp_path
     # branch under this real coord topology.
     resolved = resolve_placement_only(main_repo, slug, kind=MissionArtifactKind.STATUS_STATE)
     assert resolved.ref == coord_branch
+
+
+def test_coord_seed_commit_lands_when_root_checkout_holds_no_meta(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """A real coordination Mission whose ``meta.json`` is not in the repository root checkout
+    (the root is switched to a branch that predates the Mission): the seed commit names the
+    coordination worktree and the branch it holds, so it still lands. The absent-metadata
+    guard (#8176) refuses a degrade that guesses the root's branch; this is not that guess,
+    and a swallowed refusal here leaves the coordination worktree dirty."""
+    from specify_cli.consolidation.phase_bookkeeping import _commit_coord_seed_events
+
+    run, coord_worktree, status_feature_dir, coord_branch, main_repo, slug = _coord_seed_run_real_meta(tmp_path, monkeypatch)
+    pre_mission = _git(main_repo, "rev-list", "--max-parents=0", "HEAD").stdout.split()[0]
+    _git(main_repo, "checkout", "-q", "-b", "elsewhere", pre_mission)
+    assert not (main_repo / "kitty-specs" / slug / "meta.json").exists()
+
+    _commit_coord_seed_events(run, status_feature_dir)
+
+    assert _git(coord_worktree, "status", "--porcelain").stdout.strip() == ""
+    assert _git(coord_worktree, "rev-parse", "--abbrev-ref", "HEAD").stdout.strip() == coord_branch
+    tracked = _git(coord_worktree, "show", f"HEAD:kitty-specs/{slug}/status.events.jsonl").stdout
+    assert "01JSEEDBIRTHCUTOVER0000000" in tracked
+
+
+def test_coord_seed_bookkeeping_refuses_a_branch_its_worktree_does_not_hold(tmp_path: Path) -> None:
+    """The exemption is for the branch the named worktree holds, nothing wider: with no
+    ``meta.json`` anywhere and a degrade branch the worktree is not on, the absent-metadata
+    refusal (#8176) still stands and nothing is committed."""
+    from mission_runtime import PlanningWriteRefUnavailable
+    from specify_cli.git.bookkeeping_commit import commit_coord_seed_bookkeeping
+
+    run, coord_worktree, status_feature_dir, _coord_branch = _coord_seed_run(tmp_path)
+    head_before = _git(coord_worktree, "rev-parse", "HEAD").stdout.strip()
+
+    with pytest.raises(PlanningWriteRefUnavailable, match="MISSION_METADATA_UNRECORDED"):
+        commit_coord_seed_bookkeeping(
+            repo_root=run.main_repo,
+            worktree_root=coord_worktree,
+            mission_slug=run.mission_slug,
+            message="chore: seed",
+            paths=(status_feature_dir / "status.events.jsonl",),
+            branch="main",
+        )
+
+    assert _git(coord_worktree, "rev-parse", "HEAD").stdout.strip() == head_before
 
 
 def test_coord_seed_commit_is_resume_safe_noop_when_clean(tmp_path: Path) -> None:

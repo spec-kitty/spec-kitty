@@ -195,8 +195,8 @@ def run_env_file_health(repo_root: Path, *, json_output: bool) -> None:
 
     Advisory (matches ``doctor provenance``'s informational shape): exits 1
     when a coverage issue is found (present-but-ungitignored/unclaudeignored)
-    so CI can gate on it if desired, but never mutates anything -- fixing is
-    a separate, explicit ``spec-kitty migrate`` step.
+    so CI can gate on it if desired, but never mutates anything -- the fix it
+    prints is adding the ignore line by hand.
     """
     repo_env_path = _repo_env_path(repo_root)
     repo_exists = repo_env_path.exists()
@@ -254,7 +254,7 @@ def run_env_file_health(repo_root: Path, *, json_output: bool) -> None:
         console.print("\n[bold yellow]Issue(s):[/bold yellow]")
         for issue in issues:
             console.print(f"  • [yellow]{issue}[/yellow]")
-        console.print("\n  [dim]Fix with:[/dim] spec-kitty migrate  # applies m_3_2_8_provision_kitty_env\n")
+        console.print(f"\n  [dim]Fix with:[/dim] add the line {_ENV_FILE_IGNORE_ENTRY} to every ignore file named above\n")
         raise typer.Exit(1)
 
     console.print()

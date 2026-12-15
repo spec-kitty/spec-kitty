@@ -16,7 +16,7 @@ from charter.resolution import (    GitCommonDirUnavailableError,
     NotInsideRepositoryError,
     resolve_canonical_repo_root,
 )
-from kernel.git_topology import clear_caches as clear_topology_caches, git_configured_worktree
+from kernel.git_topology import clear_caches as clear_topology_caches, git_configured_worktree, git_main_worktree
 
 # Marked for mutmut sandbox skip — see ADR 2026-04-20-1.
 # Reason: trampoline bug: subprocess
@@ -246,6 +246,27 @@ def test_submodule_resolves_to_submodule_working_tree(
 
 
 @pytest.mark.skipif(platform.system() == "Windows", reason=_SUBMODULE_SKIP_REASON)
+def test_submodule_answer_is_a_git_answer_and_ignores_the_enclosing_project(
+    repo_with_submodule: tuple[Path, Path],
+) -> None:
+    """The resolver answers "which git repository", never "which Spec Kitty project".
+
+    A submodule with no ``.kittify/`` inside a superproject that has one still
+    resolves to the submodule: the project marker is not consulted. Which
+    directory is the Spec Kitty project for such a path is the open question in
+    #5411; nothing here answers it.
+    """
+    superproject, submod_dir = repo_with_submodule
+    (superproject / ".kittify").mkdir()
+    resolve_canonical_repo_root.cache_clear()
+
+    assert not (submod_dir / ".kittify").exists()
+    assert git_main_worktree(submod_dir) == submod_dir.resolve()
+    assert resolve_canonical_repo_root(submod_dir) == submod_dir.resolve()
+    assert git_main_worktree(superproject) == superproject.resolve()
+
+
+@pytest.mark.skipif(platform.system() == "Windows", reason=_SUBMODULE_SKIP_REASON)
 def test_linked_worktree_of_submodule_resolves_to_submodule_main_working_tree(
     repo_with_submodule: tuple[Path, Path],
 ) -> None:
@@ -299,6 +320,37 @@ def test_worktree_probe_ignores_a_global_core_worktree(
     clear_topology_caches()
 
     assert git_configured_worktree(git_dir) is None
+
+
+def test_main_worktree_of_a_separate_git_dir_is_the_parent_of_that_git_dir(
+    tmp_path_factory: pytest.TempPathFactory,
+) -> None:
+    """The documented fallback: no ``.git``-named common dir and no ``core.worktree``.
+
+    A ``--separate-git-dir`` repository records nothing that names its working tree,
+    so the answer is the parent of the common dir, which need not be a working tree.
+    """
+    base = tmp_path_factory.mktemp("separate-fallback")
+    git_dir, work = base / "gitdir", base / "work"
+    _git("init", "--quiet", "--separate-git-dir", str(git_dir), str(work))
+    clear_topology_caches()
+
+    assert git_main_worktree(work) == git_dir.resolve().parent
+
+
+def test_main_worktree_of_a_bare_repository_worktree_is_the_parent_of_the_bare_repository(
+    tmp_path_factory: pytest.TempPathFactory,
+) -> None:
+    """The same fallback for a linked worktree of a bare repository."""
+    base = tmp_path_factory.mktemp("bare-fallback")
+    seed, bare, linked = base / "seed", base / "repo.git", base / "linked"
+    _git("init", "--quiet", str(seed))
+    _git("-C", str(seed), "commit", "--quiet", "--allow-empty", "-m", "seed")
+    _git("clone", "--quiet", "--bare", str(seed), str(bare))
+    _git("-C", str(bare), "worktree", "add", "--quiet", "--detach", str(linked))
+    clear_topology_caches()
+
+    assert git_main_worktree(linked) == bare.resolve().parent
 
 
 @pytest.mark.skipif(platform.system() == "Windows", reason=_SUBMODULE_SKIP_REASON)

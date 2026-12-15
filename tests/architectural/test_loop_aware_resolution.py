@@ -69,25 +69,22 @@ pytestmark = [pytest.mark.architectural, pytest.mark.fast]
 #: than a hand-rolled comparator or a raw ``(path, name, N)`` tuple (banned by
 #: ``test_ratchet_positional_anchor_ban.py``). Every entry below was read at
 #: its actual call site before its rationale was written. Migrating a site
-#: onto ``resolve_rejecting_loops`` removes its entry and lowers
-#: ``_ALLOWLIST_CEILING``.
+#: onto ``resolve_rejecting_loops`` removes its entry.
 ALLOWLIST: tuple[ContentDescriptor, ...] = (
     # (Fold #3189: `safe_commit_command`'s entry lived here. Its file
     # arguments now resolve through `_resolve_file_argument` /
     # `kernel.resolution.resolve_rejecting_loops` instead of a bare
     # `.resolve()`, so its `try:` body no longer calls `resolve`/`realpath`
     # at all -- the site is structurally clean, not merely allowlisted, and
-    # the entry was removed. `_ALLOWLIST_CEILING` dropped from 9 to 8
-    # alongside this removal. The same happened for `spec_commit_command`
+    # the entry was removed. The same happened for `spec_commit_command`
     # and `record_report_transaction`: `ProtectionPolicy.resolve()` (policy
     # resolution, not path resolution) no longer sits in a `try:` whose
-    # handler names `RuntimeError`, so both entries were removed and the
-    # ceiling dropped again, from 8 to 6. `_commit_analysis_report` was
+    # handler names `RuntimeError`, so both entries were removed. `_commit_analysis_report` was
     # kept clean the same way, by resolving the policy outside its commit
     # `try:`.)
     # (The last four entries, the symlink-health probes of the 0.10.8
     # memory-structure migration, left with the migrations below the 3.2.7
-    # upgrade floor; `_ALLOWLIST_CEILING` dropped from 4 to 0.)
+    # upgrade floor.)
 )
 
 #: T018.2 floor: observed via `count_resolution_call_sites` on the real tree
@@ -103,9 +100,6 @@ MIN_RESOLUTION_CALL_SITES = 452
 #: the real tree at T016/T017 landing time was 14 call sites. The floor is
 #: the observed count minus one, per the WP04 prompt's stated floor rule.
 MIN_RESOLVE_REJECTING_LOOPS_CALL_SITES = 13
-
-#: Lower this when an entry is migrated; never raise it without an ownership decision.
-_ALLOWLIST_CEILING = 0
 
 
 def _parse(path: Path) -> ast.AST:
@@ -203,6 +197,13 @@ def test_no_unallowlisted_hand_rolled_loop_translation() -> None:
     )
 
 
+def test_allowlist_is_empty() -> None:
+    assert not ALLOWLIST, (
+        "operator ruling 2026-12-14: the loop-aware allowlist stays empty; "
+        "resolve the path through kernel.resolution.resolve_rejecting_loops instead of adding an entry"
+    )
+
+
 def test_every_allowlist_entry_is_a_real_violation() -> None:
     """T018.3: anti-staleness -- every allowlist entry must resolve to, and suppress, a real hit today."""
     allowed, errors = _resolved_allowlist()
@@ -214,21 +215,6 @@ def test_every_allowlist_entry_is_a_real_violation() -> None:
         "The following ALLOWLIST entries in test_loop_aware_resolution.py no "
         "longer correspond to a real violation -- delete them (the site is "
         "already clean, or was renamed/moved and needs a new descriptor):\n" + "\n".join(stale)
-    )
-
-
-def test_allowlist_never_grows_past_its_landing_size() -> None:
-    """T018.3 (shrink-only): the allowlist holds at most ``_ALLOWLIST_CEILING`` hits.
-
-    This is a floor on the allowlist itself, distinct from the zero-offender
-    assertion above: the allowlist may only ever SHRINK (a future WP
-    migrating one of these onto `resolve_rejecting_loops` removes its
-    entry), never grow silently. A grown allowlist without a corresponding
-    ownership decision is itself a regression this test catches.
-    """
-    assert len(ALLOWLIST) <= _ALLOWLIST_CEILING, (
-        f"expected at most {_ALLOWLIST_CEILING} allowlisted hits (mission landing state), found {len(ALLOWLIST)} "
-        "-- growth requires an explicit ownership decision, not a silent addition."
     )
 
 

@@ -74,17 +74,15 @@ It is empty today. It was authored holding E1
 (``sync/history_import/upload.py``, FR-028), E2 (``tracker/saas_client.py``,
 FR-029) and E3 (``saas_client/client.py``, FR-030) — the three ungated
 sink-bearing files the enumeration found — and all three were closed by their
-own work packages while this gate was being written. Each is now allowlisted
-against the seam that closed it, and each seam is re-checked on every run by
-``test_seam_allowances_name_a_live_seam``: if a fix is reverted, the allowance
-stops being true and this module reds rather than staying quietly exempt.
+own work packages while this gate was being written. Each was then allowlisted
+against the seam that closed it; those files, and the last seam allowance (the
+invocation propagator), have since been removed, so no ``SEAM`` allowance exists
+today. ``test_seam_allowances_name_a_live_seam`` therefore checks nothing until
+one is added, and then re-checks its seam on every run.
 
-Both sets are size-ratcheted in ``tests/architectural/_baselines.yaml``, where
-growth **fails** ``test_ratchet_baselines.py`` — a different test in a different
-file — and shrinkage only warns. ``known_ungated_files`` is pinned at **0**, so
-recording a new open path costs a visible YAML diff with a written
-justification; the intended response to a new finding is to close the path, not
-to register it.
+The work-list of open paths is asserted **empty** by this module, so recording
+a new open path is a red build; the intended response to a new finding is to
+close the path, not to register it.
 
 What this gate does not judge
 -----------------------------
@@ -272,9 +270,9 @@ _SEAM_GUIDANCE: dict[SinkKind, str] = {
     ),
     SinkKind.SEND_EVENT: (
         "gate on the event's own project_uuid behind an authenticated client lookup "
-        "that fails closed (issue #5 retired the per-project consent chain; "
-        "invocation/propagator.py::_get_saas_client returning None must mean no "
-        "send, no log, no fallback path)"
+        "that fails closed (issue #5 retired the per-project consent chain); a "
+        "lookup that finds no authenticated client must mean no send, no log, no "
+        "fallback path"
     ),
     SinkKind.WEBSOCKET_SEND: (
         "the hosted-sync websocket retired with the transport (issue #5); a new "
@@ -478,21 +476,7 @@ _EGRESS_ALLOWLIST: dict[str, Allowance] = {
     # hosted-egress paths gate on authentication + team admission instead.
     # #6164: specify_cli/tracker/saas_client.py removed with the frozen hosted surfaces
     # #6164: specify_cli/saas_client/client.py removed with the frozen hosted surfaces
-    "specify_cli/invocation/propagator.py": Allowance(
-        kind=AllowanceKind.SEAM,
-        inventory_id="E6",
-        note=(
-            "Re-anchored at issue-5-delete-sync-transport: FR-025's "
-            "resolve_egress_consent adapter retired with the per-project consent "
-            "ledger it consulted. The three send_event sites sit behind the auth "
-            "lookup — resolve() returns before any send when _get_saas_client finds "
-            "no connected client — so an unauthenticated checkout sends nothing; "
-            "the envelope itself stays policy-gated by projection_resolution "
-            "(include_request_text / include_evidence_ref)."
-        ),
-        seam_symbol="_get_saas_client",
-        seam_module="specify_cli/invocation/propagator.py",
-    ),
+    # E6: specify_cli/invocation/propagator.py removed (inert: no client factory was ever registered)
     # NOTE: E15 (specify_cli/sync/batch.py, kind=UNREACHABLE) was REMOVED by #3167.
     # The allowance existed because the queue-backed drain was ungated but had no
     # production caller. #3167 deleted the drain instead of gating it, so the module
@@ -550,10 +534,7 @@ _EGRESS_ALLOWLIST: dict[str, Allowance] = {
     ),
 }
 
-#: Ratcheted in ``_baselines.yaml`` as
-#: ``test_egress_consent_boundary.egress_allowlist_files``. Growth fails
-#: ``test_ratchet_baselines.py``, so silencing this gate by adding a file
-#: requires an edit in a second file with a justification comment.
+#: The files that hold a transmit primitive with a recorded reason.
 _EGRESS_ALLOWLIST_FILES: frozenset[str] = frozenset(_EGRESS_ALLOWLIST)
 
 
@@ -578,10 +559,7 @@ class UngatedPath:
 #: so an entry here is a red build naming the file, the requirement that closes it
 #: and the seam it must call — never a skip, never a strict-xfail, because a
 #: suppression that prints like a pass is this mission's worst documented failure
-#: shape. Its size is pinned at 0 in ``_baselines.yaml``
-#: (``test_egress_consent_boundary.known_ungated_files``), so recording a new one
-#: also reds ``test_ratchet_baselines.py`` until a written justification is added
-#: there. The intended response to a new finding is to close the path.
+#: shape. The intended response to a new finding is to close the path.
 #:
 #: Authored holding E1/E2/E3 (FR-028/029/030); all three landed while this gate was
 #: being written and are now allowlisted above against the seam that closed each.
@@ -641,9 +619,7 @@ def _worklist_failure_text(entries: dict[str, UngatedPath]) -> str:
         f"#3030: {len(entries)} egress path(s) still ship project data with no "
         f"per-project consent answer:\n{listed}\n\n"
         "This failure is the work-list. Close each path at its sink, then move the "
-        "file to _EGRESS_ALLOWLIST with the seam that now covers it and shrink "
-        "test_egress_consent_boundary.known_ungated_files in "
-        "tests/architectural/_baselines.yaml."
+        "file to _EGRESS_ALLOWLIST with the seam that now covers it."
     )
 
 
@@ -674,8 +650,7 @@ class TestEgressConsentBoundary:
                 "cwd, a checkout, a repo slug or a machine-global arming flag (FR-019), "
                 "and an inability to determine consent is never consent (FR-003).\n"
                 "If this sink genuinely carries no project data, add an entry to "
-                "_EGRESS_ALLOWLIST in this file naming the reason, and record the "
-                "growth in tests/architectural/_baselines.yaml with a justification.\n"
+                "_EGRESS_ALLOWLIST in this file naming the reason.\n"
                 "Inventory: kitty-specs/journal-project-consent-3030-01KYKWQS/"
                 "egress-inventory.md"
             )
@@ -702,9 +677,7 @@ class TestAllowlistIntegrity:
         """No stale entry may silently permit a path that has moved or been deleted."""
         missing = sorted(relpath for relpath in _EGRESS_ALLOWLIST_FILES | _KNOWN_UNGATED_FILES if not (_SRC / relpath).is_file())
         assert not missing, (
-            "Stale egress-boundary entries — these files no longer exist, so their "
-            f"allowance permits nothing and hides nothing: {missing}. Remove them and "
-            "shrink the matching baseline in tests/architectural/_baselines.yaml."
+            f"Stale egress-boundary entries — these files no longer exist, so their allowance permits nothing and hides nothing: {missing}. Remove them."
         )
 
     def test_every_listed_file_still_holds_a_sink(self) -> None:

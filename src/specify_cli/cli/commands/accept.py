@@ -46,6 +46,7 @@ from specify_cli.migration.verdict_provenance_backfill import stranded_verdict_f
 from specify_cli.consolidation.baseline import (
     PrMergeEvidence,
     PrMergeEvidenceError,
+    landing_recorded_by_pr_merge,
     verify_pr_merge_evidence,
 )
 from specify_cli.consolidation.canceled_attestation import ATTEST_REASON_FLAG, AttestationError
@@ -78,6 +79,9 @@ from specify_cli.task_utils import (
 
 logger = logging.getLogger(__name__)
 
+#: #8219: ``accept`` after ``consolidate`` closed the Mission. Refused before anything is written.
+_CONSOLIDATION_ALREADY_CLOSED = "CONSOLIDATION_ALREADY_CLOSED"
+
 
 def _stranded_verdict_provenance_note(feature_dir: Path) -> str | None:
     """Non-blocking SC-008 diagnostic: a WP with a terminal review-cycle ``.md``
@@ -85,10 +89,10 @@ def _stranded_verdict_provenance_note(feature_dir: Path) -> str | None:
 
     ``verdict-seam-write-unification-01KZ9Q35`` collapsed every verdict reader
     onto the event authority and deleted the frontmatter readers. The
-    protective backfill runs on ``spec-kitty upgrade``; this diagnostic surfaces
-    any mission still carrying a stranded verdict so an operator who has not yet
-    upgraded (or whose consumers read the retired authority mid-upgrade) is told
-    to run it. It is advisory only -- it never blocks acceptance and never
+    protective backfill is ``spec-kitty migrate backfill-verdict-provenance``
+    (#8098: ``spec-kitty upgrade`` no longer reaches it on a project recorded at
+    3.2.7 or later); this diagnostic surfaces any mission still carrying a
+    stranded verdict and names that command. It is advisory only -- it never blocks acceptance and never
     raises: a diagnostic that could abort ``accept`` would be worse than the gap
     it reports.
 
@@ -106,8 +110,8 @@ def _stranded_verdict_provenance_note(feature_dir: Path) -> str | None:
     return (
         f"Stranded verdict provenance: {len(findings)} WP(s) ({wp_list}) carry a "
         "terminal review-cycle .md verdict with no event-log review_result slot. "
-        "Run `spec-kitty upgrade` to backfill the event authority (FR-012/SC-008) "
-        "before any consumer reads the retired frontmatter verdict mid-upgrade."
+        f"Run `spec-kitty migrate backfill-verdict-provenance --mission {feature_dir.name}` "
+        "to backfill the event authority (FR-012/SC-008), then commit the changed event log."
     )
 
 
@@ -1071,6 +1075,49 @@ def _resolve_mission_identity(
     return mission_dir.name, mission_dir
 
 
+def _refuse_after_closed_consolidation(mission_slug: str, mission_dir: Path, json_output: bool, tracker: StepTracker, *, merge_commit: str | None) -> None:
+    """Refuse ``accept`` once ``consolidate`` has closed the Mission, before anything is written (#8219).
+
+    The supported order is ``accept``, then ``consolidate``. After the close the lane branches are
+    gone and every route used to fail late, with an evidence refusal that asked for the pruned lanes
+    back. Closed means the one landed reader (:func:`mission_runtime.landing.mission_has_landed`)
+    answers ``True`` and the landing is not one ``accept --mode pr --merge-commit`` recorded (#8161),
+    whose re-run stays allowed. A run that supplies ``--merge-commit`` is never refused here: that
+    route verifies its own landing evidence, and ``merged_at`` can come from the rc8 backfill
+    migration on a Mission that never passed through ``consolidate``. Recording acceptance after a
+    close is not supported yet.
+    """
+    if merge_commit is not None:
+        return
+    from mission_runtime import mission_has_landed
+    from specify_cli.mission_metadata import load_meta_or_empty
+
+    if not mission_has_landed(mission_dir):
+        return
+    meta = load_meta_or_empty(mission_dir)
+    if landing_recorded_by_pr_merge(meta):
+        return
+    target = str(meta.get("target_branch") or "the target branch")
+    landing = str(meta.get("merged_commit") or "").strip()
+    landed_at = f" at {landing[:12]}" if landing else ""
+    message = (
+        f"{_CONSOLIDATION_ALREADY_CLOSED}: Mission {mission_slug} is already consolidated: its landing on "
+        f"{target}{landed_at} is recorded, so `spec-kitty accept` cannot run on it. Nothing was written. "
+        "The supported order is `spec-kitty accept` before `spec-kitty consolidate`: accept a Mission while "
+        "its lanes still exist, then consolidate it. If the Mission landed through a pull request merge "
+        f"commit, record acceptance against that commit instead: `spec-kitty accept --mission {mission_slug} "
+        "--mode pr --merge-commit <sha>`. Recording acceptance for a Mission whose consolidation "
+        "has closed is not supported yet (https://github.com/spec-kitty/spec-kitty/issues/8219)."
+    )
+    _fail(
+        json_output,
+        message,
+        tracker=tracker,
+        step="detect",
+        extra_json={"error_code": _CONSOLIDATION_ALREADY_CLOSED, "error_codes": [_CONSOLIDATION_ALREADY_CLOSED]},
+    )
+
+
 def _plan_run(
     *,
     json_output: bool,
@@ -1866,6 +1913,7 @@ def accept(
     )
     tracker = _start_tracker(json_output)
     mission_slug, mission_dir = _resolve_mission_identity(mission, repo_root, owned, json_output, tracker)
+    _refuse_after_closed_consolidation(mission_slug, mission_dir, json_output, tracker, merge_commit=merge_commit)
     run = _plan_run(
         json_output=json_output,
         tracker=tracker,

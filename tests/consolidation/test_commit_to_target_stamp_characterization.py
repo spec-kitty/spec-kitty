@@ -31,6 +31,7 @@ from typer.testing import CliRunner
 from specify_cli.consolidation import approved_attestation, reconciliation_canceled, reconciliation_claim
 from specify_cli.consolidation.reconciliation import MergeOutcomeVerifier
 from specify_cli.status import LANE_HEAD_KEY, WP_WINDOW_KEY, read_status_events, resolve_status_read
+from tests._meta_write_support import record_fixture_acceptance
 from tests._support.ansi import strip_ansi
 from tests.consolidation.characterization_support import _ensure_bootstrapped_home
 from tests.integration.single_branch_window_support import (
@@ -121,6 +122,7 @@ def run(*args: str) -> tuple[int, str]:
 
 
 def consolidate(m: Mission, *extra: str) -> tuple[int, str]:
+    record_fixture_acceptance(m.repo, m.slug)
     return run("consolidate", "--mission", m.slug, "--yes", *extra)
 
 

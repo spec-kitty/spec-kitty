@@ -118,7 +118,7 @@ def _lanes_json_for(mission: object) -> None:
 def test_clean_forecast_json_payload_key_set(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    mission = create_mission_fixture(tmp_path)
+    mission = create_mission_fixture(tmp_path, accepted=True)
     _mission_branch_present(monkeypatch)
     write_work_package(mission, WorkPackageSpec(lane="approved"))
     append_status_event(
@@ -156,7 +156,7 @@ def test_squash_conflict_forecast_blocks_with_stable_json(
     capsys: pytest.CaptureFixture[str],
 ) -> None:
     """#4892: dry-run must forecast the real squash content blocker."""
-    mission = create_mission_fixture(tmp_path)
+    mission = create_mission_fixture(tmp_path, accepted=True)
     _mission_branch_present(monkeypatch)
     write_work_package(mission, WorkPackageSpec(lane="approved"))
     append_status_event(
@@ -213,7 +213,7 @@ def test_retaining_mission_forecast_reports_resolved_retention(
     in meta.json and NO explicit CLI flags reports the RESOLVED cleanup
     decision (both False) plus ``retention`` provenance, not raw flag echo.
     """
-    mission = create_mission_fixture(tmp_path)
+    mission = create_mission_fixture(tmp_path, accepted=True)
     _mission_branch_present(monkeypatch)
     meta_path = mission.mission_dir / "meta.json"
     meta = json.loads(meta_path.read_text(encoding="utf-8"))
@@ -271,7 +271,7 @@ def test_forecast_retention_reads_primary_metadata_surface_across_topologies(
     equality with the executor derivation and the exact dir handed to
     ``resolve_merge_retention``.
     """
-    mission = create_mission_fixture(tmp_path)
+    mission = create_mission_fixture(tmp_path, accepted=True)
     _mission_branch_present(monkeypatch)
     meta_path = mission.mission_dir / "meta.json"
     meta = json.loads(meta_path.read_text(encoding="utf-8"))
@@ -360,7 +360,7 @@ def test_review_artifact_conflict_blocks_json(
     """
     from specify_cli.review.artifacts import ReviewCycleArtifact
 
-    mission = create_mission_fixture(tmp_path)
+    mission = create_mission_fixture(tmp_path, accepted=True)
     _mission_branch_present(monkeypatch)
     write_work_package(mission, WorkPackageSpec(lane="approved"))
     append_status_event(
@@ -403,7 +403,7 @@ def test_review_artifact_conflict_blocks_json(
 def test_missing_lanes_raises_exit_1(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    mission = create_mission_fixture(tmp_path)
+    mission = create_mission_fixture(tmp_path, accepted=True)
     monkeypatch.setattr(
         "specify_cli.consolidation.forecast.get_main_repo_root", lambda _r: mission.repo_root
     )
@@ -435,7 +435,7 @@ def test_corrupt_lanes_json_error_carries_error_code(
     this pins the corrupt sibling so a future split of that arm cannot drop the
     machine-readable code from either path.
     """
-    mission = create_mission_fixture(tmp_path)
+    mission = create_mission_fixture(tmp_path, accepted=True)
     (mission.mission_dir / "lanes.json").write_text("{not json", encoding="utf-8")
     monkeypatch.setattr(
         "specify_cli.consolidation.forecast.get_main_repo_root", lambda _r: mission.repo_root
@@ -541,7 +541,7 @@ def test_clean_forecast_human_channel_prints_would_assign(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
     """Human-output clean forecast with a would-assign number (line 201 + 207)."""
-    mission = create_mission_fixture(tmp_path)
+    mission = create_mission_fixture(tmp_path, accepted=True)
     _mission_branch_present(monkeypatch)
     write_work_package(mission, WorkPackageSpec(lane="approved"))
     append_status_event(
@@ -576,7 +576,7 @@ def test_squash_conflict_forecast_human_channel(
     Covers the console branch of ``_emit_target_content_conflict`` (the JSON
     branch is covered by ``test_squash_conflict_forecast_blocks_with_stable_json``).
     """
-    mission = create_mission_fixture(tmp_path)
+    mission = create_mission_fixture(tmp_path, accepted=True)
     _mission_branch_present(monkeypatch)
     write_work_package(mission, WorkPackageSpec(lane="approved"))
     append_status_event(
@@ -626,7 +626,7 @@ def test_preview_runtime_error_routes_through_dry_run_error(
     ``_emit_dry_run_error`` so ``--json`` output stays valid JSON and the path
     exits 1, rather than surfacing a traceback that corrupts the JSON stream.
     """
-    mission = create_mission_fixture(tmp_path)
+    mission = create_mission_fixture(tmp_path, accepted=True)
     _mission_branch_present(monkeypatch)
     write_work_package(mission, WorkPackageSpec(lane="approved"))
     append_status_event(
@@ -675,7 +675,7 @@ def test_preview_oserror_routes_through_dry_run_error(
     ``RuntimeError``; ``--dry-run --json`` must still emit valid JSON, not a
     traceback.
     """
-    mission = create_mission_fixture(tmp_path)
+    mission = create_mission_fixture(tmp_path, accepted=True)
     _mission_branch_present(monkeypatch)
     write_work_package(mission, WorkPackageSpec(lane="approved"))
     append_status_event(

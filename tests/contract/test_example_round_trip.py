@@ -33,7 +33,7 @@ the explicit home for illustrations, shape sketches, CI-wiring snippets, and
 non-Pydantic operator config (e.g. a ``.kittify/config.yaml`` block whose
 resolver reads raw YAML rather than a Pydantic model). The reason is mandatory.
 This is a permanent, per-block exemption taxonomy — distinct from the legacy
-burn-down allowlist below.
+allowlist below.
 
 Legacy allowlist (FR-141)
 -------------------------
@@ -43,10 +43,8 @@ YAML codeblocks lack frontmatter, and keep file-level leniency (a tagged block
 does not force the rest to be tagged); a backfill nudge is instead recorded via
 the built-in ``record_property`` fixture (surfaced in the JUnit/report output,
 not the ``warnings`` channel — NFR-006) by
-``test_legacy_contract_backfill_nudges_are_reported``. The
-allowlist count is pinned in
-``tests/architectural/_baselines.yaml::test_example_round_trip.legacy_contract_allowlist``
-and MUST shrink over time as legacy contracts are backfilled (C-004 burn-down).
+``test_legacy_contract_backfill_nudges_are_reported``. An entry leaves the
+allowlist when its contract is backfilled.
 Post-convention files that are simply non-executable belong in a
 ``# round-trip: skip:`` marker, NOT this allowlist.
 
@@ -55,7 +53,7 @@ ATDD anchors
 * AC-10: ``test_contract_example_round_trip[*]`` (parametrised over every
   tagged codeblock)
 * FR-140: walker discovers and exercises every tagged codeblock
-* FR-141: legacy allowlist + baseline integration
+* FR-141: legacy allowlist
 """
 
 from __future__ import annotations
@@ -102,8 +100,7 @@ _SLICE_F_MISSION_SLUG: str = "slice-f-multi-context-extensibility-01KRX5C8"
 # ---------------------------------------------------------------------------
 # Contracts from missions predating the frontmatter convention.  Files in
 # this set emit a warning (not a failure) when their YAML codeblocks lack
-# ``# pydantic_model:`` frontmatter.  The count is pinned in
-# ``tests/architectural/_baselines.yaml``.
+# ``# pydantic_model:`` frontmatter.
 #
 # Populated by the WP03 discovery sweep.  Each entry is the path relative to
 # the repo root (e.g. ``kitty-specs/002-lightweight-pypi-release/contracts/...``).
@@ -265,7 +262,7 @@ _LEGACY_CONTRACT_ALLOWLIST: frozenset[str] = frozenset(
         # snippets, ``.kittify/config.yaml`` shape sketches, non-Pydantic config)
         # do NOT belong here — they carry a per-block ``# round-trip: skip: <reason>``
         # marker instead. This allowlist is *only* for pre-Slice-F legacy contracts
-        # that still need backfilling (C-004 burn-down). See #2255.
+        # that still need backfilling. See #2255.
     }
 )
 
@@ -308,8 +305,8 @@ _EXPECT_MESSAGE_RE: re.Pattern[str] = re.compile(
 # marker with a mandatory reason. A block with neither fails the gate per-block
 # (FR-140 block-level discovery). The marker is the explicit home for shape
 # sketches, illustrations, CI-wiring snippets, and non-Pydantic operator config
-# — distinct from the legacy burn-down allowlist (which is file-level and
-# tracked in ``_baselines.yaml``). The reason is required: ``# round-trip: skip:``
+# — distinct from the legacy allowlist (which is file-level).
+# The reason is required: ``# round-trip: skip:``
 # with no text does not match and the block is treated as missing frontmatter.
 _SKIP_MARKER_RE: re.Pattern[str] = re.compile(
     # ``[ \t]*`` (not ``\s*``) so the reason cannot run onto the next line and a
@@ -443,7 +440,7 @@ def _collect_legacy_blocks(
 ) -> None:
     """Collect executable cases from a legacy (pre-Slice-F) contract.
 
-    Legacy contracts keep file-level burn-down leniency: tagged blocks still
+    Legacy contracts keep file-level leniency: tagged blocks still
     execute, but untagged blocks are tolerated. A backfill nudge is recorded
     only when the file carries NO frontmatter at all. Block-level strictness
     is deferred until the file is backfilled out of ``_LEGACY_CONTRACT_ALLOWLIST``.
@@ -475,9 +472,8 @@ def _collect_legacy_blocks(
                 rel,
                 f"Legacy contract '{rel}' has {len(yaml_blocks)} YAML codeblock(s) "
                 f"but none carry ``# pydantic_model:`` frontmatter. "
-                f"Consider backfilling the convention to shrink the legacy allowlist "
-                f"(tests/architectural/_baselines.yaml::test_example_round_trip"
-                f".legacy_contract_allowlist).",
+                f"Consider backfilling the convention and removing the file from "
+                f"``_LEGACY_CONTRACT_ALLOWLIST``.",
             )
         )
 
@@ -530,7 +526,7 @@ def _discover_examples() -> list[tuple[str, str, str, str, str | None]]:
     ``# round-trip: skip: <reason>`` marker (intentionally non-executable);
     otherwise the block is emitted as ``<MISSING_FRONTMATTER>`` and the gate
     fails on it. Legacy contracts (``_LEGACY_CONTRACT_ALLOWLIST``) keep
-    file-level burn-down leniency and warn instead of failing.
+    file-level leniency and warn instead of failing.
     """
     examples: list[tuple[str, str, str, str, str | None]] = []
 
@@ -559,12 +555,8 @@ def _discover_skip_marked_blocks() -> frozenset[str]:
 
     Restricted to NON-legacy contracts, where the skip marker is load-bearing
     (legacy contracts keep file-level leniency and do not need markers). The set
-    is ratcheted in ``tests/architectural/_baselines.yaml`` so that adding a new
-    permanently-non-executable block is an explicit, reviewable event — a new
-    skip grows the count above its baseline and fails the ratchet until the
-    baseline is bumped with a justification. Unlike the legacy allowlist, skip
-    markers are permanent legitimate exemptions (no shrink mandate); the ratchet
-    exists purely for growth VISIBILITY, not burn-down.
+    carries no count: each skip is reviewed through its own mandatory reason line.
+    Skip markers are permanent legitimate exemptions.
     """
     labels: set[str] = set()
     if not _KITTY_SPECS_ROOT.exists():
@@ -631,8 +623,7 @@ def test_contract_example_round_trip(
             f"a Pydantic model; (2) add ``# round-trip: skip: <reason>`` if the block "
             f"is an illustration / shape sketch / non-Pydantic config or CI snippet; "
             f"or (3) for a pre-Slice-F file, add it to ``_LEGACY_CONTRACT_ALLOWLIST`` "
-            f"in ``tests/contract/test_example_round_trip.py`` and bump "
-            f"``tests/architectural/_baselines.yaml``."
+            f"in ``tests/contract/test_example_round_trip.py``."
         )
 
     # --- Import the model ---
@@ -802,7 +793,7 @@ def test_skip_marked_blocks_invariants() -> None:
     for label in _SKIP_MARKED_BLOCKS:
         rel, _, suffix = label.partition("::block-")
         assert suffix, f"malformed skip label: {label!r}"
-        # Invariant 1: skip markers are only ratcheted for NON-legacy contracts.
+        # Invariant 1: skip markers are only collected for NON-legacy contracts.
         assert rel not in _LEGACY_CONTRACT_ALLOWLIST, (
             f"{rel} is legacy-allowlisted; its blocks must not be counted as skips"
         )
@@ -828,9 +819,7 @@ def test_legacy_contract_backfill_nudges_are_reported(
     repo's convention for report-only diagnostics (NFR-006: the warnings
     channel stays first-party-clean; see ``test_migration_chain_integrity.py``,
     ``test_ci_collection_completeness.py``, ``test_retired_contracts_absent.py``). Never
-    fails: the legacy allowlist shrinks over time (C-004 burn-down), tracked
-    separately via the allowlist count baseline in
-    ``tests/architectural/_baselines.yaml``.
+    fails.
     """
     for rel, message in _LEGACY_BACKFILL_NUDGES:
         record_property(f"legacy_contract_backfill_nudge[{rel}]", message)

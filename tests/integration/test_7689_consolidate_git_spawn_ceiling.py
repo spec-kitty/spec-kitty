@@ -55,10 +55,17 @@ _TOPIC = "work"
 #: changes another Mission's files outside its scope) 500 -> 503; #8102 (#7302, keep commits only a
 #: removed worktree's own refs held) 503 -> 515; #8101 (#8097 killed-consolidate recovery, #5334
 #: resume finishes an earlier landing) 515 -> 516, and 517 on main at de5e35cb (three identical runs).
+#: Later changes used that headroom up: main measured 530 at 05ae2f0d. #8096 (no commit carries a
+#: status log that lost events its HEAD has committed) asks the commit door for each of the three
+#: commits of this run that name the log: 536 as first written (one ``ls-tree`` and one ``cat-file``
+#: per question), 531 now. The tree entry is cached while HEAD is unchanged, and the content is
+#: taken from the working-tree file when it hashes to the committed blob id, else read once per
+#: blob id. What remains is one ``ls-tree`` per commit that names the log on a new HEAD, which the
+#: guarantee needs: only HEAD's tree says which blob is committed there.
 #: Headroom 13 (about 2.5%): enough for the next ordinary change (+1 to +3) or one more check the
 #: size of #7302's, while the regressions this test was written for (671 with the read cache lost,
 #: 834 with one ``worktree list`` per read) stay far above it.
-SPAWN_CEILING = 530
+SPAWN_CEILING = 544
 
 #: Runs the CLI with every git process start counted; the count lands in ``SPAWN_COUNT_FILE``.
 _COUNTING_SHIM = """

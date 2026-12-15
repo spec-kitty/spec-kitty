@@ -49,6 +49,8 @@ from pathlib import Path
 
 import pytest
 
+from specify_cli.upgrade.floor import UPGRADE_FLOOR_VERSION
+
 pytestmark = [pytest.mark.integration, pytest.mark.git_repo]
 
 # ---------------------------------------------------------------------------
@@ -99,15 +101,17 @@ def _git_init(repo: Path) -> None:
 
 
 def _write_minimal_kittify(repo: Path) -> None:
-    """Write the bare-minimum .kittify scaffold so schema gate passes."""
+    """Write the bare-minimum .kittify scaffold so the compat gate passes."""
     kittify = repo / ".kittify"
     kittify.mkdir(parents=True, exist_ok=True)
 
-    # metadata.yaml — schema_version 3 satisfies the migration gate
+    # metadata.yaml — schema_version 3 satisfies the migration gate, and a
+    # recorded version at the upgrade floor keeps the #8132 floor gate from
+    # refusing the command before the charter is read.
     (kittify / "metadata.yaml").write_text(
-        textwrap.dedent("""\
+        textwrap.dedent(f"""\
             spec_kitty:
-              version: 3.2.0
+              version: {UPGRADE_FLOOR_VERSION}
               initialized_at: '2026-01-01T00:00:00'
               schema_version: 3
             """),

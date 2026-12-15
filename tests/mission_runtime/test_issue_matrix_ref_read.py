@@ -156,8 +156,15 @@ def _build_consolidated_coord_mission(
     primary_matrix_content: str = "in-mission",
     coord_matrix_content: str | None = "fixed",
     branch_coordination_before_scaffold: bool = False,
+    record_open: bool = True,
 ) -> tuple[str, Path, str, str]:
-    """A genuine CONSOLIDATED (E1) coord mission -- #5171's exact case.
+    """A genuine consolidated coord mission -- #5171's exact case.
+
+    ``record_open=True`` (the default) leaves consolidate's transaction record in place, so the
+    Mission is CONSOLIDATING: consolidate's own late-bookkeeping window, the one phase in which
+    the coordination branch is still integrated and its ref is the read source (#8149).
+    ``record_open=False`` is a consolidation that has closed (CONSOLIDATED, E1): the coordination
+    branch is never integrated again, so the read follows the write to the Target Ref.
 
     Baseline present, Target Ref still exists, coordination branch retained
     but NEVER materialized as a worktree on disk. The coord branch, when
@@ -227,7 +234,22 @@ def _build_consolidated_coord_mission(
         # matching the real post-consolidation shape (no coord worktree).
         _git(repo, "checkout", "-q", target_branch)
 
+    if record_open:
+        _open_consolidation_record(repo, mission_id)
     return mission_slug, feature_dir, target_branch, coordination_branch
+
+
+def _open_consolidation_record(repo: Path, mission_id: str) -> None:
+    """Leave consolidate's transaction record in place, as an unfinished run does (CONSOLIDATING)."""
+    from mission_runtime import CONSOLIDATION_RECORD_FILENAME, consolidation_runtime_dir
+
+    record = consolidation_runtime_dir(mission_id, repo) / CONSOLIDATION_RECORD_FILENAME
+    record.parent.mkdir(parents=True, exist_ok=True)
+    record.write_text("{}\n", encoding="utf-8")
+    # The runtime dir is untracked in a real project (``init`` ignores it), so a later
+    # ``git add .`` in a test never commits the record onto one branch only.
+    with (repo / ".git" / "info" / "exclude").open("a", encoding="utf-8") as exclude:
+        exclude.write(".kittify/runtime/\n")
 
 
 def _build_published_coord_mission(
@@ -293,20 +315,32 @@ def repo(tmp_path: Path) -> Path:
 
 
 # ---------------------------------------------------------------------------
-# CONSOLIDATED (#5171's exact case): reads the coordination branch ref
+# CONSOLIDATING (#5171's exact case): reads the coordination branch ref
 # ---------------------------------------------------------------------------
 
 
 def test_consolidated_reads_coordination_branch_ref_content(repo: Path) -> None:
-    """CONSOLIDATED: the read resolves the coord branch ref and returns ITS
+    """CONSOLIDATING: the read resolves the coord branch ref and returns ITS
     content -- never the stale content left on the Target Ref (the #5171 bug
     the write side already fixed; this proves the READ never diverges)."""
     mission_slug, _feature_dir, _target, coordination_branch = _build_consolidated_coord_mission(repo, mid8="01KZM1AA", coord_matrix_content="fixed")
-    assert resolve_lifecycle_phase(mission_slug, repo) is LifecyclePhase.CONSOLIDATED
+    assert resolve_lifecycle_phase(mission_slug, repo) is LifecyclePhase.CONSOLIDATING
 
     content = read_issue_matrix_ref_content(repo, mission_slug)
 
     assert content == "fixed"
+
+
+def test_closed_consolidation_reads_the_target_ref_not_the_retained_coordination_branch(repo: Path) -> None:
+    """#8149: once consolidation has closed, the coordination branch is never integrated again.
+
+    Writes route to the Target Ref (CONSOLIDATED, E1), so the read follows them there and never
+    returns what only the retained coordination branch holds.
+    """
+    mission_slug, _feature_dir, _target, _coord = _build_consolidated_coord_mission(repo, mid8="01KZM1AC", coord_matrix_content="fixed", record_open=False)
+    assert resolve_lifecycle_phase(mission_slug, repo) is LifecyclePhase.CONSOLIDATED
+
+    assert read_issue_matrix_ref_content(repo, mission_slug) == "in-mission"
 
 
 def test_consolidated_reads_in_mission_verdict_from_coord(repo: Path) -> None:

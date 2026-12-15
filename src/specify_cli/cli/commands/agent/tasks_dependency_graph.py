@@ -27,6 +27,7 @@ One-way import rule (INV-2): this module MUST NOT import from
 from __future__ import annotations
 
 import contextlib
+import logging
 from pathlib import Path
 
 from specify_cli.cli.console import console
@@ -41,6 +42,8 @@ from specify_cli.core.vcs.git import (
 from specify_cli.status import Lane, resolve_lane_alias
 from specify_cli.status_lanes import REVIEWED_LANES, TERMINAL_LANES
 from specify_cli.workspace.context import MISSION_BRANCH_CHECKOUT_KIND, ResolvedWorkspace, resolve_workspace_for_wp
+
+logger = logging.getLogger(__name__)
 
 __all__ = [
     "compute_incomplete_dependents",
@@ -59,6 +62,128 @@ _PLANNING_LEDGER_ROOTS = ("kitty-specs/", ".kittify/")
 #: A dependent in one of these lanes no longer needs the dependency's newer base.
 _FINISHED_DEPENDENT_LANES = REVIEWED_LANES | TERMINAL_LANES
 
+
+
+_ROUTE_REOPEN = "reopen"
+_ROUTE_IMPLEMENT = "implement"
+_ROUTE_MERGE = "merge"
+
+
+def _refresh_route(lane_state: str, *, sync_available: bool) -> str:
+    """The one rule for how a behind lane takes in new commits (#7927).
+
+    ``approved`` / ``done``: reopen first (``implement`` refuses an approved WP, #7754, and a
+    commit past the approval stamp is refused at ``consolidate``). Otherwise re-enter the WP
+    when the lane sync point refreshes it, else a manual ``git merge``. Never ``git rebase``.
+    Both the pre-review refusal and the Dependency Alert read this.
+    """
+    if resolve_lane_alias(lane_state) in (Lane.APPROVED, Lane.DONE):
+        return _ROUTE_REOPEN
+    return _ROUTE_IMPLEMENT if sync_available else _ROUTE_MERGE
+
+
+def _lane_refresh_lines(
+    worktree_path: Path,
+    check_branch: str,
+    mission_slug: str,
+    wp_id: str,
+    target_lane: str,
+    *,
+    syncs_from_check_branch: bool,
+) -> list[str]:
+    """How to bring a behind lane up to date without rewriting its history, ending with the retry (#7927).
+
+    A lane's history holds the merge commits its claim made from its dependency lanes. ``git rebase``
+    linearises them and gives every dependency commit a new SHA, so a later lane
+    that merges this lane and the original dependency lanes meets two copies of the
+    same change, so no remedy here rebases.
+
+    * **Lane sync point** (*syncs_from_check_branch*): re-entering the WP
+      (``agent action implement``) merges the coordination branch, which is the branch
+      this lane is checked against, into the lane. That is the remedy.
+    * **An ``approved`` / ``done`` move** first reopens the WP. ``implement`` refuses an
+      approved WP (#7754) and re-entering an ``in_review`` one sends it back to
+      ``in_progress``; and a commit added after the approval stamp is refused at
+      ``consolidate`` (``LANE_MOVED_AFTER_APPROVAL``), so the refresh costs a re-review
+      whichever way it is made. The route is printed one command per line.
+    * **No CLI route** (not *syncs_from_check_branch*): a Mission without a
+      coordination branch has no sync point (re-entry commits through ``safe_commit``
+      and merges nothing), and a lane checked against another base (an explicit
+      ``--base``, or the remote lane ref) is not refreshed by the coordination-branch
+      sync. No ``spec-kitty`` command merges that base into the lane, so the remedy is a
+      ``git merge --no-edit`` in the lane checkout, and the text says why.
+    """
+    route = _refresh_route(target_lane, sync_available=syncs_from_check_branch)
+    retry = f"spec-kitty agent tasks move-task {wp_id} --to {target_lane} --mission {mission_slug}"
+    if syncs_from_check_branch:
+        refresh = [f"  spec-kitty agent action implement {wp_id} --mission {mission_slug} --agent <agent>"]
+        conflict = "If it stops on a conflict, resolve it in the lane checkout it names and commit the merge there."
+    else:
+        refresh = [f"  cd {worktree_path}", f"  git merge --no-edit {check_branch}"]
+        conflict = (
+            f"No spec-kitty command refreshes this lane from {check_branch} (the lane sync point merges only the "
+            "Mission's coordination branch, and this lane is not checked against one), so merge it by hand; "
+            "a rebase would rewrite the merges of its dependency lanes."
+        )
+    if route != _ROUTE_REOPEN:
+        lead = "Refresh the lane before review (this merges the new commits into the lane; never rebase it):"
+        return [lead, *refresh, conflict, "", f"Then retry: {retry}"]
+    reopen = f"  spec-kitty agent tasks move-task {wp_id} --to planned --review-feedback-file <file> --mission {mission_slug}"
+    reclaim = [f"  spec-kitty agent action implement {wp_id} --mission {mission_slug} --agent <agent>"] if not syncs_from_check_branch else []
+    return [
+        f"A commit added to the lane after its review is refused at consolidate, so {wp_id} is reopened and "
+        "reviewed again (this costs a re-review). Run, in order:",
+        reopen,
+        *reclaim,
+        *refresh,
+        conflict,
+        f"  spec-kitty agent tasks move-task {wp_id} --to for_review --mission {mission_slug}",
+        f"Then an independent reviewer reviews {wp_id} again; once approved, retry: {retry}",
+    ]
+
+
+def _coordination_branch(main_repo_root: Path, mission_slug: str) -> str | None:
+    """The Mission's coordination branch, or ``None`` when it has none or its metadata cannot be read."""
+    from mission_runtime import MissionArtifactKind, placement_seam
+
+    from specify_cli.cli.commands.agent.workflow import _load_coord_branch_meta
+
+    try:
+        meta_dir = placement_seam(main_repo_root, mission_slug).read_dir(MissionArtifactKind.PRIMARY_METADATA)
+    except Exception:  # noqa: BLE001 -- an unresolvable Mission falls back to the manual merge remedy
+        logger.debug("Could not resolve the metadata of %s for the lane refresh remedy", mission_slug, exc_info=True)
+        return None
+    coord_branch, mission_id, mid8 = _load_coord_branch_meta(meta_dir)
+    return coord_branch if coord_branch and mission_id and mid8 else None
+
+
+def _lane_syncs_from(main_repo_root: Path, mission_slug: str, check_branch: str) -> bool:
+    """Whether re-entering a WP of this Mission merges *check_branch* into its lane (the lane sync point).
+
+    Re-entering a WP (``agent action implement``) commits its claim on the coordination
+    branch and then merges that branch into the lane (``_commit_workflow_change`` ->
+    ``sync_lane_after_coordination_commit``). That refreshes the lane from
+    *check_branch* only when *check_branch* IS that coordination branch.
+    """
+    coord_branch = _coordination_branch(main_repo_root, mission_slug)
+    return coord_branch is not None and coord_branch == check_branch
+
+
+def _read_wp_lanes(feature_dir: Path) -> dict[str, Lane]:
+    """Each WP's lane from the canonical event log; empty when it cannot be read."""
+    try:
+        from specify_cli.status import read_events as _dw_read_events
+        from specify_cli.status import reduce as _dw_reduce
+
+        _dw_events = _dw_read_events(feature_dir)
+        _dw_snapshot = _dw_reduce(_dw_events) if _dw_events else None
+        _dw_lanes: dict[str, Lane] = {}
+        if _dw_snapshot:
+            for _dw_wp_id, _dw_state in _dw_snapshot.work_packages.items():
+                _dw_lanes[_dw_wp_id] = Lane(_dw_state.get("lane", Lane.PLANNED))
+    except Exception:
+        _dw_lanes = {}
+    return _dw_lanes
 
 
 def compute_incomplete_dependents(wp_id: str, feature_dir: Path, graph: dict[str, list[str]]) -> list[str]:
@@ -83,20 +208,7 @@ def compute_incomplete_dependents(wp_id: str, feature_dir: Path, graph: dict[str
     if not dependents:
         return []
 
-    # Check if any dependents are incomplete (not yet done)
-    # Lane is event-log-only; read from canonical event log
-    try:
-        from specify_cli.status import read_events as _dw_read_events
-        from specify_cli.status import reduce as _dw_reduce
-
-        _dw_events = _dw_read_events(feature_dir)
-        _dw_snapshot = _dw_reduce(_dw_events) if _dw_events else None
-        _dw_lanes: dict[str, Lane] = {}
-        if _dw_snapshot:
-            for _dw_wp_id, _dw_state in _dw_snapshot.work_packages.items():
-                _dw_lanes[_dw_wp_id] = Lane(_dw_state.get("lane", Lane.PLANNED))
-    except Exception:
-        _dw_lanes = {}
+    _dw_lanes = _read_wp_lanes(feature_dir)
 
     incomplete = []
     for dep_id in dependents:
@@ -166,6 +278,8 @@ def _check_dependent_warnings(repo_root: Path, mission_slug: str, wp_id: str, ta
 
     if incomplete:
         current_workspace = resolve_workspace_for_wp(main_repo_root, mission_slug, wp_id)
+        lanes = _read_wp_lanes(feature_dir)
+        has_coordination = _coordination_branch(main_repo_root, mission_slug) is not None
         console.print("\n[yellow]⚠️  Dependency Alert[/yellow]")
         console.print(f"{', '.join(incomplete)} depend on {wp_id} (not yet done)")
         console.print("\nIf changes are requested during review:")
@@ -173,23 +287,61 @@ def _check_dependent_warnings(repo_root: Path, mission_slug: str, wp_id: str, ta
         console.print("  2. Dependent workspaces may need to incorporate your changes")
         for dep in incomplete:
             dep_workspace = resolve_workspace_for_wp(main_repo_root, mission_slug, dep)
-            console.print(_dependent_rebase_line(dep, dep_workspace, current_workspace))
+            dep_lane = lanes.get(dep, Lane.PLANNED)
+            for line in _dependent_rebase_lines(
+                dep, dep_workspace, current_workspace, mission_slug=mission_slug, dep_lane=dep_lane, has_coordination=has_coordination
+            ):
+                console.print(line)
         console.print()
 
 
-def _dependent_rebase_line(dep: str, dep_workspace: ResolvedWorkspace, current_workspace: ResolvedWorkspace) -> str:
-    """The Dependency Alert line telling the agent of dependent *dep* how to take the changes in."""
+_SYNCABLE_DEPENDENT_LANES = frozenset({Lane.PLANNED, Lane.CLAIMED, Lane.IN_PROGRESS})
+"""Dependent states whose re-entry runs the lane sync point (``in_review`` would be sent back, #7754)."""
+
+
+def _dependent_rebase_lines(
+    dep: str,
+    dep_workspace: ResolvedWorkspace,
+    current_workspace: ResolvedWorkspace,
+    *,
+    mission_slug: str,
+    dep_lane: str,
+    has_coordination: bool,
+) -> list[str]:
+    """The Dependency Alert lines telling the agent of dependent *dep* how to take the changes in.
+
+    #7927: the command follows :func:`_refresh_route`, the rule the pre-review refusal uses:
+    reopen an ``approved`` / ``done`` dependent; re-enter (the lane sync point, which merges the
+    dependency lanes' tips into *dep*'s lane) only on a coordination Mission for a dependent not
+    yet under review; otherwise a manual ``git merge``. Never ``git rebase``.
+    """
     if dep_workspace.resolution_kind == MISSION_BRANCH_CHECKOUT_KIND:
         # #7860: a default Mission's planning lane works on its Mission branch, in the checkout
         # holding it; it has no lane worktree of its own to rebase.
-        return f"     {dep}: planning-lane workspace on {dep_workspace.planning_branch_label} ({dep_workspace.worktree_path}) — no rebase needed"
+        return [f"     {dep}: planning-lane workspace on {dep_workspace.planning_branch_label} ({dep_workspace.worktree_path}) — no rebase needed"]
     if dep_workspace.branch_name is None:
         # Planning-lane WP: operates in the repository root checkout, no worktree
         # to rebase. The planning workspace is up to date with the target branch.
-        return f"     {dep}: planning-lane workspace (repository root checkout) — no rebase needed; ensure the target branch is up to date"
+        return [f"     {dep}: planning-lane workspace (repository root checkout) — no rebase needed; ensure the target branch is up to date"]
     if dep_workspace.branch_name == current_workspace.branch_name:
-        return f"     {dep}: shares {current_workspace.branch_name} (same lane, no separate rebase command)"
-    return f"     cd {dep_workspace.worktree_path} && git rebase {current_workspace.branch_name}"
+        return [f"     {dep}: shares {current_workspace.branch_name} (same lane, no separate rebase command)"]
+    sync = has_coordination and resolve_lane_alias(dep_lane) in _SYNCABLE_DEPENDENT_LANES
+    route = _refresh_route(dep_lane, sync_available=sync)
+    implement = f"spec-kitty agent action implement {dep} --mission {mission_slug} --agent <agent>"
+    if route == _ROUTE_REOPEN:
+        return [
+            f"     {dep} ({dep_lane}): do not commit to its lane by hand (consolidate would refuse a lane moved past its approval). Reopen it and review it again:",
+            f"       spec-kitty agent tasks move-task {dep} --to planned --review-feedback-file <file> --mission {mission_slug}",
+            f"       {implement}",
+            f"       spec-kitty agent tasks move-task {dep} --to for_review --mission {mission_slug}",
+        ]
+    if route == _ROUTE_IMPLEMENT:
+        return [f"     {dep} ({dep_lane}): re-enter it, which merges {current_workspace.branch_name} into {dep_workspace.branch_name} (never rebase): {implement}"]
+    return [
+        f"     {dep} ({dep_lane}): merge {current_workspace.branch_name} into its lane by hand (a rebase would rewrite its dependency merges):",
+        f"       cd {dep_workspace.worktree_path}",
+        f"       git merge --no-edit {current_workspace.branch_name}",
+    ]
 
 
 def _behind_commits_touch_only_planning_artifacts(

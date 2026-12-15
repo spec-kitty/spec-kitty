@@ -340,6 +340,8 @@ _FACADE_TABLE: dict[str, list[tuple[str, str]]] = {
     "charter.resolution": [
         ("ResolutionResult", "charter.offering.resolver"),
         ("ResolutionTier", "charter.offering.resolver"),
+        ("asset_tier_candidates", "charter.offering.resolver"),
+        ("mission_config_tier_candidates", "charter.offering.resolver"),
     ],
     "charter.versioning": [
         ("BundleCompatibilityStatus", "charter.offering.versioning"),

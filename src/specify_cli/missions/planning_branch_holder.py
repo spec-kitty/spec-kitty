@@ -386,7 +386,25 @@ def _explicit_planning_verdict(repo_root: Path, composed: Path) -> PlanningHolde
     if created is None:
         return _NOT_COVERED
     branch, mission_id = created
+    if _mission_branch_records_uncovered(repo_root, composed.name, mission_id):
+        return _NOT_COVERED
     return _verdict_for(repo_root, composed, branch, mission_id, root_copy=False)
+
+
+def _mission_branch_records_uncovered(repo_root: Path, dir_name: str, mission_id: object) -> bool:
+    """Whether the Mission branch commits this Mission's own ``meta.json`` and the explicit rule does not cover it (#8176).
+
+    A default Mission's topic branch shares the coordination branch's name, so its
+    ``MissionCreated`` event alone does not make it an explicit Mission: its committed
+    ``meta.json`` decides, as the coordination worktree's copy does above. Without this a
+    default Mission whose root checkout lost its copy was told to switch to its target branch.
+    """
+    from specify_cli.lanes.branch_naming import mission_branch_for_dir
+
+    branch = mission_branch_for_dir(dir_name)
+    if not ref_exists(repo_root, f"{LOCAL_REFS_PREFIX}{branch}"):
+        return False
+    return _confirms(_committed_meta(repo_root, branch, dir_name, None), mission_id, branch) is None
 
 
 def _mission_branch_refs(repo_root: Path, pattern: str) -> tuple[str, ...]:

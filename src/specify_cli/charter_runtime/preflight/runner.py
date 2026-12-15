@@ -8,8 +8,8 @@ that:
 2. Translates each :class:`FreshnessSubState` into a
    :class:`CharterPreflightCheck`.
 3. Optionally runs the safe refresh sequence (the freshness-computed
-   ``charter_source`` remediation — ``charter generate`` or
-   ``upgrade --yes``, never a hardcoded ``charter sync``, H1/#2831 — →
+   ``charter_source`` remediation — ``charter generate``; none for a legacy
+   bundle (#8098); never a hardcoded ``charter sync``, H1/#2831 — →
    ``charter synthesize`` → ``charter bundle validate``) when the caller
    passes ``auto_refresh=True`` AND the worktree has no uncommitted
    generated artifacts (FR-008). See :func:`_attempt_auto_refresh`'s
@@ -137,8 +137,7 @@ _DIRTY_SCOPE_PATHS: tuple[str, ...] = (
 # ``["spec-kitty", "charter"]`` tokens are hoisted; each call site appends
 # its own tail. The step-one command (H1, #2831) is NOT built from this
 # prefix — it is `shlex.split` straight from the freshness computer's own
-# `remediation` string, which may or may not sit under `charter` (e.g.
-# `spec-kitty upgrade --yes`).
+# `remediation` string, which may or may not sit under `charter`.
 _SPEC_KITTY_CHARTER_PREFIX: tuple[str, ...] = ("spec-kitty", "charter")
 
 
@@ -654,8 +653,7 @@ def _attempt_auto_refresh(
        :func:`~specify_cli.charter_runtime.freshness.computer.compute_freshness`
        already derived for ``charter_source`` (H3's F1/F2-aware
        ``remediation`` — ``spec-kitty charter generate --no-from-interview``
-       for "no charter at all", ``spec-kitty upgrade --yes`` for a legacy
-       bundle) — the same command the non-refresh blocking path shows the
+       for "no charter at all"; none for a legacy bundle, #8098) — the same command the non-refresh blocking path shows the
        operator, so auto-refresh can never claim to have "tried" something
        the operator's own ``blocked_reason`` already proves is a no-op.
        When ``remediation`` is ``None`` (the ``invalid``/cascading-``stale``

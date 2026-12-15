@@ -26,6 +26,7 @@ from kernel.atomic import observe_writes, stop_observing_writes
 from kernel.git import run_git, status_entries, tree_entry
 from specify_cli.consolidation.git_probes import mission_residue_context, path_is_under_worktrees
 from specify_cli.consolidation.workspace import remove_scratch_worktree
+from specify_cli.git.commit_signing import commit_command
 from specify_cli.git.ref_advance import RefAdvanceDirtyWorktreeError, advance_branch_ref
 from specify_cli.mission_metadata import load_meta, locked_update_meta
 
@@ -263,7 +264,7 @@ def _commit_in_scratch(
         return _refused(MetaBranchRefusal.STAGE_PATH_UNDER_WORKTREES, rel_meta)
     # ``--only`` needs no prior ``git add``; hooks still run.
     subprocess.run(
-        ["git", "-c", "commit.gpgsign=false", "commit", "--only", "-m", message, "--", rel_meta.as_posix()],
+        commit_command(scratch, "commit", "--only", "-m", message, "--", rel_meta.as_posix()),
         cwd=str(scratch),
         capture_output=True,
         check=True,

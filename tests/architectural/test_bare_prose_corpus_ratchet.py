@@ -45,10 +45,8 @@ exists to fix:
    proving the gate is load-bearing, not merely present.
 
 Growing the fixture requires editing ``tests/fixtures/
-bare_prose_corpus_baseline.json`` in the same PR with a recorded reason,
-mirroring ``tests/architectural/_baselines.yaml``'s per-PR edit policy
-(read directly as this module's precedent) -- adapted from a bare integer
-ceiling to a per-spec **signature**, since a bare count cannot distinguish
+bare_prose_corpus_baseline.json`` in the same PR with a recorded reason.
+The baseline is a per-spec **signature**, since a bare count cannot distinguish
 "the same specs are still flagged" from "different specs are now flagged".
 
 This test walks the real, on-disk ``kitty-specs/*/spec.md`` corpus at run

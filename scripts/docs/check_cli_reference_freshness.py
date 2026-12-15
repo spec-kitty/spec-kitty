@@ -2,15 +2,13 @@
 
 Implements ``contracts/check_cli_reference_freshness.md`` (FR-020 / NFR-001).
 
-Seven rule IDs:
+Six rule IDs:
 
 * ``REF-MISSING`` — a visible path is not named anywhere in the reference.
 * ``REF-EXTRA`` — the reference names a path that does not exist live.
 * ``REF-DEPRECATED-UNCLASSIFIED`` — a deprecated path lacks a classification banner.
 * ``REF-INTERNAL-LEAK`` — a path whose help starts with "Internal -" appears in
   the user-facing reference without an internal classification banner.
-* ``REF-SAAS-SYNC-OFF`` — env flag was not set; tracker / issue-search
-  paths could not be evaluated.
 * ``HELP-DRIFT`` — recorded summary or full help body differs from live
   (warning unless --strict-mode).
 * ``REF-HIDDEN-LEAK`` — a hidden path appears in the main reference body.
@@ -18,11 +16,9 @@ Seven rule IDs:
 
 from __future__ import annotations
 
-# CRITICAL: enforce env flags BEFORE any specify_cli import.
+# CRITICAL: set the environment BEFORE any specify_cli import.
 import os as _os  # noqa: E402
 
-_SAAS_SYNC_PRESET: bool = _os.environ.get("SPEC_KITTY_ENABLE_SAAS_SYNC") == "1"
-_os.environ.setdefault("SPEC_KITTY_ENABLE_SAAS_SYNC", "1")
 _os.environ.setdefault("SPEC_KITTY_NO_UPGRADE_CHECK", "1")
 
 import argparse  # noqa: E402
@@ -63,7 +59,6 @@ RULE_IDS: Final[tuple[str, ...]] = (
     "REF-EXTRA",
     "REF-DEPRECATED-UNCLASSIFIED",
     "REF-INTERNAL-LEAK",
-    "REF-SAAS-SYNC-OFF",
     "HELP-DRIFT",
     "REF-HIDDEN-LEAK",
 )
@@ -450,23 +445,9 @@ def evaluate_reference(
     entries: Sequence[CommandPathEntry],
     main_reference_text: str,
     agent_reference_text: str,
-    saas_sync_enabled: bool,
     strict_mode: bool = False,
 ) -> list[Finding]:
-    """Apply all seven freshness rules and return findings sorted by (rule_id, path)."""
-    if not saas_sync_enabled:
-        return [
-            Finding(
-                rule_id="REF-SAAS-SYNC-OFF",
-                severity="error",
-                path=(),
-                detail=(
-                    "SPEC_KITTY_ENABLE_SAAS_SYNC was not set before import; "
-                    "tracker/issue-search paths could not be evaluated."
-                ),
-            )
-        ]
-
+    """Apply all six freshness rules and return findings sorted by (rule_id, path)."""
     main_paths = extract_referenced_paths(main_reference_text)
     agent_paths = extract_referenced_paths(agent_reference_text)
     referenced_all: _RefMap = {**main_paths, **agent_paths}
@@ -562,14 +543,6 @@ def build_parser() -> argparse.ArgumentParser:
         action="store_true",
         help="Treat HELP-DRIFT as an error instead of a warning.",
     )
-    parser.add_argument(
-        "--saas-sync-was-set",
-        action="store_true",
-        help=(
-            "Internal: assert that SPEC_KITTY_ENABLE_SAAS_SYNC was set at "
-            "import time. Used by tests."
-        ),
-    )
     return parser
 
 
@@ -601,13 +574,6 @@ def main(argv: Sequence[str] | None = None) -> int:
         )
         return 2
 
-    saas_sync_enabled = _SAAS_SYNC_PRESET or _os.environ.get(
-        "SPEC_KITTY_ENABLE_SAAS_SYNC"
-    ) == "1"
-    if args.saas_sync_was_set and not saas_sync_enabled:
-        # Defensive: the assert flag is set but env was clean — refuse to claim clean.
-        saas_sync_enabled = False
-
     try:
         from specify_cli import app
         from specify_cli.cli.commands import register_commands
@@ -628,7 +594,6 @@ def main(argv: Sequence[str] | None = None) -> int:
         entries=entries,
         main_reference_text=args.reference.read_text(encoding="utf-8"),
         agent_reference_text=args.agent_reference.read_text(encoding="utf-8"),
-        saas_sync_enabled=saas_sync_enabled,
         strict_mode=args.strict_mode,
     )
 
@@ -645,8 +610,6 @@ def main(argv: Sequence[str] | None = None) -> int:
             encoding="utf-8",
         )
 
-    if not saas_sync_enabled:
-        return 3
     if any(f.severity == "error" for f in findings):
         return 1
     return 0

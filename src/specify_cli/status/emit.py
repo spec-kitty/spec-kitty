@@ -97,35 +97,24 @@ logger = logging.getLogger(__name__)
 _LEGACY_LANE_FIELD = "lane"
 
 # ---------------------------------------------------------------------------
-# Events package capability gate (T022, WP04)
+# Events package capability gate
 # ---------------------------------------------------------------------------
-# Detect at import time whether the installed spec_kitty_events supports the
-# genesis lane. spec_kitty_events 5.2.0 has no genesis member; 6.0.0+ will add
-# it. When genesis is absent from the installed package, fan-out for genesis
-# transitions is deliberately skipped rather than silently swallowed by pydantic
-# ValidationError in _build_payload_via_model. Canonical local persistence is
-# completely unaffected — fan-out is best-effort.
+# First-class resolved-binding bridge gate (FR-015 / IC-09, T049): detect at
+# import time whether the installed spec_kitty_events exposes
+# ``WPResolvedBindingChanged``. When absent, the fan-out for an off-transition
+# binding change is deliberately skipped (logged), NEVER a swallowed
+# ValidationError — local persistence is completely unaffected. When the event
+# ships and the pin is bumped, this gate resolves True on all installs and the
+# bridge lights up automatically with no code change here.
 #
-# NOTE: once spec-kitty-events 6.0.0 (genesis lane) ships and the pyproject.toml
-# constraint is bumped to >=6.0.0,<7.0.0, this gate resolves to True on all
-# installs and may eventually be removed.
+# The genesis-lane gate that used to sit beside it is gone: the lane arrived in
+# spec-kitty-events 6.0.0 and the dependency floor is far above that, so the
+# gate could only ever read True.
 try:
     import spec_kitty_events as _spec_kitty_events_mod
 
-    _EVENTS_SUPPORTS_GENESIS: bool = "genesis" in {lane.value for lane in _spec_kitty_events_mod.Lane}
-    # First-class resolved-binding bridge gate (FR-015 / IC-09, T049). Mirrors the
-    # genesis gate: detect at import time whether the installed spec_kitty_events
-    # exposes ``WPResolvedBindingChanged``. 6.1.0 does NOT; 6.2.0 (a SEPARATE
-    # cross-repo deliverable) will. When absent, the fan-out for an off-transition
-    # binding change is deliberately skipped (logged), NEVER a swallowed
-    # ValidationError — local persistence is completely unaffected. When the event
-    # ships and the pin is bumped, this gate resolves True on all installs and the
-    # bridge lights up automatically with no code change here.
     _EVENTS_SUPPORTS_RESOLVED_BINDING: bool = hasattr(_spec_kitty_events_mod, "WPResolvedBindingChanged")
-except (ImportError, AttributeError):
-    # ImportError: spec_kitty_events not installed. AttributeError: installed but
-    # lacks a Lane enum. Either way, treat both capabilities as unsupported.
-    _EVENTS_SUPPORTS_GENESIS = False
+except ImportError:
     _EVENTS_SUPPORTS_RESOLVED_BINDING = False
 
 
@@ -1353,7 +1342,7 @@ def _resolved_binding_fan_out(event: InnerStateChanged, mission_slug: str, repo_
     Only an annotation that actually carries a resolved binding fans out — a plain
     runtime annotation (``shell_pid``/note/subtask) is a no-op here.
 
-    Gated exactly like the genesis gate (:data:`_EVENTS_SUPPORTS_RESOLVED_BINDING`
+    Gated on an import-time capability probe (:data:`_EVENTS_SUPPORTS_RESOLVED_BINDING`
     / :func:`_status_fan_out`): when the installed ``spec_kitty_events`` lacks
     ``WPResolvedBindingChanged`` the fan-out is a **logged, intentional skip**,
     never a swallowed ``ValidationError``, and canonical local state is untouched.
@@ -1535,27 +1524,7 @@ def _status_fan_out(
     is non-raising and a no-op when no transport handler has been registered
     (open-core registers none).
     Canonical status persistence is never affected by handler failures.
-
-    Genesis compatibility gate (T022, WP04):
-    When the installed spec_kitty_events does not support the genesis lane
-    (i.e., spec_kitty_events < 6.0.0), fan-out for genesis transitions is
-    deliberately skipped. This is a logged, intentional skip — NOT a silent
-    swallowed ValidationError. Once spec_kitty_events 6.0.0 (genesis lane) is
-    installed, this gate resolves True and genesis seeds fan out normally.
     """
-    from_lane_str = str(event.from_lane)
-    to_lane_str = str(event.to_lane)
-    if (from_lane_str == "genesis" or to_lane_str == "genesis") and not _EVENTS_SUPPORTS_GENESIS:
-        logger.info(
-            "Skipping status fan-out for genesis transition (wp_id=%s from=%s to=%s); "
-            "installed spec_kitty_events lacks the genesis lane (needs >=6.0.0). "
-            "Canonical local state is unaffected.",
-            event.wp_id,
-            from_lane_str,
-            to_lane_str,
-        )
-        return
-
     # WPStatusChangeMetadata lives in the CORE status layer (not the INTEGRATION layer),
     # so importing it here does not cross the CORE→INTEGRATION boundary that
     # test_integration_boundary.py enforces; the actual transport wiring still routes

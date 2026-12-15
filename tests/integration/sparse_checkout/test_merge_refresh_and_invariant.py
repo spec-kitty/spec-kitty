@@ -19,6 +19,7 @@ verify the two git subprocess calls (``git reset --hard HEAD`` and
 from __future__ import annotations
 
 import contextlib
+import json
 import subprocess
 from pathlib import Path
 from unittest.mock import MagicMock, patch
@@ -30,6 +31,7 @@ from kernel.git import GitPath, StatusEntry
 from specify_cli.cli.commands.consolidate import _run_lane_based_consolidation
 from specify_cli.consolidation.config import MergeStrategy
 from specify_cli.lanes.compute import lane_created_branch
+from tests._meta_write_support import ACCEPTED_META_FIELDS
 from tests.lane_test_utils import commit_branch_implementation, create_lane_branches
 from tests._support.git_cli import real_git_command
 from tests.consolidation.executor_family import patch_executor_family
@@ -55,6 +57,9 @@ def _seed_reviewed_wp01(repo: Path, feature_dir: Path, manifest: MagicMock) -> N
     WP01. The evidence axis also reads a recorded planning commit, WP01's declared ownership, a
     change to it on the lane branch and an independent approval stamped at that lane tip.
     """
+    # #8176: a Mission no ref records is refused by the placement seam; record this one.
+    meta = {"mission_slug": feature_dir.name, "mission_type": "software-dev", "target_branch": "main", **ACCEPTED_META_FIELDS}
+    (feature_dir / "meta.json").write_text(json.dumps(meta) + "\n", encoding="utf-8")
     _write_wp_file(feature_dir, "WP01")
     _run(["git", "-C", str(repo), "add", "kitty-specs"])
     _run(["git", "-C", str(repo), "commit", "-m", "plan the mission"])

@@ -75,10 +75,17 @@ from mission_runtime.checkout_identity import (
     enforce_checkout_identity,
 )
 from mission_runtime.identity import handle_names_mission, mid8_from_slug, resolve_mid8
+from mission_runtime.lifecycle_phase import consolidation_closed, open_consolidation_record_after_landing
 
 # lane-worktree-model-hardening WP05 (ADR 2026-11-06-2/-3): the placement seam's one
 # "landed" reader, shared by the status read door and the FR-061 PRIMARY placement.
-from mission_runtime.landing import mission_has_landed
+from mission_runtime.landing import (
+    CONSOLIDATION_RECORD_FILENAME,
+    consolidation_run,
+    consolidation_run_in_progress,
+    consolidation_runtime_dir,
+    mission_has_landed,
+)
 from mission_runtime.resolution import (
     ActionContextError,
     IssueMatrixRefReadError,
@@ -97,6 +104,7 @@ from mission_runtime.resolution import (
     planning_write_ref,
     read_dir_for,
     resolve_action_context,
+    assert_consolidated_write_checkout,
     resolve_artifact_surface,
     resolve_create_time_write_target,
     resolve_placement_only,
@@ -114,6 +122,16 @@ from mission_runtime.owned_checkout import (
 )
 from mission_runtime.issue_matrix_partition import resolve_issue_matrix_partition
 from mission_runtime.mission_resolver_port import MissionResolver
+
+# The refusals the seam's callers catch (``refusals.py``); with ``ActionContextError``
+# they are the vocabulary consumers import from this root.
+from mission_runtime.refusals import (
+    CLAIM_ON_CONSOLIDATED_MISSION,
+    CONSOLIDATED_CHECKOUT_MISMATCH,
+    ClosedPhaseWriteRefused,
+    MissionSelectorAmbiguous,
+    StatusReadPathNotFound,
+)
 from mission_runtime.read_dir_degrade import (
     ReadDegradeStrategy,
     ReadDirDecision,
@@ -144,8 +162,16 @@ from mission_runtime.coord_remedy import (
 
 __all__ = [
     "ActionContextError",
+    # #8231: the refusal code of implement's claim on a coordination Mission whose consolidation has closed.
+    "CLAIM_ON_CONSOLIDATED_MISSION",
+    # #8149: the refusal code of a closed-phase write from a checkout that does not carry the landing.
+    "CONSOLIDATED_CHECKOUT_MISMATCH",
+    # #8149: consolidate's runtime-record file name; its one home is ``landing.py``.
+    "CONSOLIDATION_RECORD_FILENAME",
     "CheckoutIdentityError",
     "ClaimCommitUnresolved",
+    # ``refusals.py`` (#8149): a closed Mission's coordination write cannot land in the invoking checkout.
+    "ClosedPhaseWriteRefused",
     "CommitTarget",
     # coord-artifact-single-home-01M3V4BE WP03: the write-location accessor's
     # ``Establishment`` outcome enum (``write_location.py``).
@@ -160,6 +186,8 @@ __all__ = [
     "MissionContext",
     "MissionExecutionContext",
     "MissionResolver",
+    # ``refusals.py``: a handle that matches more than one Mission.
+    "MissionSelectorAmbiguous",
     "MissionTopology",
     "OwnedCheckout",
     "OwnedRefusalCode",
@@ -173,6 +201,8 @@ __all__ = [
     # coord-artifact-single-home-01M3V4BE WP03: the seed-operation result value
     # object (``write_location.py``) -- referenced by ``WriteLocation.seed``.
     "SeedReport",
+    # ``refusals.py``: no surface carries the requested Mission directory.
+    "StatusReadPathNotFound",
     # #7578 (IC-03): the ref-sourced status surface of ``commit_introducing_status_event``.
     "StatusRef",
     "TopologyManifestMismatch",
@@ -181,6 +211,7 @@ __all__ = [
     # result value object (``write_location.py``) -- the public face of
     # ``establish_coord_write_location`` / the future ``PlacementSeam.write_dir``.
     "WriteLocation",
+    "assert_consolidated_write_checkout",
     "assert_coord_write_materialized",
     "assert_topology_matches_manifest",
     # owned-checkout-lifecycle-authority WP07 review cycle 2 MEDIUM: the ONE
@@ -190,6 +221,14 @@ __all__ = [
     "classify_topology",
     # #7578 (IC-03): the general event-commit lookup (``claim_commit.py``).
     "commit_introducing_status_event",
+    # #8149: the one home of consolidate's runtime-record layout (the lifecycle-phase probe and
+    # ``specify_cli.consolidation.workspace`` both read it).
+    # #8149: marks a consolidate run as consolidation's open window for the phase probe.
+    # #8231: whether consolidation has closed, for callers that may not import ``LifecyclePhase``.
+    "consolidation_closed",
+    "consolidation_run",
+    "consolidation_run_in_progress",
+    "consolidation_runtime_dir",
     "coord_read_dir_for",
     "coordination_doctor_command",
     "declared_read_surface",
@@ -212,6 +251,8 @@ __all__ = [
     # derivation ``surface_resolver`` and finalize's COORD dirt probe share.
     "mission_file_basenames_for_kind",
     "mission_has_landed",
+    # #8149: a landed Mission whose consolidation record was left open (the write entry points warn).
+    "open_consolidation_record_after_landing",
     "placement_seam",
     "planning_checkout_missing_message",
     # #7860: one write-branch rule for the planning lane (workspace, claim base, evidence window).

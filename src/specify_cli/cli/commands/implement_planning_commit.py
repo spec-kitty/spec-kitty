@@ -11,6 +11,7 @@ from specify_cli.cli.console import console
 
 from specify_cli.cli.commands._commit_recipes import PROTECTED_PRIMARY_HINT, safe_commit_recipe
 from kernel.git import GitCommandError
+from mission_runtime import CLAIM_ON_CONSOLIDATED_MISSION, consolidation_closed, resolve_topology, routes_through_coordination
 from specify_cli.core.errors import PlacementResolutionRequired
 from specify_cli.git.protection_policy import ProtectionPolicy
 from specify_cli.meta_keys import TOPOLOGY_SOURCE_KEY, TopologySource
@@ -129,6 +130,31 @@ def _refuse_on_unreadable_planning_status(artifact_source_dir: Path) -> Iterator
         raise typer.Exit(1) from exc
 
 
+def refuse_claim_on_consolidated_mission(repo_root: Path, mission_slug: str) -> None:
+    """#8231: refuse to claim a work package of a coordination Mission whose consolidation has closed.
+
+    Since #8149 such a Mission's coordination writes leave the coordination branch, which nothing
+    integrates again, but the claim's planning commit and status transaction still route by topology
+    alone, so a claim used to commit part of its planning artifacts and then fail midway. Refused
+    here, before any planning or status commit. ``spec-kitty mission reopen`` returns the Mission to
+    work on its coordination branch. A Mission without coordination topology is not affected (it has
+    no coordination branch to strand).
+
+    Raises:
+        ValueError: ``CLAIM_ON_CONSOLIDATED_MISSION``, naming the reopen command.
+    """
+    if not routes_through_coordination(resolve_topology(repo_root, mission_slug)):
+        return
+    if not consolidation_closed(mission_slug, repo_root):
+        return
+    raise ValueError(
+        f"{CLAIM_ON_CONSOLIDATED_MISSION}: mission {mission_slug!r} has finished consolidating, so a work "
+        "package can no longer be claimed on it: its coordination branch is never integrated again. "
+        "Nothing was committed. To work on it again, re-open the Mission first: "
+        f'`spec-kitty mission reopen {mission_slug} --reason "<why>"`, then run implement again.'
+    )
+
+
 def _ensure_planning_artifacts_committed_git(
     repo_root: Path,
     feature_dir: Path,
@@ -166,6 +192,10 @@ def _ensure_planning_artifacts_committed_git(
     if structural:
         _print_structural_planning_refusal(structural)
         raise typer.Exit(1)
+
+    # #8231: a closed coordination Mission is refused here, after the structural check (#2464:
+    # nothing about placement pre-empts it) and before the coordination filter or any commit.
+    refuse_claim_on_consolidated_mission(repo_root, mission_slug)
 
     # #5232 / R-1b: the coord/flattened/primary decision is the seam's (C-005),
     # asked here, after the structural check, never earlier: a resolved

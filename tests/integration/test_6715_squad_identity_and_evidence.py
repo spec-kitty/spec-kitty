@@ -43,6 +43,7 @@ from tests.integration.test_6715_consolidate_lane_evidence import (
     setup_mission,
 )
 from tests.integration.test_6715_no_implementation_attestation import _attestation_mentions, _flat
+from tests._meta_write_support import record_fixture_acceptance
 
 pytestmark = [pytest.mark.integration, pytest.mark.git_repo, pytest.mark.timeout(1200)]
 
@@ -133,6 +134,7 @@ def test_partial_identity_self_approval_is_refused_everywhere(tmp_path: Path, to
     assert accepted.returncode != 0, f"accept must refuse the partial-identity self-approval:\n{_flat(accepted)[-2000:]}"
     assert "REVIEW_NOT_INDEPENDENT: WP01" in _flat(accepted), _flat(accepted)[-2000:]
 
+    record_fixture_acceptance(mission.repo, mission.slug)  # #8241: committed before the snapshot, so consolidate's helper call is a no-op
     main_before = _git(mission.repo, "rev-parse", "main")
     consolidated = _sk(mission, "consolidate", "--mission", mission.slug)
     output = _flat(consolidated)

@@ -643,7 +643,8 @@ def test_upgrade_migrates_a_prior_release_clone(tmp_path: Path, monkeypatch: pyt
 
     def _recording_apply(self: CommandSkillHyphenNamesMigration, project_path: Path, dry_run: bool = False) -> MigrationResult:
         migration_result = original_apply(self, project_path, dry_run=dry_run)
-        migration_results.append(migration_result)
+        if not dry_run:  # the plan's forecast dry-runs it first (#7993); count the real apply only
+            migration_results.append(migration_result)
         return migration_result
 
     monkeypatch.setattr(CommandSkillHyphenNamesMigration, "apply", _recording_apply)

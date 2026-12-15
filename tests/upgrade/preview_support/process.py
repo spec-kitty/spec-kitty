@@ -58,7 +58,6 @@ def child_environment(sandbox: Path, options: Mapping[str, str] | None = None) -
     env.update({key: value for key, value in (options or {}).items() if key in {"CI", "TERM", "COLUMNS"}})
     if not env["CI"]:
         del env["CI"]
-    env["SPEC_KITTY_ENABLE_SAAS_SYNC"] = "0"
     # Only the ceiling: this child owns its temp root on purpose (provenance probes read
     # ``env["TMPDIR"]``), but its git must still stop at the harness boundary instead of
     # resolving into whatever encloses the sandbox (#7076).
@@ -122,9 +121,8 @@ def _tty_process(argv: Sequence[str], cwd: Path, env: Mapping[str, str], timeout
 
 
 def run_process(argv: Sequence[str], cwd: Path, env: Mapping[str, str], *, timeout: float = 90, tty_output: bool = False) -> ProcessResult:
-    """Run with closed stdin and a bounded deadline; bind sync off last."""
+    """Run with closed stdin and a bounded deadline."""
     bound = dict(env)
-    bound["SPEC_KITTY_ENABLE_SAAS_SYNC"] = "0"
     start = time.monotonic()
     if tty_output:
         code, stdout, stderr = _tty_process(argv, cwd, bound, timeout)

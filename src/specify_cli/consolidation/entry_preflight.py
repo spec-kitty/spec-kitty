@@ -63,6 +63,7 @@ from specify_cli.consolidation.preflight_retarget import (
     retarget_write_branch_refusal,
     target_override_verdict,
 )
+from specify_cli.consolidation.preflight_acceptance import acceptance_not_recorded_refusal
 from specify_cli.consolidation.preflight_skip_worktree import skip_worktree_landing_refusal
 from specify_cli.consolidation.state import (
     ConsolidationState,
@@ -550,6 +551,24 @@ def _refuse_skip_worktree_landing_or_continue(main_repo: Path, mission_slug: str
     console.print(f"Error: {verdict.error_code}: {verdict.message}", markup=False, soft_wrap=True)
     console.print(f"  Next step: {verdict.next_step}", markup=False, soft_wrap=True)
     console.print(_protected_refusal_footer(get_state_path(main_repo, canonical_id).exists()), markup=False)
+    raise typer.Exit(1)
+
+
+def _refuse_unaccepted_mission_or_continue(main_repo: Path, mission_slug: str, target_branch: str | None = None) -> None:
+    """#8241: refuse, before any branch moves, a Mission whose acceptance was never recorded (``ACCEPTANCE_NOT_RECORDED``).
+
+    The verdict is :func:`~specify_cli.consolidation.preflight_acceptance.acceptance_not_recorded_refusal`, which
+    the ``--dry-run`` forecast and ``orchestrator-api consolidate-mission`` read too. Runs before the origin
+    gate and before the status directory is resolved (it is local and reads only ``meta.json``), so an
+    unaccepted Mission is told so before any remote is contacted. Pre-lock, so a refusal writes no merge
+    record (NFR-001); a run with a merge record is never refused by it.
+    """
+    verdict = acceptance_not_recorded_refusal(main_repo, mission_slug, target_branch=target_branch)
+    if verdict is None:
+        return
+    console.print(f"Error: {verdict.error_code}: {verdict.message}", markup=False, soft_wrap=True)
+    console.print(f"  Next step: {verdict.next_step}", markup=False, soft_wrap=True)
+    console.print(_protected_refusal_footer(False), markup=False)
     raise typer.Exit(1)
 
 

@@ -14,9 +14,7 @@ Three defects, proven through the real ``finalize-tasks`` typer command
 
 Fixture-patch pattern copied from
 ``tests/agent/test_agent_feature.py::test_uses_wp_frontmatter_requirement_refs_when_tasks_md_missing_refs``
-(the only existing CliRunner real-write finalize test), plus the autouse
-``SPEC_KITTY_ENABLE_SAAS_SYNC=0`` fixture from
-``test_feature_finalize_bootstrap.py``.
+(the only existing CliRunner real-write finalize test).
 """
 
 from __future__ import annotations
@@ -55,12 +53,6 @@ _SPEC_FIXTURE = """# Test Spec
 - **SC-001**: First success criterion.
 - **SC-002b**: A suffixed success criterion.
 """
-
-
-@pytest.fixture(autouse=True)
-def _disable_saas_sync_for_finalize_grammar_tests(monkeypatch: pytest.MonkeyPatch) -> None:
-    """Keep these tests on the offline finalize-tasks path (see CLAUDE.md test policy)."""
-    monkeypatch.setenv("SPEC_KITTY_ENABLE_SAAS_SYNC", "0")
 
 
 def _seed_mission(tmp_path: Path, *, spec_md: str, wp_refs: dict[str, list[str]], mission_type: str = "software-dev") -> Path:

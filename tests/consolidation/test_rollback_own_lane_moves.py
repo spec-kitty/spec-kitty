@@ -60,6 +60,7 @@ from specify_cli.status.models import ReviewResult
 from tests.terminus.canceled_dependency_support import ACTOR, REVIEWER
 from tests.terminus.conftest import CoordMission, git_rev, pin_planning_commit, run_terminus
 from tests.terminus.mixed_lane_support import transition
+from tests._meta_write_support import ACCEPTED_META_FIELDS
 
 pytestmark = [pytest.mark.integration, pytest.mark.git_repo]
 
@@ -152,6 +153,7 @@ def _write_meta(mission: CoordMission) -> None:
         "mid8": mission.mid8,
         "mission_number": None,
         "mission_type": "software-dev",
+        **ACCEPTED_META_FIELDS,
         "target_branch": _TARGET,
         "topology": "lanes",
         "purpose_tldr": "rollback own lane moves fixture",

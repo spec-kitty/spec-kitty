@@ -10,8 +10,8 @@ The rule is the census in ``_commit_scope_census.py`` (the single authority;
 this gate does not restate it). The gate runs it over every ``src/**/*.py``
 file and requires **zero** hits.
 
-**The allowlist is empty and stays empty.** There is no allowlist, no
-``_baselines.yaml`` entry and no count to ratchet (ADR
+**The allowlist is empty and stays empty.** There is no allowlist and no
+count to ratchet (ADR
 ``2026-09-30-1-allowlist-ratchets-are-priced-debt``; Decision
 ``01M4B2XJQ0JAHVXGVDNQBMF6XF``). The only exemptions are the two canonical
 owners, by symbol (Decision ``01M4B6FZNNSTP6DPN2AAEDEQHZ``): ``safe_commit``

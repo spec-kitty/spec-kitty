@@ -100,6 +100,7 @@ from specify_cli.consolidation.state import (
 )
 from specify_cli.mission_metadata import resolve_mission_identity
 from mission_runtime import (
+    consolidation_run,
     MissionArtifactKind,
     PlacementSeam,
     placement_seam,
@@ -110,6 +111,7 @@ from specify_cli.consolidation.coord_strand import (
 from specify_cli.consolidation.entry_preflight import (
     _refuse_protected_status_target_or_continue,
     _refuse_skip_worktree_landing_or_continue,
+    _refuse_unaccepted_mission_or_continue,
     _require_lanes_json_naming_mission_branch,
     _resolve_run_status_dir,
     _synthesize_no_lane_manifest,
@@ -1041,6 +1043,7 @@ def _hold_merge_lock_or_exit(main_repo: Path, canonical_id: str) -> None:
         raise
 
 
+@consolidation_run
 def _run_lane_based_consolidation(
     repo_root: Path,
     mission_slug: str,
@@ -1128,6 +1131,9 @@ def _run_lane_based_consolidation(
     # so it may precede the origin gate below.
     if rematerialize_coordination_surface(main_repo, mission_slug):
         seam = placement_seam(main_repo, mission_slug)
+    # #8241: a Mission whose acceptance was never recorded is refused first: the check is local
+    # (it reads meta.json only), so it precedes the origin gate's remote contact.
+    _refuse_unaccepted_mission_or_continue(main_repo, mission_slug, target_override)
     # #5780: the origin freshness check runs BEFORE the status dir is resolved (that
     # resolution can seed or commit the coordination surface) and before any branch moves.
     if not origin_gated:

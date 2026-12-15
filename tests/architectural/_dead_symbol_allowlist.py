@@ -39,8 +39,7 @@ The loader is **pure**: it imports no ``src/`` package and no other test
 module, and never walks the corpus. Errors are :class:`AllowlistSchemaError`
 with the message ``"{path}: {pointer}: [{rule}] {detail}"``.
 
-The allowlist *size* is deliberately not recorded in the YAML. It lives only in
-``_baselines.yaml`` (one authority per count).
+The allowlist *size* is deliberately not recorded anywhere.
 """
 
 from __future__ import annotations

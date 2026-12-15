@@ -524,16 +524,18 @@ def write_and_commit_acceptance_matrix(
     untracked residue.
     """
     from mission_runtime import MissionArtifactKind
-    from specify_cli.coordination.write_seam import write_artifact
+    from specify_cli.coordination.write_seam import WRITE_SUCCESS_STATUSES, restore_uncommitted_write, write_artifact
     from specify_cli.git.protection_policy import ProtectionPolicy
 
     resolved_policy = policy if policy is not None else ProtectionPolicy.resolve(repo_root)
     matrix_path = matrix_dir / MATRIX_FILENAME
 
+    prior = matrix_path.read_bytes() if matrix_path.exists() else None
+
     def _stage() -> tuple[Path, ...]:
         return (write_acceptance_matrix(matrix_dir, matrix),)
 
-    return write_artifact(
+    result = write_artifact(
         repo_root=repo_root,
         mission_slug=mission_slug,
         kind=MissionArtifactKind.ACCEPTANCE_MATRIX,
@@ -560,6 +562,11 @@ def write_and_commit_acceptance_matrix(
         primary_paths_created_this_invocation=frozenset({matrix_path}),
         owned=owned,
     )
+    # #8149: a commit the seam refused after staging (a protected target, for one) must not
+    # leave the matrix modified; the same restore the issue-verdict writer applies (#7971).
+    if result.status not in WRITE_SUCCESS_STATUSES:
+        restore_uncommitted_write(matrix_path, prior)
+    return result
 
 
 def read_acceptance_matrix(feature_dir: Path) -> AcceptanceMatrix | None:

@@ -37,6 +37,7 @@ from specify_cli.lanes.models import ExecutionLane, LanesManifest
 from specify_cli.lanes.persistence import read_lanes_json, write_lanes_json
 from specify_cli.lanes.worktree_allocator import allocate_lane_worktree
 from specify_cli.status import WP_WINDOW_KEY
+from tests._meta_write_support import record_fixture_acceptance
 from tests.integration import single_branch_window_support as sb
 from tests.terminus.canceled_dependency_support import (
     ACTOR,
@@ -826,6 +827,7 @@ def approve_single_branch(mission: ShapeMission, *, rewound: bool = False) -> No
             sb.commit_file(m, "src/m2/abandoned.py", "ABANDONED = True\n", "feat(WP02): abandoned attempt")
             sb.emit(m, "WP02", "planned", "alice", "--reason", "rewound: the attempt is abandoned")
         sb.build_and_approve(m, "WP02")
+        record_fixture_acceptance(mission.repo, mission.slug)
 
 
 def build_shape(tmp_path: Path, shape: str) -> ShapeMission:

@@ -1,25 +1,28 @@
-"""Curated public surface for the ``spec-kitty-doctrine`` wheel (FR-001).
+"""Curated public surface of the charter offering (FR-001).
 
 This module is the **single, enumerable manifest** of charter offering symbols that are
-externally consumable — the exact set the future standalone ``spec-kitty-doctrine``
-wheel is intended to export (FR-001 / FR-008). A maintainer can read one file,
+consumable from outside ``charter.offering``. A maintainer can read one file,
 ``charter/offering/api.py``, and see the complete public contract; the disposition-coupling
 and no-leak gates (``tests/architectural/test_charter_offering_public_surface.py``) keep
 this ``__all__`` from silently drifting off the WP01 census.
 
-Note (charter-code-topology-01M152G1, S5): the literal-surface wheel-closure
-pin this docstring previously cited
-(``tests/architectural/test_doctrine_wheel_closure.py::test_doctrine_api_pins_the_real_public_surface``)
-was deleted along with the rest of the dormant, never-built
-``spec-kitty-doctrine`` wheel groundwork (MAP-BUILD). ``test_charter_offering_public_surface.py``
-remains the live gate for this module's shape (importable, sorted,
-disposition-coupled, facade-routed); it does not additionally pin the exact
-symbol set as a frozen literal.
+It is core's seam for offering reads: those reads cut over to the ``spec-kitty-charter``
+service behind this module (ADR ``2026-10-03-1``), and the Python offering is replaced in
+place.
+
+History: the module was first written as the export list of a standalone
+``spec-kitty-doctrine`` wheel. That wheel was never built; its manifest, build hook and
+closure test (``test_doctrine_wheel_closure.py``) were deleted
+(charter-code-topology-01M152G1, S5), and the wheel split was closed as not planned
+(#3101; ADR ``2026-08-02-1``, Amendment 2026-12-13).
+``test_charter_offering_public_surface.py`` is the live gate for this module's shape
+(importable, sorted, disposition-coupled, facade-routed); it does not pin the exact symbol
+set as a frozen literal.
 
 Layering invariant (C-001)
 --------------------------
-``charter/offering/api.py`` exists **for the charter facades and the wheel**, not as a
-runtime door. The sanctioned reach stays ``runtime → charter.* facade → charter.offering``.
+``charter/offering/api.py`` exists **for the charter facades**, not as a runtime door. The
+sanctioned reach stays ``runtime → charter.* facade → charter.offering``.
 Runtime code under ``src/specify_cli/`` must NOT ``from charter.offering.api import …``
 directly; the charter facades (WP03) re-export these symbols *by object identity*
 and are the only sanctioned importers (see the offering reach-through boundary gate
@@ -29,13 +32,13 @@ Disposition provenance
 ----------------------
 Every symbol below is tagged ``PUBLIC`` in the authoritative disposition manifest
 ``tests/architectural/test_doctrine_census.py::DISPOSITION`` (WP01). ``FACADE-ONLY``
-paths (fronted by a charter facade but *not* part of the wheel's public contract)
+paths (fronted by a charter facade but *not* part of the public contract)
 and ``INTERNAL`` paths are deliberately absent — the negative guard
 ``tests/architectural/test_charter_offering_public_surface.py`` asserts that absence.
 
 Contract kind (C-003)
 ---------------------
-This is an in-process Python contract today (versioned via wheel semver + ``py.typed``), and
+This is an in-process Python contract today (it ships and is versioned with ``spec-kitty-cli``), and
 its types are **transitional**: the seam's return types become DTOs generated from the
 spec-kitty-charter OpenAPI contract (spec-kitty-charter ADR-0004, tracked in core by #6218).
 The hand-written types this module exports are recorded symbol by symbol — with today's type
@@ -73,8 +76,8 @@ from charter.offering.shared.language_catalog import LANGUAGE_TOKENS
 from charter.offering.model_task_routing.evaluator import RoutingRecommendation, evaluate
 from charter.offering.model_task_routing.loader import CatalogLoadResult, load
 
-#: The complete, curated charter offering public surface. This is the manifest the wheel
-#: exports and the set the wheel-closure gate pins. Keep it sorted and explicit;
+#: The complete, curated charter offering public surface: the set the charter facades
+#: re-export. Keep it sorted and explicit;
 #: every entry MUST carry a disposition of ``PUBLIC`` in the WP01 census manifest.
 __all__ = [
     "ArtifactKind",

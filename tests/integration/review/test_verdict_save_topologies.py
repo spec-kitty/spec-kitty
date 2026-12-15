@@ -893,7 +893,7 @@ def _missing_event_classification(
 
 
 @pytest.mark.stress
-def test_coordination_transaction_lock_negative_control_reports_exact_missing_event_cause(
+def test_without_the_transaction_lock_the_commit_door_refuses_the_stale_log_replace(
     tmp_path: Path,
 ) -> None:
     fixture = _build_fixture(tmp_path, MissionTopology.LANES_WITH_COORD)
@@ -928,9 +928,15 @@ def test_coordination_transaction_lock_negative_control_reports_exact_missing_ev
         release_b.set()
         second = output.get(timeout=30)
         results = [first, second]
-        assert all("lock:transaction" in result.seam_hits for result in results)
         assert all("staged_event_replace" in result.seam_hits for result in results)
-        assert _missing_event_classification(fixture, results) == "missing_authoritative_event"
+        # Re-pinned for #8096: without the transaction lock the second reviewer's stale log
+        # replace used to land and lose the first reviewer's committed event (the oracle then
+        # reported ``missing_authoritative_event``). The commit door now refuses that commit.
+        assert "lock:transaction" in first.seam_hits
+        assert first.exit_code == 0 and first.payload is not None, first
+        assert second.exit_code != 0, second
+        assert "STATUS_LOG_DROPS_COMMITTED_EVENTS" in second.output, second.output
+        assert _missing_event_classification(fixture, [first]) == "mutant_survived", "the first reviewer's event left the governed log"
     except Empty as exc:
         raise AssertionError("timed out waiting for mutated real-command results") from exc
     finally:

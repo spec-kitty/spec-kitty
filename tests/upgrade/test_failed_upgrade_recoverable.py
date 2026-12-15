@@ -317,9 +317,10 @@ def test_dry_run_leaves_metadata_byte_identical(tmp_path: Path) -> None:
 
 def test_genuine_pre_3x_project_stays_legacy_blocked(tmp_path: Path) -> None:
     """Assertion (4) -- negative guard: a project that was NEVER migrated
-    (no schema_version, no 3.x history) must still classify LEGACY and the
-    real gate must still block with SystemExit(4). This fix must not weaken
-    the gate for genuinely unmigrated projects (C-004)."""
+    (no schema_version, no 3.x history) must still be blocked by the real gate.
+    Its schema reads as absent, and since #8132 the upgrade floor blocks it first,
+    with SystemExit(1) instead of the LEGACY block's SystemExit(4). This fix must
+    not weaken the gate for genuinely unmigrated projects (C-004)."""
     project_root = tmp_path / "project"
     _write_genuine_pre_3x_metadata(project_root / ".kittify")
 
@@ -327,4 +328,6 @@ def test_genuine_pre_3x_project_stays_legacy_blocked(tmp_path: Path) -> None:
 
     with pytest.raises(SystemExit) as exc_info:
         check_schema_version(project_root, "plan")
-    assert exc_info.value.code == 4
+    # A pre-3.x project is also below the 3.2.7 upgrade floor, which blocks first (exit 1),
+    # as `spec-kitty upgrade` refuses it before looking at the schema (#8132).
+    assert exc_info.value.code == 1

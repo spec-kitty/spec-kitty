@@ -91,7 +91,6 @@ def _finalize(checkouts: OwnedCheckouts, monkeypatch: pytest.MonkeyPatch) -> Non
     _write_finalizable_tasks_md(checkouts)
     monkeypatch.chdir(checkouts.owned_root)
     monkeypatch.setenv("SPECIFY_REPO_ROOT", str(checkouts.owned_root))
-    monkeypatch.setenv("SPEC_KITTY_ENABLE_SAAS_SYNC", "0")
     result = runner.invoke(
         mission_app,
         [

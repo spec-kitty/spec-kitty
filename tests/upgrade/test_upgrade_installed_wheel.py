@@ -20,7 +20,7 @@ def test_installed_wheel_full_preview_has_no_source_leak(installed_wheel_venv: d
     python = installed_wheel_venv["python"]
     wheel = installed_wheel_venv["wheel"]
     env = {key: value for key, value in os.environ.items() if key not in {"PYTHONPATH", "SPEC_KITTY_TEMPLATE_ROOT"}}
-    env.update(HOME=str(tmp_path / "home"), SPEC_KITTY_HOME=str(tmp_path / "home/.kittify"), SPEC_KITTY_ENABLE_SAAS_SYNC="0")
+    env.update(HOME=str(tmp_path / "home"), SPEC_KITTY_HOME=str(tmp_path / "home/.kittify"))
     project = tmp_path / "project"
     project.mkdir()
     subprocess.run(["git", "init", "-q", "-b", "wheel"], cwd=project, check=True, env=env)

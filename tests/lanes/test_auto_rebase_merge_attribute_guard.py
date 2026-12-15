@@ -173,24 +173,16 @@ def test_a_signed_auto_rebase_merge_is_recorded_with_log_show_signature(tmp_path
     """R1 red-first: with ``log.showSignature=true`` and a signed merge commit, ``git show -s --format=%T`` printed gpg's
     verification before the tree id; the record step's tree comparison failed and the merge was undone.
 
-    The tool's own commit disables signing today, so the merge is signed here through the merge-conclusion
-    seam (a signing setup the read must survive, whoever signs).
+    The tool's own merge commit honours ``commit.gpgsign`` (#5197), so the production call signs it.
     """
     import subprocess
 
-    from specify_cli.git.merge_conclusion import conclude_in_progress_op
     from tests._support.gpg_signing import sign_commits_and_show_signatures, use_throwaway_signing_key
     from tests.lanes.test_auto_rebase_record import _clean_shape
 
     use_throwaway_signing_key(tmp_path, monkeypatch)
     root, worktree = _clean_shape(tmp_path)
     sign_commits_and_show_signatures(root)
-
-    def _signed(checkout: Path, *, env: dict[str, str] | None, message: str | None = None) -> subprocess.CompletedProcess[str]:
-        result: subprocess.CompletedProcess[str] = conclude_in_progress_op(checkout, env=env, message=message, disable_gpgsign=False)
-        return result
-
-    monkeypatch.setattr("specify_cli.lanes.auto_rebase.conclude_in_progress_op", _signed)
 
     report = _rebase(root, worktree)
 
@@ -200,3 +192,25 @@ def test_a_signed_auto_rebase_merge_is_recorded_with_log_show_signature(tmp_path
     assert "Good signature" in shown.stdout + shown.stderr, "fixture: the merge must be signed"
     assert report.merge_sha == head
     assert _refs_under(root, _PREFIX) == [f"{_PREFIX}{_LANE}/{head}"]
+
+
+def test_an_unusable_commit_signer_halts_before_the_merge_starts(tmp_path: Path) -> None:
+    """#5197: with ``commit.gpgsign`` true and a signer that cannot sign, the lane checkout is never merged into."""
+    from tests.lanes.test_auto_rebase_record import _clean_shape
+
+    root, worktree = _clean_shape(tmp_path)
+    signer = tmp_path / "broken-signer"
+    signer.write_text("#!/bin/sh\necho 'agent refused operation' >&2\nexit 1\n", encoding="utf-8")
+    signer.chmod(0o755)
+    for key, value in (("commit.gpgsign", "true"), ("gpg.format", "ssh"), ("gpg.ssh.program", str(signer)), ("user.signingkey", "ssh-ed25519 AAAAStandIn")):
+        _git(root, "config", key, value)
+    before = _git(worktree, "rev-parse", "HEAD")
+
+    report = _rebase(root, worktree)
+
+    assert report.succeeded is False, report
+    assert report.halt_reason is not None and "agent refused operation" in report.halt_reason
+    assert "nothing was merged" in report.halt_reason, report.halt_reason
+    assert _git(worktree, "rev-parse", "HEAD") == before
+    assert not (worktree / "other.py").exists(), "the Mission branch's file must not reach the lane checkout"
+    assert _refs_under(root, _PREFIX) == [], "a refused auto-rebase records nothing"

@@ -41,6 +41,7 @@ _logger = logging.getLogger(__name__)
 # module path (demoted, never deleted -- dead-port-disposition-01M1TZVN, FR-014).
 __all__ = [
     "LifecyclePhase",
+    "landing_carried_by",
     "resolve_lifecycle_phase",
 ]
 
@@ -52,7 +53,7 @@ _GIT_REV_VALID = 0
 
 
 class LifecyclePhase(enum.Enum):
-    """A mission's consolidation lifecycle phase (data-model.md, D2).
+    """A mission's consolidation lifecycle phase (data-model.md, D2; ADR 2026-07-30-1 Amendment 2026-12-13).
 
     Derived, never stored: :func:`resolve_lifecycle_phase` recomputes this on
     every call from ``meta.json`` + git branch state.
@@ -63,13 +64,27 @@ class LifecyclePhase(enum.Enum):
     #: legacy null-baseline mission (Target Ref never created) resolves to
     #: (C-003).
     PRE_CONSOLIDATION = "pre_consolidation"
-    #: ``baseline_merge_commit`` present AND the Target Ref branch still
-    #: exists (E1 -- lane consolidation landed, not yet published to trunk).
+    #: ``baseline_merge_commit`` present, the Target Ref exists AND consolidation
+    #: has not closed (#8149): consolidate's transaction record is still open (its
+    #: own late-bookkeeping window, or an interrupted run a ``consolidate --resume``
+    #: will finish), or the Mission does not read as landed (``mission reopen``
+    #: cleared ``merged_at``). The coordination branch is still integrated later,
+    #: so routing is the pre-#8149 E1 routing (coordination) -- unchanged.
+    CONSOLIDATING = "consolidating"
+    #: ``baseline_merge_commit`` present, the Target Ref exists, the consolidation
+    #: record is closed AND the landing has not reached the Primary Branch (E1 --
+    #: lane consolidation landed on the Target Ref, not yet published to trunk).
+    #: Nothing integrates the coordination branch again (#8149), so every
+    #: coordination-partition write routes to the Target Ref.
     CONSOLIDATED = "consolidated"
-    #: ``baseline_merge_commit`` present AND the Target Ref is absent AND
-    #: terminal-completion evidence a consolidation produces is present (E2
-    #: -- published to trunk, Target Ref deleted). C-003 disambiguation: NOT
-    #: "Target Ref absent" alone.
+    #: ``baseline_merge_commit`` present, the consolidation record closed, AND the
+    #: landing reached the Primary Branch (E2 -- published to trunk). Two proofs
+    #: (#8149 widened the original one): the Target Ref IS the Primary Branch, or
+    #: the Primary Branch tip (local or its ``origin`` tracking ref) carries the
+    #: Mission's ``meta.json`` with the same ``baseline_merge_commit`` -- a
+    #: content-presence check, so a squash merge counts. The original proof stays:
+    #: the Target Ref is absent AND terminal-completion evidence is present
+    #: (C-003 disambiguation: NOT "Target Ref absent" alone).
     PUBLISHED = "published"
 
 
@@ -132,8 +147,8 @@ def _primary_feature_dir(
     return feature_dir
 
 
-def _read_baseline_merge_commit(feature_dir: Path) -> str:
-    """Read the raw ``baseline_merge_commit`` field, ``""`` when absent/blank.
+def _read_landing_meta(feature_dir: Path) -> dict[str, object]:
+    """Read the PRIMARY ``meta.json`` the phase probe needs, ``{}`` when absent or unreadable.
 
     Routed through the ONE public fail-closed reader
     (:func:`specify_cli.core.paths.load_meta_fail_closed`, FR-007 / #3140) so a
@@ -166,11 +181,19 @@ def _read_baseline_merge_commit(feature_dir: Path) -> str:
             "by the mission-status fail-closed reader.",
             feature_dir / "meta.json",
         )
-        return ""
-    if not meta:
-        return ""
+        return {}
+    return dict(meta) if isinstance(meta, dict) else {}
+
+
+def _baseline_of(meta: dict[str, object]) -> str:
+    """The raw ``baseline_merge_commit`` field, ``""`` when absent/blank."""
     value = meta.get("baseline_merge_commit")
     return str(value).strip() if value else ""
+
+
+def _read_baseline_merge_commit(feature_dir: Path) -> str:
+    """Read the raw ``baseline_merge_commit`` field, ``""`` when absent/blank (see :func:`_read_landing_meta`)."""
+    return _baseline_of(_read_landing_meta(feature_dir))
 
 
 def _target_ref_exists(repo_root: Path, target_branch: str) -> bool:
@@ -243,6 +266,141 @@ def _all_work_packages_done(feature_dir: Path) -> bool:
     )
 
 
+def _consolidation_still_open(meta: dict[str, object], feature_dir: Path, main_root: Path) -> bool:
+    """Whether this landed Mission's consolidation has NOT closed yet (#8149).
+
+    Open while a ``consolidate`` run executes in this process (its pre-claim steps and a re-run
+    that finishes a refused teardown integrate the coordination branch too), while consolidate's
+    transaction record exists (keyed like consolidate keys it,
+    ``record_key_for_identity``: the ``mission_id``, else the Mission directory name), and while
+    the Mission does not read as landed (:func:`mission_runtime.landing.mission_has_landed`, the
+    reopen-aware ``merged_at`` marker): ``mission reopen`` clears that marker but keeps
+    ``baseline_merge_commit``, and a reopened Mission works on its coordination branch again.
+    """
+    from mission_runtime.landing import consolidation_record_open, consolidation_run_in_progress, mission_has_landed
+
+    if consolidation_run_in_progress():
+        return True
+    return consolidation_record_open(_consolidation_record_key(meta, feature_dir), main_root) or not mission_has_landed(feature_dir)
+
+
+def _consolidation_record_key(meta: dict[str, object], feature_dir: Path) -> str:
+    """The key consolidate files its record under: the ``mission_id``, else the Mission directory name."""
+    mission_id = meta.get("mission_id")
+    return mission_id.strip() if isinstance(mission_id, str) and mission_id.strip() else feature_dir.name
+
+
+#: The phases in which a Mission's consolidation has closed. The one definition: the #8149
+#: placement gate (``resolution.py``) and :func:`consolidation_closed` both read it.
+CONSOLIDATION_CLOSED_PHASES: frozenset[LifecyclePhase] = frozenset({LifecyclePhase.CONSOLIDATED, LifecyclePhase.PUBLISHED})
+
+
+def consolidation_closed(mission_slug: str, repo_root: Path, *, resolver: MissionResolver | None = None) -> bool:
+    """#8231: whether this Mission's consolidation has closed (:attr:`LifecyclePhase.CONSOLIDATED` or ``PUBLISHED``).
+
+    The public answer for callers outside the package, which may not import
+    :class:`LifecyclePhase` (ADR 2026-06-07-1). The same phase authority the placement seam reads
+    (#8149, ADR 2026-07-30-1 Amendment 2026-12-13), so the two can never disagree.
+    """
+    return resolve_lifecycle_phase(mission_slug, repo_root, resolver=resolver) in CONSOLIDATION_CLOSED_PHASES
+
+
+def open_consolidation_record_after_landing(mission_slug: str, repo_root: Path, *, resolver: MissionResolver | None = None) -> Path | None:
+    """#8149: the consolidation record a landed Mission still has open while no run executes here, else ``None``.
+
+    In that state the Mission reads CONSOLIDATING, so a coordination write keeps its
+    coordination placement, which only ``consolidate --resume`` lands. The placement is right for
+    an interrupted run and wrong for an abandoned one; nothing here can tell them apart, so the
+    write entry points use this to tell the operator.
+    """
+    from mission_runtime.landing import CONSOLIDATION_RECORD_FILENAME, consolidation_run_in_progress, consolidation_runtime_dir, mission_has_landed
+    from specify_cli.core.paths import get_main_repo_root
+
+    feature_dir = _primary_feature_dir(mission_slug, repo_root, resolver=resolver)
+    meta = _read_landing_meta(feature_dir)
+    if not _baseline_of(meta) or consolidation_run_in_progress() or not mission_has_landed(feature_dir):
+        return None
+    record = consolidation_runtime_dir(_consolidation_record_key(meta, feature_dir), get_main_repo_root(repo_root)) / CONSOLIDATION_RECORD_FILENAME
+    return record if record.is_file() else None
+
+
+def _meta_blob_at(main_root: Path, ref: str, path: str) -> str | None:
+    """The text of ``<ref>:<path>``, ``None`` when *ref* does not exist or holds no such path.
+
+    *ref* is verified first, so a missing ref answers ``None`` (the caller probes two candidate
+    refs, either of which may be absent) and only a timeout raises.
+    """
+    if not _rev_is_valid(main_root, ref):
+        return None
+    try:
+        result = subprocess.run(
+            ["git", "cat-file", "-p", f"{ref}:{path}"],
+            cwd=main_root,
+            capture_output=True,
+            text=True,
+            timeout=_GIT_PROBE_TIMEOUT,
+            check=False,
+        )
+    except subprocess.TimeoutExpired as exc:
+        raise LifecyclePhaseProbeError(f"git cat-file -p {ref}:{path} timed out in {main_root}") from exc
+    return result.stdout if result.returncode == _GIT_REV_VALID else None
+
+
+def _landing_reached_primary(main_root: Path, target_branch: str, feature_dir: Path, baseline: str) -> bool:
+    """#8149: has this Mission's landing reached the Primary Branch while its Target Ref still exists?
+
+    True when the Target Ref is the Primary Branch itself, or when the Primary Branch tip -- the
+    local branch or its ``origin`` tracking ref, so a pull request merged on the remote counts
+    before a local pull -- carries the Mission's ``meta.json`` recording the same
+    ``baseline_merge_commit``. Content presence, not ancestry, so a squash merge counts (D1).
+    """
+    import json
+
+    from kernel.project_layout import KITTY_SPECS_DIR
+    from specify_cli.core.git_ops import resolve_primary_branch
+
+    primary_branch = resolve_primary_branch(main_root, bias=False)
+    if target_branch == primary_branch:
+        return True
+    marker = f"{KITTY_SPECS_DIR}/{feature_dir.name}/meta.json"
+    for ref in (f"refs/heads/{primary_branch}", f"refs/remotes/origin/{primary_branch}"):
+        text = _meta_blob_at(main_root, ref, marker)
+        if text is None:
+            continue
+        try:
+            published = json.loads(text)
+        except ValueError:
+            continue
+        if isinstance(published, dict) and _baseline_of(published) == baseline:
+            return True
+    return False
+
+
+def landing_carried_by(mission_slug: str, repo_root: Path, checkout: Path, *, resolver: MissionResolver | None = None) -> bool:
+    """#8149: does *checkout*'s ``HEAD`` carry this Mission's landing?
+
+    True when the commit checked out in *checkout* holds the Mission's ``meta.json`` with the
+    same recorded ``baseline_merge_commit``. Content presence, not ref existence, so any branch
+    made from the landed target or the Primary Branch qualifies, whatever its name.
+    """
+    import json
+
+    from kernel.project_layout import KITTY_SPECS_DIR
+
+    feature_dir = _primary_feature_dir(mission_slug, repo_root, resolver=resolver)
+    baseline = _baseline_of(_read_landing_meta(feature_dir))
+    if not baseline:
+        return False
+    text = _meta_blob_at(checkout, "HEAD", f"{KITTY_SPECS_DIR}/{feature_dir.name}/meta.json")
+    if text is None:
+        return False
+    try:
+        carried = json.loads(text)
+    except ValueError:
+        return False
+    return isinstance(carried, dict) and _baseline_of(carried) == baseline
+
+
 def resolve_lifecycle_phase(
     mission_slug: str,
     repo_root: Path,
@@ -258,19 +416,26 @@ def resolve_lifecycle_phase(
     the two can never disagree (NFR-001, no split-brain).
 
     Signal (NFR-004 -- no new git subprocess on the pre-consolidation happy
-    path):
+    path; ADR 2026-07-30-1 Amendment 2026-12-13 for steps 3-5):
 
     1. ``baseline_merge_commit`` absent → :attr:`LifecyclePhase.PRE_CONSOLIDATION`
        (zero subprocess calls -- the common case).
-    2. ``baseline_merge_commit`` present AND the Target Ref branch exists →
-       :attr:`LifecyclePhase.CONSOLIDATED` (E1).
-    3. ``baseline_merge_commit`` present AND the Target Ref is absent AND
-       terminal-completion evidence is present →
-       :attr:`LifecyclePhase.PUBLISHED` (E2).
-    4. ``baseline_merge_commit`` present AND the Target Ref is absent AND NO
-       terminal-completion evidence → :attr:`LifecyclePhase.PRE_CONSOLIDATION`
-       (C-003: a never-created Target Ref is also "absent"; the safe default
-       is pre-consolidation, never a false E2).
+    2. ``baseline_merge_commit`` present AND the Target Ref is absent →
+       :attr:`LifecyclePhase.PUBLISHED` (E2) when terminal-completion evidence
+       is present, else :attr:`LifecyclePhase.PRE_CONSOLIDATION` (C-003: a
+       never-created Target Ref is also "absent"; the safe default is
+       pre-consolidation, never a false E2).
+    3. The Target Ref exists AND consolidation has not closed -- consolidate's
+       transaction record is open (its own late-bookkeeping window), or the
+       Mission does not read as landed (reopened) →
+       :attr:`LifecyclePhase.CONSOLIDATING` (no git subprocess beyond step 2's
+       and the landed reader's event-log read).
+    4. The record is closed AND the landing reached the Primary Branch (the
+       Target Ref is the Primary Branch, or the Primary Branch tip carries the
+       Mission's landing) → :attr:`LifecyclePhase.PUBLISHED` (E2). "The Target
+       Ref still exists" no longer stands in for "not yet published" (#8149): a
+       feature branch merged by pull request and kept is published.
+    5. Otherwise → :attr:`LifecyclePhase.CONSOLIDATED` (E1).
 
     ``get_feature_target_branch`` itself stays UNROUTED (C-003) -- the
     branch-existence probe lives here, not in that foundation reader.
@@ -283,7 +448,8 @@ def resolve_lifecycle_phase(
             canonicalization. ``None`` preserves historical behaviour.
     """
     feature_dir = _primary_feature_dir(mission_slug, repo_root, resolver=resolver)
-    baseline = _read_baseline_merge_commit(feature_dir)
+    meta = _read_landing_meta(feature_dir)
+    baseline = _baseline_of(meta)
     if not baseline:
         return LifecyclePhase.PRE_CONSOLIDATION
 
@@ -291,12 +457,15 @@ def resolve_lifecycle_phase(
 
     main_root = get_main_repo_root(repo_root)
     target_branch = get_feature_target_branch(repo_root, mission_slug)
-    if _target_ref_exists(main_root, target_branch):
-        return LifecyclePhase.CONSOLIDATED
-
-    if _terminal_completion_evidence(feature_dir):
+    if not _target_ref_exists(main_root, target_branch):
+        if _terminal_completion_evidence(feature_dir):
+            return LifecyclePhase.PUBLISHED
+        return LifecyclePhase.PRE_CONSOLIDATION
+    if _consolidation_still_open(meta, feature_dir, main_root):
+        return LifecyclePhase.CONSOLIDATING
+    if _landing_reached_primary(main_root, target_branch, feature_dir, baseline):
         return LifecyclePhase.PUBLISHED
-    return LifecyclePhase.PRE_CONSOLIDATION
+    return LifecyclePhase.CONSOLIDATED
 
 
 def _rev_is_valid(repo_root: Path, rev: str) -> bool:
@@ -404,7 +573,7 @@ def content_present_at_primary_tip(
         LifecyclePhaseProbeError: When the underlying ``git`` probe fails for
             a reason other than "the path is genuinely absent at this rev".
     """
-    from specify_cli.core.constants import KITTY_SPECS_DIR
+    from kernel.project_layout import KITTY_SPECS_DIR
     from specify_cli.core.git_ops import resolve_primary_branch
     from specify_cli.core.paths import get_main_repo_root
 

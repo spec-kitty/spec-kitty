@@ -361,7 +361,7 @@ def _consolidated_target_dir(repo_root: Path, mission_slug: str, owned: OwnedChe
     """
     from specify_cli.coordination.status_service import StatusSurfaceRefUnreadable
     from specify_cli.coordination.surface_resolver import WorktreeRegistryUnavailable
-    from specify_cli.missions._read_path_resolver import StatusReadPathNotFound
+    from mission_runtime import StatusReadPathNotFound
     from specify_cli.status import StatusReadSource, resolve_status_read
 
     try:

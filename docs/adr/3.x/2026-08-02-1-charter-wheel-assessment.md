@@ -5,7 +5,7 @@ status: Accepted
 doc_status: active
 kind: ADR
 date: '2026-08-02'
-updated: '2026-08-02T00:00:00Z'
+updated: '2026-12-13T00:00:00Z'
 ---
 
 ## Context and Problem Statement
@@ -35,7 +35,7 @@ the sequencing decision, so the follow-on is mechanical rather than exploratory:
   block, so it was invisible to that specific blind spot, not to function-scope imports in
   general. A gate that cannot fail on the one violation it nominally guards is worse than no
   gate: it manufactures false confidence.
-- **WP12 / FR-009+FR-010** minted [`src/kernel/pyproject.toml`](../../../src/kernel/pyproject.toml)
+- **WP12 / FR-009+FR-010** minted `src/kernel/pyproject.toml`
   (`spec-kitty-kernel`, zero first-party dependencies — the true root of the chain) and
   closed `src/doctrine/pyproject.toml` with its real
   `spec-kitty-kernel` dependency plus a working hatchling build hook for the **out-of-tree**
@@ -291,5 +291,78 @@ decision rather than a footnote.
   - [`tests/architectural/test_charter_no_specify_cli_import.py`](../../../tests/architectural/test_charter_no_specify_cli_import.py) — the AST-walk gate this ADR's claim rests on
   - [`tests/architectural/test_layer_rules.py`](../../../tests/architectural/test_layer_rules.py) — the pytestarch layer rule; does not catch imports nested inside `try`/`except` handlers (the exact shape of the deleted edge), so it stayed green with the violation present
   - `tests/architectural/test_doctrine_wheel_closure.py` — non-vacuous doctrine manifest closure (removed along with the rest of this dormant wheel groundwork by mission `charter-code-topology-01M152G1`)
-  - [`src/kernel/pyproject.toml`](../../../src/kernel/pyproject.toml), `src/doctrine/pyproject.toml`, `src/doctrine/hatch_build.py`
+  - `src/kernel/pyproject.toml`, `src/doctrine/pyproject.toml`, `src/doctrine/hatch_build.py`
 - Runbook precedent: [`docs/migrations/shared-package-boundary-cutover.md`](../../migrations/shared-package-boundary-cutover.md)
+
+## Amendment 2026-12-13: the wheel cutover was canceled; what stays and what goes
+
+**Status of this amendment:** Accepted (2026-12-13). The operator accepted the whole
+amendment, not only the manifest removal, during the landing pass of
+[PR #8195](https://github.com/spec-kitty/spec-kitty/pull/8195). The rest of this record
+stays Accepted and its body is unchanged apart from two links to the deleted kernel
+manifest, which are now code spans. Prepared by the Custodian Laboratory (Operation
+Unfinished Business, Phase II, stream A).
+
+**What happened after this record.** The cutover this record sequenced did not happen and is
+no longer planned:
+
+- The `spec-kitty-doctrine` manifest and its build hook were deleted, and `src/doctrine` moved
+  to `src/charter/offering` (mission `charter-code-topology-01M152G1`, S2a and S5). The
+  closure test `test_doctrine_wheel_closure.py` went with them.
+- ADR [2026-10-12-2](../4.x/2026-10-12-2-charter-extraction-to-its-own-repository.md) extended
+  this record towards a charter package in its own repository, and was Superseded on
+  2026-10-19 by `spec-kitty-charter` ADR-0008 and ADR-0010: the Python charter stays in core
+  until it is retired, and nothing Python moves out.
+- [#3101](https://github.com/spec-kitty/spec-kitty/issues/3101), the parent of the deferred
+  issue set in (d), was closed as not planned on 2026-10-22 with that reason.
+
+**What still holds.**
+
+- **(a) The extractability claim, as scoped.** `src/charter` has no static `specify_cli`
+  import, and `tests/architectural/test_charter_no_specify_cli_import.py` still enforces it.
+  The claim is about import edges only, as (a) already says.
+- **The no-partial rule** of ADR 2026-04-25-1 (C-007). It is a rule of that record and does
+  not depend on this cutover.
+
+**What this amendment withdraws.**
+
+- **(b) and (c): the kernel, doctrine, charter publish sequence and its enforcement
+  analogues.** There is no doctrine wheel and no planned charter wheel, so there is no
+  sequence to keep. The extensions to `test_pyproject_shape.py` and to a clean-install job
+  that (c) describes are not owed.
+- **(d) as a set owned by "the cutover follow-on".** The follow-on does not exist. Each
+  issue stands or falls on its own record.
+- **The Confirmation section.** Its test (three published wheels installed into a fresh
+  environment) cannot be run and is not planned.
+- **Option C is the present state in fact**, although by a different route than the one this
+  record weighed: kernel and charter stay in the root wheel, and the charter is replaced in
+  place by a service behind `charter.offering.api` (ADR
+  [2026-10-03-1](../4.x/2026-10-03-1-charter-read-write-service-strangler.md)).
+
+**The kernel manifest.** `src/kernel/pyproject.toml` was minted as the root of the
+three-wheel chain. With the chain gone it had no consumer: no workflow built or published
+it, the root wheel excluded it, and nothing imported or read it. It was also inaccurate. It
+declared `dependencies = []` and called the package "zero-dependency", while `kernel`
+imports three third-party packages (`ruamel.yaml`, `platformdirs`, `re2`); a wheel built
+from it installed and some of its submodules then failed to import (Custodian Laboratory,
+stream B, probe B). The change that carries this amendment removes the manifest, the root
+wheel's exclude entry that existed only for it, and the packaging test that named it. A
+generic check replaces that test: no file named `pyproject.toml` or `hatch_build.py` may
+ship in the root wheel at any depth
+(`tests/cross_cutting/packaging/test_packaging_safety.py`), so the defect of #3163 stays
+guarded without the exclude.
+
+**Three things this amendment keeps apart.** *Logical modularity*: `kernel` stays the
+lowest layer, with its rule (no first-party imports) and its gates unchanged. *Independent
+utility*: `kernel` can be imported and tested without the layers above it, and that stays
+true. *Distribution topology*: `kernel` ships inside the `spec-kitty-cli` wheel and nowhere
+else. Only the third is the subject here. Having no wheel of its own says nothing against
+the kernel boundary.
+
+**What this amendment does not decide.** Whether any part of core should be distributed
+separately in future. No current record asks for it. If that changes, a new record should
+start from the dependencies `kernel` has then, not from the deleted manifest.
+
+**Rejected alternative.** Keeping the kernel manifest as dormant groundwork. It would
+have needed its dependencies declared and a build check, or it stayed wrong; and it needed
+a named consumer, which no current record provides.

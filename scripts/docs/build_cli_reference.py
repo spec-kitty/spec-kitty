@@ -19,10 +19,9 @@ passed.
 
 from __future__ import annotations
 
-# CRITICAL: enforce env flags BEFORE any specify_cli import.
+# CRITICAL: set the environment BEFORE any specify_cli import.
 import os as _os
 
-_os.environ.setdefault("SPEC_KITTY_ENABLE_SAAS_SYNC", "1")
 _os.environ.setdefault("SPEC_KITTY_NO_UPGRADE_CHECK", "1")
 
 import argparse
@@ -129,7 +128,6 @@ def capture_help(
     proc_env = dict(_os.environ)
     if env:
         proc_env.update(env)
-    proc_env.setdefault("SPEC_KITTY_ENABLE_SAAS_SYNC", "1")
     proc_env.setdefault("SPEC_KITTY_NO_UPGRADE_CHECK", "1")
     proc_env.setdefault("NO_COLOR", "1")
     proc_env.setdefault("TERM", "dumb")
@@ -394,10 +392,6 @@ def _generate_for_target(
 def main(argv: Sequence[str] | None = None) -> int:
     parser = build_parser()
     args = parser.parse_args(argv)
-
-    if _os.environ.get("SPEC_KITTY_ENABLE_SAAS_SYNC") != "1":
-        sys.stderr.write("BUILD-ENV-MISSING-SAAS-SYNC\n  SPEC_KITTY_ENABLE_SAAS_SYNC=1 must be set before import.\n")
-        return 3
 
     # Import the live typer surface (lazy to keep the script importable
     # under unit-test environments that mock specify_cli).

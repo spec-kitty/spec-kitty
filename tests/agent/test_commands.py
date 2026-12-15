@@ -12,6 +12,7 @@ from typer.testing import CliRunner
 
 from specify_cli import app as cli_app
 from tests.lane_test_utils import write_single_lane_manifest
+from tests._meta_write_support import ACCEPTED_META_FIELDS
 
 pytestmark = pytest.mark.fast
 
@@ -35,7 +36,7 @@ def _compatible_project_cwd(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> 
     """Run full-app command tests from a schema-compatible project root."""
     kittify = tmp_path / ".kittify"
     kittify.mkdir(exist_ok=True)
-    (kittify / "metadata.yaml").write_text("spec_kitty:\n  schema_version: 3\n", encoding="utf-8")
+    (kittify / "metadata.yaml").write_text("spec_kitty:\n  version: 3.2.7\n  schema_version: 3\n", encoding="utf-8")
     (kittify / "config.yaml").write_text("project:\n  name: test\n", encoding="utf-8")
     (tmp_path / "kitty-specs").mkdir(exist_ok=True)
     monkeypatch.chdir(tmp_path)
@@ -295,6 +296,7 @@ def test_merge_dry_run_outputs_lane_payload(monkeypatch, tmp_path: Path) -> None
     feature_dir = repo_root / "kitty-specs" / "010-test-feature"
     feature_dir.mkdir(parents=True)
     write_single_lane_manifest(feature_dir, wp_ids=("WP01", "WP02"), target_branch="main")
+    (feature_dir / "meta.json").write_text(json.dumps(ACCEPTED_META_FIELDS), encoding="utf-8")  # #8241: an accepted Mission
 
     def fake_run_command(cmd, capture=False, **_kwargs):
         if cmd[:4] == ["git", "rev-parse", "--verify", "refs/heads/main"]:
@@ -483,6 +485,7 @@ def test_merge_json_dry_run_honors_keep_flags(monkeypatch, tmp_path: Path) -> No
     feature_dir = repo_root / "kitty-specs" / "010-test-feature"
     feature_dir.mkdir(parents=True)
     write_single_lane_manifest(feature_dir, target_branch="main")
+    (feature_dir / "meta.json").write_text(json.dumps(ACCEPTED_META_FIELDS), encoding="utf-8")  # #8241: an accepted Mission
 
     def fake_run_command(cmd, capture=False, **_kwargs):
         if cmd[:4] == ["git", "rev-parse", "--verify", "refs/heads/main"]:

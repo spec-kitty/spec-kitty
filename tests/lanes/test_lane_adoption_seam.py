@@ -43,11 +43,6 @@ from tests.specify_cli.cli.commands.agent.test_claim_ancestry_gate import (
 pytestmark = [pytest.mark.fast, pytest.mark.git_repo]
 
 
-@pytest.fixture(autouse=True)
-def _enable_saas_sync_feature_flag(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setenv("SPEC_KITTY_ENABLE_SAAS_SYNC", "0")
-
-
 def _write_two_lane_manifest(repo: Path, planning_commit_sha: str) -> None:
     """Legacy-topology mission with a dependent lane-b and a recorded pin.
 

@@ -28,6 +28,7 @@ from tests.integration.test_single_branch_approval_windows import (
     on_target,
     tip,
 )
+from tests._meta_write_support import record_fixture_acceptance
 
 pytestmark = [pytest.mark.integration, pytest.mark.git_repo, pytest.mark.usefixtures("orchestrator_experimental_opt_in")]
 
@@ -62,6 +63,7 @@ def test_orchestrator_preflight_failed_carries_reused_code(minted_template: tupl
     m = checkout(minted_template, tmp_path, monkeypatch)
     build_and_approve(m, "WP01")
     build_and_approve(m, "WP02")
+    record_fixture_acceptance(m.repo, m.slug)  # #8241: consolidate-mission refuses an unaccepted Mission
     late = commit_file(m, "src/m1/late.py", "LATE = 1\n", "feat: unreviewed change after the last approval")
     before = {ref: tip(m, ref) for ref in (TARGET, m.mission_branch)}
 

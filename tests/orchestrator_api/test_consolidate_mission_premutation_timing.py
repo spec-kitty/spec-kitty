@@ -40,6 +40,7 @@ from specify_cli.orchestrator_api.consolidation import consolidate_mission
 from specify_cli.status import read_events, reduce
 from tests.consolidation.approval_stamps import restamp_log_at_lane_tips
 from tests.integration.test_merge_lane_planning_data_loss import _seed_wp_approved, _write_wp_file
+from tests._meta_write_support import ACCEPTED_META_FIELDS
 
 pytestmark = [pytest.mark.git_repo, pytest.mark.non_sandbox, pytest.mark.regression, pytest.mark.usefixtures("orchestrator_experimental_opt_in")]
 
@@ -62,6 +63,7 @@ def _write_meta(feature_dir: Path) -> None:
         "mission_slug": _SLUG,
         "mission_number": None,
         "mission_type": "software-dev",
+        **ACCEPTED_META_FIELDS,
         "target_branch": "main",
         "purpose_tldr": "pre-mutation timing regression pin",
         "purpose_context": "real-merge #4796 orchestrator-api preflight timing",

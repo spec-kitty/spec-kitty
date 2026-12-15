@@ -31,7 +31,7 @@ from specify_cli.lanes.consolidation import (
     _preserve_target_newer_planning_artifacts,
 )
 from specify_cli.lanes.models import ExecutionLane, LanesManifest
-from specify_cli.lanes.worktree_allocator import DependencyLaneMergeConflictError, _merge_dependency_lane_tips
+from specify_cli.lanes.worktree_allocator import _merge_dependency_lane_tips
 
 pytestmark = [pytest.mark.git_repo, pytest.mark.non_sandbox]
 
@@ -144,11 +144,14 @@ def test_squash_strategy_lands_one_commit_and_leaves_the_operator_index_alone(tm
     assert _staged(repo) == {"stray.txt"}
 
 
-def test_squash_strategy_never_signs(tmp_path: Path) -> None:
+def test_squash_strategy_refuses_a_broken_signer_and_lands_nothing(tmp_path: Path) -> None:
+    """#5197: the squash commit honours commit.gpgsign like every other CLI commit."""
     repo = _two_branch_repo(tmp_path)
     _break_signing(repo)
-    assert _merge_branch_into(repo, SOURCE, TARGET, strategy=MergeStrategy.SQUASH) is True
-    assert _subject(repo, TARGET) == f"feat({SOURCE}): squash merge of mission"
+    before = _out(repo, "rev-parse", TARGET)
+    with pytest.raises(RuntimeError, match=r"commit\.gpgsign"):
+        _merge_branch_into(repo, SOURCE, TARGET, strategy=MergeStrategy.SQUASH)
+    assert _out(repo, "rev-parse", TARGET) == before
 
 
 def _install_post_checkout_hook(repo: Path) -> None:
@@ -191,12 +194,12 @@ def test_merge_strategy_records_both_parents_and_its_subject(tmp_path: Path) -> 
 
 
 def test_merge_strategy_honours_signing(tmp_path: Path) -> None:
-    """The committing merge never disabled signing: a broken signer still fails it, and nothing lands."""
+    """A broken signer is refused before the committing merge starts, and nothing lands (#5197)."""
     repo = _two_branch_repo(tmp_path)
     _break_signing(repo)
     before = _out(repo, "rev-parse", TARGET)
 
-    with pytest.raises(RuntimeError, match=f"Merge of {SOURCE} into {TARGET} failed"):
+    with pytest.raises(RuntimeError, match=r"commit\.gpgsign"):
         _merge_branch_into(repo, SOURCE, TARGET, strategy=MergeStrategy.MERGE)
 
     assert _out(repo, "rev-parse", TARGET) == before
@@ -219,7 +222,6 @@ def _conflicted(tmp_path: Path, ours: dict[str, str], theirs: dict[str, str]) ->
 
 def test_target_owned_conflict_is_concluded_with_the_merge_message(tmp_path: Path) -> None:
     repo = _conflicted(tmp_path, {METADATA: "version: ours\n"}, {METADATA: "version: theirs\n", CODE: "x = 2\n"})
-    _break_signing(repo)
     theirs = _out(repo, "rev-parse", "theirs")
 
     assert _complete_merge_after_target_owned_resolution(repo, make_merge_env()) is True
@@ -319,9 +321,11 @@ def test_recorded_strand_revert_refuses_over_a_stray_staged_file(tmp_path: Path)
 
 
 def test_recorded_strand_revert_honours_signing(tmp_path: Path) -> None:
+    """A broken signer is refused before the revert starts: the refusal is the diagnostic, nothing is reverted (#5197)."""
     repo, sha = _coord_repo(tmp_path)
     _break_signing(repo)
-    assert _revert_recorded_sha(repo, sha, make_merge_env())
+    diagnostic = _revert_recorded_sha(repo, sha, make_merge_env())
+    assert diagnostic is not None and "commit.gpgsign" in diagnostic
     assert _out(repo, "rev-parse", "HEAD") == sha
 
 
@@ -332,14 +336,24 @@ def _receipt(repo: Path, sha: str) -> CommitReceipt:
     return CommitReceipt(commit_sha=sha, committed_at=now_utc(), destination_ref=TARGET, worktree_root=repo, event_ids=())
 
 
-def test_lifecycle_rollback_reverts_the_commit_without_signing(tmp_path: Path) -> None:
+def test_lifecycle_rollback_reverts_the_commit(tmp_path: Path) -> None:
     repo, sha = _coord_repo(tmp_path)
-    _break_signing(repo)
 
     _revert_coordination_commit(_receipt(repo, sha))
 
     assert _subject(repo) == 'Revert "status: recorded strand"'
     assert _parents(repo) == [sha]
+
+
+def test_lifecycle_rollback_honours_signing(tmp_path: Path) -> None:
+    """#5197: the rollback revert no longer forces signing off; a broken signer refuses it and nothing moves."""
+    repo, sha = _coord_repo(tmp_path)
+    _break_signing(repo)
+
+    with pytest.raises(RuntimeError, match=r"commit\.gpgsign"):
+        _revert_coordination_commit(_receipt(repo, sha))
+
+    assert _out(repo, "rev-parse", "HEAD") == sha
 
 
 def test_lifecycle_rollback_failure_raises_and_keeps_the_index(tmp_path: Path) -> None:
@@ -397,12 +411,12 @@ def test_dependency_lane_merge_records_its_subject_and_parents(tmp_path: Path) -
 
 
 def test_dependency_lane_merge_honours_signing(tmp_path: Path) -> None:
-    """The allocator never disabled signing: a broken signer fails the merge, which rolls back and raises."""
+    """A broken signer is refused before the dependency merge starts (#5197); nothing is merged."""
     repo, dependent, lane_b, manifest = _dependency_setup(tmp_path)
     _break_signing(repo)
     before = _out(dependent, "rev-parse", "HEAD")
 
-    with pytest.raises(DependencyLaneMergeConflictError):
+    with pytest.raises(RuntimeError, match=r"commit\.gpgsign"):
         _merge_dependency_lane_tips(repo, dependent, MISSION_SLUG, lane_b, manifest)
 
     assert _out(dependent, "rev-parse", "HEAD") == before

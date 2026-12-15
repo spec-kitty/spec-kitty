@@ -62,12 +62,26 @@ WHEEL_ROOTS: tuple[str, ...] = (
     "charter",
 )
 
-# Rows exempt from the own-root ratio + dark-root gate: the self-declared
+# Rows exempt from the dark-root gate: the self-declared
 # AGGREGATE / TEST-INVENTORY rows (research D2) whose registry comments state
 # they own no single src mirror. ``ci`` is exempt structurally (its roots are
 # non-src, so it has no own src package prefix) and is listed here too for
 # explicitness.
 RATIO_EXEMPT_MODULES: frozenset[str] = frozenset({"execution_context", "core_misc", "unit", "specify_cli_runtime", "ci"})
+
+# Wheel roots whose package root is their import surface. Source code outside
+# ``mission_runtime`` may import only the package root
+# (``tests/architectural/test_mission_runtime_surface.py``). Some tests import
+# through the root too: ``from mission_runtime import claim_commit_for_wp``. That
+# leaves no dotted-name import of the defining submodule, so a scan that reads
+# import names only reported such a submodule as untested. For these roots the scan
+# follows the root's own re-exports (:func:`root_reexports`): importing a name
+# from the root reaches the submodule the root imports it from.
+#
+# Nothing is given up: every loose submodule stays enumerated, and one that no
+# test reaches, by dotted name or through the root, still fails the guard.
+# The set is maintained by hand; nothing ties it to the surface rule.
+ROOT_SURFACE_PACKAGES: frozenset[str] = frozenset({"mission_runtime"})
 
 # ---------------------------------------------------------------------------
 # AST import extraction (full walk — deferred imports count)
@@ -116,6 +130,40 @@ def imported_modules(py_file: Path) -> frozenset[str]:
     return frozenset(names)
 
 
+@functools.cache
+def root_reexports(root: str) -> dict[str, str]:
+    """Names a root-surface package re-exports, each with its defining submodule.
+
+    Reads ``src/<root>/__init__.py`` and maps every name bound by a module-level
+    ``from <root>.<sub> import name`` to ``<root>.<sub>``. Only the root's own
+    submodules count; a name the root takes from another package maps nowhere.
+    """
+    init_file = SRC_ROOT / root / "__init__.py"
+    if not init_file.is_file():
+        return {}
+    tree = ast.parse(init_file.read_text(encoding="utf-8"), filename=str(init_file))
+    own = f"{root}."
+    exported: dict[str, str] = {}
+    for node in tree.body:
+        if not isinstance(node, ast.ImportFrom):
+            continue
+        module = module_of_import_from(node, root)
+        if not module or not module.startswith(own):
+            continue
+        for alias in node.names:
+            if alias.name != "*":
+                exported[alias.asname or alias.name] = module
+    return exported
+
+
+def _reached_through_root(name: str) -> str | None:
+    """The submodule a ``<root>.<name>`` import reaches through the root's re-exports."""
+    root, _, attribute = name.partition(".")
+    if root not in ROOT_SURFACE_PACKAGES or not attribute or "." in attribute:
+        return None
+    return root_reexports(root).get(attribute)
+
+
 def imports_under_package(py_file: Path, pkg_prefix: str) -> bool:
     """Whether *py_file* imports *pkg_prefix* itself or anything beneath it."""
     dotted = f"{pkg_prefix}."
@@ -136,6 +184,9 @@ def _covered_prefixes(files: list[Path]) -> frozenset[str]:
             parts = name.split(".")
             for index in range(1, len(parts) + 1):
                 covered.add(".".join(parts[:index]))
+            through_root = _reached_through_root(name)
+            if through_root is not None:
+                covered.add(through_root)
     return frozenset(covered)
 
 
@@ -290,7 +341,7 @@ def own_pkg_prefixes(row: dict[str, Any]) -> list[str]:
 
 
 # ---------------------------------------------------------------------------
-# test-file collection + ratio
+# test-file collection
 # ---------------------------------------------------------------------------
 
 
@@ -305,23 +356,6 @@ def test_files_in(dirs: list[Path]) -> list[Path]:
                 continue
             seen.setdefault(test_file.resolve(), None)
     return list(seen)
-
-
-def own_root_ratio(row: dict[str, Any]) -> float:
-    """Fraction of the row's resolved test files importing an own root package.
-
-    Returns ``0.0`` when the row has no own src prefixes or no resolved test
-    files (both are recorded as-is in the baseline; the shrink-only ratchet then
-    only ever requires the ratio not to *drop*).
-    """
-    prefixes = own_pkg_prefixes(row)
-    if not prefixes:
-        return 0.0
-    files = test_files_in(resolve_test_dirs(row))
-    if not files:
-        return 0.0
-    hits = sum(1 for file in files if any(imports_under_package(file, prefix) for prefix in prefixes))
-    return hits / len(files)
 
 
 # ---------------------------------------------------------------------------
@@ -393,52 +427,6 @@ def grown_beyond_baseline(current: list[str], baseline: list[str]) -> list[str]:
     return sorted(set(current) - set(baseline))
 
 
-# A row's own-root ratio may drop by up to this *relative* fraction of its
-# committed baseline before the ratchet fires (i.e. the floor is
-# ``baseline * (1 - RELATIVE_DROP_TOLERANCE)``). Real-CLI merge/terminus
-# integrity tests legitimately live in FOREIGN roots (``tests/terminus/``,
-# ``tests/lanes/``) per the ATDD/real-CLI discipline (ADR 2026-07-17-1), so a
-# fix that lands new ``src/specify_cli/merge`` code covered by those foreign
-# suites dilutes the own-root ratio slightly without being dishonest debt. This
-# slack absorbs that; a genuine regression (whole own-root test files removed)
-# still drops the ratio far past 8.5% and fails. Improvements continue to
-# ratchet the committed baseline UP, so the slack never compounds across PRs.
-_OWN_ROOT_RATIO_RELATIVE_DROP_TOLERANCE: float = 0.085
-
-
-def ratio_regressions(
-    current: dict[str, float],
-    baseline: dict[str, float],
-    *,
-    tolerance: float = 1e-6,
-    relative_drop_tolerance: float = _OWN_ROOT_RATIO_RELATIVE_DROP_TOLERANCE,
-) -> list[str]:
-    """Rows whose current own-root ratio dropped more than the allowed slack below baseline.
-
-    Shrink-only ratchet in the improving direction: a ratio that held or *rose*
-    passes; a violation is a drop below the floor ``baseline * (1 -
-    relative_drop_tolerance) - tolerance``. ``relative_drop_tolerance`` (default
-    ``0.085``) permits an 8.5% relative dip so a merge fix whose new code is
-    exercised by the real-CLI foreign suites is not falsely failed; see
-    :data:`_OWN_ROOT_RATIO_RELATIVE_DROP_TOLERANCE`. The ``1e-6`` ``tolerance``
-    additionally absorbs the 6-decimal rounding of the committed baseline (whose
-    stored value can round *up* past the full-precision live ratio) so an
-    unchanged ratio never false-fails; a real regression removes whole test files
-    and drops the ratio by far more than the slack. Returned as sorted
-    human-readable strings.
-    """
-    regressions: list[str] = []
-    for module, base_ratio in baseline.items():
-        cur = current.get(module)
-        if cur is None:
-            regressions.append(f"{module}: row vanished from the registry")
-            continue
-        floor = base_ratio * (1.0 - relative_drop_tolerance)
-        if cur + tolerance < floor:
-            regressions.append(f"{module}: {cur:.6f} < floor {floor:.6f} (baseline {base_ratio:.6f} − {relative_drop_tolerance:.1%})")
-    return sorted(regressions)
-
-
 # ---------------------------------------------------------------------------
 # committed baseline sidecar
 # ---------------------------------------------------------------------------
@@ -449,16 +437,3 @@ def load_baseline(path: Path | None = None) -> dict[str, Any]:
     """Parse the committed MEASURED baseline sidecar (all fields shrink-only)."""
     baseline_path = path or DEFAULT_BASELINE_PATH
     return dict(json.loads(baseline_path.read_text(encoding="utf-8")))
-
-
-def current_own_root_ratios(path: Path | None = None) -> dict[str, float]:
-    """Measured own-root ratio for every non-exempt, src-backed registry row."""
-    ratios: dict[str, float] = {}
-    for row in registry_rows(path):
-        module = str(row["module"])
-        if module in RATIO_EXEMPT_MODULES:
-            continue
-        if not own_pkg_prefixes(row):
-            continue
-        ratios[module] = own_root_ratio(row)
-    return ratios

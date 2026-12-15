@@ -11,6 +11,7 @@ from unittest.mock import patch
 
 import pytest
 
+from charter.activation.charter_md_parsing import PolicySummary
 from charter.activation.context import (
     CharterContextResult,
     _ActionGovernanceBundle,
@@ -958,7 +959,7 @@ def test_render_bootstrap_uses_fallback_labels_without_summary_or_references() -
     text = _render_bootstrap_text(
         charter_path=Path("/nonexistent/charter.md"),
         action="implement",
-        summary=[],
+        summary=PolicySummary(),
         governance_bundle=bundle,
         references=[],
     )
@@ -1014,7 +1015,7 @@ def test_render_emits_every_kind_the_bundle_resolves() -> None:
     text = _render_bootstrap_text(
         charter_path=Path("/nonexistent/charter.md"),
         action="implement",
-        summary=[],
+        summary=PolicySummary(),
         governance_bundle=bundle,
         references=[],
     )

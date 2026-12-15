@@ -164,6 +164,36 @@ _DECISION_POINT_EVENT_TYPES: frozenset[str] = frozenset(
 AUTHORITATIVE_NON_LANE_EVENT_TYPES: frozenset[str] = LIFECYCLE_EVENT_TYPES | _DECISION_POINT_EVENT_TYPES
 
 
+#: ``schema_version`` of the rows the retired ``migrate_lifecycle_envelope`` migration wrote.
+_REWRITTEN_ENVELOPE_SCHEMA_VERSION = "3.0.0"
+
+#: The keys that migration added to every row it rewrote.
+_REWRITTEN_ENVELOPE_ADDED_KEYS = frozenset({"build_id", "causation_id", "correlation_id", "data_tier", "lamport_clock", "node_id"})
+
+
+def is_rewritten_lifecycle_envelope(row: Mapping[str, Any]) -> bool:
+    """Return True when *row* is a lifecycle row the retired envelope migration rewrote (#8095).
+
+    ``migrate_lifecycle_envelope`` rewrote lifecycle rows that carried a ``project_uuid``
+    from the shape this module writes to a 14-key envelope: ``schema_version`` ``"3.0.0"``,
+    no ``aggregate_type``, and six added keys. It skipped rows without a ``project_uuid``
+    and ``ReviewerSelfApproval`` rows. The migration is removed and nothing rewrites such
+    rows back, so a log a 4.0.0 pre-release migrated may still hold them. They record the
+    same ``event_type`` and ``payload`` as before; a reader that checks the envelope accepts
+    this one historical shape beside the current one. No writer produces it.
+    """
+    event_type = row.get("event_type")
+    return (
+        row.get("schema_version") == _REWRITTEN_ENVELOPE_SCHEMA_VERSION
+        and "aggregate_type" not in row
+        and row.get("project_uuid") is not None
+        and _REWRITTEN_ENVELOPE_ADDED_KEYS.issubset(row)
+        and isinstance(event_type, str)
+        and event_type in LIFECYCLE_EVENT_TYPES
+        and event_type != REVIEWER_SELF_APPROVAL
+    )
+
+
 def is_authoritative_non_lane_event_type(event_type: object) -> bool:
     """Return True when *event_type* is a known authoritative non-lane type.
 
@@ -1187,7 +1217,7 @@ __all__ = [
     "LIFECYCLE_EVENT_TYPES",
     "AUTHORITATIVE_NON_LANE_EVENT_TYPES",
     "is_authoritative_non_lane_event_type",
-    "PROJECT_EVENTS_FILENAME",
+    "is_rewritten_lifecycle_envelope",
     "MISSION_EVENTS_FILENAME",
     "project_event_log_path",
     "mission_event_log_path",

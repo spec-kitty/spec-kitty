@@ -78,6 +78,11 @@ _PUBLIC_SURFACE = sorted(
         # specify_cli.context ledger edge (D-Q2). See
         # mission_runtime/mission_resolver_port.py for the full rationale.
         "MissionResolver",
+        # The resolution refusals (``mission_runtime/refusals.py``): the seam's callers in
+        # ``runtime`` and ``specify_cli`` catch them, so they import them from the root.
+        "MissionSelectorAmbiguous",
+        "StatusReadPathNotFound",
+        "ClosedPhaseWriteRefused",
         "MissionTopology",
         # owned-checkout-lifecycle-authority-01M3M2ZB WP01 (FR-001/C-003): the
         # validated ownership fact for an owned checkout, plus its error-code
@@ -216,6 +221,19 @@ _PUBLIC_SURFACE = sorted(
         "mid8_from_slug",
         "mission_context_for",
         "mission_has_landed",
+        # #8149: consolidate's runtime-record layout, read by the lifecycle-phase probe.
+        "CONSOLIDATION_RECORD_FILENAME",
+        "consolidation_runtime_dir",
+        "consolidation_run",
+        "consolidation_run_in_progress",
+        # #8149: the closed-phase write gate the write seam calls before staging.
+        "assert_consolidated_write_checkout",
+        "CONSOLIDATED_CHECKOUT_MISMATCH",
+        # #8231: implement refuses to claim on a coordination Mission whose consolidation has closed.
+        "CLAIM_ON_CONSOLIDATED_MISSION",
+        "consolidation_closed",
+        # #8149: lets the verdict commands warn about a consolidation record left open after the landing.
+        "open_consolidation_record_after_landing",
         "placement_seam",
         "planning_write_ref",
         # settled-placement-surface (#7595): core/paths.py and core/git_ops.py read a

@@ -30,6 +30,7 @@ JSON contract (--json with --cli or --project):
 
 Exit codes (R-08):
   0  ALLOW / ALLOW_WITH_NAG / a completed ``--dry-run`` preview
+  1  BLOCK_UPGRADE_FLOOR (project below the upgrade floor), previews included
   2  BLOCK_INCOMPATIBLE_FLAGS (--cli + --project)
   4  BLOCK_PROJECT_MIGRATION
   5  BLOCK_CLI_UPGRADE (project too new — not overridable by --yes)
@@ -47,6 +48,7 @@ import subprocess
 import sys
 from collections.abc import Iterator, Sequence
 from contextlib import contextmanager, suppress
+from dataclasses import dataclass
 from kernel.clock import now_utc
 from pathlib import Path
 from typing import TYPE_CHECKING, Annotated, Any
@@ -54,11 +56,12 @@ from typing import TYPE_CHECKING, Annotated, Any
 import typer
 
 if TYPE_CHECKING:
+    from specify_cli.migration.schema_version import SchemaStampChange
     from specify_cli.upgrade.assessment import PreparedUpgradeRepairs
     from specify_cli.tool_surface.operations import FileState
     from specify_cli.tool_surface.repair import DriftPolicySummary
     from specify_cli.upgrade.migrations.base import BaseMigration
-    from specify_cli.upgrade.runner import UpgradeTargetRefusal
+    from specify_cli.upgrade.floor import UpgradeTargetRefusal
 from rich.markup import escape
 from rich.panel import Panel
 from rich.table import Table
@@ -676,18 +679,13 @@ def _check_project_not_too_new(
         json_output: When True, emit a JSON error payload.
     """
     try:
-        from specify_cli.migration.schema_version import (
-            MAX_SUPPORTED_SCHEMA,
-            get_project_schema_version,
-        )
+        from specify_cli.migration.schema_version import MAX_SUPPORTED_SCHEMA
+        from specify_cli.upgrade.floor import project_schema_too_new
 
-        schema_v = get_project_schema_version(project_path)
-        if schema_v is None:
-            return  # No schema_version field → LEGACY; handled elsewhere
-        if not isinstance(schema_v, int):
-            return  # Corrupt; handled by MigrationRunner
-
-        if schema_v > MAX_SUPPORTED_SCHEMA:
+        # The first leg of ``upgrade_eligibility_refusal``; it runs here, before the
+        # JSON preview and the baseline capture, so ``--yes`` never reaches past it.
+        schema_v = project_schema_too_new(project_path)
+        if schema_v is not None:
             if json_output:
                 from specify_cli.compat.planner import Invocation, plan as _plan
 
@@ -727,6 +725,119 @@ def _check_project_not_too_new(
 # ---------------------------------------------------------------------------
 
 
+@dataclass(frozen=True)
+class _MigrationForecast:
+    """What a dry run of the candidate migrations says the run would apply (#7993).
+
+    The plan table and the confirm prompt are built from this, not from the candidate
+    list: the candidates are every declared migration the ledger has not settled, and
+    most of them are usually not needed on the tree in front of the run.
+    """
+
+    candidates: int
+    would_apply: frozenset[str] = frozenset()
+    not_needed: frozenset[str] = frozenset()
+    #: The migration whose dry run failed and stopped the forecast, or ``None``.
+    stopped_at: str | None = None
+    #: Why no forecast could be made at all, or ``None`` when one was made.
+    unavailable: str | None = None
+
+    @property
+    def count(self) -> int:
+        return len(self.would_apply)
+
+    def verdict(self, migration_id: str) -> str:
+        if migration_id in self.would_apply:
+            return "would apply"
+        if migration_id in self.not_needed:
+            return "not needed"
+        if migration_id == self.stopped_at:
+            return "would fail"
+        return "not forecast"
+
+    def title(self) -> str:
+        if self.unavailable is not None:
+            return f"Migration Plan: {self.candidates} candidates (no forecast)"
+        return f"Migration Plan: {self.count} of {self.candidates} would apply"
+
+    def prompt(self) -> str:
+        if self.unavailable is not None:
+            return f"Apply up to {self.candidates} migration(s)? (no forecast: {self.unavailable})"
+        if self.stopped_at is not None:
+            return f"Apply {self.count} migration(s)? (the forecast stopped at {self.stopped_at}, which would fail; later candidates were not checked)"
+        if self.count == self.candidates:
+            return f"Apply {self.count} migration(s)?"
+        return f"Apply {self.count} migration(s)? ({self.candidates - self.count} of the {self.candidates} candidates are not needed on the current tree)"
+
+
+def _forecast_migrations(
+    project_path: Path,
+    target_version: str,
+    migrations: Sequence[BaseMigration],
+    *,
+    dry_run_result: UpgradeResult | None = None,
+) -> _MigrationForecast:
+    """Dry-run the main checkout's migrations: the verdicts ``upgrade --dry-run`` reports (#7993).
+
+    The runner is the one authority for what a run applies, so the forecast asks it in
+    dry-run mode (no worktree pass, nothing written) rather than counting candidates.
+    ``upgrade --dry-run`` passes its own run's result, so it dry-runs only once.
+    """
+    from specify_cli.upgrade.runner import MigrationRunner
+
+    if not migrations:
+        return _MigrationForecast(candidates=0)
+    if dry_run_result is not None:
+        return _forecast_from_result(dry_run_result, candidates=len(migrations))
+    try:
+        # The runner never prints (it only collects warnings), so the forecast needs no console of its own.
+        result = MigrationRunner(project_path).upgrade(target_version, dry_run=True, include_worktrees=False, candidates=migrations)
+    except Exception as exc:  # noqa: BLE001 -- the forecast only informs the prompt; the real run reports its own failure
+        return _MigrationForecast(candidates=len(migrations), unavailable=str(exc) or type(exc).__name__)
+    return _forecast_from_result(result, candidates=len(migrations))
+
+
+def _forecast_from_result(result: UpgradeResult, *, candidates: int) -> _MigrationForecast:
+    """The forecast a dry run's result gives; ``upgrade --dry-run`` reads its own run this way."""
+    settled = set(result.migrations_applied) | set(result.migrations_skipped)
+    stopped_at = next((mid for mid in result.migration_results if mid not in settled), None)
+    if not result.success and stopped_at is None:
+        return _MigrationForecast(candidates=candidates, unavailable="; ".join(result.errors) or "the dry run failed")
+    return _MigrationForecast(
+        candidates=candidates,
+        would_apply=frozenset(result.migrations_applied),
+        not_needed=frozenset(result.migrations_skipped),
+        stopped_at=stopped_at if not result.success else None,
+    )
+
+
+def _worktrees_also_migrated(project_path: Path, *, no_worktrees: bool) -> bool:
+    """Whether the run also visits ``.worktrees/``, which the forecast does not count."""
+    worktrees = project_path / WORKTREES_DIR
+    return not no_worktrees and worktrees.is_dir() and any(worktrees.iterdir())
+
+
+def _print_migration_plan(forecast: _MigrationForecast, migrations_needed: Sequence[BaseMigration], *, project_path: Path, no_worktrees: bool) -> None:
+    """The plan table, one forecast verdict per candidate (#7993)."""
+    table = Table(title=forecast.title(), show_lines=False, header_style="bold cyan")
+    table.add_column("Migration", style="bright_white")
+    table.add_column("Description", style="dim")
+    table.add_column("Target", style="cyan")
+    table.add_column("Forecast")
+
+    for migration in migrations_needed:
+        table.add_row(
+            migration.migration_id,
+            migration.description,
+            migration.target_version,
+            forecast.verdict(migration.migration_id),
+        )
+
+    console.print(table)
+    if _worktrees_also_migrated(project_path, no_worktrees=no_worktrees):
+        console.print("[dim]The forecast counts the repository root checkout only; the run also migrates worktrees under .worktrees/.[/dim]")
+
+
 def _show_migration_plan_and_confirm(
     migrations_needed: Sequence[BaseMigration],
     *,
@@ -735,6 +846,9 @@ def _show_migration_plan_and_confirm(
     dry_run: bool,
     verbose: bool,
     confirm: bool,
+    target_version: str,
+    no_worktrees: bool = True,
+    dry_run_result: UpgradeResult | None = None,
 ) -> None:
     """T021: render the migration-plan table and gate on the confirm prompt.
 
@@ -750,20 +864,13 @@ def _show_migration_plan_and_confirm(
     instead of letting ``typer.confirm``'s ``typer.Abort`` crash an otherwise
     healthy run.
     """
+    prompts = not dry_run and not confirm
+    if json_output and not prompts:
+        return
+    # A dry run already holds the verdicts; only a real run needs its own forecast first.
+    forecast = _forecast_migrations(project_path, target_version, migrations_needed, dry_run_result=dry_run_result)
     if not json_output:
-        table = Table(title="Migration Plan", show_lines=False, header_style="bold cyan")
-        table.add_column("Migration", style="bright_white")
-        table.add_column("Description", style="dim")
-        table.add_column("Target", style="cyan")
-
-        for migration in migrations_needed:
-            table.add_row(
-                migration.migration_id,
-                migration.description,
-                migration.target_version,
-            )
-
-        console.print(table)
+        _print_migration_plan(forecast, migrations_needed, project_path=project_path, no_worktrees=no_worktrees)
         console.print()
 
         _print_dry_run_provisioning_notice(project_path, dry_run=dry_run, json_output=json_output)
@@ -821,14 +928,43 @@ def _show_migration_plan_and_confirm(
             console.print()
 
     # T034 — confirm uses `confirm` (yes or force) instead of bare `force`
-    if not dry_run and not confirm:
-        proceed = safe_confirm(
-            f"Apply {len(migrations_needed)} migration(s)?",
-            default=True,
-        )
+    if prompts:
+        proceed = safe_confirm(forecast.prompt(), default=True)
         if not proceed:
             console.print("[yellow]Upgrade cancelled.[/yellow]")
             raise typer.Exit(0)
+
+
+def _run_migrations(
+    project_path: Path,
+    *,
+    target_version: str,
+    dry_run: bool,
+    confirm: bool,
+    no_worktrees: bool,
+    worktree_selection: WorktreeSelection,
+    json_output: bool,
+) -> UpgradeResult:
+    """The command's one migration run (dry or real)."""
+    from specify_cli.upgrade.runner import MigrationRunner
+
+    # auto_commit: the runner commits each worktree's upgrade churn on its
+    # own branch (#2385) so a later `spec-kitty consolidate` isn't blocked by
+    # dirty coord/lane worktrees. D-10: the worktree-scope decision, not a
+    # bare `not dry_run`. The main checkout is committed by the finalizer.
+    try:
+        return MigrationRunner(project_path, console).upgrade(
+            target_version,
+            dry_run=dry_run,
+            force=confirm,  # pass the unified confirm flag
+            include_worktrees=not no_worktrees,
+            auto_commit=should_auto_commit_for_worktree(project_path, dry_run=dry_run),
+            worktree_selection=worktree_selection,
+        )
+    except MigrationLedgerLockTimeoutError as exc:
+        # Another process holds the ledger lock: a refusal, not a crash (#6613).
+        _render_ledger_lock_refusal(exc, json_output=json_output)
+        raise typer.Exit(1) from exc
 
 
 def _stamp_no_migrations_metadata(kittify_dir: Path, *, target_version: str, dry_run: bool) -> None:
@@ -1869,7 +2005,7 @@ def _no_commit_reason(
     (the failed-run reason again; :func:`_finalizer_step_commit_churn` committed nothing),
     and a ``.kittify/metadata.yaml`` that was dirty before the run.
     Detached HEAD, branch-detection and ``safe_commit`` failures already carry their own
-    ``commit_warning``, and held files are named by :func:`_held_files_warning`.
+    ``commit_warning``, and held files are named by :func:`_held_files_warnings`.
     """
     if dry_run or outcome.committed:
         return None
@@ -1888,19 +2024,21 @@ def _no_commit_reason(
     return None
 
 
-def _held_files_warning(outcome: UpgradeOutcome, *, dry_run: bool) -> str | None:
-    """Name the files held for manual review, worded by whether a commit landed (FR-021).
+def _held_files_warnings(outcome: UpgradeOutcome, *, dry_run: bool, committed_paths: Sequence[str]) -> list[str]:
+    """Name the files held for manual review, worded by what the commit did (FR-021, #8191).
 
-    Held files are never written by the run, so they are never commit candidates; this
-    only says so. Dry runs and failed runs print their own state instead.
+    A migration may write a file and still ask for it to be reviewed, so a held file can be
+    in the commit; :func:`autocommit.held_for_review_warnings` says which. Dry runs and
+    failed runs print their own state instead.
     """
     if dry_run or not outcome.result.success or not outcome.manual_review_paths:
-        return None
-    paths = sorted(path.as_posix() for path in outcome.manual_review_paths)
-    joined = ", ".join(paths)
-    if outcome.committed:
-        return autocommit.HELD_FOR_REVIEW_NOT_COMMITTED_WARNING.format(paths=joined)
-    return autocommit.HELD_FOR_REVIEW_SKIPPED_COMMIT_WARNING.format(count=len(paths), paths=joined)
+        return []
+    return autocommit.held_for_review_warnings(
+        outcome.project_root or Path.cwd(),
+        outcome.manual_review_paths,
+        committed=outcome.committed,
+        committed_paths=committed_paths,
+    )
 
 
 def _report_commit_outcome(
@@ -1911,15 +2049,14 @@ def _report_commit_outcome(
     project_path: Path,
     baseline: set[str] | None,
     commit_warned: bool,
+    committed_paths: Sequence[str] = (),
 ) -> None:
     """Append the held-file warning and the one no-commit reason (FR-021, FR-023).
 
     A commit that was attempted and failed already printed its own warning
     (*commit_warned*): no second reason is added for it.
     """
-    held = _held_files_warning(outcome, dry_run=dry_run)
-    if held:
-        outcome.result.warnings.append(held)
+    outcome.result.warnings.extend(_held_files_warnings(outcome, dry_run=dry_run, committed_paths=committed_paths))
     if commit_warned:
         return
     needs_churn_probe = not dry_run and not outcome.committed and baseline is not None
@@ -1990,19 +2127,129 @@ def _reject_downgrade_target(validation_error: str | None, *, current_version: s
     raise typer.Exit(1)
 
 
+def _schema_stamp_notice(project_path: Path, pending: SchemaStampChange | None, *, dry_run: bool, success: bool) -> str | None:
+    """The line that reports a ``schema_version`` the run established or replaced, or would (#8152).
+
+    ``upgrade`` records the schema it supports on every successful run. Operator ruling
+    2026-12-13: that write is reported when it establishes an absent stamp or replaces
+    a value that was not a valid one, and the two are worded apart. The real run reports
+    it only when no such change is pending afterwards, so the line states what happened.
+    """
+    if pending is None or not success:
+        return None
+    if dry_run:
+        return pending.preview_line()
+    from specify_cli.migration.schema_version import pending_schema_stamp_change
+
+    return None if pending_schema_stamp_change(project_path) is not None else pending.applied_line()
+
+
+def _report_schema_stamp(outcome: UpgradeOutcome, project_path: Path, pending: SchemaStampChange | None, *, dry_run: bool, json_output: bool) -> None:
+    """Put the stamp line on the outcome: a warning for a replaced stamp, a notice for an established one.
+
+    ``--json`` has no notice list and its top-level keys are frozen, so there an
+    established stamp joins ``warnings``, the payload's only message list.
+    """
+    line = _schema_stamp_notice(project_path, pending, dry_run=dry_run, success=outcome.result.success)
+    if line is None or pending is None:
+        return
+    if pending.severity == "warning" or json_output:
+        outcome.result.warnings.append(line)
+    else:
+        outcome.schema_stamp_notice = line
+
+
+def _append_rendered_human(payload: dict[str, object], notice: str) -> None:
+    """Add ``notice`` as a line of the preview's ``rendered_human``, within the contract's 1024 characters.
+
+    The notice is kept whole; the text already there gives up the room.
+    """
+    notice = notice[:1023]
+    existing = str(payload["rendered_human"])
+    payload["rendered_human"] = existing[: max(0, 1023 - len(notice))] + "\n" + notice
+
+
+def _reject_unreadable_metadata(project_path: Path, *, current_version: str, target_version: str, json_output: bool) -> None:
+    """Refuse, exit 6, a project whose ``.kittify/metadata.yaml`` cannot be read (#8152).
+
+    Checked after the too-new and floor refusals (the real run's order) and before any
+    migration. Without it the run applied migrations and then failed with a traceback
+    when it saved the metadata, while both previews reported the upgrade as ready; the
+    previews and this refusal now read the same answer
+    (:func:`~specify_cli.migration.schema_version.metadata_parse_error`).
+    """
+    from specify_cli.migration.schema_version import metadata_parse_error
+
+    reason = metadata_parse_error(project_path)
+    if reason is None:
+        return
+    message = (
+        f"BLOCK_PROJECT_CORRUPT: {reason}. Nothing was changed. Restore .kittify/metadata.yaml "
+        f"from the project's history (for example `git checkout HEAD -- .kittify/metadata.yaml`) "
+        f"or repair the YAML by hand, then run `spec-kitty upgrade` again."
+    )
+    if json_output:
+        print(
+            json.dumps(
+                {
+                    "status": "failed",
+                    "current_version": current_version,
+                    "target_version": target_version,
+                    "success": False,
+                    "errors": [message],
+                    "warnings": [],
+                    "auto_committed": False,
+                    "auto_commit_paths": [],
+                }
+            )
+        )
+    else:
+        console.print(f"[red]Error:[/red] {message}")
+    raise typer.Exit(6)
+
+
 #: ``schema_version`` of the compat-planner envelope inside the frozen ``upgrade-plan``
 #: contract, which references compat-planner version 1 by ``$id`` (#8143).
 _FULL_PLAN_COMPAT_SCHEMA_VERSION = 1
 
 
-def _full_plan_compatibility(project_path: Path) -> tuple[dict[str, object], int]:
+def _version_1_project(project: object) -> object:
+    """*project* with the version-2-only ``below_floor`` state read as the schema state it overrides.
+
+    The planner reports ``below_floor`` in place of ``legacy``, ``stale`` or ``compatible``
+    only; the recorded ``schema_version`` tells which, by the planner's own bounds.
+    """
+    from specify_cli.compat.planner import ProjectState
+
+    if not isinstance(project, dict) or project.get("state") != str(ProjectState.BELOW_FLOOR):
+        return project
+    schema = project.get("schema_version")
+    if schema is None:
+        return {**project, "state": str(ProjectState.LEGACY)}
+    state = ProjectState.STALE if schema < project["min_supported"] else ProjectState.COMPATIBLE
+    return {**project, "state": str(state)}
+
+
+def _full_plan_compatibility(project_path: Path, refusal: UpgradeTargetRefusal | None = None) -> tuple[dict[str, object], int]:
     """Return the frozen compatibility envelope without network or writes.
 
+    *refusal* is the shared eligibility verdict. It is projected onto the envelope
+    exactly as ``--dry-run --json`` projects it (:func:`_project_target_refusal`), so
+    the envelope of a plan that reached the eligibility decision never permits an
+    upgrade that decision refuses (#8152). A plan blocked before it (a flag conflict,
+    a refused worktree selection: :func:`_emit_blocked_full_plan`) passes no verdict
+    and embeds the planner's own schema verdict.
+
     The frozen ``upgrade-plan`` contract embeds compat-planner version 1, so the
-    envelope keeps that shape: the planner never decides the version-2-only
-    floor refusal here, and version 1 has no ``refusal_code`` field (#8143).
+    envelope keeps that shape. Version 1 has no ``refusal_code`` field and no floor
+    decision, case or project state (#8143): a floor refusal reads there as
+    ``BLOCK_INCOMPATIBLE_FLAGS``, the version-1 decision of every other target
+    refusal, with the refusal as ``rendered_human``. Within version 1 only its
+    ``exit_code``, the real run's 1, tells it from another target refusal (2);
+    ``project.state`` is the project's schema state (:func:`_version_1_project`). The plan's own
+    ``upgrade_floor_refused`` diagnostic names the refusal.
     """
-    from specify_cli.compat.planner import Invocation, plan
+    from specify_cli.compat.planner import Decision, Fr023Case, Invocation, plan
 
     result = plan(
         Invocation(
@@ -2019,9 +2266,20 @@ def _full_plan_compatibility(project_path: Path) -> tuple[dict[str, object], int
         include_migrations=False,
     )
     envelope = dict(result.rendered_json)
+    exit_code = result.exit_code
+    planner_project = envelope["project"]
+    if refusal is not None:
+        exit_code = _project_target_refusal(envelope, refusal, exit_code)
+    # Version 1 knows no floor token, whoever set it: the projection above, or the
+    # planner itself for a recorded version below the floor (#8132).
+    if envelope["decision"] == str(Decision.BLOCK_UPGRADE_FLOOR):
+        envelope["decision"] = str(Decision.BLOCK_INCOMPATIBLE_FLAGS)
+    if envelope["case"] == str(Fr023Case.PROJECT_BELOW_UPGRADE_FLOOR):
+        envelope["case"] = str(Fr023Case.NONE)
+    envelope["project"] = _version_1_project(planner_project)
     envelope.pop("refusal_code", None)
     envelope["schema_version"] = _FULL_PLAN_COMPAT_SCHEMA_VERSION
-    return envelope, result.exit_code
+    return envelope, exit_code
 
 
 def _empty_full_plan(
@@ -2125,15 +2383,22 @@ def _run_full_plan_json(
 ) -> None:
     """Render the complete retained assessment. The document is never replayable."""
     from packaging.version import InvalidVersion, Version
-    from specify_cli.migration.schema_version import MAX_SUPPORTED_SCHEMA, get_project_schema_version
+    from specify_cli.migration.schema_version import MAX_SUPPORTED_SCHEMA, get_project_schema_version, pending_schema_stamp_change
     from specify_cli.tool_surface.operations import ApplyConsent
     from specify_cli.upgrade.assessment import prepare_upgrade_repairs
     from specify_cli.upgrade.detector import VersionDetector
-    from specify_cli.upgrade.runner import validate_upgrade_target
+    from specify_cli.upgrade.floor import (
+        INVALID_PROJECT_VERSION,
+        PROJECT_TOO_NEW,
+        UPGRADE_FLOOR_REFUSED,
+        upgrade_eligibility_refusal,
+        upgrade_target_refusal,
+    )
 
     target = _resolve_upgrade_target(requested_target)
     current = VersionDetector(project_path).detect_version()
-    compatibility, _compat_code = _full_plan_compatibility(project_path)
+    eligibility = upgrade_eligibility_refusal(project_path, current, target)
+    compatibility, _compat_code = _full_plan_compatibility(project_path, eligibility)
     payload = _empty_full_plan(
         project_path=project_path,
         target=requested_target,
@@ -2152,7 +2417,11 @@ def _run_full_plan_json(
         relation = "unknown" if current == "unknown" else ("lower" if requested_v < Version(current) else "equal" if requested_v == Version(current) else "higher")
     except InvalidVersion:
         relation = "invalid"
-    target_error = validate_upgrade_target(current, target, project_path)
+    # The ``target`` block describes the target itself, also for a project refused
+    # earlier as too new; the exits below follow the eligibility verdict's order.
+    too_new = eligibility is not None and eligibility.code == PROJECT_TOO_NEW
+    target_refusal = upgrade_target_refusal(current, target, project_path) if too_new else eligibility
+    target_error = target_refusal.message if target_refusal is not None else None
     payload["target"] = {
         "current": current,
         "requested": target,
@@ -2161,6 +2430,28 @@ def _run_full_plan_json(
         "reason": target_error or "Target is valid",
     }
     schema_version = get_project_schema_version(project_path)
+    # The eligibility verdict is the real run's: too new (exit 5), then the floor
+    # (exit 1). The corrupt-metadata block below follows the floor in the real run too
+    # (``_reject_unreadable_metadata``, exit 6) for a ``metadata.yaml`` that cannot be
+    # read as metadata, a file over the size limit included: the planner and the real
+    # run ask the same ``metadata_parse_error`` (#8143, #8152).
+    if too_new:
+        payload.update(decision="blocked", process_exit_code=5)
+        payload["diagnostics"] = [
+            {
+                "code": "cli_upgrade_required",
+                "owner": None,
+                "severity": "error",
+                "message": f"Project schema {schema_version} exceeds supported schema {MAX_SUPPORTED_SCHEMA}",
+            }
+        ]
+        _print_full_plan(payload, worktree_diagnostics)
+        raise typer.Exit(5)
+    if eligibility is not None and eligibility.code == UPGRADE_FLOOR_REFUSED:
+        payload.update(decision="blocked", process_exit_code=1)
+        payload["diagnostics"] = [{"code": "upgrade_floor_refused", "owner": None, "severity": "error", "message": eligibility.message}]
+        _print_full_plan(payload, worktree_diagnostics)
+        raise typer.Exit(1)
     compatibility_decision = compatibility.get("decision")
     if compatibility_decision == "BLOCK_PROJECT_CORRUPT":
         payload.update(decision="blocked", process_exit_code=6)
@@ -2186,21 +2477,10 @@ def _run_full_plan_json(
             message="Project metadata schema version is corrupt",
             worktree_selection=selection,
         )
-    if isinstance(schema_version, int) and schema_version > MAX_SUPPORTED_SCHEMA:
-        payload.update(decision="blocked", process_exit_code=5)
-        payload["diagnostics"] = [
-            {
-                "code": "cli_upgrade_required",
-                "owner": None,
-                "severity": "error",
-                "message": f"Project schema {schema_version} exceeds supported schema {MAX_SUPPORTED_SCHEMA}",
-            }
-        ]
-        _print_full_plan(payload, worktree_diagnostics)
-        raise typer.Exit(5)
     if target_error:
         payload.update(decision="blocked", process_exit_code=2)
-        payload["diagnostics"] = [{"code": "invalid_target", "owner": None, "severity": "error", "message": target_error}]
+        diagnostic = "invalid_project_version" if target_refusal is not None and target_refusal.code == INVALID_PROJECT_VERSION else "invalid_target"
+        payload["diagnostics"] = [{"code": diagnostic, "owner": None, "severity": "error", "message": target_error}]
         _print_full_plan(payload, worktree_diagnostics)
         raise typer.Exit(2)
     from specify_cli.upgrade.migrations.base import legacy_upgrade_scope
@@ -2241,7 +2521,15 @@ def _run_full_plan_json(
         for owner in owners
         for item in owner.dispositions
     ]
-    payload["diagnostics"] = [{"code": item.code, "owner": item.owner, "severity": item.severity, "message": item.message} for item in prepared.diagnostics]
+    plan_diagnostics: list[dict[str, object]] = [
+        {"code": item.code, "owner": item.owner, "severity": item.severity, "message": item.message} for item in prepared.diagnostics
+    ]
+    # #8152: a stamp the real run would establish or replace is a persistent change of
+    # this plan, named by its own code (established and replaced are told apart).
+    stamp_change = pending_schema_stamp_change(project_path)
+    if stamp_change is not None:
+        plan_diagnostics.append({"code": stamp_change.code, "owner": None, "severity": stamp_change.severity, "message": stamp_change.preview_line()})
+    payload["diagnostics"] = plan_diagnostics
     artifacts: list[dict[str, object]] = []
     for owner in owners:
         for artifact in getattr(owner.prepared, "execution_artifacts", ()):
@@ -2335,7 +2623,8 @@ def _load_upgrade_system_with_heal() -> tuple[Any, Any, Any, Any]:
         from specify_cli.upgrade.detector import VersionDetector
         from specify_cli.upgrade.migrations import auto_discover_migrations
         from specify_cli.upgrade.registry import MigrationRegistry
-        from specify_cli.upgrade.runner import MigrationRunner, validate_upgrade_target
+        from specify_cli.upgrade.floor import validate_upgrade_target
+        from specify_cli.upgrade.runner import MigrationRunner
 
         auto_discover_migrations()
         return VersionDetector, MigrationRegistry, MigrationRunner, validate_upgrade_target
@@ -2404,7 +2693,8 @@ def upgrade(
       4  Project migration required (BLOCK_PROJECT_MIGRATION)
       5  Project is too new for this CLI (BLOCK_CLI_UPGRADE) — not bypassable
       6  Project metadata corrupt (BLOCK_PROJECT_CORRUPT)
-      1  General error; a run in a worktree under ``.worktrees/``, on a Mission
+      1  General error; a project below the upgrade floor (UPGRADE_FLOOR_REFUSED),
+         previews included; a run in a worktree under ``.worktrees/``, on a Mission
          branch where the upgrade commit would escape review, or a writing run on
          a detached HEAD (UPGRADE_IN_WORKTREE / UPGRADE_ON_MISSION_BRANCH /
          UPGRADE_ON_DETACHED_HEAD); a managed file left for your review, or a ``--dry-run``
@@ -2574,6 +2864,7 @@ def upgrade(
         target_version=target_version,
         json_output=json_output,
     )
+    _reject_unreadable_metadata(project_path, current_version=current_version, target_version=target_version, json_output=json_output)
 
     if not json_output:
         console.print(f"[cyan]Current version:[/cyan] {current_version}")
@@ -2596,6 +2887,9 @@ def upgrade(
     )
 
     manual_review_paths: list[str] = []
+    from specify_cli.migration.schema_version import pending_schema_stamp_change
+
+    pending_stamp_change = pending_schema_stamp_change(project_path)
     # #4275: every write of the version trio below (runner, no-migrations stamp, final
     # surface repair) happens inside one boundary that puts the pre-run stamp back when
     # the run fails or raises, so a failed upgrade never leaves the new version recorded.
@@ -2615,6 +2909,19 @@ def upgrade(
                 worktree_selection=worktree_selection,
             )
         else:
+            run_migrations = functools.partial(
+                _run_migrations,
+                project_path,
+                target_version=target_version,
+                dry_run=dry_run,
+                confirm=confirm,
+                no_worktrees=no_worktrees,
+                worktree_selection=worktree_selection,
+                json_output=json_output,
+            )
+            # A dry run renders the plan from its own result (one dry run, #7993);
+            # a real run forecasts first, because the prompt comes before it.
+            result = run_migrations() if dry_run else None
             _show_migration_plan_and_confirm(
                 migrations_needed,
                 project_path=project_path,
@@ -2622,26 +2929,12 @@ def upgrade(
                 dry_run=dry_run,
                 verbose=verbose,
                 confirm=confirm,
+                target_version=target_version,
+                no_worktrees=no_worktrees,
+                dry_run_result=result,
             )
-
-            # auto_commit: the runner commits each worktree's upgrade churn on its
-            # own branch (#2385) so a later `spec-kitty consolidate` isn't blocked by
-            # dirty coord/lane worktrees. D-10: the worktree-scope decision, not a
-            # bare `not dry_run`. The main checkout is committed by the finalizer
-            # below.
-            try:
-                result = MigrationRunner(project_path, console).upgrade(
-                    target_version,
-                    dry_run=dry_run,
-                    force=confirm,  # pass the unified confirm flag
-                    include_worktrees=not no_worktrees,
-                    auto_commit=should_auto_commit_for_worktree(project_path, dry_run=dry_run),
-                    worktree_selection=worktree_selection,
-                )
-            except MigrationLedgerLockTimeoutError as exc:
-                # Another process holds the ledger lock: a refusal, not a crash (#6613).
-                _render_ledger_lock_refusal(exc, json_output=json_output)
-                raise typer.Exit(1) from exc
+            if result is None:
+                result = run_migrations()
             manual_review_paths = _collect_manual_review_paths(result.migration_results)
             outcome = UpgradeOutcome(
                 result=result,
@@ -2699,6 +2992,7 @@ def upgrade(
     surface_repair_summary = render_ctx.surface_repair_summary
     if render_ctx.commit_warning:
         outcome.result.warnings.append(render_ctx.commit_warning)
+    _report_schema_stamp(outcome, project_path, pending_stamp_change, dry_run=dry_run, json_output=json_output)
     _report_commit_outcome(
         outcome,
         dry_run=dry_run,
@@ -2706,6 +3000,7 @@ def upgrade(
         project_path=project_path,
         baseline=baseline_changed_paths,
         commit_warned=bool(render_ctx.commit_warning),
+        committed_paths=render_ctx.commit_paths,
     )
     auto_commit_paths = list(render_ctx.commit_paths)
     # Human-mode-only (FR-003/US2 scenario 1): the JSON contract already
@@ -2922,10 +3217,10 @@ def _run_planner_json(
         kwargs["latest_version_provider"] = latest_version_provider
 
     from specify_cli.upgrade.detector import VersionDetector
-    from specify_cli.upgrade.runner import upgrade_target_refusal
+    from specify_cli.upgrade.floor import UPGRADE_FLOOR_REFUSED, upgrade_eligibility_refusal
 
     current_version = VersionDetector(project_path).detect_version()
-    target_refusal = upgrade_target_refusal(current_version, target_version, project_path)
+    target_refusal = upgrade_eligibility_refusal(project_path, current_version, target_version)
     result = plan(invocation, read_only=True, query_latest=True, include_migrations=False, **kwargs)  # type: ignore[arg-type]
 
     payload = dict(result.rendered_json)
@@ -2936,15 +3231,25 @@ def _run_planner_json(
     else:
         payload["pending_migrations"] = _real_pending_migrations_contract(project_path, target_version)
 
-    exit_code = 0 if dry_run and semantic_code != 5 else semantic_code
+    # This preview exits 0 with its verdict in the document, except for the two coded
+    # eligibility refusals, which exit as the real run does: a project too new for this
+    # CLI (5) and one below the upgrade floor (1). A schema block is no refusal of the
+    # upgrade (``upgrade`` is its remedy). Any other target refusal keeps the documented
+    # document code 2 with process exit 0, while the real run exits 1 (#8152 residual).
+    floor_refused = target_refusal is not None and target_refusal.code == UPGRADE_FLOOR_REFUSED
+    exit_code = semantic_code if not dry_run or semantic_code == 5 or floor_refused else 0
     if dry_run and target_refusal is None and semantic_code not in {2, 5, 6}:
+        # #8152: the preview names the stamp the real run would establish or replace,
+        # in the words the text preview uses. ``project.state`` is ``legacy`` only when
+        # no stamp is recorded; ``--plan-json`` carries the machine code of the change.
+        from specify_cli.migration.schema_version import pending_schema_stamp_change
+
+        stamp_change = pending_schema_stamp_change(project_path)
+        if stamp_change is not None:
+            _append_rendered_human(payload, stamp_change.preview_line())
         notice, incomplete = _supporting_repair_preview(project_path)
         if notice:
-            # Keep the diagnostic prefix within the JSON text budget even if a
-            # future notice grows; compatibility text keeps the remaining room.
-            compatibility = str(payload["rendered_human"])
-            notice = notice[:1023]
-            payload["rendered_human"] = compatibility[: max(0, 1023 - len(notice))] + "\n" + notice
+            _append_rendered_human(payload, notice)
         if incomplete:
             exit_code = 1
             payload["exit_code"] = exit_code
@@ -2960,21 +3265,24 @@ def _project_target_refusal(payload: dict[str, object], refusal: UpgradeTargetRe
     case, the ``below_floor`` project state, the ``refusal_code`` and the real run's exit
     code.
 
-    The preview follows the real run's order. The real ``upgrade`` refuses a project
-    too new for this CLI first (exit 5), then a project below the floor (exit 1),
-    before it looks at the project's schema state. So the floor refusal overrides
+    *refusal* is the shared ``upgrade_eligibility_refusal`` verdict, so its order is
+    the real run's: a project too new for this CLI (``PROJECT_TOO_NEW``, which the
+    planner already blocks as ``BLOCK_CLI_UPGRADE``, exit 5), then the floor (exit 1),
+    both before the project's schema state. So the floor refusal overrides
     ``BLOCK_PROJECT_MIGRATION`` and ``BLOCK_PROJECT_CORRUPT`` (keeping the project's
-    ``metadata_error``) and yields only to ``BLOCK_CLI_UPGRADE``. Any other target
-    refusal (an unparseable version or a downgrade) yields to all three planner blocks.
+    ``metadata_error``). Any other target refusal (an unparseable version or a
+    downgrade) yields to all three planner blocks.
     """
     from specify_cli.compat.planner import Decision, Fr023Case, ProjectState, exit_code_for
-    from specify_cli.upgrade.runner import UPGRADE_FLOOR_REFUSED
+    from specify_cli.upgrade.floor import PROJECT_TOO_NEW, UPGRADE_FLOOR_REFUSED
 
+    if refusal.code == PROJECT_TOO_NEW:
+        return semantic_code
     floor_refusal = refusal.code == UPGRADE_FLOOR_REFUSED
     reason = refusal.message
-    if refusal.code is not None:
+    if floor_refusal:
         payload["refusal_code"] = refusal.code
-    stronger = {str(Decision.BLOCK_CLI_UPGRADE)} if floor_refusal else {"BLOCK_PROJECT_CORRUPT", "BLOCK_CLI_UPGRADE", "BLOCK_PROJECT_MIGRATION"}
+    stronger = set() if floor_refusal else {"BLOCK_PROJECT_CORRUPT", "BLOCK_CLI_UPGRADE", "BLOCK_PROJECT_MIGRATION"}
     if payload["decision"] in stronger:
         payload["rendered_human"] = str(payload["rendered_human"])[:512] + "\n" + reason[:511]
         return semantic_code

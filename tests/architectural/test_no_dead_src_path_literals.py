@@ -134,23 +134,13 @@ _ALLOWED_DEAD_LITERALS: dict[str, dict[str, str]] = {
     # removed with the frozen hosted/sync/drain machinery (relocated to the
     # companion event-router repo). Kept as history/architecture record rather
     # than rewritten; the paths no longer resolve on disk.
-    "docs/api/batch-api-contract.md": {
-        "src/specify_cli/sync/emitter.py": "wire-contract history: the doc says this module was deleted with the sync transport",
-        "src/specify_cli/sync/batch.py": "wire-contract history: the doc says this module was deleted with the sync transport",
-        "src/specify_cli/delivery/receivers.py": "wire-contract history: the doc says this module was removed with the delivery subsystem",
-        "src/specify_cli/tracker/saas_service.py": "#6164 removal history: the SaaS tracker service was removed with the frozen hosted surfaces",
-    },
     "docs/api/profile-invocation.md": {
         "src/auth/token.py": "hypothetical artifact ref inside a JSON event example",
     },
     "docs/architecture/acceptance-scenario-contract.md": {
         "src/test/java/*": "module-relative path: acceptance-jvm/src/test/java/**, the JVM acceptance module's own source tree, not the repository's src/",
     },
-    "docs/architecture/00_landscape/README.md": {
-        "src/doctrine/": "relocation history: 'absorbed the former src/doctrine/ package at src/charter/offering/'",
-    },
     "docs/architecture/04_implementation_mapping/README.md": {
-        "src/specify_cli/saas/": "retirement history: 'the convergence retired ... the src/specify_cli/saas/ package'",
         "src/specify_cli/next/": "shim-deletion history: names the commit that deleted the shim",
     },
     "docs/architecture/execution-lanes.md": {
@@ -169,9 +159,6 @@ _ALLOWED_DEAD_LITERALS: dict[str, dict[str, str]] = {
     "docs/architecture/git-workflow.md": {
         "src/new-feature.py": "illustrative example path in a git-workflow snippet",
     },
-    "docs/architecture/mission-type-resolution.md": {
-        "src/doctrine/missions/<type>/": "relocation history: both mentions are phrased 'relocated from src/doctrine/missions/<type>/'",
-    },
     "docs/architecture/profile-load-reliability.md": {
         # Dated investigation record (2026-09-30): its findings quote the preset
         # file as it stood, a 16-entry allowlist at line 187. The #3732 cutover
@@ -185,17 +172,8 @@ _ALLOWED_DEAD_LITERALS: dict[str, dict[str, str]] = {
     "docs/context/contextive-glossaries.md": {
         "src/specify_cli/my_new_package": "hypothetical path in an add-a-scope YAML example",
     },
-    "docs/development/how-to/review-gates.md": {
-        # The literal sits inside a grep *pattern* whose job is to catch
-        # source-tree-prefix mentions in shipped pack content -- searching for
-        # the dead spelling is the guard working, not a path reference.
-        "src/doctrine/": "grep guard pattern, not a path reference: the command searches pack content for src/-prefixed mentions",
-    },
     "docs/development/reference/known-friction-points.md": {
         "src/specify_cli/next/": "shim-removal history: 'src/specify_cli/next/ is a shim removed in 3.3.0'",
-    },
-    "docs/development/testing/testing-parallel.md": {
-        "src/specify_cli/cli/commands/sync.py": "historical recipe: the section header note says the sync surface was retired with the transport",
     },
     "docs/guides/how-to/missions/use-wps-yaml-manifest.md": {
         "src/models/user.py": "user-project example path in a YAML manifest example",

@@ -7,14 +7,12 @@ specify_cli.tracker, or any kernel subpackage other than ``kernel.paths``
 
 from __future__ import annotations
 
-import os
 import sys
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Literal
 
-import platformdirs
-from kernel.paths import RUNTIME_STATE_DIR_NAME, ensure_runtime_state_root, to_posix
+from kernel.paths import ensure_runtime_state_root, get_runtime_state_root, to_posix
 
 
 @dataclass(frozen=True)
@@ -54,34 +52,16 @@ class RuntimeRoot:
 def get_runtime_root() -> RuntimeRoot:
     """Return the canonical runtime state root for the current platform.
 
-    Resolution order (all platforms):
-
-    1. ``SPEC_KITTY_HOME`` environment variable, when set to a non-empty value
-       — used verbatim as ``base`` (so ``config.toml`` lands at
-       ``$SPEC_KITTY_HOME/config.toml``; the env path is *not* suffixed with
-       ``.spec-kitty``).
-    2. On Windows: ``platformdirs.user_data_dir`` (non-roaming LocalAppData).
-    3. On POSIX  : ``~/.spec-kitty``.
-
-    An empty ``SPEC_KITTY_HOME`` is falsy and falls through to the platform
-    default, matching ``kernel.paths.get_kittify_home`` (the asset-home helper).
+    ``base`` is :func:`kernel.paths.get_runtime_state_root`, the one resolver of
+    the runtime state root (``SPEC_KITTY_HOME`` when set to a non-empty value,
+    else the non-roaming LocalAppData directory on Windows, else
+    ``~/.spec-kitty``). This function adds only the ``platform`` label and the
+    derived subdirectories; it holds no resolution rule of its own.
 
     This function is **pure** — it performs no I/O and creates no directories.
     Directory creation is the caller's responsibility.
     """
-    platform = _current_platform()
-    if env_home := os.environ.get("SPEC_KITTY_HOME"):
-        base = Path(env_home)
-    elif platform == "win32":
-        try:
-            base = Path(platformdirs.user_data_dir("spec-kitty", appauthor=False, roaming=False))
-        except Exception:
-            # Keep import-time Windows simulations and constrained runtimes from
-            # crashing before callers can patch or inspect the module.
-            base = Path.home() / RUNTIME_STATE_DIR_NAME
-    else:
-        base = Path.home() / RUNTIME_STATE_DIR_NAME
-    return RuntimeRoot(platform=platform, base=base)
+    return RuntimeRoot(platform=_current_platform(), base=get_runtime_state_root())
 
 
 #: The one runtime-root config file name every "config.toml path" consumer
@@ -134,10 +114,8 @@ def ensure_runtime_root() -> Path:
     :func:`kernel.paths.ensure_runtime_state_root` so this hardening lives in
     exactly one place, shared with the runtime-layer prompt-namespace writer
     (``runtime.next._tmp_namespace``) which cannot import ``specify_cli``. The
-    kernel resolver ``get_runtime_state_root()`` and this module's
-    ``get_runtime_root().base`` are pinned equal on every branch
-    (``tests/kernel/test_runtime_root_resolver_parity.py``), so the hardened
-    directory is exactly ``get_runtime_root().base``.
+    ``get_runtime_root().base`` is the kernel resolver's own answer, so the
+    hardened directory is exactly ``get_runtime_root().base``.
     """
     ensure_runtime_state_root()
     return get_runtime_root().base

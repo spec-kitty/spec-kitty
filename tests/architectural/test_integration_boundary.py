@@ -87,8 +87,8 @@ INTEGRATION_PREFIXES = [
     "specify_cli.egress",
     # The default egress-consent resolver's home (#3110 C-003): it lazily imports
     # specify_cli.sync.routing/.consent, so a CORE module reaching it directly
-    # would be an INTEGRATION import through a side door around the
-    # invocation/adapters registry. Classified for the same reason as
+    # would be an INTEGRATION import through a side door around an adapter
+    # registry. Classified for the same reason as
     # specify_cli.egress above — a plain module is structurally outside the
     # unclaimed-src-dir detector, so leaving it out makes the gate permissive.
     "specify_cli.egress_consent",
@@ -113,8 +113,8 @@ ALLOWLIST: frozenset[tuple[str, str]] = frozenset()
 # ---------------------------------------------------------------------------
 
 _CORRECTIVE_ACTION = (
-    "Route through the adapter/observer registry in status/adapters.py or "
-    "invocation/adapters.py instead of importing INTEGRATION modules directly."
+    "Route through the adapter/observer registry in status/adapters.py "
+    "instead of importing INTEGRATION modules directly."
 )
 
 # ---------------------------------------------------------------------------

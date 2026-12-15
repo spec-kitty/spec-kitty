@@ -59,12 +59,6 @@ _SPEC_FIXTURE = """# Test Spec
 """
 
 
-@pytest.fixture(autouse=True)
-def _disable_saas_sync(monkeypatch: pytest.MonkeyPatch) -> None:
-    """Keep this repro on the offline finalize-tasks path (CLAUDE.md test policy)."""
-    monkeypatch.setenv("SPEC_KITTY_ENABLE_SAAS_SYNC", "0")
-
-
 def _write_wp_frontmatter(tasks_dir: Path, wp_id: str, refs: list[str]) -> None:
     """One WP file, ``requirement_refs`` authored directly in frontmatter (T011's
     PRIMARY source). Distinct ``owned_files``/``authoritative_surface`` per WP

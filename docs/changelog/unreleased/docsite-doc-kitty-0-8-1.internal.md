@@ -1,0 +1,1 @@
+- The doc-kitty docsite pin moves from 0.8.0 (`c43678e`) to 0.8.1 (`b570498`), with the frontmatter mirror pin in `_dockitty_contract.py`; the toolkit now renders PlantUML itself, so `astro-plantuml` and its `glob` and `minimatch` dependencies leave the lockfile.

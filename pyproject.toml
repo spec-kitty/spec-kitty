@@ -162,18 +162,6 @@ build-backend = "hatchling.build"
 packages = ["src/kernel", "src/glossary", "src/mission_runtime", "src/runtime", "src/specify_cli", "src/charter"]
 exclude = [
     "src/specify_cli/**/tests/**",
-    # Build-tooling debris, not runtime code: src/kernel/pyproject.toml is
-    # dormant packaging metadata for the planned standalone spec-kitty-kernel
-    # wheel (docs/adr/3.x/2026-08-02-1-charter-wheel-assessment.md); it is
-    # never imported at runtime. Shipping it inside the runtime wheel is pure
-    # packaging pollution for every consumer of `spec-kitty-cli` (#3163).
-    #
-    # The sibling dormant spec-kitty-doctrine wheel groundwork
-    # (src/charter/offering/pyproject.toml + hatch_build.py) was DELETED
-    # outright (charter-code-topology-01M152G1, S5; MAP-BUILD) rather than
-    # excluded here — it was never built or published by any CI job, so the
-    # dormant-wheel exclude entries for it are retired along with the files.
-    "src/*/pyproject.toml",
 ]
 # Include all non-Python files (templates, configs, etc.)
 # Runtime command templates now live under packs/built-in/missions (shipped as pack
@@ -339,10 +327,9 @@ line-length = 164
 # checked/formatted unless `--force-exclude` is given — always use
 # `make format-check-files FILES=...` (or `--force-exclude`) for per-file
 # invocations so ratchet-listed files don't report false "would reformat" hits.
-# Shrink-only ratchet enforced by tests/architectural/test_ruff_format_exclude_ratchet.py
-# (issue #559): the entry count may not exceed the pinned baseline, every entry
-# must exist on disk, and every entry must still genuinely reformat under the
-# live config. The three `kitty-specs/isolated-home-pin-guard-r1a-01KZNMA3/research/`
+# Guarded by tests/architectural/test_ruff_format_exclude_ratchet.py
+# (issue #559): every entry must exist on disk and must still genuinely reformat
+# under the live config. A new entry is judged in review; no count is pinned. The three `kitty-specs/isolated-home-pin-guard-r1a-01KZNMA3/research/`
 # entries this baseline used to carry were removed here (#559) as dead weight:
 # `ruff.toml`'s `extend-exclude = ["kitty-specs/*/research/**"]` already drops
 # that whole tree from lint/format collection independently.
@@ -633,8 +620,6 @@ exclude = [
     "src/specify_cli/invocation/empty_charter.py",
     "src/specify_cli/invocation/errors.py",
     "src/specify_cli/invocation/lifecycle.py",
-    "src/specify_cli/invocation/projection_policy.py",
-    "src/specify_cli/invocation/propagator.py",
     "src/specify_cli/invocation/registry.py",
     "src/specify_cli/invocation/writer.py",
     "src/specify_cli/lanes/_git.py",
@@ -709,7 +694,6 @@ exclude = [
     "src/specify_cli/status/event_log_merge.py",
     "src/specify_cli/status/identity_audit.py",
     "src/specify_cli/status/lane_reader.py",
-    "src/specify_cli/status/migrate_lifecycle_envelope.py",
     "src/specify_cli/status/resolved_binding.py",
     "src/specify_cli/status/uninitialized_hint.py",
     "src/specify_cli/status/validate.py",
@@ -1224,7 +1208,6 @@ exclude = [
     "tests/docs/test_current_charter_paths.py",
     "tests/docs/test_diagram_drift_guard.py",
     "tests/docs/test_docs_query_cli.py",
-    "tests/docs/test_env_var_scope_warning.py",
     "tests/docs/test_frontmatter_backfill.py",
     "tests/docs/test_no_retrospect_preview.py",
     "tests/docs/test_readme_canonical_path.py",
@@ -1859,8 +1842,6 @@ exclude = [
     "tests/specify_cli/invocation/test_executor.py",
     "tests/specify_cli/invocation/test_executor_glossary.py",
     "tests/specify_cli/invocation/test_lifecycle_pairing.py",
-    "tests/specify_cli/invocation/test_projection_policy.py",
-    "tests/specify_cli/invocation/test_propagator_policy.py",
     "tests/specify_cli/invocation/test_registry_builtin_activation_parity.py",
     "tests/specify_cli/invocation/test_writer.py",
     "tests/specify_cli/invocation/test_writing_comms_routing.py",
@@ -2058,7 +2039,6 @@ exclude = [
     "tests/status/test_event_log_merge.py",
     "tests/status/test_event_mission_id.py",
     "tests/status/test_legacy_bridge.py",
-    "tests/status/test_migrate_lifecycle_envelope.py",
     "tests/status/test_phase.py",
     "tests/status/test_reducer_recovery_integrity.py",
     "tests/status/test_release_runtime_claim_marker.py",
@@ -2142,7 +2122,7 @@ select = [
     "TID251", # flake8-tidy-imports: banned-api (not TID252 which enforces absolute imports codebase-wide)
     # flake8-pytest-style weak-oracle rules (#5351): a test whose `raises`/`warns` accepts the
     # wrong failure, or whose assertion lives in an `except` that never runs, passes on a broken
-    # product. Caught here, before any test runs. Legacy hits: ruff.toml PT baseline (shrink-only).
+    # product. Caught here, before any test runs. Legacy hits: ruff.toml PT baseline (a stale entry fails its test).
     "PT010",  # pytest.raises() without an exception class
     "PT011",  # pytest.raises(<broad exception>) without match=
     "PT012",  # pytest.raises() block with more than one statement

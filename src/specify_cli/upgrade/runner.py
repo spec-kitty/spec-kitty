@@ -8,10 +8,9 @@ import sys
 from dataclasses import dataclass, field
 from kernel.clock import datetime, now_utc
 from pathlib import Path
-from collections.abc import Container, Mapping
+from collections.abc import Container, Mapping, Sequence
 from typing import Any, cast
 
-from packaging.version import InvalidVersion, Version
 from rich.console import Console
 
 from kernel.git import GitCommandError
@@ -22,7 +21,8 @@ from specify_cli.migration.schema_version import REQUIRED_SCHEMA_VERSION
 
 from . import autocommit
 from .detector import VersionDetector
-from .ledger import SETTLED_RESULT, SKIPPED_RESULT, LedgerEvidenceError, MigrationLedger, build_record, recorded_cli_versions
+from .floor import validate_upgrade_target
+from .ledger import SETTLED_RESULT, SKIPPED_RESULT, MigrationLedger, build_record
 from .metadata import _METADATA_HEADER, ProjectMetadata, VersionStamp, canonical_schema_capabilities
 from .migrations.base import BaseMigration, MigrationResult, MigrationStateUnreadableError, legacy_upgrade_scope
 from .registry import MigrationRegistry
@@ -148,132 +148,6 @@ def migration_skipped_outside_repository(migration: BaseMigration, probe: Reposi
     return migration.requires_git_repository and not probe.inside()
 
 
-def _display_version(value: str) -> str:
-    """Bound untrusted version text without emitting terminal control characters."""
-    escaped = value.encode("unicode_escape").decode("ascii")
-    return escaped if len(escaped) <= 256 else escaped[:253] + "..."
-
-
-#: The oldest project version this CLI upgrades from. Migrations for older
-#: projects were removed; such a project upgrades through this release first.
-UPGRADE_FLOOR_VERSION = "3.2.7"
-
-#: Error code that starts the refusal for a project below the upgrade floor.
-UPGRADE_FLOOR_REFUSED = "UPGRADE_FLOOR_REFUSED"
-
-
-@dataclass(frozen=True)
-class UpgradeTargetRefusal:
-    """Why an upgrade from one version to a target is refused.
-
-    *code* is the stable machine code of the refusal, ``UPGRADE_FLOOR_REFUSED`` for
-    a project below the upgrade floor, and ``None`` for a version that does not parse
-    or a downgrade. *message* is the operator-facing text; a coded refusal's message
-    starts with its code. Callers branch on *code*, never on the message (#8143).
-    """
-
-    message: str
-    code: str | None = None
-
-
-def _below_floor_refusal(from_version: str) -> str:
-    floor = UPGRADE_FLOOR_VERSION
-    return (
-        f"{UPGRADE_FLOOR_REFUSED}: this project was last upgraded by spec-kitty {_display_version(from_version)}, "
-        f"older than {floor}, the oldest version this release upgrades from. Upgrade through {floor} first: "
-        f"install spec-kitty-cli=={floor} (for example `pipx install --force spec-kitty-cli=={floor}`), "
-        "run `spec-kitty upgrade` in this project and commit the result, then reinstall this release and run "
-        "`spec-kitty upgrade` again. See docs/migrations/upgrade-floor.md."
-    )
-
-
-def _ledger_floor_shortfall(project_path: Path) -> str | None:
-    """Why the migration ledger does not show this project at the floor, or ``None`` when it does.
-
-    No release at or below the floor writes the ledger, and every record carries the
-    version of the CLI that wrote it. So a ledger proves the floor only when it reads
-    cleanly, holds at least one record, and some record names a release at or above
-    the floor. Mere presence of the file proves nothing.
-    """
-    try:
-        versions = recorded_cli_versions(project_path)
-    except LedgerEvidenceError as exc:
-        return f"its migration ledger is malformed ({exc})"
-    if versions is None:
-        return "it has no migration ledger"
-    if not versions:
-        return "its migration ledger is empty"
-    floor = Version(UPGRADE_FLOOR_VERSION)
-    for recorded in versions:
-        try:
-            if Version(recorded) >= floor:
-                return None
-        except InvalidVersion:
-            continue
-    return f"no record in its migration ledger was written by spec-kitty {UPGRADE_FLOOR_VERSION} or later"
-
-
-def _unknown_version_refusal(project_path: Path | None) -> str | None:
-    """Refuse a project with no readable version unless its migration ledger proves it is at the floor.
-
-    A project with ``.kittify/`` but neither a readable version nor ledger evidence
-    cannot be shown to be at the floor, so its missing migrations would be skipped
-    silently.
-    """
-    if project_path is None or not (project_path / KITTIFY_DIR).is_dir():
-        return None
-    shortfall = _ledger_floor_shortfall(project_path)
-    if shortfall is None:
-        return None
-    floor = UPGRADE_FLOOR_VERSION
-    return (
-        f"{UPGRADE_FLOOR_REFUSED}: this project records no Spec Kitty version (.kittify/metadata.yaml is "
-        f"missing or unreadable) and {shortfall}, so it cannot be shown to be at {floor} or later. "
-        f"If Spec Kitty {floor} or later last upgraded it, restore .kittify/metadata.yaml from the project's "
-        f"history. Otherwise upgrade through {floor} first: install spec-kitty-cli=={floor}, run "
-        "`spec-kitty upgrade` and commit the result, then reinstall this release and run `spec-kitty upgrade` "
-        "again. See docs/migrations/upgrade-floor.md."
-    )
-
-
-def upgrade_target_refusal(from_version: str, target_version: str, project_path: Path | None = None) -> UpgradeTargetRefusal | None:
-    """Validate PEP 440 before selection; equal and future targets remain eligible.
-
-    A project whose recorded version is below :data:`UPGRADE_FLOOR_VERSION` is
-    refused: the migrations that would bring it to the floor are not shipped. With
-    *project_path*, a project whose version is unknown is refused too unless its
-    migration ledger shows a release at or above the floor wrote to it.
-
-    The floor binds a target at or above it, which every release is. A development
-    or test build that reports a version below the floor (``0.0.0-dev``, or the
-    ``SPEC_KITTY_TEST_MODE`` default) is not a release the floor governs, so it
-    keeps upgrading the projects it stamps itself.
-    """
-    try:
-        requested = Version(target_version)
-    except InvalidVersion:
-        return UpgradeTargetRefusal(f"Invalid upgrade target version: {_display_version(target_version)}")
-    floor_applies = requested >= Version(UPGRADE_FLOOR_VERSION)
-    if from_version == "unknown":
-        unknown = _unknown_version_refusal(project_path) if floor_applies else None
-        return UpgradeTargetRefusal(unknown, UPGRADE_FLOOR_REFUSED) if unknown else None
-    try:
-        current = Version(from_version)
-    except InvalidVersion:
-        return UpgradeTargetRefusal(f"Invalid project metadata version: {_display_version(from_version)}")
-    if floor_applies and current < Version(UPGRADE_FLOOR_VERSION):
-        return UpgradeTargetRefusal(_below_floor_refusal(from_version), UPGRADE_FLOOR_REFUSED)
-    if requested < current:
-        return UpgradeTargetRefusal(f"Refusing to downgrade project metadata from {_display_version(from_version)} to {_display_version(target_version)}")
-    return None
-
-
-def validate_upgrade_target(from_version: str, target_version: str, project_path: Path | None = None) -> str | None:
-    """The message of :func:`upgrade_target_refusal`, or ``None`` when the upgrade is allowed."""
-    refusal = upgrade_target_refusal(from_version, target_version, project_path)
-    return refusal.message if refusal is not None else None
-
-
 #: The no-commit reason for a worktree whose upgrade changes were all already uncommitted
 #: before the run: the commit-set excludes pre-run dirty paths, so nothing is left to commit.
 PRE_DIRTY_NOT_COMMITTED_WARNING = "The upgrade changed only files that were already uncommitted before the run, so nothing was committed — commit them yourself."
@@ -301,6 +175,7 @@ def _commit_worktree_churn(
     """
     prefix = f"Worktree {worktree.name}: "
     committed = False
+    committed_paths: list[str] = []
     reason: str | None = None
     if baseline is None:
         reason = autocommit.BASELINE_UNAVAILABLE_WARNING
@@ -308,18 +183,13 @@ def _commit_worktree_churn(
         if autocommit.prepare_upgrade_commit_files(worktree, baseline):
             reason = autocommit.FAILED_RUN_LEFT_UNCOMMITTED_WARNING
     else:
-        committed, _paths, reason = autocommit.commit_touched_checkout(worktree, baseline, from_version, to_version)
+        committed, committed_paths, reason = autocommit.commit_touched_checkout(worktree, baseline, from_version, to_version)
         if not committed and reason is None and wrote and not held_paths:
             reason = PRE_DIRTY_NOT_COMMITTED_WARNING
     warnings = [prefix + reason] if reason else []
     if held_paths and not failed:
-        joined = ", ".join(held_paths)
-        held = (
-            autocommit.HELD_FOR_REVIEW_NOT_COMMITTED_WARNING.format(paths=joined)
-            if committed
-            else autocommit.HELD_FOR_REVIEW_SKIPPED_COMMIT_WARNING.format(count=len(held_paths), paths=joined)
-        )
-        warnings.append(prefix + held)
+        held = autocommit.held_for_review_warnings(worktree, held_paths, committed=committed, committed_paths=committed_paths)
+        warnings.extend(prefix + warning for warning in held)
     return warnings, committed
 
 
@@ -382,6 +252,7 @@ class MigrationRunner:
         include_worktrees: bool = True,
         auto_commit: bool = False,
         worktree_selection: WorktreeSelection | None = None,
+        candidates: Sequence[BaseMigration] | None = None,
     ) -> UpgradeResult:
         """Run all needed migrations to reach target version.
 
@@ -398,6 +269,9 @@ class MigrationRunner:
                 write (#7173). ``None`` selects none, the safe default for every
                 programmatic caller; ``WorktreeSelection.all()`` is the former
                 behaviour.
+            candidates: The migrations to consider, in order; ``None`` selects them
+                from the registry. ``upgrade``'s plan forecast passes the list it
+                shows, so the forecast and the plan describe one list (#7993).
 
         Returns:
             UpgradeResult with details of the upgrade
@@ -415,6 +289,7 @@ class MigrationRunner:
                 include_worktrees=include_worktrees,
                 auto_commit=auto_commit,
                 worktree_selection=worktree_selection,
+                candidates=candidates,
             )
 
     def _upgrade(
@@ -425,6 +300,7 @@ class MigrationRunner:
         include_worktrees: bool,
         auto_commit: bool,
         worktree_selection: WorktreeSelection | None = None,
+        candidates: Sequence[BaseMigration] | None = None,
     ) -> UpgradeResult:
         """The body of :meth:`upgrade`, run inside the legacy activation scope."""
         from_version = self.detector.detect_version()
@@ -444,10 +320,14 @@ class MigrationRunner:
 
         # Get applicable migrations
         version_for_migration = "0.0.0" if from_version == "unknown" else from_version
-        migrations = MigrationRegistry.get_applicable(
-            version_for_migration,
-            target_version,
-            project_path=self.project_path,
+        migrations = (
+            list(candidates)
+            if candidates is not None
+            else MigrationRegistry.get_applicable(
+                version_for_migration,
+                target_version,
+                project_path=self.project_path,
+            )
         )
 
         if not migrations:

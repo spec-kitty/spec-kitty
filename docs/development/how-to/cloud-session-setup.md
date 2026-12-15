@@ -81,8 +81,6 @@ Do not set these:
 - `SPEC_KITTY_SKIP_PRE_REVIEW_GATE`: it bypasses a governance gate.
 - `SPEC_KITTY_RUN_P0_REPRO` or `SPEC_KITTY_RUN_QUARANTINE`: they add test
   suites that are expected to fail.
-- `SPEC_KITTY_ENABLE_SAAS_SYNC`: it is left over from the retired sync
-  transport and does nothing.
 
 #### What `SPEC_KITTY_NON_INTERACTIVE` does
 

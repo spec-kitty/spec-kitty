@@ -11,10 +11,12 @@ patching it on this module only reaches calls made from inside this module.
 
 from __future__ import annotations
 
+import functools
 import json
 import re
 from pathlib import Path
-from typing import Any, NoReturn
+from collections.abc import Callable
+from typing import Any, NoReturn, TypeVar, cast
 
 import typer
 
@@ -107,6 +109,45 @@ def _fail_from_bookkeeping_error(cmd: str, exc: Exception) -> NoReturn:
         str(exc),
         {"bookkeeping_error_code": error_code},
     )
+
+
+#: ``data`` key carrying a placement refusal's own code (#8176): the key ``accept-mission`` and
+#: ``consolidate-mission`` already use for the same codes, so a caller keys on one field.
+_PREFLIGHT_ERROR_CODE_KEY = "preflight_error_code"
+
+_Verb = TypeVar("_Verb", bound=Callable[..., None])
+
+
+def _envelope_placement_refusals(cmd: str, envelope_code: str, *, with_mission_slug: bool = False) -> Callable[[_Verb], _Verb]:
+    """Make a write verb answer a placement refusal with its failure envelope, never a traceback (#8176).
+
+    With no ``meta.json`` for the Mission in the repository root checkout, the placement seam
+    refuses (``mission_runtime.PlanningCheckoutMissing`` / ``PlanningWriteRefUnavailable``,
+    which ``MissionMetadataAbsent`` subclasses) instead of answering with the checked-out
+    branch. Neither is a ``TransitionError`` or a ``BookkeepingError``, and a verb can meet one
+    at several points (its planning read, its workspace stamp, its status write), so the whole
+    verb is wrapped once. The envelope keeps the verb's registered *envelope_code*; the
+    refusal's own code travels in ``data.preflight_error_code``. *with_mission_slug* adds
+    ``data.mission_slug`` (the Mission the refusal names), for a verb whose other envelopes
+    under *envelope_code* carry it.
+    """
+
+    def decorate(verb: _Verb) -> _Verb:
+        @functools.wraps(verb)
+        def enveloped(*args: Any, **kwargs: Any) -> None:
+            from mission_runtime import PlanningCheckoutMissing, PlanningWriteRefUnavailable
+
+            try:
+                verb(*args, **kwargs)
+            except (PlanningCheckoutMissing, PlanningWriteRefUnavailable) as exc:
+                data = {_PREFLIGHT_ERROR_CODE_KEY: exc.error_code}
+                if with_mission_slug:
+                    data["mission_slug"] = exc.mission_slug
+                _fail(cmd, envelope_code, str(exc), data)
+
+        return cast(_Verb, enveloped)
+
+    return decorate
 
 
 def _parse_policy_or_fail(cmd: str, policy: str) -> dict[str, Any]:

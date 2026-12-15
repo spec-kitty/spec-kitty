@@ -68,6 +68,7 @@ from specify_cli.consolidation.run_state import (
     _resume_reconciliation_already_passed,
     _CONSOLIDATE_ABORT_AND_RESTART_HINT,
     _CONSOLIDATE_ABORT_COMMAND,
+    _CoordCheckpoint,
     _MergeRunState,
     _NOTHING_TORN_DOWN,
     _capture_coord_checkpoint,
@@ -345,6 +346,25 @@ def _capture_pre_interrupt_lane_tips(run: _MergeRunState) -> dict[str, str]:
     return tips
 
 
+def _restarts_after_full_restore(run: _MergeRunState, rebaselined: bool, checkpoint: _CoordCheckpoint | None) -> bool:
+    """Whether this run starts the attempt that follows a full-restore re-baseline; record where it starts (#8051).
+
+    True on a resume whose record holds no pre-mutation snapshot and either carries the re-baselined
+    signature (*rebaselined*) or already recorded a window start: the claim re-persists the target tip,
+    so a claim that then refuses (``LANE_MOVED_AFTER_APPROVAL``, a git probe error) leaves a record
+    without that signature, and the next run must still be read as the same restart. No snapshot
+    means the new attempt has moved nothing yet, so the coordination tip is read again each time.
+    Once the snapshot exists, a ``--resume`` is an ordinary resume; its windows count from the
+    recorded start (:func:`~run_state.persisted_coord_window_base`).
+    """
+    state = run.state
+    restart = run.is_resume and not state.pre_mutation_refs and (rebaselined or state.coord_window_sha is not None)
+    if restart and checkpoint is not None and state.coord_window_sha != checkpoint.sha:
+        state.coord_window_sha = checkpoint.sha
+        save_state(state, run.main_repo)
+    return restart
+
+
 def _resolve_pre_mutation_coord_sha(state: ConsolidationState, run: _MergeRunState) -> str | None:
     """Resolve the TRANSACTION-START coord tip, persisting it (+ lane tips) once.
 
@@ -545,6 +565,7 @@ def _capture_reconciliation_claim(run: _MergeRunState) -> None:
     _enforce_resume_anchor_integrity(run, coord_topology=checkpoint is not None)
     # #7626: read before the target tip is re-persisted just below, which would hide the signature.
     rebaselined = run.is_resume and record_was_rebaselined(run.state)
+    run.rebaselined_record = _restarts_after_full_restore(run, rebaselined, checkpoint)
     coord_base_sha = _resolve_pre_mutation_coord_sha(run.state, run)
     target_base = _resolve_pre_mutation_target_sha(run.main_repo, run.lanes_manifest.target_branch, run.state)
 

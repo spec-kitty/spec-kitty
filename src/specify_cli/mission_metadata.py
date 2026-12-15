@@ -22,8 +22,6 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Literal, TypedDict
 
-from charter.activation.api import read_mission_type
-
 from kernel.clock import now_utc_iso
 from kernel.git_anchor import AnchorKind, GitAnchor, find_git_anchor
 from kernel.git import GitCommandError, blob_at, is_tracked, refuses_ownership, run_git
@@ -282,6 +280,27 @@ def mission_identity_fields(
     }
 
 
+def _recorded_mission_type(meta: Mapping[str, Any]) -> str | None:
+    """The mission type as ``meta.json`` records it, or ``None`` when typeless.
+
+    This is persisted Mission information, read by the module that owns Mission
+    metadata: the canonical ``mission_type`` field, whitespace-stripped; absent,
+    blank and non-string values are ``None``. It applies no default and does
+    not consult the legacy ``mission`` field.
+
+    ``charter.activation.mission_type_key.read_mission_type`` states the same
+    rule for governance readers. This module does not import it: the only door
+    to it is the activation seam, which loads the whole activation layer and
+    reads the built-in pack, and ``specify_cli.status`` imports this module.
+    ``tests/architectural/test_mission_type_reader_invariants.py`` compares the
+    two readers over its case matrix.
+    """
+    raw = meta.get("mission_type")
+    if not isinstance(raw, str):
+        return None
+    return raw.strip() or None
+
+
 def resolve_mission_identity(feature_dir: Path) -> MissionIdentity:
     """Resolve canonical mission identity fields from a mission directory.
 
@@ -322,7 +341,7 @@ def mission_identity_from_meta(meta: dict[str, Any], directory_name: str) -> Mis
     # retired. A typeless mission resolves to "" (neutral); callers degrade at
     # their own boundary. The machine-facing `mission_identity_fields` normalizer
     # (above) no longer re-masks that neutral result to "software-dev" either.
-    resolved_type = read_mission_type(meta) or ""
+    resolved_type = _recorded_mission_type(meta) or ""
 
     return MissionIdentity(
         mission_slug=resolved_slug,

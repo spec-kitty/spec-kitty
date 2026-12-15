@@ -541,3 +541,38 @@ def test_a_half_bumped_or_tag_only_plantuml_image_is_caught() -> None:
 
     assert _plantuml_image_violations(job, half_bumped) == [f"Makefile DOCS_SITE_PLANTUML_IMAGE {other!r} is not the CI image {image!r}"]
     assert _plantuml_image_violations(tag_only, makefile)[0].startswith("services.plantuml.image is not a digest-pinned")
+
+
+# --- the installed toolkit is verified before any toolkit code runs (Amendment 2026-12-13) ------
+
+_VERIFY = "scripts.docs.site_toolkit_verify"
+
+
+def _verify_order_violations(lines: list[str]) -> list[str]:
+    """The install runs no package script, and the verify follows it and precedes every line that runs package code."""
+    install = next((i for i, line in enumerate(lines) if "pnpm install --frozen-lockfile" in line), None)
+    verify = next((i for i, line in enumerate(lines) if _VERIFY in line), None)
+    if install is None or verify is None:
+        return ["missing: " + ("frozen install" if install is None else "toolkit verify")]
+    toolkit = [i for i, line in enumerate(lines) if any(call in line for call in ("pnpm exec", "pnpm run", "pnpm --dir site exec", "pnpm rebuild"))]
+    found = [] if "--ignore-scripts" in lines[install] else ["the install runs package scripts before the verify (no --ignore-scripts)"]
+    found += [] if install < verify else ["the toolkit verify runs before the install"]
+    return found + [f"toolkit code runs before the verify: {lines[i].strip()}" for i in toolkit if i < verify]
+
+
+def test_the_shared_job_verifies_the_toolkit_before_running_it() -> None:
+    assert _verify_order_violations([run for _, run in _step_runs(_build_job())]) == []
+
+
+def test_make_docs_site_verifies_the_toolkit_before_running_it() -> None:
+    recipe = [line for line in MAKEFILE.read_text(encoding="utf-8").split("\ndocs-site:", 1)[1].split("\n\n", 1)[0].splitlines() if line.startswith("\t")]
+    assert _verify_order_violations(recipe) == []
+
+
+def test_a_missing_or_late_toolkit_verify_is_caught() -> None:
+    good = ["pnpm install --frozen-lockfile --ignore-scripts", f"python3 -m {_VERIFY}", "pnpm rebuild", "pnpm exec dockitty-validate-frontmatter"]
+
+    assert _verify_order_violations(good) == []
+    assert _verify_order_violations([good[0], good[3]]) == ["missing: toolkit verify"]
+    assert _verify_order_violations([good[0], good[2], good[1]]) == ["toolkit code runs before the verify: pnpm rebuild"]
+    assert _verify_order_violations(["pnpm install --frozen-lockfile", good[1]]) == ["the install runs package scripts before the verify (no --ignore-scripts)"]

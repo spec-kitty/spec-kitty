@@ -112,6 +112,9 @@ The exemption fails closed. Each of these makes the Mission fail, never pass:
 
 - A Mission merged to `main` without accept, and with no legacy runtime state,
   stays exempt: nothing marks it terminal ([#5850](https://github.com/spec-kitty/spec-kitty/issues/5850)).
+  `spec-kitty consolidate` refuses such a Mission (`ACCEPTANCE_NOT_RECORDED`,
+  [#8241](https://github.com/spec-kitty/spec-kitty/issues/8241)), so this case now arises only from a
+  merge made outside the CLI, such as a pull request merged on the forge.
 - A coordination-topology Mission's event log may be absent from a PR head.
   This is pre-existing; a follow-up tracks it.
 

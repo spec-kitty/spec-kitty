@@ -27,6 +27,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Literal
 
+from specify_cli.git.commit_signing import commit_command, ensure_commit_signing_ready
 from specify_cli.git.merge_conclusion import MergeConclusionRefused, conclude_in_progress_op, mint_fresh_worktree, run_committing_op
 from specify_cli.git.ref_advance import RefAdvanceDirtyWorktreeError, advance_branch_ref
 from specify_cli.lanes._git import branch_exists as _shared_branch_exists
@@ -1036,7 +1037,7 @@ def _preserve_target_newer_planning_artifacts(
         # C-005 recorded exception: "the restored-bookkeeping amend in a consolidation worktree
         # (`commit --amend --only -- <restored>`)" -- path-scoped, so nothing else staged is swept in.
         amend = subprocess.run(
-            ["git", "-c", "commit.gpgsign=false", "commit", "--amend", "--only", "--no-edit", "--allow-empty", "--", *restored],
+            commit_command(worktree, "commit", "--amend", "--only", "--no-edit", "--allow-empty", "--", *restored, env=env),
             cwd=str(worktree),
             capture_output=True,
             text=True,
@@ -1709,7 +1710,9 @@ def _merge_branch_into(
             )
             if result.returncode != 0:
                 raise RuntimeError(f"Failed to check out {source_branch} in merge worktree: {result.stderr.strip() or result.stdout.strip()}")
-            # Rebase source on top of target.
+            # Rebase source on top of target. Rebase signs per the user's
+            # commit.gpgsign; refuse an unusable signer before it starts (#5197).
+            ensure_commit_signing_ready(tmp_path, env=_env)
             result = subprocess.run(
                 ["git", "rebase", target_branch],
                 cwd=str(tmp_path),
@@ -1763,7 +1766,6 @@ def _merge_branch_into(
                 "merge",
                 [source_branch, "--no-edit", "-m", f"Merge {source_branch} into {target_branch}"],
                 env=_with_meta_two_way(_env) if meta_two_way else _env,
-                disable_gpgsign=False,
             )
             # #5457: a conflict confined to target-owned bookkeeping resolves to
             # the receiving side (stage 2) and the merge completes; anything else

@@ -188,6 +188,46 @@ Writer-first opens the exact B3 clobber window and is prohibited.
   runtime fields into seed events; idempotent by construction (deterministic
   ids).
 
+**Amendment 2026-12-13 (operator ruling).** Deterministic ids need
+clone-independent payloads: the event-log merge and the status write guard
+refuse two rows that share an `event_id` over different payloads, seed rows
+included. The backfill copied the claiming process's `shell_pid` and
+`shell_pid_created_at` into the claim seed, so two clones that had each claimed
+a work package wrote rows that could not be merged. The claim seed now carries
+`agent` only. The two process fields are stripped and not migrated, which
+narrows the "no data loss" criterion (AC-6, and the #2985 claim-slot witness)
+to `agent` for the claim; liveness of a claim that was in flight at migration
+time falls back to the existing "not provably alive" path. A seed's payload is
+a function of committed content only: the Mission's `meta.json`, the work
+package frontmatter fields named above, `tasks.md` and the earliest event the
+log holds for the work package that no migration wrote (a lane event or an
+annotation). Two clones write the same set of seed rows when that content is
+the same in both; the order of the lines in the log can still differ.
+
+What still differs between clones, and so still gives different rows under one
+seed id:
+
+- the earliest authentic event for the work package (each clone recorded its
+  own first event and they share no earlier one): every seed's time is set
+  just below it;
+- a different `agent` or `assignee` in the frontmatter, or a different
+  `tasks.md`;
+- a `meta.json` without `created_at`, for a work package with no history: the
+  seeds' time then falls back to `shell_pid_created_at`, which is per clone;
+- a row an earlier release wrote (with the two process fields, or with the
+  older actor form) against a row this release writes.
+
+For those, `spec-kitty doctor mission-state --fix --mission <slug>` keeps one
+row per seed id and quarantines the others. The row it keeps is one that, kept
+alone for the id, leaves what the Mission reduces to unchanged (the lane and
+every other reduced slot) in every order of the id's rows; among several such
+rows it keeps the one whose line sorts first as plain text. So the repair never
+changes the reduced state, and every clone keeps the same row. When no row
+qualifies (the reducer uses more than one of the rows, or its result depends on
+their order) the command reports the id and changes nothing; a person decides.
+It repairs the repository root checkout, not a coordination worktree; for that
+the refusal prints the same rule as manual steps.
+
 ### Decision 4 — #2093 / #2400 relationship + delete legacy resolver fallbacks (scope §C5, §C8.4)
 
 **This mission lands under #2400 as charter-completion, not as a rival ruling.**

@@ -198,7 +198,8 @@ def test_check_dependent_warnings_emits_alert_for_incomplete_dependent(tmp_path:
     assert "WP02" in printed
 
 
-def test_check_dependent_warnings_emits_rebase_commands_per_lane(tmp_path: Path) -> None:
+@pytest.mark.parametrize("coordination", ["kitty/mission-coord", None])
+def test_check_dependent_warnings_emits_rebase_commands_per_lane(tmp_path: Path, coordination: str | None) -> None:
     """Same-lane dependents get a 'shares branch' note; others get a rebase cmd."""
     feature_dir = tmp_path / "kitty-specs" / MISSION_SLUG
     feature_dir.mkdir(parents=True)
@@ -227,13 +228,22 @@ def test_check_dependent_warnings_emits_rebase_commands_per_lane(tmp_path: Path)
         patch("mission_runtime.placement_seam", return_value=mock_seam),
         patch(f"{seam}.build_dependency_graph", return_value={"WP01": [], "WP02": ["WP01"], "WP03": ["WP01"]}),
         patch(f"{seam}.resolve_workspace_for_wp", side_effect=_resolve),
+        patch(f"{seam}._coordination_branch", return_value=coordination),
         patch(f"{seam}.console") as console_mock,
     ):
         _check_dependent_warnings(tmp_path, MISSION_SLUG, "WP01", Lane.FOR_REVIEW, json_mode=False)
 
     printed = " ".join(str(call.args[0]) for call in console_mock.print.call_args_list if call.args)
     assert "WP02: shares lane-current" in printed
-    assert "cd /wt/other && git rebase lane-current" in printed
+    # #7927: the other lane takes the change in by the lane sync point or a merge, never a rebase.
+    reentry = f"spec-kitty agent action implement WP03 --mission {MISSION_SLUG} --agent <agent>"
+    if coordination:
+        assert reentry in printed
+        assert "git merge" not in printed
+    else:
+        assert reentry not in printed
+        assert "git merge --no-edit lane-current" in printed
+    assert "git rebase" not in printed
 
 
 def test_check_dependent_warnings_silent_on_graph_build_failure(tmp_path: Path) -> None:

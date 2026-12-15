@@ -341,3 +341,58 @@ class TestWPInnerStateDeltaSubtasks:
     def test_unknown_subtask_value_still_raises(self) -> None:
         with pytest.raises(ValueError):
             WPInnerStateDelta.from_dict({"subtasks": {"T001": "nope"}})
+
+
+class TestSharedValueTypesHaveOneDefinition:
+    """The evidence and review value types are the Events package's, not a Core copy.
+
+    Core's reducer hands its events to ``spec_kitty_events.diary``'s fold. While Core
+    defined these classes itself, the two definitions were equal only by hand; a field
+    added on one side was not an error on the other. Object identity is the intended
+    guarantee here: it is what stops a local copy from being reintroduced.
+    """
+
+    @pytest.mark.parametrize(
+        "name",
+        ["RepoEvidence", "VerificationResult", "ReviewApproval", "DoneEvidence", "ReviewResult", "ReviewOverride"],
+    )
+    def test_core_name_is_the_events_class(self, name: str) -> None:
+        import spec_kitty_events.diary as diary
+
+        import specify_cli.status as status
+
+        assert getattr(status, name) is getattr(diary, name)
+
+
+class TestSharedValueTypesKeepTheirWireShape:
+    """The on-disk shape of evidence and review records, stated literally.
+
+    These classes now come from the Events package, so a later release in the allowed
+    range could change what Core writes to ``status.events.jsonl`` or what it can read
+    back. The round-trip tests compare a class with itself and would not notice.
+    """
+
+    def test_review_result_writes_and_reads_the_recorded_keys(self) -> None:
+        from specify_cli.status import ReviewResult
+
+        approval = ReviewResult(reviewer="rev", verdict="approved", reference="review-cycle://m/WP01/1")
+        assert approval.to_dict() == {"reviewer": "rev", "verdict": "approved", "reference": "review-cycle://m/WP01/1"}
+
+        rejection = {"reviewer": "rev", "verdict": "changes_requested", "reference": "feedback://m/WP01/1", "feedback_path": "f.md"}
+        assert ReviewResult.from_dict(rejection).to_dict() == rejection
+
+    def test_done_evidence_writes_and_reads_the_recorded_keys(self) -> None:
+        from specify_cli.status import DoneEvidence
+
+        review = {"reviewer": "rev", "verdict": "approved", "reference": "PR#1"}
+        minimal = DoneEvidence.from_dict({"review": review})
+        assert minimal.repos == []
+        assert minimal.verification == []
+        assert minimal.to_dict() == {"review": review}
+
+        full = {
+            "review": review,
+            "repos": [{"repo": "o/r", "branch": "b", "commit": "abc1234"}],
+            "verification": [{"command": "pytest", "result": "pass", "summary": "ok"}],
+        }
+        assert DoneEvidence.from_dict(full).to_dict() == full

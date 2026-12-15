@@ -8,7 +8,8 @@ import yaml
 
 from specify_cli.migration.schema_version import REQUIRED_SCHEMA_VERSION
 from specify_cli.upgrade.metadata import ProjectMetadata
-from specify_cli.upgrade.runner import UPGRADE_FLOOR_VERSION, MigrationRunner
+from specify_cli.upgrade.floor import UPGRADE_FLOOR_VERSION
+from specify_cli.upgrade.runner import MigrationRunner
 
 
 import pytest

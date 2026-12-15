@@ -29,6 +29,7 @@ from specify_cli.status import wp_snapshot_state
 from tests.terminus.conftest import CoordMission, _now_iso, _stamped_approve_events, blob_present_at, git_rev, run_terminus
 from tests.terminus.conftest import _git as git
 from tests.terminus.conftest import _git_out as git_out
+from tests._meta_write_support import ACCEPTED_META_FIELDS
 
 pytestmark = [pytest.mark.integration, pytest.mark.git_repo]
 
@@ -120,6 +121,7 @@ def _prepare_mission(
                 "mid8": mid8,
                 "mission_number": None,
                 "mission_type": "software-dev",
+                **ACCEPTED_META_FIELDS,
                 "target_branch": _TARGET,
                 "topology": "lanes",
                 "purpose_tldr": purpose_tldr,

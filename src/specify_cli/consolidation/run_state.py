@@ -331,6 +331,12 @@ class _MergeRunState:
     # based there and be deleted with the branch, unjudged. ``None`` when this process did not
     # integrate the mission branch (a planning-only run, a mission whose branch is the target).
     coord_landing_tip: str | None = None
+    # ``rebaselined_record`` (#8051) -- this run resumes a record a full-restore rollback re-baselined
+    # (#6770), as the claim phase read it before it re-persisted the target tip. Nothing of the earlier
+    # attempt is left on any branch, so the run's coordination windows start where a first run's do
+    # (:func:`continues_interrupted_attempt`). The record still keeps that attempt's coordination anchor
+    # for the claim; this attempt's own start is ``state.coord_window_sha``.
+    rebaselined_record: bool = False
     # ``own_ref_advances`` (#7300 containment, #7935) -- every branch advance ``(branch, old, new)`` this
     # process made inside the rollback door, as the advance-intent sink saw it (lane consolidations, bake and
     # retarget commits, coordination-worktree ``safe_commit``s). The gate reads it to tell the run's own
@@ -473,11 +479,48 @@ def unproven_coord_window_base(run: _MergeRunState) -> str | None:
     # A ``--resume`` that re-runs the phases also records a landing tip, but it has no record of which
     # commits before it were an earlier attempt's own and which another writer's (the gate lists foreign
     # pre-landing commits on a first run only), so its window starts at the pre-mutation tip (#7935 review).
-    if run.coord_landing_tip and not run.is_resume:
+    if run.coord_landing_tip and not continues_interrupted_attempt(run):
         return str(run.coord_landing_tip)
-    if run.state.pre_mutation_coord_sha:
-        return str(run.state.pre_mutation_coord_sha)
-    return run.coord_checkpoint.sha if run.coord_checkpoint is not None else None
+    return coord_window_anchor(run)
+
+
+def continues_interrupted_attempt(run: _MergeRunState) -> bool:
+    """True when this run resumes an attempt whose own commits may still stand on a branch.
+
+    Such a run cannot tell that attempt's coordination commits from another writer's, so its
+    coordination windows start at the persisted base (:func:`persisted_coord_window_base`). The run
+    that starts the attempt after a full-restore re-baseline (``run.rebaselined_record``, #6770) is not
+    one: the rollback restored every branch, so no commit of the failed attempt is left, and what the
+    coordination branch gained since is what an operator committed between the attempts (the rework).
+    That run's coordination windows start where a first run's do (#8051). Only the windows: it is
+    still a resume everywhere else (``phase_advance`` keeps its already-merged-lane and no-op-landing
+    tolerances, which read ``run.is_resume``), so it is not the same as ``--abort`` plus a fresh run.
+    """
+    return run.is_resume and not run.rebaselined_record
+
+
+def persisted_coord_window_base(state: ConsolidationState) -> str | None:
+    """The persisted coordination tip a resumed attempt's windows count from.
+
+    The start of the attempt that followed a full-restore re-baseline when the record holds one
+    (``coord_window_sha``, #8051), else the pre-mutation tip. After a re-baseline the pre-mutation tip
+    is still the FAILED attempt's (the claim's base, #6770); counting from it would put the rework
+    committed between the attempts into the window.
+    """
+    # Typed local: the ``specify_cli.*`` ``follow_imports=skip`` override resolves these attributes as ``Any``.
+    base: str | None = state.coord_window_sha or state.pre_mutation_coord_sha
+    return base
+
+
+def coord_window_anchor(run: _MergeRunState) -> str | None:
+    """The coordination tip this run's windows count from: the persisted base, else the checkpoint it captured.
+
+    On a first run both are the same tip. ``None`` when no coordination tip was recorded.
+    """
+    persisted = persisted_coord_window_base(run.state)
+    if persisted:
+        return str(persisted)
+    return str(run.coord_checkpoint.sha) if run.coord_checkpoint is not None else None
 
 
 def record_landed_coordination_ref(run: _MergeRunState, tip: str | None) -> None:

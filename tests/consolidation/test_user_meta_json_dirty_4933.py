@@ -49,6 +49,7 @@ from specify_cli.lanes.persistence import write_lanes_json
 from specify_cli.consolidation.config import MergeStrategy
 from tests.consolidation.executor_family import patch_executor_family
 from tests.terminus.conftest import record_evidence_prerequisites
+from tests._meta_write_support import ACCEPTED_META_FIELDS
 
 pytestmark = [pytest.mark.git_repo, pytest.mark.non_sandbox]
 
@@ -88,6 +89,7 @@ def _write_meta(feature_dir: Path, slug: str) -> None:
         "mission_slug": slug,
         "mission_number": None,
         "mission_type": "software-dev",
+        **ACCEPTED_META_FIELDS,
         "target_branch": "main",
         "purpose_tldr": "user meta.json dirty-tree safety regression (#4933)",
         "purpose_context": "user meta.json regression fixture",
@@ -398,6 +400,7 @@ class TestPrimaryCheckoutUserMetaJsonSafety:
                     "mission_slug": slug,
                     "mission_number": None,
                     "mission_type": "software-dev",
+                    **ACCEPTED_META_FIELDS,
                     "target_branch": "main",
                     "purpose_tldr": "dirtied for control",
                     "purpose_context": "owned meta.json control",

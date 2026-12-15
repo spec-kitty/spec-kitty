@@ -3,10 +3,10 @@
 Exercise the shared coverage-honesty analysis engine directly: the shrink-only
 baseline logic (grow → fail, shrink → pass, equal → pass) for ALL THREE baselines
 (dark-root, truly-dark, in-matrix-dark — all keyed on the same
-``grown_beyond_baseline`` primitive), the own-root ratio ratchet, a
+``grown_beyond_baseline`` primitive), a
 deferred/function-level import, the module-tests.yml resolver precedence,
-subpackage enumeration (excludes data-only dirs, includes loose modules), the
-data-package predicate, and ratio computation.
+subpackage enumeration (excludes data-only dirs, includes loose modules) and the
+data-package predicate.
 
 The module is loaded by file path (``scripts/ci`` is not an importable package —
 mirrors ``tests/ci/test_sonar_project_version.py``).
@@ -63,6 +63,35 @@ def test_grown_beyond_baseline_equal_passes(lib: ModuleType) -> None:
     assert lib.grown_beyond_baseline(["a", "b"], ["b", "a"]) == []
 
 
+def test_import_from_a_root_surface_package_reaches_the_defining_submodule(lib: ModuleType, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """A name imported from a root-surface package covers the submodule the root takes it from.
+
+    ``mission_runtime`` is consumed through ``from mission_runtime import X``.
+    The guard follows the root's own re-exports there, so the defining submodule
+    counts as reached, while a submodule no test reaches by any route stays dark.
+    An ordinary root gets no such treatment: a name imported from its root covers
+    the root only.
+    """
+    src = tmp_path / "src"
+    for root in ("mission_runtime", "specify_cli"):
+        (src / root).mkdir(parents=True)
+        (src / root / "__init__.py").write_text(f"from {root}.used import thing\n", encoding="utf-8")
+        (src / root / "used.py").write_text("thing = 1\n", encoding="utf-8")
+        (src / root / "unused.py").write_text("other = 2\n", encoding="utf-8")
+    test_file = tmp_path / "test_roots.py"
+    test_file.write_text("from mission_runtime import thing\nfrom specify_cli import thing as other_thing\n", encoding="utf-8")
+    monkeypatch.setattr(lib, "SRC_ROOT", src)
+    lib.root_reexports.cache_clear()
+
+    try:
+        covered = lib._covered_prefixes([test_file])
+        dark = [package for package in lib.enumerate_src_packages() if package not in covered]
+    finally:
+        lib.root_reexports.cache_clear()
+
+    assert dark == ["mission_runtime.unused", "specify_cli.unused", "specify_cli.used"]
+
+
 @pytest.mark.parametrize(
     "baseline_key",
     ["dark_roots", "truly_dark_packages", "in_matrix_dark_packages"],
@@ -92,53 +121,6 @@ def test_synthetic_new_dark_member_would_fail(lib: ModuleType) -> None:
     baseline = lib.load_baseline()
     poisoned = [*baseline["truly_dark_packages"], "specify_cli.__fake_dark_pkg__"]
     assert lib.grown_beyond_baseline(poisoned, baseline["truly_dark_packages"]) == ["specify_cli.__fake_dark_pkg__"]
-
-
-# ---------------------------------------------------------------------------
-# own-root ratio ratchet
-# ---------------------------------------------------------------------------
-
-
-def test_ratio_regressions_flags_a_drop(lib: ModuleType) -> None:
-    current = {"merge": 0.5}
-    baseline = {"merge": 0.7}
-    regressions = lib.ratio_regressions(current, baseline)
-    assert len(regressions) == 1 and "merge" in regressions[0]
-
-
-def test_ratio_regressions_allows_equal_and_improvement(lib: ModuleType) -> None:
-    baseline = {"merge": 0.7, "cli": 0.5}
-    current = {"merge": 0.7, "cli": 0.9}  # equal + improved
-    assert lib.ratio_regressions(current, baseline) == []
-
-
-def test_ratio_regressions_flags_a_vanished_row(lib: ModuleType) -> None:
-    assert lib.ratio_regressions({}, {"merge": 0.7}) == ["merge: row vanished from the registry"]
-
-
-def test_ratio_regressions_tolerates_a_small_relative_drop(lib: ModuleType) -> None:
-    """A dip within the 8.5% relative slack passes (a merge fix integration-tested
-    in the foreign real-CLI suites dilutes the own-root ratio slightly)."""
-    baseline = {"merge": 0.695652}
-    current = {"merge": 0.680851}  # the real #4997-landing dip: ~2.1% relative
-    assert lib.ratio_regressions(current, baseline) == []
-    # A drop just inside the floor (baseline * 0.915 = 0.636521) still passes.
-    assert lib.ratio_regressions({"merge": 0.637}, baseline) == []
-
-
-def test_ratio_regressions_flags_a_drop_beyond_the_relative_tolerance(lib: ModuleType) -> None:
-    """A drop past the 8.5% floor still fails — the slack never masks a genuine
-    regression (whole own-root test files removed)."""
-    baseline = {"merge": 0.7}
-    current = {"merge": 0.63}  # 10% relative drop, below floor 0.7*0.915 = 0.6405
-    regressions = lib.ratio_regressions(current, baseline)
-    assert len(regressions) == 1 and "merge" in regressions[0]
-
-
-def test_current_own_root_ratios_excludes_exempt_rows(lib: ModuleType) -> None:
-    ratios = lib.current_own_root_ratios()
-    assert ratios  # non-empty
-    assert not (set(ratios) & lib.RATIO_EXEMPT_MODULES)
 
 
 # ---------------------------------------------------------------------------
@@ -221,14 +203,8 @@ def test_is_data_only_package(lib: ModuleType) -> None:
 
 
 # ---------------------------------------------------------------------------
-# own_root_ratio + root->pkg mapping
+# root->pkg mapping
 # ---------------------------------------------------------------------------
-
-
-def test_own_root_ratio_is_a_fraction(lib: ModuleType) -> None:
-    row = next(r for r in lib.registry_rows() if r["module"] == "consolidation")
-    ratio = lib.own_root_ratio(row)
-    assert 0.0 <= ratio <= 1.0
 
 
 def test_root_glob_to_pkg_maps_and_skips_non_src(lib: ModuleType) -> None:

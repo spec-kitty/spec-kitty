@@ -39,6 +39,7 @@ from mission_runtime import (
 )
 
 from specify_cli.core.commit_guard import GuardCapability
+from specify_cli.core.git_ops import get_current_branch
 from specify_cli.git.commit_helpers import CommitResult, preflight_commit, safe_commit
 
 # The DEFAULT partition selector: the PRIMARY done-transitions bookkeeping the
@@ -148,7 +149,12 @@ def commit_coord_seed_bookkeeping(
     not serve a non-primary partition).
 
     ``branch`` is the same degrade-path-only fallback as the sibling entry point
-    (used solely if placement resolution cannot resolve ``mission_slug``).
+    (used solely if placement resolution cannot resolve ``mission_slug``). Unlike
+    the sibling's callers, this one writes in a checkout of its own (the
+    coordination worktree), not the repository root checkout: when
+    ``worktree_root`` holds ``branch``, that degrade stands even with no
+    ``meta.json`` in the repository root checkout, where the absent-metadata guard
+    (#8176) refuses every other degrade as a guess at the root's branch.
     """
     return _commit_bookkeeping(
         repo_root=repo_root,
@@ -158,6 +164,7 @@ def commit_coord_seed_bookkeeping(
         paths=paths,
         branch=branch,
         kind=MissionArtifactKind.STATUS_STATE,
+        branch_is_worktree_branch=branch is not None and get_current_branch(worktree_root) == branch,
     )
 
 
@@ -200,6 +207,7 @@ def _commit_bookkeeping(
     branch: str | None,
     kind: MissionArtifactKind,
     destination_ref_override: str | None = None,
+    branch_is_worktree_branch: bool = False,
 ) -> CommitResult:
     """Shared core for the two named bookkeeping entry points.
 
@@ -216,7 +224,7 @@ def _commit_bookkeeping(
     if destination_ref_override is not None:
         target = CommitTarget(ref=destination_ref_override)
     else:
-        target = _resolve_bookkeeping_commit_target(repo_root, mission_slug, branch, kind)
+        target = _resolve_bookkeeping_commit_target(repo_root, mission_slug, branch, kind, branch_is_worktree_branch=branch_is_worktree_branch)
     return safe_commit(
         repo_root=repo_root,
         worktree_root=worktree_root,
@@ -228,7 +236,7 @@ def _commit_bookkeeping(
 
 
 def _resolve_bookkeeping_commit_target(
-    repo_root: Path, mission_slug: str, branch: str | None, kind: MissionArtifactKind
+    repo_root: Path, mission_slug: str, branch: str | None, kind: MissionArtifactKind, *, branch_is_worktree_branch: bool = False
 ) -> CommitTarget:
     """Resolve this surface's commit target via the placement port (FR-003).
 
@@ -247,5 +255,5 @@ def _resolve_bookkeeping_commit_target(
     ref).
     """
     return resolve_write_target_or_degrade(
-        repo_root, mission_slug, kind=kind, degrade_ref=branch
+        repo_root, mission_slug, kind=kind, degrade_ref=branch, degrade_ref_is_callers_checkout=branch_is_worktree_branch
     )

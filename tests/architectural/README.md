@@ -69,31 +69,15 @@ These gates enforce cross-cutting conventions not directly tied to a single axis
 - **`test_pytest_marker_convention.py`** — Confirms every test file uses only registered pytest markers (defined in `pytest.ini`). Prevents marker typos from silently excluding tests from CI runs.
 - **`test_pytest_marker_correctness.py`** — Confirms marker usage matches the declared scope (e.g. `integration` marker only on integration tests).
 - **`test_wp_prompt_build_latency.py`** — Performance gate: `spec-kitty charter context` prompt build must complete within 1.2× the Mission B baseline latency. Non-functional regression guard (NFR-002).
-- **`test_ratchet_baselines.py`** — Meta-gate: reads `_baselines.yaml` and confirms every per-category failure count matches the recorded baseline (ratchet enforcement). See "Burn-down policy" below.
 
-## Ratchet Baselines (`_baselines.yaml`)
+## Allowlist Policy
 
-`_baselines.yaml` records the canonical per-test, per-category failure counts.
-A ratchet baseline only moves in the **decreasing** direction during normal
-development; any increase fails CI (`test_ratchet_baselines.py`). Shrinkage
-produces an informational warning but is non-fatal.
+Per the charter's "Allowlist Policy" (ADR `2026-09-30-1`, Amendment 2026-12-13):
 
-Run `tests/architectural/test_ratchet_baselines.py` by name to inspect the
-current state without running the full architectural suite.
-
-## Burn-down Policy
-
-Per charter §"Burn-down policy" (binding per HiC §5a.2 / C-004):
-
-- Every mutable architectural allowlist is governed by a baseline in
-  `_baselines.yaml`. Growth above baseline **FAILS CI**; shrinkage WARNS
-  (informational, non-fatal).
-- `test_no_dead_modules._CATEGORY_7_GRANDFATHERED` (Cat-7) shrinks by ≥2
-  entries per major release; **target 0 by 4.0**.
-- Pure-shim files (`test_compat_shims._ADAPTER_FILES`) target 0 by 4.0.
-
-See `_baselines.yaml` for the canonical per-test, per-category baselines.
-See `test_ratchet_baselines.py` for the meta-test enforcing burn-down.
+- An architectural allowlist is held by its own gate: a site that is not on the
+  list fails, and where the gate can tell, an entry that no longer matches
+  anything fails too. There is no central baseline file and no separate size cap.
+- An entry names an owner and the condition under which it ends.
 
 ## Fixtures
 

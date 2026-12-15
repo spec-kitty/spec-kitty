@@ -26,7 +26,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Any, Literal, Protocol, cast, get_args, runtime_checkable
 
 from kernel.git import GitCommandError, tree_entry
-from kernel.git_anchor import checkout_root_in_spelling
+from kernel.git_anchor import checkout_root_in_spelling, find_git_anchor
 
 if TYPE_CHECKING:
     # Import-cycle note (owned-checkout-lifecycle-authority WP04): this module
@@ -63,11 +63,13 @@ from mission_runtime.context import (
 )
 from mission_runtime.identity import handle_names_mission, mid8_from_slug, resolve_mid8
 from mission_runtime.lifecycle_phase import (
+    CONSOLIDATION_CLOSED_PHASES,
     _GIT_PROBE_TIMEOUT,
     LifecyclePhase,
     LifecyclePhaseProbeError,
     _rev_is_valid,
     content_present_at_primary_tip,
+    landing_carried_by,
     resolve_lifecycle_phase,
 )
 from mission_runtime.mission_resolver_port import MissionResolver
@@ -77,6 +79,14 @@ from mission_runtime.mission_resolver_port import MissionResolver
 # ``write_location.py``). Imported from the submodule directly (never the
 # package root) to avoid the same import cycle every other
 # ``mission_runtime`` cross-submodule import in this file avoids.
+from mission_runtime.refusals import (
+    CONSOLIDATED_CHECKOUT_MISMATCH,
+    MISSION_METADATA_NOT_CHECKED_OUT,
+    MISSION_METADATA_UNRECORDED,
+    PLANNING_WRITE_REF_UNAVAILABLE,
+    MissionSelectorAmbiguous,
+    StatusReadPathNotFound,
+)
 from mission_runtime.write_location import Establishment, WriteLocation
 
 # Seam-B checkout-identity refusal (WP03, #3128 / FR-005) lives in
@@ -236,11 +246,114 @@ _E2_CONSOLIDATED_ELIGIBLE_KINDS: frozenset[MissionArtifactKind] = frozenset(
 # probe) and :meth:`PlacementSeam.write_dir` (the write-location accessor) --
 # so the directory a STATUS_STATE append lands in and the ref the commit
 # router commits it to can never disagree (no split-brain). ``DECISION_LOG``
-# stays excluded (ADR 2026-07-30-1 Decision 1 §6's "in-mission and not an E2
-# write target by design" rationale is untouched).
+# is excluded HERE only: once consolidation has closed it routes to the
+# consolidated surface too, through ``_is_closed_write_kind`` (operator ruling
+# 2026-12-13, #8149, reversing ADR 2026-07-30-1 Decision 1 §6's exclusion for
+# the closed phases).
 def _is_published_write_short_circuit_kind(kind: MissionArtifactKind) -> bool:
     """WRITE-side-only PUBLISHED/E2 short-circuit membership (D23 + the STATUS_STATE ruling above)."""
     return kind in _E2_CONSOLIDATED_ELIGIBLE_KINDS or kind is MissionArtifactKind.STATUS_STATE
+
+
+#: #8149 (ADR 2026-07-30-1 Amendment 2026-12-13): the phases in which consolidation has CLOSED --
+#: its transaction record is gone and the Mission reads as landed, so nothing projects the
+#: coordination branch onto the target again. Every coordination-partition write in one of them
+#: routes to the consolidated surface (the Target Ref while E1, the Primary Branch once E2), and
+#: the same kinds are read there. ``CONSOLIDATING`` (consolidate's own late-bookkeeping window) is
+#: deliberately absent.
+
+
+def _is_closed_write_kind(kind: MissionArtifactKind) -> bool:
+    """#8149: the kinds routed to the consolidated surface once consolidation has closed.
+
+    The PUBLISHED write short-circuit set plus ``DECISION_LOG``. Operator ruling 2026-12-13
+    (#8149) reverses ADR 2026-07-30-1 Decision 1 §6's ``DECISION_LOG`` exclusion for the closed
+    phases: nothing integrates the coordination branch again, so a decision-log write there
+    would be stranded.
+    """
+    return _is_published_write_short_circuit_kind(kind) or kind is MissionArtifactKind.DECISION_LOG
+
+
+def _git_out(cwd: Path, *args: str) -> str:
+    """Stripped stdout of ``git <args>`` in *cwd*, ``""`` when git fails or times out."""
+    try:
+        proc = subprocess.run(["git", *args], cwd=cwd, capture_output=True, text=True, timeout=30, check=False)
+    except (subprocess.TimeoutExpired, OSError):
+        return ""
+    return proc.stdout.strip() if proc.returncode == 0 else ""
+
+
+def _invoking_checkout(repo_root: Path) -> Path:
+    """The checkout the command runs in, when it belongs to this repository; else the repository root checkout.
+
+    #8149 (operator ruling 2026-12-13): a write after consolidation closed lands on the invoking
+    checkout's branch. A command run from outside this repository's checkouts (or a test driving
+    a fixture repository from elsewhere) falls back to the repository root checkout.
+    """
+    from specify_cli.core.paths import get_main_repo_root
+
+    main_root = get_main_repo_root(repo_root)
+    cwd = Path.cwd()
+    top = _git_out(cwd, "rev-parse", "--show-toplevel")
+    if not top:
+        return main_root
+    here = _git_out(cwd, "rev-parse", "--path-format=absolute", "--git-common-dir")
+    there = _git_out(main_root, "rev-parse", "--path-format=absolute", "--git-common-dir")
+    if here and there and Path(here).resolve() == Path(there).resolve():
+        return Path(top)
+    return main_root
+
+
+def _consolidated_destination(repo_root: Path, mission_slug: str, kind: MissionArtifactKind, *, strict: bool) -> tuple[Path, str] | None:
+    """#8149: ``(checkout, branch)`` a closed-phase coordination write lands on, or ``None``.
+
+    ``None`` for a PRIMARY kind, a kind the consolidated surface does not take, or a phase in
+    which consolidation has not closed. Otherwise the invoking checkout and its branch, when
+    that branch's ``HEAD`` carries the Mission's landing (operator ruling 2026-12-13: content,
+    not ref existence). When it does not: ``strict`` raises ``CONSOLIDATED_CHECKOUT_MISMATCH``
+    naming a branch that carries it; non-strict returns ``None`` so placement probes and reads
+    fall back to the repository root checkout's consolidated surface.
+    """
+    if kind in _PRIMARY_ARTIFACT_KINDS or not _is_closed_write_kind(kind):
+        return None
+    phase = resolve_lifecycle_phase(mission_slug, repo_root, resolver=None)
+    if phase not in CONSOLIDATION_CLOSED_PHASES:
+        return None
+    checkout = _invoking_checkout(repo_root)
+    branch = _git_out(checkout, "symbolic-ref", "--quiet", "--short", "HEAD")
+    if branch and landing_carried_by(mission_slug, repo_root, checkout):
+        return checkout, branch
+    if not strict:
+        return None
+    from specify_cli.core.git_ops import resolve_primary_branch
+    from specify_cli.core.paths import get_feature_target_branch, get_main_repo_root
+
+    published = phase is LifecyclePhase.PUBLISHED
+    carrier = resolve_primary_branch(get_main_repo_root(repo_root), bias=False) if published else get_feature_target_branch(repo_root, mission_slug)
+    current = repr(branch) if branch else "no branch (a detached HEAD)"
+    raise ActionContextError(
+        CONSOLIDATED_CHECKOUT_MISMATCH,
+        f"{CONSOLIDATED_CHECKOUT_MISMATCH}: mission {mission_slug!r} has finished consolidating, so "
+        f"its {kind.value} write lands on the branch of the checkout you run it from, and that branch "
+        f"must carry the Mission's landing. The checkout {checkout} is on {current}, which does not. "
+        f"Nothing was written. Run it from a checkout of {carrier!r} or of a branch made from it "
+        f"(`git switch -c <topic> {carrier}`), then retry.",
+    )
+
+
+def assert_consolidated_write_checkout(repo_root: Path, mission_slug: str, kind: MissionArtifactKind) -> tuple[Path, str] | None:
+    """#8149: the write seam's pre-stage gate for a closed-phase coordination write.
+
+    Returns ``(checkout, branch)`` the write lands on and commits to -- the invoking checkout's
+    branch, which carries the Mission's landing -- or ``None`` when the write is not a
+    closed-phase coordination write (the ordinary routing applies). Called BEFORE anything is
+    staged, so a refusal never leaves residue; ``write_dir`` and the readers never refuse.
+
+    Raises:
+        ActionContextError: ``CONSOLIDATED_CHECKOUT_MISMATCH`` when the invoking checkout's
+            branch does not carry the landing, naming a branch that does.
+    """
+    return _consolidated_destination(repo_root, mission_slug, kind, strict=True)
 
 
 # The ``ActionContextError`` code raised when a PUBLISHED (E2) mission's
@@ -282,10 +395,11 @@ def _resolve_consolidated_e2_target(
     if not content_present_at_primary_tip(mission_slug, repo_root, resolver=resolver):
         raise ActionContextError(
             _CONSOLIDATED_CONTENT_ABSENT_CODE,
-            f"mission {mission_slug!r} is published (its Target Ref has been "
-            f"deleted) but this checkout does not carry its consolidated "
+            f"mission {mission_slug!r} is published (its landing reached the "
+            f"Primary Branch) but this checkout does not carry its consolidated "
             f"content; check out {primary_branch!r} (the resolved Primary "
-            "Branch) and retry.",
+            "Branch), bring it up to date with its remote if the merge "
+            "happened there, and retry.",
         )
     return CommitTarget(ref=primary_branch)
 
@@ -598,8 +712,6 @@ def _resolve_mission_slug(
     # Late import to avoid a hard module-load dependency for legacy consumers of
     # the resolver that pre-date its introduction.
     from specify_cli.missions._read_path_resolver import (
-        MissionSelectorAmbiguous,
-        StatusReadPathNotFound,
         resolve_handle_to_read_path,
     )
 
@@ -1175,10 +1287,47 @@ PLANNING_CHECKOUT_MISSING = "PLANNING_CHECKOUT_MISSING"
 class PlanningWriteRefUnavailable(RuntimeError):
     """The planning lane's write branch cannot be decided: ``meta.json`` or git is unreadable (#7860, NFR-002)."""
 
+    error_code: str = PLANNING_WRITE_REF_UNAVAILABLE
+
     def __init__(self, mission_slug: str, reason: str) -> None:
         self.mission_slug = mission_slug
         self.reason = reason
         super().__init__(f"cannot decide the planning lane's write branch of Mission {mission_slug!r}: {reason}")
+
+
+class MissionMetadataAbsent(PlanningWriteRefUnavailable):
+    """No ``meta.json`` for the Mission is where a write would land, so the write has no destination (#8176).
+
+    ``MISSION_METADATA_UNRECORDED``: nothing records the Mission at all. ``MISSION_METADATA_NOT_CHECKED_OUT``:
+    refs record it, and none of them names a destination this guard may offer. A
+    :class:`PlanningWriteRefUnavailable` so every handler of that refusal renders it; the
+    message is its own (the parent's wording speaks of the planning lane only).
+    """
+
+    def __init__(self, mission_slug: str, error_code: str, detail: str) -> None:
+        super().__init__(mission_slug, detail)
+        self.error_code = error_code
+        self.args = (f"{error_code}: Mission {mission_slug!r}: {detail}",)
+
+
+class _RecordedMissionsAmbiguous(MissionSelectorAmbiguous, PlanningWriteRefUnavailable):
+    """The handle names more than one Mission the refs record, and the root checkout holds none of them (#8176).
+
+    The existing ambiguity refusal (``MISSION_AMBIGUOUS_SELECTOR``, never a silent pick), raised
+    where no ``meta.json`` is left to resolve the handle. Also a
+    :class:`PlanningWriteRefUnavailable`, because that is the family every caller of this guard
+    already renders: a bare :class:`MissionSelectorAmbiguous` is no ``RuntimeError`` and would
+    escape those callers as a traceback.
+    """
+
+    def __init__(self, handle: str, candidates: list[str]) -> None:
+        PlanningWriteRefUnavailable.__init__(self, handle, "the handle is ambiguous")
+        self.handle = handle
+        self.candidates = candidates
+        self.args = (
+            f"{self.error_code}: Mission handle {handle!r} names more than one recorded Mission, and the repository root checkout "
+            f"holds none of them: {', '.join(candidates)}. Nothing was written. Re-run with the full Mission slug or the full mission_id.",
+        )
 
 
 def planning_checkout_missing_message(
@@ -1320,7 +1469,7 @@ def _claims_default_mission(meta: Mapping[str, Any] | None, branch: str) -> bool
     """Whether *meta* (read off *branch*) is a default, not-landed Mission recording *branch* as its Mission branch."""
     if not meta or meta.get("mission_branch") != branch:
         return False
-    return default_mission_rule_applies(meta.get("topology_source"), branch, bool(meta.get("merged_at")))
+    return default_mission_rule_applies(meta.get("topology_source"), branch, _records_landing(meta))
 
 
 def _meta_routes_through_coordination(meta: Mapping[str, Any]) -> bool:
@@ -1374,6 +1523,496 @@ def _branch_claiming_mission(repo_root: Path, mission_slug: str) -> _ClaimingBra
     except (GitCommandError, MetaDecodeError) as exc:
         raise PlanningWriteRefUnavailable(mission_slug, f"could not probe the Mission branches ({exc})") from exc
     return remote_claim
+
+
+#: Every local branch and every remote-tracking ref: a Mission's target branch has no namespace.
+_ALL_BRANCH_PATTERNS = ("refs/heads/", "refs/remotes/")
+_KITTY_SPECS_TREE = "kitty-specs/"
+_LOCAL_REFS = "refs/heads/"
+
+
+@dataclass(frozen=True)
+class _RecordingRef:
+    """A ref that commits a ``meta.json`` in a ``kitty-specs/`` directory the handle names."""
+
+    refname: str
+    directory: str
+    meta: Mapping[str, Any]
+
+
+def _handle_names_directory(handle: str, name: str) -> bool:
+    """Whether *handle* names the Mission directory *name*: verbatim, by mid8 or mission id, or as ``<handle>-<mid8>``."""
+    if name == handle or handle_names_mission(handle, name):
+        return True
+    mid8 = mid8_from_slug(name)
+    return mid8 is not None and name == f"{handle}-{mid8}"
+
+
+def _may_be_named_by(handle: str, name: str) -> bool:
+    """A cheap name filter before a ``meta.json`` is read: *name* is named by *handle*, or extends it (``<handle>-...``)."""
+    return _handle_names_directory(handle, name) or name.startswith(f"{handle}-")
+
+
+def _meta_confirms_handle(handle: str, name: str, meta: Mapping[str, Any]) -> bool:
+    """Whether the Mission in directory *name* is the one *handle* names: by its directory name, or by its recorded ``mission_slug``."""
+    return _handle_names_directory(handle, name) or meta.get("mission_slug") == handle
+
+
+def _root_checkout_folder(main_root: Path, handle: str, *, resolver: MissionResolver | None = None) -> tuple[bool, bool]:
+    """``(holds this very folder, records the Mission under another name)`` for the root checkout, via the one Mission lookup.
+
+    The lookup (``candidate_feature_dir_for_mission``) composes ``kitty-specs/<handle>`` when
+    nothing resolves, and returns the Mission's own directory when the handle is its bare
+    ``mission_slug`` or mid8. A directory of another name that holds a ``meta.json`` (readable
+    or not: its readers refuse an unreadable one) means the root checkout records the Mission,
+    also before its first commit. A lookup that refuses is left to the readers that render it.
+    """
+    from specify_cli.core.paths import MissionMetaReadError, load_meta_fail_closed
+    from specify_cli.missions._read_path_resolver import MissionSelectorAmbiguous, StatusReadPathNotFound, candidate_feature_dir_for_mission
+
+    try:
+        candidate = candidate_feature_dir_for_mission(main_root, handle, resolver=resolver)
+    except (StatusReadPathNotFound, MissionSelectorAmbiguous):
+        return False, True
+    if not candidate.is_dir():
+        return False, False
+    if candidate.name == handle:
+        return True, False
+    try:
+        return False, bool(load_meta_fail_closed(candidate))
+    except MissionMetaReadError:
+        return False, True
+
+
+def _refs_recording_mission(repo_root: Path, handle: str) -> tuple[_RecordingRef, ...]:
+    """Every local or remote-tracking ref that commits a ``meta.json`` for a Mission *handle* names (#8176).
+
+    Directory names are read off each ref (one ``ls-tree`` per ref, one blob read per match),
+    so a short handle is matched where no ``meta.json`` is left to canonicalise it and where
+    the root checkout holds no directory for the Mission at all. Any git or decode failure
+    raises :class:`PlanningWriteRefUnavailable` naming the ref (fail closed).
+    """
+    from kernel.git import blob_at, run_git, tree_entries
+    from kernel.meta_decode import MetaDecodeError, decode_meta
+
+    found: list[_RecordingRef] = []
+    refname = "the ref listing"
+    try:
+        listing = run_git(repo_root, "for-each-ref", "--format=%(refname)", *_ALL_BRANCH_PATTERNS).stdout
+        for refname in listing.decode("utf-8", errors="replace").split():
+            for entry in tree_entries(repo_root, refname, pathspecs=(_KITTY_SPECS_TREE,)):
+                name = entry.path.name
+                if entry.type != "tree" or not _may_be_named_by(handle, name):
+                    continue
+                raw = blob_at(repo_root, refname, f"{_KITTY_SPECS_TREE}{name}/meta.json")
+                meta = decode_meta(raw) if raw is not None else None
+                if meta and _meta_confirms_handle(handle, name, meta):
+                    found.append(_RecordingRef(refname, name, meta))
+    except (GitCommandError, MetaDecodeError) as exc:
+        raise PlanningWriteRefUnavailable(handle, f"could not probe the branches (at {refname}: {exc})") from exc
+    return tuple(found)
+
+
+def _writes_on_its_mission_branch(meta: Mapping[str, Any], branch: str) -> bool:
+    """Whether *meta* (read off *branch*) records *branch* as the Mission branch every PRIMARY kind is written to.
+
+    True for a default Mission that has not landed (FR-061) and for a not-landed
+    ``single_branch`` Mission that records a minted Mission branch (#5100): the two rules
+    :func:`resolve_placement_only` applies when the ``meta.json`` is in hand
+    (:func:`default_mission_primary_ref`, :func:`_resolve_single_branch_write_ref`).
+    """
+    if _claims_default_mission(meta, branch):
+        return True
+    from specify_cli.migration.backfill_topology import stored_topology
+
+    return meta.get("mission_branch") == branch and not _records_landing(meta) and stored_topology(meta) is MissionTopology.SINGLE_BRANCH
+
+
+def _mission_branch_refusal(recorded: Sequence[_RecordingRef]) -> PlanningCheckoutMissing | None:
+    """The refusal naming the Mission branch a recorded Mission is written on; a local branch wins over a remote-tracking one."""
+    remote_refusal: PlanningCheckoutMissing | None = None
+    for record in recorded:
+        parsed = _branch_and_remote(record.refname)
+        if parsed is None or not _writes_on_its_mission_branch(record.meta, parsed[0]):
+            continue
+        refusal = PlanningCheckoutMissing(record.directory, parsed[0], remote=parsed[1], coordinated=_meta_routes_through_coordination(record.meta))
+        if parsed[1] is None:
+            return refusal
+        remote_refusal = remote_refusal or refusal
+    return remote_refusal
+
+
+def _other_checkout_holding(repo_root: Path, branch: str) -> str | None:
+    """The worktree, other than *repo_root*, that has the local *branch* checked out; ``None`` when none does or git cannot say.
+
+    One ``for-each-ref`` read, made only while a refusal is being worded.
+    """
+    from kernel.git import run_git
+
+    try:
+        held = run_git(repo_root, "for-each-ref", "--format=%(worktreepath)", f"refs/heads/{branch}").stdout.decode("utf-8", errors="replace").strip()
+    except GitCommandError:
+        return None
+    if not held or Path(held).resolve() == repo_root.resolve():
+        return None
+    return held
+
+
+def _refusal_with_text(directory: str, branch: str, text: str, *, remote: str | None = None) -> PlanningCheckoutMissing:
+    refusal = PlanningCheckoutMissing(directory, branch, remote=remote)
+    refusal.args = (f"{PLANNING_CHECKOUT_MISSING}: {text}",)
+    return refusal
+
+
+_NOTHING_WRITTEN = "Nothing was written."
+_ROOT_CHECKOUT = "the repository root checkout"
+
+
+def _target_branch_refusal(repo_root: Path, directory: str, target: str, *, remote: str | None = None) -> PlanningCheckoutMissing:
+    """The refusal of a not-landed Mission recorded on its own target branch, worded for the state it is printed in.
+
+    The text speaks of the Mission's files, not of planning files only: a status or review
+    write meets it too. When the target exists only on a remote, the remedy creates it first.
+    When another worktree holds it, ``git switch`` in the repository root checkout would be
+    refused by git, so the remedy frees the branch first (this guard reads the root checkout).
+    """
+    switch = f"run `git switch {target}` in {_ROOT_CHECKOUT}"
+    if remote:
+        where = f"exists only as {remote}/{target}, which records this Mission's meta.json"
+        remedy = f"Create the branch with `git branch {target} {remote}/{target}`, then {switch}"
+    else:
+        where = f"records this Mission's meta.json, and {_ROOT_CHECKOUT} holds none"
+        holder = _other_checkout_holding(repo_root, target)
+        remedy = switch[0].upper() + switch[1:]
+        if holder:
+            remedy = (
+                f"The worktree {holder} has {target} checked out, so git refuses `git switch {target}` in {_ROOT_CHECKOUT}, "
+                f"which is the checkout this check reads. Free the branch (`git switch --detach` in {holder}, which leaves that "
+                f"worktree on a detached HEAD with its files unchanged), then {switch}"
+            )
+    text = f"the target branch {target} of Mission {directory!r} {where}; the Mission's files are written on {target}. {_NOTHING_WRITTEN} {remedy}, then retry."
+    return _refusal_with_text(directory, target, text, remote=remote)
+
+
+def _short_branch_name(refname: str) -> str:
+    return refname.removeprefix(_LOCAL_REFS).removeprefix("refs/remotes/")
+
+
+def _is_local_target_record(record: _RecordingRef) -> bool:
+    target = record.meta.get("target_branch")
+    return isinstance(target, str) and bool(target) and record.refname == f"{_LOCAL_REFS}{target}"
+
+
+def _records_landing(meta: Mapping[str, Any]) -> bool:
+    """Whether a ``meta.json`` read off a ref records the Mission's landing: a ``merged_at`` that parses as a timestamp.
+
+    The marker is read by the function the checked-out read uses
+    (``specify_cli.status.lifecycle.merge_marker_at``, behind
+    :func:`mission_runtime.landing.mission_has_landed`). One divergence remains: that read
+    also discounts a landing a later ``MissionReopened`` event postdates, and this one does
+    not, because the lifecycle event log is read from a directory and none is checked out
+    here. ``spec-kitty mission reopen`` clears ``merged_at`` as well, so the two disagree only
+    for a ref that kept the marker after a reopen recorded elsewhere.
+    """
+    from specify_cli.status.lifecycle import merge_marker_at
+
+    return merge_marker_at(meta) is not None
+
+
+def _landing_carrier_refs(repo_root: Path, target: str) -> tuple[str, ...]:
+    """The refs that can carry a landing on *target*: the local branch, then the tracking ref of the remote that owns it.
+
+    The owning remote is :func:`kernel.git.remote.resolve_remote`'s answer (local config
+    reads, no network), the one the origin gate uses. Exact refnames, so a symbolic ref
+    (``origin/HEAD``) and another remote's copy (``fork/<target>``) are never carriers.
+    """
+    from kernel.git.remote import resolve_remote, tracking_ref
+
+    local = f"{_LOCAL_REFS}{target}"
+    remote = resolve_remote(repo_root, target)
+    return (local, tracking_ref(remote, target)) if remote else (local,)
+
+
+def _landing_carrier(repo_root: Path, recorded: Sequence[_RecordingRef]) -> _RecordingRef | None:
+    """The record that carries the Mission's landing: on its own target branch, the local branch before its remote copy."""
+    refs_by_target: dict[str, tuple[str, ...]] = {}
+    best: tuple[int, _RecordingRef] | None = None
+    for record in recorded:
+        target = record.meta.get("target_branch")
+        if not isinstance(target, str) or not target or not _records_landing(record.meta):
+            continue
+        if target not in refs_by_target:
+            refs_by_target[target] = _landing_carrier_refs(repo_root, target)
+        refs = refs_by_target[target]
+        if record.refname in refs and (best is None or refs.index(record.refname) < best[0]):
+            best = (refs.index(record.refname), record)
+    return best[1] if best is not None else None
+
+
+def _is_behind_its_landed_remote_copy(repo_root: Path, local: _RecordingRef, recorded: Sequence[_RecordingRef]) -> bool:
+    """Whether the local target (*local*, its record) is an ancestor of its owning remote's copy and that copy records the landing.
+
+    ``git merge-base --is-ancestor`` reads local objects only (no network). It runs while a
+    refusal is being decided, never when the root checkout holds the ``meta.json``. An exit
+    other than 0 or 1 is a failed probe: fail closed rather than guess either way.
+    """
+    from kernel.git import run_git
+    from kernel.git.remote import resolve_remote, tracking_ref
+
+    target = _short_branch_name(local.refname)
+    remote = resolve_remote(repo_root, target)
+    if remote is None:
+        return False
+    copy = tracking_ref(remote, target)
+    if not any(record.refname == copy and _records_landing(record.meta) for record in recorded):
+        return False
+    probe = run_git(repo_root, "merge-base", "--is-ancestor", local.refname, copy, check=False)
+    if probe.returncode not in (0, 1):
+        raise PlanningWriteRefUnavailable(local.directory, f"could not compare {target} with {remote}/{target} (git merge-base exit {probe.returncode})")
+    return probe.returncode == 0
+
+
+def _local_target_vetoes_landing(repo_root: Path, recorded: Sequence[_RecordingRef]) -> bool:
+    """Whether the local target records the Mission as not landed and that record is the newer word.
+
+    A local target that diverged from, or is ahead of, its remote copy (a reopen committed
+    locally) overrules a ``merged_at`` on that copy. One that is plainly behind the copy is
+    stale, not reopened, and does not.
+    """
+    for record in recorded:
+        if not _is_local_target_record(record) or _records_landing(record.meta):
+            continue
+        if not _is_behind_its_landed_remote_copy(repo_root, record, recorded):
+            return True
+    return False
+
+
+def _unowned_landing_refusal(repo_root: Path, recorded: Sequence[_RecordingRef]) -> MissionMetadataAbsent | None:
+    """The refusal when a remote copy of the target records the landing and no remote owns the target.
+
+    With several remotes, none of them ``origin`` and no ``branch.<target>.remote``
+    (:func:`kernel.git.remote.resolve_remote` answers ``None``), no remote-tracking ref is a
+    landing carrier, so the landed refusal stays silent and a retained Mission branch would be
+    named next; a write there strands the record. Whether the Mission landed is unclear here,
+    so the text says so and names the setting that makes it clear (the origin gate's remedy
+    for the same state, ``ORIGIN_REMOTE_AMBIGUOUS``); it names no Mission branch. Exact
+    refnames ``refs/remotes/<remote>/<target>`` only.
+    """
+    from kernel.git.remote import configured_remotes, resolve_remote, tracking_ref
+
+    remotes: list[str] | None = None
+    for record in recorded:
+        target = record.meta.get("target_branch")
+        if not isinstance(target, str) or not target or not _records_landing(record.meta) or resolve_remote(repo_root, target) is not None:
+            continue
+        if remotes is None:
+            remotes = configured_remotes(repo_root)
+        if record.refname not in {tracking_ref(remote, target) for remote in remotes}:
+            continue
+        copy = _short_branch_name(record.refname)
+        return MissionMetadataAbsent(
+            record.directory,
+            MISSION_METADATA_NOT_CHECKED_OUT,
+            f"its meta.json is not in {_ROOT_CHECKOUT}, and {copy}, a remote copy of {target}, records the Mission as landed. "
+            f"No remote is configured as the owner of {target}, so it is not known whether the Mission has landed on {target}. "
+            f"{_NOTHING_WRITTEN} Name the owning remote with `git config branch.{target}.remote <name>`, "
+            f"bring {target} up to date with that remote, then retry.",
+        )
+    return None
+
+
+def _landed_refusal(repo_root: Path, recorded: Sequence[_RecordingRef]) -> PlanningCheckoutMissing | None:
+    """The refusal of a Mission that has landed: it wins over a stale record on a retained Mission branch (#8149, #8176).
+
+    ``consolidate --keep-branch`` leaves the Mission branch with its pre-landing ``meta.json``
+    (``mission_branch`` set, no ``merged_at``). Read alone, that record sends every write to
+    the retained branch, where nothing reaches the target. Only the Mission's own target
+    branch says it landed: the local branch its ``meta.json`` records as ``target_branch``, or
+    that branch on the remote that owns it (:func:`_landing_carrier_refs`). A ``merged_at``
+    anywhere else (a stray local branch, another remote, a retained Mission branch or its
+    remote copy) is a copy, not a landing. The local target's own record is the
+    authority, so a target that records the Mission without ``merged_at`` (for example after a
+    reopen) is not landed whatever its remote copy says -- unless that local target is merely
+    behind the copy that records the landing (:func:`_local_target_vetoes_landing`): a stale
+    branch says nothing newer than its remote does. ``merged_at`` is read off the ref:
+    :func:`mission_runtime.landing.mission_has_landed` needs a checked-out directory, and there
+    is none in this state.
+
+    The remedy is the closed-phase route (operator ruling 2026-12-13): a record made after
+    consolidation is committed on a branch that carries the landing and is not protected.
+    """
+    if _local_target_vetoes_landing(repo_root, recorded):
+        return None
+    record = _landing_carrier(repo_root, recorded)
+    if record is None:
+        return None
+    carrier = _short_branch_name(record.refname)
+    read_only = ""
+    if _is_local_target_record(record) and _other_checkout_holding(repo_root, carrier) is None:
+        read_only = f" To only read its files, run `git switch {carrier}` there instead."
+    text = (
+        f"Mission {record.directory!r} has landed on {carrier}, and {_ROOT_CHECKOUT} holds no meta.json for it. {_NOTHING_WRITTEN} "
+        f"After consolidation a Mission record (a verdict, a status or review record) is committed on the branch of the checkout "
+        f"the command runs from; that branch must carry the Mission's landing and must not be protected. "
+        f"Run `git switch -c <topic> {carrier}` in {_ROOT_CHECKOUT}, then retry.{read_only}"
+    )
+    return _refusal_with_text(record.directory, carrier, text)
+
+
+def _recorded_missions(recorded: Sequence[_RecordingRef]) -> list[str]:
+    """The distinct Missions among *recorded*, by ``mission_id`` where recorded, else by directory name.
+
+    One directory under two ids is two Missions (each named with its id); two directories
+    under one id are one. A record without an id belongs to its directory's Mission.
+    """
+    ids_by_directory: dict[str, set[str]] = {}
+    for record in recorded:
+        ids = ids_by_directory.setdefault(record.directory, set())
+        mission_id = record.meta.get("mission_id")
+        if isinstance(mission_id, str) and mission_id:
+            ids.add(mission_id)
+    missions: dict[str, str] = {}
+    for directory, ids in sorted(ids_by_directory.items()):
+        if len(ids) > 1:
+            missions.update({mission_id: f"{directory} (mission_id {mission_id})" for mission_id in sorted(ids)})
+        else:
+            missions.setdefault(next(iter(ids), directory), directory)
+    return sorted(missions.values())
+
+
+def _planned_on_target_refusal(repo_root: Path, recorded: Sequence[_RecordingRef]) -> PlanningCheckoutMissing | None:
+    """The refusal naming the target branch that records a not-landed Mission, certified by that branch's own ``meta.json``.
+
+    A Mission that plans on its target commits its ``meta.json`` there: a local target
+    recording the Mission decides (a landed one was refused by :func:`_landed_refusal`). A
+    remote-tracking record counts only for a not-landed Mission whose local target does not
+    record it: with no local branch the remedy creates it; with one, the local branch is behind.
+    """
+    from kernel.git import ref_exists
+
+    remote_hit: tuple[_RecordingRef, str, str] | None = None
+    for record in recorded:
+        target = record.meta.get("target_branch")
+        if not isinstance(target, str) or not target:
+            continue
+        if _is_local_target_record(record):
+            return _target_branch_refusal(repo_root, record.directory, target)
+        rest = record.refname.removeprefix("refs/remotes/")
+        if rest != record.refname and rest.endswith(f"/{target}") and not _records_landing(record.meta):
+            remote_hit = remote_hit or (record, target, rest[: -len(target) - 1])
+    if remote_hit is None:
+        return None
+    record, target, remote = remote_hit
+    if not ref_exists(repo_root, f"{_LOCAL_REFS}{target}"):
+        return _target_branch_refusal(repo_root, record.directory, target, remote=remote)
+    return _refusal_with_text(
+        record.directory,
+        target,
+        f"the target branch {target} of Mission {record.directory!r} is behind {remote}/{target}, "
+        f"which records this Mission's meta.json. {_NOTHING_WRITTEN} Bring {target} up to date with {remote}/{target} "
+        f"(for example `git merge --ff-only {remote}/{target}` with {target} checked out), then retry.",
+        remote=remote,
+    )
+
+
+_UNRECORDED_FOLDER = (
+    "no meta.json for it is in the repository root checkout or on any local or remote branch, "
+    "so nothing records where its work belongs and the checked-out branch is not used as a guess. "
+    "Run `spec-kitty doctor identity`: it lists a Mission folder without meta.json and how to restore the file, "
+    "or re-create the Mission with `spec-kitty agent mission create`. Then retry."
+)
+_UNRECORDED_HANDLE = (
+    "the handle names no Mission folder in the repository root checkout and no local or remote branch records a Mission by it, "
+    "so the checked-out branch is not used as a guess. Check the handle (`spec-kitty doctor identity` lists the Missions "
+    "and any folder without meta.json), then retry."
+)
+
+
+def _root_holds_a_recorded_directory(main_root: Path, recorded: Sequence[_RecordingRef], *, resolver: MissionResolver | None = None) -> bool:
+    """Whether the root checkout holds the ``meta.json`` of a directory the refs record for this Mission.
+
+    A caller may pass a Mission's bare ``mission_slug`` while its directory carries the mid8:
+    the handle finds no ``meta.json``, yet the Mission is in hand under its own directory name.
+    An unreadable one counts as held (its readers refuse it).
+    """
+    from specify_cli.core.paths import MissionMetaReadError
+
+    for directory in sorted({record.directory for record in recorded}):
+        try:
+            if _primary_meta_strict(main_root, directory, resolver=resolver) is not None:
+                return True
+        except MissionMetaReadError:
+            return True
+    return False
+
+
+def refuse_unplaced_mission(main_root: Path, mission_slug: str, *, resolver: MissionResolver | None = None, refuse_unrecorded: bool = False) -> None:
+    """The placement guard against a missing PRIMARY ``meta.json`` (#8176).
+
+    With no ``meta.json`` where the seam looks, every fallback reads the branch the repository
+    root checkout happens to hold (``get_feature_target_branch`` -> ``resolve_primary_branch``).
+    When a ref records this Mission -- as the Mission branch its planning work is written to,
+    or as a not-landed Mission planned on that ref's own branch -- that fallback is wrong for
+    every kind: refuse, naming the ref; refs that record it without naming a destination
+    (a copy on some other branch) refuse too, naming those refs
+    (``MISSION_METADATA_NOT_CHECKED_OUT``). An unreadable ``meta.json`` is left to the readers
+    that already refuse it. A Mission no ref records (a legacy folder without ``meta.json``, a
+    mistyped handle) has nothing to say where its work belongs: with *refuse_unrecorded* (the
+    placement seam and the degrade helper, for every kind) it refuses too, naming ``spec-kitty doctor identity``, the existing route
+    that lists such a folder and how to restore or re-create its ``meta.json`` (operator
+    rulings 2026-12-13); without it, it returns.
+    A folder no git repository holds has no ref to record the Mission and no branch to write
+    to, so it is left alone; "no repository" is the ``.git`` walk's verdict
+    (:func:`kernel.git_anchor.find_git_anchor`), never git's message text, so a repository git
+    refuses still fails closed in the probe.
+
+    Raises:
+        PlanningCheckoutMissing: a ref records the Mission.
+        MissionSelectorAmbiguous: the refs record more than one Mission for the handle.
+        PlanningWriteRefUnavailable: the refs could not be probed; as
+            :class:`MissionMetadataAbsent`, refs record the Mission without a destination, or
+            (*refuse_unrecorded*) nothing records it.
+    """
+    from specify_cli.core.paths import MissionMetaReadError
+
+    try:
+        read = _primary_meta_strict(main_root, mission_slug, resolver=resolver)
+    except MissionMetaReadError:
+        return
+    if read is not None or find_git_anchor(main_root) is None:
+        return
+    folder_in_root, recorded_in_root = _root_checkout_folder(main_root, mission_slug, resolver=resolver)
+    if recorded_in_root:
+        return
+    recorded = _refs_recording_mission(main_root, mission_slug)
+    if folder_in_root:
+        # The root holds this very folder: another Mission's ``<handle>-<mid8>`` is not its record.
+        recorded = tuple(record for record in recorded if record.directory == mission_slug)
+    if _root_holds_a_recorded_directory(main_root, recorded, resolver=resolver):
+        return
+    missions = _recorded_missions(recorded)
+    if len(missions) > 1:
+        # The handle names more than one recorded Mission and the root checkout holds none of
+        # them: one Mission's landing or branch must not answer for another (no silent pick).
+        raise _RecordedMissionsAmbiguous(mission_slug, missions)
+    refusal = (
+        _landed_refusal(main_root, recorded)
+        or _unowned_landing_refusal(main_root, recorded)
+        or _mission_branch_refusal(recorded)
+        or _planned_on_target_refusal(main_root, recorded)
+    )
+    if refusal is not None:
+        raise refusal
+    if recorded:
+        holders = ", ".join(sorted({record.refname.removeprefix("refs/heads/").removeprefix("refs/remotes/") for record in recorded}))
+        raise MissionMetadataAbsent(
+            recorded[0].directory,
+            MISSION_METADATA_NOT_CHECKED_OUT,
+            f"its meta.json is not in the repository root checkout; it is committed on {holders}. "
+            "Check out the branch that holds the Mission in the repository root checkout, then retry.",
+        )
+    if refuse_unrecorded:
+        raise MissionMetadataAbsent(mission_slug, MISSION_METADATA_UNRECORDED, _UNRECORDED_FOLDER if folder_in_root else _UNRECORDED_HANDLE)
 
 
 def planning_write_ref(repo_root: Path, mission_slug: str, target_branch: str, *, resolver: MissionResolver | None = None) -> PlanningWriteRef:
@@ -1556,8 +2195,6 @@ def resolve_topology(repo_root: Path, mission_handle: str, *, resolver: MissionR
     """
     from specify_cli.core.paths import get_main_repo_root
     from specify_cli.missions._read_path_resolver import (
-        MissionSelectorAmbiguous,
-        StatusReadPathNotFound,
         candidate_feature_dir_for_mission,
     )
 
@@ -1742,8 +2379,6 @@ def mission_context_for(
     from specify_cli.core.paths import get_main_repo_root
     from specify_cli.mission import get_mission_type
     from specify_cli.missions._read_path_resolver import (
-        MissionSelectorAmbiguous,
-        StatusReadPathNotFound,
         candidate_feature_dir_for_mission,
     )
 
@@ -1998,7 +2633,6 @@ def _resolve_status_surface_dir(
     """
     from specify_cli.coordination.surface_resolver import resolve_status_surface
     from specify_cli.missions._read_path_resolver import (
-        StatusReadPathNotFound,
         candidate_feature_dir_for_mission,
     )
 
@@ -2277,6 +2911,11 @@ def resolve_placement_only(
             PUBLISHED (E2) mission's consolidated content is not present on
             the current checkout (FR-006 refuse-with-recovery; code
             ``CONSOLIDATED_CONTENT_ABSENT``).
+        PlanningCheckoutMissing: no PRIMARY ``meta.json`` was found and a ref
+            records the Mission (#8176). Deliberately not an
+            ``ActionContextError``: several callers read that as "unresolvable"
+            and fall back to the checked-out branch, which is what this refuses.
+        PlanningWriteRefUnavailable: that probe could not read the refs.
     """
     if owned is not None:
         # owned-checkout-lifecycle-authority WP04 (FR-023, R-16, review cycle
@@ -2293,8 +2932,6 @@ def resolve_placement_only(
 
     from specify_cli.core.paths import get_feature_target_branch
     from specify_cli.missions._read_path_resolver import (
-        MissionSelectorAmbiguous,
-        StatusReadPathNotFound,
         candidate_feature_dir_for_mission,
     )
 
@@ -2344,8 +2981,16 @@ def resolve_placement_only(
     # ``_is_published_write_short_circuit_kind``): its WRITE ref now joins
     # this short-circuit so the commit router never re-probes a torn-down
     # coordination branch for a PUBLISHED Mission's event-log append.
+    #
+    # #8149: a Mission whose consolidation has CLOSED but is not yet published
+    # (CONSOLIDATED, E1) routes the same coordination kinds to the ref a PRIMARY
+    # kind takes (its Target Ref), below; CONSOLIDATING -- consolidate's own
+    # late-bookkeeping window -- keeps the topology route (coordination).
     phase = resolve_lifecycle_phase(mission_slug, repo_root, resolver=resolver)
-    if phase is LifecyclePhase.PUBLISHED and _is_published_write_short_circuit_kind(kind):
+    consolidated = _consolidated_destination(repo_root, mission_slug, kind, strict=False) if phase in CONSOLIDATION_CLOSED_PHASES else None
+    if consolidated is not None:
+        return CommitTarget(ref=consolidated[1])
+    if phase is LifecyclePhase.PUBLISHED and _is_closed_write_kind(kind):
         return _resolve_consolidated_e2_target(repo_root, mission_slug, resolver=resolver)
 
     # FR-012 / C-CTX-3: ``target_branch`` is resolved exactly once here, exactly
@@ -2355,6 +3000,10 @@ def resolve_placement_only(
     # never re-inferred from ``coordination_branch`` (FR-004).
     from specify_cli.core.paths import get_main_repo_root
 
+    # #8176: no PRIMARY ``meta.json`` here must never select a destination. Without this the
+    # target read below falls back to the branch the root checkout holds.
+    # A Mission no ref records refuses for every kind (operator rulings 2026-12-13).
+    refuse_unplaced_mission(get_main_repo_root(repo_root), mission_slug, resolver=resolver, refuse_unrecorded=True)
     target_branch = get_feature_target_branch(repo_root, mission_slug)
     topology = _resolve_topology(get_main_repo_root(repo_root), mission_slug, resolver=resolver)
     # FR-002 / FR-004 (write-surface-coherence WP01): the projection is
@@ -2374,7 +3023,8 @@ def resolve_placement_only(
     # ``CoordinationBranchDeleted`` once consolidation tore the coordination
     # branch down. Assembling first refused every PRIMARY write (a planning
     # commit, ``_primary_partition_holder`` since #7633) of a landed Mission.
-    if kind in _PRIMARY_ARTIFACT_KINDS:
+    closed_on_target = phase is LifecyclePhase.CONSOLIDATED and _is_closed_write_kind(kind)
+    if kind in _PRIMARY_ARTIFACT_KINDS or closed_on_target:
         # WP08 (#5100 FR-007/012): a single_branch mission's protected-target
         # mint redirects even the PRIMARY-kind bypass to `mission_branch` --
         # see `_resolve_single_branch_write_ref`.
@@ -2508,7 +3158,7 @@ def _issue_matrix_object_path(
     ``filename`` selects between the structured (``.json``) object and the
     legacy markdown failover (``.md``, FR-013, #5222/F3) at the SAME ref.
     """
-    from specify_cli.core.constants import KITTY_SPECS_DIR
+    from kernel.project_layout import KITTY_SPECS_DIR
     from specify_cli.missions._read_path_resolver import candidate_feature_dir_for_mission
 
     candidate_dir = candidate_feature_dir_for_mission(primary_root, mission_slug, resolver=resolver)
@@ -2818,6 +3468,15 @@ class PlacementSeam:
         Thin projection over :func:`resolve_placement_only` — see class
         docstring. Never constructs ``CommitTarget(ref=<current_checkout>)``
         (the forbidden-for-callers grammar, contracts/seam-api.md).
+
+        Raises:
+            ActionContextError: as :func:`resolve_placement_only`.
+            PlanningCheckoutMissing: no PRIMARY ``meta.json`` was found and a ref records
+                the Mission (#8176); the message names where its work belongs.
+            PlanningWriteRefUnavailable: no PRIMARY ``meta.json`` was found and nothing
+                names a destination (:class:`MissionMetadataAbsent`), or the refs could not
+                be read. Neither is an ``ActionContextError``; the checked-out branch is
+                never the fallback. :meth:`write_dir` does not run this guard.
         """
         return resolve_placement_only(
             self.repo_root,
@@ -2958,10 +3617,27 @@ class PlacementSeam:
         declared = declared_read_surface(self.repo_root, self.mission_slug, kind, owned=self.owned)
         if declared is TopologySurface.PRIMARY:
             return self._declared_primary_write_dir(kind)
-        if _is_published_write_short_circuit_kind(kind):
-            phase = resolve_lifecycle_phase(self.mission_slug, self.repo_root, resolver=None)
-            if phase is LifecyclePhase.PUBLISHED:
-                return self._published_e2_write_dir()
+        # #8149: once consolidation has closed (CONSOLIDATED or PUBLISHED), nothing integrates
+        # the coordination branch again -- every coordination kind is written
+        # there (the same root-checkout Mission dir for E1 and E2; the commit ref,
+        # ``resolve_placement_only``, is the Target Ref or the Primary Branch). CONSOLIDATING
+        # keeps the coordination location. An owned Mission keeps only the pre-#8149 PUBLISHED
+        # arm: its commit ref comes from the owned fact, which reads no phase.
+        phase = resolve_lifecycle_phase(self.mission_slug, self.repo_root, resolver=None)
+        if self.owned is not None and phase is LifecyclePhase.PUBLISHED and _is_published_write_short_circuit_kind(kind):
+            return self._published_e2_write_dir()
+        if self.owned is None and phase in CONSOLIDATION_CLOSED_PHASES and _is_closed_write_kind(kind):
+            consolidated = _consolidated_destination(self.repo_root, self.mission_slug, kind, strict=False)
+            fallback = self._published_e2_write_dir()
+            if consolidated is None:
+                return fallback
+            return WriteLocation(
+                path=consolidated[0] / fallback.path.relative_to(fallback.surface_root),
+                surface_root=consolidated[0],
+                surface=TopologySurface.PRIMARY,
+                coord_state_before=None,
+                establishment=Establishment.NONE,
+            )
         from specify_cli.coordination.coord_seed import establish_coord_write_location
 
         # Explicit ``WriteLocation`` annotation: under the project's
@@ -2995,7 +3671,7 @@ class PlacementSeam:
         )
 
     def _published_e2_write_dir(self) -> WriteLocation:
-        """The PUBLISHED/E2 :meth:`write_dir` result (research D23).
+        """The consolidated-surface :meth:`write_dir` result: PUBLISHED/E2 (research D23) and, since #8149, closed E1.
 
         Composes the PRIMARY Mission dir the SAME way
         :func:`resolve_artifact_surface` does for its own ``primary_dir``
@@ -3407,6 +4083,19 @@ def resolve_artifact_surface(
     if recovered is not None:
         primary_dir = recovered
     canonical_slug = primary_dir.name
+    phase = resolve_lifecycle_phase(canonical_slug, primary_root, resolver=resolver)
+    # #8149: reads follow writes. Once consolidation has closed, the coordination kinds are
+    # written to the root-checkout Mission dir
+    # (``PlacementSeam.write_dir``), so a read of them resolves there too -- stamped
+    # CONSOLIDATED, never the coordination dir a retained coordination worktree still holds,
+    # and without probing a coordination branch consolidation may have torn down.
+    # The STATUS_STATE read stays unchanged (SC-005; the status read door owns its landed
+    # source).
+    closed_read = _is_closed_write_kind(kind) and kind is not MissionArtifactKind.STATUS_STATE and not is_primary_artifact_kind(kind)
+    if phase in CONSOLIDATION_CLOSED_PHASES and closed_read:
+        consolidated = _consolidated_destination(primary_root, canonical_slug, kind, strict=False)
+        read_path = consolidated[0] / primary_dir.relative_to(primary_root) if consolidated is not None else primary_dir
+        return ResolvedSurface(path=read_path, surface_kind=TopologySurface.CONSOLIDATED)
     surface_kind, coord_dir = _classify_artifact_surface(
         primary_root,
         canonical_slug,
@@ -3430,7 +4119,6 @@ def resolve_artifact_surface(
     # leaves ``consolidated`` ``None`` — "n/a" per data-model.md — so
     # ``translate_surface(CONSOLIDATED, …)`` keeps refusing with its
     # existing "no resolved location" guard before any consolidation exists.
-    phase = resolve_lifecycle_phase(canonical_slug, primary_root, resolver=resolver)
     consolidated_dir = None if phase is LifecyclePhase.PRE_CONSOLIDATION else primary_dir
     locations = SurfaceLocations(primary=primary_dir, coord=coord_dir, consolidated=consolidated_dir)
     return ResolvedSurface(
@@ -3477,10 +4165,6 @@ def coord_read_dir_for(
     fail-closed behaviour on ``DELETED`` (the accept-path gates) consume
     :func:`resolve_artifact_surface` directly.
     """
-    from specify_cli.missions._read_path_resolver import (
-        MissionSelectorAmbiguous,
-        StatusReadPathNotFound,
-    )
 
     try:
         resolved = resolve_artifact_surface(repo_root, mission_slug, kind, owned=owned)

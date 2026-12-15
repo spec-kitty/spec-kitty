@@ -14,8 +14,8 @@ Asserts the mission's capstone invariant, and only that invariant
    ``Path.read_bytes``, ``json.load``/``loads``, ``yaml.safe_load``, a local
    ``ruamel.yaml.YAML()`` instance's ``.load(...)``, ``tomllib.load``/
    ``loads``) outside :func:`kernel.guarded_read.read_guarded`, beyond a
-   concrete, individually-justified, shrink-only baseline recorded in
-   ``tests/architectural/_baselines.yaml`` under this test's own key.
+   concrete, individually-justified set of residuals recorded in this file
+   (``_JUSTIFIED_RESIDUALS``).
 
 Per DIRECTIVE_043 / charter Standing Order #5, a gate that cannot fail is
 not a gate: ``test_gate_fails_when_hook_registration_removed``,
@@ -97,13 +97,12 @@ _IN_SCOPE_MODULES: tuple[str, ...] = (
 )
 
 # ---------------------------------------------------------------------------
-# Shrink-only floor (tests/architectural/_baselines.yaml ::
-# test_cli_error_surface_seam.justified_raw_read_residuals). Each entry is
+# The justified residuals. Each entry is
 # ``"<module>::<function>"`` for a raw read/decode call this scan finds
 # outside read_guarded's one-hop coverage, individually justified because it
-# legitimately cannot route through the primitive. Growth beyond this exact
-# set means either a NEW unguarded read (fix it) or a genuinely new
-# exception (argue it here AND bump the YAML baseline in the same PR).
+# legitimately cannot route through the primitive. A read outside this set
+# is either a NEW unguarded read (fix it) or a genuinely new exception
+# (argue it here, next to its entry).
 # ---------------------------------------------------------------------------
 _JUSTIFIED_RESIDUALS: frozenset[str] = frozenset(
     {
@@ -234,18 +233,16 @@ def _scan_in_scope_modules() -> set[str]:
 def test_no_unguarded_raw_reads_beyond_the_justified_baseline() -> None:
     """Scan-derived: every raw read/decode call in the in-scope module list
     is either routed through ``kernel.guarded_read.read_guarded`` or is one
-    of the 8 individually-justified residuals above. A NEW entry here is
+    of the individually-justified residuals above. A NEW entry here is
     either a genuine regression (fix it) or a new legitimate exception
-    (justify it above AND bump ``_baselines.yaml``)."""
+    (justify it above)."""
     live = _scan_in_scope_modules()
     unexpected = live - _JUSTIFIED_RESIDUALS
     assert not unexpected, (
         "Unguarded raw read/decode call(s) found outside kernel.read_guarded, "
         f"not in the justified baseline: {sorted(unexpected)}. Either route "
         "the read through kernel.guarded_read.read_guarded, or add a "
-        "`# justification:`-commented entry to `_JUSTIFIED_RESIDUALS` above "
-        "and bump `_baselines.yaml::test_cli_error_surface_seam."
-        "justified_raw_read_residuals` in the same PR."
+        "`# justification:`-commented entry to `_JUSTIFIED_RESIDUALS` above."
     )
 
 

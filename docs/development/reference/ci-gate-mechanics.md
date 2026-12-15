@@ -381,25 +381,22 @@ the name. No body hash is stored
 - **Adding an entry** needs a declared `category_*`, a rationale (its own or
   inherited from the category -- see
   [declaring a new category](../how-to/add-architectural-gate-exemption.md#declaring-a-new-category)),
-  an `issue` where the category sets `requires_issue: true`, and a raised
-  `test_no_dead_symbols` leaf in `tests/architectural/_baselines.yaml`
-  (`allowlist_entries`, or `widened_grandfathered_470` for the widened section).
-  Both leaves are shrink-only caps. Try wiring the symbol, dropping it from
+  and an `issue` where the category sets `requires_issue: true`. Try wiring the symbol, dropping it from
   `__all__` or deleting it first.
 
 Never weaken the gate to get past it.
 
 ### The `ruff format` exclude ratchet has a twin
 
-`[tool.ruff.format].exclude` in `pyproject.toml` is a large, shrink-only
+`[tool.ruff.format].exclude` in `pyproject.toml` is a large
 formatter-debt allowlist (that is why a whole-repo `ruff format --check .` passes
 on `main` — excluded files are skipped). Two checks guard it:
 
 - the always-on `ruff (lint + format)` job of `ci-router.yml` runs
   `ruff format --check .` over the whole repo.
 - `tests/architectural/test_ruff_format_exclude_ratchet.py` — asserts every
-  exclude entry names a live file and **still genuinely reformats**, and that
-  the entry count stays under a shrink-only ceiling.
+  exclude entry names a live file and **still genuinely reformats**. It pins no
+  entry count; a new entry is judged in review.
 
 Two changes trip the ratchet, and both are caught only at the integration/merge
 gate, not by a per-WP subset run:
@@ -408,8 +405,7 @@ gate, not by a per-WP subset run:
    longer reformats → red.
 2. You delete an excluded file's source → its entry names a missing file → red.
 
-Fix both by **removing** the now-dead entries (this only shrinks the list, so no
-ceiling bump is needed). Remove entries only for files your branch actually
+Fix both by **removing** the now-dead entries. Remove entries only for files your branch actually
 formats or deletes.
 
 ### A scanner that swallows a parse failure reds the parse fail-closed gate

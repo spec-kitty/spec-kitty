@@ -127,7 +127,11 @@ def bump_manifest(site_manifest: Mapping[str, Any], sha: str, toolkit_manifest: 
 
 
 def _install(site_dir: Path) -> None:
-    subprocess.run(["pnpm", "install"], cwd=site_dir, check=True)
+    # No package script runs before the new pin is checked against its commit's git tree,
+    # as in CI (ADR 2026-10-31-1, Amendment 2026-12-13); the allowed builds run after.
+    subprocess.run(["pnpm", "install", "--ignore-scripts"], cwd=site_dir, check=True)
+    subprocess.run([sys.executable, "-m", "scripts.docs.site_toolkit_verify", "--site-dir", str(site_dir)], check=True)
+    subprocess.run(["pnpm", "rebuild"], cwd=site_dir, check=True)
 
 
 def main(argv: list[str] | None = None) -> int:

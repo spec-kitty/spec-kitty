@@ -38,7 +38,7 @@ def _no_subprocess(monkeypatch: pytest.MonkeyPatch) -> None:
 @pytest.mark.parametrize("op", sorted(COMMITTING_OPS))
 def test_refused_argument_never_reaches_git(op: str, bad: str) -> None:
     with pytest.raises(MergeConclusionRefused) as excinfo:
-        run_committing_op(WT, op, ["--no-edit", bad, "side"], env=None, disable_gpgsign=False)
+        run_committing_op(WT, op, ["--no-edit", bad, "side"], env=None)
     assert str(WT) in str(excinfo.value)
     assert bad in str(excinfo.value)
 
@@ -46,24 +46,19 @@ def test_refused_argument_never_reaches_git(op: str, bad: str) -> None:
 @pytest.mark.parametrize("op", ["cherry-pick", "commit", "rebase", ""])
 def test_unknown_op_is_refused(op: str) -> None:
     with pytest.raises(MergeConclusionRefused, match="unsupported operation"):
-        run_committing_op(WT, op, ["side"], env=None, disable_gpgsign=False)
+        run_committing_op(WT, op, ["side"], env=None)
 
 
 @pytest.mark.parametrize("args", [[], (), "side"])
 def test_empty_or_string_args_are_refused(args: list[str] | tuple[str, ...] | str) -> None:
     with pytest.raises(MergeConclusionRefused, match="non-empty argument list"):
-        run_committing_op(WT, "merge", args, env=None, disable_gpgsign=False)
+        run_committing_op(WT, "merge", args, env=None)
 
 
 @pytest.mark.parametrize("message", ["", "   ", "\n"])
 def test_empty_explicit_message_is_refused(message: str) -> None:
     with pytest.raises(MergeConclusionRefused, match="must not be empty"):
         conclude_in_progress_op(WT, env=None, message=message)
-
-
-def test_gpg_prefix_is_plumbed_from_the_flag() -> None:
-    assert merge_conclusion._gpg_prefix(True) == ["-c", "commit.gpgsign=false"]
-    assert merge_conclusion._gpg_prefix(False) == []
 
 
 def test_fresh_worktree_is_frozen() -> None:

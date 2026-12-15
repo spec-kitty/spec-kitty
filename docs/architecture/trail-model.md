@@ -19,7 +19,7 @@ related:
 Every standalone Spec Kitty dispatch leaves an auditable trail. The trail serves three purposes:
 
 1. **Local accountability**: operators can reconstruct what happened on any checkout without SaaS connectivity.
-2. **Hosted coherence (design intent)**: a hosted timeline could show the same history as the local audit log. No hosted projection path is live today; see [SaaS Read-Model Policy](#saas-read-model-policy).
+2. **Local only**: no hosted projection path exists; an Op record stays on the checkout that wrote it. See [SaaS Read-Model Policy](#saas-read-model-policy).
 3. **Governance provenance**: downstream retrospective and doctrine work can reference specific invocations.
 
 ## minimal viable trail
@@ -115,7 +115,7 @@ the `started`/`completed` pair.
 
 Both events are append-only (never mutate existing lines) and readable by a single-file scan. Readers that do not recognise these event types may safely skip the line — the same additive-reader invariant that protects `glossary_checked`.
 
-**SaaS projection status**: Correlation events are **local-only**. The projection policy (`POLICY_TABLE` in `src/specify_cli/invocation/projection_policy.py`) assigns `project=True` for `task_execution` / `mission_step` correlation events, but no SaaS client is registered (see [SaaS Read-Model Policy](#saas-read-model-policy)), so nothing leaves the checkout.
+**SaaS projection status**: Correlation events are **local-only**, like every Op record (see [SaaS Read-Model Policy](#saas-read-model-policy)); nothing leaves the checkout.
 
 See ADR-001-correlation-contract.md for the design; contracts/profile-invocation-complete.md for the CLI shape.
 
@@ -171,9 +171,8 @@ The resolved design (#4397, option "record closure on the append-only spine"):
   rows parse as valid v2 completed events.
 - **The close still goes through the canonical executor path**
   (`ProfileInvocationExecutor.complete_invocation`, research R4): the spine
-  append *is* that path's write for a `closed_by="doctor_sweep"` close, the
-  event is still submitted to the SaaS propagator, and the idempotent
-  already-closed guard now checks both the per-record file (concurrent manual
+  append *is* that path's write for a `closed_by="doctor_sweep"` close, and the
+  idempotent already-closed guard now checks both the per-record file (concurrent manual
   close) and the spine (concurrent sweep).
 - **Open-Op detection reads both surfaces**: an Op is closed when its
   per-record file carries a `completed` event OR the spine carries a closure
@@ -200,7 +199,7 @@ The resolved design (#4397, option "record closure on the append-only spine"):
     ignore rule (`git check-ignore --no-index`), or
   - the primary branch tracks no `kitty-ops/<ULID>.jsonl` record, locally or
     on `origin`. Special files such as `ops-index.jsonl`, `lifecycle.jsonl`,
-    `propagation-errors.jsonl` and `op-closures.jsonl` do not count.
+    `op-closures.jsonl` and the legacy `propagation-errors.jsonl` do not count.
 
   The primary branch is `origin/HEAD`, else `main`, `master` or `develop`. It
   is never the checked-out branch, so an earlier `op(...)` commit on an issue
@@ -251,27 +250,7 @@ it reports a result. `doctor ops --close-stale` closes the rest:
 
 ## SaaS Read-Model Policy
 
-**No SaaS projection path is live.** The invocation propagator (`src/specify_cli/invocation/propagator.py`) asks an adapter seam for a SaaS client, and no package registers one, so every call is a no-op (#3030, the hosted-consent incident whose fix removed the dead registration). The sync transport that once sat behind it was retired. Whoever registers a real transport owns the auth and admission gate that makes it safe, because the payload carries `request_text`, the verbatim agent prompt.
-
-The policy table below is what the propagator consults per `(mode_of_work, event)` once a client exists (`src/specify_cli/invocation/projection_policy.py::POLICY_TABLE`).
-
-| mode_of_work | event | project | include_request_text | include_evidence_ref |
-|--------------|-------|---------|----------------------|----------------------|
-| task_execution | started | yes | yes | no |
-| task_execution | completed | yes | yes | yes |
-| task_execution | artifact_link | yes | no | no |
-| task_execution | commit_link | yes | no | no |
-| mission_step | started | yes | yes | no |
-| mission_step | completed | yes | yes | yes |
-| mission_step | artifact_link | yes | no | no |
-| mission_step | commit_link | yes | no | no |
-| query | any | no | — | — |
-
-Pre-mission records (no `mode_of_work`) project under the `task_execution` rules (the legacy behaviour, kept for them).
-
-Policy is additive and resolvable from code/config alone. See ADR-003-projection-policy.md for the rationale.
-
-Projection is additive. Events accumulate; there is no deletion, replay-based overwrite, or idempotency-key gating.
+**Op records are local only.** Nothing in open-core projects an Op record, a correlation event or an evidence artifact off the machine: there is no projection path and no projection policy table. The former invocation SaaS propagator was removed; it never sent anything, because no registered factory ever returned a SaaS client for it.
 
 ## Tier 2 SaaS Projection — Deferred
 
@@ -291,9 +270,9 @@ Projection is additive. Events accumulate; there is no deletion, replay-based ov
 | `request_text` | Retained as-written in local JSONL. No automatic redaction. |
 | `governance_context_hash` | First 16 hex chars of SHA-256 only. Full governance context is never persisted. |
 | JSONL files | Persist indefinitely unless the operator purges `kitty-ops/`. |
-| SaaS propagation | None live today. The policy is additive, with no delete-on-disable. |
+| SaaS propagation | None. Op records are local only. |
 
-Propagation failures are written to `kitty-ops/propagation-errors.jsonl` and never affect the CLI exit code.
+`kitty-ops/propagation-errors.jsonl` is a legacy name: nothing writes it any more, but an older checkout may still hold the file, and it is never read as an Op record.
 
 ## `spec-kitty intake` — Not a Profile Invocation
 

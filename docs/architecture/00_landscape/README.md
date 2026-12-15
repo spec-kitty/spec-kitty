@@ -3,7 +3,7 @@ title: System Landscape (living)
 description: "Living system landscape (C4 level 0): Spec Kitty's domain containers, their interaction directions, and the packages that implement them today."
 doc_status: active
 kind: Hub
-updated: '2026-10-19T00:00:00Z'
+updated: '2026-12-13T00:00:00Z'
 audience:
 - profile: internal/system-architect
   guidance_text: Written for the System Architect reader.
@@ -34,13 +34,13 @@ implementation-agnostic:
 | Container (concept) | Current implementation | Could also be |
 |---|---|---|
 | Control Plane | CLI (`spec-kitty` commands) | TUI, web app, IDE plugin |
-| Dashboard | None in the CLI: the bundled `spec-kitty dashboard` was removed (#5530). Interim read path: `spec-kitty agent tasks status` / `orchestrator-api mission-state`. The planned Mission Status Read API (#5528) is the read contract a replacement consumes ([ADR 2026-10-01-2](../../adr/4.x/2026-10-01-2-mission-status-read-api-and-dashboard-extraction.md)) | External UI in its own repository, SaaS web view, IDE panel |
+| Dashboard | None in the CLI: the bundled dashboard command and its web UI were removed (#5530). Interim read path: `spec-kitty agent tasks status` / `orchestrator-api mission-state`. The planned Mission Status Read API (#5528) is the read contract a replacement consumes ([ADR 2026-10-01-2](../../adr/4.x/2026-10-01-2-mission-status-read-api-and-dashboard-extraction.md)) | External UI in its own repository, SaaS web view, IDE panel |
 | Kitty-core | Python modules (specify, plan, tasks) | Same — domain logic |
 | Event Store | Filesystem (JSONL, frontmatter, meta.json) | Database, cloud event store |
 | Orchestration | Python modules (lifecycle engine, status) | Same — domain logic |
 | Agent Tool Connectors | In-tool (`spec-kitty implement`) | Async shell, SDK, remote API |
 | Doctrine | Pack content in `packs/built-in/`; doctrine code + canonical skill packs in `src/charter/offering/` (incl. `src/charter/offering/skills/`); deployment bridge in `src/specify_cli/skills/` | Same — knowledge artifacts, different deployment target |
-| Charter | Governance authority in `src/charter/` (absorbed the former `src/doctrine/` package at `src/charter/offering/`); compiled Charter Bundle in `.kittify/charter/` | Same — governance artifacts |
+| Charter | Governance authority in `src/charter/` (the doctrine code lives at `src/charter/offering/`); compiled Charter Bundle in `.kittify/charter/` | Same — governance artifacts |
 | Glossary | Terminology / semantic-integrity pipeline + DRG glossary bridge in `src/glossary/` | Same — knowledge artifacts |
 | Runtime | Canonical mission control loop in `src/runtime/next/_internal_runtime/` | Same — domain logic |
 | Mission Runtime | Artifact-placement seam in `src/mission_runtime/` (PlacementSeam, resolver port, identity, lifecycle_phase) | Same — domain logic |
@@ -177,7 +177,7 @@ to any other container.
 The Dashboard reads mission state through the **Mission Status Read API**, the read
 contract of the Event Store. The API (planned, #5528) has two granularities: an overview
 built from the ledger, and a per-mission WP detail. The CLI-bundled implementation
-(the former `specify_cli.dashboard` package) has been removed (#5530); the Dashboard container now
+(the former dashboard package) has been removed (#5530); the Dashboard container now
 lives outside the CLI. A replacement UI, in its own repository, is an external
 consumer of that contract
 ([ADR 2026-10-01-2](../../adr/4.x/2026-10-01-2-mission-status-read-api-and-dashboard-extraction.md),
@@ -203,8 +203,8 @@ and by Agent Tool Connectors (execution-time governance context). The Skills
 Installer (`specify_cli/skills/`) deploys canonical skill packs from
 `src/charter/offering/skills/` into agent directories during `spec-kitty init`.
 The doctrine code now lives under `src/charter/offering/` (the former top-level
-`src/doctrine/` package was absorbed there in the convergence; the top-level `doctrine`
-deprecation shim module was removed, #805) — it depends on nothing except Kernel.
+doctrine source tree was absorbed there in the convergence, and its deprecation shim was
+removed, #805) — it depends on nothing except Kernel.
 
 ### Charter
 
@@ -334,8 +334,11 @@ pair** — the two surfaces CI actually defends, which agree with each other and
   by `tests/architectural/test_pyproject_shape.py`.
 - **Import direction (the layer chain)** — the `landscape` fixture in
   `tests/architectural/conftest.py` + `tests/architectural/test_layer_rules.py`, enforced by
-  pytestarch `LayerRule`s, the `TestLayerCoverage` meta-tests, and the shrink-only
-  `mission_runtime` and `runtime` outbound ledgers.
+  pytestarch `LayerRule`s, the `TestLayerCoverage` meta-tests, and the
+  `mission_runtime` and `runtime` subpackage allowlists (checked for new and stale entries).
+  Both packages import `specify_cli`; the allowlists bound which first-level subpackages
+  they reach, not how many imports do, so the last step of the chain below holds only up
+  to them.
 
 ```
 kernel <- charter <- {glossary, runtime, mission_runtime} <- specify_cli
@@ -348,8 +351,8 @@ pair; on any conflict, the enforced pair wins. The former self-declared authorit
 it drifted from reality.
 
 **Client-repo inversion.** `charter.offering` holds the doctrine code (the former top-level
-`src/doctrine/`; the top-level `doctrine` deprecation shim module was removed, #805). The former
-hosted client packages (`zeitgeist_client/`, `saas_client/`) were removed from open-core (#6164; the code is preserved in `spec-kitty/event-router`). See ADR
+doctrine source tree; its deprecation shim was removed, #805). The former
+hosted client packages were removed from open-core (#6164; the code is preserved in `spec-kitty/event-router`). See ADR
 `docs/adr/3.x/2026-09-06-1-convergence-retirement-and-client-repo-inversion.md`.
 
 ## Traceability

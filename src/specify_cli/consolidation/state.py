@@ -307,6 +307,13 @@ class ConsolidationState:
     # ancestry check (``phase_teardown._verified_resume_base``). Absent in legacy
     # records -> ``None`` (the resume falls back to ``pre_mutation_coord_sha``).
     coord_tip_after_projection: str | None = None
+    # #8051: the coordination tip the attempt that follows a full-restore re-baseline (#6770) started
+    # at. ``pre_mutation_coord_sha`` above still holds the FAILED attempt's tip, which the claim needs;
+    # the coordination windows of the new attempt, and of a ``--resume`` of it, count from here, so the
+    # rework committed between the attempts is not judged as a late change. Written by the claim phase
+    # while the new attempt has no snapshot yet (re-read on every such claim, so a claim-time refusal
+    # does not freeze it), cleared by the next re-baseline. ``None`` on every other record.
+    coord_window_sha: str | None = None
     # consolidation-claim-rollback-integrity-01M3PD1T WP02 (#5318/#5332): the
     # single pre-mutation snapshot (short branch name -> sha), written ONCE by
     # ``consolidation.rollback.capture_pre_mutation_snapshot`` and never

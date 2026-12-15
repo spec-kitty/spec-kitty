@@ -67,8 +67,10 @@ from charter.pack_paths import PackRootNotFound
 from mission_runtime import (
     ActionContextError,
     MissionArtifactKind,
+    MissionSelectorAmbiguous,
     OwnedCheckout,
     PlacementSeam,
+    StatusReadPathNotFound,
     kind_for_mission_file,
 )
 from runtime.next._internal_runtime import (
@@ -98,7 +100,6 @@ from runtime.next.run_index import RunDirOutsideRepoError as RunDirOutsideRepoEr
 from kernel.mission_runtime_shape import step_ids_declare_wp_iteration
 from specify_cli.core.constants import MISSION_TYPE_SOFTWARE_DEV
 from specify_cli.core.paths import load_meta_fail_closed
-from specify_cli.missions._read_path_resolver import MissionSelectorAmbiguous, StatusReadPathNotFound
 from specify_cli.status import CanonicalStatusNotFoundError, Lane, get_wp_lane
 from specify_cli.status import MERGE_ACTOR
 

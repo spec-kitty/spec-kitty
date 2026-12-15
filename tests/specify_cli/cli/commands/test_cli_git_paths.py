@@ -220,6 +220,9 @@ def test_accept_residual_commit_stages_and_commits_non_ascii_artifact(repo: Path
     rel = "kitty-specs/my-mission/é notes.md"
     _git(repo, "checkout", "-q", "-b", "feature")  # the router refuses residual commits on protected ``main``
     _write(repo, rel)
+    (repo / "kitty-specs/my-mission/meta.json").write_text(
+        '{"mission_slug": "my-mission", "mission_id": "01KXFXTR000000000000000000", "target_branch": "feature", "topology": "single_branch"}', encoding="utf-8"
+    )  # recorded: placement refuses a planning write for a Mission folder nothing records (#8176)
     _git(repo, "add", ".")
     _git(repo, "commit", "-q", "-m", "seed")
     (repo / rel).write_text("changed\n", encoding="utf-8")

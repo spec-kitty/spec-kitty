@@ -38,6 +38,7 @@ from pathlib import Path
 
 import pytest
 
+from tests._meta_write_support import accept_before_consolidate, record_fixture_acceptance
 from tests.specify_cli.cli.commands.agent.test_finalize_topology_settlement import (
     THREE_LANES,
     DefaultMission,
@@ -142,6 +143,7 @@ def cli(built: Built, *args: str, hooks: dict[str, str] | None = None) -> subpro
     """Run ``spec-kitty <args>`` through the shim, from the repository root checkout."""
     env = dict(os.environ, PYTHONPATH=os.pathsep.join(p for p in (_SRC, os.environ.get("PYTHONPATH")) if p), NO_COLOR="1")
     env.update({"WP20_COORD": str(built.coord_worktree), "WP20_SLUG": built.slug, **(hooks or {})})
+    accept_before_consolidate(built.root, args)
     return subprocess.run(
         [sys.executable, str(built.shim), *args], cwd=built.root, env=env, capture_output=True, text=True, timeout=_CLI_TIMEOUT_SECONDS, check=False
     )
@@ -194,6 +196,7 @@ def build(
             _ok(cli(built, "agent", "tasks", "move-task", f"WP0{index}", "--to", to, "--mission", built.slug, "--agent", agent, *force, "--note", agent))
     _commit_all(built.coord_worktree, "status")
     _commit_all(built.root, "status")
+    record_fixture_acceptance(built.root, built.slug)
     if after_approvals is not None:
         after_approvals(built)
     return built

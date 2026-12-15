@@ -56,7 +56,7 @@
       "type": "integer",
       "minimum": 0,
       "maximum": 255,
-      "description": "Exit code of the command this payload describes: for an invoked unsafe command, its exit code; for `upgrade --json` and `upgrade --dry-run --json`, the exit code the real `spec-kitty upgrade` run uses (1 for BLOCK_UPGRADE_FLOOR). The process exit code of `--dry-run --json` is 0 regardless of this field, except for BLOCK_CLI_UPGRADE (5) and for a preview whose supporting-repair assessment could not be completed (1, with this field also 1): read a refusal from decision, refusal_code and this field."
+      "description": "Exit code of the command this payload describes: for an invoked unsafe command, its exit code; for `upgrade --json` and `upgrade --dry-run --json`, the planner's code for the decision, which is the real `spec-kitty upgrade` run's exit code for BLOCK_UPGRADE_FLOOR (1) and for a project too new for the CLI (5). A BLOCK_INCOMPATIBLE_FLAGS target refusal (a downgrade, an unparseable version) reads 2 here while the real run exits 1. The process exit code of `--dry-run --json` is 0 regardless of this field, except that it is 5 for a project too new for the CLI, 1 for BLOCK_UPGRADE_FLOOR, as in the real run, and 1 for a preview whose supporting-repair assessment could not be completed (with this field also 1). Any other block exits 0: read a refusal from decision, refusal_code and this field."
     },
     "cli": {
       "type": "object",

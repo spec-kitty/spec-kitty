@@ -1357,7 +1357,7 @@ def test_same_qualname_sibling_offender_reds_the_twin_guard() -> None:
 # squad finding P10). Non-vacuity (charter Standing Order 5): a concrete census
 # FLOOR whose every pair must resolve to a live definition, a planted-mutation
 # bite test, and a shrink-only allow-list that starts EMPTY (operator ruling
-# Q4) and whose cap of 0 lives in ``_baselines.yaml``.
+# Q4).
 #
 # Legacy root-staging copy (post-tasks squad P-M2): the commit router's legacy
 # ``shutil.copy2`` root-staging copy is a recorded in-mission closeout fold
@@ -1487,9 +1487,7 @@ _SCAN_ROOT_ENV = "SPEC_KITTY_GATE_SCAN_ROOT"
 #: Shrink-only allow-list for the third grammar. It starts EMPTY (operator
 #: ruling Q4: the consolidation executor and ``materialize`` writers migrated
 #: instead). Adding an entry is a deliberate scope decision that needs a
-#: per-descriptor ``rationale`` AND grows the ``test_no_write_side_rederivation:
-#: coord_writer_allowlist`` cap in ``_baselines.yaml`` (currently 0) -- which
-#: ``test_ratchet_baselines.py`` reds. A COORD writer that still derives its
+#: per-descriptor ``rationale``. A COORD writer that still derives its
 #: location from a read resolver is a real finding for the owning WP's lane,
 #: not an allow-list candidate.
 _COORD_WRITER_ALLOW_LIST_SEED: tuple[ContentDescriptor, ...] = ()
@@ -1872,6 +1870,10 @@ def test_pre_split_qualnames_only_re_point_live_census_pairs() -> None:
 # ---------------------------------------------------------------------------
 
 
+def test_coord_writer_allow_list_is_empty() -> None:
+    assert not _COORD_WRITER_ALLOW_LIST_SEED, "operator ruling Q4: the coordination-writer allow-list stays empty; migrate the writer to write_dir"
+
+
 def test_coord_writer_allow_list_entries_are_still_live() -> None:
     """Staleness twin: every seeded descriptor still resolves to its live finding.
 
@@ -2038,15 +2040,17 @@ def test_coord_writer_allow_list_filters_only_a_matching_composite_key() -> None
 
 def test_write_dir_consumer_modules_are_all_in_the_root_walk_scope() -> None:
     """Every ``write_dir`` consumer module is scanned by the first grammar's ``root_walk`` kind."""
+    # A verification expectation, not an architectural minimum: it stops the scan
+    # scope from shrinking unnoticed. Legitimate consolidation may leave fewer
+    # consumers; lower the number in the change that removes them.
     assert len(_WRITE_DIR_CONSUMER_MODULES) >= 23
     for module in _WRITE_DIR_CONSUMER_MODULES:
         assert module.is_file(), f"write_dir consumer module missing: {module}"
         assert module in _ADOPTED_MODULES, f"{module} is not scanned for root_walk re-derivation"
 
 
-def test_root_walk_scope_keeps_the_retired_checkout_allowlist_frozen() -> None:
-    """Widening the first grammar's scope must not rewrite the historical 17-module record."""
-    assert len(_RETIRED_CHECKOUT_GRAMMAR_ALLOWLIST) == 17
+def test_root_walk_scope_does_not_add_write_dir_consumers_to_the_retired_allowlist() -> None:
+    """Widening the first grammar's scope must not add a newly scanned module to the historical record."""
     assert _placement_rel_path(_SRC / "decisions" / "emit.py") not in _RETIRED_CHECKOUT_GRAMMAR_ALLOWLIST
 
 

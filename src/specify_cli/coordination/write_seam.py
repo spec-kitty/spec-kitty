@@ -114,10 +114,16 @@ from mission_runtime import (
     MissionArtifactKind,
     OwnedCheckout,
     assert_coord_write_materialized,
+    open_consolidation_record_after_landing,
     placement_seam,
 )
+from kernel.git import GitCommandError, status_entries
 from specify_cli.coordination.commit_outcome import SurfaceOutcome
-from specify_cli.coordination.commit_router import CommitRouterResult, commit_for_mission
+from specify_cli.coordination.commit_router import (
+    CommitRouterResult,
+    commit_for_mission,
+)
+from specify_cli.coordination import commit_router as _commit_router
 from specify_cli.core.commit_guard import GuardCapability
 from specify_cli.missions._read_path_resolver import StatusReadPathNotFound
 
@@ -297,6 +303,64 @@ def _is_off_checkout_refusal(exc: Exception) -> bool:
     return isinstance(exc, ActionContextError) and exc.code == _CONSOLIDATED_CONTENT_ABSENT_CODE
 
 
+#: The write statuses after which a staged file is kept: it was committed, or nothing changed.
+WRITE_SUCCESS_STATUSES: frozenset[str] = frozenset({_STATUS_COMMITTED, _STATUS_UNCHANGED})
+
+
+def _uncommitted(path: Path) -> bool:
+    """Whether git reports *path* changed (or untracked) in its checkout; ``False`` when git fails."""
+    try:
+        return bool(status_entries(path.parent, pathspecs=(path.name,)))
+    except GitCommandError:
+        return False
+
+
+def restore_uncommitted_write(path: Path, prior: bytes | None) -> bool:
+    """Put *path* back to *prior* when a write left it changed and uncommitted; True when it did (#7971, #8149).
+
+    A write the seam did not commit must not leave the artifact silently modified. The file is
+    restored only while git reports it changed against its checkout's ``HEAD`` (an uncommitted
+    copy), so a write that did commit is never undone. *prior* ``None``: the file did not exist.
+    Shared by every writer that stages through :func:`write_artifact` and keeps the prior bytes
+    (the issue-verdict and acceptance-matrix writers).
+    """
+    if not path.exists() and prior is None:
+        return False
+    if path.exists() and prior is not None and path.read_bytes() == prior:
+        return False
+    if not _uncommitted(path):
+        return False
+    if prior is None:
+        path.unlink()
+    else:
+        path.write_bytes(prior)
+    return True
+
+
+def open_consolidation_record_warning(repo_root: Path, mission_slug: str, result: WriteSeamResult) -> str | None:
+    """#8149: the warning for a write committed off the target while a landed Mission's consolidation record is open.
+
+    ``None`` unless the write committed somewhere other than the Mission's target branch and
+    :func:`mission_runtime.open_consolidation_record_after_landing` names a record. The placement
+    itself is right for an interrupted run, so it is reported, not changed.
+    """
+    from specify_cli.core.paths import get_feature_target_branch
+
+    destination = result.destination_surface
+    if result.status != _STATUS_COMMITTED or not destination or destination == get_feature_target_branch(repo_root, mission_slug):
+        return None
+    record = open_consolidation_record_after_landing(mission_slug, repo_root)
+    if record is None:
+        return None
+    return (
+        f"Warning: mission {mission_slug!r} has landed, but its consolidation record {record} is still open, so this "
+        f"write was committed to {destination!r}, as during a consolidation. It reaches the target branch only when "
+        f"`spec-kitty consolidate --resume --mission {mission_slug}` finishes that run. If the run was abandoned, clear "
+        f"the record with `spec-kitty consolidate --abort --mission {mission_slug}`, then record this again from a topic "
+        "branch that carries the landing."
+    )
+
+
 def _refused_result(*, mission_slug: str, kind: MissionArtifactKind, entry_id: str, cause: Exception) -> WriteSeamResult:
     """Build the FR-011/FR-006 zero-write refusal (T016 -- ONE locus, two templates)."""
     template = _OFF_CHECKOUT_REFUSAL_DIAGNOSTIC_TEMPLATE if _is_off_checkout_refusal(cause) else _REFUSAL_DIAGNOSTIC_TEMPLATE
@@ -420,6 +484,31 @@ def is_post_consolidation_write_target(
         return False
     target_branch: str = get_feature_target_branch(repo_root, mission_slug)
     return resolved.ref != target_branch
+
+
+def _consolidated_write_or_refusal(
+    repo_root: Path,
+    mission_slug: str,
+    kind: MissionArtifactKind,
+    policy: ProtectionPolicyLike,
+    *,
+    entry_id: str,
+) -> tuple[Path, str] | WriteSeamResult | None:
+    """#8149: the closed-phase destination ``(checkout, branch)``, a zero-write refusal, or ``None``.
+
+    ``None``: not a closed-phase coordination write, so the ordinary routing applies. Both
+    refusals happen BEFORE staging: a checkout whose branch does not carry the landing
+    (``CONSOLIDATED_CHECKOUT_MISMATCH``), and a protected branch -- the direct commit path
+    asserts a protected-flow capability, so protection is checked here, honouring the
+    operator hatch the policy folds in.
+    """
+    # Looked up on the module at call time, so the gate and its exception always come from the
+    # same module object (a test that reloads ``commit_router`` must not split them).
+    try:
+        destination: tuple[Path, str] | None = _commit_router.closed_phase_write_destination(repo_root, mission_slug, kind, policy)
+    except _commit_router.ClosedPhaseWriteRefused as exc:
+        return WriteSeamResult(status=_STATUS_REFUSED, entry_id=entry_id, destination_surface=None, diagnostic=str(exc))
+    return destination
 
 
 def _commit_post_consolidation_write(
@@ -585,6 +674,31 @@ def write_artifact(
         if refusal is not None:
             return refusal
 
+    if owned is None:
+        consolidated = _consolidated_write_or_refusal(repo_root, mission_slug, kind, policy, entry_id=entry_id)
+        if isinstance(consolidated, WriteSeamResult):
+            return consolidated
+        if consolidated is not None:
+            # #8149 (operator ruling 2026-12-13): after consolidation closed, the write lands on
+            # the invoking checkout's branch, which carries the Mission's landing, through the one
+            # direct post-consolidation commit path (never the coordination router).
+            checkout, branch = consolidated
+            if probed.ref != branch:  # the placement probe and the gate read the same rule; never split them
+                return _refused_result(
+                    mission_slug=mission_slug,
+                    kind=kind,
+                    entry_id=entry_id,
+                    cause=ActionContextError(
+                        _commit_router.CONSOLIDATED_DESTINATION_DIVERGED, f"placement resolved {probed.ref!r}, the invoking checkout is on {branch!r}"
+                    ),
+                )
+            return _commit_post_consolidation_write(
+                repo_root=checkout,
+                resolved=probed,
+                files=_materialize_files(files, stage),
+                message=message,
+                entry_id=entry_id,
+            )
     materialized_files = _materialize_files(files, stage)
 
     if owned is None and is_post_consolidation_write_target(repo_root, mission_slug, kind, probed):

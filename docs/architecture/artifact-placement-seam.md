@@ -3,7 +3,7 @@ title: The Artifact Placement Seam
 description: How a mission artifact's kind and topology resolve to a physical tree, the two composition roots, and where callers still bypass the seam.
 doc_status: active
 kind: Explanation
-updated: '2026-12-11T00:00:00Z'
+updated: '2026-12-13T00:00:00Z'
 audience:
 - profile: internal/system-architect
   guidance_text: Written for the System Architect reader.
@@ -97,6 +97,33 @@ Both are constructed via one entry point, `placement_seam(repo_root, mission_slu
 (`src/mission_runtime/resolution.py`), which also asserts the L1 partition invariant
 before returning — "two roots, one seam."
 
+**The write root refuses when no PRIMARY `meta.json` is found (#8176).** It never falls
+back to the branch the repository root checkout happens to hold. `resolve_placement_only`,
+and so `PlacementSeam.write_target`, raises one of these for every artifact kind:
+
+| Refusal | Code | When |
+|---|---|---|
+| `PlanningCheckoutMissing` | `PLANNING_CHECKOUT_MISSING` | A ref records the Mission: its Mission branch (not landed) or its target branch. A landing is read only off the Mission's own target branch: the local branch, or that branch on the remote that owns it. It wins over a stale record on a retained Mission branch, and a local target that records the Mission as not landed overrules its remote copy, unless it is merely behind that copy (an ancestor of it): a stale target is not a reopened one. |
+| `MissionMetadataAbsent` | `MISSION_METADATA_NOT_CHECKED_OUT` | Refs record the Mission, and none names a destination. Also: a remote copy of the target records the landing while no remote owns the target (several remotes, none `origin`, no `branch.<target>.remote`); the text names that setting and never the Mission branch. |
+| `MissionMetadataAbsent` | `MISSION_METADATA_UNRECORDED` | Nothing records the Mission (a legacy folder without `meta.json`, or a mistyped handle). |
+| `PlanningWriteRefUnavailable` | `PLANNING_WRITE_REF_UNAVAILABLE` | The refs could not be read. |
+| `MissionSelectorAmbiguous` (also a `PlanningWriteRefUnavailable`) | `MISSION_AMBIGUOUS_SELECTOR` | The handle names more than one Mission the refs record (two directories, or one directory under two `mission_id`s) and the root checkout holds none of them. No Mission is picked. |
+
+These are `RuntimeError`s, not `ActionContextError`s: several callers read the latter as
+"unresolvable" and fall back to the checked-out branch.
+
+Three cases are outside this guard:
+
+- `PlacementSeam.write_dir` does not run it. A command that writes into the working tree
+  without committing (`orchestrator-api append-history`, `agent tasks add-history`) still
+  writes, exit 0, for a Mission that nothing records. Whether to guard it is with the operator.
+- A `meta.json` that is present but records no `target_branch` is not "absent": the target
+  is still read from the checked-out branch, as before.
+- A landing read off a ref is a `merged_at` that parses as a timestamp, the rule the
+  checked-out read uses, but it does not read the lifecycle event log: a target branch that
+  kept `merged_at` after a `MissionReopened` recorded elsewhere still reads as landed here.
+  `spec-kitty mission reopen` clears `merged_at` too, so this needs a ref that missed the reopen.
+
 **This is the intent, not a landed invariant with zero exceptions** — see
 [Honest bounds](#honest-bounds) for the measured count of direct callers that reach either root
 without going through `PlacementSeam`.
@@ -117,9 +144,19 @@ the bytes are written into. That second question belongs to `PlacementSeam.write
 
 - declared PRIMARY (a PRIMARY-partition kind, or any kind on `lanes` / `single_branch`) →
   `_declared_primary_write_dir`, identical to `read_dir` with no side effects;
-- a published Mission's E2-eligible COORD kind, or `STATUS_STATE` → `_published_e2_write_dir`,
-  the PRIMARY Mission dir with no coordination probe, so a coordination branch that
-  consolidation has already torn down cannot raise here;
+- a COORD kind (`ISSUE_MATRIX`, `TRACER_FILE`, `ACCEPTANCE_MATRIX`, `REVIEW_CYCLE`,
+  `DECISION_LOG`) or `STATUS_STATE` of a Mission whose consolidation has closed, in either
+  closed phase (`CONSOLIDATED`, E1, or `PUBLISHED`, E2) → the Mission dir of the **invoking
+  checkout** when its branch carries the Mission's landing, else the repository root
+  checkout's (`_published_e2_write_dir`). No coordination probe runs, so a coordination
+  branch that consolidation has already torn down cannot raise here. `write_dir` never
+  refuses in this arm: the protected-branch and stale-checkout refusals belong to the one
+  closed-phase gate, `commit_router.closed_phase_write_destination`. An owned Mission keeps
+  only the published arm, without `DECISION_LOG`;
+- the same kinds while the Mission is `CONSOLIDATING` (a `consolidate` run is executing, its
+  record is still open, or the Mission does not read as landed) keep the coordination
+  placement of the next arm, because consolidate still projects the coordination branch
+  onto the target;
 - every other COORD kind of a coordination-routed Mission →
   `specify_cli.coordination.coord_seed.establish_coord_write_location`
   (`src/specify_cli/coordination/coord_seed.py`), the one place that **materializes,
@@ -256,8 +293,8 @@ the census functions** (`_COORD_WRITER_CENSUS`). A future caller that builds the
 through `specify_cli.coordination.legacy_resolution._checkout_mission_dir`
 (`src/specify_cli/coordination/legacy_resolution.py`, documented for non-coordination
 checkouts only) is outside that scan, and so is a writer that is not in the census. The live
-allowlist is empty and the cap is 0 (`tests/architectural/_baselines.yaml`:
-`test_no_write_side_rederivation: coord_writer_allowlist: 0`). The honest statement is "the gate
+allowlist is empty (`_COORD_WRITER_ALLOW_LIST_SEED` in
+`tests/architectural/test_no_write_side_rederivation.py`). The honest statement is "the gate
 proves the census writers do not re-derive", not "no writer re-derives"; the gate is not
 weakened to hide that.
 

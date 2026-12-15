@@ -8,7 +8,6 @@ alias resolution, and pipeline ordering guarantees.
 from __future__ import annotations
 
 import json
-import logging
 from collections.abc import Callable, Iterator
 from contextlib import contextmanager
 from pathlib import Path
@@ -1819,183 +1818,47 @@ class TestBatchEmit:
         assert "Materialization failed after batch" in caplog.text
 
 
-# ── Genesis status fan-out capability gate tests (T023, WP04) ──────────────────
+# ── Genesis seeds reach the status fan-out handlers ──────────────────────────
 
 
-class TestGenesisStatusFanOutCompatibilityGate:
-    """Tests for the genesis compatibility gate in _status_fan_out (T022/T023, WP04).
+def test_genesis_transition_fans_out(feature_dir: Path) -> None:
+    """A ``genesis -> planned`` seed reaches a registered fan-out handler.
 
-    The gate in emit.py._status_fan_out skips fan-out when the installed
-    spec_kitty_events lacks the genesis lane, producing an explicit INFO log
-    instead of a silently swallowed pydantic ValidationError.
-
-    The capability-present case (genesis-aware events) is exercised via
-    monkeypatching emit_module._EVENTS_SUPPORTS_GENESIS = True so the tests
-    run correctly against the installed 5.2.0 package (which has no genesis).
+    Runs against the installed ``spec_kitty_events``; no capability flag is involved.
     """
+    from specify_cli.status import adapters as _adapters
 
-    def test_genesis_transition_skipped_when_events_lacks_genesis(
-        self,
-        feature_dir: Path,
-        caplog: pytest.LogCaptureFixture,
-    ) -> None:
-        """With genesis-unaware events: genesis fan-out is explicitly skipped, not crashed.
+    _adapters.reset_handlers()
+    captured: list[dict] = []
 
-        The skip is deliberate (logged INFO) and canonical local persistence
-        is completely unaffected.
-        """
-        from specify_cli.status import adapters as _adapters
+    def fake_handler(**kwargs: object) -> None:
+        captured.append(dict(kwargs))
 
+    _adapters.register_status_fanout_handler(fake_handler)
+    try:
+        genesis_event = StatusEvent(
+            event_id="01GENESIS00000000000000002",
+            mission_slug="test-feature",
+            wp_id="WP01",
+            from_lane=Lane.GENESIS,
+            to_lane=Lane.PLANNED,
+            at="2026-06-07T12:00:00+00:00",
+            actor="seed",
+            force=True,
+            execution_mode="worktree",
+            reason="seed",
+        )
+        _status_fan_out(genesis_event, "test-feature", None)
+
+        assert len(captured) == 1
+        call = captured[0]
+        assert call["wp_id"] == "WP01"
+        assert call["from_lane"] == "genesis"
+        assert call["to_lane"] == "planned"
+        assert call["actor"] == "seed"
+        assert call["mission_slug"] == "test-feature"
+    finally:
         _adapters.reset_handlers()
-        captured: list[dict] = []
-
-        def fake_saas(**kwargs: object) -> None:
-            captured.append(dict(kwargs))
-
-        _adapters.register_status_fanout_handler(fake_saas)
-        try:
-            # Ensure the capability flag reports no genesis support (mirror current 5.2.0 reality)
-            with patch.object(emit_module, "_EVENTS_SUPPORTS_GENESIS", False):
-                caplog.set_level(logging.INFO, logger="specify_cli.status.emit")
-                # Build a genesis -> planned event and call _status_fan_out directly
-                genesis_event = StatusEvent(
-                    event_id="01GENESIS00000000000000001",
-                    mission_slug="test-feature",
-                    wp_id="WP01",
-                    from_lane=Lane.GENESIS,
-                    to_lane=Lane.PLANNED,
-                    at="2026-06-07T12:00:00+00:00",
-                    actor="seed",
-                    force=True,
-                    execution_mode="worktree",
-                    reason="seed",
-                )
-                _status_fan_out(genesis_event, "test-feature", None)
-
-            # The skip path must fire: no handler was called
-            assert len(captured) == 0, "status fan-out handler must NOT be called for genesis when events lacks genesis"
-            # The explicit skip log must be present — NOT a ValidationError
-            assert "Skipping status fan-out for genesis transition" in caplog.text, "Explicit skip log must be emitted when genesis fan-out is gated out"
-            assert "genesis lane (needs >=6.0.0)" in caplog.text
-            # Canonical persistence is unaffected — no StoreError, the feature dir is intact
-            assert feature_dir.exists()
-        finally:
-            _adapters.reset_handlers()
-
-    def test_genesis_transition_fans_out_when_events_supports_genesis(
-        self,
-        feature_dir: Path,
-    ) -> None:
-        """With genesis-aware events: genesis -> planned fans out as a normal payload.
-
-        Simulates spec_kitty_events 6.0.0 via monkeypatch of _EVENTS_SUPPORTS_GENESIS.
-        The fan-out handler is called exactly once; no ValidationError is raised.
-        """
-        from specify_cli.status import adapters as _adapters
-
-        _adapters.reset_handlers()
-        captured: list[dict] = []
-
-        def fake_saas(**kwargs: object) -> None:
-            captured.append(dict(kwargs))
-
-        _adapters.register_status_fanout_handler(fake_saas)
-        try:
-            # Simulate 6.0.0+ (genesis-aware events installed)
-            with patch.object(emit_module, "_EVENTS_SUPPORTS_GENESIS", True):
-                genesis_event = StatusEvent(
-                    event_id="01GENESIS00000000000000002",
-                    mission_slug="test-feature",
-                    wp_id="WP01",
-                    from_lane=Lane.GENESIS,
-                    to_lane=Lane.PLANNED,
-                    at="2026-06-07T12:00:00+00:00",
-                    actor="seed",
-                    force=True,
-                    execution_mode="worktree",
-                    reason="seed",
-                )
-                _status_fan_out(genesis_event, "test-feature", None)
-
-            # The handler must have been called exactly once
-            assert len(captured) == 1, "status fan-out handler must be called when events supports genesis"
-            call = captured[0]
-            assert call["wp_id"] == "WP01"
-            assert call["from_lane"] == "genesis"
-            assert call["to_lane"] == "planned"
-            assert call["actor"] == "seed"
-            assert call["mission_slug"] == "test-feature"
-        finally:
-            _adapters.reset_handlers()
-
-    def test_normal_transition_fans_out_unchanged_without_genesis_support(
-        self,
-        feature_dir: Path,
-    ) -> None:
-        """With genesis-unaware events: a normal (non-genesis) transition fans out unchanged."""
-        from specify_cli.status import adapters as _adapters
-
-        _adapters.reset_handlers()
-        captured: list[dict] = []
-
-        def fake_saas(**kwargs: object) -> None:
-            captured.append(dict(kwargs))
-
-        _adapters.register_status_fanout_handler(fake_saas)
-        try:
-            with patch.object(emit_module, "_EVENTS_SUPPORTS_GENESIS", False):
-                normal_event = StatusEvent(
-                    event_id="01NORMAL000000000000000001",
-                    mission_slug="test-feature",
-                    wp_id="WP01",
-                    from_lane=Lane.PLANNED,
-                    to_lane=Lane.CLAIMED,
-                    at="2026-06-07T12:00:00+00:00",
-                    actor="agent",
-                    force=False,
-                    execution_mode="worktree",
-                )
-                _status_fan_out(normal_event, "test-feature", None)
-
-            assert len(captured) == 1, "Normal (non-genesis) transition must still fan out with genesis-unaware events"
-            call = captured[0]
-            assert call["from_lane"] == "planned"
-            assert call["to_lane"] == "claimed"
-        finally:
-            _adapters.reset_handlers()
-
-    def test_normal_transition_fans_out_unchanged_with_genesis_support(
-        self,
-        feature_dir: Path,
-    ) -> None:
-        """With genesis-aware events: a normal transition still fans out unchanged (no regression)."""
-        from specify_cli.status import adapters as _adapters
-
-        _adapters.reset_handlers()
-        captured: list[dict] = []
-
-        def fake_saas(**kwargs: object) -> None:
-            captured.append(dict(kwargs))
-
-        _adapters.register_status_fanout_handler(fake_saas)
-        try:
-            with patch.object(emit_module, "_EVENTS_SUPPORTS_GENESIS", True):
-                normal_event = StatusEvent(
-                    event_id="01NORMAL000000000000000002",
-                    mission_slug="test-feature",
-                    wp_id="WP01",
-                    from_lane=Lane.PLANNED,
-                    to_lane=Lane.CLAIMED,
-                    at="2026-06-07T12:00:00+00:00",
-                    actor="agent",
-                    force=False,
-                    execution_mode="worktree",
-                )
-                _status_fan_out(normal_event, "test-feature", None)
-
-            assert len(captured) == 1, "Normal (non-genesis) transition must still fan out with genesis-aware events"
-        finally:
-            _adapters.reset_handlers()
 
 
 # ── WP02 (fsm-write-path-integrity): flat/primary shell composition pins ─────

@@ -478,8 +478,8 @@ def test_lane_consolidation_baseline_entries_are_currently_real() -> None:
 # --------------------------------------------------------------------------- #
 #
 # Mission #3080 (consolidate-canonical-terminology) renamed the lane-consolidation
-# CLI command from ``spec-kitty merge`` to ``spec-kitty consolidate`` and left a
-# hidden, non-functional migration-error stub under the old name (C-004). This is
+# CLI command from ``spec-kitty merge`` to ``spec-kitty consolidate``. The old name
+# is no longer registered (its migration-error stub was removed). This is
 # a SEPARATE ratchet from the lane-consolidation-sense phrase guard above: that
 # guard catches descriptive phrases ("lane merge", "merging lanes"); this one
 # catches the literal COMMAND-INVOCATION phrase "spec-kitty merge" (with optional
@@ -578,8 +578,8 @@ def test_command_surface_merge_phrasing_does_not_grow_beyond_baseline() -> None:
         formatted = "\n".join(f"  {rel}:\n    " + "\n    ".join(hits) for rel, hits in sorted(violations.items()))
         pytest.fail(
             "New command-surface 'spec-kitty merge' phrasing detected. The command was renamed to `spec-kitty consolidate` "
-            "(#3080); `spec-kitty merge` now only reaches a non-functional migration-error "
-            "stub. Update the reference to `spec-kitty consolidate`.\n"
+            "(#3080) and the old name no longer exists. "
+            "Update the reference to `spec-kitty consolidate`.\n"
             f"Offenders:\n{formatted}"
         )
 

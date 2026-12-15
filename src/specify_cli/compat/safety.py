@@ -2,7 +2,16 @@
 # SAFETY REGISTRY — CLI command classification for schema-mismatch gate
 #
 # If you add a new CLI command, register it here (in SAFETY_REGISTRY) or it
-# will be treated as UNSAFE under schema mismatch.
+# will be treated as UNSAFE under schema mismatch and below the upgrade floor.
+#
+# The condition for SAFE: in the classified form the command writes no tracked
+# project state and no event log (a report, a preview, or provisioning of this
+# clone only). Judge a command by that effect, never by its name or family.
+# A command that only reads the project is registered with
+# ``_reads_a_readable_project``: SAFE below the floor, UNSAFE when the schema
+# itself is unsupported.
+# The ``migrate`` group is not judged here: it defers the root bootstrap and
+# applies the same condition in ``migration/gate.py``.
 #
 # Keys are command_path tuples, e.g. ("upgrade",) or ("agent", "mission",
 # "branch-context").  A value of None means "always safe".  A callable value
@@ -91,6 +100,16 @@ def _dry_run_is_safe(invocation: _InvocationProtocol) -> Safety:
     """
     return Safety.SAFE if _DRY_RUN_FLAG in invocation.raw_args else Safety.UNSAFE
 
+def _reads_a_readable_project(_invocation: _InvocationProtocol) -> Safety:
+    """Marker for a command that only reads the project; :func:`classify` decides by identity.
+
+    Such a command is SAFE only where this CLI can read the project, which is the case
+    below the upgrade floor on a supported schema. Under a schema mismatch it stays
+    UNSAFE, as an unregistered command is: what it would report cannot be trusted there.
+    """
+    return Safety.UNSAFE
+
+
 # ---------------------------------------------------------------------------
 # Central registry
 # ---------------------------------------------------------------------------
@@ -130,6 +149,13 @@ SAFETY_REGISTRY: dict[tuple[str, ...], SafetyPredicate | None] = {
     ("agent", "mission", "check-prerequisites"): None,
     ("agent", "context", "resolve"): None,
     ("agent", "tasks", "status"): None,
+    # Reports that ran below the upgrade floor before the floor gated commands (#8132).
+    # Each was run on a below-floor project and left every file in it byte-identical.
+    ("charter", "status"): _reads_a_readable_project,  # prints the charter's sync state
+    ("agent", "config", "list"): _reads_a_readable_project,  # prints the configured agents
+    ("agent", "config", "status"): _reads_a_readable_project,  # compares config.yaml with the agent directories
+    ("verify-setup",): _reads_a_readable_project,  # checks tools and project files, prints a summary
+    ("service", "status"): _reads_a_readable_project,  # prints the pinned services and their local state
 }
 
 
@@ -157,13 +183,17 @@ def register_safety(
     SAFETY_REGISTRY[command_path] = predicate
 
 
-def classify(invocation: _InvocationProtocol) -> Safety:
+def classify(invocation: _InvocationProtocol, *, project_readable: bool = False) -> Safety:
     """Classify *invocation* as SAFE or UNSAFE.
 
     Lookup semantics:
     - Not found in registry → ``Safety.UNSAFE`` (fail-closed).
     - Found with ``None`` value → ``Safety.SAFE``.
+    - Found with :func:`_reads_a_readable_project` → SAFE iff *project_readable*.
     - Found with callable → call the predicate; any exception → ``Safety.UNSAFE``.
+
+    *project_readable* says the project's schema is one this CLI supports, so a command
+    that only reads it reports the truth. It is False under a schema mismatch.
     """
     if invocation.command_path not in SAFETY_REGISTRY:
         # Missing registry entries must fail closed.
@@ -174,6 +204,9 @@ def classify(invocation: _InvocationProtocol) -> Safety:
     if predicate is None:
         # Key present, value explicitly None → always safe
         return Safety.SAFE
+
+    if predicate is _reads_a_readable_project:
+        return Safety.SAFE if project_readable else Safety.UNSAFE
 
     # Key present with a callable predicate
     try:

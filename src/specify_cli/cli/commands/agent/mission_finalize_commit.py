@@ -17,7 +17,7 @@ from __future__ import annotations
 
 import contextlib
 import json
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from contextvars import ContextVar, Token
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -464,6 +464,31 @@ class OwnedCheckoutCandidateOutsidePlanningError(RuntimeError):
     """
 
 
+def _refuse_status_log_loss(files_to_commit: Sequence[Path]) -> None:
+    """Refuse, before the first group commits, a status log that lost events its HEAD committed (#8096).
+
+    The commit door refuses such a log by itself, but ``finalize-tasks`` commits one
+    change across two surfaces (the PRIMARY group, then the coordination group that
+    holds the log), so the door's refusal of the second group would arrive after the
+    first had landed. Asking the same predicate here keeps the refusal ahead of any commit.
+
+    Raises:
+        StatusLogDropsCommittedEvents: a log among *files_to_commit* lacks committed events.
+        BookkeepingStatusSurfaceUnreadable: the committed log could not be compared.
+    """
+    from specify_cli.coordination.status_surface_guard import committed_events_missing_from_checkout
+    from specify_cli.coordination.transaction_errors import StatusLogDropsCommittedEvents
+    from specify_cli.status import EVENTS_FILENAME
+
+    for path in files_to_commit:
+        if path.name != EVENTS_FILENAME:
+            continue
+        loss = committed_events_missing_from_checkout(path)
+        if loss is not None:
+            root, missing = loss
+            raise StatusLogDropsCommittedEvents(worktree_root=root, events_path=path.resolve(), missing_event_ids=missing)
+
+
 def _commit_finalize_artifacts(
     planning_dir: Path,
     tasks_dir: Path,
@@ -505,6 +530,7 @@ def _commit_finalize_artifacts(
         from specify_cli.coordination.commit_router import commit_for_mission
 
         files_to_commit = candidates.files_to_commit
+        _refuse_status_log_loss(files_to_commit)
         tasks_policy = _mf._mission_protection_policy(repo_root, mission_slug, owned)
         if owned:
             # WP15 cycle 3 (fold, non-blocking from cycle 2): ``owned.files()``

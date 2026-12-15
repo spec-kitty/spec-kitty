@@ -242,7 +242,7 @@ def _mt_emit_transitions(st: _MoveTaskState, ports: TasksPorts) -> None:
         binding_role = _binding_role_for_lane(target)
         # #6400 (FR-006/FR-007): every hop records the structured actor; the role
         # follows the hop, the tool is the identity ``_mt_hop_actor`` chose.
-        transition_actor = _mt_hop_structured_actor(st, st.authoritative_lane_at_emit, target, hop_actor)
+        transition_actor = _mt_hop_structured_actor(st, st.authoritative_lane_at_emit, target, hop_actor, records_review_verdict=hop_review_result is not None)
         annotation_delta = None
         if binding_role is not None and st.resolved_binding is not None:
             # #6630: a verdict hop without dispatch flags records no binding, so

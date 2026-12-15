@@ -74,7 +74,7 @@ The mission has reached its final state. The agent loop should exit.
 - `progress`: Final WP progress summary
 
 **Agent response:** Run `/spec-kitty.accept` for final validation. If it
-passes, run `/spec-kitty.merge`, then run `/spec-kitty-mission-review` and the
+passes, run `/spec-kitty.consolidate`, then run `/spec-kitty-mission-review` and the
 retrospective workflow.
 
 ## Progress Field

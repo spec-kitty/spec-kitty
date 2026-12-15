@@ -842,6 +842,69 @@ def test_resume_lands_a_coordination_commit_made_after_its_own_capture(tmp_path:
     assert tip != late, "fixture invalid: the late commit moved the coordination branch"
 
 
+def _rebaselined_rerun_with_coord_worktree(tmp_path: Path) -> tuple[_MergeRunState, Path, str]:
+    """The re-run of a record a full-restore rollback re-baselined (#8051), after its landing.
+
+    The record keeps the FAILED attempt's coordination tip (``pre_mutation_coord_sha``). The rework
+    committed between the attempts changes a planning file the target authors differently, so a window
+    counted from the failed attempt's tip would refuse over it. The re-run started at the rework
+    (``coord_window_sha``) and its landing integrated the branch at that tip.
+    """
+    repo, coord, failed_attempt_tip = _gated_coord_fixture(tmp_path)
+    worktree, _tip = _materialise_coord_worktree(repo, coord)
+    _commit_path_on_main(repo, _REWORK_REL, "the target's finalized copy\n", "target finalizes the planning file")
+    rework = _commit_in_coord_worktree(worktree, _REWORK_REL, "the rework between the attempts\n", "rework between the attempts")
+    run = _coord_run_state(repo, coord, rework)
+    run.feature_dir = worktree / "kitty-specs" / SLUG
+    run.is_resume = True
+    run.rebaselined_record = True
+    run.state.pre_mutation_coord_sha = failed_attempt_tip
+    run.state.pre_mutation_coord_ref = coord
+    run.state.coord_window_sha = rework
+    run.coord_landing_tip = rework
+    return run, worktree, rework
+
+
+_REWORK_REL = f"kitty-specs/{SLUG}/tasks/WP01-rework.md"
+
+
+def test_rebaselined_rerun_still_refuses_a_change_committed_after_its_landing(tmp_path: Path) -> None:
+    """#8051, the fail-closed side: first-run windows do not exempt what comes AFTER the re-run's landing.
+
+    A branch-only record committed after the landing tip is refused by the real late-window projection
+    and proof, with the triple kept, exactly as on a first run. The rework before the landing tip is not
+    named: it is outside the window (the #8051 fix), so the refusal is over the late change alone.
+    """
+    run, worktree, _rework = _rebaselined_rerun_with_coord_worktree(tmp_path)
+    branch = run.lanes_manifest.mission_branch
+    rel = f"kitty-specs/{SLUG}/research/status.json"
+    late = _commit_in_coord_worktree(worktree, rel, json.dumps({"finding": "only on the coordination branch"}) + "\n", "late, after the landing")
+
+    with pytest.raises(run_state.CoordinationTeardownError) as caught:
+        phase_teardown._teardown_coordination_triple(run)
+
+    message = " ".join(str(caught.value).split())
+    assert rel in message and "COORD_LATE_PROJECTION_REFUSED" in message
+    assert _REWORK_REL not in message, "the rework predates this run's landing tip and is not in its window"
+    assert _rev(run.main_repo, branch) == late, "the branch is kept at the late commit"
+    meta = json.loads((_mission_dir(run.main_repo) / "meta.json").read_text(encoding="utf-8"))
+    assert meta.get("coordination_branch") == branch, "the marker is not flattened while the branch survives"
+
+
+def test_rebaselined_rerun_lands_a_record_committed_after_its_landing(tmp_path: Path) -> None:
+    """#8051: a projectable record committed after the re-run's landing tip is landed, then the triple goes."""
+    run, worktree, _rework = _rebaselined_rerun_with_coord_worktree(tmp_path)
+    rel = f"kitty-specs/{SLUG}/traces/late.md"
+    late = _commit_in_coord_worktree(worktree, rel, "late coordination record\n", "late verdict")
+
+    phase_teardown._teardown_coordination_triple(run)
+
+    assert _git(run.main_repo, "show", f"main:{rel}").stdout == "late coordination record\n"
+    assert _git(run.main_repo, "show", f"main:{_REWORK_REL}").stdout == "the target's finalized copy\n", "the pre-landing rework is not re-projected"
+    assert run.coord_tip_after_projection == late
+    assert not _branch_exists(run.main_repo, run.lanes_manifest.mission_branch)
+
+
 def test_resume_does_not_approve_a_tip_that_moved_during_the_projection(tmp_path: Path) -> None:
     """#7199 fail-closed leg: the resume advance is a compare-and-swap, not a fresh read.
 

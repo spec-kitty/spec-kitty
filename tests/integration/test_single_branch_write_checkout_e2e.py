@@ -188,7 +188,6 @@ def test_lanes_control_creates_lane_worktree(tmp_path: Path, monkeypatch: pytest
     repo = _seed_repo(tmp_path, name="repo")
     mission_slug, feature_dir = _build_mission(repo, "issue-5100-lanes-control", topology=MissionTopology.LANES)
     monkeypatch.chdir(repo)
-    monkeypatch.setenv("SPEC_KITTY_ENABLE_SAAS_SYNC", "0")
 
     _assert_setup_ok("finalize-tasks (control)", _finalize(mission_slug))
 
@@ -246,7 +245,6 @@ def agent_loop_mission(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> tuple
     """A finalized, analysed single_branch mission with an independent WP02."""
     repo = _seed_repo(tmp_path, name="repo")
     monkeypatch.chdir(repo)
-    monkeypatch.setenv("SPEC_KITTY_ENABLE_SAAS_SYNC", "0")
     (repo / ".gitignore").write_text(".kittify/derived/\n.kittify/runtime/\n.kittify/charter/context-state.json\n", encoding="utf-8")
     mission_slug, feature_dir = _ready_mission(repo, tmp_path, "issue-5459-sb")
     return repo, mission_slug, feature_dir
