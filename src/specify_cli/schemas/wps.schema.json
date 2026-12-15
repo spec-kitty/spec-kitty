@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://spec-kitty.ai/schemas/wps.schema.json",
+  "$id": "urn:org.open-kitty:schema:wps.schema.json",
   "title": "WPS Manifest",
   "description": "Structured work package manifest for spec-kitty missions. Place at kitty-specs/<mission-slug>/wps.yaml.",
   "type": "object",

@@ -133,11 +133,11 @@ def test_the_default_repository_is_the_current_pins(repo: Path, release: tuple[S
 
 def test_the_default_repository_names_each_services_own_release_home() -> None:
     assert vendor_module.DEFAULT_REPOSITORIES == {
-        "write-service": "https://github.com/spec-kitty/spec-kitty-events",
-        "read-service": "https://github.com/spec-kitty/spec-kitty-events",
-        "charter-service": "https://github.com/spec-kitty/spec-kitty-charter",
+        "write-service": "https://github.com/open-kitty/spec-kitty-events",
+        "read-service": "https://github.com/open-kitty/spec-kitty-events",
+        "charter-service": "https://github.com/open-kitty/spec-kitty-charter",
     }
-    assert vendor_module.default_repository("charter-service") == "https://github.com/spec-kitty/spec-kitty-charter"
+    assert vendor_module.default_repository("charter-service") == "https://github.com/open-kitty/spec-kitty-charter"
 
 
 def test_default_repositories_cover_exactly_the_known_services() -> None:

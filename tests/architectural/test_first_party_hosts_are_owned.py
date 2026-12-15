@@ -1,15 +1,18 @@
-"""Architectural gate: every Spec Kitty-branded host we ship sits on a domain we own (#6468).
+"""Architectural gate: we ship no Spec Kitty-branded host, because none is first-party (#6468).
 
 The CLI printed ``https://spec-kitty.dev/...`` links and our schemas used that
 domain for their ``$id`` while nobody had registered it, so the links were dead
 and anyone could have registered the domain and decided what our upgrade-failure
 guidance pointed to.
 
-This gate scans the shipped and generating surfaces (``src/``, ``scripts/`` and
-the fetched ``packs/`` trees) for any host whose name carries ``spec-kitty`` and
-fails unless that host is ``spec-kitty.ai`` or one of its subdomains. Third-party
-hosts (``github.com``, harness vendors) are out of scope; ``github.com/spec-kitty``
-is owned through the organisation, not a domain.
+The branded domain that replaced it was given up in turn when the project moved
+to the ``open-kitty`` GitHub organization (operator decision, 2026-12-15). This
+gate scans the shipped and generating surfaces (``src/``, ``scripts/`` and the
+fetched ``packs/`` trees) for any host whose name carries ``spec-kitty`` and
+fails on every one: first-party addresses live on the organization's Pages host
+(``kernel.site_urls.PAGES_HOST``) or under ``github.com/open-kitty``, and schema
+``$id``\\ s are URNs. Third-party hosts (``github.com``, harness vendors) are
+out of scope.
 
 Because the scan covers the fetched ``packs/`` tree, an unowned host that arrives
 through an open-packs pin bump cannot be fixed here: fix it upstream in
@@ -23,7 +26,7 @@ from pathlib import Path
 
 import pytest
 
-from kernel.site_urls import OWNED_DOMAIN
+from kernel.site_urls import PAGES_HOST
 
 # ``corpus``: the scan reads the fetched ``packs/built-in`` tree.
 pytestmark = [pytest.mark.architectural, pytest.mark.corpus, pytest.mark.fast]
@@ -36,28 +39,22 @@ _SKIPPED_DIR_NAMES: frozenset[str] = frozenset({"__pycache__", ".git", "node_mod
 
 # Built from fragments so this module never matches its own scan.
 _UNOWNED_DOMAIN = "spec-kitty" + ".dev"
+#: The branded domain given up on the move to ``open-kitty`` (2026-12-15).
+_FORMER_DOMAIN = "spec-kitty" + ".ai"
 #: The Pages host of the former ``spec-kitty`` org, no longer first-party after the move to ``open-kitty``.
 _FORMER_PAGES_HOST = "spec-kitty" + ".github.io"
 
-#: A dotted host name that carries the brand, e.g. ``docs.spec-kitty.ai``.
+#: A dotted host name that carries the brand, e.g. ``docs.spec-kitty.dev``.
 _BRANDED_HOST = re.compile(r"(?<![\w.-])((?:[a-z0-9-]+\.)*spec-kitty(?:\.[a-z0-9-]+)+)", re.IGNORECASE)
 
 
-#: The project's default GitHub Pages host. It serves the release index
-#: (``specify_cli.distribution.release_index.RELEASE_INDEX_URL``) with no custom domain,
-#: because GitHub would redirect it to a custom domain and the index is read without
-#: following redirects. The org account ``open-kitty`` on github.io is first-party.
-_GITHUB_PAGES_HOST = "open-kitty.github.io"
-
-
 def is_owned_host(host: str) -> bool:
-    """True when ``host`` is the owned domain, one of its subdomains, or the project's Pages host."""
-    host = host.lower().rstrip(".")
-    return host in (OWNED_DOMAIN, _GITHUB_PAGES_HOST) or host.endswith("." + OWNED_DOMAIN)
+    """True only for the organization's Pages host: no branded host is first-party."""
+    return host.lower().rstrip(".") == PAGES_HOST
 
 
 def unowned_branded_hosts(text: str) -> list[str]:
-    """Every branded host in ``text`` that is not on the owned domain, in order."""
+    """Every branded host in ``text``, in order: none is first-party."""
     hosts: list[str] = []
     for match in _BRANDED_HOST.finditer(text):
         host = match.group(1).rstrip(".")
@@ -122,8 +119,9 @@ def test_scan_is_not_vacuous() -> None:
         ("See https://" + _UNOWNED_DOMAIN + "/docs/x for guidance.", [_UNOWNED_DOMAIN]),
         ("https://api." + _UNOWNED_DOMAIN + "/v1", ["api." + _UNOWNED_DOMAIN]),
         ("register " + _UNOWNED_DOMAIN + " now", [_UNOWNED_DOMAIN]),
-        ("https://docs.spec-kitty.ai/guides/x", []),
-        ("https://spec-kitty.ai/schemas/x", []),
+        ("https://docs." + _FORMER_DOMAIN + "/guides/x", ["docs." + _FORMER_DOMAIN]),
+        ("https://" + _FORMER_DOMAIN + "/privacy", [_FORMER_DOMAIN]),
+        ("urn:org.open-kitty:schema:x", []),
         ("https://github.com/spec-kitty/spec-kitty", []),
         ("https://open-kitty.github.io/spec-kitty/simple/", []),
         ("https://" + _FORMER_PAGES_HOST + "/x", [_FORMER_PAGES_HOST]),
@@ -138,10 +136,16 @@ def test_detector_self_mutation(text: str, expected: list[str]) -> None:
 
 def test_no_unowned_branded_host_is_shipped() -> None:
     violations = _violations()
-    assert violations == {}, f"Branded hosts outside the owned domain {OWNED_DOMAIN!r} (#6468). Build first-party URLs from kernel.site_urls: {violations}"
+    assert violations == {}, f"Branded hosts are not first-party (#6468, 2026-12-15). Build first-party URLs from kernel.site_urls: {violations}"
 
 
 def test_unowned_domain_is_gone_from_the_scanned_tree() -> None:
     """The domain #6468 retired is named nowhere we ship, not even outside a URL."""
     hits = [path.relative_to(REPO_ROOT).as_posix() for path in _scanned_files() if _UNOWNED_DOMAIN in path.read_text(encoding="utf-8", errors="replace")]
+    assert hits == []
+
+
+def test_former_domain_is_gone_from_the_scanned_tree() -> None:
+    """The domain given up on the move to open-kitty is named nowhere we ship, not even outside a URL."""
+    hits = [path.relative_to(REPO_ROOT).as_posix() for path in _scanned_files() if _FORMER_DOMAIN in path.read_text(encoding="utf-8", errors="replace")]
     assert hits == []

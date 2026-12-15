@@ -89,10 +89,10 @@ dependencies = [
 ]
 
 [project.urls]
-Repository = "https://github.com/spec-kitty/spec-kitty"
-Issues = "https://github.com/spec-kitty/spec-kitty/issues"
-Documentation = "https://docs.spec-kitty.ai/"
-Changelog = "https://github.com/spec-kitty/spec-kitty/blob/main/CHANGELOG.md"
+Repository = "https://github.com/open-kitty/spec-kitty"
+Issues = "https://github.com/open-kitty/spec-kitty/issues"
+Documentation = "https://open-kitty.github.io/spec-kitty/"
+Changelog = "https://github.com/open-kitty/spec-kitty/blob/main/CHANGELOG.md"
 
 [project.optional-dependencies]
 test = [
@@ -369,7 +369,6 @@ exclude = [
     "scripts/docs/version_leakage_check.py",
     "scripts/doctrine/inline_reference_inventory.py",
     "scripts/generate_contextive_glossaries.py",
-    "scripts/generate_schemas.py",
     "scripts/lint_canonical_producers.py",
     "scripts/mutants/attribute_sleep_count_3115.py",
     "scripts/mutants/neutralise_reset_token_manager_3115.py",
@@ -707,7 +706,6 @@ exclude = [
     "src/specify_cli/task_utils/support.py",
     "src/specify_cli/template/asset_generator.py",
     "src/specify_cli/template/renderer.py",
-    "src/specify_cli/tool_surface/bundles/codex.py",
     "src/specify_cli/tool_surface/bundles/copilot.py",
     "src/specify_cli/tool_surface/docs.py",
     "src/specify_cli/tool_surface/profiles/_render_helpers.py",
@@ -1109,7 +1107,6 @@ exclude = [
     "tests/charter_offering/test_resolver.py",
     "tests/charter_offering/test_retrospective_drg.py",
     "tests/charter_offering/test_role_value_object.py",
-    "tests/charter_offering/test_schema_generation_integrity.py",
     "tests/charter_offering/test_service.py",
     "tests/charter_offering/test_service_org_layer.py",
     "tests/charter_offering/test_shipped_profiles.py",
@@ -1485,7 +1482,6 @@ exclude = [
     "tests/retrospective/test_canonical_discovery_2717.py",
     "tests/retrospective/test_canonical_read_surface_1735.py",
     "tests/retrospective/test_env_deprecation.py",
-    "tests/retrospective/test_events.py",
     "tests/retrospective/test_generator.py",
     "tests/retrospective/test_home_resolution_single_authority.py",
     "tests/retrospective/test_policy.py",
@@ -2015,7 +2011,6 @@ exclude = [
     "tests/specify_cli/tool_surface/test_drift_policy.py",
     "tests/specify_cli/tool_surface/test_findings.py",
     "tests/specify_cli/tool_surface/test_plugin_build_claude.py",
-    "tests/specify_cli/tool_surface/test_plugin_build_codex.py",
     "tests/specify_cli/tool_surface/test_projection_org_visibility.py",
     "tests/specify_cli/tool_surface/test_provider_registration.py",
     "tests/specify_cli/tool_surface/test_status.py",

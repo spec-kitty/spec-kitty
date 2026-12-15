@@ -438,7 +438,7 @@ def _stub(target: str, source: str = "/guides/old.html") -> str:
         f"<!doctype html><title>Redirecting to: {target}</title>"
         f'<meta http-equiv="refresh" content="0;url={target}">'
         '<meta name="robots" content="noindex">'
-        f'<link rel="canonical" href="https://docs.spec-kitty.ai{target}">'
+        f'<link rel="canonical" href="https://open-kitty.github.io/spec-kitty{target}">'
         f'<body>\t<a href="{target}">Redirecting from <code>{source}</code> to <code>{target}</code></a></body>'
     )
 

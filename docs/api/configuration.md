@@ -3,7 +3,7 @@ title: Configuration Reference
 description: Reference for Spec Kitty configurations. Explore parameters for meta.json, work package frontmatter, the docsite build, config.yaml's env_file pointer, and agent settings.
 doc_status: active
 kind: Reference
-updated: '2026-12-13T00:00:00Z'
+updated: '2026-12-15T00:00:00Z'
 related:
 - api/agent-subcommands
 - api/cli-commands
@@ -143,7 +143,7 @@ history:
 
 ## Docsite build (doc-kitty)
 
-The documentation site, `docs.spec-kitty.ai`, is built from `docs/` by [doc-kitty](https://github.com/spec-kitty/doc-kitty) in the `site/` sub-project (ADR `2026-10-31-1`). These files configure it:
+The documentation site, `https://open-kitty.github.io/spec-kitty/`, is built from `docs/` by [doc-kitty](https://github.com/open-kitty/doc-kitty) in the `site/` sub-project (ADR `2026-10-31-1`). These files configure it:
 
 | File | What it holds |
 |------|---------------|

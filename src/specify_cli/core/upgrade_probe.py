@@ -38,6 +38,7 @@ from typing import Any
 import httpx
 
 from kernel.clock import datetime, now_utc
+from kernel.site_urls import PROJECT_URL
 
 from specify_cli.core.version_compare import is_version_newer, try_parse_version
 from specify_cli.distribution.release_index import RELEASE_INDEX_URL
@@ -178,7 +179,7 @@ def probe_pypi(
 
         prerelease = prerelease_enabled()
 
-    user_agent = f"spec-kitty-cli/{cli_version} (https://github.com/spec-kitty/spec-kitty)"
+    user_agent = f"spec-kitty-cli/{cli_version} ({PROJECT_URL})"
     probed_at = now_utc()
 
     try:

@@ -25,6 +25,7 @@ from hashlib import sha256  # noqa: TID251 -- exact staging byte integrity.
 from pathlib import Path
 from uuid import uuid4
 
+from kernel.site_urls import DOCS_BASE_URL, PROJECT_URL
 from specify_cli.core.no_follow import chmod_fd
 from specify_cli.skills import command_installer
 from specify_cli.skills._agent_roster import SUPPORTED_AGENTS
@@ -248,8 +249,8 @@ AGENT_PLUGINS_SCHEMA = "https://agent-plugins.org/schemas/1.0.0/plugin.schema.js
 # Identity and links every directory needs to resolve the plugin.
 _PLUGIN_NAME = "spec-kitty"
 _PLUGIN_DESCRIPTION = "Spec-Driven Development toolkit: turn agreed intent into a specified, planned, implemented and reviewed result, under a charter you control."
-_PLUGIN_HOMEPAGE = "https://spec-kitty.ai/"
-_PLUGIN_REPOSITORY = "https://github.com/spec-kitty/spec-kitty"
+_PLUGIN_HOMEPAGE = f"{DOCS_BASE_URL}/"
+_PLUGIN_REPOSITORY = PROJECT_URL
 _PLUGIN_LICENSE = "MIT"
 _PLUGIN_AUTHOR: dict[str, str] = {
     "name": "Spec Kitty",

@@ -1,0 +1,1 @@
+- **A privacy and network-use page** (`docs/api/privacy.md`). It states what Spec Kitty contacts over the network (release checks, release downloads, the pack sources and git remotes you configure) and that it sends no telemetry. The Codex plugin's `privacyPolicyURL` points at it.

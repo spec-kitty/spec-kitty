@@ -3,7 +3,7 @@ title: Reference
 description: 'Authoritative Spec Kitty specifications: CLI and agent subcommands, slash commands, charter commands, configuration, environment variables, schemas, skills, and agent profiles.'
 doc_status: active
 kind: Hub
-updated: '2026-08-10T00:00:00Z'
+updated: '2026-12-15T00:00:00Z'
 audience:
 - profile: internal/maintainer
   guidance_text: Written for the Maintainer reader.
@@ -18,6 +18,7 @@ related:
 - api/file-structure
 - api/missions
 - api/orchestrator-api
+- api/privacy
 - api/retrospective-schema
 - api/skills
 - api/slash-commands
@@ -43,6 +44,7 @@ conceptual background see [Explanation](../architecture/README.md).
 ## Configuration and schemas
 
 - [Configuration](configuration.md) and [environment variables](environment-variables.md).
+- [Privacy and network use](privacy.md) — what Spec Kitty contacts over the network, and what it does not send.
 - [File structure](file-structure.md) — layout of a Spec Kitty project.
 - [Missions](missions.md) — mission types and configuration.
 - [Event envelope](event-envelope.md) and [retrospective schema](retrospective-schema.md).

@@ -86,10 +86,10 @@ def test_claude_manifest_carries_identity_links_and_semver(tmp_path: Path) -> No
 
     version = manifest["version"]
     assert isinstance(version, str) and _SEMVER.match(version), version
-    assert manifest["homepage"] == "https://spec-kitty.ai/"
-    assert manifest["repository"] == "https://github.com/spec-kitty/spec-kitty"
+    assert manifest["homepage"] == "https://open-kitty.github.io/spec-kitty/"
+    assert manifest["repository"] == "https://github.com/open-kitty/spec-kitty"
     assert manifest["license"] == "MIT"
-    assert manifest["author"]["url"] == "https://github.com/spec-kitty/spec-kitty"
+    assert manifest["author"]["url"] == "https://github.com/open-kitty/spec-kitty"
     # Component declarations keep the ``./`` form the host resolves.
     assert all(str(path).startswith("./skills/") for path in manifest["skills"])
     assert all(str(path).startswith("./agents/") for path in manifest["agents"])
@@ -131,8 +131,8 @@ def test_codex_manifest_meets_the_pinned_directory_limits(tmp_path: Path) -> Non
     assert interface["category"] == "Developer Tools"
     assert manifest["skills"] == "./skills/"
     assert manifest["requires_local_executor"] is True
-    assert manifest["homepage"] == "https://spec-kitty.ai/"
-    assert manifest["repository"] == "https://github.com/spec-kitty/spec-kitty"
+    assert manifest["homepage"] == "https://open-kitty.github.io/spec-kitty/"
+    assert manifest["repository"] == "https://github.com/open-kitty/spec-kitty"
     assert manifest["license"] == "MIT"
 
 

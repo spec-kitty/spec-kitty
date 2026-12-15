@@ -104,8 +104,8 @@ def test_manifest_identity_and_links(tmp_path: Path, projector: type, label: str
     author = payload["author"]
     assert isinstance(author, dict) and author.get("name") == "Spec Kitty", label
 
-    assert payload["homepage"] == "https://spec-kitty.ai/", label
-    assert payload["repository"] == "https://github.com/spec-kitty/spec-kitty", label
+    assert payload["homepage"] == "https://open-kitty.github.io/spec-kitty/", label
+    assert payload["repository"] == "https://github.com/open-kitty/spec-kitty", label
     assert payload["license"] == "MIT", label
 
 

@@ -44,7 +44,6 @@ import jsonschema
 import pytest
 import yaml
 
-from kernel.site_urls import OWNED_DOMAIN
 from scripts.generate_schemas import SCHEMA_ID_BASE, generate_schema
 
 # No `fast`: this module shells out to `scripts/generate_schemas.py --check`,
@@ -58,13 +57,7 @@ pytestmark = [pytest.mark.doctrine, pytest.mark.integration]
 
 _REPO_ROOT = Path(__file__).resolve().parents[2]
 _SCRIPT = _REPO_ROOT / "scripts" / "generate_schemas.py"
-_COMMON_DOCS_STYLEGUIDE = (
-    _REPO_ROOT
-    / "packs"
-    / "built-in"
-    / "styleguides"
-    / "common-docs.styleguide.yaml"
-)
+_COMMON_DOCS_STYLEGUIDE = _REPO_ROOT / "packs" / "built-in" / "styleguides" / "common-docs.styleguide.yaml"
 
 
 def test_check_exits_zero_on_the_reconciled_tree() -> None:
@@ -83,10 +76,7 @@ def test_check_exits_zero_on_the_reconciled_tree() -> None:
         check=False,
     )
 
-    assert result.returncode == 0, (
-        f"generate_schemas.py --check failed (exit {result.returncode}):\n"
-        f"{result.stdout}\n{result.stderr}"
-    )
+    assert result.returncode == 0, f"generate_schemas.py --check failed (exit {result.returncode}):\n{result.stdout}\n{result.stderr}"
 
 
 @pytest.mark.parametrize("stem", ["paradigm", "tactic", "procedure", "styleguide"])
@@ -115,9 +105,7 @@ def test_structural_lint_config_is_emitted_with_its_full_contract() -> None:
     definitions = schema["definitions"]
 
     assert "structural_lint_config" in schema["properties"]
-    assert schema["properties"]["structural_lint_config"] == {
-        "$ref": "#/definitions/structural_lint_config"
-    }
+    assert schema["properties"]["structural_lint_config"] == {"$ref": "#/definitions/structural_lint_config"}
 
     lint_config_def = definitions["structural_lint_config"]
     assert lint_config_def["additionalProperties"] is False
@@ -209,9 +197,7 @@ def test_paradigm_reference_rename_ref_target_resolves() -> None:
 
     assert "paradigm_reference" in schema["definitions"]
     assert "reference" not in schema["definitions"]
-    assert schema["properties"]["references"]["items"] == {
-        "$ref": "#/definitions/paradigm_reference"
-    }
+    assert schema["properties"]["references"]["items"] == {"$ref": "#/definitions/paradigm_reference"}
 
 
 def test_mission_step_template_ref_is_emitted() -> None:
@@ -225,9 +211,7 @@ def test_mission_step_template_ref_is_emitted() -> None:
     definitions = schema["definitions"]
 
     assert "mission_step_template_ref" in definitions
-    assert definitions["mission_step"]["properties"]["template"] == {
-        "$ref": "#/definitions/mission_step_template_ref"
-    }
+    assert definitions["mission_step"]["properties"]["template"] == {"$ref": "#/definitions/mission_step_template_ref"}
     assert set(definitions["mission_step_template_ref"]["required"]) == {
         "artifact_key",
         "template_file",
@@ -246,9 +230,11 @@ def _schema_id(path: Path) -> object:
 
 
 def test_every_shipped_schema_id_starts_at_the_base() -> None:
-    assert urlsplit(SCHEMA_ID_BASE)[:2] == ("https", OWNED_DOMAIN)
+    # An identifier, not an address: a URN, so no domain can lapse under it.
+    assert urlsplit(SCHEMA_ID_BASE).scheme == "urn"
+    assert SCHEMA_ID_BASE == "urn:org.open-kitty:schema:"
     assert len(_SCHEMA_FILES) >= 14
     ids = {path.name: _schema_id(path) for path in _SCHEMA_FILES}
-    off_base = {name: schema_id for name, schema_id in ids.items() if schema_id is not None and not str(schema_id).startswith(SCHEMA_ID_BASE + "/")}
+    off_base = {name: schema_id for name, schema_id in ids.items() if schema_id is not None and not str(schema_id).startswith(SCHEMA_ID_BASE)}
     assert off_base == {}
     assert sum(schema_id is not None for schema_id in ids.values()) >= 14

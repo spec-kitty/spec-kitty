@@ -76,8 +76,8 @@ VENDOR_RELEASE_INVALID = "SERVICE_VENDOR_RELEASE_INVALID"
 VENDOR_DIGEST_MISMATCH = "SERVICE_VENDOR_DIGEST_MISMATCH"
 VENDOR_REQUIRES_CORE = "SERVICE_VENDOR_REQUIRES_CORE"
 
-EVENTS_REPOSITORY = "https://github.com/spec-kitty/spec-kitty-events"
-CHARTER_REPOSITORY = "https://github.com/spec-kitty/spec-kitty-charter"
+EVENTS_REPOSITORY = "https://github.com/open-kitty/spec-kitty-events"
+CHARTER_REPOSITORY = "https://github.com/open-kitty/spec-kitty-charter"
 #: The repository each service releases its ``service-v*`` line from, used for a **new** pin
 #: (an existing pin's repository wins, and ``--repository`` overrides both).
 DEFAULT_REPOSITORIES: Mapping[str, str] = types.MappingProxyType(

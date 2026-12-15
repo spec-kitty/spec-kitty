@@ -26,6 +26,8 @@ from pathlib import Path
 
 import typer
 
+from kernel.site_urls import DOCS_BASE_URL, PROJECT_URL, docs_url
+
 from ._builder import (
     BuildError,
     command_members,
@@ -36,8 +38,13 @@ from ._builder import (
 from ..operations import ApplyConsent, AssessmentInputs, Diagnostic, OperationRoot, OwnerAssessment
 from .model import BundleObservation, StagedFile
 from .projection import (
-    confined_output, json_bytes, observe_bundle_path, observe_tree,
-    prepare_staging, read_observed_file, staging_root,
+    confined_output,
+    json_bytes,
+    observe_bundle_path,
+    observe_tree,
+    prepare_staging,
+    read_observed_file,
+    staging_root,
 )
 
 # Codex plugin manifest lives under ``.codex-plugin/`` (not ``.claude-plugin/``).
@@ -90,11 +97,11 @@ _DEFAULT_PROMPT_MAX_LEN = 128
 # Identity and links the directory resolves the listing from.
 _AUTHOR_NAME = "Spec Kitty"
 _DEVELOPER_NAME = "Open Kitty Community"
-_PROJECT_URL = "https://github.com/spec-kitty/spec-kitty"
-_PROJECT_HOMEPAGE = "https://spec-kitty.ai/"
-_PROJECT_DOCS_URL = "https://docs.spec-kitty.ai/"
+_PROJECT_URL = PROJECT_URL
+_PROJECT_HOMEPAGE = f"{DOCS_BASE_URL}/"
+_PROJECT_DOCS_URL = f"{DOCS_BASE_URL}/"
 _PROJECT_SUPPORT_URL = f"{_PROJECT_URL}/issues"
-_PROJECT_PRIVACY_URL = "https://spec-kitty.ai/privacy"
+_PROJECT_PRIVACY_URL = f"{docs_url('api/privacy')}/"
 _LICENSE = "MIT"
 
 # Square brand asset declared as ``./assets/logo.png`` and staged from the
@@ -105,8 +112,7 @@ _BRAND_LOGO_POINTER = f"./{_BUNDLE_ASSET_DIR}/{_BRAND_LOGO_NAME}"
 
 # Install instructions emitted after marketplace.json is written.
 _INSTALL_HINT = (
-    "  To install: codex plugin marketplace add dist/spec-kitty-plugins/codex/marketplace.json\n"
-    "  Or:         codex plugin install dist/spec-kitty-plugins/codex"
+    "  To install: codex plugin marketplace add dist/spec-kitty-plugins/codex/marketplace.json\n  Or:         codex plugin install dist/spec-kitty-plugins/codex"
 )
 
 
@@ -159,17 +165,21 @@ class CodexBundleProjector:
             assets, asset_observations = self._brand_asset(directory, root)
             observations += asset_observations
             manifest = self._manifest_payload(version, any(Path(f.path).name == _MCP_JSON_NAME for f in companions))
-            files += companions + assets + (
-                StagedFile((directory / _MANIFEST_DIR / _MANIFEST_NAME).relative_to(root.path).as_posix(),
-                           json_bytes(manifest, legacy=True), manifest=True),
-                StagedFile((directory / "marketplace.json").relative_to(root.path).as_posix(),
-                           json_bytes(self._marketplace_payload(), legacy=True), manifest=True),
+            files += (
+                companions
+                + assets
+                + (
+                    StagedFile((directory / _MANIFEST_DIR / _MANIFEST_NAME).relative_to(root.path).as_posix(), json_bytes(manifest, legacy=True), manifest=True),
+                    StagedFile(
+                        (directory / "marketplace.json").relative_to(root.path).as_posix(), json_bytes(self._marketplace_payload(), legacy=True), manifest=True
+                    ),
+                )
             )
-            return prepare_staging(inputs, files, (directory,), observations, suppliers=(commands,), version=version,
-                                   supporting_dirs=directories)
+            return prepare_staging(inputs, files, (directory,), observations, suppliers=(commands,), version=version, supporting_dirs=directories)
         except (OSError, ValueError, BuildError) as exc:
-            return OwnerAssessment("plugin_bundle", root, complete=False, consent=consent,
-                                   diagnostics=(Diagnostic("bundle_input_invalid", "plugin_bundle", "error", str(exc)),))
+            return OwnerAssessment(
+                "plugin_bundle", root, complete=False, consent=consent, diagnostics=(Diagnostic("bundle_input_invalid", "plugin_bundle", "error", str(exc)),)
+            )
 
     @staticmethod
     def _companions(directory: Path, root: OperationRoot) -> tuple[tuple[StagedFile, ...], tuple[BundleObservation, ...], tuple[tuple[str, int], ...]]:
@@ -198,11 +208,15 @@ class CodexBundleProjector:
                 observations.append(observed)
                 if observed.state.kind == "directory":
                     assert observed.state.mode is not None
-                    directories.append(((directory / "hooks" / observed.path.relative_to(hooks)).relative_to(root.path).as_posix(),
-                                        observed.state.mode))
+                    directories.append(((directory / "hooks" / observed.path.relative_to(hooks)).relative_to(root.path).as_posix(), observed.state.mode))
                 if observed.state.kind == "file":
-                    files.append(StagedFile((directory / "hooks" / observed.path.relative_to(hooks)).relative_to(root.path).as_posix(),
-                                            read_observed_file(observed), observed.state.mode or 0o644))
+                    files.append(
+                        StagedFile(
+                            (directory / "hooks" / observed.path.relative_to(hooks)).relative_to(root.path).as_posix(),
+                            read_observed_file(observed),
+                            observed.state.mode or 0o644,
+                        )
+                    )
         return tuple(files), tuple(observations), tuple(directories)
 
     @staticmethod
@@ -289,32 +303,22 @@ class CodexBundleProjector:
         """Forbidden keys, required scalars, author block and interface fields."""
         found_forbidden = _FORBIDDEN_KEYS & set(manifest)
         if found_forbidden:
-            raise BuildError(
-                f"Codex plugin.json must NOT contain: {sorted(found_forbidden)}"
-            )
+            raise BuildError(f"Codex plugin.json must NOT contain: {sorted(found_forbidden)}")
 
         for key in _REQUIRED_SCALAR_FIELDS:
             if not manifest.get(key):
-                raise BuildError(
-                    f"Codex plugin.json missing required field: {key!r}"
-                )
+                raise BuildError(f"Codex plugin.json missing required field: {key!r}")
 
         author = manifest.get("author")
         if not isinstance(author, dict) or not author.get("name"):
-            raise BuildError(
-                "Codex plugin.json missing required field: 'author.name'"
-            )
+            raise BuildError("Codex plugin.json missing required field: 'author.name'")
 
         iface = manifest.get("interface")
         if not isinstance(iface, dict):
-            raise BuildError(
-                "Codex plugin.json missing required field: 'interface'"
-            )
+            raise BuildError("Codex plugin.json missing required field: 'interface'")
         for sub in _REQUIRED_INTERFACE_FIELDS:
             if not iface.get(sub):
-                raise BuildError(
-                    f"Codex plugin.json missing required field: 'interface.{sub}'"
-                )
+                raise BuildError(f"Codex plugin.json missing required field: 'interface.{sub}'")
 
     @staticmethod
     def _validate_interface_limits(iface: object) -> None:
@@ -323,35 +327,21 @@ class CodexBundleProjector:
         for field, limit in _INTERFACE_MAX_LEN.items():
             value = iface.get(field, "")
             if isinstance(value, str) and len(value) > limit:
-                raise BuildError(
-                    f"Codex plugin.json 'interface.{field}' exceeds {limit} characters."
-                )
+                raise BuildError(f"Codex plugin.json 'interface.{field}' exceeds {limit} characters.")
 
         # capabilities: a bounded list of bounded strings.
         capabilities = iface.get("capabilities")
         if not isinstance(capabilities, list) or len(capabilities) > _CAPABILITIES_MAX_ITEMS:
-            raise BuildError(
-                "Codex plugin.json 'interface.capabilities' must be a list of at most "
-                f"{_CAPABILITIES_MAX_ITEMS} items."
-            )
+            raise BuildError(f"Codex plugin.json 'interface.capabilities' must be a list of at most {_CAPABILITIES_MAX_ITEMS} items.")
         if any(not isinstance(item, str) or len(item) > _CAPABILITY_MAX_LEN for item in capabilities):
-            raise BuildError(
-                "Codex plugin.json 'interface.capabilities' items must be strings of at most "
-                f"{_CAPABILITY_MAX_LEN} characters."
-            )
+            raise BuildError(f"Codex plugin.json 'interface.capabilities' items must be strings of at most {_CAPABILITY_MAX_LEN} characters.")
 
         # defaultPrompt: one to three short prompts.
         prompts = iface.get("defaultPrompt")
         if not isinstance(prompts, list) or not 1 <= len(prompts) <= _DEFAULT_PROMPT_MAX_ITEMS:
-            raise BuildError(
-                "Codex plugin.json 'interface.defaultPrompt' must be a list of 1 to "
-                f"{_DEFAULT_PROMPT_MAX_ITEMS} prompts."
-            )
+            raise BuildError(f"Codex plugin.json 'interface.defaultPrompt' must be a list of 1 to {_DEFAULT_PROMPT_MAX_ITEMS} prompts.")
         if any(not isinstance(prompt, str) or len(prompt) > _DEFAULT_PROMPT_MAX_LEN for prompt in prompts):
-            raise BuildError(
-                "Codex plugin.json 'interface.defaultPrompt' entries must be strings of at most "
-                f"{_DEFAULT_PROMPT_MAX_LEN} characters."
-            )
+            raise BuildError(f"Codex plugin.json 'interface.defaultPrompt' entries must be strings of at most {_DEFAULT_PROMPT_MAX_LEN} characters.")
 
     @staticmethod
     def _validate_component_pointers(manifest: dict[str, object]) -> None:
