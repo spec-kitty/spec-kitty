@@ -19,7 +19,7 @@
 # error or plantuml.com residue, and the built-site check's `diagrams` surface proves each
 # published page has a figure per source diagram fence. External includes stay off (doc-kitty
 # #268 unused, operator ruling 2026-11-01 on #6936). This follows doc-kitty's own CI at the
-# pinned commit (1042a40 ci.yml, spec-kitty/doc-kitty#314).
+# pinned commit (1042a40 ci.yml, open-kitty/doc-kitty#314).
 #
 # The link gates run through scripts/docs/site_link_gates.py, which fails on any problem not
 # priced in site/link-debt.json (immutable history bodies only, #7489).

@@ -1,7 +1,7 @@
 """Bounded pre-download poll for selected shard artefact visibility (FR-005/006).
 
 ``ci-aggregate.yml`` fires once per non-repeating ``workflow_run`` event (from
-``CI Modules``); unlike ``ci-fleet-verdict.yml``'s repeating per-head events
+``CI Modules``); unlike the former ``ci-fleet-verdict.yml``'s repeating per-head events
 (``fleet_verdict.py``/``fleet_main.py``'s retry-then-skip), there is no later
 event to defer to here. This module polls the triggering run's artifact list
 for every SELECTED (must-be-fresh) shard's expected artifact name, wrapped in

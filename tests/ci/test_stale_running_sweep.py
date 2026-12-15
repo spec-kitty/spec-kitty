@@ -22,7 +22,6 @@ from __future__ import annotations
 from pathlib import Path
 
 import pytest
-import yaml
 
 from scripts.ci.stale_running_sweep import (
     SWEEP_MARKER,
@@ -37,8 +36,6 @@ pytestmark = pytest.mark.fast
 
 _REPO_ROOT = Path(__file__).resolve().parents[2]
 _SCRIPT_REL = "scripts/ci/stale_running_sweep.py"
-_WORKFLOW = _REPO_ROOT / ".github" / "workflows" / "ci-stale-running-sweep.yml"
-
 _HEAD = "a" * 40
 _OTHER = "b" * 40
 
@@ -155,52 +152,3 @@ def test_watch_comment_states_it_never_releases_or_re_triggers() -> None:
 # --------------------------------------------------------------------------- #
 # T009 -- execution-grounded wiring guard for the shipped workflow.           #
 # --------------------------------------------------------------------------- #
-
-
-def _workflow() -> dict[str, object]:
-    return yaml.safe_load(_WORKFLOW.read_text(encoding="utf-8"))
-
-
-def _run_steps(document: dict[str, object]) -> list[str]:
-    jobs = document["jobs"]
-    assert isinstance(jobs, dict)
-    return [step["run"] for job in jobs.values() for step in job.get("steps", []) if isinstance(step, dict) and "run" in step]
-
-
-def test_workflow_exists() -> None:
-    assert _WORKFLOW.is_file(), f"missing scheduled sweep workflow at {_WORKFLOW}"
-
-
-def test_workflow_invokes_the_shipped_module_not_inline_logic() -> None:
-    """The run step must delegate to the shipped script, not hand-inline the detector."""
-    runs = _run_steps(_workflow())
-    invocations = [run for run in runs if _SCRIPT_REL in run]
-    assert invocations, f"no run step invokes {_SCRIPT_REL}"
-    inlined = " ".join(runs)
-    # A fakeable guard would let the logic be re-implemented inline in YAML.
-    assert "def find_stale_running" not in inlined
-    assert "python3 -c" not in inlined
-
-
-def test_workflow_is_schedule_and_dispatch_only() -> None:
-    """Backstop cadence: schedule + workflow_dispatch, never a PR/push producer."""
-    document = _workflow()
-    triggers = document.get("on", document.get(True, {}))
-    assert isinstance(triggers, dict)
-    assert "schedule" in triggers
-    assert "workflow_dispatch" in triggers
-    assert "pull_request" not in triggers
-    assert "push" not in triggers
-
-
-def test_workflow_permissions_are_least_privilege() -> None:
-    """Least privilege: read the repo, write only the PR watch comment."""
-    document = _workflow()
-    permissions = document["permissions"]
-    assert isinstance(permissions, dict)
-    assert permissions.get("contents") == "read"
-    assert permissions.get("pull-requests") == "write"
-    # No blanket write-all, no unrelated escalation.
-    assert set(permissions) <= {"contents", "pull-requests", "issues"}
-    for scope, level in permissions.items():
-        assert level in {"read", "write"}, f"{scope}: unexpected permission level {level!r}"

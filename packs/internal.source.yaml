@@ -2,7 +2,7 @@
 # Direction: open-packs -> core. (open-packs' own built-in.source.yaml records the
 # OPPOSITE anchor, core -> open-packs.) The tree is fetched from the pinned commit,
 # not vendored; tree_digest = clean_tree_digest(<subtree>, level=<tree_digest.level>).
-repository: https://github.com/spec-kitty/spec-kitty-open-packs.git
+repository: https://github.com/open-kitty/open-packs.git
 commit: ecda7b00c789006bedcec4e2a8aadf75aa5b03f8
 subtree: packs/internal
 tree_digest:

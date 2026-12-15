@@ -118,7 +118,7 @@ def _guarded_jobs() -> list[tuple[str, str, dict[str, Any]]]:
 
 def test_the_automated_workflow_set_is_not_empty() -> None:
     names = {path.name for path in _automated_workflows()}
-    assert {"ci-nightly.yml", "ci-router.yml", "ci-fleet-verdict.yml", "sonar.yml"} <= names
+    assert {"ci-nightly.yml", "ci-router.yml", "sonar.yml"} <= names
 
 
 @pytest.mark.parametrize(
@@ -158,13 +158,6 @@ def test_fork_pull_request_ci_keeps_running(workflow: str) -> None:
             assert _guard_allows(guard, repository=fork, event_name="pull_request", run_event=None), name
         if "workflow_dispatch" in triggers:
             assert _guard_allows(guard, repository=fork, event_name="workflow_dispatch", run_event=None), name
-
-
-def test_fleet_verdict_is_core_only_even_for_fork_pull_requests() -> None:
-    """The fleet verdict writes comments and P0 issues; it never runs on a fork."""
-    data = _load(WORKFLOWS_DIR / "ci-fleet-verdict.yml")
-    guard = _leading_guard(str(data["jobs"]["identify"]["if"]))
-    assert not _guard_allows(guard, repository="someone/spec-kitty", event_name="workflow_run", run_event="pull_request")
 
 
 def test_guard_evaluator_rejects_unknown_atoms() -> None:

@@ -9,9 +9,6 @@ tests read the real workflow files and pin what that needs:
   path-scoped like the PR run instead of falling back to every module;
 * CI Aggregate (diff coverage, already judged on the PR) does not run on queue runs.
 
-CI Fleet Verdict's concurrency key, which must not let a queue run cancel the push-to-main verdict
-of the same commit, is pinned exactly in ``test_fleet_verdict.py``.
-
 The required check names come from ``pr-pause-ci.yml``, which posts them as failures to pause a PR.
 """
 

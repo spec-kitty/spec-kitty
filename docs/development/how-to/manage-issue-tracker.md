@@ -3,7 +3,7 @@ title: Managing the Issue Tracker
 description: 'Conventions for the Spec Kitty issue tracker: epics vs meta-trackers, sub-issue parenting, dependencies, triage, the label taxonomy, and the label-driven fleet workflow.'
 doc_status: active
 kind: How-To
-updated: '2026-12-13T00:00:00Z'
+updated: '2026-12-15T00:00:00Z'
 audience:
 - profile: internal/maintainer
   guidance_text: Written for the Maintainer reader.
@@ -532,7 +532,7 @@ person set.
 ## Label-driven fleet workflow
 
 > **Status: the SkyKitty fleet is switched off** (the `CI Fleet Verdict` workflow
-> is disabled; last run 2026-09-26). The issue-side `status:*` labels and
+> was removed on 2026-12-15; last run 2026-09-26). The issue-side `status:*` labels and
 > `taken-by-human` stay in use as human workflow state (see
 > [Issue workflow-state labels](#issue-workflow-state-labels)). The PR-lane
 > labels (`squad:*`, `needs:implementer`, `ci:green` / `ci:red`) were deleted on

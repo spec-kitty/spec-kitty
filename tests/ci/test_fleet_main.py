@@ -328,18 +328,6 @@ def test_aggregate_must_match_current_modules_attempt() -> None:
     assert evidence["state"] == "running"
 
 
-def test_main_report_job_has_only_issue_write_permission() -> None:
-
-    workflow = yaml.safe_load((ROOT / ".github/workflows/ci-fleet-verdict.yml").read_text())
-    job = workflow["jobs"]["report-main"]
-    assert job["permissions"] == {"contents": "read", "actions": "read", "issues": "write"}
-    assert job["concurrency"] == {"group": "ci-fleet-verdict-main", "cancel-in-progress": False}
-    assert job["if"] == "needs.identify.outputs.main == 'true'"
-    checkout = job["steps"][0]
-    assert "ref" not in checkout["with"]
-    assert checkout["with"]["persist-credentials"] is False
-
-
 def test_latest_run_attempt_supersedes_old_failure() -> None:
     api = MainAPI()
     old = api.runs["ci-quality.yml"][0]

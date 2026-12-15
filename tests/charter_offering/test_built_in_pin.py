@@ -28,7 +28,7 @@ REPO_ROOT = _THIS.parents[2]
 PACK_ROOT = REPO_ROOT / "packs" / "built-in"
 LOCKFILE = REPO_ROOT / "packs" / "built-in.source.yaml"
 SHA = "7f063aecbdede29d05cc4d5fc9a5b13f9c7434d7"
-REPO_URL = "https://github.com/spec-kitty/spec-kitty-open-packs.git"
+REPO_URL = "https://github.com/open-kitty/open-packs.git"
 
 
 def _pin(

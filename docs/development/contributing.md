@@ -3,7 +3,7 @@ title: Contributing to Spec Kitty
 description: The full contributor guide for Spec Kitty — developer setup, running tests, submitting pull requests, AI-assistance disclosure, and the release process.
 doc_status: active
 kind: How-To
-updated: '2026-11-01T00:00:00Z'
+updated: '2026-12-15T00:00:00Z'
 audience:
 - profile: internal/lead-developer
   guidance_text: Written for the Lead Developer reader.
@@ -366,8 +366,8 @@ Here are a few things you can do that will increase the likelihood of your pull 
 
 ## Label-driven fleet workflow
 
-> **Status: the SkyKitty fleet is switched off** (the `CI Fleet Verdict` workflow is
-> disabled). The issue-side `status:*` labels and `taken-by-human` stay in use as human
+> **Status: the SkyKitty fleet is switched off** (the `CI Fleet Verdict` workflow was
+> removed on 2026-12-15). The issue-side `status:*` labels and `taken-by-human` stay in use as human
 > workflow state; the PR-lane labels below (`squad:*`, `needs:implementer`) were deleted on
 > 2026-10-19. The rest of this section describes the fleet while it was active.
 
