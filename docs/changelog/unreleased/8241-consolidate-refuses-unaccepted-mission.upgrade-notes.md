@@ -1,1 +1,0 @@
-- **Accept before you consolidate** (#8241). `spec-kitty consolidate` now refuses a Mission with no recorded acceptance (`ACCEPTANCE_NOT_RECORDED`). A script that ran `consolidate` without `accept` first must run `spec-kitty accept --mission <slug>` before it. A consolidation already in flight (one with a merge record) is not affected.

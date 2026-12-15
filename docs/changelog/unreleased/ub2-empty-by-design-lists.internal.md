@@ -1,1 +1,0 @@
-- Three architectural allowlists that are empty by design now say so with an assertion: dead-module categories 4 and 6 and the loop-aware resolution allowlist (a size cap held them at zero until it was retired).

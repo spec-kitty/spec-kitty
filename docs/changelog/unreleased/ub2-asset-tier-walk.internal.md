@@ -1,1 +1,0 @@
-- The two asset resolvers (`charter.offering.resolver` and `specify_cli.runtime.resolver`) now walk one statement of the order override, legacy, org, user-global mission, user-global (`asset_tier_candidates`, `mission_config_tier_candidates`) instead of a hand-kept copy each. Which file wins is unchanged (#8178).

@@ -1,1 +1,0 @@
-- `import specify_cli.status` no longer loads the charter activation layer or reads the built-in pack: `mission_metadata` reads the recorded `mission_type` field itself and the `retrospective` package root re-exports nothing.

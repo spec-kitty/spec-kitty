@@ -1,1 +1,0 @@
-- `specify_cli.status` no longer defines its own copies of `RepoEvidence`, `VerificationResult`, `ReviewApproval`, `DoneEvidence`, `ReviewResult` and `ReviewOverride`. It imports them from `spec_kitty_events.diary`, whose fold reads them; the names and import paths in Core are unchanged (#8177).

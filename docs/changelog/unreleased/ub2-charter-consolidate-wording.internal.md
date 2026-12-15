@@ -1,1 +1,0 @@
-- The charter, `.kittify/config.yaml` and the PowerShell syntax template name `spec-kitty consolidate`, the command's current name; a wording correction only.
