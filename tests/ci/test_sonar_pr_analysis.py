@@ -50,12 +50,12 @@ _SCRIPT_PATH = _REPO_ROOT / "scripts" / "ci" / "sonar_pr_analysis.py"
 _TESTED_SHA = "a" * 40
 _HEAD_SHA = "b" * 40
 _BASE_SHA = "c" * 40
-_REPOSITORY = "spec-kitty/spec-kitty"
+_REPOSITORY = "open-kitty/spec-kitty"
 
 _PROPERTIES = """\
 # comment
 sonar.projectKey=spec-kitty_spec-kitty
-sonar.organization=spec-kitty
+sonar.organization=open-kitty
 
 sonar.sources=src
 sonar.tests=tests
@@ -259,7 +259,7 @@ def test_verify_tested_revision_raises_on_a_malformed_fetched_revision(module: M
 def test_load_trusted_settings_reads_the_properties_file(module: ModuleType, tmp_path: Path) -> None:
     settings = module.load_trusted_settings(_write_properties(tmp_path))
     assert settings["sonar.projectKey"] == "spec-kitty_spec-kitty"
-    assert settings["sonar.organization"] == "spec-kitty"
+    assert settings["sonar.organization"] == "open-kitty"
 
 
 def test_load_trusted_settings_refuses_a_file_without_the_publication_identity(module: ModuleType, tmp_path: Path) -> None:
@@ -295,7 +295,7 @@ def test_build_scanner_args_passes_every_publication_setting_explicitly(module: 
     )
     joined = " ".join(args)
     assert "-Dsonar.projectKey=spec-kitty_spec-kitty" in args
-    assert "-Dsonar.organization=spec-kitty" in args
+    assert "-Dsonar.organization=open-kitty" in args
     assert "-Dsonar.projectVersion=3.2.7rc1" in args
     assert "-Dsonar.pullrequest.key=4334" in args
     assert "-Dsonar.pullrequest.branch=issue-4334-sonar-reuse-shard-coverage" in args

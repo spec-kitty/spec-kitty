@@ -1,0 +1,1 @@
+- Sonar analyzes the `spec-kitty_spec-kitty` project in the `open-kitty` SonarCloud organization and stamps each analysis with the release tag on the commit, else the `pyproject.toml` version.

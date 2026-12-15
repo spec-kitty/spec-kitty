@@ -595,7 +595,7 @@ jobs:
           gh api "repos/$THIS_REPOSITORY/pulls/$pr_number" > "$RUNNER_TEMP/pull-request.json"
           version="$(python3 scripts/ci/sonar_project_version.py)"
           if [ -z "$version" ]; then
-            echo "::error::sonar-pr: sonar.projectVersion could not be derived from pyproject.toml" >&2
+            echo "::error::sonar-pr: sonar.projectVersion could not be derived (no release tag on HEAD, no pyproject.toml version)" >&2
             exit 1
           fi
           python3 scripts/ci/sonar_pr_analysis.py scanner-args \

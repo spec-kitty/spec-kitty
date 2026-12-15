@@ -319,10 +319,12 @@ def test_sonar_pins_both_sonar_actions() -> None:
 # ---------------------------------------------------------------------------
 # projectVersion derivation (T063).
 # ---------------------------------------------------------------------------
-def test_sonar_derives_project_version_from_pyproject() -> None:
+def test_sonar_derives_project_version_from_the_shared_script() -> None:
+    # One authority for the version rule (release tag on HEAD, else pyproject.toml):
+    # scripts/ci/sonar_project_version.py, which tests/ci/test_sonar_project_version.py covers.
     text = _workflow_text()
-    assert "pyproject.toml" in text, "sonar.yml must derive sonar.projectVersion from pyproject.toml"
-    assert "sonar.projectVersion" in text
+    assert "python3 scripts/ci/sonar_project_version.py" in text, "sonar.yml must derive sonar.projectVersion with the shared script"
+    assert "-Dsonar.projectVersion=${{ steps.version.outputs.version }}" in text
 
 
 # ---------------------------------------------------------------------------

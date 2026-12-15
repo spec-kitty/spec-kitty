@@ -10,11 +10,11 @@
 # kitty-specs/ci-pipeline-reinstatement-01M1X35E/sonar-identity-verification.md
 # (T064 fork-safe precedent: NFR-004's `skip_drift` on a missing token).
 #
-# Identity (2026-09-14): the `spec-kitty_spec-kitty` project / `spec-kitty`
-# organization, matching the `spec-kitty/spec-kitty` repository the `SONAR_TOKEN`
-# secret was reprovisioned for, and verified live as public + actively analyzed
-# against the SonarCloud API. This supersedes the prior `Priivacy-ai_spec-kitty` /
-# `priivacy-ai` identity (the cross-org-rename question T062/C-008 had left open).
+# Identity (2026-12-16): the `spec-kitty_spec-kitty` project / `open-kitty`
+# organization, matching the `open-kitty/spec-kitty` repository the `SONAR_TOKEN`
+# secret is provisioned for. The project kept its key when it moved from the
+# `spec-kitty` organization (2026-09-14, itself the successor of
+# `Priivacy-ai_spec-kitty` / `priivacy-ai`).
 # `sonar-project.properties` carries this identity; this workflow reads it from there.
 #
 # Artefact aggregation (contracts/artefact-naming.md): this workflow runs when a
@@ -258,26 +258,20 @@ jobs:
             echo "report-paths=" >> "$GITHUB_OUTPUT"
           fi
 
-      - name: Derive sonar.projectVersion from pyproject.toml
+      # The release tag on the checked-out commit (fetch-depth: 0 brings the tags), else
+      # pyproject.toml's version: scripts/ci/sonar_project_version.py.
+      - name: Derive sonar.projectVersion (release tag, else pyproject.toml)
         id: version
         if: always() && steps.sonar_token.outputs.enabled == 'true'
         shell: bash
         run: |
           set -euo pipefail
-          version="$(python3 -c "
-          import re
-          text = open('pyproject.toml', encoding='utf-8').read()
-          match = re.search(r'(?m)^version\s*=\s*\"([^\"]+)\"', text)
-          if not match:
-              raise SystemExit('sonar.projectVersion could not be derived: no version= in pyproject.toml')
-          print(match.group(1))
-          ")"
+          version="$(python3 scripts/ci/sonar_project_version.py)"
           if [ -z "$version" ]; then
-            echo "::error::sonar.projectVersion could not be derived from pyproject.toml" >&2
+            echo "::error::sonar.projectVersion could not be derived (no release tag on HEAD, no pyproject.toml version)" >&2
             exit 1
           fi
           echo "version=$version" >> "$GITHUB_OUTPUT"
-          echo "sonar: resolved sonar.projectVersion=$version (from pyproject.toml)"
 
       # The acceptance-jvm Java test scaffolding is scanned here, nightly only,
       # with Sonar's full Java rule set (quality and security), which needs
