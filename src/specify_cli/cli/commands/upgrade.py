@@ -2277,9 +2277,23 @@ def _full_plan_compatibility(project_path: Path, refusal: UpgradeTargetRefusal |
     if envelope["case"] == str(Fr023Case.PROJECT_BELOW_UPGRADE_FLOOR):
         envelope["case"] = str(Fr023Case.NONE)
     envelope["project"] = _version_1_project(planner_project)
+    envelope["cli"] = _version_1_cli(envelope["cli"])
     envelope.pop("refusal_code", None)
     envelope["schema_version"] = _FULL_PLAN_COMPAT_SCHEMA_VERSION
     return envelope, exit_code
+
+
+def _version_1_cli(cli: object) -> object:
+    """Project the planner's ``cli`` block onto the version-1 ``latest_source`` vocabulary.
+
+    Version 1 knows two sources, ``pypi`` and ``none``. The release index
+    (``simple_index``, the stock source since the move to GitHub Releases) is a
+    remote package-index lookup, which version 1 can only name ``pypi``; the
+    version-2 contract reports it as itself.
+    """
+    if isinstance(cli, dict) and cli.get("latest_source") == "simple_index":
+        return {**cli, "latest_source": "pypi"}
+    return cli
 
 
 def _empty_full_plan(
