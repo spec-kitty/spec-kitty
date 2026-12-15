@@ -1,7 +1,7 @@
 {
-  "event_count": 1,
-  "last_event_id": "01M9W62QRQ6DTAMMWE4YKD5HYC",
-  "materialized_at": "2026-12-15T06:26:16.983917+00:00",
+  "event_count": 2,
+  "last_event_id": "01M9W62SH2EGRJ69VM55MT97G5",
+  "materialized_at": "2026-12-15T06:26:18.786758+00:00",
   "mission_number": "",
   "mission_slug": "rc9-nightly-fixture-reds-01M9W5XM",
   "mission_type": "software-dev",
@@ -15,7 +15,7 @@
     "for_review": 0,
     "in_progress": 0,
     "in_review": 0,
-    "planned": 1
+    "planned": 2
   },
   "work_packages": {
     "WP01": {
@@ -24,6 +24,13 @@
       "lane": "planned",
       "last_event_id": "01M9W62QRQ6DTAMMWE4YKD5HYC",
       "last_transition_at": "2026-12-15T06:26:16.983917+00:00"
+    },
+    "WP02": {
+      "actor": "finalize-tasks",
+      "force_count": 0,
+      "lane": "planned",
+      "last_event_id": "01M9W62SH2EGRJ69VM55MT97G5",
+      "last_transition_at": "2026-12-15T06:26:18.786758+00:00"
     }
   }
 }
