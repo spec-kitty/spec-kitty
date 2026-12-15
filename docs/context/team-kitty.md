@@ -3,7 +3,7 @@ title: 'Context: Team Kitty and Zeitgeist'
 description: "Glossary context for Team Kitty and Zeitgeist: the hosted surfaces were removed from open-core in #6164, what that leaves, and why 'sync' is a dead word."
 doc_status: active
 kind: Explanation
-updated: '2026-11-13T00:00:00Z'
+updated: '2026-12-15T00:00:00Z'
 audience:
 - profile: internal/ai-collaboration-agent
   guidance_text: Read this before any work that mentions Team Kitty, Zeitgeist or sync, so you translate the old vocabulary instead of building on it.
@@ -52,9 +52,6 @@ separate and are not covered here.
   and the Amendment in
   [ADR 2026-10-06-1](../adr/4.x/2026-10-06-1-team-kitty-surfaces-are-hidden-unless-drain-is-on.md)
   (its drain and hiding mechanics are now historical).
-- **One-way cleanup migrations.** For example `m_4_0_0_retired_hosted_target` deletes a
-  stale `config.toml [sync].server_url` that names the retired `app.spec-kitty.ai`. It is
-  self-contained and touches nothing else.
 
 ## "Sync" is dead
 

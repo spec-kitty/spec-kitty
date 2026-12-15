@@ -17,7 +17,6 @@ owns:
   - tests/specify_cli/upgrade/migrations/test_m_3_2_0rc39_refresh_orientation_block.py
   - tests/specify_cli/upgrade/migrations/test_m_session_presence_all_harnesses.py
   - tests/specify_cli/upgrade/migrations/test_m_session_presence_claude_code.py
-  - tests/specify_cli/upgrade/migrations/test_retired_hosted_target.py
   - tests/specify_cli/upgrade/migrations/test_session_presence_upgrade_smoke.py
   - tests/specify_cli/upgrade/test_upgrade_provisions_mission_type_activations.py
 rows: []

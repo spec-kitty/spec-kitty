@@ -12,7 +12,7 @@ from pathlib import Path
 from kernel.clock import now_utc
 
 from specify_cli.upgrade.metadata import ProjectMetadata
-from specify_cli.upgrade.migrations.m_4_0_0_retired_hosted_target import RetiredHostedTargetMigration
+from specify_cli.upgrade.migrations.m_4_0_0rc5_decision_index_merge_driver import DecisionIndexMergeDriverMigration
 from specify_cli.upgrade.runner import MigrationRunner
 
 
@@ -27,7 +27,7 @@ def test_second_run_recording_same_skip_returns_false_and_leaves_metadata_bytes(
     kittify.mkdir()
     ProjectMetadata(version="4.0.0rc8", initialized_at=now_utc()).save(kittify)
     runner = MigrationRunner(tmp_path)
-    migration = RetiredHostedTargetMigration()
+    migration = DecisionIndexMergeDriverMigration()
 
     first = runner._record_migration_result(_load(tmp_path), tmp_path, migration, "skipped")
     after_first = (kittify / "metadata.yaml").read_bytes()

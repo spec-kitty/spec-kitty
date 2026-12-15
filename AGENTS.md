@@ -126,7 +126,7 @@ What remains true ([ADR `2026-10-06-1`](docs/adr/4.x/2026-10-06-1-team-kitty-sur
 - **Consumer ("Multiplayer Mode"):** the UI/multiplayer surfaces — mission-ui, the pack composer — that *consume* the producer API across its public contract boundary, never reaching into CLI internals.
 - **The produce seam stays:** `src/specify_cli/status/adapters.py` is the publish/subscribe surface for status events. Open-core registers no default handler, so every `fire_*` is a no-op until a transport owner registers one. Producing an event never depends on a drain.
 
-**"Sync" is residue vocabulary.** The old sync transport (daemon, offline queue, per-project consent, `api/v1/sync/*` ingress) is gone. Any remaining "sync" identifier is leftover naming: never design against or "re-enable" it. `spec-kitty charter sync` is unrelated (it syncs charter artifacts). One-way upgrade cleanup migrations are kept, for example `m_4_0_0_retired_hosted_target`, which deletes a stale `[sync].server_url` naming the retired `app.spec-kitty.ai`. Background: [`docs/context/team-kitty.md`](docs/context/team-kitty.md).
+**"Sync" is residue vocabulary.** The old sync transport (daemon, offline queue, per-project consent, `api/v1/sync/*` ingress) is gone. Any remaining "sync" identifier is leftover naming: never design against or "re-enable" it. `spec-kitty charter sync` is unrelated (it syncs charter artifacts). Background: [`docs/context/team-kitty.md`](docs/context/team-kitty.md).
 
 ---
 

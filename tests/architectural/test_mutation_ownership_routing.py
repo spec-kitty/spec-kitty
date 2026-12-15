@@ -441,8 +441,9 @@ def _census_partition(sources: Mapping[str, str]) -> tuple[set[CensusKey], set[C
 #: base (3717c7ea), 56 once the migrations below the 3.2.7 upgrade floor were
 #: removed, and 55 after the rebase onto #8088 (which had removed the 3.2.5 and
 #: 3.2.6rc3 gitignore migrations), and 54 once the lifecycle-envelope migration was
-#: retired (#8095). A scan that silently shrinks below it is vacuous.
-_FILES_SCANNED_FLOOR = 54
+#: retired (#8095), and 53 once the retired-hosted-target migration was removed
+#: (open-kitty move, 2026-12-15). A scan that silently shrinks below it is vacuous.
+_FILES_SCANNED_FLOOR = 53
 
 #: Every file carrying an allowlisted site; the line-drift test runs per file.
 _DRIFT_FILES: tuple[str, ...] = tuple(sorted({key.rel for key in _ALLOWLIST}))

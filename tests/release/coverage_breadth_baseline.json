@@ -50,10 +50,10 @@
         "python": "3.11.15"
       },
       "totals": {
-        "files": 1252,
+        "files": 1251,
         "files_with_coverage": 998,
         "covered_statements": 42942,
-        "statements": 128702
+        "statements": 128638
       },
       "files": {
         "src/charter/__init__.py": [
@@ -4891,10 +4891,6 @@
         "src/specify_cli/upgrade/migrations/m_3_3_1_context_sources_consolidation.py": [
           0,
           130
-        ],
-        "src/specify_cli/upgrade/migrations/m_4_0_0_retired_hosted_target.py": [
-          0,
-          64
         ],
         "src/specify_cli/upgrade/migrations/m_unify_charter_activation.py": [
           27,
