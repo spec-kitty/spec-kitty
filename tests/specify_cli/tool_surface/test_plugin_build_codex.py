@@ -354,7 +354,7 @@ def _valid_manifest() -> dict[str, object]:
             "displayName": "Spec Kitty",
             "shortDescription": "Spec-Driven Development",
             "longDescription": "Spec Kitty turns agreed intent into a verified result.",
-            "developerName": "Spec Kitty, Inc.",
+            "developerName": "Open Kitty Community",
             "category": "Developer Tools",
             "capabilities": ["Specification-first mission workflow"],
             "websiteURL": "https://docs.spec-kitty.ai/",
