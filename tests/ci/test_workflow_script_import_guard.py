@@ -282,16 +282,16 @@ def _scripts_exposed_to_bare_script_import_defect() -> list[str]:
 
 def test_workflow_invoked_scripts_is_a_non_vacuous_floor() -> None:
     """Both the raw derived list and its scripts.*-import-filtered subset must
-    actually cover the regressed script (and its already-fixed sibling), or the
-    parametrized guard below would pass vacuously."""
+    actually cover a bare-invoked script that imports the ``scripts`` package, or the
+    parametrized guard below would pass vacuously. (The regressed fleet_verdict.py and
+    its sibling stale_running_sweep.py lost their workflows on 2026-12-15;
+    ci-aggregate.yml's bare ``wait_for_artifacts.py`` is the floor now.)"""
     scripts = _workflow_invoked_scripts()
-    assert "scripts/ci/fleet_verdict.py" in scripts
-    assert "scripts/ci/stale_running_sweep.py" in scripts
+    assert "scripts/ci/wait_for_artifacts.py" in scripts
     assert "scripts/ci/fleet_main.py" not in scripts, "fleet_main.py is invoked via `-m`, not as a bare script"
 
     filtered = _scripts_exposed_to_bare_script_import_defect()
-    assert "scripts/ci/fleet_verdict.py" in filtered
-    assert "scripts/ci/stale_running_sweep.py" in filtered
+    assert "scripts/ci/wait_for_artifacts.py" in filtered
 
 
 def test_workflow_invoked_scripts_resolve_to_real_files() -> None:

@@ -305,7 +305,7 @@ jobs:
     if: ${{ needs.changes.outputs.built_in == 'true' || needs.changes.outputs.corpus == 'true' }}
     # Advisory per FR-009 / operator decision DM 01M3V027T8WF0CR3D1B8VY2VZ0: the
     # sole corpus owner must not turn the PR red. JOB-level (not step-level)
-    # continue-on-error: ci-fleet-verdict reads the Packs workflow-run conclusion.
+    # continue-on-error, so the advisory job never turns the workflow-run conclusion red.
     continue-on-error: true
     steps:
       # fetch-depth: 0 — the corpus suite includes the shrink-only ratchet

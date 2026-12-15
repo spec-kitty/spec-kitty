@@ -26,7 +26,7 @@ REPO_ROOT = Path(__file__).resolve().parents[2]
 BUILT_IN_LOCK = REPO_ROOT / "packs" / "built-in.source.yaml"
 INTERNAL_LOCK = REPO_ROOT / "packs" / "internal.source.yaml"
 SHA = "7f063aecbdede29d05cc4d5fc9a5b13f9c7434d7"
-URL = "https://github.com/spec-kitty/spec-kitty-open-packs.git"
+URL = "https://github.com/open-kitty/open-packs.git"
 _ZERO_SHA = "0" * 40
 
 

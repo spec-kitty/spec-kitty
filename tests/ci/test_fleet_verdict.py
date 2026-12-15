@@ -10,7 +10,6 @@ from pathlib import Path
 from typing import Any
 
 import pytest
-import yaml
 
 from scripts.ci import fleet_verdict
 from scripts.ci.fleet_verdict import (
@@ -119,40 +118,6 @@ def test_new_pr_workflow_fails_closed(tmp_path: Path, extension: str) -> None:
     (directory / f"new.{extension}").write_text("on: {pull_request: {}}\njobs: {}\n")
     with pytest.raises(ValueError, match="inventory changed"):
         applicable_workflows(tmp_path, pull(), ["docs/a.md"])
-
-
-def test_reporter_trigger_covers_every_registered_workflow_and_reruns() -> None:
-    workflows = ROOT / WORKFLOWS_DIR
-    reporter = yaml.safe_load((workflows / "ci-fleet-verdict.yml").read_text())
-    trigger = reporter[True]["workflow_run"]
-    assert set(trigger["workflows"]) == {yaml.safe_load((workflows / name).read_text())["name"] for name in PR_WORKFLOWS | {AGGREGATE}}
-    # #4371: a verdict is a function of terminal upstream state only.
-    assert set(trigger["types"]) == {"completed"}
-    # #4371: top-level concurrency coalesces the fan-out to one surviving verdict per
-    # subject, and the key is subject-safe on both trigger paths: the direct producers
-    # key on their own head_sha (their head IS the subject — a PR head, or the exact
-    # main tip of a push run); CI Aggregate — a workflow_run child whose head_sha is the
-    # current main tip, not the PR head it verified — keys on its own run id (its
-    # display_title binds it to exactly one source CI Modules run, hence one PR head),
-    # so a group never mixes subjects and a cancel/replace is always same-subject, where
-    # the survivor re-reads live evidence and loses no verdict (NFR-002).
-    # Exact equality — a substring pin passes for a broken expression that drops the
-    # workflow_run path and collapses all tips into one cancel:true group.
-    # Merge queue: the source event leads the key, because main is fast-forwarded to the
-    # commit a merge_group run tested, so both runs share a head_sha and must not cancel
-    # each other's verdict.
-    assert reporter["concurrency"] == {
-        "group": (
-            "ci-fleet-verdict-${{ github.event.workflow_run.event }}-"
-            "${{ github.event.workflow_run.path == '.github/workflows/ci-aggregate.yml' "
-            "&& format('aggregate-{0}', github.event.workflow_run.id) "
-            "|| github.event.workflow_run.head_sha }}"
-        ),
-        "cancel-in-progress": True,
-    }
-    # report(PR) job concurrency unchanged (report-main also unchanged — see test_fleet_main).
-    assert "matrix.pr" in reporter["jobs"]["report"]["concurrency"]["group"]
-    assert reporter["jobs"]["report"]["concurrency"]["cancel-in-progress"] is False
 
 
 @pytest.mark.parametrize(

@@ -87,8 +87,7 @@
 # `schedule` + `workflow_dispatch` ONLY -- no `pull_request`/`push` trigger,
 # so a PR event can never start either job and neither can enter a
 # merge-blocking `needs:` chain. All `uses:` action references are SHA-pinned
-# (`@<40-hex> # v<tag>`), matching this repo's DIR-051 convention and the
-# closest structural precedent, `ci-stale-running-sweep.yml`.
+# (`@<40-hex> # v<tag>`), matching this repo's DIR-051 convention.
 #
 # The recapture job is additionally gated `if: github.ref == 'refs/heads/main'`
 # (F4, #5271 landing pass): a `workflow_dispatch` from a topic branch would
@@ -112,8 +111,7 @@ name: CI Shard-Timings Recapture
 on:
   schedule:
     # 04:41 UTC daily -- off a round hour/minute, distinct from
-    # ci-nightly.yml's 17 3 * * * and ci-stale-running-sweep.yml's 23 */4 * * *,
-    # so the three scheduled workflows do not contend for the same
+    # ci-nightly.yml's 17 3 * * *, so the scheduled workflows do not contend for the same
     # runner-availability window.
     - cron: '41 4 * * *'
   workflow_dispatch:

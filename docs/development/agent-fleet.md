@@ -3,7 +3,7 @@ title: The SkyKitty Agent Fleet
 description: 'SkyKitty, the Spec Kitty company agent fleet: its roles and the ready-for-squad handshake that hands a PR from the implementer to the review squad and CI.'
 doc_status: active
 kind: Explanation
-updated: '2026-10-19T00:00:00Z'
+updated: '2026-12-15T00:00:00Z'
 audience:
 - profile: internal/maintainer
   guidance_text: Written for the Maintainer reader.
@@ -17,8 +17,8 @@ related:
 
 # The SkyKitty Agent Fleet
 
-> **Status (2026-10-19): the fleet is switched off.** The `CI Fleet Verdict` workflow
-> (`.github/workflows/ci-fleet-verdict.yml`) is disabled; its last run was 2026-09-26.
+> **Status (2026-12-15): the fleet is switched off and its workflows are removed.** The `CI Fleet
+> Verdict` workflow (last run 2026-09-26) and the stale-running sweep that backstopped it are deleted.
 > The PR-lane labels (`squad:*`, `needs:implementer`, `ci:green` / `ci:red`) were deleted
 > from the tracker. `ready-for-squad`, the issue-side `status:*` labels and
 > `taken-by-human` remain, as human workflow state (see
