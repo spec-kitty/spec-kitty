@@ -121,6 +121,7 @@ from specify_cli.status import (
     reduce,
 )
 from specify_cli.status._unsafe import append_event_stream_atomic_verified
+from specify_cli.status_lanes import NEVER_STARTED_LANES, NON_AUTHORABLE_LANES
 from specify_cli.workspace import canonicalize_feature_dir
 from specify_cli.workspace.root_resolver import resolve_status_lock_root
 
@@ -910,7 +911,9 @@ def _legacy_claim_slots(runtime: LegacyWPRuntime) -> dict[str, Any]:
     return {slot: value for slot in _SEEDED_CLAIM_SLOTS if (value := getattr(runtime, slot)) is not None}
 
 
-_NEVER_STARTED_LANES: frozenset[Lane] = frozenset({Lane.PLANNED, Lane.BLOCKED, Lane.CANCELED})
+#: A transition may leave only these lanes on a never-started WP: the
+#: pre-finalize ``genesis`` state or a lane in :data:`NEVER_STARTED_LANES`.
+_NEVER_STARTED_FROM_LANES: frozenset[str] = NEVER_STARTED_LANES | NON_AUTHORABLE_LANES
 
 
 def _is_authentic_never_claimed_wp(
@@ -922,11 +925,17 @@ def _is_authentic_never_claimed_wp(
 
     Under ``tasks-packages``, every planned WP receives frontmatter ``agent`` at
     planning time (see :meth:`LegacyWPRuntime.has_legacy_claim_runtime`). When
-    the authentic event stream already records transitions for *wp_id* and every
-    one stays inside ``{planned, blocked, canceled}`` while frontmatter carries
-    neither ``shell_pid`` nor ``shell_pid_created_at``, ``agent`` is planning
-    metadata rather than an un-migrated claim — so backfill must not mint a
-    synthetic ``planned -> claimed`` seed (#8274).
+    the authentic event stream already records transitions for *wp_id*, every
+    one both leaves and enters a never-started lane (``genesis`` may only be
+    left), and frontmatter carries neither ``shell_pid`` nor
+    ``shell_pid_created_at``, ``agent`` is planning metadata rather than an
+    un-migrated claim, so backfill must not mint a synthetic
+    ``planned -> claimed`` seed (#8274).
+
+    The ``from_lane`` check keeps a truncated log honest: a log that starts
+    ``in_review -> planned`` proves the WP once started even though every
+    surviving transition enters a never-started lane, so its ``agent`` stays a
+    claim to seed (the #2848 class of silent drop).
     """
     if runtime.shell_pid is not None or runtime.shell_pid_created_at is not None:
         return False
@@ -934,7 +943,7 @@ def _is_authentic_never_claimed_wp(
     wp_transitions = [event for event in authentic.transitions if event.wp_id == wp_id]
     if not wp_transitions:
         return False
-    return all(event.to_lane in _NEVER_STARTED_LANES for event in wp_transitions)
+    return all(event.from_lane in _NEVER_STARTED_FROM_LANES and event.to_lane in NEVER_STARTED_LANES for event in wp_transitions)
 
 
 def _wp_has_seedable_state(
@@ -944,12 +953,7 @@ def _wp_has_seedable_state(
 ) -> bool:
     """True when *wp_id* carries legacy state that backfill is responsible to seed."""
     if _is_authentic_never_claimed_wp(stream, wp_id, runtime):
-        return bool(
-            runtime.assignee is not None
-            or runtime.tracker_refs
-            or (runtime.review is not None and runtime.review.complete)
-            or runtime.subtasks
-        )
+        return bool(runtime.assignee is not None or runtime.tracker_refs or (runtime.review is not None and runtime.review.complete) or runtime.subtasks)
     return runtime.has_seedable_state()
 
 
@@ -2198,8 +2202,7 @@ def verify_backfill(
     seeded_wps = {
         wp_id
         for wp_id, runtime in legacy.items()
-        if _wp_has_seedable_state(stream_for_verify, wp_id, runtime)
-        and _resolve_anchor(read_dir, wp_id, runtime, anchors)[0] is not None
+        if _wp_has_seedable_state(stream_for_verify, wp_id, runtime) and _resolve_anchor(read_dir, wp_id, runtime, anchors)[0] is not None
     }
 
     # Count parity, DATA-LOSS direction: a seeded WP whose snapshot carries no
