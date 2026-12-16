@@ -13,7 +13,7 @@ import contextlib
 import shutil
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from specify_cli.core.constants import KITTY_SPECS_DIR
 from mission_runtime import (
@@ -28,6 +28,9 @@ from specify_cli.core.mission_creation_decisions import (
 from specify_cli.core.owned_mission import OwnedCreateMission, OwnedCreateRoot
 from specify_cli.core.mission_creation_errors import _BOOTSTRAP_META_COMMIT_SKIPS
 from specify_cli.core.mission_creation_protected_mint import _ProtectionProbe
+
+if TYPE_CHECKING:
+    from runtime.next.mission_definition import MissionDefinition
 
 
 #: The ``tasks/README.md`` scaffold, rendered by :func:`render_tasks_readme_content`.
@@ -202,8 +205,9 @@ def _scaffold_mission_dir(
     mission_slug_formatted: str,
     planning_branch: str,
     create_time_target: CommitTarget,
-    spec_template: Any,
+    spec_template: Path | None,
     owned: OwnedCreateRoot | None = None,
+    definition: MissionDefinition | None = None,
     topology: MissionTopology,
     commit_to_target: bool,
     protection: _ProtectionProbe | None = None,
@@ -265,6 +269,10 @@ def _scaffold_mission_dir(
         + (() if coordination_routed else (feature_dir / "status.events.jsonl",))
         + (feature_dir / "tasks" / "README.md", feature_dir / "tasks" / ".gitkeep")
     )
+    if definition is not None:
+        from runtime.next.mission_definition import frozen_paths  # noqa: PLC0415
+
+        scaffold_paths += frozen_paths(definition, feature_dir)
     # Validate before scaffold writes using the same authority as safe_commit.
     # Main permits these bootstrap refusals and discloses the uncommitted
     # scaffold; preserve that contract while rejecting other invalid targets.
@@ -308,9 +316,14 @@ def _scaffold_mission_dir(
         encoding="utf-8",
     )
 
+    if definition is not None:
+        from runtime.next.mission_definition import freeze_definition  # noqa: PLC0415
+
+        freeze_definition(definition, feature_dir)
+
     spec_file = feature_dir / "spec.md"
-    if not spec_file.exists():
-        shutil.copy2(spec_template.path, spec_file)
+    if not spec_file.exists() and spec_template is not None:
+        shutil.copy2(spec_template, spec_file)
 
     return _Scaffold(
         feature_dir=feature_dir,

@@ -80,6 +80,7 @@ from runtime.next._internal_runtime import (
     NullEmitter,
     start_mission_run,
 )
+from runtime.next.mission_definition import FROZEN_DEFINITION_DIRNAME, MissionDefinition, frozen_definition, present_patterns
 from runtime.next._internal_runtime.schema import (
     MissionRuntimeError,
     MissionTemplate,
@@ -772,8 +773,12 @@ def _start_ephemeral_query_run(
 
     run_store = Path(tempfile.mkdtemp(prefix="spec-kitty-query-run-"))
     try:
-        template_key = _runtime_template_key(mission_type, repo_root)
-        template_override, template_path_override = _workflow_runtime_template(mission_slug, mission_type, repo_root, template_key)
+        template_override, template_path_override = _frozen_definition_template(mission_slug, repo_root)
+        if template_override is not None:
+            template_key = template_override.mission.key
+        else:
+            template_key = _runtime_template_key(mission_type, repo_root)
+            template_override, template_path_override = _workflow_runtime_template(mission_slug, mission_type, repo_root, template_key)
         context = build_discovery_context(repo_root)
 
         run_ref = start_mission_run(
@@ -811,6 +816,25 @@ def _run_ref_for_entry(
     return _build_run_ref(run_id=entry["run_id"], run_dir=str(run_dir), mission_type=stored_mission_type)
 
 
+def _frozen_definition_template(mission_slug: str, repo_root: Path) -> tuple[MissionTemplate | None, str | None]:
+    """The run template of a Mission created with a recorded definition, or ``(None, None)``."""
+    feature_dir = _identity._resolve_runtime_feature_dir(repo_root, mission_slug)
+    definition = frozen_definition(feature_dir)
+    if definition is None:
+        return None, None
+    return definition.to_template(), f"{feature_dir / FROZEN_DEFINITION_DIRNAME}#{definition.digest}"
+
+
+def _recorded_definition(feature_dir: Path) -> MissionDefinition | None:
+    """The definition ``feature_dir``'s Mission was created with, if any."""
+    return frozen_definition(feature_dir)
+
+
+def has_recorded_definition(feature_dir: Path) -> bool:
+    """True when ``feature_dir``'s Mission was created from a recorded definition."""
+    return (feature_dir / FROZEN_DEFINITION_DIRNAME).is_dir()
+
+
 def _start_new_run(
     mission_slug: str,
     mission_type: str,
@@ -820,8 +844,12 @@ def _start_new_run(
     """Start a fresh run in the repo-local run store (no index write here)."""
 
     run_store = run_index.runs_root(repo_root)
-    template_key = _runtime_template_key(mission_type, repo_root)
-    template_override, template_path_override = _workflow_runtime_template(mission_slug, mission_type, repo_root, template_key)
+    template_override, template_path_override = _frozen_definition_template(mission_slug, repo_root)
+    if template_override is not None:
+        template_key = template_override.mission.key
+    else:
+        template_key = _runtime_template_key(mission_type, repo_root)
+        template_override, template_path_override = _workflow_runtime_template(mission_slug, mission_type, repo_root, template_key)
     context = build_discovery_context(repo_root)
     return start_mission_run(
         template_key=template_key,
@@ -1719,7 +1747,13 @@ def gather_artifact_presence(
         status_facts[ANALYSIS_CURRENCY_FACT] = gather_analysis_currency(analysis_currency)
 
     blocking_artifact_names: frozenset[str] | None = None
-    if _expected_artifacts_manifest_resolves(mission_family, repo_root):
+    definition = _recorded_definition(feature_dir)
+    if definition is not None:
+        # A Mission created from a recorded definition is checked against what that
+        # definition declares, not against a manifest looked up by mission-type name.
+        present |= present_patterns(definition.artifact_patterns(), planning_dir)
+        blocking_artifact_names = definition.blocking_outputs(step_id)
+    elif _expected_artifacts_manifest_resolves(mission_family, repo_root):
         from specify_cli.runtime.resolver import required_artifacts_for  # noqa: PLC0415
 
         blocking_artifact_names = frozenset(required_artifacts_for(step_id, mission_family, repo_root=repo_root))

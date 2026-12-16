@@ -742,6 +742,14 @@ def _state_to_action(
     if state == "done":
         return "accept", None, None
 
+    # A Mission created from a recorded definition performs the step that
+    # definition declares, under its own id: no alias, no command template.
+    from runtime.next.mission_definition import frozen_definition  # noqa: PLC0415
+
+    definition = frozen_definition(feature_dir)
+    if definition is not None and definition.step(state) is not None:
+        return state, None, None
+
     return _template_state_action(state, repo_root, mission_name, owned=owned)
 
 

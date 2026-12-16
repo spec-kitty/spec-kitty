@@ -856,13 +856,23 @@ def implement_resolve_feedback_and_gate(
 
     # #1989 (read-side companion to WP01): read the report from the PRIMARY
     # checkout where record-analysis writes it (see _analysis_report_gate_dir).
-    w._require_current_analysis_report(
-        w._analysis_report_gate_dir(main_repo_root, mission_slug),
-        main_repo_root,
-        mission_slug,
-    )
+    analysis_dir = w._analysis_report_gate_dir(main_repo_root, mission_slug)
+    if _mission_declares_analysis(analysis_dir):
+        w._require_current_analysis_report(analysis_dir, main_repo_root, mission_slug)
 
     return feature_dir, has_feedback, review_feedback_ref, review_feedback_file, review_feedback_source
+
+
+def _mission_declares_analysis(feature_dir: Path) -> bool:
+    """Whether implementation waits for a current analysis report.
+
+    A Mission created from a recorded definition waits only when that definition
+    declares an ``analyze`` step; every other Mission waits, as before.
+    """
+    from runtime.next.mission_definition import frozen_definition  # noqa: PLC0415
+
+    definition = frozen_definition(feature_dir)
+    return definition is None or definition.step("analyze") is not None
 
 
 def implement_resolve_mission_type(repo_root: Path, mission_slug: str) -> tuple[str, str | None]:

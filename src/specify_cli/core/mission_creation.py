@@ -665,7 +665,13 @@ def _create_mission_core_impl(
     # validated write checkout owns charter and template configuration; its
     # activation may intentionally differ from the repository root checkout's.
     governance_root = roots.owned.checkout if roots.owned is not None else resolved_root
-    governance = _resolve_create_governance(governance_root, mission)
+    # A definition the project supplies explicitly (``.kittify/mission-types/<id>/``)
+    # is recorded in the Mission and is what its executor runs; no activation is
+    # consulted for it. Without one, today's activated mission types apply.
+    from runtime.next.mission_definition import supplied_definition  # noqa: PLC0415
+
+    definition = supplied_definition(governance_root, mission or "software-dev")
+    spec_template = definition.spec_template() if definition is not None else _resolve_create_governance(governance_root, mission).spec_template.path
 
     # Mint the ULID first so we can derive mid8 for the directory name.
     # resolve_mid8 derives the mid8 from the declared mission_id (authoritative,
@@ -684,7 +690,8 @@ def _create_mission_core_impl(
         mission_slug_formatted=mission_slug_formatted,
         planning_branch=planning_branch,
         create_time_target=create_time_target,
-        spec_template=governance.spec_template,
+        spec_template=spec_template,
+        definition=definition,
         owned=roots.owned,
         topology=topology,
         commit_to_target=commit_to_target,
