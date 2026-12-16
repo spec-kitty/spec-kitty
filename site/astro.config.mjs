@@ -42,7 +42,7 @@
 // ../docs/_meta/charter.yaml defines (date, then sequence).
 import { readFileSync } from 'node:fs';
 import { defineConfig } from 'astro/config';
-import { defineDocKittyIntegrations } from '@spec-kitty/doc-toolkit/config';
+import { defineDocKittyIntegrations } from '@open-kitty/doc-toolkit/config';
 
 const contract = JSON.parse(readFileSync(new URL('./dockitty-contract.json', import.meta.url), 'utf8'));
 const legacyHtmlRedirects = JSON.parse(readFileSync(new URL('./legacy-redirects.json', import.meta.url), 'utf8'));

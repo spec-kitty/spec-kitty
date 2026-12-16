@@ -19,7 +19,7 @@ TAG_OBJECT = "a" * 40
 TAG_COMMIT = "b" * 40
 BRANCH = "c" * 40
 TOOLKIT_MANIFEST: dict[str, Any] = {
-    "name": "@spec-kitty/doc-toolkit",
+    "name": "@open-kitty/doc-toolkit",
     "peerDependencies": {
         "astro": ">=7.9.0 <8",
         "@astrojs/starlight": ">=0.44.0 <0.45.0",
@@ -33,7 +33,7 @@ def _site_manifest() -> dict[str, Any]:
     return {
         "name": "spec-kitty-docsite",
         "dependencies": {
-            "@spec-kitty/doc-toolkit": pin_spec(OLD),
+            "@open-kitty/doc-toolkit": pin_spec(OLD),
             "astro": ">=7.2.10 <8",
             "@astrojs/starlight": ">=0.42.0 <0.43.0",
             "@astrojs/markdown-remark": ">=7.3.0 <8",
@@ -76,7 +76,7 @@ def test_the_pin_and_the_peer_ranges_follow_the_toolkit() -> None:
     bumped = bump_manifest(_site_manifest(), TAG_COMMIT, TOOLKIT_MANIFEST)
 
     deps = bumped["dependencies"]
-    assert deps["@spec-kitty/doc-toolkit"] == f"github:spec-kitty/doc-kitty#{TAG_COMMIT}&path:/src"
+    assert deps["@open-kitty/doc-toolkit"] == f"github:open-kitty/doc-kitty#{TAG_COMMIT}&path:/src"
     assert deps["astro"] == ">=7.9.0 <8"
     assert deps["@astrojs/starlight"] == ">=0.44.0 <0.45.0"
     assert deps["@astrojs/markdown-remark"] == ">=7.5.0 <8"
@@ -112,7 +112,7 @@ def test_the_toolkit_manifest_is_read_at_the_commit() -> None:
         return json.dumps(TOOLKIT_MANIFEST)
 
     assert fetch_toolkit_manifest(TAG_COMMIT, fetch=fetch) == TOOLKIT_MANIFEST
-    assert urls == [f"https://raw.githubusercontent.com/spec-kitty/doc-kitty/{TAG_COMMIT}/src/package.json"]
+    assert urls == [f"https://raw.githubusercontent.com/open-kitty/doc-kitty/{TAG_COMMIT}/src/package.json"]
 
 
 def test_an_unreadable_toolkit_manifest_is_refused() -> None:
@@ -143,7 +143,7 @@ def test_the_command_rewrites_package_json(tmp_path: Path, monkeypatch: pytest.M
     assert site_bump.main(["v1.0.0", "--site-dir", str(site), "--no-install"]) == 0
 
     deps = json.loads((site / "package.json").read_text(encoding="utf-8"))["dependencies"]
-    assert deps["@spec-kitty/doc-toolkit"] == pin_spec(TAG_COMMIT)
+    assert deps["@open-kitty/doc-toolkit"] == pin_spec(TAG_COMMIT)
 
 
 def test_an_unresolvable_ref_leaves_package_json_unchanged(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -158,7 +158,7 @@ def test_an_unresolvable_ref_leaves_package_json_unchanged(tmp_path: Path, monke
 
 def test_the_committed_site_pin_is_the_shape_the_helper_writes() -> None:
     manifest = json.loads((ROOT / "site" / "package.json").read_text(encoding="utf-8"))
-    pin = manifest["dependencies"]["@spec-kitty/doc-toolkit"]
+    pin = manifest["dependencies"]["@open-kitty/doc-toolkit"]
     sha = pin.split("#", 1)[1].split("&", 1)[0]
 
     assert pin == pin_spec(sha)

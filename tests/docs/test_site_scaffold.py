@@ -31,7 +31,7 @@ CONTRACT_JSON = SITE / "dockitty-contract.json"
 ASTRO_CONFIG = SITE / "astro.config.mjs"
 SECTIONS = DOCS / "_meta" / "sections.yaml"
 
-_PIN = re.compile(r"^github:spec-kitty/doc-kitty#(?P<sha>[0-9a-f]{40})&path:/src$")
+_PIN = re.compile(r"^github:open-kitty/doc-kitty#(?P<sha>[0-9a-f]{40})&path:/src$")
 
 
 def _read(path: Path) -> str:
@@ -85,17 +85,17 @@ def test_astro_config_reads_the_contract_and_restates_no_folder() -> None:
 
 def test_doc_kitty_is_pinned_by_commit_in_manifest_and_lockfile() -> None:
     manifest = json.loads(_read(SITE / "package.json"))
-    match = _PIN.match(manifest["dependencies"]["@spec-kitty/doc-toolkit"])
+    match = _PIN.match(manifest["dependencies"]["@open-kitty/doc-toolkit"])
 
     assert match, "doc-kitty must be a git dependency pinned by a 40-character commit (ADR D-2)"
     assert match["sha"] in _read(SITE / "pnpm-lock.yaml")
 
 
-_HTTPS_REPO = "https://github.com/spec-kitty/doc-kitty.git"
+_HTTPS_REPO = "https://github.com/open-kitty/doc-kitty.git"
 #: pnpm records a public GitHub dependency as a codeload tarball once its public-repository probe
 #: succeeds (doc-kitty is public, ADR D-2). The commit is in the URL, but unlike the git form no
 #: hash checks the downloaded bytes: the install trusts codeload over TLS for content.
-_HTTPS_TARBALL = "https://codeload.github.com/spec-kitty/doc-kitty/tar.gz/"
+_HTTPS_TARBALL = "https://codeload.github.com/open-kitty/doc-kitty/tar.gz/"
 
 
 def _toolkit_lock_lines() -> list[str]:
@@ -122,7 +122,7 @@ def _ssh_lock_lines(text: str) -> list[str]:
 
 def test_an_ssh_lockfile_repo_is_caught() -> None:
     """Negative control: the SSH form pnpm writes behind a proxy is refused."""
-    mutant = "    resolution: {commit: abc, path: /src, repo: git@github.com:spec-kitty/doc-kitty.git, type: git}\n"
+    mutant = "    resolution: {commit: abc, path: /src, repo: git@github.com:open-kitty/doc-kitty.git, type: git}\n"
 
     assert _ssh_lock_lines(mutant) == [mutant.strip()]
 

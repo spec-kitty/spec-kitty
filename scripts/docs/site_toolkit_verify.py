@@ -34,9 +34,9 @@ from typing import Final
 __all__ = ["VerifyError", "main", "pinned_commit", "verify"]
 
 _SITE_DIR: Final[Path] = Path(__file__).resolve().parents[2] / "site"
-_TOOLKIT: Final[str] = "@spec-kitty/doc-toolkit"
-_REPO_URL: Final[str] = "https://github.com/spec-kitty/doc-kitty.git"
-_PIN: Final[re.Pattern[str]] = re.compile(r"^github:spec-kitty/doc-kitty#(?P<sha>[0-9a-f]{40})&path:/(?P<path>[A-Za-z0-9._/-]+)$")
+_TOOLKIT: Final[str] = "@open-kitty/doc-toolkit"
+_REPO_URL: Final[str] = "https://github.com/open-kitty/doc-kitty.git"
+_PIN: Final[re.Pattern[str]] = re.compile(r"^github:open-kitty/doc-kitty#(?P<sha>[0-9a-f]{40})&path:/(?P<path>[A-Za-z0-9._/-]+)$")
 
 
 class VerifyError(Exception):
