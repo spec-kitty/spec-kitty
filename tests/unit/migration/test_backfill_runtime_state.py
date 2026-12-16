@@ -15,6 +15,7 @@ from pathlib import Path
 import pytest
 
 import specify_cli
+from specify_cli.consolidation.wp_attribution import lane_never_started
 from specify_cli.migration import backfill_runtime_state as b
 from specify_cli.migration.strip_frontmatter import (
     MUTABLE_FIELDS,
@@ -1282,3 +1283,118 @@ def test_scenario_e_currently_returns_a_documented_silent_green(
     ]
     events_path.write_text("\n".join(kept) + "\n", encoding="utf-8")
     assert b.verify_backfill(intact).ok is False
+
+
+# ---------------------------------------------------------------------------
+# #8274 — planning-time agent frontmatter on never-started canceled WPs
+# ---------------------------------------------------------------------------
+
+
+def _build_never_started_planned_wp(
+    tmp_path: Path,
+    *,
+    transitions: list[tuple[str, str, str]],
+    with_subtasks: bool = False,
+) -> Path:
+    """Build a mission whose WP01 carries planning-time ``agent`` and authentic history."""
+    feature_dir = build_mission(
+        tmp_path,
+        with_claim=False,
+        with_review=False,
+        with_transitions=False,
+        with_subtasks=with_subtasks,
+        assignee="",
+        tracker_refs=(),
+        meta_created_at="2026-12-12T16:00:00+00:00",
+    )
+    wp_file = feature_dir / "tasks" / "WP01-demo.md"
+    wp_file.write_text(
+        wp_file.read_text(encoding="utf-8").replace(
+            "execution_mode: code_change\n",
+            "execution_mode: code_change\nagent: codex\n",
+        ),
+        encoding="utf-8",
+    )
+    rows = [
+        StatusEvent(
+            event_id=f"01TEST0000000000000000000{idx}",
+            mission_slug=feature_dir.name,
+            wp_id="WP01",
+            from_lane=Lane(frm),
+            to_lane=Lane(to),
+            at=f"2026-12-12T16:10:0{idx}+00:00",
+            actor=build_system_actor("finalize-tasks"),
+            force=False,
+            execution_mode="code_change",
+        )
+        for idx, (frm, to, _note) in enumerate(transitions, start=1)
+    ]
+    append_events_atomic_verified(feature_dir, rows)
+    return feature_dir
+
+
+def test_planning_agent_on_canceled_never_started_wp_does_not_mint_claim_seed(
+    tmp_path: Path,
+) -> None:
+    """Regression (#8274): planning-time ``agent`` must not fabricate a claim on planned -> canceled WPs."""
+    feature_dir = _build_never_started_planned_wp(
+        tmp_path,
+        transitions=[("genesis", "planned", "bootstrap"), ("planned", "canceled", "descoped")],
+        with_subtasks=False,
+    )
+
+    b.backfill_runtime_state(feature_dir)
+    verify = b.verify_backfill(feature_dir)
+    assert verify.ok is True, f"verify mismatches: {verify.mismatches}"
+
+    stream = read_event_stream(feature_dir)
+    claim_seeds = [
+        e for e in stream.transitions if actor_identity_str(e.actor) == b.BACKFILL_ACTOR and e.to_lane == Lane.CLAIMED
+    ]
+    assert claim_seeds == []
+    assert lane_never_started(stream.transitions, ("WP01",)) is True
+
+
+def test_planning_agent_with_subtasks_on_blocked_canceled_wp_seeds_subtasks_without_claim(
+    tmp_path: Path,
+) -> None:
+    """Subtask annotations still backfill when planning-time ``agent`` is present on a never-started WP."""
+    feature_dir = _build_never_started_planned_wp(
+        tmp_path,
+        transitions=[
+            ("genesis", "planned", "bootstrap"),
+            ("planned", "blocked", "waiting"),
+            ("blocked", "canceled", "descoped"),
+        ],
+        with_subtasks=True,
+    )
+
+    result = b.backfill_runtime_state(feature_dir)
+    assert result.seeded_count == 1  # subtasks annotation only
+    verify = b.verify_backfill(feature_dir)
+    assert verify.ok is True, f"verify mismatches: {verify.mismatches}"
+
+    stream = read_event_stream(feature_dir)
+    assert all(e.to_lane != Lane.CLAIMED for e in stream.transitions)
+    assert lane_never_started(stream.transitions, ("WP01",)) is True
+
+
+def test_started_wp_without_claim_metadata_still_seeds_planning_agent(
+    tmp_path: Path,
+) -> None:
+    """When authentic history shows the WP DID claim, ``agent`` in frontmatter still seeds."""
+    feature_dir = _build_never_started_planned_wp(
+        tmp_path,
+        transitions=[("genesis", "planned", "bootstrap"), ("planned", "claimed", "started")],
+        with_subtasks=False,
+    )
+
+    b.backfill_runtime_state(feature_dir)
+    verify = b.verify_backfill(feature_dir)
+    assert verify.ok is True
+
+    stream = read_event_stream(feature_dir)
+    claim_seeds = [
+        e for e in stream.transitions if actor_identity_str(e.actor) == b.BACKFILL_ACTOR and e.to_lane == Lane.CLAIMED
+    ]
+    assert [e.policy_metadata for e in claim_seeds] == [{"agent": "codex"}]
