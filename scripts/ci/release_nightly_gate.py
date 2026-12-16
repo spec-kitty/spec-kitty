@@ -19,6 +19,18 @@ Contract (research.md D7 / contracts/ci-workflow-contract.md release section):
   if that run concluded ``success``, else non-zero.
 - An in-flight nightly for the SHA -> wait for its terminal result (don't race),
   then decide -- regardless of ``--dispatch``.
+- **Cancelled is not a verdict (#8301)**: a cancelled run proved nothing either
+  way. An awaited same-SHA run that ended ``cancelled`` leads to a dispatch (with
+  ``--dispatch``) or a refusal naming it; in a run that was itself cancelled, the
+  performance job is skipped like a skipped one (a job cancelled by its own
+  timeout in a run that was not cancelled stays a red). Jobs are read for every attempt, and the newest attempt in
+  which the performance job executed decides, so cancelling a re-run never hides
+  an executed red from an earlier attempt.
+- **Never refuse past the awaited run (#8301)**: the awaited runs' own records
+  feed the performance verdict (the completed-runs listing can lag the per-SHA
+  one), and a deadline reached while an awaited run is still running refuses
+  naming that run and the remedy (re-run the release once it completes), never
+  on an older run's verdict in its place.
 - **Performance verdict (#7704)**: the ``performance`` job runs weekly (the
   Sunday ``ci-nightly.yml`` run, or any ``workflow_dispatch``), so a green run
   on the release SHA no longer implies it ran. The gate also requires a
@@ -94,15 +106,21 @@ PERFORMANCE_JOB_NAME_PREFIX = "Performance suite"
 PERFORMANCE_VERDICT_MAX_AGE = timedelta(days=7)
 _MAINLINE_BRANCH = "main"
 _JOB_EXECUTED_CONCLUSION = "success"
-# Job conclusions meaning the job did not run (a skipped job carries "skipped").
-_NOT_EXECUTED_CONCLUSIONS = frozenset({"skipped"})
 _CANCELLED_CONCLUSION = "cancelled"
+# Job conclusions meaning the job did not run (a skipped job carries "skipped").
+# A cancelled job is no verdict only inside a run that was itself cancelled (#8301):
+# a job that hit its own timeout-minutes also reads "cancelled", and that is a red.
+_NOT_EXECUTED_CONCLUSIONS = frozenset({"skipped"})
 # Compare statuses meaning the base commit is reachable from the head commit.
 _ANCESTOR_COMPARE_STATUSES = frozenset({"ahead", "identical"})
 
 # Poll cadence / ceiling defaults (seconds). Both overridable via the CLI.
+# The wait covers a dispatched nightly (#8301): the newest dispatched runs took 60
+# and 74 minutes, the p90 of recent successful runs is 51 minutes (research note of
+# Mission release-gate-cancelled-verdict-01M9ZKN7). The release job sets no
+# timeout-minutes, so this deadline is the only bound on the gate.
 _DEFAULT_POLL_INTERVAL_SECONDS = 30
-_DEFAULT_TIMEOUT_SECONDS = 60 * 60
+_DEFAULT_TIMEOUT_SECONDS = 2 * 60 * 60
 
 # Listing pagination for the performance verdict.
 _PAGE_SIZE = 100
@@ -122,6 +140,8 @@ class ReleaseGateResult:
     release_sha: str | None = None
     #: True when the only thing missing is a green performance verdict (#7704).
     performance_only: bool = False
+    #: True when every awaited run that finished was cancelled: no verdict, so a dispatch can still supply one (#8301).
+    awaited_cancelled: bool = False
 
 
 class NightlyGateClient(Protocol):
@@ -166,14 +186,33 @@ def _parse_timestamp(value: object) -> datetime | None:
     return parsed if parsed.tzinfo is not None else parsed.replace(tzinfo=UTC)
 
 
-def _performance_job_conclusion(jobs: Sequence[dict[str, Any]]) -> str | None:
-    """The performance job's conclusion when it EXECUTED, else ``None`` (absent or ``skipped``)."""
+def _run_attempt(job: dict[str, Any]) -> int:
+    attempt = job.get("run_attempt")
+    return attempt if isinstance(attempt, int) else 1
+
+
+def _performance_job_conclusion(jobs: Sequence[dict[str, Any]], *, run_cancelled: bool = False) -> str | None:
+    """The performance job's conclusion in the newest attempt in which it EXECUTED, else ``None``.
+
+    ``skipped`` is not an execution. When the run itself was cancelled
+    (``run_cancelled``), its newest attempt's performance job was stopped before it
+    could pass or fail, so that attempt is no verdict either (#8301); any other
+    ``cancelled`` (a job timeout) stays a red. Reading every attempt keeps a cancelled
+    re-run from hiding an executed red of an earlier attempt; within one attempt a
+    non-success conclusion beats a success (fail closed).
+    """
+    by_attempt: dict[int, list[str]] = {}
     for job in jobs:
         if str(job.get("name", "")).startswith(PERFORMANCE_JOB_NAME_PREFIX):
             conclusion = job.get("conclusion")
             if isinstance(conclusion, str) and conclusion not in _NOT_EXECUTED_CONCLUSIONS:
-                return conclusion
-    return None
+                by_attempt.setdefault(_run_attempt(job), []).append(conclusion)
+    if run_cancelled and by_attempt and _CANCELLED_CONCLUSION in by_attempt[max(by_attempt)]:
+        del by_attempt[max(by_attempt)]
+    if not by_attempt:
+        return None
+    newest = by_attempt[max(by_attempt)]
+    return next((conclusion for conclusion in newest if conclusion != _JOB_EXECUTED_CONCLUSION), _JOB_EXECUTED_CONCLUSION)
 
 
 def _performance_job_executed(jobs: Sequence[dict[str, Any]]) -> bool:
@@ -209,15 +248,31 @@ class PerformanceVerdict:
         return self.job_conclusion == _JOB_EXECUTED_CONCLUSION
 
 
-def find_performance_verdict(client: NightlyGateClient, release_sha: str, *, now: datetime) -> PerformanceVerdict | None:
+def find_performance_verdict(
+    client: NightlyGateClient,
+    release_sha: str,
+    *,
+    now: datetime,
+    known_runs: Sequence[dict[str, Any]] = (),
+) -> PerformanceVerdict | None:
     """The newest completed nightly in the age limit that covers the release and executed the performance job.
 
     Runs still in flight are not verdicts yet; the poll loop waits for a
-    dispatched one. ``None`` means no covering run executed the job in the window.
+    dispatched one. ``known_runs`` (the per-SHA listing the poll loop just read)
+    join the completed-runs listing, which can lag it: a run that completed seconds
+    ago is judged, not passed over for an older one (#8301). ``None`` means no
+    covering run executed the job in the window.
     """
     since = now - PERFORMANCE_VERDICT_MAX_AGE
+    by_id = {run.get("id"): run for run in client.list_recent_nightly_runs(since)}
+    for run in known_runs:
+        listed = by_id.get(run.get("id"))
+        if listed is not None and _is_completed(listed) and not _is_completed(run):
+            continue  # The run completed between the two reads: the completed record is the newer one.
+        # The per-SHA record's fields win; a field only the listing carries is kept.
+        by_id[run.get("id")] = {**(listed or {}), **run}
     recent = []
-    for run in client.list_recent_nightly_runs(since):
+    for run in by_id.values():
         created = _parse_timestamp(run.get("created_at"))
         if _is_completed(run) and created is not None and created >= since:
             recent.append((created, run))
@@ -225,7 +280,8 @@ def find_performance_verdict(client: NightlyGateClient, release_sha: str, *, now
     for _, run in recent:
         if not _covers_release(client, run, release_sha):
             continue
-        conclusion = _performance_job_conclusion(client.list_run_jobs(int(run["id"])))
+        run_cancelled = run.get("conclusion") == _CANCELLED_CONCLUSION
+        conclusion = _performance_job_conclusion(client.list_run_jobs(int(run["id"])), run_cancelled=run_cancelled)
         if conclusion is not None:
             return PerformanceVerdict(run, conclusion)
     return None
@@ -233,12 +289,6 @@ def find_performance_verdict(client: NightlyGateClient, release_sha: str, *, now
 
 def _red_performance_summary(release_sha: str, tag: str, verdict: PerformanceVerdict) -> str:
     run = verdict.run
-    if verdict.job_conclusion == _CANCELLED_CONCLUSION:
-        return (
-            f"the newest performance verdict covering {release_sha} was cancelled: run {run.get('id')} "
-            f"({run.get('head_sha')}, {run.get('created_at')}); an older green run does not outvote it. Dispatch "
-            f"ci-nightly again by the release tag (gh workflow run {_WORKFLOW_FILE} --ref {tag}), or run this gate with --dispatch"
-        )
     return (
         f"the newest performance verdict covering {release_sha} is red: the performance job of run {run.get('id')} "
         f"({run.get('head_sha')}, {run.get('created_at')}) concluded {verdict.job_conclusion!r}; an older green run does not outvote it. "
@@ -250,9 +300,34 @@ def _missing_performance_summary(release_sha: str, tag: str) -> str:
     days = PERFORMANCE_VERDICT_MAX_AGE.days
     return (
         f"no ci-nightly run in the last {days} days in which the performance job executed and passed, "
-        f"on {release_sha} or a main ancestor of it (the performance job runs weekly, Sundays); "
+        f"on {release_sha} or a main ancestor of it (the performance job runs weekly, Sundays; a skipped "
+        f"or cancelled job is not a verdict); "
         f"remedy: dispatch ci-nightly by the release tag (gh workflow run {_WORKFLOW_FILE} --ref {tag}), "
         "or run this gate with --dispatch"
+    )
+
+
+def _cancelled_awaited_summary(release_sha: str, tag: str, cancelled: Sequence[dict[str, Any]]) -> str:
+    ids = ", ".join(str(run.get("id")) for run in cancelled)
+    return (
+        f"nightly run {ids} for {release_sha} was cancelled; a cancelled run is not a verdict, so nothing proves the release yet. "
+        f"remedy: dispatch ci-nightly by the release tag (gh workflow run {_WORKFLOW_FILE} --ref {tag}) and re-run the release "
+        "once it is green; a gate run with --dispatch (release.yml passes it) dispatches one itself"
+    )
+
+
+def _deadline_summary(release_sha: str, awaited: Sequence[dict[str, Any]]) -> str:
+    running = [run for run in awaited if _is_in_flight(run)]
+    if not running:
+        return (
+            f"timed out waiting for a nightly for {release_sha} to conclude: the awaited nightly never appeared; "
+            f"remedy: check the {_WORKFLOW_FILE} runs for the release tag, then re-run the release"
+        )
+    ids = ", ".join(str(run.get("id")) for run in running)
+    return (
+        f"timed out waiting for a nightly for {release_sha}: nightly run {ids} is still running, and the gate does not "
+        "refuse on older runs in its place; remedy: re-run the release once it completes (the gate then reads its "
+        "verdict); do not dispatch another nightly"
     )
 
 
@@ -276,7 +351,7 @@ class _Verdicts:
 def _evaluate(client: NightlyGateClient, release_sha: str, runs: Sequence[dict[str, Any]], now: Callable[[], datetime]) -> _Verdicts:
     if _first_success(runs) is None:
         return _Verdicts(False, None)
-    return _Verdicts(True, find_performance_verdict(client, release_sha, now=now()))
+    return _Verdicts(True, find_performance_verdict(client, release_sha, now=now(), known_runs=runs))
 
 
 def _pass_summary(release_sha: str, verdicts: _Verdicts) -> str:
@@ -313,14 +388,24 @@ def _poll_to_terminal(
 
         candidates = runs if baseline_ids is None else [run for run in runs if int(run.get("id", 0)) not in baseline_ids]
         if any(_is_completed(run) for run in candidates) and not any(_is_in_flight(run) for run in candidates):
-            # A red run among the ones waited for is the news; say it before any missing-verdict text.
-            if verdicts.same_sha_green and all(_is_success(run) for run in candidates if _is_completed(run)):
-                return ReleaseGateResult(False, verdicts.refusal(release_sha, tag), release_sha, performance_only=True)
-            return ReleaseGateResult(False, f"nightly for {release_sha} concluded non-success", release_sha)
+            return _terminal_refusal(release_sha, tag, verdicts, candidates)
 
         if monotonic() >= deadline:
-            return ReleaseGateResult(False, f"timed out waiting for a nightly for {release_sha} to conclude", release_sha)
+            return ReleaseGateResult(False, _deadline_summary(release_sha, candidates), release_sha)
         sleep(poll_interval)
+
+
+def _terminal_refusal(release_sha: str, tag: str, verdicts: _Verdicts, awaited: Sequence[dict[str, Any]]) -> ReleaseGateResult:
+    """The refusal once every awaited run is terminal and the verdicts still do not pass."""
+    finished = [run for run in awaited if _is_completed(run)]
+    executed = [run for run in finished if run.get("conclusion") != _CANCELLED_CONCLUSION]
+    if not executed:
+        # Every awaited run was cancelled: not a red, no verdict (#8301).
+        return ReleaseGateResult(False, _cancelled_awaited_summary(release_sha, tag, finished), release_sha, awaited_cancelled=True)
+    # A red run among the ones waited for is the news; say it before any missing-verdict text.
+    if verdicts.same_sha_green and all(_is_success(run) for run in executed):
+        return ReleaseGateResult(False, verdicts.refusal(release_sha, tag), release_sha, performance_only=True)
+    return ReleaseGateResult(False, f"nightly for {release_sha} concluded non-success", release_sha)
 
 
 def run_release_gate(
@@ -369,8 +454,9 @@ def run_release_gate(
             now=now,
         )
         # The awaited run went green but brought no green performance verdict
-        # (a Monday-Saturday run skips the job): --dispatch still supplies one.
-        if waited.passed or not (dispatch and waited.performance_only):
+        # (a Monday-Saturday run skips the job), or it was cancelled (#8301):
+        # --dispatch still supplies one.
+        if waited.passed or not (dispatch and (waited.performance_only or waited.awaited_cancelled)):
             return waited
         runs = client.list_nightly_runs(release_sha)
 
@@ -531,7 +617,8 @@ class GitHubActionsClient:
         return self._paged(url, "workflow_runs")
 
     def list_run_jobs(self, run_id: int) -> list[dict[str, Any]]:
-        query = urllib.parse.urlencode({"filter": "latest", "per_page": _PAGE_SIZE})
+        # Every attempt (#8301): a cancelled re-run must not hide an earlier attempt's executed red.
+        query = urllib.parse.urlencode({"filter": "all", "per_page": _PAGE_SIZE})
         return self._paged(f"{_API_ROOT}/repos/{self._repository}/actions/runs/{int(run_id)}/jobs?{query}", "jobs")
 
     def is_ancestor(self, ancestor_sha: str, descendant_sha: str) -> bool:
