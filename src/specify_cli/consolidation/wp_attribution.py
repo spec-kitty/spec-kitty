@@ -36,7 +36,7 @@ from specify_cli.status import (
     stamp_of,
     window_opener_events,
 )
-from specify_cli.status_lanes import NEVER_STARTED_LANES
+from specify_cli.status_lanes import NEVER_STARTED_LANES, NON_AUTHORABLE_LANES
 
 from .git_probes import (
     GitProbeError,
@@ -66,6 +66,10 @@ _ENTERED_IMPLEMENTATION_LANES: frozenset[str] = WINDOW_OPENING_LANES
 _NEVER_STARTED_CANCEL_FROM: frozenset[str] = frozenset({"planned", "blocked"})
 # The only lanes a WP of a never-started lane may ever have moved INTO
 # (spec-kitty#5937) are ``status_lanes.NEVER_STARTED_LANES``.
+# The only lanes a WP of a never-started lane may ever have LEFT (spec-kitty#8309):
+# the never-started lanes plus the pre-finalize ``genesis``. A transition out of
+# any other lane proves the WP started, even when the event into it is missing.
+_NEVER_STARTED_FROM_LANES: frozenset[str] = NEVER_STARTED_LANES | NON_AUTHORABLE_LANES
 
 # ``MIGRATION_ACTOR_PREFIX`` (``specify_cli.status``): a migration-synthesized event reconstructs
 # state and never opens, closes or extends a work window (FR-011).
@@ -280,6 +284,11 @@ def lane_never_started(events: Sequence[StatusEvent], wp_ids: Iterable[str]) -> 
     lane never had a branch and has no commits a dependent lane could have
     inherited.
 
+    Every such event must also LEAVE a never-started lane or ``genesis``
+    (:data:`_NEVER_STARTED_FROM_LANES`, spec-kitty#8309). A truncated log such as
+    ``in_review -> planned -> canceled`` enters only never-started lanes, but its
+    first ``from_lane`` shows the WP was in review, so it is no proof.
+
     The proof must be positive: an empty, missing or partial log (a WP with no
     events, or canceled from a later lane with its claim missing) is never
     proof, so the caller keeps refusing.
@@ -300,6 +309,8 @@ def lane_never_started(events: Sequence[StatusEvent], wp_ids: Iterable[str]) -> 
         if event.wp_id not in ids:
             continue
         if event.to_lane not in NEVER_STARTED_LANES:
+            return False
+        if event.from_lane not in _NEVER_STARTED_FROM_LANES:
             return False
         if event.to_lane == "canceled" and event.from_lane in _NEVER_STARTED_CANCEL_FROM:
             canceled_unstarted.add(event.wp_id)
