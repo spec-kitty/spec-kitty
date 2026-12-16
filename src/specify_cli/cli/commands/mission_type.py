@@ -1161,7 +1161,7 @@ def _delete_legacy_coordination_branch(repo_root: Path, meta_path: Path) -> None
     meta = load_meta(meta_path.parent, allow_missing=True, on_malformed="none")
     coord_branch = meta.get("coordination_branch") if isinstance(meta, dict) else None
     if coord_branch:
-        target = meta.get("target_branch") if isinstance(meta, dict) else None
+        target = meta.get("target_branch") if meta else None
         _force_delete_branch_if_exists(
             repo_root, str(coord_branch), creation_base=_bookkeeping_branch_base(repo_root, str(coord_branch), str(target) if target else None)
         )

@@ -11,6 +11,7 @@ from typer.testing import CliRunner
 from specify_cli import acceptance as acc
 from specify_cli import app as cli_app
 from specify_cli.acceptance.matrix import AcceptanceCriterion, AcceptanceMatrix, write_acceptance_matrix
+from specify_cli.config.path_conventions import ProjectPathConventions
 from specify_cli.lanes.persistence import require_lanes_json
 from tests.lane_test_utils import commit_lane_implementation, write_single_lane_manifest
 from tests.terminus.conftest import declare_owned_files, record_evidence_prerequisites
@@ -1007,7 +1008,7 @@ def test_override_read_exactly_once_per_accept_run(feature_repo: Path, mission_s
     fake_mission = _software_dev_fake_mission()
     with (
         patch("specify_cli.acceptance.get_mission_for_feature", return_value=fake_mission),
-        patch("specify_cli.acceptance.summary_core.load_project_path_conventions", return_value={}) as spy,
+        patch("specify_cli.acceptance.summary_core.load_project_path_conventions", return_value=ProjectPathConventions()) as spy,
     ):
         acc.collect_feature_summary(feature_repo, mission_slug, strict_metadata=True, mutate_matrix=False)
 

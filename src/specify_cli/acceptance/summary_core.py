@@ -312,12 +312,9 @@ def _path_conventions_waiver_effect(planning_read_dir: Path, run_reason: str | N
 
 def _overrides_for(repo_root: Path, mission_type: str) -> dict[str, str]:
     """The project's overrides for ``mission_type``: per-type over flat, key by key (#7748)."""
-    conventions = load_project_path_conventions(repo_root)
-    if isinstance(conventions, ProjectPathConventions):
-        overrides: dict[str, str] = conventions.for_mission_type(mission_type)
-        return overrides
-    # A plain mapping (a test double of the reader) carries flat overrides only.
-    return {str(key): str(value) for key, value in conventions.items()}
+    conventions: ProjectPathConventions = load_project_path_conventions(repo_root)
+    overrides: dict[str, str] = conventions.for_mission_type(mission_type)
+    return overrides
 
 
 def evaluate_path_conventions(

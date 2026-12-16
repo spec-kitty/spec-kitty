@@ -184,7 +184,7 @@ _LINE_CONTEXT_MARKER_PATTERN = re.compile(r"follow-up:|baseline-red", re.IGNOREC
 # Extend these lists judiciously -- they are the single definition consumed by
 # :func:`classify_occurrence`.
 _POSITIONAL_CONTEXT_MARKER_PATTERN = re.compile(
-    r"^\s*see\s*#|(?:parent|epic)\b[^#\n]{0,12}#",
+    r"(?:^\s*see\s*#)|(?:(?:parent|epic)\b[^#\n]{0,12}#)",
     re.IGNORECASE,
 )
 
