@@ -1,8 +1,8 @@
 {
-  "event_count": 3,
-  "last_event_id": "01M9ZKV05MPP34WQBSXR3GH2K8",
-  "materialized_at": "2026-12-16T14:24:26.796463+00:00",
-  "mission_number": "",
+  "event_count": 7,
+  "last_event_id": "01M9ZN352SJB33N0B9YHZR8TPH",
+  "materialized_at": "2026-12-16T14:46:22.553801+00:00",
+  "mission_number": "270",
   "mission_slug": "release-gate-cancelled-verdict-01M9ZKN7",
   "mission_type": "software-dev",
   "schema_version": 2,
@@ -11,28 +11,45 @@
     "blocked": 0,
     "canceled": 0,
     "claimed": 0,
-    "done": 0,
+    "done": 1,
     "for_review": 0,
-    "in_progress": 1,
+    "in_progress": 0,
     "in_review": 0,
     "planned": 0
   },
   "work_packages": {
     "WP01": {
-      "actor": "claude",
-      "agent": "claude",
+      "actor": "merge",
+      "agent": "claude::reviewer-renata",
       "agent_profile": "__resolved_profile_absent__",
       "agent_profile_version": "__resolved_profile_version_absent__",
       "force_count": 0,
       "implementer_of_record": "claude",
-      "lane": "in_progress",
-      "last_event_id": "01M9ZKV05MPP34WQBSXR3GH2K8",
-      "last_transition_at": "2026-12-16T14:24:26.796463+00:00",
+      "lane": "done",
+      "last_event_id": "01M9ZN352SJB33N0B9YHZR8TPH",
+      "last_transition_at": "2026-12-16T14:46:22.553801+00:00",
       "model": "__resolved_model_absent__",
+      "notes": [
+        "Red tests a416593f9, fix 6710f6660; tests/ci 3462 passed",
+        "Review passed: adversarial reviewer subagent (same session, separate context; given diff, issue and invariants only). 1 blocker (a job timeout reads cancelled) folded in 4393dd119; 4 minor/nit folded or covered; re-check minor recorded as ADR residual. Not independent of the implementing session."
+      ],
       "provider": "__resolved_provider_absent__",
-      "role": "implementer",
-      "shell_pid": 3073,
-      "shell_pid_created_at": "1797431059.6"
+      "review_result": {
+        "feedback_path": "kitty-specs/release-gate-cancelled-verdict-01M9ZKN7/tasks/WP01-cancelled-not-a-verdict/review-cycle-1.md",
+        "reference": "review-cycle://release-gate-cancelled-verdict-01M9ZKN7/WP01-cancelled-not-a-verdict/review-cycle-1.md",
+        "reviewer": "claude::reviewer-renata",
+        "verdict": "approved"
+      },
+      "role": "reviewer",
+      "shell_pid": 11912,
+      "shell_pid_created_at": "1797432229.67",
+      "subtasks": {
+        "T001": "done",
+        "T002": "done",
+        "T003": "done",
+        "T004": "done",
+        "T005": "done"
+      }
     }
   }
 }

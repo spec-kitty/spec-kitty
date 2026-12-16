@@ -1,7 +1,7 @@
 {
   "rows": {
     "#5043": {
-      "evidence_ref": "<link or commit>",
+      "evidence_ref": "cited in spec C-001 as a non-goal: #5043's publish refusals are unchanged",
       "fr": null,
       "nfr": null,
       "repo": null,
@@ -9,11 +9,11 @@
       "scope": null,
       "source_file": "spec.md",
       "title": "<fill at WP-implementation time>",
-      "verdict": "unknown",
+      "verdict": "not-applicable",
       "wp": null
     },
     "#8301": {
-      "evidence_ref": "<link or commit>",
+      "evidence_ref": "commits 5c3336366 (red), b4799e8c7 (fix with its review fold), 9527ed28b (landing-pass negative test)",
       "fr": null,
       "nfr": null,
       "repo": null,
@@ -21,8 +21,8 @@
       "scope": null,
       "source_file": "spec.md",
       "title": "<fill at WP-implementation time>",
-      "verdict": "unknown",
-      "wp": null
+      "verdict": "fixed",
+      "wp": "WP01"
     }
   },
   "schema_version": 1
