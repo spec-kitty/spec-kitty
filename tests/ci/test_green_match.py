@@ -719,8 +719,9 @@ def test_A1_matched_attempt_must_be_the_marker_attempt() -> None:
 def test_A3_a_dispatch_replay_of_a_skip_run_repoints_identically() -> None:
     """The core takes no event input, so a ``workflow_dispatch`` replay cannot differ."""
     assert "event" not in inspect.signature(green_match.effective_source).parameters
-    assert resolve() == resolve()
-    assert resolve().repointed is True
+    first, second = resolve(), resolve()
+    assert first == second
+    assert first.repointed is True
 
 
 def test_A4_marker_from_an_earlier_attempt_does_not_repoint_a_later_attempt() -> None:

@@ -184,7 +184,8 @@ def test_key_changes_when_the_committed_tree_changes(repo: Path) -> None:
     ],
 )
 def test_key_changes_with_the_collecting_environment(repo: Path, change: dict[str, Any]) -> None:
-    assert _key(repo) == _key(repo), "control: the baseline key is stable"
+    first, second = _key(repo), _key(repo)
+    assert first == second, "control: the baseline key is stable"
 
     assert _key(repo, **change) != _key(repo)
 
