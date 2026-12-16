@@ -183,7 +183,7 @@ ADR-fit.
 def _git_init_minimal(repo_root: Path) -> None:
     """Initialise a git repo so charter resolution accepts the project root.
 
-    `charter.resolution.NotInsideRepositoryError` is raised when the resolver
+    `kernel.repo_root.NotInsideRepositoryError` is raised when the resolver
     cannot find a `.git/` ancestor; we satisfy that precondition here so the
     governance-contract tests fail for the real (payload) reason rather than
     for missing git infrastructure.

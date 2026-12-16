@@ -2,7 +2,7 @@
 
 This module is self-contained. WP03 will register it into the main
 ``charter`` CLI as a sub-command group. The canonical-root resolver is
-sourced from ``charter.resolution.resolve_canonical_repo_root`` (WP02),
+sourced from ``kernel.repo_root.resolve_canonical_repo_root`` (WP02),
 which uses ``git rev-parse --git-common-dir`` to return the main checkout
 correctly under both plain checkouts and linked worktrees.
 
@@ -30,7 +30,7 @@ from charter.bundle import (
     CharterBundleManifest,
     validate_synthesis_state,
 )
-from charter.resolution import (
+from kernel.repo_root import (
     GitCommonDirUnavailableError,
     NotInsideRepositoryError,
     resolve_canonical_repo_root,

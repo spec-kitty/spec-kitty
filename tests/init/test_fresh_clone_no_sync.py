@@ -111,7 +111,7 @@ def _assert_charter_yaml_resolved(repo_root: Path) -> None:
 
 
 def _clear_resolver_cache() -> None:
-    from charter.resolution import resolve_canonical_repo_root
+    from kernel.repo_root import resolve_canonical_repo_root
 
     resolve_canonical_repo_root.cache_clear()
 
@@ -166,7 +166,7 @@ def test_no_importerror_or_repo_errors_on_fresh_clone(tmp_path: Path) -> None:
     well-formed fresh clone, and we do not hit import-time breakage.
     """
     from charter.activation.context import build_charter_context
-    from charter.resolution import (
+    from kernel.repo_root import (
         GitCommonDirUnavailableError,
         NotInsideRepositoryError,
     )

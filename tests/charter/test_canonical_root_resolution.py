@@ -1,4 +1,4 @@
-"""Tests for ``charter.resolution.resolve_canonical_repo_root``.
+"""Tests for ``kernel.repo_root.resolve_canonical_repo_root``.
 
 Exercises every row of the R-2 behavioral matrix from
 ``contracts/canonical-root-resolver.contract.md``.
@@ -12,7 +12,7 @@ from unittest.mock import MagicMock, patch
 
 import pytest
 
-from charter.resolution import (    GitCommonDirUnavailableError,
+from kernel.repo_root import (    GitCommonDirUnavailableError,
     NotInsideRepositoryError,
     resolve_canonical_repo_root,
 )

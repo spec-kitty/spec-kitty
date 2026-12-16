@@ -207,7 +207,7 @@ class TestValidateCLI:
         """Arrange: cwd is not inside a git repo;
         Act: invoke bundle validate;
         Assert: exit code 2."""
-        from charter.resolution import NotInsideRepositoryError
+        from kernel.repo_root import NotInsideRepositoryError
 
         with patch("specify_cli.cli.commands.charter_bundle.resolve_canonical_repo_root", side_effect=NotInsideRepositoryError("not a repo")):
             result = runner.invoke(app, ["validate"])

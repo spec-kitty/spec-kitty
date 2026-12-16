@@ -59,11 +59,11 @@ def _write_charter_files(
     ``resolve_project_governance`` reads ``charter.activation.sync.load_governance_config``
     / ``load_directives_config``, which source ``charter.yaml``'s
     ``governance:`` / ``directives:`` sections directly. Writes at the
-    CANONICAL root (``charter.resolution.resolve_canonical_repo_root(root)``),
+    CANONICAL root (``kernel.repo_root.resolve_canonical_repo_root(root)``),
     which the ``tests/charter/conftest.py`` autouse git-init fixture makes
     equal to ``root`` itself.
     """
-    from charter.resolution import resolve_canonical_repo_root
+    from kernel.repo_root import resolve_canonical_repo_root
     from ruamel.yaml import YAML
 
     yaml = YAML()

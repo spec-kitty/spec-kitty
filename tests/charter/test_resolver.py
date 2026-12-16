@@ -56,7 +56,7 @@ def _write_charter_files(
     helper nests them under the two charter.yaml keys instead of writing
     two standalone files.
 
-    Writes at the CANONICAL root (``charter.resolution.
+    Writes at the CANONICAL root (``kernel.repo_root.
     resolve_canonical_repo_root(root)``), not necessarily ``root`` itself:
     the loaders anchor every read there (FR-010 worktree transparency), and
     several callers in this file pass a *subdirectory* of the
@@ -65,7 +65,7 @@ def _write_charter_files(
     subdirectory, so the fixture must write where the reader will actually
     look.
     """
-    from charter.resolution import resolve_canonical_repo_root
+    from kernel.repo_root import resolve_canonical_repo_root
     from ruamel.yaml import YAML
 
     yaml = YAML()

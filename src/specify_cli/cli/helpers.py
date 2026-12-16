@@ -16,13 +16,10 @@ from rich.text import Text
 from typer.core import TyperCommand, TyperGroup, TyperOption
 
 # Deferred (TYPE_CHECKING + function-local in git_resolution_failure_message):
-# charter.resolution's module-level import chain (jsonschema/rfc3987) is the
-# heaviest single import every CLI startup paid, including the per-tool-call
-# live-work hook path (#4353 fix round) — and these two names are only needed
-# on the rare git-resolution failure path, where the raiser has already
-# imported charter.resolution to raise the exception in the first place.
+# these two names are only needed on the rare git-resolution failure path, where
+# the raiser has already imported kernel.repo_root to raise the exception.
 if TYPE_CHECKING:
-    from charter.resolution import GitCommonDirUnavailableError, NotInsideRepositoryError
+    from kernel.repo_root import GitCommonDirUnavailableError, NotInsideRepositoryError
 
     # Annotate typer-built objects with the click typer actually uses: typer>=0.26
     # vendors click as ``typer._click`` and its classes share no types with the
@@ -476,7 +473,7 @@ def git_resolution_failure_message(
     told exactly that -- never handed a raw traceback or a "re-run init"
     misdirection.
     """
-    from charter.resolution import NotInsideRepositoryError
+    from kernel.repo_root import NotInsideRepositoryError
 
     if isinstance(exc, NotInsideRepositoryError):
         return f"This project is not inside a git repository. Run `git init` (and an initial commit) in {project_root} -- see the spec-kitty init output."
@@ -493,7 +490,7 @@ def exit_git_resolution_failure(
 ) -> NoReturn:
     """Render the git-resolution failure actionable message and exit 1 (#4123).
 
-    Shared command-layer catch for the ``charter.resolution`` errors that
+    Shared command-layer catch for the ``kernel.repo_root`` errors that
     escape when a ``spec-kitty init``-ed project was never ``git init``-ed.
     Callers that need their own console/JSON envelope (e.g. the charter
     subcommands' ``--json`` contract) build the text with

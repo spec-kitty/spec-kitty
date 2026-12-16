@@ -58,7 +58,7 @@ def _write_charter_files(
     ``tests/charter/conftest.py`` autouse git-init fixture makes equal to
     ``root`` itself.
     """
-    from charter.resolution import resolve_canonical_repo_root
+    from kernel.repo_root import resolve_canonical_repo_root
     from ruamel.yaml import YAML
 
     yaml = YAML()

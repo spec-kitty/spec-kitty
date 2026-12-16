@@ -96,7 +96,7 @@ def _add_linked_worktree(main_root: Path, worktree_root: Path, branch: str) -> P
 
 
 def _clear_resolver_cache() -> None:
-    from charter.resolution import resolve_canonical_repo_root
+    from kernel.repo_root import resolve_canonical_repo_root
 
     resolve_canonical_repo_root.cache_clear()
 

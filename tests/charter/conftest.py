@@ -127,7 +127,7 @@ def _git_init_tmp_path(request: pytest.FixtureRequest) -> None:
     yield
     # Drop the cache so paths from previous tests don't shadow this one.
     try:
-        from charter.resolution import resolve_canonical_repo_root
+        from kernel.repo_root import resolve_canonical_repo_root
 
         resolve_canonical_repo_root.cache_clear()
     except Exception:

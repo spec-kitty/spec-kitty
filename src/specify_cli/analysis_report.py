@@ -12,7 +12,7 @@ from typing import Any
 from ruamel.yaml import YAML
 
 from charter.bundle import CHARTER_MD, CHARTER_YAML
-from charter.resolution import (
+from kernel.repo_root import (
     NotInsideRepositoryError,
     resolve_canonical_repo_root,
 )

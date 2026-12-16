@@ -115,7 +115,7 @@ invariant is unchanged from v1.0.0 and MUST NOT be relaxed; keeping
 ## Canonical-root contract
 
 All readers resolve the canonical project root through a single helper —
-`charter.resolution.resolve_canonical_repo_root()` — which correctly maps a
+`kernel.repo_root.resolve_canonical_repo_root()` — which correctly maps a
 worktree path back to its main-checkout location. See
 [`contracts/canonical-root-resolver.contract.md`](https://github.com/spec-kitty/spec-kitty/blob/main/kitty-specs/unified-charter-bundle-chokepoint-01KP5Q2G/contracts/canonical-root-resolver.contract.md)
 for the full contract (unchanged by the v2.0.0 inversion).

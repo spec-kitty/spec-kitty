@@ -39,7 +39,7 @@ def test_exit_git_resolution_failure_exits_1(
     import typer
     from rich.console import Console
 
-    from charter.resolution import NotInsideRepositoryError
+    from kernel.repo_root import NotInsideRepositoryError
     from specify_cli.cli import helpers as helpers_mod
     from specify_cli.cli.helpers import exit_git_resolution_failure
 
@@ -62,7 +62,7 @@ def test_exit_git_resolution_failure_json_envelope(
 
     import typer
 
-    from charter.resolution import NotInsideRepositoryError
+    from kernel.repo_root import NotInsideRepositoryError
     from specify_cli.cli.helpers import exit_git_resolution_failure
 
     with pytest.raises(typer.Exit) as excinfo:

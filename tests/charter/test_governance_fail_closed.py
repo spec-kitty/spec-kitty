@@ -26,7 +26,7 @@ _CANONICAL_BODY = "charter:\n  selected_directives:\n    - DIRECTIVE_001\n"
 
 def _write_governance_section(root: Path, governance_body: str) -> Path:
     """Write ``governance_body`` under ``charter.yaml``'s ``governance:`` key at the canonical root."""
-    from charter.resolution import resolve_canonical_repo_root
+    from kernel.repo_root import resolve_canonical_repo_root
 
     yaml = YAML()
     root.mkdir(parents=True, exist_ok=True)
@@ -121,7 +121,7 @@ def test_doctor_reports_the_retired_key_instead_of_dropping_it(tmp_path: Path) -
 
 @pytest.mark.parametrize("body", ["governance: [not, a, mapping]\n", "governance: {unclosed\n"], ids=["non-mapping", "malformed"])
 def test_retired_key_check_ignores_what_it_cannot_read(tmp_path: Path, body: str) -> None:
-    from charter.resolution import resolve_canonical_repo_root
+    from kernel.repo_root import resolve_canonical_repo_root
     from specify_cli.cli.commands._charter_pack_collect import _run_retired_governance_key_check
     from specify_cli.cli.commands._charter_pack_health import CharterPackHealthReport
 
