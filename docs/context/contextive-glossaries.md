@@ -113,10 +113,12 @@ the map's `scopes` reference seven.
 
 ## Keeping the generated files current
 
-CI runs `python scripts/generate_contextive_glossaries.py check` on every pull request in the
-`docs-lint` job (and locally via `make docs-lint`), and
-`tests/cross_cutting/encoding/test_contextive_traceability.py` verifies both the scope mapping and
-that every committed generated file matches a fresh generation.
+The gate is the `docs-lint` job in `.github/workflows/ci-router.yml`: it runs
+`python scripts/generate_contextive_glossaries.py check` on every pull request (`make docs-lint`
+runs the same check locally). `check` fails when a committed generated file differs from a fresh
+generation, or when a scope in `contextive-map.yaml` names a directory that does not exist. The
+tests in `tests/cross_cutting/encoding/test_contextive_traceability.py` exercise the generator on
+fixtures and parse the real context pages; they do not repeat the drift check.
 Run `check` yourself after you edit a page under `docs/context/`, and commit the regenerated file
 with the page. `check` exits 1 and names each stale or missing file.
 
