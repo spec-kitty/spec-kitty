@@ -934,3 +934,235 @@ def test_a_refused_dispatch_names_githubs_reason_without_the_token(monkeypatch: 
     assert "HTTP 403 for POST" in message
     assert "Resource not accessible by personal access token" in message
     assert _FAKE_TOKEN not in message
+
+
+# ---------------------------------------------------------------------------
+# #8301: a cancelled nightly is not a verdict; the gate never gives up on, or
+# judges past, the nightly it is waiting for.
+# ---------------------------------------------------------------------------
+
+
+def _attempt_jobs(*conclusions: str) -> list[dict[str, Any]]:
+    """The performance job of each attempt, newest attempt first (as ``filter=all`` may list them)."""
+    count = len(conclusions)
+    return [{"name": _PERF_JOB_NAME, "conclusion": conclusion, "run_attempt": count - index} for index, conclusion in enumerate(conclusions)]
+
+
+def test_a_cancelled_newest_performance_job_is_not_a_verdict_and_an_older_green_decides() -> None:
+    # v4.0.0rc9: run 49620327351 was cancelled (a run-level cancel) and became the newest "verdict".
+    client = FakeClient(
+        [[_run(1, "completed", "success")]],
+        perf_runs=[_perf_run(10, sha=_ANCESTOR_SHA, age=timedelta(days=3)), _perf_run(11, sha=_ANCESTOR_SHA, age=timedelta(days=1)) | {"conclusion": "cancelled"}],
+        jobs={10: _jobs("success"), 11: _jobs("cancelled")},
+    )
+    result = mod.run_release_gate(client, tag=_TAG, dispatch=False, timeout=100, poll_interval=10)
+
+    assert result.passed is True, result.summary
+    assert "run 10" in result.summary
+
+
+def test_find_performance_verdict_skips_a_cancelled_run() -> None:
+    client = FakeClient(
+        [[]],
+        perf_runs=[_perf_run(10, age=timedelta(days=3)), _perf_run(11, age=timedelta(days=1)) | {"conclusion": "cancelled"}],
+        jobs={10: _jobs("success"), 11: _jobs("cancelled")},
+    )
+    verdict = mod.find_performance_verdict(client, _SHA, now=_NOW)
+
+    assert verdict is not None
+    assert verdict.run["id"] == 10
+    assert verdict.green is True
+
+
+def test_a_cancelled_rerun_never_hides_an_executed_red_from_an_earlier_attempt() -> None:
+    # Attempt 1's performance job failed; a re-run (attempt 2) was cancelled. The red stands.
+    client = FakeClient(
+        [[_run(1, "completed", "success")]],
+        perf_runs=[_perf_run(10, age=timedelta(days=3)), _perf_run(11, age=timedelta(days=1)) | {"conclusion": "cancelled"}],
+        jobs={10: _jobs("success"), 11: _attempt_jobs("cancelled", "failure")},
+    )
+    result = mod.run_release_gate(client, tag=_TAG, dispatch=False, timeout=100, poll_interval=10)
+
+    assert result.passed is False
+    assert "run 11" in result.summary
+    assert "concluded 'failure'" in result.summary
+    assert "Fix the red" in result.summary
+
+
+def test_a_rerun_that_went_green_after_a_red_attempt_is_a_green_verdict() -> None:
+    # Positive control for the per-attempt reading: the newest EXECUTED attempt decides.
+    client = FakeClient(
+        [[_run(1, "completed", "success")]],
+        perf_runs=[_perf_run(11)],
+        jobs={11: _attempt_jobs("success", "failure")},
+    )
+    result = mod.run_release_gate(client, tag=_TAG, dispatch=False, timeout=100, poll_interval=10)
+
+    assert result.passed is True, result.summary
+
+
+def test_a_cancelled_only_performance_verdict_names_the_dispatch_remedy_not_a_fix() -> None:
+    client = FakeClient(
+        [[_run(1, "completed", "success")]],
+        perf_runs=[_perf_run(11) | {"conclusion": "cancelled"}],
+        jobs={11: _jobs("cancelled")},
+    )
+    result = mod.run_release_gate(client, tag=_TAG, dispatch=False, timeout=100, poll_interval=10)
+
+    assert result.passed is False
+    assert "remedy: dispatch ci-nightly by the release tag" in result.summary
+    assert f"gh workflow run ci-nightly.yml --ref {_TAG}" in result.summary
+    assert "Fix the red" not in result.summary
+
+
+def test_a_cancelled_awaited_same_sha_run_with_dispatch_dispatches_instead_of_reading_red() -> None:
+    # Release 49625180770: the awaited nightly 49620327351 ended cancelled and the gate
+    # refused "concluded non-success" without dispatching, although --dispatch was set.
+    clock = FakeClock()
+    batches = [
+        [_run(1, "in_progress")],
+        [_run(1, "completed", "cancelled")],
+        [_run(1, "completed", "cancelled"), _run(2, "in_progress")],
+        [_run(1, "completed", "cancelled"), _run(2, "completed", "success")],
+    ]
+    client = FakeClient(
+        batches,
+        jobs={1: _jobs("cancelled"), 2: _jobs("success")},
+        recent_by_poll=[[], [_perf_run(1) | {"conclusion": "cancelled"}], [_perf_run(1) | {"conclusion": "cancelled"}], [_perf_run(1) | {"conclusion": "cancelled"}, _perf_run(2, age=timedelta(minutes=5))]],
+    )
+    result = mod.run_release_gate(client, tag=_TAG, dispatch=True, timeout=1000, poll_interval=10, sleep=clock.sleep, monotonic=clock.monotonic)
+
+    assert client.dispatched == [{"ref": _TAG, "mode": "full"}]
+    assert result.passed is True, result.summary
+
+
+def test_a_cancelled_awaited_same_sha_run_without_dispatch_names_it_and_the_remedy() -> None:
+    clock = FakeClock()
+    client = FakeClient(
+        [[_run(1, "in_progress")], [_run(1, "completed", "cancelled")]],
+        jobs={1: _jobs("cancelled")},
+        recent_by_poll=[[], [_perf_run(1) | {"conclusion": "cancelled"}]],
+    )
+    result = mod.run_release_gate(client, tag=_TAG, dispatch=False, timeout=1000, poll_interval=10, sleep=clock.sleep, monotonic=clock.monotonic)
+
+    assert result.passed is False
+    assert "run 1" in result.summary
+    assert "cancelled" in result.summary
+    assert "not a verdict" in result.summary
+    assert f"gh workflow run ci-nightly.yml --ref {_TAG}" in result.summary
+    assert client.dispatched == []
+
+
+def test_a_failed_awaited_run_beside_a_cancelled_one_is_still_red() -> None:
+    clock = FakeClock()
+    client = FakeClient(
+        [[_run(1, "in_progress"), _run(2, "in_progress")], [_run(1, "completed", "cancelled"), _run(2, "completed", "failure")]],
+        jobs={1: _jobs("cancelled"), 2: _jobs("failure")},
+    )
+    result = mod.run_release_gate(client, tag=_TAG, dispatch=True, timeout=1000, poll_interval=10, sleep=clock.sleep, monotonic=clock.monotonic)
+
+    assert result.passed is False
+    assert "concluded non-success" in result.summary
+    assert client.dispatched == []
+
+
+def test_the_dispatched_run_is_judged_even_before_the_completed_listing_shows_it() -> None:
+    # Release 49724502280 attempt 1: the dispatched run 49724734847 completed green at
+    # 06:14:22Z; 15 s later the gate refused on the older cancelled run 49620327351,
+    # because the completed-runs listing had not caught up with the per-SHA listing.
+    clock = FakeClock()
+    cancelled = _perf_run(11, sha=_ANCESTOR_SHA, age=timedelta(hours=11)) | {"conclusion": "cancelled"}
+    dispatched_green = _perf_run(2, age=timedelta(hours=1)) | {"head_branch": _TAG}
+    batches = [
+        [_run(1, "completed", "success")],
+        [_run(1, "completed", "success"), dispatched_green | {"status": "in_progress", "conclusion": None}],
+        [_run(1, "completed", "success"), dispatched_green],
+    ]
+    client = FakeClient(
+        batches,
+        jobs={1: _jobs("skipped"), 11: _jobs("cancelled"), 2: _jobs("success")},
+        recent_by_poll=[[cancelled], [cancelled], [cancelled]],
+    )
+    result = mod.run_release_gate(client, tag=_TAG, dispatch=True, timeout=1000, poll_interval=10, sleep=clock.sleep, monotonic=clock.monotonic)
+
+    assert result.passed is True, result.summary
+    assert "run 2" in result.summary
+
+
+def test_the_dispatched_run_still_in_flight_at_the_deadline_is_named_with_the_rerun_remedy() -> None:
+    clock = FakeClock()
+    client = FakeClient(
+        [[_run(1, "completed", "success")], [_run(1, "completed", "success"), _run(2, "in_progress")]],
+        perf_runs=[_perf_run(11, sha=_ANCESTOR_SHA) | {"conclusion": "failure"}],
+        jobs={1: _jobs("skipped"), 11: _jobs("failure")},
+    )
+    result = mod.run_release_gate(client, tag=_TAG, dispatch=True, timeout=100, poll_interval=10, sleep=clock.sleep, monotonic=clock.monotonic)
+
+    assert result.passed is False
+    assert "timed out" in result.summary
+    assert "nightly run 2 is still running" in result.summary
+    assert "re-run the release once it completes" in result.summary
+    assert "do not dispatch another nightly" in result.summary
+    # Never a verdict drawn from older data in place of the run being waited for.
+    assert "run 11" not in result.summary
+
+
+def test_an_awaited_in_flight_run_at_the_deadline_is_named_without_dispatch() -> None:
+    clock = FakeClock()
+    client = FakeClient([[_run(7, "in_progress")]])
+    result = mod.run_release_gate(client, tag=_TAG, dispatch=False, timeout=100, poll_interval=10, sleep=clock.sleep, monotonic=clock.monotonic)
+
+    assert result.passed is False
+    assert "nightly run 7 is still running" in result.summary
+    assert "re-run the release once it completes" in result.summary
+
+
+def test_a_dispatched_run_that_never_appears_says_so_at_the_deadline() -> None:
+    clock = FakeClock()
+    client = FakeClient([[]])
+    result = mod.run_release_gate(client, tag=_TAG, dispatch=True, timeout=100, poll_interval=10, sleep=clock.sleep, monotonic=clock.monotonic)
+
+    assert result.passed is False
+    assert "timed out" in result.summary
+    assert "never appeared" in result.summary
+
+
+def test_the_default_wait_covers_a_nightly_as_long_as_the_longest_recent_dispatch() -> None:
+    # The two newest dispatched nightlies took 60.1 and 74.4 minutes; the old 60-minute
+    # default gave up on both (grounding §3).
+    clock = FakeClock()
+    polls_in_flight = (75 * 60) // 30
+    batches = [[_run(1, "completed", "success")]] + [[_run(1, "completed", "success"), _run(2, "in_progress")]] * polls_in_flight
+    batches.append([_run(1, "completed", "success"), _run(2, "completed", "success")])
+    recent = [[]] * (polls_in_flight + 1) + [[_perf_run(2, age=timedelta(minutes=75))]]
+    client = FakeClient(batches, jobs={2: _jobs("success")}, recent_by_poll=recent)
+    result = mod.run_release_gate(client, tag=_TAG, dispatch=True, sleep=clock.sleep, monotonic=clock.monotonic)
+
+    assert result.passed is True, result.summary
+
+
+def test_a_real_red_performance_verdict_names_the_fix_remedy() -> None:
+    client = FakeClient(
+        [[_run(1, "completed", "success")]],
+        perf_runs=[_perf_run(11) | {"conclusion": "failure"}],
+        jobs={11: _jobs("failure")},
+    )
+    result = mod.run_release_gate(client, tag=_TAG, dispatch=False, timeout=100, poll_interval=10)
+
+    assert result.passed is False
+    assert "is red" in result.summary
+    assert "Fix the red, then dispatch ci-nightly by the release tag" in result.summary
+
+
+def test_real_client_lists_jobs_of_every_attempt(monkeypatch: pytest.MonkeyPatch) -> None:
+    seen: list[str] = []
+
+    def _fake_request(self: Any, method: str, url: str, payload: dict[str, Any] | None = None) -> Any:
+        seen.append(url)
+        return {"jobs": [{"name": _PERF_JOB_NAME, "conclusion": "success", "run_attempt": 1}]}
+
+    monkeypatch.setattr(mod.GitHubActionsClient, "_request", _fake_request)
+    jobs = mod.GitHubActionsClient("o/r", _FAKE_TOKEN).list_run_jobs(42)
+
+    assert len(jobs) == 1
+    assert "filter=all" in seen[0]
