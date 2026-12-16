@@ -1172,6 +1172,22 @@ def test_a_performance_job_cancelled_by_its_own_timeout_in_a_run_that_was_not_ca
     assert "concluded 'cancelled'" in result.summary
 
 
+def test_a_run_cancelled_after_its_performance_job_failed_is_red() -> None:
+    # Landing-pass fold (#8301): a run-level cancel drops only a performance job the cancel
+    # stopped. A performance job that had already failed in that attempt keeps the run red,
+    # and an older green never outvotes it.
+    client = FakeClient(
+        [[_run(1, "completed", "success")]],
+        perf_runs=[_perf_run(10, sha=_ANCESTOR_SHA, age=timedelta(days=3)), _perf_run(11, sha=_ANCESTOR_SHA, age=timedelta(days=1)) | {"conclusion": "cancelled"}],
+        jobs={10: _jobs("success"), 11: _jobs("failure")},
+    )
+    result = mod.run_release_gate(client, tag=_TAG, dispatch=False, timeout=100, poll_interval=10)
+
+    assert result.passed is False
+    assert "run 11" in result.summary
+    assert "concluded 'failure'" in result.summary
+
+
 def test_a_run_that_completed_between_the_two_listings_keeps_its_completed_record() -> None:
     # Review finding: the per-SHA listing still says in progress; the completed-runs
     # listing, read after it, already shows the run completed red. The red decides.
