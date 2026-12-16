@@ -1005,7 +1005,7 @@ def _recompile_catalog_best_effort(repo_root: Path) -> None:
 
     (1) ``recompile_catalog``'s bootstrap branch (``charter.yaml`` absent)
     resolves the canonical repo root via git
-    (:func:`charter.resolution.resolve_canonical_repo_root`, reached through
+    (:func:`kernel.repo_root.resolve_canonical_repo_root`, reached through
     ``compiler._bootstrap_charter_yaml`` ->
     ``sync.load_governance_config``/``load_directives_config``) -- a
     precondition ``activate``/``deactivate`` themselves have never required:
@@ -1046,7 +1046,7 @@ def _recompile_catalog_best_effort(repo_root: Path) -> None:
     """
     from charter.activation.compiler import WholeKindUnresolvedError  # noqa: PLC0415
     from charter.activation.kind_vocabulary import UnknownArtifactIdError  # noqa: PLC0415
-    from charter.resolution import GitCommonDirUnavailableError, NotInsideRepositoryError  # noqa: PLC0415
+    from kernel.repo_root import GitCommonDirUnavailableError, NotInsideRepositoryError  # noqa: PLC0415
 
     try:
         recompile_catalog(repo_root)

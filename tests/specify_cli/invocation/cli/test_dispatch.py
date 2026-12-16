@@ -928,7 +928,7 @@ def test_dispatch_non_git_project_exits_1_with_git_init_advice(tmp_path: Path) -
     assert "not inside a git repository" in result.output
     assert "git init" in result.output
     # The old failure mode: the exception itself reached the runner.
-    from charter.resolution import NotInsideRepositoryError
+    from kernel.repo_root import NotInsideRepositoryError
 
     assert not isinstance(result.exception, NotInsideRepositoryError)
 

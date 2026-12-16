@@ -66,7 +66,7 @@ def _canonical_root(project_path: Path) -> Path | None:
 
 @functools.lru_cache(maxsize=256)
 def _resolve_canonical_root(project_path: Path, has_git: bool) -> Path | None:
-    from charter.resolution import GitCommonDirUnavailableError, NotInsideRepositoryError, resolve_canonical_repo_root
+    from kernel.repo_root import GitCommonDirUnavailableError, NotInsideRepositoryError, resolve_canonical_repo_root
 
     del has_git  # part of the cache key only
     try:
@@ -238,7 +238,7 @@ class BaseMigration(ABC):
     runs_first: ClassVar[bool] = False
 
     #: The migration resolves the canonical repo root
-    #: (``charter.resolution.resolve_canonical_repo_root``), directly or through
+    #: (``kernel.repo_root.resolve_canonical_repo_root``), directly or through
     #: ``charter.activation.*``, which raises ``NotInsideRepositoryError`` for a
     #: project outside any git repository (#6539). A migration author who calls
     #: it sets this True; the runner (and the ``upgrade --dry-run --verbose``

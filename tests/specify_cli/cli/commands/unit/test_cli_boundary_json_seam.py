@@ -13,7 +13,7 @@ import pytest
 import typer
 from typer.testing import CliRunner
 
-from charter.resolution import GitCommonDirUnavailableError, NotInsideRepositoryError
+from kernel.repo_root import GitCommonDirUnavailableError, NotInsideRepositoryError
 from specify_cli.cli import helpers
 from specify_cli.cli.commands import _doctor_shared, doctor
 

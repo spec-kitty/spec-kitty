@@ -194,7 +194,7 @@ def test_exception_is_not_cached(tmp_path_factory: pytest.TempPathFactory) -> No
 
 def test_charter_resolver_consumes_primitive(fresh_repo: Path) -> None:
     """The charter canonical-root resolver returns the parent of the primitive's common dir."""
-    from charter.resolution import resolve_canonical_repo_root
+    from kernel.repo_root import resolve_canonical_repo_root
 
     resolve_canonical_repo_root.cache_clear()
     assert resolve_canonical_repo_root(fresh_repo) == git_common_dir(fresh_repo).parent

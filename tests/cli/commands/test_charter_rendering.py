@@ -460,7 +460,7 @@ def test_context_renders_git_init_advice_on_non_git_project(tmp_path: Path) -> N
     Act: context --action plan;
     Assert: exit 1 with the actionable git-init advice, not the generic
     'Unexpected error' envelope (#4123)."""
-    from charter.resolution import NotInsideRepositoryError
+    from kernel.repo_root import NotInsideRepositoryError
 
     project = _project(tmp_path)
 
@@ -485,7 +485,7 @@ def test_context_json_error_envelope_names_git_init_on_non_git_project(tmp_path:
     Act: context --action plan --json;
     Assert: one parseable error envelope whose message carries the
     git-init advice (#4123)."""
-    from charter.resolution import NotInsideRepositoryError
+    from kernel.repo_root import NotInsideRepositoryError
 
     project = _project(tmp_path)
 

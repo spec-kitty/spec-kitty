@@ -11,7 +11,7 @@ import typer
 from charter.activation.pack_context import ActiveCharterConfigError
 from charter.activation.api import CharterScope, CharterScopeConflict, CharterScopeNotFound
 from charter.packs import RetiredPackFieldError
-from charter.resolution import GitCommonDirUnavailableError, NotInsideRepositoryError
+from kernel.repo_root import GitCommonDirUnavailableError, NotInsideRepositoryError
 from kernel.errors import KittyInternalConsistencyError
 
 from specify_cli.cli.helpers import git_resolution_failure_message

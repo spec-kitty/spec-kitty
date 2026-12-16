@@ -1,7 +1,7 @@
 """Executed audit: every migration that resolves the canonical repo root declares the flag (#6539).
 
 The audit runs the full shipped registry against a project that is not inside
-any git repository, with ``charter.resolution.resolve_canonical_repo_root``
+any git repository, with ``kernel.repo_root.resolve_canonical_repo_root``
 instrumented at every import site. It records which migration was executing
 when the resolver was reached (directly or transitively) and requires each of
 them to declare ``requires_git_repository``. This is an execution, not a grep:
@@ -20,9 +20,9 @@ from typing import Any
 
 import pytest
 
-import charter.resolution as resolution
+import kernel.repo_root as resolution
 from specify_cli.upgrade.migrations import auto_discover_migrations
-from charter.resolution import resolve_canonical_repo_root
+from kernel.repo_root import resolve_canonical_repo_root
 from specify_cli.upgrade.migrations.base import BaseMigration, MigrationResult
 from specify_cli.upgrade.registry import MigrationRegistry
 from specify_cli.upgrade.runner import MigrationRunner

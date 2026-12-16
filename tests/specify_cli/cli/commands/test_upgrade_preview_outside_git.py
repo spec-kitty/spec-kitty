@@ -17,7 +17,7 @@ import pytest
 import typer
 from typer.testing import CliRunner
 
-from charter.resolution import GitCommonDirUnavailableError
+from kernel.repo_root import GitCommonDirUnavailableError
 from specify_cli.cli.commands.upgrade import _show_migration_plan_and_confirm, upgrade
 from specify_cli.upgrade.migrations.base import BaseMigration, MigrationResult
 

@@ -38,7 +38,7 @@ from charter.activation.charter_yaml_io import load_charter_yaml
 from charter.activation.pack_context import ActiveCharterConfigError
 from charter.hasher import is_stale
 from charter.offering.packs.retired_fields import raise_retired_field_at
-from charter.resolution import resolve_canonical_repo_root
+from kernel.repo_root import resolve_canonical_repo_root
 from charter.activation.schemas import (
     DirectivesConfig,
     GovernanceConfig,
@@ -72,7 +72,7 @@ class SyncResult:
     ``canonical_root``: ``canonical_root / .kittify/charter / files_written[i]``.
 
     ``canonical_root`` is the main-checkout project root resolved via
-    ``charter.resolution.resolve_canonical_repo_root``. It is ``None`` only
+    ``kernel.repo_root.resolve_canonical_repo_root``. It is ``None`` only
     on transient ``SyncResult`` objects produced by direct ``sync()`` calls
     that haven't been routed through the chokepoint; the chokepoint
     (``ensure_charter_bundle_fresh``) always patches a real path in via
@@ -238,7 +238,7 @@ def _load_charter_yaml_section(repo_root: Path, section: str, *, scope: CharterS
     """Return the named top-level ``charter.yaml`` section, or ``None``.
 
     Anchors path resolution on the canonical (main-checkout) root via
-    :func:`charter.resolution.resolve_canonical_repo_root` -- or on
+    :func:`kernel.repo_root.resolve_canonical_repo_root` -- or on
     ``scope.root`` when *scope* is given -- so worktree callers read the same
     ``charter.yaml`` the main checkout tracks
     (FR-010) -- mirrors the worktree-transparency contract the retired

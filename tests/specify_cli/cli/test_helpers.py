@@ -32,7 +32,7 @@ def test_git_resolution_failure_message_names_git_init(
     tmp_path: Path,
 ) -> None:
     """NotInsideRepositoryError maps to the actionable git-init advice."""
-    from charter.resolution import NotInsideRepositoryError
+    from kernel.repo_root import NotInsideRepositoryError
 
     from specify_cli.cli.helpers import git_resolution_failure_message
 
@@ -49,7 +49,7 @@ def test_git_resolution_failure_message_passes_unavailable_detail_through(
     tmp_path: Path,
 ) -> None:
     """GitCommonDirUnavailableError keeps its own recovery text verbatim."""
-    from charter.resolution import GitCommonDirUnavailableError
+    from kernel.repo_root import GitCommonDirUnavailableError
 
     from specify_cli.cli.helpers import git_resolution_failure_message
 

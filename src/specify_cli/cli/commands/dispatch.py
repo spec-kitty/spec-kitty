@@ -24,7 +24,7 @@ if TYPE_CHECKING:
 # init`-ed but never `git init`-ed; without a command-layer catch they
 # escape as a raw traceback (both the invoke() and dry_run() paths reach
 # ``build_charter_context`` -> ``ensure_charter_bundle_fresh``).
-from charter.resolution import GitCommonDirUnavailableError, NotInsideRepositoryError
+from kernel.repo_root import GitCommonDirUnavailableError, NotInsideRepositoryError
 
 from specify_cli.cli.commands._owned_checkout import (
     OP_RECORD_OWNED_CHECKOUT_HELP,

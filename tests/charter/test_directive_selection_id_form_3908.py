@@ -31,7 +31,7 @@ import yaml
 from charter.activation.api import GovernanceDiagnosticCode
 from charter.activation.compact import _resolve_governance_summary
 from charter.activation.resolver import resolve_project_governance
-from charter.resolution import resolve_canonical_repo_root
+from kernel.repo_root import resolve_canonical_repo_root
 
 pytestmark = [pytest.mark.unit]
 

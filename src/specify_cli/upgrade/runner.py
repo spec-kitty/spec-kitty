@@ -14,7 +14,7 @@ from typing import Any, cast
 from rich.console import Console
 
 from kernel.git import GitCommandError
-from charter.resolution import GitCommonDirUnavailableError, NotInsideRepositoryError, resolve_canonical_repo_root
+from kernel.repo_root import GitCommonDirUnavailableError, NotInsideRepositoryError, resolve_canonical_repo_root
 from specify_cli.core.constants import KITTIFY_DIR, WORKTREES_DIR
 from specify_cli.gitignore_manager import GitignorePathError
 from specify_cli.migration.schema_version import REQUIRED_SCHEMA_VERSION
@@ -107,7 +107,7 @@ def project_is_inside_git_repository(project_path: Path) -> bool:
     """Return True when ``project_path`` is inside a git repository (#6539).
 
     Uses the same resolver the repository-bound migrations use
-    (``charter.resolution.resolve_canonical_repo_root``), so "inside" means exactly
+    (``kernel.repo_root.resolve_canonical_repo_root``), so "inside" means exactly
     what that resolver accepts, including a project in a repository subdirectory.
     It is the one probe behind :class:`RepositoryProbe`.
     """

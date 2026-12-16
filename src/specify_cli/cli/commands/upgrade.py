@@ -66,7 +66,7 @@ from rich.markup import escape
 from rich.panel import Panel
 from rich.table import Table
 
-from charter.resolution import GitCommonDirUnavailableError
+from kernel.repo_root import GitCommonDirUnavailableError
 from specify_cli.cli.click_context import current_click_context
 from specify_cli.cli.console import console
 from specify_cli.cli.helpers import show_banner

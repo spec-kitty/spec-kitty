@@ -59,7 +59,7 @@ def warm_bundle(tmp_path_factory: pytest.TempPathFactory) -> Path:
     yaml.dump({"charter_hash": hash_content(_SAMPLE_CHARTER)}, charter_dir / "metadata.yaml")
     # Drop resolver cache so the first chokepoint call inside the test is
     # the one we measure with a clean cache state.
-    from charter.resolution import resolve_canonical_repo_root
+    from kernel.repo_root import resolve_canonical_repo_root
 
     resolve_canonical_repo_root.cache_clear()
     return repo

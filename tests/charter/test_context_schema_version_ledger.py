@@ -66,7 +66,7 @@ def project(tmp_path: Path) -> Iterator[Path]:
     subprocess.run(["git", "init", "--quiet", str(tmp_path)], check=False, capture_output=True)
     yield tmp_path
     try:
-        from charter.resolution import resolve_canonical_repo_root
+        from kernel.repo_root import resolve_canonical_repo_root
 
         resolve_canonical_repo_root.cache_clear()
     except Exception:

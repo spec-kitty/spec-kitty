@@ -102,7 +102,7 @@ def project(tmp_path: Path) -> Iterator[Path]:
     """A virgin project per test, for tests that load with ``mark_loaded=True`` (they write ``context-state.json``)."""
     yield _make_project(tmp_path)
     try:
-        from charter.resolution import resolve_canonical_repo_root
+        from kernel.repo_root import resolve_canonical_repo_root
 
         resolve_canonical_repo_root.cache_clear()
     except Exception:

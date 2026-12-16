@@ -116,7 +116,7 @@ def _git_init_and_clean_cache(tmp_path: Path) -> None:
     yield
     _reset_agent_profile_cache()
     with contextlib.suppress(Exception):
-        from charter.resolution import resolve_canonical_repo_root
+        from kernel.repo_root import resolve_canonical_repo_root
 
         resolve_canonical_repo_root.cache_clear()
 

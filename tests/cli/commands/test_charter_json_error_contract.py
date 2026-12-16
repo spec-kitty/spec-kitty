@@ -11,7 +11,7 @@ from unittest.mock import patch
 import pytest
 from typer.testing import CliRunner
 
-from charter.resolution import NotInsideRepositoryError
+from kernel.repo_root import NotInsideRepositoryError
 from charter.activation.synthesizer.errors import TopicSelectorUnresolvedError
 from specify_cli.cli.commands.charter import app as charter_app
 from specify_cli.cli.commands.charter_bundle import app as bundle_app
