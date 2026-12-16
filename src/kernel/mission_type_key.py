@@ -1,14 +1,12 @@
-"""Single boundary-safe mission-type key canonicalizer (WP-CANON, FR-012).
+"""Single mission-type key canonicalizer (WP-CANON, FR-012).
 
-This module is the canonicalizer for the mission-type key that the ``charter``
-layer and the ``specify_cli`` governance readers consume. One reader does not
-import it: ``specify_cli.mission_metadata`` reads the persisted field itself,
-because ``specify_cli.status`` imports that module and must not load the
-activation layer. ``tests/architectural/test_mission_type_reader_invariants.py``
-holds that reader to this module's answer. It lives in ``charter/`` because
-the layer rule permits ``specify_cli -> charter`` but forbids the reverse
-(C-001, ``tests/architectural/test_layer_rules.py``): placing it here lets both
-layers import it without either crossing the boundary the wrong way.
+This module is the one reader of the mission-type key recorded in a Mission's
+``meta.json``. Every reader uses it: the Mission metadata owner
+(``specify_cli.mission_metadata``, which ``specify_cli.status`` imports), the
+mission lifecycle, retrospective and diagnostics surfaces, and the ``charter``
+layer. It lives in ``kernel`` because the key is persisted Mission information
+the CLI reads whether or not any governance is in force; it moved here from
+``charter.activation`` so the status path no longer needs a held-equal copy.
 
 The canonicalizer is deliberately **pure and minimal**:
 

@@ -68,7 +68,7 @@ from charter.activation.action_grain import aggregate_action_grain
 from charter.activation.activations import ActivationEntry
 from charter.bundle import CHARTER_YAML
 from charter.activation.charter_yaml_io import load_charter_yaml
-from charter.activation.mission_type_key import canonical_mission_type_key, read_mission_type
+from kernel.mission_type_key import canonical_mission_type_key, read_mission_type
 from charter.activation.sync import require_canonical_governance
 from charter.offering.missions.capabilities import BUILTIN_TYPE_CAPABILITIES
 
@@ -833,7 +833,7 @@ def _read_meta_mission_type(feature_dir: Path) -> str | None:
 
     Loads the mission's ``meta.json`` (file I/O stays here, per the dict-in seam
     design) and delegates the field-extract + canonicalization to the one shared
-    runtime reader :func:`charter.mission_type_key.read_mission_type` (rc3 M5
+    runtime reader :func:`kernel.mission_type_key.read_mission_type` (rc3 M5
     FR-001 — the M3↔M5 reconciliation: the charter path and the CLI path resolve
     through the *same* authority so they cannot re-diverge). Reads only the
     canonical ``mission_type`` field (never legacy ``mission``, FR-002).
