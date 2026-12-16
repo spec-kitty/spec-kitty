@@ -1,7 +1,8 @@
-# Released, non-yanked spec-kitty-cli versions on PyPI, one per line (#7678).
-# Snapshot taken 2026-11-18. Read offline by tests/docs/test_cli_version_pins.py; refresh it
+# Released spec-kitty-cli versions from GitHub Releases (non-draft releases with a .whl asset),
+# plus installable PyPI-era versions (#8287).
+# Snapshot taken 2026-12-16. Read offline by tests/docs/test_cli_version_pins.py; refresh it
 # when a living page pins a newer release:
-#   curl -sS https://pypi.org/pypi/spec-kitty-cli/json | python3 -c 'import json,sys; d=json.load(sys.stdin); print(*sorted(v for v,f in d["releases"].items() if f and not all(x["yanked"] for x in f)), sep="\n")'
+#   gh api --paginate "/repos/open-kitty/spec-kitty/releases?per_page=100" --jq '.[] | select(.draft == false) | select([.assets[].name | endswith(".whl")] | any) | .tag_name | ltrimstr("v")'
 0.10.10
 0.10.11
 0.10.12
@@ -44,6 +45,7 @@
 0.4.13
 0.4.3
 0.4.4
+0.4.5
 0.4.6
 0.4.7
 0.4.8
@@ -76,6 +78,13 @@
 1.0.1
 1.0.2
 1.0.3
+2.0.10
+2.0.11
+2.0.2
+2.0.5
+2.0.7
+2.0.8
+2.0.9
 2.1.0
 2.1.1
 2.1.2
@@ -136,6 +145,7 @@
 3.2.0rc25
 3.2.0rc26
 3.2.0rc27
+3.2.0rc28
 3.2.0rc29
 3.2.0rc3
 3.2.0rc30
@@ -176,3 +186,4 @@
 4.0.0rc6
 4.0.0rc7
 4.0.0rc8
+4.0.0rc9
