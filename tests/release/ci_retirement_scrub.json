@@ -701,6 +701,7 @@
         "**/kernel/resolution.py",
         "**/kernel/git/listing.py",
         "**/kernel/git/paths.py",
+        "**/kernel/git/ref_name.py",
         "**/kernel/git/runner.py",
         "**/kernel/guarded_read.py",
         "**/charter/activation/mission_type_key.py",
