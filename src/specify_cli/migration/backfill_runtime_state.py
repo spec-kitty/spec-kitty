@@ -910,6 +910,49 @@ def _legacy_claim_slots(runtime: LegacyWPRuntime) -> dict[str, Any]:
     return {slot: value for slot in _SEEDED_CLAIM_SLOTS if (value := getattr(runtime, slot)) is not None}
 
 
+_NEVER_STARTED_LANES: frozenset[Lane] = frozenset({Lane.PLANNED, Lane.BLOCKED, Lane.CANCELED})
+
+
+def _is_authentic_never_claimed_wp(
+    stream: EventStream,
+    wp_id: str,
+    runtime: LegacyWPRuntime,
+) -> bool:
+    """True when authentic log history proves *wp_id* never started and has no process-claim runtime.
+
+    Under ``tasks-packages``, every planned WP receives frontmatter ``agent`` at
+    planning time (see :meth:`LegacyWPRuntime.has_legacy_claim_runtime`). When
+    the authentic event stream already records transitions for *wp_id* and every
+    one stays inside ``{planned, blocked, canceled}`` while frontmatter carries
+    neither ``shell_pid`` nor ``shell_pid_created_at``, ``agent`` is planning
+    metadata rather than an un-migrated claim — so backfill must not mint a
+    synthetic ``planned -> claimed`` seed (#8274).
+    """
+    if runtime.shell_pid is not None or runtime.shell_pid_created_at is not None:
+        return False
+    authentic = _stream_without_migration(stream)
+    wp_transitions = [event for event in authentic.transitions if event.wp_id == wp_id]
+    if not wp_transitions:
+        return False
+    return all(event.to_lane in _NEVER_STARTED_LANES for event in wp_transitions)
+
+
+def _wp_has_seedable_state(
+    stream: EventStream,
+    wp_id: str,
+    runtime: LegacyWPRuntime,
+) -> bool:
+    """True when *wp_id* carries legacy state that backfill is responsible to seed."""
+    if _is_authentic_never_claimed_wp(stream, wp_id, runtime):
+        return bool(
+            runtime.assignee is not None
+            or runtime.tracker_refs
+            or (runtime.review is not None and runtime.review.complete)
+            or runtime.subtasks
+        )
+    return runtime.has_seedable_state()
+
+
 def _claim_carrier(
     *,
     slug: str,
@@ -1042,8 +1085,13 @@ def _build_seed_events(
 
         # Claim state rides a seed planned->claimed transition whose
         # policy_metadata sidecar the reducer folds into the snapshot slots —
-        # but only for the slots the snapshot does not already carry.
-        policy_metadata = _unmigrated_claim_slots(runtime, present_claim_slots.get(wp_id, {}))
+        # but only for the slots the snapshot does not already carry, and never
+        # for a natively-planned WP whose authentic log proves it never started
+        # (#8274: planning-time ``agent`` must not fabricate a claim).
+        if _is_authentic_never_claimed_wp(stream, wp_id, runtime):
+            policy_metadata: dict[str, Any] = {}
+        else:
+            policy_metadata = _unmigrated_claim_slots(runtime, present_claim_slots.get(wp_id, {}))
         if policy_metadata:
             transitions.append(
                 _claim_carrier(
@@ -1916,6 +1964,8 @@ def _claim_witness_denominator(
     present_claim_slots = _snapshot_claim_slots(stream)
     owed: list[_ClaimWitnessRow] = []
     for wp_id, runtime in sorted(legacy.items()):
+        if _is_authentic_never_claimed_wp(stream, wp_id, runtime):
+            continue
         claim_slots = _legacy_claim_slots(runtime)
         if not claim_slots:
             continue
@@ -2143,8 +2193,14 @@ def verify_backfill(
     # anchor-less WP is never a count mismatch (Defect 1, spec Edge Case). A WP
     # whose anchor was synthesized from frontmatter (#2848) IS counted here —
     # that is precisely the case verify must stop treating as vacuous.
+    stream_for_verify = read_event_stream(feature_dir)
     anchors = _claim_anchors(feature_dir)
-    seeded_wps = {wp_id for wp_id, runtime in legacy.items() if runtime.has_seedable_state() and _resolve_anchor(read_dir, wp_id, runtime, anchors)[0] is not None}
+    seeded_wps = {
+        wp_id
+        for wp_id, runtime in legacy.items()
+        if _wp_has_seedable_state(stream_for_verify, wp_id, runtime)
+        and _resolve_anchor(read_dir, wp_id, runtime, anchors)[0] is not None
+    }
 
     # Count parity, DATA-LOSS direction: a seeded WP whose snapshot carries no
     # runtime at all.
