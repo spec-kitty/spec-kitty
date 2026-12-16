@@ -913,7 +913,7 @@ class TestEvaluateAcceptanceMatrix:
 
 class TestRecoverNormalizedText:
     """F1 campsite (#2464 squad); rewired onto the canonical
-    ``charter.encoding_recovery.recover`` detector (#4968, WP03). The former
+    ``kernel.encoding_recovery.recover`` detector (#4968, WP03). The former
     cp1252-then-latin-1-then-``utf-8``-``errors="replace"`` fallback chain --
     which never refused and, for a strictly-decodable cp1252 file, silently
     flattened smart punctuation to ASCII instead of round-tripping byte-exact

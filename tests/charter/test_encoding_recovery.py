@@ -12,7 +12,7 @@ from __future__ import annotations
 import charset_normalizer
 import pytest
 
-from charter.encoding_recovery import (
+from kernel.encoding_recovery import (
     _CP1252_UNDEFINED_BYTES,
     _MAX_HONEST_CONFIDENCE,
     _TIE_EPSILON,

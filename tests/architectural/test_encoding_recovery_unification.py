@@ -1,7 +1,7 @@
 """Fork-guard for the encoding-recovery unification (#4896 / WP04).
 
 The mission's whole point is *one* canonical whole-file detector
-(``charter.encoding_recovery.recover``) plus *one* shared cp1252-repair-codec
+(``kernel.encoding_recovery.recover``) plus *one* shared cp1252-repair-codec
 contract, consumed by every encoding-detection call site instead of each
 call site vendoring its own ``charset_normalizer``/``from_bytes`` usage. See
 ``kitty-specs/charter-encoding-codepage-guard-01M3FFP1/contracts/detector-contract.md``
@@ -19,7 +19,7 @@ below).
 WP02 rewired ``src/charter/activation/_io.py`` and WP03 rewired
 ``src/specify_cli/acceptance/__init__.py`` off their former direct
 ``charset_normalizer``/``from_bytes`` usage and onto the single canonical
-``charter.encoding_recovery.recover``. Both fork-guards below are now
+``kernel.encoding_recovery.recover``. Both fork-guards below are now
 unconditional hard asserts: reintroducing a second whole-file detector (a
 direct ``charset_normalizer`` import in either module, or a bare ``cp1252``
 repair literal in ``text_sanitization``) fails the build.
@@ -39,7 +39,7 @@ _SRC = _REPO_ROOT / "src"
 
 _CHARTER_IO = _SRC / "charter" / "activation" / "_io.py"
 _ACCEPTANCE_INIT = _SRC / "specify_cli" / "acceptance" / "__init__.py"
-_ENCODING_RECOVERY = _SRC / "charter" / "encoding_recovery.py"
+_ENCODING_RECOVERY = _SRC / "kernel" / "encoding_recovery.py"
 _TEXT_SANITIZATION = _SRC / "specify_cli" / "text_sanitization.py"
 
 
@@ -78,7 +78,7 @@ def _imports_specify_cli(path: Path) -> bool:
 def test_charter_io_detection_funnels_through_recover() -> None:
     """`_io.py` must not import `charset_normalizer` directly.
 
-    WP02 rewired this file onto ``charter.encoding_recovery.recover`` (#4962),
+    WP02 rewired this file onto ``kernel.encoding_recovery.recover`` (#4962),
     so detection funnels through the single canonical detector. This is an
     unconditional hard fork-guard: reintroducing a direct ``charset_normalizer``
     import here (a second whole-file detector) fails the build.
@@ -90,7 +90,7 @@ def test_acceptance_init_detection_funnels_through_recover() -> None:
     """`acceptance/__init__.py` must not import `charset_normalizer` directly.
 
     WP03 rewired ``accept --normalize-encoding`` off its hand-rolled
-    cp1252-then-latin-1 fallback and onto ``charter.encoding_recovery.recover``
+    cp1252-then-latin-1 fallback and onto ``kernel.encoding_recovery.recover``
     (#4968). This is an unconditional hard fork-guard against a future
     regression that adds a direct ``charset_normalizer`` import here instead of
     reusing the canonical detector.
@@ -119,16 +119,16 @@ def test_text_sanitization_imports_shared_cp1252_codec_symbol() -> None:
     """`text_sanitization` must consume the shared codec constant, not a local literal."""
     tree = ast.parse(_TEXT_SANITIZATION.read_text(encoding="utf-8"), filename=str(_TEXT_SANITIZATION))
     imports_shared_constant = any(
-        isinstance(node, ast.ImportFrom) and node.module == "charter.encoding_recovery" and any(alias.name == "CP1252_CODEC" for alias in node.names)
+        isinstance(node, ast.ImportFrom) and node.module == "kernel.encoding_recovery" and any(alias.name == "CP1252_CODEC" for alias in node.names)
         for node in ast.walk(tree)
     )
-    assert imports_shared_constant, "text_sanitization.py must import CP1252_CODEC from charter.encoding_recovery"
+    assert imports_shared_constant, "text_sanitization.py must import CP1252_CODEC from kernel.encoding_recovery"
 
 
 def test_text_sanitization_has_no_local_cp1252_repair_codec_literal() -> None:
     """No bare `"cp1252"` string literal may define the repair codec locally.
 
-    Only the shared `charter.encoding_recovery.CP1252_CODEC` constant may
+    Only the shared `kernel.encoding_recovery.CP1252_CODEC` constant may
     carry that value; a reintroduced local literal would silently fork the
     codec definition again.
     """
@@ -142,7 +142,7 @@ def test_text_sanitization_has_no_local_cp1252_repair_codec_literal() -> None:
 def test_encoding_recovery_module_does_not_import_specify_cli() -> None:
     """Charter-layer code must never import upward from specify_cli.
 
-    Note: ``charter.encoding_recovery`` runs ``codecs.register_error(...)``
+    Note: ``kernel.encoding_recovery`` runs ``codecs.register_error(...)``
     at import time (WP01) -- that is an intentional, allowed module-level
     side effect (registering the lossless cp1252 error handler once) and is
     not what this test guards against. This test only checks import
@@ -161,7 +161,7 @@ def test_stray_cp1252_byte_is_byte_faithfully_repaired(tmp_path: Path) -> None:
       - CRLF line endings preserved,
       - only the stray byte repaired.
 
-    Routing this through whole-file ``charter.encoding_recovery.recover()``
+    Routing this through whole-file ``kernel.encoding_recovery.recover()``
     would re-decode the *entire* file under a single guessed codec, mangling
     the valid multibyte UTF-8 content elsewhere in the file -- that is
     precisely the #4896 regression this test exists to catch.

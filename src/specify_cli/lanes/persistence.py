@@ -17,8 +17,8 @@ from collections.abc import Iterable
 from pathlib import Path, PurePath, PureWindowsPath
 from typing import Any
 
-from charter.hasher import hash_content
 from kernel.atomic import notify_written
+from kernel.content_digest import sha256_digest
 from kernel.errors import GuardedReadError
 from kernel.git_topology import GitTopologyError, NotAGitRepositoryError, git_common_dir, git_toplevel
 from kernel.locks import SyncMachineFileLock, machine_file_lock
@@ -53,7 +53,7 @@ def _non_git_lanes_lock_path(lanes_path: PurePath) -> Path:
     if isinstance(lanes_path, PureWindowsPath):
         path_key = path_key.casefold()
     path_identity = json.dumps(path_key, ensure_ascii=True, separators=(",", ":"))
-    digest = hash_content(path_identity).removeprefix("sha256:")
+    digest = sha256_digest(path_identity.encode("ascii")).removeprefix("sha256:")
     return Path(tempfile.gettempdir()) / "spec-kitty-lanes-locks" / f"{digest}.lock"
 
 

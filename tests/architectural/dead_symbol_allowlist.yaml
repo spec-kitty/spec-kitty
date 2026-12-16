@@ -487,10 +487,10 @@ entries:
   category: category_a_slice_f_deferred
   rationale: 'M2 canonical integration 2026-08-22: F2-T1 journal append entry point exported for callers
     that land with the F1-strict cutover. TODO(triage): wire or drop from __all__.'
-- module: charter.encoding_recovery
+- module: kernel.encoding_recovery
   name: EncodingRecoveryResult
   category: category_b_grandfathered_legacy
-  rationale: 'the return type of :func:`charter.encoding_recovery.recover` (the canonical encoding-recovery
+  rationale: 'the return type of :func:`kernel.encoding_recovery.recover` (the canonical encoding-recovery
     detector, #4962/#4968 WP01). Its sole cross-module caller (``specify_cli.acceptance._recover_normalized_text``)
     consumes the returned instance purely via attribute access (``.ambiguous``/``.text``/``.normalization_applied``/
     ``.source_encoding``/``.confidence``) -- legitimate duck-typed usage that never imports the dataclass

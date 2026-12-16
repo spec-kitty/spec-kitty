@@ -3,7 +3,7 @@
 ``charter.activation._io.load_charter_file`` -- and its downstream callers
 ``charter.activation.{sync,interview,compiler}`` -- now delegate whole-file
 encoding recovery to the canonical, pure detector
-(``charter.encoding_recovery.recover``, WP01) instead of
+(``kernel.encoding_recovery.recover``, WP01) instead of
 ``charset_normalizer``'s raw ``.best()`` pick (contracts/detector-contract.md).
 
 Pinned here:
@@ -35,7 +35,7 @@ pytestmark = [pytest.mark.unit]
 SENTINEL = "# Team Charter\n\n" + "Tests must pass before merge.\n" * 10 + "We don’t ship on Fridays — the “freeze” rule. Owner: José Peña, São Paulo.\n"
 
 # An undefined cp1252 byte (0x81) makes the cp1252 tie-break unavailable --
-# the "0x81 fixture" ambiguity class (charter.encoding_recovery module docs).
+# the "0x81 fixture" ambiguity class (kernel.encoding_recovery module docs).
 _UNDEFINED_BYTE_CHARTER = b"# Charter\n\nBefore \x81 after.\n"
 _UNDEFINED_BYTE_YAML = b"name: x\n\x81\nvalue: 1\n"
 

@@ -10,7 +10,7 @@ import re
 import shutil
 from pathlib import Path
 
-from charter.encoding_recovery import CP1252_CODEC
+from kernel.encoding_recovery import CP1252_CODEC
 
 __all__ = [
     "sanitize_markdown_text",
@@ -31,7 +31,7 @@ _TEXT_BYTES = frozenset({0x07, 0x08, 0x09, 0x0A, 0x0B, 0x0C, 0x0D, 0x1B} | set(r
 # cp1252 is a superset of latin-1 for the printable range and is the
 # encoding that actually produced the historical mojibake reports.
 #
-# Shares its value with charter.encoding_recovery.CP1252_CODEC (#4896
+# Shares its value with kernel.encoding_recovery.CP1252_CODEC (#4896
 # unification, WP04) so there is exactly one definition of "which codec
 # repairs a stray high-byte" across the codebase. This module keeps its own
 # byte-offset faithful repair algorithm (see _repair_invalid_utf8 /

@@ -4,7 +4,7 @@
 content (``kitty-specs/*/charter/*.{yaml,md,txt}`` and
 ``.kittify/charter/*.{yaml,md,txt}``), detects the encoding of each file via
 the canonical chokepoint (``charter.activation._io.load_charter_file``, which
-itself delegates to ``charter.encoding_recovery.recover``), and either:
+itself delegates to ``kernel.encoding_recovery.recover``), and either:
 
 - Skips the file (already pure UTF-8; idempotency pre-check passes).
 - Normalizes the file to UTF-8 in-place with a provenance record, backing up
