@@ -923,8 +923,10 @@ def _attempt_jobs(*conclusions: str) -> list[dict[str, Any]]:
     return [{"name": _PERF_JOB_NAME, "conclusion": conclusion, "run_attempt": count - index} for index, conclusion in enumerate(conclusions)]
 
 
-def test_a_cancelled_newest_performance_job_is_not_a_verdict_and_an_older_green_decides() -> None:
-    # v4.0.0rc9: run 49620327351 was cancelled (a run-level cancel) and became the newest "verdict".
+def test_a_cancelled_newest_covering_run_with_an_older_green_does_not_pass_on_first_evaluation() -> None:
+    # v4.0.0rc9: run 49620327351 was cancelled (a run-level cancel). Operator ruling
+    # 2026-12-16 (#8301): the cancelled newest covering run is no verdict, and an older
+    # green does not speak for it, so a week-old performance run never releases on one cancel.
     client = FakeClient(
         [[_run(1, "completed", "success")]],
         perf_runs=[_perf_run(10, sha=_ANCESTOR_SHA, age=timedelta(days=3)), _perf_run(11, sha=_ANCESTOR_SHA, age=timedelta(days=1)) | {"conclusion": "cancelled"}],
@@ -932,11 +934,35 @@ def test_a_cancelled_newest_performance_job_is_not_a_verdict_and_an_older_green_
     )
     result = mod.run_release_gate(client, tag=_TAG, dispatch=False, timeout=100, poll_interval=10)
 
+    assert result.passed is False
+    assert "run 11" in result.summary
+    assert "was cancelled before the job concluded" in result.summary
+    assert "an older green run does not speak for it" in result.summary
+    assert f"gh workflow run ci-nightly.yml --ref {_TAG}" in result.summary
+    assert "Fix the red" not in result.summary
+
+
+def test_a_cancelled_newest_covering_run_with_dispatch_dispatches_and_judges_the_fresh_run() -> None:
+    clock = FakeClock()
+    older = [_perf_run(10, sha=_ANCESTOR_SHA, age=timedelta(days=3)), _perf_run(11, sha=_ANCESTOR_SHA, age=timedelta(days=1)) | {"conclusion": "cancelled"}]
+    client = FakeClient(
+        [
+            [_run(1, "completed", "success")],
+            [_run(1, "completed", "success"), _run(2, "in_progress")],
+            [_run(1, "completed", "success"), _run(2, "completed", "success")],
+        ],
+        perf_runs=older,
+        perf_runs_after_dispatch=[*older, _perf_run(2, age=timedelta(minutes=5))],
+        jobs={10: _jobs("success"), 11: _jobs("cancelled"), 2: _jobs("success")},
+    )
+    result = mod.run_release_gate(client, tag=_TAG, dispatch=True, timeout=1000, poll_interval=10, sleep=clock.sleep, monotonic=clock.monotonic)
+
+    assert client.dispatched == [{"ref": _TAG, "mode": "full"}]
     assert result.passed is True, result.summary
-    assert "run 10" in result.summary
+    assert "run 2" in result.summary
 
 
-def test_find_performance_verdict_skips_a_cancelled_run() -> None:
+def test_find_performance_verdict_stops_at_a_cancelled_newest_covering_run() -> None:
     client = FakeClient(
         [[]],
         perf_runs=[_perf_run(10, age=timedelta(days=3)), _perf_run(11, age=timedelta(days=1)) | {"conclusion": "cancelled"}],
@@ -945,8 +971,40 @@ def test_find_performance_verdict_skips_a_cancelled_run() -> None:
     verdict = mod.find_performance_verdict(client, _SHA, now=_NOW)
 
     assert verdict is not None
-    assert verdict.run["id"] == 10
-    assert verdict.green is True
+    assert verdict.run["id"] == 11
+    assert verdict.stopped_by_cancel is True
+    assert verdict.green is False
+
+
+def test_a_cancelled_rerun_after_a_green_attempt_is_still_no_verdict() -> None:
+    # Attempt 1 passed, the re-run (attempt 2) was cancelled mid-job: the run's newest
+    # word is a cancel, so it proves nothing and its own earlier green does not decide.
+    jobs = [{"name": _PERF_JOB_NAME, "conclusion": "success", "run_attempt": 1}, {"name": _PERF_JOB_NAME, "conclusion": "cancelled", "run_attempt": 2}]
+    client = FakeClient(
+        [[]],
+        perf_runs=[_perf_run(10, age=timedelta(days=3)), _perf_run(11, age=timedelta(days=1)) | {"conclusion": "cancelled"}],
+        jobs={10: _jobs("success"), 11: jobs},
+    )
+    verdict = mod.find_performance_verdict(client, _SHA, now=_NOW)
+
+    assert verdict is not None
+    assert verdict.run["id"] == 11
+    assert verdict.stopped_by_cancel is True
+
+
+def test_a_failed_performance_job_beside_a_cancelled_one_in_a_cancelled_run_is_red() -> None:
+    jobs = [{"name": _PERF_JOB_NAME, "conclusion": "failure"}, {"name": f"{_PERF_JOB_NAME} (part 2)", "conclusion": "cancelled"}]
+    client = FakeClient(
+        [[]],
+        perf_runs=[_perf_run(10, age=timedelta(days=3)), _perf_run(11, age=timedelta(days=1)) | {"conclusion": "cancelled"}],
+        jobs={10: _jobs("success"), 11: jobs},
+    )
+    verdict = mod.find_performance_verdict(client, _SHA, now=_NOW)
+
+    assert verdict is not None
+    assert verdict.run["id"] == 11
+    assert verdict.stopped_by_cancel is False
+    assert verdict.job_conclusion == "failure"
 
 
 def test_a_cancelled_rerun_never_hides_an_executed_red_from_an_earlier_attempt() -> None:
