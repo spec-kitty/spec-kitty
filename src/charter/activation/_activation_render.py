@@ -62,7 +62,6 @@ from charter.activation.scope import CharterScope
 from charter.activation.activations import (
     ALLOWED_ACTIONS,
     ActivationEntry,
-    normalize_artifact_kind,
     resolve_for_context,
 )
 from charter.activation.context_renderers.fetch_stanza import (
@@ -353,9 +352,3 @@ def _repo_contains(repo: object, artifact_id: str) -> bool:
         return artifact_id in repo  # type: ignore[operator]
     except Exception:  # noqa: BLE001 — defensive: never crash the renderer
         return False
-
-
-# Keep ``normalize_artifact_kind`` reachable for tests that want to
-# validate the renderer's normalisation behaviour without depending on
-# the activations module's private constants.
-_normalize_artifact_kind = normalize_artifact_kind

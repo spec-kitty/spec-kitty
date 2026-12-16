@@ -43,8 +43,6 @@ from .renderers import ProfileRenderer, get_renderer, native_name_violation
 # Provenance layers exposed by ``AgentProfileRepository.get_provenance``. The
 # built-in token derives from the single kernel authority (#6048).
 LAYER_BUILTIN = BUILT_IN
-LAYER_ORG = "org"
-LAYER_PROJECT = "project"
 
 _PROJECT_PROFILE_SUBDIR = ".kittify/agent_profiles"
 

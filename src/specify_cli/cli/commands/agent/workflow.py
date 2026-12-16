@@ -94,10 +94,7 @@ from specify_cli.git.commit_helpers import SafeCommitRecoveryFailed, SafeCommitS
 from specify_cli.git.merge_conclusion import run_committing_op
 from specify_cli.lanes.incorporate import INCORPORATE_CONFLICT_EXIT, IncorporateOutcome, IncorporateRefused, SiblingStamp
 from specify_cli.mission_metadata import resolve_mission_identity
-from specify_cli.review.cycle import (
-    REVIEW_FEEDBACK_SENTINELS,
-    next_review_feedback_source_path,
-)
+from specify_cli.review.cycle import next_review_feedback_source_path
 from specify_cli.status import feature_status_lock  # noqa: F401 -- late-bound via workflow_executor._wf() / patched by tests
 from specify_cli.status import FeatureStatusLockTimeoutError, Lane
 from specify_cli.status import RollbackOutcome, RollbackPoint, rollback_io_failure, rollback_status_artifacts
@@ -146,7 +143,6 @@ from specify_cli.cli.commands.agent import workflow_executor as _executor
 
 logger = logging.getLogger(__name__)
 
-_REVIEW_FEEDBACK_SENTINELS = REVIEW_FEEDBACK_SENTINELS
 _STATUS_EVENTS_FILENAME = "status.events.jsonl"
 _STATUS_FILENAME = "status.json"
 

@@ -20,7 +20,6 @@ from typing import TYPE_CHECKING, Any
 from kernel.clock import now_utc_iso
 from specify_cli.mission_metadata import mission_identity_fields, resolve_mission_identity
 from specify_cli.policy.config import MergeGateConfig
-from specify_cli.status_lanes import has_operator_provenance, is_acceptable_ending
 
 if TYPE_CHECKING:
     from specify_cli.cli.commands.review._issue_matrix import IssueMatrixRow

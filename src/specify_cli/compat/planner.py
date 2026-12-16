@@ -506,9 +506,6 @@ def _get_installed_version() -> str:
     )
 
 
-_CACHEABLE_LATEST_SOURCES: frozenset[str] = frozenset({"pypi", "simple_index"})
-
-
 def _default_latest_provider(*, network_suppressed: bool, profile: Any) -> Any:
     """Select the default latest-version provider for ``plan()``.
 

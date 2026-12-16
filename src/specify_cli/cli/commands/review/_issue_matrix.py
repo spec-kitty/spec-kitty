@@ -143,7 +143,6 @@ class IssueMatrixValidationResult:
 # ---------------------------------------------------------------------------
 
 _TABLE_ROW_RE = re.compile(r"^\s*\|(.+)\|\s*$")
-_SEPARATOR_RE = re.compile(r"^\s*\|[\s\-|:]+\|\s*$")
 
 
 def _strip_backticks(value: str) -> str:

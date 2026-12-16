@@ -54,7 +54,6 @@ import json
 from pydantic import BaseModel, ConfigDict, field_validator, model_validator
 
 from charter.offering.artifact_kinds import (
-    CHARTER_ACTIVATABLE_PLURAL_TO_SINGULAR,
     CHARTER_ACTIVATABLE_SINGULAR_TO_PLURAL,
     ArtifactKind,
 )
@@ -66,7 +65,6 @@ __all__ = [
     "ALLOWED_MISSION_TYPES",
     "ALLOWED_ACTIONS",
     "REGISTERED_TRIGGERS",
-    "normalize_artifact_kind",
     "resolve_for_context",
 ]
 
@@ -166,11 +164,6 @@ _ALLOWED_KINDS: frozenset[str] = frozenset(kind.plural for kind in ArtifactKind)
 #: impossible (the two ``_activation_render`` copies had drifted two kinds
 #: behind — #2981).
 _SINGULAR_TO_PLURAL_KIND: dict[str, str] = CHARTER_ACTIVATABLE_SINGULAR_TO_PLURAL
-
-
-#: Inverse lookup: canonical plural -> singular form used when rendering
-#: the ``--include <kind>:<id>`` fetch selector. Derived from the same authority.
-_PLURAL_TO_SINGULAR_KIND: dict[str, str] = CHARTER_ACTIVATABLE_PLURAL_TO_SINGULAR
 
 
 def normalize_artifact_kind(kind: str | None) -> str | None:

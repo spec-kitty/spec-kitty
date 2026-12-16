@@ -155,22 +155,6 @@ _SEEDED_CLAIM_SLOTS = ("agent",)
 #: The claim slots an older seed row may hold that today's builder never writes.
 _HOST_CLAIM_SLOTS = tuple(slot for slot in _CLAIM_SLOTS if slot not in _SEEDED_CLAIM_SLOTS)
 
-#: The concrete ``review_artifact_override_*`` frontmatter keys the write half
-#: (``tasks_materialization._persist_review_artifact_override``) emits. Enumerated
-#: — never glob-guessed — and consumed by both the legacy reader here and the
-#: ``strip_frontmatter.MUTABLE_FIELDS`` extension.
-_REVIEW_OVERRIDE_KEYS = (
-    "review_artifact_override_at",
-    "review_artifact_override_actor",
-    "review_artifact_override_wp_id",
-    "review_artifact_override_reason",
-)
-
-#: Snapshot runtime slots sourced from WP *frontmatter* (not from tasks.md
-#: checkboxes). The ordering guard keys on these: a snapshot slot present here
-#: whose frontmatter key has already been stripped proves a strip-before-verify.
-_FRONTMATTER_SOURCED_SLOTS = ("shell_pid", "shell_pid_created_at", "agent", "assignee", "tracker_refs", "review")
-
 BackfillAction = Literal["wrote", "skip", "error"]
 
 

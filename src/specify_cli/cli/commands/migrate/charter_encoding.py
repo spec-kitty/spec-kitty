@@ -49,9 +49,6 @@ if TYPE_CHECKING:
 # Corpus patterns (FR-026 / research.md R-9)
 # ---------------------------------------------------------------------------
 
-_MISSION_CHARTER_GLOB = "kitty-specs/*/charter/*.{yaml,md,txt}"
-_GLOBAL_CHARTER_GLOB = ".kittify/charter/*.{yaml,md,txt}"
-
 _CHARTER_EXTENSIONS = (".yaml", ".md", ".txt")
 
 #: Backup sibling suffix (data-model.md "Backup artifact"). Never silently

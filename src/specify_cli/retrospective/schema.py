@@ -10,7 +10,6 @@ Contract (generator records):        kitty-specs/retrospective-default-policy-01
 
 from __future__ import annotations
 
-import re
 from dataclasses import dataclass, field
 from typing import Annotated, Any, Literal, Union
 
@@ -450,15 +449,6 @@ class RetrospectiveRecord(BaseModel):
 # These types are prefixed "Gen" to coexist with the Pydantic types above.
 # Public exports via __init__.py alias them without the "Gen" prefix.
 # =============================================================================
-
-# ---------------------------------------------------------------------------
-# Validation patterns (matching JSON Schema patterns)
-# ---------------------------------------------------------------------------
-
-_FINDING_ID_RE = re.compile(r"^[a-z]-\d{3,}$")
-_PROPOSAL_ID_RE = re.compile(r"^p-\d{3,}$")
-_EVIDENCE_ID_RE = re.compile(r"^e-\d{3,}$")
-
 
 # ---------------------------------------------------------------------------
 # Type aliases for WP02 generator schema
