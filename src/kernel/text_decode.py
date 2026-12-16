@@ -12,7 +12,7 @@ imports of this file specifically.
 succeeds only when a byte-order mark (BOM) or strict UTF-8 *proves* the
 encoding. Anything else (single-byte code pages, tied ``charset_normalizer``
 candidates, ambiguous heuristics) is out of scope here — that guessing layer
-belongs one level up, in :func:`charter.encoding_recovery.recover`, which
+belongs one level up, in :func:`kernel.encoding_recovery.recover`, which
 calls :func:`charset_normalizer.from_bytes` for the cases a BOM/strict-UTF-8
 proof cannot settle. This split is deliberate policy (#4940): user-owned
 text that this kernel touches directly (e.g. a settings file) is either
@@ -23,9 +23,9 @@ BOMs are checked longest/most-specific first: the UTF-32-LE BOM
 (``FF FE 00 00``) begins with the UTF-16-LE BOM (``FF FE``), so UTF-32 must
 be tried before UTF-16 or a UTF-32-LE file is silently mis-decoded as
 UTF-16-LE with embedded NUL bytes (the historical latent bug this module
-fixes for ``charter.encoding_recovery.recover``).
+fixes for ``kernel.encoding_recovery.recover``).
 
-``charter.encoding_recovery`` layers cp1252 (and other single-byte code
+``kernel.encoding_recovery`` layers cp1252 (and other single-byte code
 page) detection on top of the primitives this module exports; it does not
 duplicate them.
 """

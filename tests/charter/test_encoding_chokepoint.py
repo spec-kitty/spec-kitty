@@ -217,7 +217,7 @@ def test_ambiguous_content_raises_without_unsafe(tmp_path: Path) -> None:
     """
     # A mix of Latin-1/cp1252 control-region bytes around null bytes,
     # including 0x81 (a cp1252-undefined byte -- the "0x81 fixture"
-    # ambiguity class per charter.encoding_recovery's module docs), that
+    # ambiguity class per kernel.encoding_recovery's module docs), that
     # charset_normalizer cannot resolve to any candidate.
     ambiguous = b"\x80" + b"\x00" * 10 + b"\x81" + b"\x00" * 10 + b"\x9f" + b"\x00" * 5
 

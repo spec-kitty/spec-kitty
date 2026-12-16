@@ -19,7 +19,7 @@ from __future__ import annotations
 
 import pytest
 
-from charter.encoding_recovery import recover
+from kernel.encoding_recovery import recover
 from kernel.text_decode import decode_unambiguous
 
 pytestmark = pytest.mark.fast

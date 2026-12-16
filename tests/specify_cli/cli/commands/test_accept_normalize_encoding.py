@@ -70,7 +70,7 @@ _CP1252_SMART_QUOTE = b"\x92"
 
 # A realistic-length cp1252 payload (accented Latin-1 characters + smart
 # punctuation, padded with plain-ASCII body lines) the canonical detector
-# (``charter.encoding_recovery.recover``, #4968 WP01/WP03) can confidently
+# (``kernel.encoding_recovery.recover``, #4968 WP01/WP03) can confidently
 # settle on cp1252 for -- a bare single appended byte among otherwise-tiny
 # ASCII text is genuinely ambiguous (too little context to disambiguate a
 # codepage) and is correctly refused rather than repaired.

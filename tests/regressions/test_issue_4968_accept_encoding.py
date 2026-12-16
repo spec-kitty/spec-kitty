@@ -52,7 +52,7 @@ pytestmark = pytest.mark.regression
 # cp1252 encodes losslessly (round-trips byte-exact).
 SENTINEL = "# Spec\n\n" + "Body line.\n" * 8 + "Owner: José Peña, São Paulo. “freeze” — don’t ship.\n"
 
-# The five byte values Windows-1252 leaves undefined (charter.encoding_recovery
+# The five byte values Windows-1252 leaves undefined (kernel.encoding_recovery
 # ._CP1252_UNDEFINED_BYTES). No single-byte codepage candidate can strictly
 # decode these, so the canonical detector reports ambiguous=True -- this is
 # the SAME fixture shape tests/charter/test_encoding_recovery.py pins as

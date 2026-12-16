@@ -1,4 +1,4 @@
-"""Canonical, pure encoding-recovery detector for charter/mission text.
+"""Canonical, pure encoding-recovery detector for whole-file text (charter, mission and acceptance files).
 
 Single chokepoint for whole-file encoding recovery (#4962, WP01). Given raw
 ``bytes``, :func:`recover` returns an :class:`EncodingRecoveryResult` without
@@ -7,7 +7,8 @@ and honest about confidence.
 
 See ``kitty-specs/charter-encoding-codepage-guard-01M3FFP1/contracts/detector-contract.md``
 and the companion ``data-model.md`` for the governing contract this module
-implements.
+implements. It moved here from ``charter.encoding_recovery``: acceptance and text
+sanitization use it whether or not any governance is in force.
 """
 
 from __future__ import annotations

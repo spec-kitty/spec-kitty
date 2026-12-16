@@ -1,7 +1,7 @@
 """Unit tests for :mod:`kernel.text_decode` (#4940, #4998).
 
 Pins the "provable encodings only" decode rule and the newline normaliser
-that ``charter.encoding_recovery`` and ``charter.hasher`` delegate to.
+that ``kernel.encoding_recovery`` and ``charter.hasher`` delegate to.
 """
 
 from __future__ import annotations

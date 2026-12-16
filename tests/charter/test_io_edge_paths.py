@@ -166,7 +166,7 @@ def test_ambiguous_diagnostic_body_lists_detector_candidates() -> None:
     re-runs ``charset_normalizer.from_bytes`` itself -- the detector
     contract (guarantee #2, "single pass") requires it to consume the
     ``candidates`` tuple already collected by the single
-    ``charter.encoding_recovery.recover`` call. This test was updated from
+    ``kernel.encoding_recovery.recover`` call. This test was updated from
     monkeypatching ``charset_normalizer.from_bytes`` (which the function no
     longer calls) to passing a ``candidates`` tuple directly, matching the
     new signature.

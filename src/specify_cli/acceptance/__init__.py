@@ -13,7 +13,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Any
 from uuid import uuid4
 
-from charter.encoding_recovery import recover as _recover_encoding
+from kernel.encoding_recovery import recover as _recover_encoding
 from kernel.paths import to_posix
 from specify_cli.core.agent_config import get_auto_commit_default
 from specify_cli.core.paths import read_target_branch_from_meta
@@ -1023,7 +1023,7 @@ def _recover_normalized_text(data: bytes) -> _RecoveredArtifactText | None:
     """Recover legacy-encoded bytes to UTF-8 text via the canonical detector.
 
     Delegates whole-file encoding recovery to
-    :func:`charter.encoding_recovery.recover` (WP01) — the SAME chokepoint the
+    :func:`kernel.encoding_recovery.recover` (WP01) — the SAME chokepoint the
     charter read path and ``migrate charter-encoding`` use
     (``contracts/detector-contract.md``). Returns ``None`` in two cases,
     identically (no rewrite either way):

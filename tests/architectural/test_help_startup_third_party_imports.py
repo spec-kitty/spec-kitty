@@ -6,7 +6,7 @@ that is only needed when a command body runs (an HTTP client for the upgrade nag
 charset detector for a mis-encoded file, a JSON-schema validator) costs every
 invocation its import time when it is imported at module scope anywhere on that path.
 #6638 found two: ``specify_cli.compat.provider`` imported ``httpx`` (about 70 ms) and
-``charter.encoding_recovery`` imported ``charset_normalizer`` (about 18 ms).
+``kernel.encoding_recovery`` imported ``charset_normalizer`` (about 18 ms).
 
 The nightly wall-clock ratio (``tests/performance/test_cli_startup_budget_4409.py``)
 catches the sum of such costs only once it crosses ``STARTUP_RATIO_LIMIT``, which it
@@ -39,7 +39,7 @@ _SRC = _REPO_ROOT / "src"
 #: body runs. Empty-allowlist invariant: there is no exemption list.
 FORBIDDEN_ON_HELP: tuple[str, ...] = (
     "httpx",  # #6638: compat.provider, upgrade probe, simple index
-    "charset_normalizer",  # #6638: charter.encoding_recovery
+    "charset_normalizer",  # #6638: kernel.encoding_recovery
     "jsonschema",  # #4409: format checkers pull rfc3987_syntax
     "rfc3987_syntax",  # #4409: builds a Lark grammar at import (~1.8 s)
     "pytest",  # test-only; never on a product start-up path
@@ -51,7 +51,7 @@ FORBIDDEN_ON_HELP: tuple[str, ...] = (
 #: written for and says so instead of passing.
 _FORMER_IMPORTERS: tuple[str, ...] = (
     "specify_cli.compat.provider",
-    "charter.encoding_recovery",
+    "kernel.encoding_recovery",
 )
 
 #: Floor on the module count: the whole app is assembled (about 1600 modules at

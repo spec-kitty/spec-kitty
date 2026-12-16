@@ -3,7 +3,7 @@
 Detects source encoding, records provenance, normalizes to UTF-8.
 
 Detection is delegated wholesale to the canonical, pure detector
-(``charter.encoding_recovery.recover``, WP01) per
+(``kernel.encoding_recovery.recover``, WP01) per
 ``contracts/detector-contract.md``:
   1. BOM sniff (UTF-8-SIG, UTF-16-LE, UTF-16-BE) -- confidence 1.0.
   2. Strict UTF-8 decode -- confidence 1.0.
@@ -33,7 +33,7 @@ from kernel.event_log_append import append_event_log_lines
 from kernel.clock import now_utc_iso
 from kernel.errors import KittyInternalConsistencyError
 
-from charter.encoding_recovery import recover as _recover_encoding
+from kernel.encoding_recovery import recover as _recover_encoding
 
 from ._diagnostics import CharterEncodingDiagnostic
 
@@ -165,7 +165,7 @@ def _load_inner(
 
     Delegates the entire detection algorithm (BOM sniff, strict UTF-8,
     single-pass cp1252 tie-break, unsafe lossless bypass) to
-    :func:`charter.encoding_recovery.recover` -- see
+    :func:`kernel.encoding_recovery.recover` -- see
     ``contracts/detector-contract.md``. This function owns only the
     adapter shape (building ``CharterContent``), the fail-closed
     ``CHARTER_ENCODING_AMBIGUOUS`` raise, and provenance writing.
@@ -202,7 +202,7 @@ def _build_ambiguous_body(
 
     Consumes the ``candidates`` already collected by the single
     ``charset_normalizer.from_bytes`` pass inside
-    :func:`charter.encoding_recovery.recover` -- this function never
+    :func:`kernel.encoding_recovery.recover` -- this function never
     re-runs detection (contract guarantee #2, "single pass").
     """
     file_label = str(source_path) if source_path is not None else "<inline bytes>"
