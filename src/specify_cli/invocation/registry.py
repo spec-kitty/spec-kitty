@@ -159,7 +159,12 @@ class ProfileRegistry:
         return local
 
     def list_all(self) -> list[AgentProfile]:
-        """Return all loaded profiles (project + activated org) sorted by profile_id."""
+        """Return the merged routing catalog sorted by profile_id.
+
+        The catalog merges the activation-gated doctrine layers (built-in, org,
+        and project) with the ungated legacy ``.kittify/profiles`` invocation
+        project overlay; the legacy overlay wins on id collision.
+        """
         return sorted(self._merged.values(), key=lambda profile: profile.profile_id)
 
     def get(self, profile_id: str) -> AgentProfile | None:

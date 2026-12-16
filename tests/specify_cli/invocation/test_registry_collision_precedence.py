@@ -26,6 +26,10 @@ _ORG_PEDRO_NAME = "Org Pedro Overlay"
 _SHARED_PROJECT_ID = "acme-shared-implementer"
 _PROJECT_NAME = "Acme Project Implementer"
 _ORG_SHARED_NAME = "Org Shared Implementer"
+# A doctrine project-layer id that the legacy project overlay reuses.
+_DOCTRINE_PROJECT_ID = "acme-doctrine-shared"
+_DOCTRINE_PROJECT_NAME = "Acme Doctrine Project Implementer"
+_LEGACY_OVER_LAYER_NAME = "Acme Legacy Project Implementer"
 
 
 def _profile_yaml(profile_id: str, *, name: str, role: str) -> str:
@@ -68,6 +72,24 @@ def _write_legacy_project_profile(repo_root: Path) -> None:
     )
 
 
+def _write_doctrine_project_profile(repo_root: Path) -> None:
+    profiles_dir = repo_root / ".kittify" / "charter-packs" / "agent_profiles"
+    profiles_dir.mkdir(parents=True, exist_ok=True)
+    (profiles_dir / f"{_DOCTRINE_PROJECT_ID}.agent.yaml").write_text(
+        _profile_yaml(_DOCTRINE_PROJECT_ID, name=_DOCTRINE_PROJECT_NAME, role="implementer"),
+        encoding="utf-8",
+    )
+
+
+def _write_legacy_overlay_for_doctrine_id(repo_root: Path) -> None:
+    project_dir = repo_root / ".kittify" / "profiles"
+    project_dir.mkdir(parents=True, exist_ok=True)
+    (project_dir / f"{_DOCTRINE_PROJECT_ID}.agent.yaml").write_text(
+        _profile_yaml(_DOCTRINE_PROJECT_ID, name=_LEGACY_OVER_LAYER_NAME, role="implementer"),
+        encoding="utf-8",
+    )
+
+
 def _write_config(repo_root: Path, pack_root: Path) -> None:
     data: dict[str, object] = {
         "charter_packs": {"org": {"packs": [{"name": _PACK_NAME, "local_path": str(pack_root)}]}},
@@ -99,3 +121,24 @@ def test_project_wins_over_org_id_in_routing(tmp_path: Path) -> None:
 
     assert _SHARED_PROJECT_ID in by_id
     assert by_id[_SHARED_PROJECT_ID].name == _PROJECT_NAME
+
+
+def test_legacy_project_overlay_wins_over_doctrine_project_id(tmp_path: Path) -> None:
+    """Legacy ``.kittify/profiles`` overlay wins a doctrine-project id collision.
+
+    With #4114 the routing catalog carries the activation-gated doctrine
+    project layer as well as the ungated legacy invocation project overlay.
+    Both are "project" layers, but the legacy overlay is applied last and must
+    always win on id collision. Inverting the overlay order in
+    ``ProfileRegistry._build_merged_profiles`` would fail this test.
+    """
+    _write_doctrine_project_profile(tmp_path)
+    before = {p.profile_id: p for p in ProfileRegistry(tmp_path).list_all()}
+    assert before[_DOCTRINE_PROJECT_ID].name == _DOCTRINE_PROJECT_NAME
+
+    _write_legacy_overlay_for_doctrine_id(tmp_path)
+
+    by_id = {p.profile_id: p for p in ProfileRegistry(tmp_path).list_all()}
+
+    assert _DOCTRINE_PROJECT_ID in by_id
+    assert by_id[_DOCTRINE_PROJECT_ID].name == _LEGACY_OVER_LAYER_NAME
