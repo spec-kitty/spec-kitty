@@ -1,15 +1,35 @@
 {
+  "accept_commit": "e5f88df94cf6d4a0112e33dbc2c9adf42089cc2a",
+  "acceptance_history": [
+    {
+      "accept_commit": "e5f88df94cf6d4a0112e33dbc2c9adf42089cc2a",
+      "acceptance_mode": "pr",
+      "accepted_at": "2026-12-16T14:46:07.629282+00:00",
+      "accepted_by": "system",
+      "accepted_from_commit": "8962a428b107a84aa8e802f3c688e6e5533ee902"
+    }
+  ],
+  "acceptance_mode": "pr",
+  "accepted_at": "2026-12-16T14:46:07.629282+00:00",
+  "accepted_by": "system",
+  "accepted_from_commit": "8962a428b107a84aa8e802f3c688e6e5533ee902",
+  "baseline_merge_commit": "2b2641dfea2e58a4273779a4e2e8f2b17001469f",
+  "contracts": "none",
+  "contracts_rationale": "Bug fix inside scripts/ci/release_nightly_gate.py; the Mission adds or changes no interface contract.",
   "created_at": "2026-12-16T14:21:18.665673+00:00",
   "flattened": false,
   "friendly_name": "Release gate: cancelled nightly is not a verdict",
+  "merged_at": "2026-12-16T14:46:22.470943+00:00",
+  "merged_commit": "2b2641dfea2e58a4273779a4e2e8f2b17001469f",
   "mid8": "01M9ZKN7",
   "mission_id": "01M9ZKN7DPD5WEK2Q6DXN3ZV45",
-  "mission_number": null,
+  "mission_number": 270,
   "mission_slug": "release-gate-cancelled-verdict-01M9ZKN7",
   "mission_type": "software-dev",
   "purpose_context": "This mission advances Release gate: cancelled nightly is not a verdict on issue-8301-release-gate-cancelled-verdict so stakeholders can track the work from mission creation onward.",
   "purpose_tldr": "Stop the release nightly gate blocking on a cancelled nightly or giving up on its own dispatched nightly (#8301)",
   "slug": "release-gate-cancelled-verdict-01M9ZKN7",
+  "status_phase": "1",
   "target_branch": "issue-8301-release-gate-cancelled-verdict",
   "topology": "single_branch",
   "topology_source": "explicit"
