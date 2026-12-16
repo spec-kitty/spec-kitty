@@ -669,7 +669,11 @@ def _create_mission_core_impl(
     # is recorded in the Mission and is what its executor runs; no activation is
     # consulted for it. Without one, today's activated mission types apply.
     from runtime.next.mission_definition import supplied_definition  # noqa: PLC0415
+    from specify_cli.core.governance_provider import require_provider_input  # noqa: PLC0415
 
+    # A governed project obtains its Mission Type definition through its provider,
+    # never from local material; refused here, before anything is written.
+    require_provider_input(governance_root, what=f"the {mission or 'software-dev'} Mission Type definition", operation="agent mission create")
     definition = supplied_definition(governance_root, mission or "software-dev")
     spec_template = definition.spec_template() if definition is not None else _resolve_create_governance(governance_root, mission).spec_template.path
 

@@ -21,6 +21,7 @@ opened directly from the next command.
 from __future__ import annotations
 
 import contextlib
+from dataclasses import dataclass
 import io
 import importlib
 import json
@@ -166,6 +167,29 @@ def _emit_design_refusal(exc: object, mission_slug: str, json_output: bool) -> N
         print(json.dumps(payload))
     else:
         print(f"Error: {message} ({code})", file=sys.stderr)
+
+
+def _refuse_without_governance(project_root: object, mission_slug: str, json_output: bool) -> None:
+    """Advancing hands the next step to a performer: consult an established provider first.
+
+    Refuses before any run state moves when the provider refuses, or is unavailable
+    under the project's ``on_unavailable: refuse``. Query mode never asks.
+    """
+    from pathlib import Path as _Path
+
+    from specify_cli.core.governance_provider import GovernanceRefusal, preflight
+
+    try:
+        preflight(_Path(str(project_root)), mission_type=None, action=None, operation=f"spec-kitty next for {mission_slug}")
+    except GovernanceRefusal as exc:
+        _emit_design_refusal(_Refusal(code=exc.error_code, message=str(exc)), mission_slug, json_output)
+        raise typer.Exit(1) from exc
+
+
+@dataclass(frozen=True)
+class _Refusal:
+    code: str
+    message: str
 
 
 @contextlib.contextmanager
@@ -353,6 +377,8 @@ def next_step(
         _maybe_emit_backfill_nudge(mission_slug, repo_root, owned=owned)
     _maybe_emit_experimental_notice(mission_slug, repo_root, json_output, owned=owned)
     _validate_result_and_answer(result, answer, json_output)
+    if result is not None:
+        _refuse_without_governance(charter_root, mission_slug, json_output)
     # #5879: for an API-authored Mission, a ``--result success`` completion first
     # proves the issued stage's content (stale/unfinished refusal) and holds the
     # authoring lock across the completion below, so a refusal leaves no side

@@ -625,6 +625,22 @@ def ensure_workspace_materialized(
         raise typer.Exit(1)
 
 
+def refuse_without_governance(main_repo_root: Path, mission_slug: str, *, action: str, wp_id: str) -> None:
+    """Consult an established governance provider before ``action`` claims ``wp_id``.
+
+    Exits before any transition when the provider refuses, or is unavailable under
+    the project's ``on_unavailable: refuse``. A project with no provider established
+    is not asked anything.
+    """
+    from specify_cli.core.governance_provider import GovernanceRefusal, preflight  # noqa: PLC0415
+
+    try:
+        preflight(main_repo_root, mission_type=None, action=action, operation=f"agent action {action} {wp_id} ({mission_slug})")
+    except GovernanceRefusal as exc:
+        print(f"Error: {exc.error_code}: {exc}")
+        raise typer.Exit(1) from exc
+
+
 def render_charter_context_text(
     repo_root: Path, action: str, *, mission_type: str | None = None
 ) -> str:
@@ -634,7 +650,15 @@ def render_charter_context_text(
     ``build_charter_context`` so the action doctrine bundle resolves for the
     mission's grain. Without it the grain is typeless and degrades to an empty
     bundle (FR-003a) — governance declared but not delivered.
+
+    When a governance provider is established, its answer (or its stated
+    unavailability) is the governance; nothing local is consulted in its place.
     """
+    from specify_cli.core.governance_provider import consult, render  # noqa: PLC0415
+
+    provided = render(consult(repo_root, mission_type=mission_type, action=action))
+    if provided is not None:
+        return provided
     try:
         context = _wf().build_charter_context(
             repo_root, action=action, mark_loaded=True, mission_type=mission_type
