@@ -818,6 +818,8 @@ jobs:
               - '**/kernel/resolution.py'
               - '**/kernel/git/listing.py'
               - '**/kernel/git/paths.py'
+              # #8296: the ref-name refusal reads meta.json and lanes.json on the audit's path.
+              - '**/kernel/git/ref_name.py'
               - '**/kernel/git/runner.py'
               - '**/kernel/guarded_read.py'
               - '**/charter/activation/mission_type_key.py'
