@@ -36,6 +36,7 @@ from specify_cli.status import (
     stamp_of,
     window_opener_events,
 )
+from specify_cli.status_lanes import NEVER_STARTED_LANES
 
 from .git_probes import (
     GitProbeError,
@@ -64,9 +65,7 @@ _ENTERED_IMPLEMENTATION_LANES: frozenset[str] = WINDOW_OPENING_LANES
 # (spec-kitty#5937).
 _NEVER_STARTED_CANCEL_FROM: frozenset[str] = frozenset({"planned", "blocked"})
 # The only lanes a WP of a never-started lane may ever have moved INTO
-# (spec-kitty#5937). Any other lane can create the lane branch: claiming does,
-# and so does ``agent action review`` on a WP forced into ``for_review``.
-_NEVER_STARTED_LANES: frozenset[str] = frozenset({"planned", "blocked", "canceled"})
+# (spec-kitty#5937) are ``status_lanes.NEVER_STARTED_LANES``.
 
 # ``MIGRATION_ACTOR_PREFIX`` (``specify_cli.status``): a migration-synthesized event reconstructs
 # state and never opens, closes or extends a work window (FR-011).
@@ -275,7 +274,7 @@ def lane_never_started(events: Sequence[StatusEvent], wp_ids: Iterable[str]) -> 
     The proof holds when *wp_ids* is non-empty, every id has a recorded
     transition into ``canceled`` from ``planned`` or ``blocked``, and every
     event of every id is a transition into ``planned``, ``blocked`` or
-    ``canceled`` (:data:`_NEVER_STARTED_LANES`). A lane branch is created only
+    ``canceled`` (:data:`~specify_cli.status_lanes.NEVER_STARTED_LANES`). A lane branch is created only
     when a WP of the lane moves past those lanes (a claim creates it, and so
     does ``agent action review`` on a WP forced into ``for_review``), so such a
     lane never had a branch and has no commits a dependent lane could have
@@ -300,7 +299,7 @@ def lane_never_started(events: Sequence[StatusEvent], wp_ids: Iterable[str]) -> 
     for event in events:
         if event.wp_id not in ids:
             continue
-        if event.to_lane not in _NEVER_STARTED_LANES:
+        if event.to_lane not in NEVER_STARTED_LANES:
             return False
         if event.to_lane == "canceled" and event.from_lane in _NEVER_STARTED_CANCEL_FROM:
             canceled_unstarted.add(event.wp_id)

@@ -1398,3 +1398,29 @@ def test_started_wp_without_claim_metadata_still_seeds_planning_agent(
         e for e in stream.transitions if actor_identity_str(e.actor) == b.BACKFILL_ACTOR and e.to_lane == Lane.CLAIMED
     ]
     assert [e.policy_metadata for e in claim_seeds] == [{"agent": "codex"}]
+
+
+def test_truncated_log_that_left_a_started_lane_still_seeds_planning_agent(
+    tmp_path: Path,
+) -> None:
+    """A truncated log ``in_review -> planned -> canceled`` is no never-started proof (#8274 review).
+
+    Every surviving transition enters a never-started lane, but the first one
+    leaves ``in_review``, so the WP did start and its ``agent`` is a real claim
+    the backfill must keep. Dropping it would be the #2848 class of silent drop.
+    """
+    feature_dir = _build_never_started_planned_wp(
+        tmp_path,
+        transitions=[("in_review", "planned", "truncated"), ("planned", "canceled", "descoped")],
+        with_subtasks=False,
+    )
+
+    b.backfill_runtime_state(feature_dir)
+    verify = b.verify_backfill(feature_dir)
+    assert verify.ok is True, f"verify mismatches: {verify.mismatches}"
+
+    stream = read_event_stream(feature_dir)
+    claim_seeds = [
+        e for e in stream.transitions if actor_identity_str(e.actor) == b.BACKFILL_ACTOR and e.to_lane == Lane.CLAIMED
+    ]
+    assert [e.policy_metadata for e in claim_seeds] == [{"agent": "codex"}]

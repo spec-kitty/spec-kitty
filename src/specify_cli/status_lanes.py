@@ -43,6 +43,13 @@ TERMINAL_LANES: frozenset[str] = frozenset({"done", "canceled"})
 #: The one definition of this set: import it, do not retype it.
 REVIEWED_LANES: frozenset[str] = frozenset({"approved", "done"})
 
+#: The lanes a work package can occupy without ever having started: any other
+#: lane can create its lane branch (a claim does, and so does ``agent action
+#: review`` on a WP forced into ``for_review``). Read by the consolidation
+#: never-started-lane proof (#5937) and the backfill claim-seed skip (#8274).
+#: The one definition of this set: import it, do not retype it.
+NEVER_STARTED_LANES: frozenset[str] = frozenset(lane.value for lane in (_PackageLane.PLANNED, _PackageLane.BLOCKED, _PackageLane.CANCELED))
+
 #: The ``reason_source`` discriminator value that marks a canceled event's
 #: reason as operator-authored (as opposed to the CLI's auto-synthesized
 #: default). Projected onto the reduced snapshot by
