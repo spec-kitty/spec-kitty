@@ -192,7 +192,15 @@ def _build_template_prompt(
     *,
     owned: OwnedCheckout | None = None,
 ) -> str:
-    """Build prompt from a command template file."""
+    """Build prompt from the recorded definition's step, else from a command template file."""
+    from runtime.next.mission_definition import frozen_definition, render_step_prompt  # noqa: PLC0415
+
+    definition = frozen_definition(feature_dir)
+    step = definition.step(action) if definition is not None else None
+    if definition is not None and step is not None:
+        header = _mission_context_header(mission_slug, feature_dir, agent)
+        governance = _governance_context(repo_root, action=action, feature_dir=feature_dir, owned=owned)
+        return f"{header}\n\n{governance}\n\n{render_step_prompt(definition, step)}"
     result = resolve_command(f"{action}.md", repo_root, mission=mission_type)
     template_content = result.path.read_text(encoding="utf-8")
     # The built-in mission-step templates carry ``<!-- spdd:reasons-block -->``
@@ -507,6 +515,12 @@ def _mission_type_governance_payload(repo_root: Path, feature_dir: Path) -> str 
     diagnostics.
     """
     if not (feature_dir / "meta.json").exists():
+        return None
+    from runtime.next.runtime_bridge_io import has_recorded_definition  # noqa: PLC0415
+
+    if has_recorded_definition(feature_dir):
+        # The Mission's type is the definition it was created with; the activation's
+        # mission-type profile does not describe it.
         return None
     try:
         bundle = resolve_mission_type_context(repo_root, feature_dir=feature_dir)

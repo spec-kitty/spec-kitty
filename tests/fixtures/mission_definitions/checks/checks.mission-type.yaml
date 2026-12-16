@@ -1,0 +1,67 @@
+schema_version: '1.0'
+id: checks
+title: Checks
+description: A small mission type authored in the packs-contract layout, used to test Core's executor input.
+requires_substantive_spec: true
+expected_output_artifacts:
+- artifact_key: output.report
+  artifact_class: output
+  path_pattern: report.md
+steps:
+- id: specify
+  title: Specification
+  description: Write the specification
+  role: analyst
+  prompt_path: steps/specify.prompt.md
+  guidelines_path: steps/specify.guidelines.md
+  expected_output_artifacts:
+  - artifact_key: input.spec.main
+    artifact_class: input
+    path_pattern: spec.md
+    blocking: true
+    template_path: templates/spec-template.md
+- id: plan
+  title: Plan
+  description: Plan the checks
+  prompt_path: steps/plan.prompt.md
+  expected_input_artifacts:
+  - artifact_key: input.spec.main
+    path_pattern: spec.md
+    blocking: true
+  expected_output_artifacts:
+  - artifact_key: output.plan.main
+    artifact_class: output
+    path_pattern: plan.md
+    blocking: true
+- id: tasks
+  title: Tasks
+  description: Break the plan into work packages
+  prompt_path: steps/tasks.prompt.md
+  expected_output_artifacts:
+  - artifact_key: output.tasks.list
+    artifact_class: output
+    path_pattern: tasks.md
+    blocking: true
+  - artifact_key: output.tasks.per_wp
+    artifact_class: output
+    path_pattern: tasks/WP*.md
+    blocking: true
+- id: implement
+  title: Implementation
+  description: Do the work
+  role: implementer
+  prompt_path: steps/implement.prompt.md
+- id: review
+  title: Review
+  description: Review the work
+  role: reviewer
+  prompt_path: steps/review.prompt.md
+- id: accept
+  title: Acceptance
+  description: Record the report
+  prompt_path: steps/accept.prompt.md
+  expected_output_artifacts:
+  - artifact_key: output.report
+    artifact_class: output
+    path_pattern: report.md
+    blocking: true

@@ -1421,7 +1421,10 @@ def _dn_dependency_gate(ctx: DecideNextContext) -> Decision | None:
     # family keeps software-dev byte-identical to its pre-#3407 behavior
     # (AC-14) while restoring the correct blocked decision for the composed
     # families (WP06 wrongly routed them through this ``kind=step`` path).
-    if ctx.result == "success" and current_step_id and not _mapping._is_wp_iteration_step(current_step_id) and mission_type == MISSION_TYPE_SOFTWARE_DEV:
+    # A Mission created from a recorded definition is checked here too, against the
+    # blocking outputs its own definition declares (gather_artifact_presence).
+    checked_here = mission_type == MISSION_TYPE_SOFTWARE_DEV or _io_seam.has_recorded_definition(feature_dir)
+    if ctx.result == "success" and current_step_id and not _mapping._is_wp_iteration_step(current_step_id) and checked_here:
         guard_failures = _check_cli_guards(
             current_step_id,
             feature_dir,
