@@ -2,7 +2,8 @@
 
 A living page (``scripts.docs._living_pages``: the published set minus the history
 folders), plus the repository-root ``README.md`` and ``CONTRIBUTING.md``, must not pin a
-``spec-kitty-cli`` version that PyPI never published. ``==4.0.0`` and ``==3.2.6rc3`` were
+``spec-kitty-cli`` version that was never released (on GitHub Releases / the PEP 503 index,
+or among installable PyPI-era releases). ``==4.0.0`` and ``==3.2.6rc3`` were
 both on living pages: an install line with such a pin fails. The known versions are a
 checked-in snapshot (``fixtures/spec_kitty_cli_released_versions.txt``), so the check is
 offline. A placeholder pin (``==<version>``, ``==X.Y.Z``) is not a version and is skipped.
@@ -63,7 +64,7 @@ def test_a_pin_is_read_and_a_placeholder_is_not(line: str, expected: list[str]) 
 
 def test_the_snapshot_names_real_releases_and_no_yanked_or_missing_one() -> None:
     versions = released_versions()
-    assert {"3.2.7", "4.0.0rc8"} <= versions  # non-vacuity
+    assert {"3.2.7", "4.0.0rc8", "4.0.0rc9"} <= versions  # non-vacuity
     assert not {"4.0.0", "3.2.6rc3", "4.1.5", "4.2.0a1"} & versions  # never published, or yanked
 
 
@@ -73,7 +74,7 @@ def test_no_living_page_pins_an_unreleased_cli_version() -> None:
     known = released_versions()
     unreleased = {f"{page}: spec-kitty-cli=={version}" for page, text in texts.items() for version in pinned_versions(text) if version not in known}
     assert not unreleased, (
-        "Living pages pin spec-kitty-cli versions that PyPI never published (or yanked). "
+        "Living pages pin spec-kitty-cli versions that were never released (or were yanked). "
         "Pin a released version, or refresh tests/docs/fixtures/spec_kitty_cli_released_versions.txt "
         f"after a release: {sorted(unreleased)}"
     )
