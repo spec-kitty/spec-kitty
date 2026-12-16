@@ -109,13 +109,6 @@ _LABEL_WOULD_SEED = "Would seed (verify pending)"
 _LABEL_SKIPPED = "Skipped (already migrated)"
 _LABEL_FAILED = "Failed"
 
-#: Header for the FR-010 boundary consumer of WP05's process-level capture-failure
-#: flag (``specify_cli.sync.emitter.captured_failures``). Surfaced at the cutover
-#: epilogue when the emitter swallowed an unrecoverable capture failure during the
-#: run — observable (report + non-zero), non-fatal to the command's own success
-#: computation (it never crashes the command or rewrites the cutover verdict).
-_CAPTURE_FAILURE_HEADER = "Unrecoverable capture failure(s) recorded during this run:"
-
 #: WP02 (rc3 mission-type backfill, campsite M1 — S1192 fold): the "could not
 #: locate project root" message was previously re-spelled at 5 call sites
 #: across this module. Every ``locate_project_root() is None`` guard (existing

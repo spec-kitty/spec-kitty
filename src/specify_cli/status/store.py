@@ -51,7 +51,6 @@ EVENTS_FILENAME = "status.events.jsonl"
 
 # Regex patterns for identity classification (T024)
 _ULID_PATTERN = re.compile(r"^[0-9A-HJKMNP-TV-Z]{26}$")
-_MISSION_SLUG_PATTERN = re.compile(r"^\d{3}-[a-z0-9-]+$")
 _WP_ID_PATTERN = WP_ID_PATTERN
 
 #: The only row breaks of the event log: CRLF, LF or a lone CR (#7439). Unlike

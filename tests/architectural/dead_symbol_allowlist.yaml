@@ -740,9 +740,6 @@ entries:
   name: find_wp_dependency_cycles
   category: category_b_grandfathered_legacy
 - module: specify_cli.task_metadata_validation
-  name: TaskMetadataError
-  category: category_b_grandfathered_legacy
-- module: specify_cli.task_metadata_validation
   name: detect_lane_mismatch
   category: category_b_grandfathered_legacy
 - module: specify_cli.template.asset_generator
@@ -1308,10 +1305,6 @@ widened_grandfathered_470:
     name: EmissionArtifactVerdict
   - module: specify_cli.tool_surface.docs
     name: format_findings
-  - module: specify_cli.tool_surface.profiles.projection
-    name: LAYER_ORG
-  - module: specify_cli.tool_surface.profiles.projection
-    name: LAYER_PROJECT
   - module: specify_cli.tool_surface.providers.managed_skills
     name: charter_skill_entries
   - module: specify_cli.tool_surface.service

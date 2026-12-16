@@ -15,17 +15,10 @@ from specify_cli.template import parse_frontmatter
 from specify_cli.task_utils import build_document
 
 __all__ = [
-    "TaskMetadataError",
     "detect_lane_mismatch",
     "repair_lane_mismatch",
     "scan_all_tasks_for_mismatches",
 ]
-
-
-class TaskMetadataError(Exception):
-    """Raised when task metadata is inconsistent."""
-
-    pass
 
 
 def detect_lane_mismatch(task_file: Path) -> tuple[bool, str | None, str | None]:

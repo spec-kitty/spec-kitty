@@ -407,9 +407,6 @@ class MigrationLedger:
             lines.extend(new_lines)
             atomic_write(path, "\n".join(lines) + "\n", mkdir=True)
 
-    def recorded_ids_for(self, migration: object) -> set[str]:
-        return {record.id for record in self.applicable_records_for(migration)}
-
     def drift_for(self, migration: object) -> bool | None:
         """Recorded-hash vs current-hash by ``identity``; ``None`` when not recorded (D2, audit only)."""
         identity = _identity_of(migration)

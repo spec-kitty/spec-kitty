@@ -197,12 +197,6 @@ def _mission_is_in_flight(mission_dir: Path) -> bool:
 # Internal: proposal-lifecycle event reader
 # ---------------------------------------------------------------------------
 
-_PROPOSAL_EVENTS = frozenset({
-    "retrospective.proposal.generated",
-    "retrospective.proposal.applied",
-    "retrospective.proposal.rejected",
-})
-
 
 def _read_proposal_events(
     project_path: Path,

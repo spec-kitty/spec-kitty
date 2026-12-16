@@ -40,22 +40,6 @@ from charter.packs import (
 from .sources.protocol import FetchResult, OrgCharterPackSource
 
 
-# Suffix → artifact-count bucket name for ``pack-manifest.yaml``.
-_ARTIFACT_BUCKETS: dict[str, str] = {
-    "directive.yaml": "directives",
-    "tactic.yaml": "tactics",
-    "styleguide.yaml": "styleguides",
-    "toolguide.yaml": "toolguides",
-    "paradigm.yaml": "paradigms",
-    "procedure.yaml": "procedures",
-    "agent.yaml": "agent_profiles",
-    "contract.yaml": "mission_step_contracts",
-    # Matches both the ``graph.yaml`` monolith and post-shard ``*.graph.yaml``
-    # fragments (mission #2680, WP05) under ``endswith`` semantics.
-    "graph.yaml": "drg_fragments",
-}
-
-
 def write_snapshot(
     source: OrgCharterPackSource,
     local_path: Path,

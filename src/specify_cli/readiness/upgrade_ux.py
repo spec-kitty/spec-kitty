@@ -30,20 +30,8 @@ import os
 from dataclasses import dataclass
 from kernel.clock import datetime, timedelta
 from enum import StrEnum
-from typing import Protocol
 
 from specify_cli.core.env import is_truthy
-
-
-class _CliStatusLike(Protocol):
-    @property
-    def installed_version(self) -> str: ...
-
-    @property
-    def latest_version(self) -> str | None: ...
-
-    @property
-    def latest_source(self) -> str: ...
 
 
 # Public env keys (WS3 acceptance criterion 4).
