@@ -125,7 +125,8 @@ class TestLaneTestDbNameCap63:
         assert re.fullmatch(r"test_m+_[0-9a-f]{8}", name), name
 
     def test_capped_name_is_deterministic(self):
-        assert lane_test_db_name(self.LONG_MISSION, "lane-a") == lane_test_db_name(self.LONG_MISSION, "lane-a")
+        first, second = lane_test_db_name(self.LONG_MISSION, "lane-a"), lane_test_db_name(self.LONG_MISSION, "lane-a")
+        assert first == second
 
     def test_short_names_are_unchanged_by_the_cap(self):
         """Names already within the cap are returned verbatim (no suffix)."""

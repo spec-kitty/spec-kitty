@@ -87,7 +87,8 @@ def test_built_in_digest_matches_git_archive_export(tmp_path: Path) -> None:
 def test_digest_is_deterministic_across_two_calls(tmp_path: Path) -> None:
     root = tmp_path / "pack"
     _built_in_pack(root)
-    assert clean_tree_digest(root, level=BUILT_IN) == clean_tree_digest(root, level=BUILT_IN)
+    first, second = clean_tree_digest(root, level=BUILT_IN), clean_tree_digest(root, level=BUILT_IN)
+    assert first == second
 
 
 # --- Level-aware coverage: org + project, not just built-in ------------------

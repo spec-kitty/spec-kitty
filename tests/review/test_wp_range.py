@@ -653,7 +653,8 @@ def test_merge_commit_inside_the_range_lists_what_git_log_lists(sb_templates: _S
 def test_resolution_is_deterministic(sb_templates: _SingleBranchTemplates, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     m = _checkout(sb_templates.get("minted+submitted"), tmp_path, monkeypatch)
 
-    assert _resolve_sb(m) == _resolve_sb(m)
+    first, second = _resolve_sb(m), _resolve_sb(m)
+    assert first == second
 
 
 def test_a_failed_listing_keeps_the_range_and_names_the_failure(sb_templates: _SingleBranchTemplates, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:

@@ -524,7 +524,8 @@ def test_gate_label_names_its_part() -> None:
 
 def test_gate_equality_includes_the_partition() -> None:
     assert gc.Gate("w.yml", "j", None, partition="1/2") != gc.Gate("w.yml", "j", None, partition="2/2")
-    assert gc.Gate("w.yml", "j", None) == gc.Gate("w.yml", "j", None)
+    first, second = gc.Gate("w.yml", "j", None), gc.Gate("w.yml", "j", None)
+    assert first == second
 
 
 def test_compiled_partitioned_gate_selects_only_its_part_files() -> None:

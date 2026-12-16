@@ -111,7 +111,8 @@ def test_the_fixed_probes_and_the_retired_route_is_not_baselined() -> None:
 
 
 def test_the_derivation_is_deterministic() -> None:
-    assert _committed_sample() == _committed_sample()
+    first, second = _committed_sample(), _committed_sample()
+    assert first == second
 
 
 # --- derivation on synthetic ledgers ------------------------------------------------------------

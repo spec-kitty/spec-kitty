@@ -51,7 +51,8 @@ def test_namespaced_id_is_quoted_with_no_path_escape() -> None:
 
 
 def test_slug_for_is_deterministic() -> None:
-    assert slug_for("directive", "DIRECTIVE_025") == slug_for("directive", "DIRECTIVE_025")
+    first, second = slug_for("directive", "DIRECTIVE_025"), slug_for("directive", "DIRECTIVE_025")
+    assert first == second
 
 
 def test_directive_slug_never_starts_with_pure_digit_segment() -> None:

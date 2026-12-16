@@ -1075,9 +1075,11 @@ def test_a_planted_defect_is_killed_by_its_check(name: str, tmp_path: Path, tool
 def test_two_listings_and_two_contents_of_an_unchanged_mission_are_byte_identical(tmp_path: Path, tools: helper.ContractTools) -> None:
     _build(tmp_path, {"spec.md": CLEAN_TEXT, "tasks/WP01-first.md": "see " + _home_path() + "\n", "notes/a.json": "{}"})
     ctx = _ctx(tmp_path, tools)
-    assert _json(art.list_artifacts(ctx, MISSION_ID)) == _json(art.list_artifacts(ctx, MISSION_ID))
+    first_listing, second_listing = _json(art.list_artifacts(ctx, MISSION_ID)), _json(art.list_artifacts(ctx, MISSION_ID))
+    assert first_listing == second_listing
     for name in ("spec.md", "tasks/WP01-first.md", "notes/a.json"):
-        assert _json(_read(ctx, name)) == _json(_read(ctx, name)), name
+        first_read, second_read = _json(_read(ctx, name)), _json(_read(ctx, name))
+        assert first_read == second_read, name
 
 
 def test_the_mission_directory_is_the_primary_surface_own_dir_of_the_projector(tmp_path: Path, tools: helper.ContractTools) -> None:
