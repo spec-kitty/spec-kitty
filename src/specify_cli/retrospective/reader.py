@@ -13,7 +13,7 @@ from pydantic import TypeAdapter, ValidationError
 from ruamel.yaml import YAML
 from ruamel.yaml.error import YAMLError
 
-from charter.activation.api import read_mission_type
+from kernel.mission_type_key import read_mission_type
 from specify_cli.retrospective.schema import (
     GenActor,
     GenEvidenceRef,

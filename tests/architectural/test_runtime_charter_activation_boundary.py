@@ -211,7 +211,7 @@ def test_boundary_predicate_has_prohibited_and_compliant_controls() -> None:
     assert paths("import charter.activation.compiler\n") == {"charter.activation.compiler"}
 
     # Compliant forms: the seam, however it is spelled, and non-activation charter names.
-    assert paths("from charter.activation.api import read_mission_type\n") == set()
+    assert paths("from charter.activation.api import resolve_ledger_source\n") == set()
     assert paths("from charter.activation import api\n") == set()
     assert paths("import charter.activation.api\n") == set()
     assert paths("from charter import offering\n") == set()

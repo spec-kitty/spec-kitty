@@ -822,7 +822,7 @@ jobs:
               - '**/kernel/git/ref_name.py'
               - '**/kernel/git/runner.py'
               - '**/kernel/guarded_read.py'
-              - '**/charter/activation/mission_type_key.py'
+              - '**/kernel/mission_type_key.py'
               # #6668: the fabricated-identity classifier takes the slug's mid8 from mid8_from_slug.
               - '**/mission_runtime/identity.py'
             # Dependency-audit group (#8022): NON-src (not in the unmatched loop); gates only `pip-audit`. pip-audit

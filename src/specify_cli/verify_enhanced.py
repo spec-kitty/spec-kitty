@@ -2,7 +2,7 @@
 Enhanced verify_setup implementation for spec-kitty.
 """
 
-from charter.activation.api import read_mission_type
+from kernel.mission_type_key import read_mission_type
 import logging
 import subprocess
 from collections import defaultdict

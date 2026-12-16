@@ -49,14 +49,6 @@ from charter.activation.scope import (
     OwnedCharterInvocation as OwnedCharterInvocation,
 )
 
-# Mission-type-key access — the canonical reader/normalizer pair the mission
-# lifecycle, retrospective and diagnostics surfaces consume. Public per
-# charter.activation.mission_type_key.__all__.
-from charter.activation.mission_type_key import (
-    canonical_mission_type_key as canonical_mission_type_key,
-    read_mission_type as read_mission_type,
-)
-
 # Mission-type capability access — the capabilities a consumer reads instead of
 # reaching the activation internals or testing a family name: the substantive-spec
 # requirement (the resume-probe prerequisite) and whether the type produces
@@ -319,7 +311,6 @@ __all__ = [
     "SynthesizedActivationAppend",
     "append_synthesized_activations",
     "apply_ledger_migration",
-    "canonical_mission_type_key",
     "canonical_yaml",
     "code_producing_for",
     "configured_languages",
@@ -337,7 +328,6 @@ __all__ = [
     "project_directive_ids",
     "promote_activations",
     "read_org_required_provenance",
-    "read_mission_type",
     "refuse_unmigrated_deny_write",
     "rename_legacy_project_intent_directive",
     "required_not_in_force",

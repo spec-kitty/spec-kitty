@@ -4,7 +4,7 @@ Two invariants pin the reader convergence as a *gate*, not 12 hand-copies:
 
 * **Parity (AC-1).** Every in-scope reader that is expressible as a
   ``meta dict -> canonical key`` contract returns exactly what the one shared
-  :func:`charter.mission_type_key.read_mission_type` returns for the same dict.
+  :func:`kernel.mission_type_key.read_mission_type` returns for the same dict.
   The registry below is the enumeration; WP02/WP03 extend it as they converge
   additional readers.
 
@@ -67,7 +67,7 @@ def _norm(value: str | None) -> str | None:
 
 
 def _adapt_seam(meta: dict[str, Any]) -> str | None:
-    from charter.activation.mission_type_key import read_mission_type
+    from kernel.mission_type_key import read_mission_type
 
     return _norm(read_mission_type(meta))
 
@@ -99,12 +99,7 @@ def _adapt_charter_resolve(meta: dict[str, Any], tmp_path: Path) -> str | None:
 
 
 def _adapt_mission_identity(meta: dict[str, Any], tmp_path: Path) -> str | None:
-    """``specify_cli.mission_metadata.resolve_mission_identity`` reads the field itself.
-
-    It does not import the seam (``specify_cli.status`` imports that module and
-    must not load the activation layer), so this row is what holds its own
-    reader to the shared rule.
-    """
+    """``specify_cli.mission_metadata.resolve_mission_identity`` — file-based, ``""``-neutral."""
     from specify_cli.mission_metadata import resolve_mission_identity
 
     feature_dir = tmp_path / "mission_identity"
@@ -115,7 +110,7 @@ def _adapt_mission_identity(meta: dict[str, Any], tmp_path: Path) -> str | None:
 
 # Dict-in adapters (no filesystem).
 _DICT_ADAPTERS: dict[str, Callable[[dict[str, Any]], str | None]] = {
-    "charter.mission_type_key.read_mission_type": _adapt_seam,
+    "kernel.mission_type_key.read_mission_type": _adapt_seam,
     "specify_cli.mission._canonical_meta_mission_type": _adapt_cli_canonical,
 }
 

@@ -83,12 +83,10 @@ _SEAM_TABLE: list[tuple[str, str]] = [
     ("MANIFEST_PATH", "charter.activation.synthesizer.manifest"),
     ("append_synthesized_activations", "charter.activation.synthesizer.reach_only"),
     ("SynthesizedActivationAppend", "charter.activation.synthesizer.reach_only"),
-    ("canonical_mission_type_key", "charter.activation.mission_type_key"),
     ("canonical_yaml", "charter.activation.synthesizer.synthesize_pipeline"),
     ("created_slugs_by_kind", "charter.activation.synthesizer.reach_only"),
     ("finalize_manifest", "charter.activation.synthesizer.manifest"),
     ("load_yaml", "charter.activation.synthesizer.manifest"),
-    ("read_mission_type", "charter.activation.mission_type_key"),
     ("requires_substantive_spec_for", "charter.activation.mission_type_profiles"),
     # #6328 (with #6327): the review-readiness implementation-commit prerequisite
     # drains onto the seam so ``specify_cli`` never reaches the capability's
