@@ -6,7 +6,7 @@ kind: Reference
 audience:
 - profile: external/project-owner
   guidance_text: Written for the Project Owner reader.
-updated: '2026-12-15'
+updated: '2026-12-16'
 ---
 # Changelog
 
@@ -22,11 +22,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 _Next candidate cycle. Entries land here until the release chore finalizes
 this section at publish._
 
-### Upgrade Notes
-
-- **PyPI installs need one manual upgrade to reach rc9** (#8284). Spec Kitty moved from PyPI to GitHub Releases and the release index `https://open-kitty.github.io/spec-kitty/simple/`. A CLI installed from PyPI (3.2.7, 4.0.0rc8 or earlier) still checks PyPI, so it does not announce rc9. Upgrade once with `uv tool upgrade --prerelease=allow --index https://open-kitty.github.io/spec-kitty/simple/ spec-kitty-cli` (uv), `pipx upgrade --pip-args="--pre --extra-index-url https://open-kitty.github.io/spec-kitty/simple/" spec-kitty-cli` (pipx) or `pip install --upgrade --pre --extra-index-url https://open-kitty.github.io/spec-kitty/simple/ spec-kitty-cli` (pip); from then on the upgrade check reads the release index.
-
-## [4.0.0rc9] - 2026-12-15
+## [4.0.0rc9] - 2026-12-16
 
 4.0.0rc9 is the ninth release candidate for Spec Kitty 4.0.0, and the first of the Legacy line that ends with 4.0.0. If you are upgrading from rc8 or from 3.2.7, read **Breaking**, **Upgrade Notes**, **Supported Operating Envelope** and **Known Limitations** first. In short:
 
@@ -73,6 +69,7 @@ Entries for contributors to this repository are condensed under **Internal**.
 - **A deliverable missing from `owned_files` now blocks `for_review`** (#7876). The `for_review` auto-commit no longer takes files outside the work package's `owned_files`. A real deliverable that the plan forgot to list (often a test file) is named in the refusal and must be committed deliberately with `spec-kitty safe-commit <path> --to-branch <lane branch>`, or declared in the `owned_files` frontmatter of its task file (`kitty-specs/<mission>/tasks/<WP>-<slug>.md`), before the move goes through. A generated file such as `__pycache__/` that a project does not ignore blocks the move the same way until it is deleted or added to `.gitignore`.
 - **Accept before you consolidate** (#8241). `spec-kitty consolidate` now refuses a Mission with no recorded acceptance (`ACCEPTANCE_NOT_RECORDED`). A script that ran `consolidate` without `accept` first must run `spec-kitty accept --mission <slug>` before it. A consolidation already in flight (one with a merge record) is not affected.
 - **Replace the removed `merge` command names in scripts and agent command files.** Change `spec-kitty merge` to `spec-kitty consolidate`, and `spec-kitty agent mission merge` to `spec-kitty agent mission consolidate`. The old names now fail with "No such command 'merge'." and exit code 2. The flags are unchanged.
+- **PyPI installs need one manual upgrade to reach rc9** (#8284). Spec Kitty moved from PyPI to GitHub Releases and the release index `https://open-kitty.github.io/spec-kitty/simple/`. A CLI installed from PyPI (3.2.7, 4.0.0rc8 or earlier) still checks PyPI, so it does not announce rc9. Upgrade once with `uv tool upgrade --prerelease=allow --index https://open-kitty.github.io/spec-kitty/simple/ spec-kitty-cli` (uv), `pipx upgrade --pip-args="--pre --extra-index-url https://open-kitty.github.io/spec-kitty/simple/" spec-kitty-cli` (pipx) or `pip install --upgrade --pre --extra-index-url https://open-kitty.github.io/spec-kitty/simple/ spec-kitty-cli` (pip); from then on the upgrade check reads the release index.
 
 ### Supported Operating Envelope
 
@@ -347,6 +344,7 @@ Entries for contributors to this repository are condensed under **Internal**.
 - **`spec-kitty consolidate` refuses a Mission that was never accepted** (#8241). **Before:** a Mission whose `accept` never ran (no `accepted_at` in its `meta.json`) landed on its target, exit 0, with "Reconciliation verified" and no warning. **After (behavior change):** the run is refused before any branch moves, with `ACCEPTANCE_NOT_RECORDED`; run `spec-kitty accept --mission <slug>`, then re-run. `--dry-run` and `orchestrator-api consolidate-mission` (contract 1.40.0) report the same code. Acceptance recorded by `accept` (`local` or `pr` mode) or `orchestrator-api accept-mission` counts; `accept --mode checklist` records none. A Mission whose landing is already recorded (`merged_at`), or a run that already has a merge record (`--resume`, or a re-run after an interrupted attempt), is not refused by it.
 - **`spec-kitty accept` accepts a planning-only Mission on its own Mission branch** (#8260). **Before:** a default Mission whose work packages were all planning artifacts was refused with "Acceptance must run on mission or target branch (main)" in the Mission-branch checkout that `mission create` opened, and no other route recorded its acceptance (the target branch refused with `PLANNING_CHECKOUT_MISSING`, and after `consolidate` with `CONSOLIDATION_ALREADY_CLOSED`). **After:** `accept` and `orchestrator-api accept-mission` also allow the Mission branch when it is the branch the Mission's planning lane writes to; a planning-only Mission whose planning lane writes to the target is still refused on any other branch.
 - **`spec-kitty migrate backfill-runtime-state` writes the same seed rows in every clone** (#8221). **Before:** the claim seed copied `shell_pid` and `shell_pid_created_at` from each clone's work package frontmatter; two clones wrote different rows under one seed id, the event-log merge refused them (`Conflicting payloads found for event_id`), and a log that kept both rows refused every later status write with no named repair. **After:** the claim seed carries `agent` only, so clones with the same committed content write the same set of seed rows. `shell_pid` and `shell_pid_created_at` are no longer migrated (operator ruling 2026-12-13). When a committed log holds conflicting seed rows, the `COORD_STATUS_SURFACE_UNREADABLE` refusal names `spec-kitty doctor mission-state --fix --mission <slug>`, which keeps one row per seed id without changing the Mission's reduced state and quarantines the others; when no row can be chosen it reports the id and leaves the Mission directory unchanged. Rule, limits and what still differs between clones: `docs/architecture/wp-runtime-state-eviction.md`.
+- **`spec-kitty upgrade --dry-run --json` matches its own contract again when the release index answers.** **Before:** the CLI reported `cli.latest_source` as `simple_index`, a value the shipped contract `compat-planner.json` did not allow, so the payload failed validation whenever the release index answered. **After:** the contract allows `simple_index`, the source of the upgrade check since the move to GitHub Releases.
 
 ### Known Limitations
 
