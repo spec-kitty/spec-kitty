@@ -1,0 +1,29 @@
+{
+  "version": 1,
+  "mission_slug": "release-gate-cancelled-verdict-01M9ZKN7",
+  "mission_id": "01M9ZKN7DPD5WEK2Q6DXN3ZV45",
+  "mission_branch": "issue-8301-release-gate-cancelled-verdict",
+  "target_branch": "issue-8301-release-gate-cancelled-verdict",
+  "lanes": [
+    {
+      "lane_id": "lane-planning",
+      "wp_ids": [
+        "WP01"
+      ],
+      "write_scope": [
+        ".github/workflows/release.yml",
+        "docs/adr/3.x/2026-07-17-1-red-main-is-honest-ci-is-release-authority.md",
+        "docs/changelog/unreleased/8301.fixed.md",
+        "scripts/ci/release_nightly_gate.py",
+        "tests/ci/test_release_nightly_gate.py"
+      ],
+      "predicted_surfaces": [],
+      "depends_on_lanes": [],
+      "parallel_group": 0
+    }
+  ],
+  "computed_at": "2026-12-16T14:23:57.459792+00:00",
+  "computed_from": "dependency_graph+ownership",
+  "planning_artifact_wps": [],
+  "planning_commit_sha": "ec043852d5ada66fad37df3cfa934e79a48a48d6"
+}
