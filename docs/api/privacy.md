@@ -16,8 +16,8 @@ project, your missions or your usage. Spec Kitty sends no telemetry and no analy
 
 ## What Spec Kitty contacts
 
-Spec Kitty opens a network connection only for the following, and sends nothing about your
-project in any of them:
+Spec Kitty opens a network connection only for the following. It sends nothing about your
+project to anyone except the git remotes and pack sources you configure yourself:
 
 - **Upgrade checks.** To tell you that a newer release exists, Spec Kitty reads the release
   index on the project's GitHub Pages site (`open-kitty.github.io/spec-kitty/simple/`). The
@@ -30,8 +30,9 @@ project in any of them:
 - **Git remotes you configure.** Commands that fetch, push or open pull requests talk to your own
   remotes, with your own credentials.
 
-The hosts involved, GitHub and the Python Package Index, apply their own privacy policies to
-those requests.
+Like any network request, each one reveals your IP address to the host it reaches. The hosts
+involved, GitHub and the Python Package Index, apply their own privacy policies to those
+requests.
 
 ## Your AI agent
 
