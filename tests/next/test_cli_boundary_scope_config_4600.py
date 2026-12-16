@@ -56,6 +56,7 @@ _FORBIDDEN_LEAKS = (
 )
 
 
+@pytest.mark.parametrize("governed", [False, True], ids=["no-provider", "provider-unavailable-report"])
 @pytest.mark.parametrize(
     "payload,expect_decode",
     [
@@ -68,6 +69,7 @@ def test_issue_4600_corrupt_config_blocks_next_without_traceback(
     monkeypatch: pytest.MonkeyPatch,
     payload: bytes,
     expect_decode: bool,
+    governed: bool,
 ) -> None:
     """A real ``spec-kitty next`` dispatch fails loud on a corrupt config.
 
@@ -84,6 +86,12 @@ def test_issue_4600_corrupt_config_blocks_next_without_traceback(
     # Corrupt the config only after a healthy scaffold, so the fault is the
     # config content and nothing in the setup path.
     (repo_root / ".kittify" / "config.yaml").write_bytes(payload)
+    if governed:
+        # Config integrity is Core's own guarantee: an established provider that the
+        # project lets it continue without ("report") must not hide a corrupt config.
+        pointer = repo_root / ".kittify" / "charter" / "charter-service.json"
+        pointer.parent.mkdir(parents=True, exist_ok=True)
+        pointer.write_text(json.dumps({"activation_id": "proj", "revision": "r1", "on_unavailable": "report"}), encoding="utf-8")
 
     monkeypatch.chdir(repo_root)
     result = runner.invoke(

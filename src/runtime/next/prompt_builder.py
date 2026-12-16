@@ -568,6 +568,17 @@ def _governance_context(
     provided so monorepo operators get the nearest-enclosing charter, not
     always the root-project charter.
     """
+    from specify_cli.core.agent_config import load_agent_config  # noqa: PLC0415
+    from specify_cli.core.governance_provider import consult, render  # noqa: PLC0415
+
+    # The project's own configuration must be readable before work is handed on,
+    # whoever provides governance: a corrupt config.yaml blocks the step loudly.
+    load_agent_config(repo_root)
+    # An established provider's answer, or its stated unavailability, is the
+    # governance; nothing local is consulted in its place.
+    provided: str | None = render(consult(repo_root, mission_type=None, action=action))
+    if provided is not None:
+        return provided
     # OwnedCheckout was validated at command admission; project it into the
     # existing typed charter scope without changing any Git-root authority.
     scope = None

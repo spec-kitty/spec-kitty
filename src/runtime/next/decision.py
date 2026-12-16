@@ -27,6 +27,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Any, Literal
 
 from charter.activation.pack_context import ActiveCharterConfigError
+from specify_cli.core.agent_config import AgentConfigError
 from mission_runtime import ActionContextError, OwnedCheckout
 from runtime.next._tmp_namespace import prompt_tmp_dir
 from specify_cli.mission_metadata import mission_identity_fields
@@ -584,7 +585,9 @@ def _with_guard_failure_paths(decision: Decision, repo_root: Path, *, owned: Own
             seam=presence_seam(repo_root, decision.mission_slug, owned=owned),
         )
     except Exception as exc:  # noqa: BLE001 — diagnostics must never break a decision
-        _logger.debug("guard-failure paths unavailable for %s: %s", decision.mission_slug, exc)
+        # Not silent: a failure here (for example an unreadable pack chain) costs the
+        # operator the "where did the guard look" paths, and they should know why.
+        _logger.warning("guard-failure paths unavailable for %s: %s", decision.mission_slug, exc)
     return decision
 
 
@@ -872,6 +875,10 @@ def _build_prompt_or_error(
         if wp_id is None:
             return _write_templateless_step_prompt(action, mission_slug, agent, mission_type, repo_root, owned), None, None
         return None, (f"no actionable prompt template for {mission_type}/{action}: {exc}"), None
+    except AgentConfigError as exc:
+        # A corrupt ``.kittify/config.yaml``: the message names the file, the cause
+        # and the remedy, so it is the blocked decision's reason as it stands.
+        return None, str(exc), None
     except ActiveCharterConfigError as exc:
         # A corrupt/unreadable ``.kittify/config.yaml`` (bad encoding or
         # malformed YAML) is an operator-facing configuration fault, not an

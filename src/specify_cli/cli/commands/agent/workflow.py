@@ -1924,6 +1924,10 @@ def implement(
             _review_feedback_source,
         ) = _executor.implement_resolve_feedback_and_gate(main_repo_root, mission_slug, normalized_wp_id, wp)
 
+        # The work is handed to a performer under the established provider's guidance:
+        # consult it before the workspace or the claim, so a refusal changes nothing.
+        _executor.refuse_without_governance(main_repo_root, mission_slug, action="implement", wp_id=normalized_wp_id)
+
         # FR-008/#1832 (C-IC05): SINGLE resolution path. Resolve the workspace
         # exactly once here, then *consume* that resolved context for the rest
         # of the implement flow (creation + verification) via
@@ -2817,6 +2821,8 @@ def review(
             wp_id=normalized_wp_id,
             action="review",
         )
+
+        _executor.refuse_without_governance(main_repo_root, mission_slug, action="review", wp_id=normalized_wp_id)
 
         wp = _executor.review_claim_transition(
             wp=wp,
