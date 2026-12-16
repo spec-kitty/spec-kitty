@@ -51,8 +51,8 @@ tools are missing later, see [Troubleshooting](#troubleshooting).
 The script above is the minimum. The environment the core team uses also
 installs a pinned Java 25, resolves Maven Central through a mirror for the
 Gradle builds of the service repositories, warms up the core checkout, and
-installs the `spec-kitty` CLI from source, including for sessions that have no
-core checkout. That script, its network hosts and a step-by-step explanation
+installs a pinned release of the `spec-kitty` CLI from the GitHub Releases
+index, including for sessions that have no core checkout. That script, its network hosts and a step-by-step explanation
 are on [Set up a Claude Code cloud environment](cloud-environment-setup.md).
 
 ### Optional: environment variables
@@ -69,7 +69,8 @@ SPEC_KITTY_NO_UPGRADE_CHECK=1
 - `PWHEADLESS=1` runs Playwright tests headless.
 - `CODEGRAPH_TELEMETRY=0` turns off CodeGraph usage reporting.
 - `SPEC_KITTY_NO_NAG=1` hides the "newer version available" banner. The CLI
-  comes from your checkout, so the banner does not apply.
+  comes from your checkout or from a version the environment pins, so the
+  banner does not apply.
 - `SPEC_KITTY_NO_UPGRADE_CHECK=1` skips the upgrade check and its network call.
   The check reads the release index on `open-kitty.github.io`; releases are no
   longer published to PyPI.

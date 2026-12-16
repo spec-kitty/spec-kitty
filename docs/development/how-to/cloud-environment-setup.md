@@ -23,7 +23,7 @@ environment has:
 - Java 25 for the service repositories;
 - Gradle resolving Maven Central through a mirror;
 - the core checkout warmed up;
-- the `spec-kitty` CLI installed from source;
+- the released `spec-kitty` CLI, at a version the script pins;
 - a summary of all of the above at the top of the setup log.
 
 The per-session steps (the repository script, the CodeGraph index) are on
@@ -90,8 +90,9 @@ SPEC_KITTY_NO_UPGRADE_CHECK=1
 - `CODEGRAPH_TELEMETRY=0` turns off CodeGraph usage reporting.
 - `JAVA_HOME` points at the JDK the setup script installs (Step 3).
 - `PWHEADLESS=1` runs Playwright tests headless.
-- `SPEC_KITTY_NO_NAG=1` hides the "newer version available" banner. The CLI
-  comes from a source checkout, so the banner does not apply.
+- `SPEC_KITTY_NO_NAG=1` hides the "newer version available" banner. The
+  environment pins the CLI version in the setup script (Step 3), so a newer
+  release is picked up by changing that pin, not from inside a session.
 - `SPEC_KITTY_NO_UPGRADE_CHECK=1` skips the upgrade check and its network call.
   The check reads the latest version from the release index on
   `open-kitty.github.io` (`RELEASE_INDEX_URL` in
@@ -181,19 +182,21 @@ if [ -f spec-kitty/Makefile ]; then
     || echo "note: spec-kitty checkout warm-up failed (non-fatal)"
 fi
 
-# Spec Kitty CLI (editable): from the attached core checkout, else a clone of core main in /opt.
-SK_SRC="$START_DIR/spec-kitty"
-if [ ! -f "$SK_SRC/pyproject.toml" ]; then
-  SK_SRC=/opt/spec-kitty
-  if [ -d "$SK_SRC/.git" ]; then
-    git -C "$SK_SRC" pull --ff-only -q || true
-  else
-    git clone -q --depth 1 https://github.com/open-kitty/spec-kitty "$SK_SRC" || echo "note: spec-kitty clone failed"
-  fi
-  (cd "$SK_SRC" && uv sync --frozen --all-extras && make sync-packs) || echo "note: /opt spec-kitty warm-up failed"
-fi
-if [ -f "$SK_SRC/pyproject.toml" ]; then
-  uv tool install --force --editable "$SK_SRC" || echo "note: spec-kitty CLI install failed"
+# Spec Kitty CLI: the released version, from the GitHub Releases index.
+# Roll forward or back by changing SK_VERSION. Recovery if both installs fail: in a session,
+#   uv tool install --force --editable ./spec-kitty   (core attached), or rerun the pip lines below.
+SK_VERSION=4.0.0rc9
+SK_INDEX=https://open-kitty.github.io/spec-kitty/simple/
+# uv first. In a live session with open-kitty/spec-kitty attached, uv's HEAD probe of the release
+# asset has been answered with 401; pip (GET only) is the fallback if uv fails here too.
+if ! uv tool install --force --prerelease=allow --index "$SK_INDEX" "spec-kitty-cli==$SK_VERSION"; then
+  echo "note: uv install of spec-kitty-cli $SK_VERSION failed; trying pip"
+  uv tool uninstall spec-kitty-cli >/dev/null 2>&1 || true
+  { python3 -m venv --clear /opt/spec-kitty-cli \
+    && /opt/spec-kitty-cli/bin/pip install -q --pre --index-url "$SK_INDEX" \
+         --extra-index-url https://pypi.org/simple/ "spec-kitty-cli==$SK_VERSION" \
+    && ln -sf /opt/spec-kitty-cli/bin/spec-kitty /usr/local/bin/spec-kitty; } \
+    || echo "note: spec-kitty-cli $SK_VERSION install failed (uv and pip)"
 fi
 
 # Environment summary (informational; never fails setup).
@@ -261,39 +264,54 @@ checkout:
 The step is non-fatal: a failure prints a note and the build goes on, so a
 broken pin does not lock you out of the session that fixes it.
 
-**Editable CLI install.** `uv tool install --force --editable` installs
-`spec-kitty` from the attached core checkout, so the CLI follows your branch.
-A session that works on another repository has no core checkout. For it the
-script keeps a clone of core `main` in `/opt/spec-kitty`, pulled on each
-build, synced, and installed the same way. Install the CLI here, not from a
-session: a session's permission classifier can refuse installing code from an
-external source.
+**Released CLI install.** Releases are no longer published to PyPI. They go
+to GitHub Releases, with a PEP 503 index at
+`https://open-kitty.github.io/spec-kitty/simple/` (ADR `2026-12-15-1`). The
+script installs the version in `SK_VERSION` from that index, so every session
+runs the released product. Install the CLI here, not from a session: a
+session's permission classifier can refuse installing code from an external
+source.
 
-**Installing a released CLI instead.** Releases are no longer published to
-PyPI. They go to GitHub Releases, with a PEP 503 index at
-`https://open-kitty.github.io/spec-kitty/simple/` (ADR
-`2026-12-15-1`). To pin a released version instead of the source checkout,
-replace the editable install with:
+- **uv is the installer.** `uv tool install --prerelease=allow --index <index>
+  spec-kitty-cli==<version>` is the supported command, here and on any other
+  machine.
+- **pip is the supported alternative.** The script falls back to pip in a
+  virtual environment under `/opt/spec-kitty-cli`, linked into
+  `/usr/local/bin`. The release index lists only Spec Kitty's own packages, so
+  pip also takes PyPI as an extra index for the dependencies.
+- **Why the fallback exists.** Before it downloads a wheel, uv sends a `HEAD`
+  request to the wheel's URL. What has been observed:
+  - In a live Claude cloud session, a `HEAD` for a release file of a repository
+    attached to the session is redirected to `objects.githubusercontent.com`,
+    which returns 401, so uv fails. The same file fetched with `GET` is
+    redirected to `release-assets.githubusercontent.com` and succeeds, and pip
+    sends only `GET`.
+  - In the same session, a `HEAD` for a release of a repository not attached
+    to it succeeds. After that repository was attached, the same `HEAD` got the
+    401.
+  - In a fresh session with `open-kitty/spec-kitty` attached, the uv install
+    inside the setup script succeeded. Minutes later, in the same container,
+    the live session's `HEAD` for that wheel got the 401.
 
-```bash
-uv tool install --prerelease=allow --index https://open-kitty.github.io/spec-kitty/simple/ spec-kitty-cli==<version>
-```
-
-In some cloud sessions `uv` gets `401 Unauthorized` when it follows GitHub's
-redirect to the release-asset host, while pip succeeds. This has been seen
-only in Claude cloud sessions so far. If it happens, install with pip into a
-virtual environment:
-
-```bash
-python3 -m venv /opt/spec-kitty-cli
-/opt/spec-kitty-cli/bin/pip install --pre \
-  --index-url https://open-kitty.github.io/spec-kitty/simple/ \
-  --extra-index-url https://pypi.org/simple/ spec-kitty-cli==<version>
-ln -sf /opt/spec-kitty-cli/bin/spec-kitty /usr/local/bin/spec-kitty
-```
-
-The release index lists only Spec Kitty's own packages, so pip also needs PyPI
-for the dependencies.
+  So the 401 follows the repository's attachment in a live session, not uv or
+  the index. Why the setup script run did not hit it is not confirmed; one
+  possibility is that the environment does not yet treat requests as coming
+  from the session while the setup script runs. The setup script's output is
+  not kept, so a probe there has to write to a file (for example under `/tmp`)
+  to be read afterwards. uv stays first, and pip runs
+  only when uv fails.
+- **Pin, roll forward or roll back** by changing `SK_VERSION` and starting a
+  fresh session (Step 4). Every version the index lists can be installed; the
+  script has been checked with `4.0.0rc8` and `4.0.0rc9`.
+- **If both installs fail**, the build goes on and the summary prints
+  `spec-kitty: not installed`. In the session, either rerun the pip lines from
+  the script, or install from the core checkout with
+  `uv tool install --force --editable ./spec-kitty`.
+- **Working on the CLI itself.** Tests that start `spec-kitty` as a subprocess
+  use the checkout's own `.venv/bin/spec-kitty`, which
+  `scripts/dev/cloud-session-setup.sh` installs editable (see
+  [Set up a Claude Code cloud session](cloud-session-setup.md)). The released
+  CLI on `PATH` does not replace it.
 
 **Summary block.** The setup script's output is not kept anywhere a session can
 read later. The summary prints the tool versions and, for each repository
@@ -351,6 +369,11 @@ does not rerun it in sessions that already exist. To check a change:
 - **One repository per name.** Two repositories with the same name, such as
   the old `spec-kitty/doc-kitty` and `open-kitty/doc-kitty`, cannot be attached
   to one session. Start a new session from the `open-kitty` repositories.
+- **uv may fail to install a release of an attached repository.** In a live
+  session with `open-kitty/spec-kitty` attached, uv's `HEAD` request for the
+  wheel gets 401. Inside the setup script it has succeeded. The setup script
+  falls back to pip if uv fails. See
+  [Released CLI install](#what-each-part-does).
 - **`gh attestation verify` needs the Sigstore hosts** from Step 1. Without
   them it cannot load the trust root, and the service pin provenance check
   fails.
