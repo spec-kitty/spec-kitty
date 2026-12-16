@@ -1296,9 +1296,8 @@ def _legacy_surface_findings(repo_root: Path, resolved: ResolvedActivationSource
     """``LEGACY_DENY_KEY`` errors and ``ACTIVATION_UNMIGRATED`` warnings (no ledger, legacy keys present)."""
     errors: list[LedgerFinding] = []
     warnings: list[LedgerFinding] = []
-    if resolved.ledger_exists:
-        return errors, warnings
-    for path, keys in _legacy_keys_by_file(repo_root, resolved):
+    legacy_files = () if resolved.ledger_exists else _legacy_keys_by_file(repo_root, resolved)
+    for path, keys in legacy_files:
         mapping = _default_legacy_loader(repo_root, path)
         for key in keys:
             is_error, finding = _legacy_key_finding(path, key, mapping)
