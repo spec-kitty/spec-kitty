@@ -1,0 +1,39 @@
+work_packages:
+  - id: WP01
+    title: "Cancelled nightly is not a verdict; never fall back over the awaited run"
+    dependencies: []
+    owned_files:
+      - "scripts/ci/release_nightly_gate.py"
+      - "tests/ci/test_release_nightly_gate.py"
+      - ".github/workflows/release.yml"
+      - "docs/adr/3.x/2026-07-17-1-red-main-is-honest-ci-is-release-authority.md"
+      - "docs/changelog/unreleased/8301.fixed.md"
+    requirement_refs:
+      - FR-001
+      - FR-002
+      - FR-003
+      - FR-004
+      - FR-005
+      - FR-006
+      - FR-007
+      - FR-008
+      - NFR-001
+      - NFR-002
+      - NFR-003
+      - C-001
+      - C-002
+      - C-003
+      - C-004
+      - SC-001
+      - SC-002
+      - SC-003
+    plan_concern_refs:
+      - IC-01
+      - IC-02
+    subtasks:
+      - T001
+      - T002
+      - T003
+      - T004
+      - T005
+    prompt_file: "tasks/WP01-cancelled-not-a-verdict.md"
