@@ -5,7 +5,7 @@ status: Accepted
 doc_status: active
 kind: ADR
 date: '2026-07-17'
-updated: '2026-11-18T00:00:00Z'
+updated: '2026-12-16T00:00:00Z'
 ---
 
 # Red main is honest signal; CI status is the release authority
@@ -83,3 +83,13 @@ Operator ruling on #7704. The `performance` job of `.github/workflows/ci-nightly
 
 **Residual risk, accepted by the ruling.** A performance regression that lands between the weekly run and a release whose verdict comes from an ancestor commit ships unless the next weekly run catches it. The 7-day window bounds that exposure. Every other suite keeps the exact-SHA rule. Rules 1-5 are otherwise unchanged, and the `skip_nightly` waiver still skips the whole gate.
 
+## Amendment 2026-12-16 — a canceled run is not a verdict (#8301)
+
+The v4.0.0rc9 release was blocked twice by canceled nightlies, not by a red suite. Release run 49625180770 read the canceled same-SHA nightly 49620327351 as "concluded non-success" and did not dispatch. Release run 49724502280 (attempt 1) chose that canceled run as the newest performance verdict 15 seconds after its own dispatched nightly 49724734847 had completed green, and its 60-minute wait was shorter than that nightly. This amendment reverses the #7704 squad decision of 2026-11-18 that "a cancelled performance job counts as an executed red":
+
+- **A canceled run (conclusion `cancelled`) is no verdict,** like a skipped job or a run still in flight, and neither is the performance job of its newest attempt. A performance job that reads `cancelled` in a run that was not canceled (a job-level `timeout-minutes`) stays a red. The gate looks further back, or keeps waiting, or with `--dispatch` dispatches by the tag. A canceled awaited nightly on the release SHA no longer reads as a red.
+- **A cancel never hides a red.** The gate reads the performance job of every attempt of a run, and the newest attempt in which it executed decides: a failed attempt followed by a canceled re-run is still red. The newest executed verdict still outvotes an older green, unchanged.
+- **The gate never refuses past the run it waits for.** The awaited runs' own records join the completed-runs listing, which can lag. A deadline reached while an awaited run is still running refuses, names that run and says to re-run the release once it completes, never to dispatch another nightly.
+- **The wait covers a nightly.** The default wait is 2 hours: the newest dispatched nightlies took 60 and 74 minutes, and the p90 of recent successful runs is 51 minutes (research note of Mission `release-gate-cancelled-verdict-01M9ZKN7`).
+
+**Residual risk.** A run canceled after its performance job failed in the same attempt still shows that failure (the job concluded before the cancel). A run canceled while its performance job was running leaves no verdict, even if the suite would have failed; the gate then judges on the newest executed one, or the dispatched run supplies one. The suite's own step-level timeout (below the job cap, #6787) ends the job as a `failure`, so a slow suite stays a red. A performance job that hit the job-level cap in a run that an operator then canceled reads as part of a canceled run and leaves no verdict; that needs setup plus suite to overrun the 51-minute cap while the 46-minute step timeout has not fired. The gate can still pass while an awaited run is in flight when the verdicts already pass on other runs, as before this amendment. Rules 1-5 are otherwise unchanged.

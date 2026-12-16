@@ -709,18 +709,6 @@ def test_a_newer_red_performance_run_outvotes_an_older_green_one() -> None:
     assert "--dispatch" in result.summary
 
 
-def test_a_cancelled_performance_job_counts_as_an_executed_red_verdict() -> None:
-    client = FakeClient(
-        [[_run(1, "completed", "success")]],
-        perf_runs=[_perf_run(10, age=timedelta(days=3)), _perf_run(11, age=timedelta(days=1)) | {"conclusion": "cancelled"}],
-        jobs={10: _jobs("success"), 11: _jobs("cancelled")},
-    )
-    result = mod.run_release_gate(client, tag=_TAG, dispatch=False, timeout=100, poll_interval=10)
-
-    assert result.passed is False
-    assert "run 11" in result.summary
-
-
 def test_a_red_performance_verdict_with_dispatch_is_cleared_by_a_green_dispatched_run() -> None:
     clock = FakeClock()
     red = _perf_run(11, sha=_ANCESTOR_SHA, age=timedelta(days=1)) | {"conclusion": "failure"}
@@ -865,19 +853,6 @@ def test_one_deadline_bounds_the_wait_and_the_dispatch_together() -> None:
     assert result.passed is False
     assert "timed out" in result.summary
     assert clock.monotonic() <= 1000 + 10
-
-
-def test_a_cancelled_performance_verdict_names_a_redispatch_not_a_fix() -> None:
-    client = FakeClient(
-        [[_run(1, "completed", "success")]],
-        perf_runs=[_perf_run(11) | {"conclusion": "cancelled"}],
-        jobs={11: _jobs("cancelled")},
-    )
-    result = mod.run_release_gate(client, tag=_TAG, dispatch=False, timeout=100, poll_interval=10)
-
-    assert result.passed is False
-    assert "was cancelled" in result.summary
-    assert "Fix the red" not in result.summary
 
 
 def test_a_green_performance_job_in_a_red_run_is_a_green_verdict() -> None:
@@ -1025,10 +1000,11 @@ def test_a_cancelled_awaited_same_sha_run_with_dispatch_dispatches_instead_of_re
         [_run(1, "completed", "cancelled"), _run(2, "in_progress")],
         [_run(1, "completed", "cancelled"), _run(2, "completed", "success")],
     ]
+    cancelled = _perf_run(1) | {"conclusion": "cancelled"}
     client = FakeClient(
         batches,
         jobs={1: _jobs("cancelled"), 2: _jobs("success")},
-        recent_by_poll=[[], [_perf_run(1) | {"conclusion": "cancelled"}], [_perf_run(1) | {"conclusion": "cancelled"}], [_perf_run(1) | {"conclusion": "cancelled"}, _perf_run(2, age=timedelta(minutes=5))]],
+        recent_by_poll=[[], [cancelled], [cancelled], [cancelled, _perf_run(2, age=timedelta(minutes=5))]],
     )
     result = mod.run_release_gate(client, tag=_TAG, dispatch=True, timeout=1000, poll_interval=10, sleep=clock.sleep, monotonic=clock.monotonic)
 
@@ -1134,7 +1110,7 @@ def test_the_default_wait_covers_a_nightly_as_long_as_the_longest_recent_dispatc
     polls_in_flight = (75 * 60) // 30
     batches = [[_run(1, "completed", "success")]] + [[_run(1, "completed", "success"), _run(2, "in_progress")]] * polls_in_flight
     batches.append([_run(1, "completed", "success"), _run(2, "completed", "success")])
-    recent = [[]] * (polls_in_flight + 1) + [[_perf_run(2, age=timedelta(minutes=75))]]
+    recent: list[list[dict[str, Any]]] = [[]] * (polls_in_flight + 1) + [[_perf_run(2, age=timedelta(minutes=75))]]
     client = FakeClient(batches, jobs={2: _jobs("success")}, recent_by_poll=recent)
     result = mod.run_release_gate(client, tag=_TAG, dispatch=True, sleep=clock.sleep, monotonic=clock.monotonic)
 
@@ -1166,3 +1142,48 @@ def test_real_client_lists_jobs_of_every_attempt(monkeypatch: pytest.MonkeyPatch
 
     assert len(jobs) == 1
     assert "filter=all" in seen[0]
+
+
+def test_a_failed_performance_job_beside_a_green_one_in_the_same_attempt_is_red() -> None:
+    # Fail closed within one attempt: listing order never lets a success outvote a failure.
+    jobs = [
+        {"name": _PERF_JOB_NAME, "conclusion": "success", "run_attempt": 1},
+        {"name": _PERF_JOB_NAME, "conclusion": "failure", "run_attempt": 1},
+    ]
+    client = FakeClient([[_run(1, "completed", "success")]], perf_runs=[_perf_run(11)], jobs={11: jobs})
+    result = mod.run_release_gate(client, tag=_TAG, dispatch=False, timeout=100, poll_interval=10)
+
+    assert result.passed is False
+    assert "concluded 'failure'" in result.summary
+
+
+def test_a_performance_job_cancelled_by_its_own_timeout_in_a_run_that_was_not_cancelled_is_red() -> None:
+    # Review finding: a job that hits its timeout-minutes reads "cancelled", but its run
+    # concludes "failure". That is a slow or hung suite, the red this gate exists for.
+    client = FakeClient(
+        [[_run(1, "completed", "success")]],
+        perf_runs=[_perf_run(10, age=timedelta(days=3)), _perf_run(11, age=timedelta(days=1)) | {"conclusion": "failure"}],
+        jobs={10: _jobs("success"), 11: _jobs("cancelled")},
+    )
+    result = mod.run_release_gate(client, tag=_TAG, dispatch=False, timeout=100, poll_interval=10)
+
+    assert result.passed is False
+    assert "run 11" in result.summary
+    assert "concluded 'cancelled'" in result.summary
+
+
+def test_a_run_that_completed_between_the_two_listings_keeps_its_completed_record() -> None:
+    # Review finding: the per-SHA listing still says in progress; the completed-runs
+    # listing, read after it, already shows the run completed red. The red decides.
+    red_now = _perf_run(5, age=timedelta(hours=2)) | {"conclusion": "failure"}
+    client = FakeClient(
+        [[]],
+        perf_runs=[_perf_run(10, age=timedelta(days=3)), red_now],
+        jobs={10: _jobs("success"), 5: _jobs("failure")},
+    )
+    stale = red_now | {"status": "in_progress", "conclusion": None}
+    verdict = mod.find_performance_verdict(client, _SHA, now=_NOW, known_runs=[stale])
+
+    assert verdict is not None
+    assert verdict.run["id"] == 5
+    assert verdict.green is False
