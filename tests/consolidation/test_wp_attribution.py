@@ -1044,6 +1044,24 @@ def test_lane_never_started_cancel_from_a_later_lane_without_a_claim_is_not_proo
     assert wpa.lane_never_started([_canceled_from("WP01", Lane.APPROVED)], ["WP01"]) is False
 
 
+def test_lane_never_started_truncated_log_leaving_a_started_lane_is_not_proof() -> None:
+    """spec-kitty#8309: a surviving event that LEAVES a started lane proves the WP started.
+
+    The log ``in_review -> planned -> canceled`` lost the events that moved the
+    WP into ``claimed``/``in_review``; every surviving ``to_lane`` is a
+    never-started lane and the cancel comes from ``planned``, yet the first
+    ``from_lane`` shows the WP was in review, so the lane may have had a branch.
+    """
+    events = [_event("e1", "WP01", Lane.IN_REVIEW, Lane.PLANNED, "t0"), _canceled_from("WP01", Lane.PLANNED)]
+    assert wpa.lane_never_started(events, ["WP01"]) is False
+
+
+def test_lane_never_started_leaving_genesis_keeps_the_proof() -> None:
+    """``genesis`` (pre-finalize) is a never-started state a WP's first transition may leave."""
+    events = [_event("g1", "WP01", Lane.GENESIS, Lane.PLANNED, "t0"), _canceled_from("WP01", Lane.PLANNED)]
+    assert wpa.lane_never_started(events, ["WP01"]) is True
+
+
 def test_lane_never_started_needs_every_wp_of_the_lane() -> None:
     one = [_canceled_from("WP01", Lane.PLANNED)]
     assert wpa.lane_never_started(one, ["WP01", "WP03"]) is False
