@@ -18,7 +18,11 @@ The malformed set — defined exactly once, here (D2):
   encoding and would raise :class:`json.JSONDecodeError`, never
   :class:`UnicodeDecodeError`; the explicit decode is load-bearing so bad bytes
   surface as the encoding error the malformed contract requires),
-- a non-``dict`` top level (e.g. a JSON array or scalar).
+- a non-``dict`` top level (e.g. a JSON array or scalar),
+- a ref-carrying field (:data:`_REF_FIELDS`) whose value is not a git ref name
+  (#8296): the value would otherwise reach a git argv unchecked. The rule is
+  :func:`kernel.git.ref_name.invalid_ref_field`, shared with the
+  ``lanes.json`` reader.
 
 Empty/whitespace-only content is **not** L1's concern (C-010): ``None`` means
 *malformed only*. A caller/L2 that contracts empty→benign must short-circuit before
@@ -41,6 +45,7 @@ import json
 from typing import Any, Literal
 
 from kernel.errors import GuardedReadError
+from kernel.git.ref_name import invalid_ref_field
 from kernel.guarded_read import _collapse
 
 __all__ = [
@@ -49,6 +54,20 @@ __all__ = [
 ]
 
 OnMalformed = Literal["raise", "empty", "none"]
+
+#: ``meta.json`` fields that hold a branch name or a commit id handed to git.
+#: ``mission_base_sha`` is not listed: ``consolidation.mission_base`` owns it with a
+#: stricter rule (a full lowercase object id) and degrades to a derived base.
+_REF_FIELDS: tuple[str, ...] = (
+    "target_branch",
+    "mission_branch",
+    "coordination_branch",
+    "merge_target_branch",
+    "planning_base_branch",
+    "create_return_branch",
+    "base_branch",
+    "coordination_branch_creation_base",
+)
 
 _DECODE_ERRORS: tuple[type[BaseException], ...] = (json.JSONDecodeError, UnicodeDecodeError)
 
@@ -88,6 +107,9 @@ def _decode_meta_or_raise(raw: str | bytes) -> dict[str, Any]:
     )
     if not isinstance(data, dict):
         raise MetaDecodeError(f"Expected JSON object, got {type(data).__name__}")
+    invalid_ref = invalid_ref_field(data, _REF_FIELDS)
+    if invalid_ref is not None:
+        raise MetaDecodeError(invalid_ref)
     return data
 
 
@@ -97,7 +119,7 @@ def _decode_meta_absorbing(raw: str | bytes, on_malformed: OnMalformed) -> dict[
         data = _decode_json(raw)
     except _DECODE_ERRORS:
         return _absorb(on_malformed)
-    if not isinstance(data, dict):
+    if not isinstance(data, dict) or invalid_ref_field(data, _REF_FIELDS) is not None:
         return _absorb(on_malformed)
     return data
 

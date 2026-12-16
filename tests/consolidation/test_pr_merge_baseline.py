@@ -798,7 +798,7 @@ def test_verify_rejects_option_shaped_declared_target_branch(tmp_path: Path) -> 
     _meta["target_branch"] = "--evil"
     (feature_dir / "meta.json").write_text(json.dumps(_meta) + "\n", encoding="utf-8")
 
-    with pytest.raises(PrMergeEvidenceError, match="declared target_branch '--evil' is not a branch name"):
+    with pytest.raises(PrMergeEvidenceError, match="REF_NAME_INVALID: field 'target_branch' holds '--evil'"):
         verify_pr_merge_evidence(repo_root, _SLUG, merge_commit)
 
 

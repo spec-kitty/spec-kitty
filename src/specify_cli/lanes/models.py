@@ -13,6 +13,11 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from typing import Any
 
+from kernel.git.ref_name import invalid_ref_field
+
+#: ``lanes.json`` fields that hold a branch name or a commit id handed to git.
+_REF_FIELDS: tuple[str, ...] = ("mission_branch", "target_branch", "planning_commit_sha")
+
 
 @dataclass(frozen=True)
 class CollapseEvent:
@@ -201,6 +206,10 @@ class LanesManifest:
     @classmethod
     def from_dict(cls, data: dict[str, Any]) -> LanesManifest:
         mission_slug = data["mission_slug"]
+        invalid_ref = invalid_ref_field(data, _REF_FIELDS)
+        if invalid_ref is not None:
+            # A ValueError: ``read_lanes_json`` reports it as CorruptLanesError (#8296).
+            raise ValueError(invalid_ref)
         collapse_report: CollapseReport | None = None
         if "collapse_report" in data:
             cr_data = data["collapse_report"]

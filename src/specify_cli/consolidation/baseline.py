@@ -581,8 +581,6 @@ def _resolve_pr_target_ref(
     except MissionMetaReadError as exc:
         raise PrMergeEvidenceError(f"cannot read mission {mission_slug}'s declared target branch to verify the PR landing ({exc}).") from exc
     if declared:
-        if declared.startswith("-"):
-            raise PrMergeEvidenceError(f"mission {mission_slug}'s declared target_branch {declared!r} is not a branch name")
         # str() pins the adapter's documented ``str | None`` contract for the
         # narrow mypy check (cross-module ``specify_cli.*`` imports resolve as
         # Any there), the same idiom ``_rev_verify`` uses on ``run_command``

@@ -1525,7 +1525,13 @@ def test_a_failing_git_call_makes_every_entry_unknown_and_never_raises_or_reads_
     assert _fault_problems(tmp_path, tools, kind) == []
 
 
-def test_a_target_branch_that_looks_like_an_option_gives_unknown_and_git_is_never_invoked(tmp_path: Path, tools: helper.ContractTools, scratch_git: None) -> None:
+def test_a_target_branch_that_looks_like_an_option_fails_the_read_and_git_is_never_invoked(tmp_path: Path, tools: helper.ContractTools, scratch_git: None) -> None:
+    """An option-like manifest target makes ``lanes.json`` unreadable, like any other refused manifest (#8296).
+
+    The pinned contract has no clause for this value; the rule is core's own. Until #8296 this reader answered
+    ``unknown`` through its own per-use check. ``read_lanes_json`` now refuses the file at the read boundary, and
+    the reader maps that refusal as it maps every ``CorruptLanesError``: 500 ``source_unreadable``.
+    """
     (tmp_path / "option").mkdir()
     (tmp_path / "plain").mkdir()
     scenario = _scenario(tmp_path / "option", tools, ["src/x.py"], base={"src/x.py": "1\n"}, target_branch="--output=" + str(tmp_path / "hit"))
@@ -1540,7 +1546,7 @@ def test_a_target_branch_that_looks_like_an_option_gives_unknown_and_git_is_neve
                 return _real(*args, **kwargs)
 
             mp.setattr(det, name, counted)
-        assert scenario.states() == ["unknown"]
+        _refused(_detail(scenario.ctx, "WP01", CAPABLE), 500, "source_unreadable")
     assert calls.count == 0, "no git call may be made with an option-like branch name"
     assert not (tmp_path / "hit").exists(), "the option never reached git"
     clean = _scenario(tmp_path / "plain", tools, ["src/x.py"], base={"src/x.py": "1\n"})
