@@ -588,6 +588,23 @@ def test_a_planning_lane_move_never_names_a_none_base(
 
 @pytest.mark.integration
 @pytest.mark.git_repo
+def test_a_planning_lane_moves_write_branch_resolves_through_the_real_planning_write_ref(tmp_path: Path) -> None:
+    # Landing-pass fold (#7332): the alert's base for a planning-lane move is read through the
+    # real ``mission_runtime.planning_write_ref`` and lanes manifest, unmocked, so a contract
+    # drift there cannot silently turn every such alert into "unresolved".
+    from specify_cli.cli.commands.agent.tasks_dependency_graph import _moved_wp_write_branch
+
+    repo = tmp_path / "repo"
+    _init(repo)
+    _commit_mission(repo, _meta(topology_source=None))
+    planning = resolve_workspace_for_wp(repo, _SLUG, _PLANNING_WP)
+    assert planning.branch_name is None
+
+    assert _moved_wp_write_branch(repo, _SLUG, planning) == _TARGET
+
+
+@pytest.mark.integration
+@pytest.mark.git_repo
 def test_the_topology_names_the_mission_branch_for_the_planning_entry(tmp_path: Path) -> None:
     from specify_cli.core.worktree_topology import FeatureTopology, WPTopologyEntry, _entry_branch_name, _topology_note, render_topology_json
 
