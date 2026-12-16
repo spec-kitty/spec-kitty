@@ -3,7 +3,7 @@ title: Set Up a Claude Code Cloud Session
 description: Prepare a Claude Code cloud session so the Spec Kitty CLI, the test package and CodeGraph are ready before you run a Mission or an Op.
 doc_status: active
 kind: How-To
-updated: '2026-11-20T00:00:00Z'
+updated: '2026-12-16T00:00:00Z'
 audience:
 - profile: internal/maintainer
   guidance_text: Written for the Maintainer reader.
@@ -68,10 +68,11 @@ SPEC_KITTY_NO_UPGRADE_CHECK=1
 
 - `PWHEADLESS=1` runs Playwright tests headless.
 - `CODEGRAPH_TELEMETRY=0` turns off CodeGraph usage reporting.
-- `SPEC_KITTY_NO_NAG=1` hides the "newer version on PyPI" banner. The CLI
+- `SPEC_KITTY_NO_NAG=1` hides the "newer version available" banner. The CLI
   comes from your checkout, so the banner does not apply.
-- `SPEC_KITTY_NO_UPGRADE_CHECK=1` skips the PyPI version check and its network
-  call.
+- `SPEC_KITTY_NO_UPGRADE_CHECK=1` skips the upgrade check and its network call.
+  The check reads the release index on `open-kitty.github.io`; releases are no
+  longer published to PyPI.
 
 The repository script also sets the first two for each session. Setting them
 here makes them hold even when nobody runs the script.
@@ -116,7 +117,8 @@ on a local machine. In a cloud session it:
   `packs/internal` are in place before any `spec-kitty` command runs. Without
   them a command fails with `BuiltInPackMissing` or reports a charter context
   error. It first checks the placed trees offline and fetches only when one is
-  missing or stale. A failed fetch stops the script;
+  missing or stale. The trees come from `open-kitty/open-packs`, so the
+  environment needs `github.com` reachable. A failed fetch stops the script;
 - fetches the pinned service extras, as `make sync-services ARGS=--extras-only`
   (part of `make dev-setup`) does. The contract and conformance tests read them
   and fail without them. The CLI does not need them, so a failure here prints a

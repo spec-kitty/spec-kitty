@@ -3,7 +3,7 @@ title: Multi-Session Orchestration
 description: How a dispatcher session coordinates triager, runner, reviewer and lander sessions, what each role owns, and how sessions and the operator talk to each other.
 doc_status: active
 kind: Explanation
-updated: '2026-11-20T00:00:00Z'
+updated: '2026-12-16T00:00:00Z'
 audience:
 - profile: internal/maintainer
   guidance_text: Written for the Maintainer reader.
@@ -157,7 +157,13 @@ repository's issues. So:
   context in the brief;
 - a runner that must comment on another repository reports the text, and the
   dispatcher posts it or hands it to the operator;
-- `gh` in a cloud session is limited to search; use the GitHub MCP tools.
+- `gh` in a cloud session works through `gh api` (REST) only; `gh pr`,
+  `gh issue` and other GraphQL-based commands are refused. Use `gh api` or the
+  GitHub MCP tools;
+- a session cannot attach two repositories with the same name, because each is
+  cloned into a folder named after it. A session started on `spec-kitty/doc-kitty`
+  cannot add `open-kitty/doc-kitty`; start a new session from the `open-kitty`
+  repositories instead.
 
 ## Why the dispatcher keeps a ledger
 
