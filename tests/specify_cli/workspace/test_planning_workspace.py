@@ -466,8 +466,11 @@ def test_the_dependency_alert_keeps_todays_lines_for_other_shapes(tmp_path: Path
     assert "git rebase" not in other_lane  # #7927
 
 
-def test_a_dependent_sharing_the_repository_root_checkout_needs_no_separate_sync(tmp_path: Path) -> None:
-    """#7332 (2026-12-12 report): two WPs of a single_branch Mission share the repository root checkout."""
+@pytest.mark.unit
+@pytest.mark.parametrize("has_coordination", [True, False], ids=["coordination", "no-coordination"])
+@pytest.mark.parametrize("dep_lane", ["in_progress", "in_review", "approved"])
+def test_a_dependent_sharing_the_repository_root_checkout_needs_no_separate_refresh(tmp_path: Path, has_coordination: bool, dep_lane: str) -> None:
+    """#7332 (2026-12-12 report): a single_branch Mission's planning WP and code WP share the repository root checkout."""
     from dataclasses import replace
 
     from specify_cli.cli.commands.agent.tasks_dependency_graph import _dependent_rebase_lines
@@ -475,9 +478,112 @@ def test_a_dependent_sharing_the_repository_root_checkout_needs_no_separate_sync
     current = replace(_mission_branch_workspace(tmp_path, "WP01"), resolution_kind="repo_root", branch_name=None)
     dependent = replace(_mission_branch_workspace(tmp_path, _CODE_WP), resolution_kind="repo_root", branch_name=_MISSION_BRANCH)
 
+    lines = _dependent_rebase_lines(_CODE_WP, dependent, current, mission_slug="m", dep_lane=dep_lane, has_coordination=has_coordination)
+
+    assert lines == [f"     {_CODE_WP}: shares the checkout of WP01 ({tmp_path}) — no separate refresh needed"]
+
+
+@pytest.mark.unit
+@pytest.mark.parametrize(
+    ("dependent_shape", "current_shape"),
+    [
+        # A repository-root dependent of a WP moved on its own lane worktree: different checkouts.
+        pytest.param(
+            {"resolution_kind": "repo_root", "branch_name": "main", "worktree_path": "ROOT"},
+            {"resolution_kind": "lane_workspace", "branch_name": "kitty/lane-a", "worktree_path": "LANE"},
+            id="repo-root-dependent-of-a-lane-wp",
+        ),
+        # Lane worktrees are never shared checkouts, whatever path they report.
+        pytest.param(
+            {"resolution_kind": "lane_workspace", "branch_name": "kitty/lane-c", "worktree_path": "LANE"},
+            {"resolution_kind": "lane_workspace", "branch_name": "kitty/lane-a", "worktree_path": "LANE"},
+            id="two-lane-worktrees-same-path",
+        ),
+    ],
+)
+def test_only_a_shared_checkout_at_the_same_path_counts_as_shared(tmp_path: Path, dependent_shape: dict[str, Any], current_shape: dict[str, Any]) -> None:
+    from dataclasses import replace
+
+    from specify_cli.cli.commands.agent.tasks_dependency_graph import _dependent_rebase_lines
+
+    paths = {"ROOT": tmp_path, "LANE": tmp_path / ".worktrees" / "lane-a"}
+    dependent = replace(_mission_branch_workspace(tmp_path, _CODE_WP), **{**dependent_shape, "worktree_path": paths[dependent_shape["worktree_path"]]})
+    current = replace(_mission_branch_workspace(tmp_path, "WP09"), **{**current_shape, "worktree_path": paths[current_shape["worktree_path"]]})
+
     lines = _dependent_rebase_lines(_CODE_WP, dependent, current, **_ALERT_ARGS)
 
-    assert lines == [f"     {_CODE_WP}: shares the checkout of WP01 ({tmp_path}) — no separate rebase needed"]
+    branch = dependent_shape["branch_name"]
+    implement = f"spec-kitty agent action implement {_CODE_WP} --mission m --agent <agent>"
+    assert lines == [f"     {_CODE_WP} (in_progress): re-enter it, which merges kitty/lane-a into {branch} (never rebase): {implement}"]
+
+
+_PLANNING_WRITE_BRANCH = "kitty/mission-planning-write"
+
+
+@pytest.mark.unit
+@pytest.mark.parametrize(
+    ("has_coordination", "dep_lane", "moved_write_branch", "expected"),
+    [
+        pytest.param(
+            True,
+            "in_progress",
+            _PLANNING_WRITE_BRANCH,
+            ["     WP03 (in_progress): re-enter it to take in WP01's changes (never rebase): spec-kitty agent action implement WP03 --mission m --agent <agent>"],
+            id="coordination-implement-route",
+        ),
+        pytest.param(
+            True,
+            "in_review",
+            _PLANNING_WRITE_BRANCH,
+            [
+                f"     WP03 (in_review): merge {_PLANNING_WRITE_BRANCH} into its lane by hand (a rebase would rewrite its dependency merges):",
+                "       cd LANE",
+                f"       git merge --no-edit {_PLANNING_WRITE_BRANCH}",
+            ],
+            id="coordination-merge-route",
+        ),
+        pytest.param(
+            False,
+            "in_progress",
+            _PLANNING_WRITE_BRANCH,
+            [
+                f"     WP03 (in_progress): merge {_PLANNING_WRITE_BRANCH} into its lane by hand (a rebase would rewrite its dependency merges):",
+                "       cd LANE",
+                f"       git merge --no-edit {_PLANNING_WRITE_BRANCH}",
+            ],
+            id="no-coordination-merge-route",
+        ),
+        pytest.param(
+            False,
+            "in_progress",
+            None,
+            [
+                "     WP03 (in_progress): merge WP01's changes into its lane by hand once its base is known; "
+                "the branch WP01 writes to could not be resolved, so no command is printed (never rebase)."
+            ],
+            id="no-coordination-base-unresolved",
+        ),
+    ],
+)
+def test_a_planning_lane_move_never_names_a_none_base(
+    tmp_path: Path, has_coordination: bool, dep_lane: str, moved_write_branch: str | None, expected: list[str]
+) -> None:
+    """#7332: the moved WP sits on the planning lane (no lane branch); its dependent is on another lane."""
+    from dataclasses import replace
+
+    from specify_cli.cli.commands.agent.tasks_dependency_graph import _dependent_rebase_lines
+
+    lane_path = tmp_path / ".worktrees" / "lane-a"
+    current = replace(_mission_branch_workspace(tmp_path, "WP01"), resolution_kind="repo_root", branch_name=None)
+    dependent = replace(_mission_branch_workspace(lane_path, _CODE_WP), resolution_kind="lane_workspace", branch_name="kitty/lane-a")
+
+    lines = _dependent_rebase_lines(
+        _CODE_WP, dependent, current, mission_slug="m", dep_lane=dep_lane, has_coordination=has_coordination, moved_write_branch=moved_write_branch
+    )
+
+    assert lines == [line.replace("LANE", str(lane_path)) for line in expected]
+    assert "None" not in "\n".join(lines)
+    assert "git rebase" not in "\n".join(lines)
 
 
 @pytest.mark.integration
