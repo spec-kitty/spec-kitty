@@ -17,7 +17,7 @@ from scripts.docs import site_toolkit_verify as verify_mod
 
 pytestmark = [pytest.mark.git_repo]
 
-TOOLKIT = "@spec-kitty/doc-toolkit"
+TOOLKIT = "@open-kitty/doc-toolkit"
 
 
 def _git(cwd: Path, *args: str) -> str:
@@ -29,7 +29,7 @@ def setup(tmp_path: Path) -> tuple[Path, str, Path]:
     """``(site_dir, repo_url, installed_package_dir)`` with a faithful install of ``src/``'s published files."""
     upstream = tmp_path / "doc-kitty"
     (upstream / "src" / "lib").mkdir(parents=True)
-    (upstream / "src" / "package.json").write_text('{"name": "@spec-kitty/doc-toolkit", "files": ["index.ts", "lib"]}\n')
+    (upstream / "src" / "package.json").write_text('{"name": "@open-kitty/doc-toolkit", "files": ["index.ts", "lib"]}\n')
     (upstream / "src" / "index.ts").write_text("export const x = 1;\n")
     (upstream / "src" / "lib" / "a.mjs").write_text("export default 2;\n")
     (upstream / "src" / "tests.test.ts").write_text("// not published\n")
@@ -41,8 +41,8 @@ def setup(tmp_path: Path) -> tuple[Path, str, Path]:
 
     site = tmp_path / "site"
     site.mkdir()
-    (site / "package.json").write_text(json.dumps({"dependencies": {TOOLKIT: f"github:spec-kitty/doc-kitty#{commit}&path:/src"}}))
-    installed = site / "node_modules" / "@spec-kitty" / "doc-toolkit"
+    (site / "package.json").write_text(json.dumps({"dependencies": {TOOLKIT: f"github:open-kitty/doc-kitty#{commit}&path:/src"}}))
+    installed = site / "node_modules" / "@open-kitty" / "doc-toolkit"
     installed.mkdir(parents=True)
     for name in ("package.json", "index.ts", "lib/a.mjs"):
         (installed / name).parent.mkdir(parents=True, exist_ok=True)
@@ -74,7 +74,7 @@ def test_a_file_the_commit_does_not_hold_fails_and_is_named(setup: tuple[Path, s
 def test_a_commit_that_cannot_be_fetched_fails_closed(setup: tuple[Path, str, Path]) -> None:
     site, url, _ = setup
     manifest = json.loads((site / "package.json").read_text())
-    manifest["dependencies"][TOOLKIT] = "github:spec-kitty/doc-kitty#" + "0" * 40 + "&path:/src"
+    manifest["dependencies"][TOOLKIT] = "github:open-kitty/doc-kitty#" + "0" * 40 + "&path:/src"
     (site / "package.json").write_text(json.dumps(manifest))
     with pytest.raises(verify_mod.VerifyError, match="git fetch"):
         verify_mod.verify(site, repo_url=url)
@@ -85,7 +85,7 @@ def test_a_missing_install_or_unpinned_spec_fails_closed(setup: tuple[Path, str,
     shutil.rmtree(installed)
     with pytest.raises(verify_mod.VerifyError, match="not installed"):
         verify_mod.verify(site, repo_url=url)
-    (site / "package.json").write_text(json.dumps({"dependencies": {TOOLKIT: "github:spec-kitty/doc-kitty#main&path:/src"}}))
+    (site / "package.json").write_text(json.dumps({"dependencies": {TOOLKIT: "github:open-kitty/doc-kitty#main&path:/src"}}))
     with pytest.raises(verify_mod.VerifyError, match="not a 40-character commit pin"):
         verify_mod.verify(site, repo_url=url)
 

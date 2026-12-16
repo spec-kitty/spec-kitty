@@ -8,7 +8,7 @@
 // #265 ships. The route always prints its machine-index line (spec-kitty/doc-kitty#312), so
 // src/pages/api/index.json.ts mounts the agent index it names.
 import type { APIRoute } from 'astro';
-import { llmsTxtRoute } from '@spec-kitty/doc-toolkit/routes';
+import { llmsTxtRoute } from '@open-kitty/doc-toolkit/routes';
 import contract from '../../dockitty-contract.json';
 
 const title = 'Spec Kitty';

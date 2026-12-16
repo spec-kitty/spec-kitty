@@ -198,7 +198,7 @@ def _page(**changes: Any) -> dict[str, Any]:
 def test_mirror_is_pinned_to_the_doc_kitty_commit_the_site_installs() -> None:
     """A toolkit bump moves ``site/package.json`` off the pin, which forces a re-check of the copied rules."""
     dependencies = json.loads(_SITE_PACKAGE.read_text(encoding="utf-8"))["dependencies"]
-    assert f"#{DOCKITTY_PIN}&" in dependencies["@spec-kitty/doc-toolkit"]
+    assert f"#{DOCKITTY_PIN}&" in dependencies["@open-kitty/doc-toolkit"]
 
 
 def test_vocabularies_match_doc_kitty_at_the_pin() -> None:

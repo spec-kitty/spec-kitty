@@ -40,8 +40,8 @@ __all__ = [
     "resolve_ref",
 ]
 
-TOOLKIT: Final[str] = "@spec-kitty/doc-toolkit"
-REPOSITORY: Final[str] = "spec-kitty/doc-kitty"
+TOOLKIT: Final[str] = "@open-kitty/doc-toolkit"
+REPOSITORY: Final[str] = "open-kitty/doc-kitty"
 #: The toolkit peers the site declares beside it (ADR D-2 step 2).
 PEERS: Final[tuple[str, ...]] = ("astro", "@astrojs/starlight", "@astrojs/markdown-remark")
 
