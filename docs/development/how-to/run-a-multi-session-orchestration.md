@@ -3,7 +3,7 @@ title: Run a Multi-Session Orchestration
 description: Run a dispatcher session that spawns triager, runner, reviewer and lander sessions, relays rulings, keeps a ledger and applies the standing rules.
 doc_status: active
 kind: How-To
-updated: '2026-12-09T00:00:00Z'
+updated: '2026-12-16T00:00:00Z'
 audience:
 - profile: internal/maintainer
   guidance_text: Written for the Maintainer reader.
@@ -86,7 +86,7 @@ Paste these rules into every brief.
      if it adds one. It is the only place a model name may appear.
    - Commit signing is optional. Do not re-sign commits or rewrite history
      only to add signatures. Signing guidance for agent commits lives in
-     `DIRECTIVE_029` (`spec-kitty-open-packs`).
+     `DIRECTIVE_029` (`open-kitty/open-packs`).
 3. **Identity** is `claude::<profile>`, never a model name.
 4. **Separate-session review only.** A review is done by a separate session. An
    implementer's own subagent never counts. The review states its actual
@@ -234,6 +234,10 @@ The limits that affect a dispatcher most:
   read-only check session.
 - Setup script output is not kept, so the script's summary block prints what
   matters.
+- A session cannot attach two repositories with the same name (each is
+  cloned into a folder named after it). Spawn a session from an
+  `open-kitty` repository rather than adding it to one that holds the old
+  `spec-kitty` copy.
 - Hosts outside the allowlist are refused. Research briefs either get the hosts
   they need allowed, or mark each external claim as verified or unverified.
 

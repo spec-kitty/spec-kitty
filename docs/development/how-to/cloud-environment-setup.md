@@ -3,7 +3,7 @@ title: Set Up a Claude Code Cloud Environment for Spec Kitty
 description: Configure the cloud environment that Claude Code cloud sessions run in for Spec Kitty work, covering network hosts, variables, the setup script, validation and the GitHub side.
 doc_status: active
 kind: How-To
-updated: '2026-11-20T00:00:00Z'
+updated: '2026-12-16T00:00:00Z'
 audience:
 - profile: internal/maintainer
   guidance_text: Written for the Maintainer reader.
@@ -33,9 +33,12 @@ the layer underneath them.
 ## Before you start
 
 - A claude.ai account with Claude Code cloud sessions.
-- The repositories you work on: core (`spec-kitty/spec-kitty`) and, as needed,
-  `spec-kitty-events`, `spec-kitty-charter`, `spec-kitty-open-packs` and
-  `doc-kitty`.
+- The repositories you work on, all in the `open-kitty` GitHub organization:
+  core (`open-kitty/spec-kitty`) and, as needed, `spec-kitty-events`,
+  `spec-kitty-charter`, `open-packs` and `doc-kitty`. These repositories moved
+  from the `spec-kitty` organization, and Open Packs was renamed from
+  `spec-kitty-open-packs`. An environment made before the move needs the clone
+  URL in its setup script updated (Step 3).
 
 ## Step 1: Set the network access
 
@@ -44,17 +47,19 @@ both **package managers** and **MCP servers**. The package-manager switch opens
 the common registries (PyPI, npm and others) without listing them. The
 MCP-server switch opens the hosts of the MCP servers a session has configured.
 
-Then add these allowed hosts. Hosts must be exact names: wildcards such as
-`*.example.com` are not accepted, so a host family is listed one name at a
-time.
+Then add these allowed hosts. List each host by its exact name. The
+**Allowed domains** field in the environment settings accepts a leading `*.`
+for every subdomain, but the session tools that propose environment edits
+accept exact names only, so this table lists a host family one name at a time.
 
 | Purpose | Hosts |
 |---------|-------|
 | JDK download (Temurin release on GitHub) | `api.adoptium.net`, `github.com`, `objects.githubusercontent.com`, `release-assets.githubusercontent.com` |
 | Gradle distribution and plugins | `services.gradle.org`, `downloads.gradle.org`, `plugins.gradle.org`, `plugins-artifacts.gradle.org` |
 | Maven Central and its mirror | `repo.maven.apache.org`, `repo1.maven.org`, `maven-central.storage-download.googleapis.com` |
-| Spec Kitty docsite | `open-kitty.github.io` |
-| SonarCloud reports (`scripts/ci/sonarcloud_branch_review.sh`) | `sonarcloud.io` |
+| Spec Kitty docsite and release index (`https://open-kitty.github.io/spec-kitty/simple/`) | `open-kitty.github.io` |
+| Released `spec-kitty-cli` files (GitHub Releases, which redirect to the asset hosts) | `github.com`, `objects.githubusercontent.com`, `release-assets.githubusercontent.com` (also in the JDK row) |
+| SonarCloud reports (`scripts/ci/sonarcloud_branch_review.sh`; organization `open-kitty`, project keys `spec-kitty_*`) | `sonarcloud.io` |
 | GitHub Actions logs and artifacts | `productionresultssa0.blob.core.windows.net` to `productionresultssa4.blob.core.windows.net`, plus `productionresultssa18`, `productionresultssa31` and `productionresultssa32` on the same domain |
 | Sigstore trust root for `gh attestation verify` (service pin provenance) | `tuf-repo-cdn.sigstore.dev`, `tuf-repo.github.com` |
 | Your own domains, if any | as needed |
@@ -64,6 +69,8 @@ Notes:
 - GitHub serves Actions logs and artifacts from numbered storage shards. A new
   shard number shows up as a refused host the first time a session reads a log
   stored there. Add that exact name when it happens.
+- The old `docs.spec-kitty.ai` and `spec-kitty.github.io` hosts no longer
+  serve Spec Kitty content. Remove them from an older environment's list.
 - The proxy refuses any host that is not on the list. A research session that
   needs other sites either gets those hosts added or marks each external claim
   as verified or unverified.
@@ -83,10 +90,12 @@ SPEC_KITTY_NO_UPGRADE_CHECK=1
 - `CODEGRAPH_TELEMETRY=0` turns off CodeGraph usage reporting.
 - `JAVA_HOME` points at the JDK the setup script installs (Step 3).
 - `PWHEADLESS=1` runs Playwright tests headless.
-- `SPEC_KITTY_NO_NAG=1` hides the "newer version on PyPI" banner. The CLI comes
-  from a source checkout, so the banner does not apply.
-- `SPEC_KITTY_NO_UPGRADE_CHECK=1` skips the PyPI version check and its network
-  call.
+- `SPEC_KITTY_NO_NAG=1` hides the "newer version available" banner. The CLI
+  comes from a source checkout, so the banner does not apply.
+- `SPEC_KITTY_NO_UPGRADE_CHECK=1` skips the upgrade check and its network call.
+  The check reads the latest version from the release index on
+  `open-kitty.github.io` (`RELEASE_INDEX_URL` in
+  `src/specify_cli/distribution/release_index.py`), not from PyPI.
 
 Variables are stored in plain text and shown to anyone who can edit the
 environment. Never put a key or token in one. A credential for a host goes in
@@ -179,7 +188,7 @@ if [ ! -f "$SK_SRC/pyproject.toml" ]; then
   if [ -d "$SK_SRC/.git" ]; then
     git -C "$SK_SRC" pull --ff-only -q || true
   else
-    git clone -q --depth 1 https://github.com/spec-kitty/spec-kitty "$SK_SRC" || echo "note: spec-kitty clone failed"
+    git clone -q --depth 1 https://github.com/open-kitty/spec-kitty "$SK_SRC" || echo "note: spec-kitty clone failed"
   fi
   (cd "$SK_SRC" && uv sync --frozen --all-extras && make sync-packs) || echo "note: /opt spec-kitty warm-up failed"
 fi
@@ -195,7 +204,7 @@ echo "=== environment summary ==="
   echo "uv/python:  $(uv --version 2>/dev/null) / $(python3 --version 2>/dev/null)"
   echo "codegraph:  $(codegraph --version 2>/dev/null || echo n/a)"
   echo "spec-kitty: $(spec-kitty --version 2>/dev/null || echo 'not installed')"
-  for r in spec-kitty spec-kitty-events spec-kitty-charter spec-kitty-open-packs doc-kitty; do
+  for r in spec-kitty spec-kitty-events spec-kitty-charter open-packs doc-kitty; do
     [ -d "$START_DIR/$r/.git" ] && echo "repo $r: $(git -C "$START_DIR/$r" rev-parse --abbrev-ref HEAD) @ $(git -C "$START_DIR/$r" log -1 --format='%h %cs')"
   done
 } || true
@@ -244,7 +253,9 @@ checkout:
 
 - `uv sync --frozen --all-extras` installs the dev and test extras.
 - `make sync-packs` fetches the pinned `packs/built-in` and `packs/internal`
-  trees. Without them a command fails with `BuiltInPackMissing`.
+  trees from `open-kitty/open-packs` (the `repository` in
+  `packs/built-in.source.yaml` and `packs/internal.source.yaml`). Without them a
+  command fails with `BuiltInPackMissing`.
 - `make sync-services` fetches the pinned service assets.
 
 The step is non-fatal: a failure prints a note and the build goes on, so a
@@ -257,6 +268,32 @@ script keeps a clone of core `main` in `/opt/spec-kitty`, pulled on each
 build, synced, and installed the same way. Install the CLI here, not from a
 session: a session's permission classifier can refuse installing code from an
 external source.
+
+**Installing a released CLI instead.** Releases are no longer published to
+PyPI. They go to GitHub Releases, with a PEP 503 index at
+`https://open-kitty.github.io/spec-kitty/simple/` (ADR
+`2026-12-15-1`). To pin a released version instead of the source checkout,
+replace the editable install with:
+
+```bash
+uv tool install --prerelease=allow --index https://open-kitty.github.io/spec-kitty/simple/ spec-kitty-cli==<version>
+```
+
+In some cloud sessions `uv` gets `401 Unauthorized` when it follows GitHub's
+redirect to the release-asset host, while pip succeeds. This has been seen
+only in Claude cloud sessions so far. If it happens, install with pip into a
+virtual environment:
+
+```bash
+python3 -m venv /opt/spec-kitty-cli
+/opt/spec-kitty-cli/bin/pip install --pre \
+  --index-url https://open-kitty.github.io/spec-kitty/simple/ \
+  --extra-index-url https://pypi.org/simple/ spec-kitty-cli==<version>
+ln -sf /opt/spec-kitty-cli/bin/spec-kitty /usr/local/bin/spec-kitty
+```
+
+The release index lists only Spec Kitty's own packages, so pip also needs PyPI
+for the dependencies.
 
 **Summary block.** The setup script's output is not kept anywhere a session can
 read later. The summary prints the tool versions and, for each repository
@@ -278,9 +315,10 @@ does not rerun it in sessions that already exist. To check a change:
 
 ## Step 5: Connect GitHub
 
-- **Connector.** Connect your GitHub account to claude.ai. Sessions reach
-  GitHub through the GitHub MCP tools; `gh` in a cloud session is limited to
-  search.
+- **Connector.** Connect your GitHub account to claude.ai. In a cloud session,
+  `gh api` (REST) works, but GraphQL calls and the commands built on them, such
+  as `gh pr` and `gh issue`, are refused. Use `gh api` or the GitHub MCP tools
+  for issues, pull requests and comments.
 - **Claude GitHub App.** Install the app on each repository a session reads or
   writes, or ask an owner of the repository's organization to install it.
   Without it, a clone or push to that repository is refused.
@@ -289,6 +327,11 @@ does not rerun it in sessions that already exist. To check a change:
   An `add_repo` call from inside a session can be refused for a repository the
   brief did not name; see
   [Repository access is per session](../multi-session-orchestration.md#repository-access-is-per-session).
+- **One repository per name.** Each attached repository is cloned into a
+  folder named after the repository, so a session cannot hold two repositories
+  with the same name. A session started with `spec-kitty/doc-kitty` cannot also
+  attach `open-kitty/doc-kitty`. Start a new session sourced from the
+  `open-kitty` repositories instead.
 
 ## Known limits
 
@@ -303,8 +346,11 @@ does not rerun it in sessions that already exist. To check a change:
 - **Hosts are exact names.** No wildcards, IP addresses or internal-only names.
 - **No secrets in variables or the script.** Both are plain text; use network
   secrets.
-- **`gh` is limited to search** in a cloud session. Use the GitHub MCP tools
-  for issues, pull requests and comments.
+- **`gh` works through `gh api` only** in a cloud session. GraphQL and the
+  commands built on it (`gh pr`, `gh issue`) are refused.
+- **One repository per name.** Two repositories with the same name, such as
+  the old `spec-kitty/doc-kitty` and `open-kitty/doc-kitty`, cannot be attached
+  to one session. Start a new session from the `open-kitty` repositories.
 - **`gh attestation verify` needs the Sigstore hosts** from Step 1. Without
   them it cannot load the trust root, and the service pin provenance check
   fails.
