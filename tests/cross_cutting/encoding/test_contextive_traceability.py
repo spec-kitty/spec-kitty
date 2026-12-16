@@ -379,15 +379,3 @@ def test_real_glossary_contexts_parse() -> None:
         assert ctx.terms, f"No terms parsed from {md_file.name}"
         for term in ctx.terms:
             assert term.name, f"Term with empty name in {md_file.name}"
-
-
-def test_real_glossary_generated_files_up_to_date(monkeypatch: pytest.MonkeyPatch) -> None:
-    """Committed Contextive glossaries match a fresh generation from docs/context/."""
-    repo_root = Path(__file__).resolve().parent.parent.parent.parent
-    map_file = repo_root / ".kittify" / "traceability" / "contextive-map.yaml"
-    monkeypatch.setattr(gen, "GLOSSARY_CONTEXTS_DIR", repo_root / "docs" / "context")
-
-    tmap = gen.load_map(map_file)
-    errors = gen.validate_map(tmap, repo_root=repo_root)
-    assert errors == [], f"contextive-map.yaml validation errors: {errors}"
-    assert gen.cmd_check(repo_root, tmap) == 0, "Generated Contextive glossaries drifted; run: python scripts/generate_contextive_glossaries.py generate"

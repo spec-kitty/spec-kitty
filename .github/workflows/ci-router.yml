@@ -1366,6 +1366,9 @@ jobs:
   # living page must not newly name a retired surface). Always-on because its inputs span
   # docs/**, README.md, packs/built-in/**/*.md, pyproject.toml and uv.lock,
   # which no single path group covers. Runs no pytest (duplicate-suite ledger).
+  # Also the Contextive glossary gate (#5289): `generate_contextive_glossaries.py
+  # check` fails when a committed generated glossary drifts from docs/context/ or a
+  # scope in .kittify/traceability/contextive-map.yaml names a missing directory.
   # Also the generated-surface guard: a PR must not edit the docs retrieval
   # index, the page inventory or add ADR era table rows; the post-merge
   # `ci/regen-docs-index` bot (docs-index-regen.yml) owns them. The script
