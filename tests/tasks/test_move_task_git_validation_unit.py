@@ -23,7 +23,7 @@ from tests._factories import provision_test_charter
 from tests._support.status_seed import seed_status_event
 from tests.lane_test_utils import lane_branch_name, lane_worktree_path, write_single_lane_manifest
 
-pytestmark = pytest.mark.git_repo
+pytestmark = [pytest.mark.unit, pytest.mark.git_repo]
 
 runner = CliRunner()
 
@@ -618,7 +618,8 @@ class TestMoveTaskCommitsLaneDeliverables:
         mock_slug.return_value = "017-test-feature"
 
         # A killed implementer left a finished deliverable uncommitted in the lane.
-        (worktree / "deliverable.py").write_text("print('done')\n")
+        (worktree / "src").mkdir(exist_ok=True)
+        (worktree / "src" / "deliverable.py").write_text("print('done')\n")
         assert (
             subprocess.run(
                 ["git", "status", "--porcelain"], cwd=worktree, capture_output=True, text=True, check=True
@@ -642,10 +643,30 @@ class TestMoveTaskCommitsLaneDeliverables:
             ["git", "show", "--name-only", "--format=", "HEAD"],
             cwd=worktree, capture_output=True, text=True, check=True,
         ).stdout
-        assert "deliverable.py" in head_files
+        assert "src/deliverable.py" in head_files
         # And the transition actually happened.
         main_events = read_events(repo_root / "kitty-specs" / "017-test-feature")
         assert any(e.wp_id == "WP01" and e.to_lane == Lane.FOR_REVIEW for e in main_events)
+
+    @patch("specify_cli.cli.commands.agent.tasks.locate_project_root")
+    @patch("specify_cli.cli.commands.agent.tasks._find_mission_slug")
+    def test_for_review_refuses_unowned_uncommitted_deliverables(
+        self, mock_slug: Mock, mock_root: Mock, git_repo_with_worktree: tuple[Path, Path]
+    ) -> None:
+        repo_root, worktree = git_repo_with_worktree
+        mock_root.return_value = repo_root
+        mock_slug.return_value = "017-test-feature"
+
+        (worktree / "unowned.py").write_text("print('unowned')\n")
+
+        result = runner.invoke(app, ["move-task", "WP01", "--to", "for_review", "--json"])
+
+        assert result.exit_code == 1
+        first_line = result.stdout.strip().split("\n")[0]
+        output = json.loads(first_line)
+        assert "error" in output
+        assert "owned_files of WP01 (src/**)" in output["error"]
+        assert "unowned.py" in output["error"]
 
 
 def test_lane_deliverable_paths_takes_status_entries(tmp_path: Path) -> None:
