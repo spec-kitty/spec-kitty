@@ -194,12 +194,27 @@ def _run_attempt(job: dict[str, Any]) -> int:
 def _performance_job_conclusion(jobs: Sequence[dict[str, Any]], *, run_cancelled: bool = False) -> str | None:
     """The performance job's conclusion in the newest attempt in which it EXECUTED, else ``None``.
 
-    ``skipped`` is not an execution. When the run itself was cancelled
-    (``run_cancelled``), its newest attempt's performance job was stopped before it
-    could pass or fail, so that attempt is no verdict either (#8301); any other
-    ``cancelled`` (a job timeout) stays a red. Reading every attempt keeps a cancelled
-    re-run from hiding an executed red of an earlier attempt; within one attempt a
-    non-success conclusion beats a success (fail closed).
+    ``skipped`` is not an execution. Reading every attempt keeps a cancelled re-run
+    from hiding an executed red of an earlier attempt; within one attempt a
+    non-success conclusion beats a success (fail closed). When the run itself was
+    cancelled and the cancel stopped the performance job, the answer is the
+    ``cancelled`` conclusion unless the run holds a red (see
+    :func:`_performance_reading`).
+    """
+    conclusion, _stopped = _performance_reading(jobs, run_cancelled=run_cancelled)
+    return conclusion
+
+
+def _performance_reading(jobs: Sequence[dict[str, Any]], *, run_cancelled: bool) -> tuple[str | None, bool]:
+    """``(conclusion, stopped_by_cancel)`` for one run's performance job.
+
+    ``stopped_by_cancel`` is True when the run itself was cancelled and the cancel
+    stopped the performance job in its newest executed attempt: that run proved
+    nothing, and no older run may speak in its place (#8301, operator ruling
+    2026-12-16), so the caller reports it as no verdict. A red the run did record
+    still decides: a performance job that failed in that attempt (beside the one the
+    cancel stopped) or in an earlier attempt keeps the run red. Any other
+    ``cancelled`` (a job timeout in a run that was not cancelled) stays a red.
     """
     by_attempt: dict[int, list[str]] = {}
     for job in jobs:
@@ -207,12 +222,25 @@ def _performance_job_conclusion(jobs: Sequence[dict[str, Any]], *, run_cancelled
             conclusion = job.get("conclusion")
             if isinstance(conclusion, str) and conclusion not in _NOT_EXECUTED_CONCLUSIONS:
                 by_attempt.setdefault(_run_attempt(job), []).append(conclusion)
-    if run_cancelled and by_attempt and _CANCELLED_CONCLUSION in by_attempt[max(by_attempt)]:
-        del by_attempt[max(by_attempt)]
     if not by_attempt:
-        return None
+        return None, False
     newest = by_attempt[max(by_attempt)]
-    return next((conclusion for conclusion in newest if conclusion != _JOB_EXECUTED_CONCLUSION), _JOB_EXECUTED_CONCLUSION)
+    if not (run_cancelled and _CANCELLED_CONCLUSION in newest):
+        return _fail_closed_conclusion(newest), False
+    recorded = [conclusion for conclusion in newest if conclusion != _CANCELLED_CONCLUSION]
+    red = next((conclusion for conclusion in recorded if conclusion != _JOB_EXECUTED_CONCLUSION), None)
+    if red is None:
+        earlier = [attempt for attempt in by_attempt if attempt < max(by_attempt)]
+        if earlier:
+            previous = _fail_closed_conclusion(by_attempt[max(earlier)])
+            red = previous if previous != _JOB_EXECUTED_CONCLUSION else None
+    if red is not None:
+        return red, False
+    return _CANCELLED_CONCLUSION, True
+
+
+def _fail_closed_conclusion(conclusions: Sequence[str]) -> str:
+    return next((conclusion for conclusion in conclusions if conclusion != _JOB_EXECUTED_CONCLUSION), _JOB_EXECUTED_CONCLUSION)
 
 
 def _performance_job_executed(jobs: Sequence[dict[str, Any]]) -> bool:
@@ -242,10 +270,13 @@ class PerformanceVerdict:
 
     run: dict[str, Any]
     job_conclusion: str
+    #: The run was cancelled and the cancel stopped its performance job: no verdict,
+    #: and the walk stops here, so no older green speaks for it (#8301).
+    stopped_by_cancel: bool = False
 
     @property
     def green(self) -> bool:
-        return self.job_conclusion == _JOB_EXECUTED_CONCLUSION
+        return not self.stopped_by_cancel and self.job_conclusion == _JOB_EXECUTED_CONCLUSION
 
 
 def find_performance_verdict(
@@ -260,8 +291,10 @@ def find_performance_verdict(
     Runs still in flight are not verdicts yet; the poll loop waits for a
     dispatched one. ``known_runs`` (the per-SHA listing the poll loop just read)
     join the completed-runs listing, which can lag it: a run that completed seconds
-    ago is judged, not passed over for an older one (#8301). ``None`` means no
-    covering run executed the job in the window.
+    ago is judged, not passed over for an older one (#8301). A newest covering run
+    whose performance job a run-level cancel stopped is returned with
+    ``stopped_by_cancel``: it is no verdict, and the walk does not fall back to an
+    older green over it. ``None`` means no covering run executed the job in the window.
     """
     since = now - PERFORMANCE_VERDICT_MAX_AGE
     by_id = {run.get("id"): run for run in client.list_recent_nightly_runs(since)}
@@ -281,9 +314,9 @@ def find_performance_verdict(
         if not _covers_release(client, run, release_sha):
             continue
         run_cancelled = run.get("conclusion") == _CANCELLED_CONCLUSION
-        conclusion = _performance_job_conclusion(client.list_run_jobs(int(run["id"])), run_cancelled=run_cancelled)
+        conclusion, stopped = _performance_reading(client.list_run_jobs(int(run["id"])), run_cancelled=run_cancelled)
         if conclusion is not None:
-            return PerformanceVerdict(run, conclusion)
+            return PerformanceVerdict(run, conclusion, stopped_by_cancel=stopped)
     return None
 
 
@@ -302,6 +335,17 @@ def _missing_performance_summary(release_sha: str, tag: str) -> str:
         f"no ci-nightly run in the last {days} days in which the performance job executed and passed, "
         f"on {release_sha} or a main ancestor of it (the performance job runs weekly, Sundays; a skipped "
         f"or cancelled job is not a verdict); "
+        f"remedy: dispatch ci-nightly by the release tag (gh workflow run {_WORKFLOW_FILE} --ref {tag}), "
+        "or run this gate with --dispatch"
+    )
+
+
+def _stopped_by_cancel_summary(release_sha: str, tag: str, verdict: PerformanceVerdict) -> str:
+    run = verdict.run
+    return (
+        f"the newest nightly covering {release_sha} that ran the performance job, run {run.get('id')} "
+        f"({run.get('head_sha')}, {run.get('created_at')}), was cancelled before the job concluded; a cancelled run is not "
+        "a verdict, and an older green run does not speak for it. "
         f"remedy: dispatch ci-nightly by the release tag (gh workflow run {_WORKFLOW_FILE} --ref {tag}), "
         "or run this gate with --dispatch"
     )
@@ -343,6 +387,8 @@ class _Verdicts:
         return self.same_sha_green and self.performance is not None and self.performance.green
 
     def refusal(self, release_sha: str, tag: str) -> str:
+        if self.performance is not None and self.performance.stopped_by_cancel:
+            return _stopped_by_cancel_summary(release_sha, tag, self.performance)
         if self.performance is not None:
             return _red_performance_summary(release_sha, tag, self.performance)
         return _missing_performance_summary(release_sha, tag)
