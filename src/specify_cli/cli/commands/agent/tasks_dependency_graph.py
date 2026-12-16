@@ -280,6 +280,7 @@ def _check_dependent_warnings(repo_root: Path, mission_slug: str, wp_id: str, ta
         current_workspace = resolve_workspace_for_wp(main_repo_root, mission_slug, wp_id)
         lanes = _read_wp_lanes(feature_dir)
         has_coordination = _coordination_branch(main_repo_root, mission_slug) is not None
+        moved_write_branch = _moved_wp_write_branch(main_repo_root, mission_slug, current_workspace)
         console.print("\n[yellow]⚠️  Dependency Alert[/yellow]")
         console.print(f"{', '.join(incomplete)} depend on {wp_id} (not yet done)")
         console.print("\nIf changes are requested during review:")
@@ -289,10 +290,42 @@ def _check_dependent_warnings(repo_root: Path, mission_slug: str, wp_id: str, ta
             dep_workspace = resolve_workspace_for_wp(main_repo_root, mission_slug, dep)
             dep_lane = lanes.get(dep, Lane.PLANNED)
             for line in _dependent_rebase_lines(
-                dep, dep_workspace, current_workspace, mission_slug=mission_slug, dep_lane=dep_lane, has_coordination=has_coordination
+                dep,
+                dep_workspace,
+                current_workspace,
+                mission_slug=mission_slug,
+                dep_lane=dep_lane,
+                has_coordination=has_coordination,
+                moved_write_branch=moved_write_branch,
             ):
                 console.print(line)
         console.print()
+
+
+def _moved_wp_write_branch(main_repo_root: Path, mission_slug: str, current_workspace: ResolvedWorkspace) -> str | None:
+    """The branch the moved WP's changes are on, or ``None`` when it cannot be decided (#7332).
+
+    A lane WP's own lane branch. A planning-lane WP has no lane branch (``branch_name`` is
+    ``None``); its changes are on the planning lane's write branch, the one rule
+    :func:`mission_runtime.planning_write_ref` (looked up at call time). Any failure to read the
+    lanes manifest or decide that branch yields ``None``: the alert then names no base rather
+    than a wrong one.
+    """
+    if current_workspace.branch_name is not None:
+        return str(current_workspace.branch_name)
+    import mission_runtime
+
+    from specify_cli.lanes.persistence import read_lanes_json
+
+    try:
+        lanes_dir = mission_runtime.placement_seam(main_repo_root, mission_slug).read_dir(mission_runtime.MissionArtifactKind.LANE_STATE)
+        manifest = read_lanes_json(lanes_dir)
+        if manifest is None or not manifest.target_branch:
+            return None
+        return str(mission_runtime.planning_write_ref(main_repo_root, mission_slug, str(manifest.target_branch)).branch)
+    except Exception:  # noqa: BLE001 -- an undecidable base is reported as unresolved, never guessed
+        logger.debug("Could not decide the planning write branch of %s for the Dependency Alert", mission_slug, exc_info=True)
+        return None
 
 
 _SYNCABLE_DEPENDENT_LANES = frozenset({Lane.PLANNED, Lane.CLAIMED, Lane.IN_PROGRESS})
@@ -307,6 +340,7 @@ def _dependent_rebase_lines(
     mission_slug: str,
     dep_lane: str,
     has_coordination: bool,
+    moved_write_branch: str | None = None,
 ) -> list[str]:
     """The Dependency Alert lines telling the agent of dependent *dep* how to take the changes in.
 
@@ -314,6 +348,12 @@ def _dependent_rebase_lines(
     reopen an ``approved`` / ``done`` dependent; re-enter (the lane sync point, which merges the
     dependency lanes' tips into *dep*'s lane) only on a coordination Mission for a dependent not
     yet under review; otherwise a manual ``git merge``. Never ``git rebase``.
+
+    #7332: a dependent that shares the moved WP's checkout needs no refresh, and no line ever
+    names a ``None`` base. The moved WP's base is its lane branch, else *moved_write_branch*
+    (the planning lane's write branch, :func:`_moved_wp_write_branch`). With neither, the
+    re-entry line names no base and the manual merge says the base is unresolved instead of
+    printing a command.
     """
     if dep_workspace.resolution_kind == MISSION_BRANCH_CHECKOUT_KIND:
         # #7860: a default Mission's planning lane works on its Mission branch, in the checkout
@@ -328,7 +368,8 @@ def _dependent_rebase_lines(
     if is_shared_checkout_kind(dep_workspace.resolution_kind) and dep_workspace.worktree_path == current_workspace.worktree_path:
         # #7332: a single_branch Mission's code WP can share the repository root checkout with a
         # planning WP whose branch_name is None; it already sees the moved WP's changes.
-        return [f"     {dep}: shares the checkout of {current_workspace.wp_id} ({dep_workspace.worktree_path}) — no separate rebase needed"]
+        return [f"     {dep}: shares the checkout of {current_workspace.wp_id} ({dep_workspace.worktree_path}) — no separate refresh needed"]
+    base = current_workspace.branch_name or moved_write_branch
     sync = has_coordination and resolve_lane_alias(dep_lane) in _SYNCABLE_DEPENDENT_LANES
     route = _refresh_route(dep_lane, sync_available=sync)
     implement = f"spec-kitty agent action implement {dep} --mission {mission_slug} --agent <agent>"
@@ -340,11 +381,20 @@ def _dependent_rebase_lines(
             f"       spec-kitty agent tasks move-task {dep} --to for_review --mission {mission_slug}",
         ]
     if route == _ROUTE_IMPLEMENT:
+        if current_workspace.branch_name is None:
+            # The sync point merges the coordination branch, not the moved WP's own branch, so a
+            # planning-lane WP's write branch is not named here (#7332).
+            return [f"     {dep} ({dep_lane}): re-enter it to take in {current_workspace.wp_id}'s changes (never rebase): {implement}"]
         return [f"     {dep} ({dep_lane}): re-enter it, which merges {current_workspace.branch_name} into {dep_workspace.branch_name} (never rebase): {implement}"]
+    if base is None:
+        return [
+            f"     {dep} ({dep_lane}): merge {current_workspace.wp_id}'s changes into its lane by hand once its base is known; "
+            f"the branch {current_workspace.wp_id} writes to could not be resolved, so no command is printed (never rebase)."
+        ]
     return [
-        f"     {dep} ({dep_lane}): merge {current_workspace.branch_name} into its lane by hand (a rebase would rewrite its dependency merges):",
+        f"     {dep} ({dep_lane}): merge {base} into its lane by hand (a rebase would rewrite its dependency merges):",
         f"       cd {dep_workspace.worktree_path}",
-        f"       git merge --no-edit {current_workspace.branch_name}",
+        f"       git merge --no-edit {base}",
     ]
 
 

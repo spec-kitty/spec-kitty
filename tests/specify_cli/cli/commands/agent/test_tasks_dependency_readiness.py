@@ -246,6 +246,72 @@ def test_check_dependent_warnings_emits_rebase_commands_per_lane(tmp_path: Path,
     assert "git rebase" not in printed
 
 
+def _planning_lane_alert(tmp_path: Path, *, coordination: str | None, write_ref: object) -> list[str]:
+    """Drive the alert for WP01 moved on the planning lane (no lane branch) with WP03 on another lane (#7332)."""
+    feature_dir = tmp_path / "kitty-specs" / MISSION_SLUG
+    feature_dir.mkdir(parents=True)
+    _seed(feature_dir, _event("WP03", "planned", "in_progress", "01HZPROG000000000000000006"))
+
+    current_ws = MagicMock(wp_id="WP01", branch_name=None, resolution_kind="repo_root", worktree_path=tmp_path)
+    other_lane_ws = MagicMock(wp_id="WP03", branch_name="lane-other", resolution_kind="lane_workspace", worktree_path="/wt/other")
+    manifest = MagicMock(target_branch="main")
+
+    seam = "specify_cli.cli.commands.agent.tasks_dependency_graph"
+    mock_seam = MagicMock()
+    mock_seam.read_dir.return_value = feature_dir
+    write_ref_patch = (
+        patch("mission_runtime.planning_write_ref", side_effect=write_ref)
+        if isinstance(write_ref, Exception)
+        else patch("mission_runtime.planning_write_ref", return_value=MagicMock(branch=write_ref))
+    )
+    with (
+        patch(f"{seam}.get_main_repo_root", return_value=tmp_path),
+        patch("mission_runtime.placement_seam", return_value=mock_seam),
+        patch("specify_cli.lanes.persistence.read_lanes_json", return_value=manifest),
+        write_ref_patch,
+        patch(f"{seam}.build_dependency_graph", return_value={"WP01": [], "WP03": ["WP01"]}),
+        patch(f"{seam}.resolve_workspace_for_wp", side_effect=lambda _r, _s, wp: {"WP01": current_ws, "WP03": other_lane_ws}[wp]),
+        patch(f"{seam}._coordination_branch", return_value=coordination),
+        patch(f"{seam}.console") as console_mock,
+    ):
+        _check_dependent_warnings(tmp_path, MISSION_SLUG, "WP01", Lane.FOR_REVIEW, json_mode=False)
+    return [str(call.args[0]) for call in console_mock.print.call_args_list if call.args]
+
+
+@pytest.mark.parametrize("coordination", ["kitty/mission-coord", None], ids=["coordination", "no-coordination"])
+def test_a_planning_lane_move_names_its_write_branch_never_none(tmp_path: Path, coordination: str | None) -> None:
+    """#7332: the moved WP has no lane branch, so the alert reads the planning lane's write branch."""
+    lines = _planning_lane_alert(tmp_path, coordination=coordination, write_ref="kitty/mission-x")
+
+    dep_lines = [line for line in lines if line.startswith("     WP03") or line.startswith("       ")]
+    if coordination:
+        assert dep_lines == [
+            "     WP03 (in_progress): re-enter it to take in WP01's changes (never rebase): "
+            f"spec-kitty agent action implement WP03 --mission {MISSION_SLUG} --agent <agent>"
+        ]
+    else:
+        assert dep_lines == [
+            "     WP03 (in_progress): merge kitty/mission-x into its lane by hand (a rebase would rewrite its dependency merges):",
+            "       cd /wt/other",
+            "       git merge --no-edit kitty/mission-x",
+        ]
+    assert not any("None" in line for line in lines)
+
+
+def test_an_undecidable_planning_write_branch_prints_no_merge_command(tmp_path: Path) -> None:
+    """#7332: when the planning write branch cannot be decided, the alert says so instead of guessing a base."""
+    import mission_runtime
+
+    lines = _planning_lane_alert(tmp_path, coordination=None, write_ref=mission_runtime.PlanningWriteRefUnavailable(MISSION_SLUG, "meta.json is unreadable"))
+
+    dep_lines = [line for line in lines if line.startswith("     WP03") or line.startswith("       ")]
+    assert dep_lines == [
+        "     WP03 (in_progress): merge WP01's changes into its lane by hand once its base is known; "
+        "the branch WP01 writes to could not be resolved, so no command is printed (never rebase)."
+    ]
+    assert not any("None" in line or "git merge" in line for line in lines)
+
+
 def test_check_dependent_warnings_silent_on_graph_build_failure(tmp_path: Path) -> None:
     """A graph-build failure is swallowed and produces no alert (graceful)."""
     seam = "specify_cli.cli.commands.agent.tasks_dependency_graph"
