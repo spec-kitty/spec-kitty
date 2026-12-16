@@ -2178,7 +2178,7 @@ wheels = [
 
 [[package]]
 name = "spec-kitty-cli"
-version = "4.0.0rc9"
+version = "4.0.0rc10"
 source = { editable = "." }
 dependencies = [
     { name = "charset-normalizer" },
@@ -2337,7 +2337,7 @@ wheels = [
 
 [[package]]
 name = "spec-kitty-services"
-version = "4.0.0rc9"
+version = "4.0.0rc10"
 source = { editable = "packages/spec-kitty-services" }
 
 [[package]]
