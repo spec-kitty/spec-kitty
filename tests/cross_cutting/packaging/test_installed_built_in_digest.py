@@ -17,6 +17,7 @@ from pathlib import Path
 import pytest
 
 from charter.offering.packs.pack_pin import load_pack_pin
+from specify_cli.distribution.release_index import RELEASE_INDEX_URL
 
 pytestmark = [pytest.mark.slow, pytest.mark.distribution, pytest.mark.integration]
 
@@ -110,7 +111,8 @@ def editable_probe(tmp_path_factory: pytest.TempPathFactory) -> dict[str, object
     subprocess.run([sys.executable, "-m", "venv", str(venv_dir)], check=True, capture_output=True)
     python = venv_dir / ("Scripts" if os.name == "nt" else "bin") / "python"
     install = subprocess.run(
-        [str(python), "-m", "pip", "install", "--disable-pip-version-check", "-e", str(_REPO_ROOT)],
+        # The release index serves spec-kitty-events (GitHub-released only since 12.0.0).
+        [str(python), "-m", "pip", "install", "--disable-pip-version-check", "--extra-index-url", RELEASE_INDEX_URL, "-e", str(_REPO_ROOT)],
         capture_output=True,
         text=True,
         timeout=420,

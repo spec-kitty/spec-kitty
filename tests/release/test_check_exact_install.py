@@ -180,3 +180,31 @@ def test_from_index_requires_exact_version(monkeypatch: pytest.MonkeyPatch) -> N
         module.main()
 
     assert "--version is required when --from-index is used" in str(exc.value)
+
+
+def test_a_built_wheel_installs_with_the_extra_index_for_its_dependencies(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The wheel's spec-kitty-events range resolves only from the release index (GitHub-released since 12.0.0)."""
+    module = load_script_module()
+    wheel = write_wheel(tmp_path / "dist", package="spec-kitty-cli", version="3.2.0rc99")
+    calls: list[list[str]] = []
+
+    def fake_run(
+        cmd: list[str], *, env: dict[str, str] | None = None
+    ) -> subprocess.CompletedProcess[str]:
+        calls.append(cmd)
+        stdout = "3.2.0rc99\n" if "-c" in cmd else ""
+        return subprocess.CompletedProcess(cmd, 0, stdout=stdout, stderr="")
+
+    monkeypatch.setattr(module, "run", fake_run)
+    index = "https://open-kitty.github.io/spec-kitty/simple/"
+    monkeypatch.setattr(
+        sys,
+        "argv",
+        [str(SCRIPT), "--dist-dir", str(tmp_path / "dist"), "--package", "spec-kitty-cli", "--extra-index-url", index],
+    )
+
+    assert module.main() == 0
+    install = next(call for call in calls if call[-1] == str(wheel))
+    assert install[install.index("--extra-index-url") + 1] == index

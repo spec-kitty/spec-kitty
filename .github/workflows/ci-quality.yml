@@ -111,7 +111,8 @@ jobs:
       - name: Install CLI from wheel
         if: needs.build-wheel.outputs.build-required != 'false'
         run: |
-          "$RUNNER_TEMP/clean-venv/bin/pip" install dist/spec_kitty_cli-*.whl
+          # The release index serves spec-kitty-events (GitHub-released only since 12.0.0), as for users.
+          "$RUNNER_TEMP/clean-venv/bin/pip" install --extra-index-url https://open-kitty.github.io/spec-kitty/simple/ dist/spec_kitty_cli-*.whl
           "$RUNNER_TEMP/clean-venv/bin/pip" list
       - name: Assert spec-kitty-runtime is not installed
         if: needs.build-wheel.outputs.build-required != 'false'
