@@ -347,6 +347,13 @@ in the environment, including sessions nobody commissioned, the same starting
 orientation and the same Spec Kitty hooks. It writes two user-level files and
 nothing in any repository.
 
+Why the operator set this up, what it guarantees and what it does not, and
+how it differs from a commission's own context, are recorded as research in
+Wayfinder:
+[Standing orientation for cloud sessions, December 2026](https://github.com/open-kitty/wayfinder/blob/main/docs/research/standing-orientation-2026-12/README.md).
+That page is evidence and rationale, not authority. This page describes what
+the script does.
+
 - **The orientation block** goes into `~/.claude/CLAUDE.md`, between the
   `CUSTODIAN_LAB_START` and `CUSTODIAN_LAB_END` markers. The `sed` line first
   deletes any earlier block between those markers, so rerunning the script
@@ -581,6 +588,7 @@ does not rerun it in sessions that already exist. To check a change:
 
 - [Set up a Claude Code cloud session](cloud-session-setup.md): the per-session repository script.
 - [Ops vs. Missions](../../context/ops-vs-missions.md): the choice the orientation asks every session to make first.
+- [Standing orientation for cloud sessions, December 2026](https://github.com/open-kitty/wayfinder/blob/main/docs/research/standing-orientation-2026-12/README.md) (Wayfinder research): the rationale behind the standing way of working.
 - [Run a multi-session orchestration](run-a-multi-session-orchestration.md): how coordinating sessions commission others.
 - [Multi-session orchestration](../multi-session-orchestration.md): the sessions that share this environment.
 - [How to sync and bump the built-in and internal packs](sync-packs.md)
