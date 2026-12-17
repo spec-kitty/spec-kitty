@@ -17,7 +17,9 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
+import pydantic
 import pytest
+import urllib3
 
 from runtime.next.mission_definition import load_mission_definition
 from specify_cli.core import charter_provider as cp
@@ -210,7 +212,28 @@ def test_an_error_answer_keeps_the_providers_code(established: gp.Established, m
     assert guidance == gp.ProviderRefused("proj", "CHARTER_ACTIVATION_NOT_FOUND", "no such activation")
 
 
-@pytest.mark.parametrize("failure", [_ApiException(503, "{}"), ConnectionRefusedError("refused")], ids=["server-error", "transport"])
+def _malformed_answer() -> pydantic.ValidationError:
+    try:
+        pydantic.TypeAdapter(int).validate_python("not a number")
+    except pydantic.ValidationError as exc:
+        return exc
+    raise AssertionError("expected a validation error")
+
+
+@pytest.mark.parametrize("status", [401, 403, 409, 422])
+def test_every_other_error_answer_from_a_reachable_provider_is_a_refusal(established: gp.Established, monkeypatch: pytest.MonkeyPatch, status: int) -> None:
+    _install(monkeypatch, _Service(context=_ApiException(status, "{}")))
+
+    guidance = cp.consult(established, mission_type="software-dev", action="implement")
+
+    assert guidance == gp.ProviderRefused("proj", "CHARTER_REFUSED", "error")
+
+
+@pytest.mark.parametrize(
+    "failure",
+    [_ApiException(503, "{}"), _ApiException(429, "{}"), _ApiException(408, "{}"), urllib3.exceptions.ProtocolError("Connection aborted.")],
+    ids=["server-error", "rate-limited", "request-timeout", "transport"],
+)
 def test_no_answer_is_unavailability(established: gp.Established, monkeypatch: pytest.MonkeyPatch, failure: Exception) -> None:
     _install(monkeypatch, _Service(context=failure))
 
@@ -219,6 +242,22 @@ def test_no_answer_is_unavailability(established: gp.Established, monkeypatch: p
     assert isinstance(guidance, gp.Unavailable)
     assert guidance.code is gp.UnavailableCode.NO_ANSWER
     assert guidance.on_unavailable == "report"
+
+
+def test_an_answer_outside_the_contract_is_a_contract_mismatch(established: gp.Established, monkeypatch: pytest.MonkeyPatch) -> None:
+    _install(monkeypatch, _Service(context=_malformed_answer()))
+
+    guidance = cp.consult(established, mission_type="software-dev", action="implement")
+
+    assert isinstance(guidance, gp.Unavailable)
+    assert guidance.code is gp.UnavailableCode.CONTRACT_MISMATCH
+
+
+def test_a_defect_in_the_caller_is_neither_an_answer_nor_unavailability(established: gp.Established, monkeypatch: pytest.MonkeyPatch) -> None:
+    _install(monkeypatch, _Service(context=TypeError("unexpected keyword argument")))
+
+    with pytest.raises(TypeError, match="unexpected keyword argument"):
+        cp.consult(established, mission_type="software-dev", action="implement")
 
 
 def test_a_service_on_another_contract_is_not_read(established: gp.Established, monkeypatch: pytest.MonkeyPatch) -> None:

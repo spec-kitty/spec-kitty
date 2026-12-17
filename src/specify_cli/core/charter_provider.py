@@ -50,6 +50,10 @@ MISSION_TYPE_NOT_IN_FORCE = "CHARTER_MISSION_TYPE_NOT_IN_FORCE"
 MISSION_TYPE_KIND = "mission_type"
 
 
+# 408 and 429 say the provider cannot answer now; they are not its answer.
+_NOT_ANSWERING_NOW = frozenset({408, 429})
+
+
 class _NoAnswer(Exception):
     """No usable answer was obtained; carries the unavailability code."""
 
@@ -143,18 +147,29 @@ class _Session:
             )
 
     def call(self, operation: Any, *args: Any, **kwargs: Any) -> Any:
-        """One bounded read: a refusal or unavailability is raised as its own kind, with its code."""
+        """One bounded read: a refusal or unavailability is raised as its own kind, with its code.
+
+        A 4xx is the reachable provider's answer and is a refusal, except the two
+        statuses that say it cannot answer now (408, 429). A response the contract
+        does not type is a contract mismatch. Any other exception is a defect in
+        this caller, which is neither an answer nor unavailability, so it propagates.
+        """
+        import pydantic
+        import urllib3
+
         exceptions = self.module.exceptions
         try:
             return operation(*args, _request_timeout=REQUEST_TIMEOUT, **kwargs)
         except exceptions.ApiException as exc:
             status = getattr(exc, "status", None) or 0
             code, detail = _problem(exc)
-            if 400 <= status < 500:
+            if 400 <= status < 500 and status not in _NOT_ANSWERING_NOW:
                 raise _Refused(f"CHARTER_{(code or 'REFUSED').upper()}", detail) from exc
             raise _NoAnswer(UnavailableCode.NO_ANSWER, f"HTTP {status}: {detail}") from exc
-        except Exception as exc:  # urllib3 transport errors: connection refused, timeout, TLS
+        except urllib3.exceptions.HTTPError as exc:  # connection refused, timeout, protocol error
             raise _NoAnswer(UnavailableCode.NO_ANSWER, f"{type(exc).__name__}: {exc}") from exc
+        except pydantic.ValidationError as exc:
+            raise _NoAnswer(UnavailableCode.CONTRACT_MISMATCH, f"the service answered outside its contract: {exc}") from exc
 
 
 def _token() -> str | None:
