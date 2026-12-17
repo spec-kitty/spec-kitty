@@ -37,7 +37,7 @@ TARGET = "src/specify_cli/missions/_read_path_resolver.py"
 @pytest.mark.slow  # mypy invocation is comparatively expensive
 def test_read_path_resolver_is_mypy_clean() -> None:
     if importlib.util.find_spec("mypy") is None:
-        pytest.skip("mypy is not installed in this environment; install with --extra lint or uv sync")
+        pytest.skip("mypy is not installed in this environment; run `uv sync` (the dev group provides it)")
     result = subprocess.run(
         [sys.executable, "-m", "mypy", TARGET],
         cwd=REPO_ROOT,

@@ -1,0 +1,1 @@
+- The five tests that shell out to `python -m mypy` or `python -m ruff` now skip with a reason, naming `uv sync`, when the tool is not installed in the test environment, instead of failing with `No module named mypy` (contributed in #8318; part of #5064). A plain `uv sync` already installs both through the `dev` dependency group.
