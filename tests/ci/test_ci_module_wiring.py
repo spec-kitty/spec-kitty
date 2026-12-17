@@ -145,7 +145,7 @@ def test_ci_infra_only_diffs_route_to_the_named_group(router: Router) -> None:
     """
     for paths in (
         ["scripts/ci/gate_selection.py"],
-        ["scripts/ci/fleet_verdict.py", "scripts/ci/sonar_pr_analysis.py"],
+        ["scripts/ci/wait_for_artifacts.py", "scripts/ci/sonar_pr_analysis.py"],
         [".github/workflows/ci-aggregate.yml"],
         [".github/workflows/sonar.yml", "scripts/ci/sonarcloud_branch_review.sh"],
     ):

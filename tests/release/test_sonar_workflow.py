@@ -754,7 +754,7 @@ def test_report_job_declares_both_non_blocking_guarantees() -> None:
     exclusion from the terminal verdict.
 
     ``continue-on-error`` keeps the JOB green but not the workflow-run
-    conclusion that ``scripts/ci/fleet_verdict.py`` reads, so the two are
+    conclusion, so the two are
     separate, separately-removable guarantees. The third surface -- branch
     protection -- is outside the repository and is declared, never claimed.
     """

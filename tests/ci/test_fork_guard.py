@@ -3,8 +3,7 @@
 A fork inherits every workflow. Without a guard, a fork's scheduled nightly,
 its own ``main`` pushes (a "Sync fork" is a push) and the ``workflow_run``
 followers all execute there: they burn the fork owner's Actions budget and mail
-them nightly failures (and ``ci-nightly.yml`` / ``ci-fleet-verdict.yml`` can open
-P0 issues in the fork).
+them nightly failures (and ``ci-nightly.yml`` can open P0 issues in the fork).
 
 The rule these tests pin: in every workflow that has an automated trigger
 (``schedule``, ``push``, ``workflow_run``), every job that can start on its own

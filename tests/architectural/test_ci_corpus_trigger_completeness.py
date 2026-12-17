@@ -361,7 +361,7 @@ def test_packs_corpus_trigger_wiring_folds_full_push_and_the_shared_helper() -> 
 
 def test_packs_corpus_lane_is_advisory_and_sole_owner() -> None:
     jobs = _packs_jobs()
-    # JOB-level continue-on-error: the fleet verdict reads the Packs run conclusion.
+    # JOB-level continue-on-error: an advisory corpus failure must not turn the Packs run conclusion red.
     assert jobs[_CORPUS_JOB].get("continue-on-error") is True, "the Packs corpus job must be advisory"
     assert _CORPUS_JOB not in jobs["packs-gate"]["needs"], "an advisory corpus job must stay out of packs-gate.needs"
     duplicates = [

@@ -1,4 +1,4 @@
-"""Exercise the real HTTP boundary used by the automatic PR reporter."""
+"""Exercise the real HTTP boundary of the CI scripts' GitHub client."""
 
 from __future__ import annotations
 
@@ -10,28 +10,35 @@ from email.message import Message
 
 import pytest
 
-from scripts.ci import fleet_verdict
+from scripts.ci import github_api
 
 pytestmark = pytest.mark.fast
 TOKEN = "test-private-token-should-never-appear"
 
 
-def test_http_post_success_sends_exact_payload_once(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_pages_reads_every_page_once_with_the_token(monkeypatch: pytest.MonkeyPatch) -> None:
     calls = []
+    pages = {1: [{"id": n} for n in range(100)], 2: [{"id": 100}]}
 
     def respond(request, *, timeout):
         calls.append(request)
-        assert request.get_method() == "POST"
-        assert request.full_url == "https://api.github.com/repos/spec-kitty/spec-kitty/issues/7/comments"
+        assert request.get_method() == "GET"
         assert request.get_header("Authorization") == f"Bearer {TOKEN}"
-        assert json.loads(request.data) == {"body": "actual verdict"}
         assert timeout == 30
-        return io.BytesIO(b'{"id": 123}')
+        page = int(request.full_url.rsplit("page=", 1)[1])
+        assert request.full_url == f"https://api.github.com/repos/spec-kitty/spec-kitty/actions/runs/7/artifacts?per_page=100&page={page}"
+        return io.BytesIO(json.dumps({"artifacts": pages[page]}).encode())
 
     monkeypatch.setenv("GH_TOKEN", TOKEN)
-    monkeypatch.setattr(fleet_verdict.urllib.request, "urlopen", respond)
-    assert fleet_verdict.GitHub("spec-kitty/spec-kitty").request("issues/7/comments", {"body": "actual verdict"}) == {"id": 123}
-    assert len(calls) == 1
+    monkeypatch.setattr(github_api.urllib.request, "urlopen", respond)
+    rows = github_api.GitHub("spec-kitty/spec-kitty").pages("actions/runs/7/artifacts", field="artifacts")
+    assert [row["id"] for row in rows] == list(range(101))
+    assert len(calls) == 2
+
+
+def test_repository_must_be_an_owner_repo_pair() -> None:
+    with pytest.raises(ValueError, match="invalid repository"):
+        github_api.GitHub("spec-kitty/spec-kitty/../other")
 
 
 @pytest.mark.parametrize(
@@ -70,15 +77,14 @@ def test_http_failure_is_bounded_safe_and_never_retries(monkeypatch: pytest.Monk
         raise urllib.error.HTTPError(request.full_url, 403, TOKEN, headers, BoundedResponse(body or b""))
 
     monkeypatch.setenv("GH_TOKEN", TOKEN)
-    monkeypatch.setattr(fleet_verdict.urllib.request, "urlopen", refuse)
-    payload = {"body": "verdict-private"}
-    with pytest.raises(ValueError) as caught:
-        fleet_verdict.GitHub("spec-kitty/spec-kitty").request("issues/7/comments", payload)
+    monkeypatch.setattr(github_api.urllib.request, "urlopen", refuse)
+    with pytest.raises(ValueError, match="GitHub API HTTP 403") as caught:
+        github_api.GitHub("spec-kitty/spec-kitty").request("actions/runs/7/artifacts")
     output = "".join(traceback.format_exception(caught.value))
     assert "HTTP 403" in str(caught.value)
     assert "TEST:REQUEST:ID" in output
     assert "pull_requests=write" in output
-    assert all(secret not in output for secret in [TOKEN, "raw-body-private", "private-header-value", "verdict-private"])
+    assert all(secret not in output for secret in [TOKEN, "raw-body-private", "private-header-value"])
     assert len(str(caught.value)) < 1100
     assert "\n" not in str(caught.value)
     assert "\t" not in str(caught.value)

@@ -44,7 +44,7 @@ from typing import Any, Protocol
 from urllib.parse import quote, urlsplit
 
 # Run by path, the script's own directory (and not the repository root) leads sys.path: bootstrap the root for the oracle's ``tests.*``
-# imports (mirrors scripts/ci/fleet_verdict.py).
+# imports.
 _REPO_ROOT = Path(__file__).resolve().parents[2]
 if str(_REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(_REPO_ROOT))

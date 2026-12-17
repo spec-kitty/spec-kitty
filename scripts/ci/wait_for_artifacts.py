@@ -1,9 +1,7 @@
 """Bounded pre-download poll for selected shard artefact visibility (FR-005/006).
 
 ``ci-aggregate.yml`` fires once per non-repeating ``workflow_run`` event (from
-``CI Modules``); unlike the former ``ci-fleet-verdict.yml``'s repeating per-head events
-(``fleet_verdict.py``/``fleet_main.py``'s retry-then-skip), there is no later
-event to defer to here. This module polls the triggering run's artifact list
+``CI Modules``), so there is no later event to defer to here. This module polls the triggering run's artifact list
 for every SELECTED (must-be-fresh) shard's expected artifact name, wrapped in
 WP01's bounded ``reconcile_retry.retry_with_backoff``.
 
@@ -32,7 +30,7 @@ from pathlib import Path
 # that crash cannot surface until after merge.
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
-from scripts.ci.fleet_verdict import GitHub  # noqa: E402
+from scripts.ci.github_api import GitHub  # noqa: E402
 from scripts.ci.reconcile_retry import retry_with_backoff  # noqa: E402
 from scripts.ci.reconcile_shards import (  # noqa: E402
     DEFAULT_REGISTRY_PATH,
@@ -143,7 +141,7 @@ def poll_for_artifacts(
             # also raises a bare ValueError for "API result exceeded bounded
             # pagination", which is not actually transient -- but GitHub.request()
             # flattens every HTTP-error condition into the same ValueError type, so
-            # there is no way to tell them apart without changing fleet_verdict.py,
+            # there is no way to tell them apart without changing github_api.py,
             # which is out of scope here. Worst case this one non-transient
             # ValueError is retried up to MAX_ATTEMPTS times (~155s) before falling
             # into the ordinary "budget exhausted" ::warning:: path below -- it is
