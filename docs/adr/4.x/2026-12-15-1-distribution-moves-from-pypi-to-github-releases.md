@@ -111,3 +111,25 @@ from its distribution channel, here GitHub (that ruling is recorded in the chart
   `--extra-index-url` merges both indexes and would pick a higher version from PyPI. The
   Consequences bullet on that exposure now covers `spec-kitty-events` as well as `spec-kitty-cli`;
   uv stays the recommended route. Accepted as is (Captain, 2026-12-17).
+
+## Amendment 2026-12-17 (b): the index also serves the Charter client
+
+The Captain decided on 2026-12-17 that Charter's generated Python client is distributed through
+this index, following the Events arrangement, for the CLI's optional `charter` extra
+(`spec-kitty-cli[charter]`; ungoverned Core needs no part of it). No internal package goes to
+PyPI and nothing installs packages at run time.
+
+- `build_simple_index.py` reads the releases of `open-kitty/spec-kitty-charter`
+  (`EXTERNAL_SOURCES`), which may supply only `openkitty-charter-client`. The client is published
+  on Charter's contract releases (`contract-charter-v*`), the version of the client being the
+  contract's (PEP 440 form, for example `0.2.0rc5`).
+- Charter records each file's checksum in a `<file>.sha256` beside it, not in a `SHA256SUMS`
+  file. The index reads such a per-file checksum only for a wheel or sdist of a project its
+  repository may supply, so the jars' and the bundle's checksums are never fetched. Decision 2's
+  rules apply otherwise unchanged: the link is the original release asset with the `#sha256=`
+  fragment from that checksum, and an asset whose GitHub digest disagrees is left out.
+- The build refuses to write an index that lists no Charter client file, as it does for the CLI
+  and Events.
+- The rebuild stays manual, as for Events: a contract release reaches the index at the next docs
+  deploy or a manual dispatch of `docs-pages.yml`. The integrity and shadowing notes of the
+  amendment above apply to the client as they do to Events.

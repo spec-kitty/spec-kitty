@@ -20,7 +20,12 @@ The index also serves spec-kitty-events, the shared package the CLI depends on, 
 package's own GitHub Releases (``EXTERNAL_SOURCES``; ADR 2026-12-15-1, Amendment 2026-12-17):
 an installer that resolves ``spec-kitty-cli`` from this index resolves its
 ``spec-kitty-events`` range from the same index, with the checksum the Events release recorded.
-Each external repository contributes only the projects named for it, never a CLI file.
+Each external repository contributes only the projects named for it, never a CLI file. It also
+serves Charter's generated Python client, ``openkitty-charter-client``, from the
+``contract-charter-v*`` releases of open-kitty/spec-kitty-charter, for the CLI's optional
+``charter`` extra (ADR 2026-12-15-1, Amendment 2026-12-17 (b)). Those releases record each file's
+checksum in a ``<file>.sha256`` beside it rather than in a ``SHA256SUMS`` file; such a per-file
+checksum is read only for a wheel or sdist of a project its repository may supply.
 
 Standard library only: the docs build runs it with the runner's ``python3``.
 """
@@ -45,14 +50,19 @@ from urllib.parse import unquote, urljoin, urlparse
 OWN_PROJECTS: tuple[str, ...] = ("spec-kitty-cli", "spec-kitty-services")
 """The distributions this repository's own releases publish (PEP 503 normalized names)."""
 
-EXTERNAL_SOURCES: Mapping[str, tuple[str, ...]] = {"open-kitty/spec-kitty-events": ("spec-kitty-events",)}
+EXTERNAL_SOURCES: Mapping[str, tuple[str, ...]] = {
+    "open-kitty/spec-kitty-events": ("spec-kitty-events",),
+    "open-kitty/spec-kitty-charter": ("openkitty-charter-client",),
+}
 """Other repositories whose releases the index serves, each with the only projects it may supply."""
 
 PROJECTS: tuple[str, ...] = OWN_PROJECTS + tuple(p for projects in EXTERNAL_SOURCES.values() for p in projects)
 """The distributions the index serves."""
 
-# Core names its checksum files SHA256SUMS*.txt; spec-kitty-events names its file SHA256SUMS.
+# Core names its checksum files SHA256SUMS*.txt; spec-kitty-events names its file SHA256SUMS;
+# spec-kitty-charter puts one <file>.sha256 beside each file.
 _SUMS_ASSET_RE = re.compile(r"^SHA256SUMS(?:-[A-Za-z0-9_.-]+)?(?:\.txt)?$")
+_PER_FILE_SUFFIX = ".sha256"
 _SHA256_RE = re.compile(r"^[0-9a-f]{64}$")
 _NORMALIZE_RE = re.compile(r"[-_.]+")
 _API = "https://api.github.com"
@@ -120,7 +130,18 @@ def sums_urls(release: Mapping[str, object], projects: Iterable[str] = OWN_PROJE
     assets = _assets(release)
     if not any(project_of(str(a.get("name", ""))) in wanted for a in assets):
         return []
-    return [str(a["browser_download_url"]) for a in assets if _SUMS_ASSET_RE.match(str(a.get("name", "")))]
+    return [str(a["browser_download_url"]) for a in assets if _is_sums_asset(str(a.get("name", "")), wanted)]
+
+
+def _is_sums_asset(name: str, projects: set[str]) -> bool:
+    """A checksum file: a ``SHA256SUMS*`` file, or the ``.sha256`` of a wheel or sdist of *projects*.
+
+    The per-file form is limited to the projects so a release's other checksums (a jar's, a
+    bundle's) are never fetched.
+    """
+    if _SUMS_ASSET_RE.match(name):
+        return True
+    return name.endswith(_PER_FILE_SUFFIX) and project_of(name[: -len(_PER_FILE_SUFFIX)]) in projects
 
 
 def collect_files(
