@@ -32,6 +32,9 @@ pytestmark = [pytest.mark.integration, pytest.mark.git_repo, pytest.mark.slow, p
 _CLI = [sys.executable, "-m", "specify_cli"]
 _FIXTURE = Path(__file__).resolve().parents[1] / "fixtures" / "mission_definitions" / "checks"
 _POINTER = Path(".kittify") / "charter" / "charter-service.json"
+# No Charter endpoint is configured here, so the provider cannot be asked: without the
+# client installed that is CHARTER_CLIENT_MISSING, with it CHARTER_NOT_CONFIGURED.
+_UNAVAILABLE = {"CHARTER_CLIENT_MISSING", "CHARTER_NOT_CONFIGURED"}
 _WP = (
     "---\nwork_package_id: WP01\ntitle: WP01\ndependencies: []\nrequirement_refs: [FR-001]\n"
     "authoritative_surface: src/demo/\nowned_files:\n  - src/demo/**\nsubtasks:\n  - T001\n---\n# WP01\n\n- [ ] T001 do\n"
@@ -64,6 +67,7 @@ class _Project:
             XDG_DATA_HOME=str(tmp_path / "xd"), SPEC_KITTY_NO_UPGRADE_CHECK="1", SPEC_KITTY_NON_INTERACTIVE="1",
             SPEC_KITTY_WORKTREE_REMOVAL_DELAY="0", COLUMNS="500", NO_COLOR="1",
         )  # fmt: skip
+        self.env.pop("SPEC_KITTY_CHARTER_URL", None)
         for args in (
             ("init", "-q", "-b", "trunk"),
             ("config", "user.name", "QA"),
@@ -128,9 +132,9 @@ def test_an_unavailable_provider_under_refuse_stops_hand_offs_before_any_change(
     advance = project.sk("next", "--agent", "claude", "--mission", slug, "--result", "success", "--json")
 
     assert implement.returncode == 1
-    assert "CHARTER_CLIENT_MISSING" in implement.stdout
+    assert any(code in implement.stdout for code in _UNAVAILABLE)
     assert advance.returncode == 1
-    assert _json(advance)["reason"] == "CHARTER_CLIENT_MISSING"
+    assert _json(advance)["reason"] in _UNAVAILABLE
     # Nothing moved: no claim, no commit.
     assert _git(project.repo, "rev-parse", "HEAD") == head
     assert '"planned"' in project.wp01_lane(slug)
@@ -159,6 +163,6 @@ def test_a_governed_project_cannot_create_a_mission_from_local_material(tmp_path
     created = project.create("other")
 
     assert created.returncode != 0
-    assert "CHARTER_CLIENT_MISSING" in created.stdout + created.stderr
+    assert any(code in created.stdout + created.stderr for code in _UNAVAILABLE)
     assert "A local definition is not used in its place" in created.stdout + created.stderr
     assert not list((project.repo / "kitty-specs").glob("other-*"))

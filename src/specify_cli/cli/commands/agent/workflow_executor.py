@@ -634,8 +634,9 @@ def refuse_without_governance(main_repo_root: Path, mission_slug: str, *, action
     """
     from specify_cli.core.governance_provider import GovernanceRefusal, preflight  # noqa: PLC0415
 
+    mission_type, _deliverables = implement_resolve_mission_type(main_repo_root, mission_slug)
     try:
-        preflight(main_repo_root, mission_type=None, action=action, operation=f"agent action {action} {wp_id} ({mission_slug})")
+        preflight(main_repo_root, mission_type=mission_type, action=action, operation=f"agent action {action} {wp_id} ({mission_slug})")
     except GovernanceRefusal as exc:
         print(f"Error: {exc.error_code}: {exc}")
         raise typer.Exit(1) from exc

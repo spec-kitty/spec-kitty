@@ -107,7 +107,7 @@ def test_a_frozen_copy_reads_back_as_the_same_definition(checks: Path, tmp_path:
     definition = load_mission_definition(checks)
     feature_dir = tmp_path / "kitty-specs" / "demo"
 
-    written = freeze_definition(definition, feature_dir)
+    written = freeze_definition(definition, feature_dir, {"source": "project", "location": ".kittify/mission-types/checks"})
     (checks / "steps" / "plan.prompt.md").write_text("the source moved on\n", encoding="utf-8")
     recorded = frozen_definition(feature_dir)
 
@@ -115,6 +115,8 @@ def test_a_frozen_copy_reads_back_as_the_same_definition(checks: Path, tmp_path:
     assert recorded is not None
     assert recorded.digest == definition.digest
     assert "CHECKS-PROMPT-plan" in recorded.step("plan").prompt
+    # Identity, content digest and where it came from are recorded with it.
+    assert recorded.provenance == {"id": "checks", "sha256": definition.digest, "source": "project", "location": ".kittify/mission-types/checks"}
 
 
 def test_a_mission_without_a_recorded_definition_has_none(tmp_path: Path) -> None:

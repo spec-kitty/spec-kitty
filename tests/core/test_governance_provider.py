@@ -28,6 +28,16 @@ def _pointer(project: Path, record: object) -> None:
 _VALID = {"activation_id": "proj", "revision": "r1", "arrangement": "prepared"}
 
 
+@pytest.fixture(autouse=True)
+def _unreachable(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Asking the provider fails as it does with no endpoint: these tests are about the situations, not the client."""
+
+    def ask(state: gp.Established, **_: object) -> gp.Guidance:
+        return gp.Unavailable(state.activation, gp.UnavailableCode.NO_ANSWER, "no answer", state.on_unavailable)
+
+    monkeypatch.setattr(gp, "_ask", ask)
+
+
 def test_no_pointer_is_no_provider(tmp_path: Path) -> None:
     assert gp.provider_state(tmp_path) == gp.NotEstablished()
     assert gp.consult(tmp_path, mission_type="software-dev", action="implement") == gp.NotEstablished()
@@ -62,7 +72,7 @@ def test_an_established_provider_that_cannot_be_asked_is_unavailable(tmp_path: P
     guidance = gp.consult(tmp_path, mission_type="software-dev", action="implement")
 
     assert isinstance(guidance, gp.Unavailable)
-    assert guidance.code is gp.UnavailableCode.CLIENT_MISSING
+    assert guidance.code is gp.UnavailableCode.NO_ANSWER
     assert guidance.activation == "proj"
 
 
@@ -72,7 +82,7 @@ def test_unavailable_under_refuse_refuses_the_operation(tmp_path: Path) -> None:
     with pytest.raises(gp.GovernanceRefusal) as caught:
         gp.preflight(tmp_path, mission_type=None, action="implement", operation="implement WP01")
 
-    assert caught.value.error_code == "CHARTER_CLIENT_MISSING"
+    assert caught.value.error_code == "CHARTER_NO_ANSWER"
     assert "Nothing was changed" in str(caught.value)
     assert '"on_unavailable": "report"' in str(caught.value)
 
@@ -86,7 +96,7 @@ def test_unavailable_under_report_continues_with_the_gap_stated(tmp_path: Path) 
     assert isinstance(guidance, gp.Unavailable)
     assert text is not None
     assert text.startswith("Governance: UNAVAILABLE")
-    assert "proj" in text and "CHARTER_CLIENT_MISSING" in text
+    assert "proj" in text and "CHARTER_NO_ANSWER" in text
     assert "Obligations may apply" in text
 
 
@@ -113,15 +123,31 @@ def test_an_answer_and_a_nothing_applies_determination_both_continue(tmp_path: P
     assert nothing is not None and "determined that no governance applies" in nothing
 
 
-def test_a_required_input_is_refused_whatever_the_project_statement(tmp_path: Path) -> None:
+def test_a_required_definition_is_refused_whatever_the_project_statement(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    from specify_cli.core import charter_provider
+
     _pointer(tmp_path, {**_VALID, "on_unavailable": "report"})
+    monkeypatch.setattr(
+        charter_provider,
+        "obtain_definition",
+        lambda state, mission_type, workdir: gp.Unavailable(state.activation, gp.UnavailableCode.NO_ANSWER, "no answer", "report"),
+    )
 
     with pytest.raises(gp.GovernanceRefusal) as caught:
-        gp.require_provider_input(tmp_path, what="the qa Mission Type definition", operation="agent mission create")
+        gp.provided_definition(tmp_path, "qa", operation="agent mission create")
 
-    assert caught.value.error_code == "CHARTER_CLIENT_MISSING"
+    assert caught.value.error_code == "CHARTER_NO_ANSWER"
     assert "A local definition is not used in its place" in str(caught.value)
 
 
-def test_a_required_input_is_not_asked_for_without_a_provider(tmp_path: Path) -> None:
-    gp.require_provider_input(tmp_path, what="anything", operation="op")
+def test_an_unreadable_pointer_refuses_a_required_definition(tmp_path: Path) -> None:
+    _pointer(tmp_path, "{not json")
+
+    with pytest.raises(gp.GovernanceRefusal) as caught:
+        gp.provided_definition(tmp_path, "qa", operation="agent mission create")
+
+    assert caught.value.error_code == "CHARTER_POINTER_UNREADABLE"
+
+
+def test_no_provider_supplies_no_definition(tmp_path: Path) -> None:
+    assert gp.provided_definition(tmp_path, "qa", operation="op") is None
