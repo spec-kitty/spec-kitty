@@ -9,7 +9,7 @@ outside the seam in the owned files (verification-by-deletion).
 from __future__ import annotations
 
 import inspect
-from pathlib import Path, PureWindowsPath
+from pathlib import Path, PurePath, PurePosixPath, PureWindowsPath
 
 import pytest
 
@@ -85,3 +85,20 @@ def test_non_git_lanes_lock_for_windows_path_stays_under_temp_root(
     assert lock_path.parent == tmp_path / "spec-kitty-lanes-locks"
     assert lock_path.name.endswith(".lock")
     assert lock_path == persistence_module._non_git_lanes_lock_path(windows_lanes_path)
+
+
+@pytest.mark.parametrize(
+    ("lanes_path", "expected_name"),
+    [
+        (PurePosixPath("/srv/project/kitty-specs/demo/lanes.json"), "dd98366212376632643f76a372b43185718114fbf98072db228843dda33c9d5c.lock"),
+        (PureWindowsPath(r"C:\Users\Dev\Project\kitty-specs\demo\lanes.json"), "089e5c19e1dd7d63548a781776c510ee6d6a9b996d11f24e6b7ca415ca219186.lock"),
+    ],
+)
+def test_non_git_lanes_lock_name_is_stable_across_releases(lanes_path: PurePath, expected_name: str) -> None:
+    """Two CLI versions locking one non-Git ``lanes.json`` must pick the same lock file.
+
+    The expected names were computed by the release before #8315, when the digest came
+    from ``charter.hasher.hash_content``; a changed digest would let an old and a new
+    process hold different locks on the same file.
+    """
+    assert persistence_module._non_git_lanes_lock_path(lanes_path).name == expected_name
