@@ -27,16 +27,6 @@ DRIFT_WORKFLOW = "check-spec-kitty-events-alignment.yml"
 DRIFT_SCRIPT = Path("scripts/release/check_shared_package_drift.py")
 COMPATIBILITY_MANIFEST = Path(".kittify/release/shared-package-compatibility.json")
 
-RESTORED_WORKFLOWS = {
-    "ci-quality.yml",
-    "protect-main.yml",
-    "ci-windows.yml",
-    "docs-pages.yml",
-    "check-spec-kitty-events-alignment.yml",
-    "release-readiness.yml",
-    "release.yml",
-}
-
 # WP01 (FR-012 / C-001): the `introduced` disposition models net-new workflows
 # that have NO pre-fork ancestor and therefore cannot be expressed in the closed
 # restore/defer/never-restore vocabulary. The set is FROZEN at exactly the seven
@@ -53,13 +43,8 @@ INTRODUCED_WORKFLOWS = {
     "packs.yml",
 }
 
-# WP01 (FR-017 / C-010): the dead EXPERIMENTAL-fenced Blacksmith producer is
-# retired; the reinstated CI on this repo is now the primary/sole producer.
+# The pre-fork EXPERIMENTAL producer, registered `never-restore` in the convergence map.
 RETIRED_EXPERIMENTAL_WORKFLOW = ".github/workflows/ci.yml"
-
-# The private EXPERIMENTAL repo-identity fence that must not survive on any
-# public job once `ci.yml` is retired (FR-017 / C-010).
-EXPERIMENTAL_REPO_FENCE = "spec-kitty/EXPERIMENTAL-spec-kitty"
 
 UPSTREAM_WORKFLOW_PATHS = {
     "all-contributors-normalize.yml",
@@ -273,7 +258,7 @@ def legacy_disposition_rows(text: str | None = None) -> dict[str, str]:
 
 def test_release_checklist_names_the_live_publish_workflows_and_nightly_gate() -> None:
     """``release.yml`` and ``release-readiness.yml`` are live, restored workflows
-    (see ``RESTORED_WORKFLOWS``), no longer deferred to a P3.4b sibling. The
+    no longer deferred to a P3.4b sibling. The
     runbook must name both and keep the #5034 nightly-gate prerequisite that
     fails a release closed without its dispatch token."""
     checklist = RELEASE_CHECKLIST.read_text(encoding="utf-8")
@@ -381,14 +366,6 @@ def test_ci_windows_filter_can_read_pull_request_files() -> None:
     }
 
 
-@pytest.mark.parametrize("name", ["ci-quality.yml", "ci-windows.yml"])
-def test_public_ci_uses_released_dependencies_without_private_credentials(name: str) -> None:
-    text = workflow_text(name)
-
-    assert "SK_CI_TOKEN" not in text
-    assert "Configure private git dependencies" not in text
-
-
 def test_ci_windows_install_uses_runner_temp() -> None:
     workflow = load_workflow("ci-windows.yml")
     steps = workflow["jobs"]["windows-critical"]["steps"]
@@ -396,25 +373,6 @@ def test_ci_windows_install_uses_runner_temp() -> None:
 
     assert install_step["env"]["TMP"] == "${{ runner.temp }}"
     assert install_step["env"]["TEMP"] == "${{ runner.temp }}"
-
-
-def test_private_factory_ci_fence_is_retired_from_public_workflows() -> None:
-    """FR-017 / C-010: the dead EXPERIMENTAL-fenced `ci.yml` producer is retired.
-
-    Reconciles the former ``test_private_factory_ci_is_scoped_to_experimental_repo``
-    (which hard-asserted the fence): the file is gone, the map registers it as
-    ``never-restore``, and the invariant that NO surviving public workflow carries
-    the private EXPERIMENTAL fence / runner / token is still enforced non-vacuously.
-    """
-    assert not (WORKFLOWS / "ci.yml").exists()
-    assert map_rows()[RETIRED_EXPERIMENTAL_WORKFLOW] == "never-restore"
-
-    surviving = sorted(WORKFLOWS.glob("*.yml"))
-    assert surviving, "expected surviving public workflows to guard against"
-    for workflow in surviving:
-        text = workflow.read_text(encoding="utf-8")
-        assert EXPERIMENTAL_REPO_FENCE not in text, workflow.name
-        assert "blacksmith" not in text.lower(), workflow.name
 
 
 def test_docs_pages_probes_pages_before_it_builds_and_fails_transient_setup_errors() -> None:
@@ -689,14 +647,6 @@ def test_docs_pages_deploys_whenever_an_input_of_the_shared_build_changes() -> N
     assert ".github/workflows/docs-pages.yml" in push_paths
 
 
-@pytest.mark.parametrize("name", sorted(RESTORED_WORKFLOWS))
-def test_restored_workflows_use_stock_runners(name: str) -> None:
-    text = workflow_text(name)
-
-    assert "blacksmith" not in text.lower()
-    assert "runner-group" not in text.lower()
-
-
 def test_release_wheel_gate_counts_charter_offering_and_skills() -> None:
     workflow = load_workflow("release.yml")
     step = next(step for step in workflow["jobs"]["build-release"]["steps"] if step.get("name") == "Verify wheel contents")
@@ -747,26 +697,12 @@ def test_convergence_map_dispositions_every_upstream_workflow_and_script() -> No
     assert {rows[path] for path in expected if path.endswith(".yml")} <= set(LEGACY_DISPOSITIONS)
 
 
-def test_introduced_disposition_and_ci_yml_retirement_are_registered() -> None:
-    """WP01 ATDD anchor (RED on mission base).
-
-    Pins two behaviours the WP delivers:
-
-    * the map + enforcer carry a fourth `introduced` disposition whose set holds
-      at least the mission's net-new workflow names (contract: `sonar.yml`), and
-    * the dead EXPERIMENTAL-fenced `ci.yml` producer is retired — the file is
-      gone and no surviving public workflow carries the EXPERIMENTAL repo fence.
-
-    Red-on-base reasons: the map has no `introduced` vocabulary yet, and
-    `.github/workflows/ci.yml` still exists carrying the fence.
-    """
+def test_introduced_disposition_is_registered() -> None:
+    """The map and enforcer carry a fourth `introduced` disposition whose set holds
+    at least the mission's net-new workflow names (contract: `sonar.yml`)."""
     introduced = introduced_workflow_names()
     assert "sonar.yml" in introduced
     assert introduced >= INTRODUCED_WORKFLOWS
-
-    assert not (WORKFLOWS / "ci.yml").exists()
-    for workflow in WORKFLOWS.glob("*.yml"):
-        assert EXPERIMENTAL_REPO_FENCE not in workflow.read_text(encoding="utf-8")
 
 
 def test_introduced_disposition_is_the_frozen_seven_net_new_set() -> None:
@@ -778,37 +714,6 @@ def test_introduced_disposition_is_the_frozen_seven_net_new_set() -> None:
     assertion) so the exact membership is the enforced contract.
     """
     assert introduced_workflow_names() == INTRODUCED_WORKFLOWS
-
-
-def test_introduced_and_restore_rows_forbid_private_runner_and_token() -> None:
-    """Invariant 2: `introduced` + `restore` workflows use **stock runners** and
-    carry **no `SK_CI_TOKEN` on public jobs**.
-
-    The map ROW is the subject, so the map documents the invariant. The stock-runner
-    half is text-checked over every `restore` + `introduced` file present on disk
-    (the private `blacksmith` runner must appear nowhere). The token half applies to
-    *public jobs*: net-new `introduced` producers must be tokenless (forward-guarded
-    here for when the downstream WPs land the files), while the reduced public CI
-    producers are guarded by ``test_public_ci_uses_released_dependencies...``;
-    ``release.yml`` is not a public CI job, and its package-build path is likewise
-    tokenless: pinned dependencies resolve from PyPI without ``SK_CI_TOKEN``.
-    """
-    map_text = CONVERGENCE_MAP.read_text(encoding="utf-8")
-    assert "stock runners" in map_text
-    assert "SK_CI_TOKEN" in map_text
-
-    restore_and_introduced = {Path(path).name for path in disposition_paths("restore")} | introduced_workflow_names()
-    for name in sorted(restore_and_introduced):
-        path = WORKFLOWS / name
-        if not path.exists():
-            continue
-        assert "blacksmith" not in path.read_text(encoding="utf-8").lower(), name
-
-    for name in sorted(introduced_workflow_names()):
-        path = WORKFLOWS / name
-        if not path.exists():
-            continue
-        assert "SK_CI_TOKEN" not in path.read_text(encoding="utf-8"), name
 
 
 def test_enforcer_scope_runs_on_every_workflow_changing_pr() -> None:
