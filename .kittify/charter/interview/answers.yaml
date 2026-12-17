@@ -140,8 +140,8 @@ selected_styleguides:
 selected_toolguides:
 - git-agent-commit-signing
 - github-tracker
-  # terminology-guard now reaches this repo via the internal org pack
-  # (packs/internal/org-charter.yaml required_toolguides), not built-in.
+  # terminology-guard reached this repo through the internal org pack, which core
+  # no longer loads; the guard itself is documented in AGENTS.md.
 
 # Procedures: catfooding additions.
 selected_procedures:

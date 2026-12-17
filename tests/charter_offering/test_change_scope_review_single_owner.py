@@ -33,7 +33,6 @@ from tests.charter_offering.conftest import OFFERING_SOURCE_ROOT, REPO_ROOT
 pytestmark = [pytest.mark.unit, pytest.mark.fast, pytest.mark.doctrine]
 
 _BUILT_IN = REPO_ROOT / "packs" / "built-in"
-_INTERNAL = REPO_ROOT / "packs" / "internal"
 _SCHEMAS = OFFERING_SOURCE_ROOT / "schemas"
 
 _RECONCILER = _BUILT_IN / "directives" / "reconcile-change-scope-tensions.directive.yaml"
@@ -43,8 +42,6 @@ _BORING_STYLEGUIDE = _BUILT_IN / "styleguides" / "boring-code-review.styleguide.
 _CODE_REVIEW_INCREMENTAL = _BUILT_IN / "tactics" / "code-review-incremental.tactic.yaml"
 _REVIEW_INTENT_FIRST = _BUILT_IN / "tactics" / "review-intent-and-risk-first.tactic.yaml"
 
-_INTERNAL_ITERATIVE_DEEPENING = _INTERNAL / "tactics" / "tracker-backlog-iterative-deepening.tactic.yaml"
-_INTERNAL_TRACKER_WORKFLOW = _INTERNAL / "procedures" / "tracker-organisation-workflow.procedure.yaml"
 
 _DIRECTIVE_SCHEMA = _SCHEMAS / "directive.schema.yaml"
 _TACTIC_SCHEMA = _SCHEMAS / "tactic.schema.yaml"
@@ -94,14 +91,6 @@ class TestBoringCodeReviewIsAStyleguide:
     def test_styleguide_validates_against_schema(self) -> None:
         data = _load_yaml(_BORING_STYLEGUIDE)
         _validate(data, _STYLEGUIDE_SCHEMA)
-
-
-class TestInHouseMoves:
-    """iterative-deepening-review / tracker-organisation-workflow live in the internal pack."""
-
-    def test_moved_artifacts_validate_against_schema(self) -> None:
-        _validate(_load_yaml(_INTERNAL_ITERATIVE_DEEPENING), _TACTIC_SCHEMA)
-        _validate(_load_yaml(_INTERNAL_TRACKER_WORKFLOW), _PROCEDURE_SCHEMA)
 
 
 class TestReviewTacticLayering:

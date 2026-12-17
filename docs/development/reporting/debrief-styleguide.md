@@ -17,6 +17,8 @@ related:
 doctrine styleguide
 [`packs/internal/styleguides/executive-debrief.styleguide.yaml`](https://github.com/spec-kitty/spec-kitty-open-packs/blob/main/packs/internal/styleguides/executive-debrief.styleguide.yaml).
 This page is that artifact's detailed layout, palette and print-treatment reference.
+Core no longer fetches the internal pack: the `packs/internal/...` paths below are paths in
+a `spec-kitty-open-packs` checkout.
 **Applies to:** the reports produced by the `kitty-report-debrief` pack skill — the
 time-window "what landed since <T>" debrief and the milestone/label open-issue
 snapshot. One-pager examples: [`examples/`](https://github.com/spec-kitty/spec-kitty/tree/main/docs/development/reporting/examples).

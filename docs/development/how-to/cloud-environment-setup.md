@@ -255,10 +255,9 @@ artifact.
 checkout:
 
 - `uv sync --frozen --all-extras` installs the dev and test extras.
-- `make sync-packs` fetches the pinned `packs/built-in` and `packs/internal`
-  trees from `open-kitty/open-packs` (the `repository` in
-  `packs/built-in.source.yaml` and `packs/internal.source.yaml`). Without them a
-  command fails with `BuiltInPackMissing`.
+- `make sync-packs` fetches the pinned `packs/built-in` tree from
+  `open-kitty/open-packs` (the `repository` in `packs/built-in.source.yaml`).
+  Without it a command fails with `BuiltInPackMissing`.
 - `make sync-services` fetches the pinned service assets.
 
 The step is non-fatal: a failure prints a note and the build goes on, so a
@@ -382,5 +381,5 @@ does not rerun it in sessions that already exist. To check a change:
 
 - [Set up a Claude Code cloud session](cloud-session-setup.md): the per-session repository script.
 - [Multi-session orchestration](../multi-session-orchestration.md): the sessions that share this environment.
-- [How to sync and bump the built-in and internal packs](sync-packs.md)
+- [How to sync and bump the built-in pack](sync-packs.md)
 - [How-to index](README.md)

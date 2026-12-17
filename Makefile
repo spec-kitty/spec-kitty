@@ -1,6 +1,6 @@
 .DEFAULT_GOAL := help
 
-.PHONY: help dev-setup sync-packs sync-services lint format-check format-check-files docs-lint docs-site docs-site-plantuml docs-site-bump typecheck test-fast test-full convergence-census ci-parity test-quality-scan
+.PHONY: help dev-setup sync-packs sync-services lint format-check format-check-files docs-lint docs-site docs-site-plantuml docs-site-bump typecheck test-fast test-full convergence-census ci-parity
 
 help: ## Show available targets
 	@grep -E '^[a-zA-Z_-]+:.*?## .*$$' $(MAKEFILE_LIST) | \
@@ -12,7 +12,7 @@ dev-setup: ## Sync deps and install all slash commands for configured agents
 	$(MAKE) sync-services ARGS=--extras-only
 	uv run --frozen spec-kitty doctor skills --fix
 
-sync-packs: ## Fetch and verify packs/built-in and packs/internal (test-fast does NOT sync; run once per worktree)
+sync-packs: ## Fetch and verify packs/built-in (test-fast does NOT sync; run once per worktree)
 	uv run --frozen python scripts/sync_packs.py --pack all
 
 # dev-setup runs this with ARGS=--extras-only: the conformance and golden tests read the pinned
@@ -110,15 +110,6 @@ typecheck: ## Run targeted mypy strict type checking
 
 ci-parity: ## Preview locally which CI gates/shards your diff selects (#2476 parity)
 	uv run --frozen python scripts/ci/local_gate_parity.py
-
-# Static first pass of the internal `test-suite-quality-assessment` procedure:
-# ranks every test file for squad review and runs no tests. The scanner is the
-# internal-pack asset `test-quality-scan` (same file `spec-kitty charter pack
-# asset path test-quality-scan` resolves). Extra flags via SCAN_ARGS, e.g.
-# SCAN_ARGS="--paths tests/status" or SCAN_ARGS="--since <rev>".
-TEST_QUALITY_OUT ?= work/test-quality/$(shell date +%F)
-test-quality-scan: ## Rank test files for a quality review (static; runs no tests)
-	uv run --frozen python packs/internal/assets/test-quality-scan.py --out $(TEST_QUALITY_OUT) $(SCAN_ARGS)
 
 # The subsystem directories an implementer's blast radius typically covers
 # (see AGENTS.md "Test policy"). `make test-fast` is a baseline, not a

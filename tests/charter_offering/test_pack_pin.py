@@ -24,7 +24,6 @@ from charter.offering.packs.pack_pin import (
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 BUILT_IN_LOCK = REPO_ROOT / "packs" / "built-in.source.yaml"
-INTERNAL_LOCK = REPO_ROOT / "packs" / "internal.source.yaml"
 SHA = "7f063aecbdede29d05cc4d5fc9a5b13f9c7434d7"
 URL = "https://github.com/open-kitty/open-packs.git"
 _ZERO_SHA = "0" * 40
@@ -140,21 +139,6 @@ def test_committed_built_in_pin_is_https_with_subtree() -> None:
     assert re.fullmatch(r"[0-9a-f]{40}", pin.commit)  # a pin bump must not break this test
 
 
-def test_committed_internal_pin_shape() -> None:
-    pin = load_pack_pin(INTERNAL_LOCK)
-    assert pin.repository == URL
-    assert pin.subtree == "packs/internal"
-    assert pin.tree_digest.level == "org"
-    assert pin.requires_core is None
-
-
-def test_internal_pin_has_real_sha() -> None:
-    """PENDING: fails until the orchestrator supplies the merged open-packs SHA (B5)."""
-    pin = load_pack_pin(INTERNAL_LOCK)
-    assert pin.commit != _ZERO_SHA, "internal pin commit is still the placeholder; supply merged open-packs SHA"
-    assert pin.tree_digest.value != "0" * 64, "internal pin digest is still the placeholder"
-
-
 _SHARED_BAD_SUBTREES = ["", "-x", "-", "a\\b", "/abs", "../x", "a/../b"]
 
 
@@ -190,4 +174,4 @@ def test_pin_filename_is_pack_dot_source_yaml() -> None:
     from kernel.pack_tiers import pin_filename
 
     assert pin_filename("built-in") == BUILT_IN_LOCK.name
-    assert pin_filename("internal") == INTERNAL_LOCK.name
+    assert pin_filename("internal") == "internal.source.yaml"

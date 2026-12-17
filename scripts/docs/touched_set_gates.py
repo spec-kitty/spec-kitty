@@ -73,9 +73,7 @@ __all__ = [
 ]
 
 DEFAULT_DOCS_ROOT: Final[str] = "docs"
-DEFAULT_STYLEGUIDE: Final[str] = (
-    "packs/internal/styleguides/spec-kitty-docs-lint-config.styleguide.yaml"
-)
+DEFAULT_STYLEGUIDE: Final[str] = "scripts/docs/structural_lint_config.yaml"
 _CONFIG_KEY: Final[str] = "structural_lint_config"
 
 #: SEO description band (inclusive), mirrors the styleguide principle.

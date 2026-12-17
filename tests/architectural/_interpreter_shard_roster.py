@@ -222,7 +222,6 @@ INTERPRETER_SHARDS: tuple[InterpreterShard, ...] = (
             "tests/orchestrator_api",
             "tests/post_merge",
             "tests/release",
-            "tests/reporting",
             "tests/reviews",
             "tests/specify_cli/charter",
             "tests/specify_cli/charter_freshness",

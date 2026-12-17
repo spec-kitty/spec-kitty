@@ -1,9 +1,9 @@
 """Generalised pack pin lockfile model (#3504, #6451).
 
 A pin records **which spec-kitty-open-packs commit a pack was taken from**
-(open-packs -> core provenance). One model serves every pack: the built-in pack
-(``packs/built-in.source.yaml``) and the internal org pack
-(``packs/internal.source.yaml``).
+(open-packs -> core provenance). One model serves every pack; core pins only the
+built-in pack (``packs/built-in.source.yaml``) and no longer pins or loads the
+internal org pack.
 
 Fields beyond the original built-in pin:
 

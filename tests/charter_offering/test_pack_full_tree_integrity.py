@@ -205,6 +205,6 @@ def test_build_hook_refuses_a_tampered_prompt_in_an_sdist_layout(tmp_path: Path)
 
 
 def test_committed_pins_carry_a_snapshot_digest() -> None:
-    for name in ("built-in", "internal"):
+    for name in ("built-in",):
         pin = load_pack_pin(_REPO_ROOT / "packs" / f"{name}.source.yaml")
         assert pin.snapshot_sha256 is not None and len(pin.snapshot_sha256) == 64

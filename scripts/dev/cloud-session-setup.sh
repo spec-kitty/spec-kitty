@@ -22,7 +22,7 @@ cd "${CLAUDE_PROJECT_DIR:-$(git rev-parse --show-toplevel)}"
 
 # Python dev environment, pinned to uv.lock (idempotent; cached after first run).
 uv sync --frozen --all-extras
-# The pinned packs/built-in and packs/internal trees (`make sync-packs`). Every
+# The pinned packs/built-in tree (`make sync-packs`). Every
 # spec-kitty command needs them, so a failed sync fails the script, like `uv sync`.
 # The offline check re-hashes the placed trees (well under a second); only a
 # missing or stale tree triggers the fetch.

@@ -40,7 +40,6 @@ activated_directives:
 - 053-choose-op-or-mission-before-starting
 - 051-supply-chain-install-safety
 - disciplined-refactoring
-- no-full-heavy-suites-in-mission
 activated_tactics:
 - acceptance-test-first
 - adr-drafting-workflow
@@ -177,7 +176,6 @@ activated_styleguides:
 - publication-authority
 - research-citation-discipline
 - boring-code-review
-- feature-and-scenario-authoring
 activated_toolguides:
 - contextive
 - efficient-local-tooling
@@ -194,8 +192,6 @@ activated_toolguides:
 - java-supply-chain
 - javascript-supply-chain
 - python-supply-chain
-- terminology-guard
-- test-quality-triage
 activated_paradigms:
 - atomic-design
 - behaviour-driven-development
@@ -232,14 +228,6 @@ activated_procedures:
 - red-main-release-discipline
 - glossary-maintenance-workflow
 - development-assist-test-cleanup
-- charter-offering-scenario-extraction
-- landing-contributor-prs
-- project-evolution-postmortem
-- memory-curation-and-escalation
-- executive-debrief-generation
-- test-suite-quality-assessment
-- cloud-session-dispatch
-- semi-auto-delivery
 activated_agent_profiles:
 - architect-alphonso
 - curator-carla

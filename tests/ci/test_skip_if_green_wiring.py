@@ -393,7 +393,7 @@ def test_router_always_on_lanes_are_unaffected_by_a_skip() -> None:
 def test_packs_skip_context_turns_every_path_gated_job_off() -> None:
     workflow = _load("packs.yml")
     gated = _gated_jobs(workflow, "changes")
-    assert {"built-in-regen-check", "built-in-corpus-suite", "internal-org-validate"} <= set(gated)
+    assert {"built-in-regen-check", "built-in-corpus-suite", "built-in-pin-check"} <= set(gated)
     context = _context_from_outputs("changes", _skip_context_outputs(workflow["jobs"]["changes"]))
     leaked = {name for name, raw in gated.items() if eval_gh_if(raw, context)}
     assert leaked == set(), f"a path-gated packs job survives a skip run: {leaked}"

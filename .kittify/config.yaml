@@ -25,11 +25,3 @@ merge:
 # The gate substitutes an absolute JUnit path for {output_file} on each run.
 review:
   test_command: 'PYTEST_ADDOPTS="--junitxml={output_file}" make test-fast'
-# Internal (maintainer-only) org-tier charter pack — catfooding the pack approach.
-# Repo-local; loaded as an overlay on built-in. NOT shipped to consumers (the wheel
-# force-include is scoped to packs/built-in — see pyproject.toml).
-charter_packs:
-  org:
-    packs:
-    - name: internal
-      local_path: packs/internal

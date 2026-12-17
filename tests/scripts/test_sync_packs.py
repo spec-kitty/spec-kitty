@@ -110,24 +110,22 @@ def test_offline_uses_warm_cache(sync_packs: ModuleType, repo: tuple[Path, PackR
     assert _run(sync_packs, root, "--pack", "built-in", "--offline") == 0
 
 
-def test_placeholder_internal_pin_is_refused_clearly_and_built_in_still_syncs(
-    sync_packs: ModuleType, repo: tuple[Path, PackRemote], cache: Path, capsys: pytest.CaptureFixture[str]
-) -> None:
+def test_placeholder_pin_is_refused_clearly(sync_packs: ModuleType, repo: tuple[Path, PackRemote], cache: Path, capsys: pytest.CaptureFixture[str]) -> None:
     root, remote = repo
-    internal = remote.pin(sha=_PLACEHOLDER_SHA, digest="0" * 64)
-    write_pack_pin(internal, root / "packs" / "internal.source.yaml")
+    write_pack_pin(remote.pin(sha=_PLACEHOLDER_SHA, digest="0" * 64), root / "packs" / "built-in.source.yaml")
     assert _run(sync_packs, root, "--pack", "all") == 1
     err = capsys.readouterr().err
     assert "PACK_PIN_INVALID" in err
-    assert "internal" in err
-    assert (root / "packs" / "built-in" / "pack.yaml").is_file()
-    assert not (root / "packs" / "internal").exists()
+    assert "built-in" in err
+    assert not (root / "packs" / "built-in").exists()
 
 
-def test_built_in_alone_ignores_placeholder_internal_pin(sync_packs: ModuleType, repo: tuple[Path, PackRemote], cache: Path) -> None:
+def test_a_leftover_internal_pin_is_ignored(sync_packs: ModuleType, repo: tuple[Path, PackRemote], cache: Path) -> None:
+    """Core no longer pins the internal pack; an older checkout's pin file is not synced."""
     root, remote = repo
     write_pack_pin(remote.pin(sha=_PLACEHOLDER_SHA, digest="0" * 64), root / "packs" / "internal.source.yaml")
-    assert _run(sync_packs, root, "--pack", "built-in") == 0
+    assert _run(sync_packs, root, "--pack", "all") == 0
+    assert not (root / "packs" / "internal").exists()
 
 
 def test_missing_pin_file_is_a_pin_error(sync_packs: ModuleType, tmp_path: Path, cache: Path, capsys: pytest.CaptureFixture[str]) -> None:
@@ -140,6 +138,6 @@ def test_check_with_placeholder_pin_is_refused_not_reported_stale(
     sync_packs: ModuleType, repo: tuple[Path, PackRemote], cache: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
     root, remote = repo
-    write_pack_pin(remote.pin(sha=_PLACEHOLDER_SHA, digest="0" * 64), root / "packs" / "internal.source.yaml")
-    assert _run(sync_packs, root, "--pack", "internal", "--check") == 1
+    write_pack_pin(remote.pin(sha=_PLACEHOLDER_SHA, digest="0" * 64), root / "packs" / "built-in.source.yaml")
+    assert _run(sync_packs, root, "--pack", "built-in", "--check") == 1
     assert "PACK_PIN_INVALID" in capsys.readouterr().err

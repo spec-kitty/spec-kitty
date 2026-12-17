@@ -125,7 +125,7 @@ def _scan_text(text: str, rel: str) -> list[str]:
 #: The synced pack trees. Since #6451 they are fetched from ``spec-kitty-open-packs``
 #: and gitignored, so ``git ls-files`` no longer sees them; they are walked on disk
 #: instead, because they are exactly what core ships (#6553).
-_PACK_ROOTS: tuple[str, ...] = ("packs/built-in", "packs/internal")
+_PACK_ROOTS: tuple[str, ...] = ("packs/built-in",)
 
 
 def _pack_text_files(root: str) -> list[str]:

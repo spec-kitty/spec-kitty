@@ -344,8 +344,7 @@ def needs_declaration_violations(model: gc.WorkflowModel) -> list[str]:
 #   against the #6166/#6174 maintainer inventory by tests/architectural/test_cli_commands_routing.py.
 #
 # * ``charter_activation`` (#6336) — the charter activation store
-#   (``.kittify/charter/charter.yaml``, ``.kittify/charter/activation.yaml``) plus the
-#   internal-pack pin lockfile (``packs/internal.source.yaml``). Gates no router job BY
+#   (``.kittify/charter/charter.yaml``, ``.kittify/charter/activation.yaml``). Gates no router job BY
 #   DESIGN: ``select_modules`` fans it out to the ``charter`` module
 #   (``ACTIVATION_STORE_MODULE_FANOUT``, non-census because the consumer census records
 #   only resolved ``src/**`` imports and ``packs/built-in/missions/**`` runtime reads), so

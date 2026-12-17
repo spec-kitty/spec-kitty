@@ -948,14 +948,6 @@ out_of_matrix_test_dirs:
   - tests/e2e
 
 - reason: >-
-    Maintainer-only debrief-tooling tests (guarding the debrief assets in
-    packs/internal/assets/debrief/, not a shipped src package). Enrolled in the nightly interpreter sweep via
-    _interpreter_shard_roster.py shard 3; per-PR module-row enrolment is tracked on
-    spec-kitty#5275. No per-PR lane selects it by directory yet.
-  dirs:
-  - tests/reporting
-
-- reason: >-
     Per-PR home is the architectural battery described by special_tiers.architectural
     (below): the fast roster plus the file-partitioned shards of ci-router.yml's
     'architectural battery' job, and the always-on terminology / layer-rules /
@@ -1449,7 +1441,7 @@ special_tiers:
     # tests/architectural/test_battery_scan_scope_routing.py) and which gates a scope-only diff selects. A diff
     # that matches only scan scopes runs, in each heavy leg, only the gates whose scope it touches;
     # a code diff still runs every gate. Globs use gate_selection's fnmatch semantics. A glob under an
-    # untracked pack tree (packs/built-in/**, packs/internal/**) is triggered by that tree's pin
+    # untracked pack tree (packs/built-in/**) is triggered by that tree's pin
     # lockfile, the only in-repo change that alters the fetched content. A roster (always-on) gate
     # needs no trigger; its scope is declared for the record. Inventory and cost:
     # kitty-ops/research/01M6B968RTCCE2EZ0GD8ZM7DMT/research.md. A new gate that reads outside its

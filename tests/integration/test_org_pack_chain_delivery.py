@@ -7,16 +7,18 @@ contract C-IC5.
 Two delivery classes and the enumerated fail-loud contrast:
 
 * **Class-b (fragment-drop, this mission)** — ``test_class_b_*``. Built-in +
-  the repo's own ``packs/internal`` (the canonical org shape: a
-  ``drg/fragment.yaml`` and no root-level ``*.graph.yaml``). Every kind the
-  internal pack declares (glossary pack, procedure, directive) and its
+  the minimal org fixture ``tests/charter_offering/fixtures/minimal_org_pack_1``
+  (the canonical org shape: a ``drg/fragment.yaml`` and no root-level
+  ``*.graph.yaml``; it replaced the repo's former ``packs/internal``, which core
+  no longer pins or loads). Every kind the fixture declares (glossary pack,
+  procedure, directive) and its
   ``refines`` edges must reach the consumer through the caller seam WP04 fixed
   (``executor.py`` threads ``org_fragments=load_org_drg(repo_root,
   strict=False)`` into ``load_validated_graph``). Before that fix a
   fragment-only pack was silently dropped on this dispatch path — the
   branch-named silent drop this mission closes.
 
-* **Class-a (multi-org-pack fold)** — ``test_class_a_*``. Built-in + internal +
+* **Class-a (multi-org-pack fold)** — ``test_class_a_*``. Built-in + pack #1 +
   a SECOND minimal org fixture (``tests/charter_offering/fixtures/minimal_org_pack_2``).
   ``merge_three_layers`` iterates ALL fragments (``merge.py:1251``), so a single
   org pack proves only class-b; pinning that fragments PAST THE FIRST are folded
@@ -33,7 +35,7 @@ Two delivery classes and the enumerated fail-loud contrast:
   degrade-tolerant executor helper, which swallows a malformed optional org
   tier by design (see ``StepContractExecutor._load_org_fragments_degrading``).
 
-G10 guard: both ``packs/internal`` and ``minimal_org_pack_2`` are
+G10 guard: both ``minimal_org_pack_1`` and ``minimal_org_pack_2`` are
 fragment/refines-only and carry NO governance-profile ``selected_*`` selection,
 so WP03's org-tier governance guard has nothing to resolve. These tests assert
 DELIVERY, not governance fail-loud (WP03's territory) — which is why WP05
@@ -58,23 +60,24 @@ from specify_cli.mission_step_contracts.executor import StepContractExecutor
 pytestmark = [pytest.mark.integration, pytest.mark.doctrine]
 
 _REPO_ROOT: Path = Path(__file__).resolve().parents[2]
-_INTERNAL_PACK: Path = _REPO_ROOT / "packs" / "internal"
+_ORG_PACK_1: Path = _REPO_ROOT / "tests" / "charter_offering" / "fixtures" / "minimal_org_pack_1"
 _MINIMAL_ORG_PACK_2: Path = _REPO_ROOT / "tests" / "charter_offering" / "fixtures" / "minimal_org_pack_2"
 
-#: URNs the internal pack contributes (minted ``<singular_kind>:<id>`` from its
+#: URNs pack #1 contributes (minted ``<singular_kind>:<id>`` from its
 #: plural-kinded fragment nodes). One per declared kind — the class-b coverage.
-_INTERNAL_DECLARED_URNS: dict[str, str] = {
-    "glossary_pack": "glossary_pack:spk-internal-glossary",
-    "procedure": "procedure:landing-contributor-prs",
-    "directive": "directive:OPERATOR_SIGNAL_CONTRACT",
+_PACK1_DECLARED_URNS: dict[str, str] = {
+    "glossary_pack": "glossary_pack:minimal-org-1-glossary",
+    "procedure": "procedure:minimal-org-1-procedure",
+    "directive": "directive:MINIMAL_ORG_1_DIRECTIVE",
 }
 
-#: The internal pack's ``refines`` edges (source is its own procedure node, both
-#: targets are shipped built-in URNs). Each must reach the merged graph.
-_INTERNAL_REFINES_EDGES: set[tuple[str, str]] = {
-    ("procedure:landing-contributor-prs", "procedure:red-main-release-discipline"),
-    ("procedure:landing-contributor-prs", "tactic:pr-agent-worktree-isolation"),
+#: Pack #1's ``refines`` edges (source is its own procedure node, both targets
+#: are shipped built-in URNs). Each must reach the merged graph.
+_PACK1_REFINES_EDGES: set[tuple[str, str]] = {
+    ("procedure:minimal-org-1-procedure", "procedure:red-main-release-discipline"),
+    ("procedure:minimal-org-1-procedure", "tactic:pr-agent-worktree-isolation"),
 }
+_PACK1_NAME = "minimal-org-1"
 
 #: Pack #2's distinctive node/edge — the class-a fold proof.
 _PACK2_MARKER_URN = "directive:MINIMAL_ORG_2_MARKER"
@@ -125,48 +128,48 @@ def _merge_via_failloud_apis(repo_root: Path) -> DRGGraph:
 
 
 # ---------------------------------------------------------------------------
-# T022 — Class-b: built-in + internal delivers every declared kind
+# T022 — Class-b: built-in + a fragment-only org pack delivers every declared kind
 # ---------------------------------------------------------------------------
 
 
-def test_class_b_internal_pack_delivers_every_declared_kind(tmp_path: Path) -> None:
-    """FR-011 / C-IC5 class-b: the repo's own fragment-only ``packs/internal``
+def test_class_b_fragment_only_org_pack_delivers_every_declared_kind(tmp_path: Path) -> None:
+    """FR-011 / C-IC5 class-b: a fragment-only org pack (``minimal_org_pack_1``)
     delivers 100% of its declared kinds (glossary pack, procedure, directive)
     AND both ``refines`` edges through the WP04-fixed executor seam."""
-    _write_org_config(tmp_path, [("spec-kitty-internal", _INTERNAL_PACK)])
+    _write_org_config(tmp_path, [(_PACK1_NAME, _ORG_PACK_1)])
 
     merged = _merge_via_executor_seam(tmp_path)
     node_urns = merged.node_urns()
 
-    missing = [urn for urn in _INTERNAL_DECLARED_URNS.values() if urn not in node_urns]
+    missing = [urn for urn in _PACK1_DECLARED_URNS.values() if urn not in node_urns]
     assert not missing, (
-        "class-b silent drop: the internal pack's declared kinds did not reach "
+        "class-b silent drop: pack #1's declared kinds did not reach "
         f"the consumer via the executor seam: {missing}. If ALL are missing, "
         "WP04's org_fragments threading is not in the base."
     )
 
-    # Every node from the internal pack is provenance-tagged to that pack.
-    for urn in _INTERNAL_DECLARED_URNS.values():
+    # Every node from pack #1 is provenance-tagged to that pack.
+    for urn in _PACK1_DECLARED_URNS.values():
         node = next(n for n in merged.nodes if n.urn == urn)
-        assert node.provenance == "org:spec-kitty-internal", (
+        assert node.provenance == f"org:{_PACK1_NAME}", (
             f"{urn} reached the graph but is mis-tiered as {node.provenance!r} (F1: an org_roots-seam fix mis-tiers org content as built-in)"
         )
 
     edge_pairs = {(e.source, e.target) for e in merged.edges}
-    missing_edges = _INTERNAL_REFINES_EDGES - edge_pairs
-    assert not missing_edges, f"internal pack refines edges did not reach the consumer: {missing_edges}"
+    missing_edges = _PACK1_REFINES_EDGES - edge_pairs
+    assert not missing_edges, f"pack #1 refines edges did not reach the consumer: {missing_edges}"
 
 
 def test_class_b_delivery_matches_failloud_api_path(tmp_path: Path) -> None:
     """The executor seam and the direct fail-loud API path deliver the SAME
-    internal-pack nodes — proof the executor seam is not quietly narrowing the
+    pack #1 nodes — proof the executor seam is not quietly narrowing the
     fold relative to the canonical loader."""
-    _write_org_config(tmp_path, [("spec-kitty-internal", _INTERNAL_PACK)])
+    _write_org_config(tmp_path, [(_PACK1_NAME, _ORG_PACK_1)])
 
     via_seam = _merge_via_executor_seam(tmp_path).node_urns()
     via_api = _merge_via_failloud_apis(tmp_path).node_urns()
 
-    for urn in _INTERNAL_DECLARED_URNS.values():
+    for urn in _PACK1_DECLARED_URNS.values():
         assert urn in via_seam and urn in via_api
 
 
@@ -176,21 +179,21 @@ def test_class_b_delivery_matches_failloud_api_path(tmp_path: Path) -> None:
 
 
 def test_class_a_second_org_pack_fragment_folds(tmp_path: Path) -> None:
-    """FR-011 / C-IC5 class-a: in a 2-org-pack chain (internal, then
+    """FR-011 / C-IC5 class-a: in a 2-org-pack chain (minimal-org-1, then
     minimal-org-2) PACK #2's distinctive fragment node AND its edge reach the
     merged graph — proving fragments past the first are folded (F10). A single
     org pack cannot prove this."""
     _write_org_config(
         tmp_path,
         [
-            ("spec-kitty-internal", _INTERNAL_PACK),
+            (_PACK1_NAME, _ORG_PACK_1),
             ("minimal-org-2", _MINIMAL_ORG_PACK_2),
         ],
     )
 
     fragments = load_org_drg(tmp_path, strict=False)
     # Pack #2 is genuinely the SECOND fragment in declaration order.
-    assert [f.pack_name for f in fragments] == ["spec-kitty-internal", "minimal-org-2"]
+    assert [f.pack_name for f in fragments] == [_PACK1_NAME, "minimal-org-2"]
 
     merged = _merge_via_executor_seam(tmp_path)
 
@@ -211,7 +214,7 @@ def test_class_a_marker_absent_without_second_pack(tmp_path: Path) -> None:
     """Negative control for the class-a proof: with ONLY pack #1 registered,
     pack #2's marker must NOT appear — so its presence in the sibling test is
     genuinely pack #2's contribution, not a fixture leak."""
-    _write_org_config(tmp_path, [("spec-kitty-internal", _INTERNAL_PACK)])
+    _write_org_config(tmp_path, [(_PACK1_NAME, _ORG_PACK_1)])
 
     merged = _merge_via_executor_seam(tmp_path)
     assert _PACK2_MARKER_URN not in merged.node_urns()

@@ -167,7 +167,6 @@ _ANCHOR_JOBS: tuple[tuple[str, str], ...] = (
     ("ci-router.yml", "archive-freeze"),
     ("ci-router.yml", "tests-corpus-blocking"),
     ("packs.yml", "built-in-pack-manifest"),
-    ("packs.yml", "internal-packaging-safety"),
 )
 
 

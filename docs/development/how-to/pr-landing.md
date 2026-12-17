@@ -1046,7 +1046,9 @@ that template. Exactly five sections, in order:
 
 The shape is defined by the template above; the internal validator
 `packs/internal/assets/validate-pr-body.py` (stdlib only; internal pack, never shipped to
-consumers) enforces it, and the fleet squad runs it. It checks the five sections in order,
+consumers) enforces it. Core no longer fetches the internal pack, so run it from a
+`spec-kitty-open-packs` checkout (`packs/internal/assets/validate-pr-body.py`) or check the
+body by hand as described below. It checks the five sections in order,
 a `closes #<n>` line, a `Self-review:` block inside Tests run, runnable test commands, and
 `Discovery:` plus `Files:` in Blast radius, and it rejects a body that still carries the
 template's placeholders. Run it before opening, from a file or stdin:

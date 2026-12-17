@@ -1,7 +1,7 @@
 name: "Sync packs"
 description: >-
-  Fetches and verifies the packs/built-in and packs/internal trees from the
-  spec-kitty-open-packs commits pinned in packs/*.source.yaml (#6451). Every
+  Fetches and verifies the packs/built-in tree from the spec-kitty-open-packs
+  commit pinned in packs/built-in.source.yaml (#6451). Every
   job that runs pytest, builds a distribution, or drives a pack command uses
   this step (or the warmup action, which wraps it) after its dependencies are
   installed. Fails closed: an unresolvable pin, a digest mismatch or a

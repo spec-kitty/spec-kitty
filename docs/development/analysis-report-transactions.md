@@ -44,9 +44,9 @@ bookkeeping are excluded. Symlinks and external mutable org roots are refused.
 In the documented `make sync-packs` layout, a fetched pack tree is an input
 whose committed authority is its tracked sibling pin, not an indexed tree.
 The [pin-and-fetch ADR](../adr/3.x/2026-08-16-2-open-packs-is-source-of-truth-for-built-in-doctrine.md)
-describes this layout. For a registry-declared, in-repository root such as
-`packs/internal/`, the transaction exempts ignored, untracked material only when
-its sibling `packs/internal.source.yaml` is tracked, clean and not symlinked,
+describes this layout. For a registry-declared, in-repository org-pack root such as
+`packs/<name>/`, the transaction exempts ignored, untracked material only when
+its sibling `packs/<name>.source.yaml` is tracked, clean and not symlinked,
 its `subtree` equals that repo-relative resolved root, and the canonical offline
 check matches both committed pin digests and refuses in-tree symlinks.
 This proves local content equality to the pin, not that its remote commit exists
