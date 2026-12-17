@@ -94,7 +94,20 @@ from its distribution channel, here GitHub (that ruling is recorded in the chart
 - An Events release reaches the index at the next docs deploy. That deploy runs on a push to
   `main` touching the docs inputs, on a manual dispatch, and after a Core release. Nothing runs
   when an Events release is published, but no Core release is needed either: a manual dispatch
-  of `docs-pages.yml` lists it.
+  of `docs-pages.yml` lists it. This is an accepted limitation (Captain, 2026-12-17: "Accept and
+  proceed"); nothing is built around it.
 - Decision 5's "dependencies stay on PyPI" now excludes `spec-kitty-events`, which the CLI resolves
-  from this index once it declares `spec-kitty-events>=12.0.0,<13` (a separate change). The
-  `pip --extra-index-url` merge exposure in Consequences then covers `spec-kitty-events` too.
+  from this index once it declares `spec-kitty-events>=12.0.0,<13` (a separate change).
+- **Correction to Decision 2.** "pip and uv verify every download" is only half true. pip verifies
+  an index link's `#sha256=` fragment and refuses other bytes. uv (observed on 0.11.32) does not
+  verify the fragment on a direct install (`uv tool install`, `uv pip install --index`). It does
+  verify a hash given in a lockfile or requirements file (`uv.lock`, `--hash=`). On the documented
+  `uv tool install` route, integrity therefore rests on the index build's digest check (a file
+  whose GitHub digest disagrees with `SHA256SUMS` is never listed) and on HTTPS to GitHub. This
+  holds for `spec-kitty-cli` as much as for `spec-kitty-events`. Accepted as is (Captain,
+  2026-12-17).
+- **PyPI shadowing, accepted.** uv's `--index` (first-index rule) takes `spec-kitty-cli` and
+  `spec-kitty-events` from this index only, even if PyPI ever lists a higher version. pip with
+  `--extra-index-url` merges both indexes and would pick a higher version from PyPI. The
+  Consequences bullet on that exposure now covers `spec-kitty-events` as well as `spec-kitty-cli`;
+  uv stays the recommended route. Accepted as is (Captain, 2026-12-17).
