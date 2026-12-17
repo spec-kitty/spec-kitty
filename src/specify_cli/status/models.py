@@ -113,6 +113,46 @@ def get_all_lane_values() -> frozenset[str]:
 
 ULID_PATTERN = re.compile(r"^[0-9A-HJKMNP-TV-Z]{26}$")
 
+
+def _refuse_float(data: Mapping[str, Any], names: tuple[str, ...], row: str) -> None:
+    """Refuse a JSON float in a scalar the reducer keys, orders or spells.
+
+    Mirrors ``spec_kitty_events.diary`` (spec-kitty-events #298, operator ruling
+    2026-11-29; read side #328): no fold spells ``str(float)`` the same way, so an
+    ``event_id``, ``wp_id`` or ``at`` that decodes as a float is unreadable.
+    """
+    for name in names:
+        if isinstance(data.get(name), float):
+            raise ValueError(f"{row}.{name} must not be a JSON float")
+
+
+def _contract_wp_id(data: Mapping[str, Any], row: str) -> str:
+    """The row's ``wp_id``, which the Events contract types as a string.
+
+    Operator re-ruling 2026-12-01 (spec-kitty-events #298): a number, boolean,
+    ``null``, list or object is refused rather than ``str()``-coerced, on
+    transitions and annotations alike, as the Events reader does.
+    """
+    value = data["wp_id"]
+    if not isinstance(value, str):
+        raise ValueError(f"{row}.wp_id must be a string, got {type(value).__name__}")
+    return value
+
+
+def _release_flag(value: Any) -> bool:
+    """``release_runtime_claim`` as the Events contract types it: a boolean.
+
+    Operator re-ruling 2026-12-01 (spec-kitty-events #298): a non-boolean
+    (``1``, ``"yes"``, ``0``, ``""``) is refused instead of ``bool()``-coerced;
+    ``null`` reads as absent.
+    """
+    if value is None:
+        return False
+    if not isinstance(value, bool):
+        raise ValueError(f"release_runtime_claim must be a boolean, got {type(value).__name__}")
+    return value
+
+
 #: Canonical work-package id form (``WP`` + digits). One authority for the store,
 #: ``agent status emit`` and ``agent tasks mark-status``.
 WP_ID_PATTERN = re.compile(r"^WP\d+$")
@@ -547,12 +587,13 @@ class StatusEvent:
 
     @classmethod
     def from_dict(cls, data: dict[str, Any]) -> StatusEvent:
+        _refuse_float(data, ("event_id", "wp_id", "at"), "StatusEvent")
         evidence_data = data.get("evidence")
         review_result_data = data.get("review_result")
         return cls(
             event_id=data["event_id"],
             mission_slug=data.get("mission_slug") or data.get("feature_slug", ""),
-            wp_id=data["wp_id"],
+            wp_id=_contract_wp_id(data, "StatusEvent"),
             from_lane=cls._coerce_lane(data["from_lane"]),
             to_lane=cls._coerce_lane(data["to_lane"]),
             at=data["at"],
@@ -746,7 +787,7 @@ class WPInnerStateDelta:
             tracker_refs=list(tracker_refs_raw) if tracker_refs_raw is not None else None,
             tracker_refs_replace=(list(tracker_refs_replace_raw) if tracker_refs_replace_raw is not None else None),
             review=review,
-            release_runtime_claim=bool(data.get("release_runtime_claim", False)),
+            release_runtime_claim=_release_flag(data.get("release_runtime_claim")),
             **scalars,
         )
 
@@ -799,11 +840,12 @@ class InnerStateChanged:
         kind = data.get("kind")
         if kind != "annotation":
             raise ValueError(f"InnerStateChanged requires kind == 'annotation', got {kind!r}")
+        _refuse_float(data, ("wp_id", "at"), "InnerStateChanged")
         delta_raw = data["delta"]
         return cls(
             event_id=event_id,
             kind=kind,
-            wp_id=str(data["wp_id"]),
+            wp_id=_contract_wp_id(data, "InnerStateChanged"),
             at=str(data["at"]),
             # decode_actor: a dict resolved-binding actor round-trips uncorrupted;
             # a scalar is ``str``-coerced (guards the models.py corruption trap).
