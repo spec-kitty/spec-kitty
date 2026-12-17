@@ -8,15 +8,18 @@ automated release pipeline for stable and prerelease releases from `main`.
 - Branch: `main`
 - Versioning: stable releases use `X.Y.Z` in `pyproject.toml`
 - Tags: `vX.Y.Z`
-- Publication targets: GitHub Releases and PyPI
+- Publication target: GitHub Releases, served through the release index
+  `https://open-kitty.github.io/spec-kitty/simple/` (ADR `2026-12-15-1`; nothing new
+  is published to PyPI)
 
 ## Prerelease Publish Scope
 
 - Branch: `main`
 - Versioning: prereleases use `X.Y.ZaN`, `X.Y.ZbN`, or `X.Y.ZrcN`
 - Tags: `vX.Y.ZaN`, `vX.Y.ZbN`, or `vX.Y.ZrcN`
-- Publication targets: GitHub Releases and PyPI
-- Installer behavior: users must pass `--pre` (or pin the exact prerelease) to `pip`
+- Publication target: GitHub Releases, served through the release index
+- Installer behavior: users must pass `--pre` (or pin the exact prerelease) to `pip`, with the
+  release index as an extra index
 
 Branch-mode readiness checks accept both stable and prerelease versions.
 Tag-mode publish checks now accept matching prerelease tags as well, and GitHub
@@ -82,7 +85,7 @@ python scripts/release/check_shared_package_drift.py
 Builds a clean temporary virtualenv, installs the built wheel with plain
 `pip`, and can run an installed console script so release-time dependency
 metadata and entrypoint imports are exercised exactly as users will see them
-from PyPI.
+from the release index.
 
 ```bash
 python scripts/release/check_exact_install.py \
@@ -90,7 +93,7 @@ python scripts/release/check_exact_install.py \
   --console-script spec-kitty \
   --console-arg=--version
 
-# After PyPI publish, verify the exact public artifact with no local wheel.
+# After the release is published, verify the exact public artifact with no local wheel.
 python scripts/release/check_exact_install.py \
   --package spec-kitty-cli \
   --version X.Y.Z \
@@ -103,7 +106,7 @@ python scripts/release/check_exact_install.py \
 ### `build_simple_index.py`
 
 Builds and checks the release index, a PEP 503 simple index of the GitHub Releases (standard
-library only; ADR `docs/adr/4.x/2026-12-15-1`). `build` reads the Releases API and writes
+library only; ADR `2026-12-15-1`). `build` reads the Releases API and writes
 `index.html` plus one page per project, each file linking its release asset with the
 `#sha256=` digest from the release's own `SHA256SUMS*.txt`; a file whose GitHub digest
 disagrees with that checksum is left out with a warning. `docs-pages.yml` runs it and serves
@@ -150,11 +153,13 @@ Tag-time publish workflow sequence:
 4. build the wheel candidate
 5. verify shared-package drift
 6. verify exact installability from the built wheel
-7. build, stage, publish and verify the `spec-kitty-services` companion
-8. verify artifacts and extract changelog notes
-9. stage and publish the CLI to PyPI, then verify PyPI's files against `SHA256SUMS.txt` and their provenance
-10. create the GitHub Release
-11. verify exact installability from PyPI with `pip install spec-kitty-cli==X.Y.Z`
+7. build the `spec-kitty-services` companion wheels and verify they hold exactly the pinned digests
+8. verify the downloaded files equal the built ones and assemble the changelog notes
+9. attest build provenance, create the GitHub Release as a draft, upload the files (never
+   overwriting), verify them against the checksum files, then publish the release
+10. deploy the release index (the docs Pages deploy)
+11. verify exact installability of `spec-kitty-cli==X.Y.Z` (and its services extra) from the
+    release index
 
 ## Local Release Workflow
 
@@ -195,7 +200,7 @@ git push origin v3.1.0
 ```
 
 Treat publish success and branch health as separate evidence. The tag-time
-publish workflow proves PyPI/GitHub release publication; release summaries
+publish workflow proves GitHub release and release index publication; release summaries
 should only call `main` green after CI Quality and Check Shared Package Drift
 on the same commit have also passed.
 
@@ -230,13 +235,18 @@ git tag v3.0.1 -m "Release 3.0.1"
 git push origin v3.0.1
 ```
 
-### Installing a prerelease from PyPI
+### Installing a prerelease from the release index
 
 ```bash
-python -m pip install --upgrade --pre spec-kitty-cli
+python -m pip install --upgrade --pre \
+  --extra-index-url https://open-kitty.github.io/spec-kitty/simple/ spec-kitty-cli
 # or pin an exact build
-python -m pip install --upgrade "spec-kitty-cli==3.1.0a0"
+python -m pip install --upgrade \
+  --extra-index-url https://open-kitty.github.io/spec-kitty/simple/ "spec-kitty-cli==4.0.0rc10"
 ```
+
+Versions up to 4.0.0rc8 are also on PyPI; later versions are only on GitHub Releases and the
+release index.
 
 If exact install fails locally but the repo still resolves under `uv`, stop and
 fix the published dependency metadata first. Do not reintroduce

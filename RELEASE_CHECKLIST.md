@@ -258,8 +258,9 @@ git push origin vX.Y.ZaN
 ```
 
 If this release depends on a newly pinned shared package, release that upstream
-package first, verify it is installable from PyPI (shared packages such as
-`spec-kitty-events` are still consumed from PyPI), and only then tag the CLI.
+package first, verify it is installable from the distribution channel `uv.lock` resolves it
+from (today `spec-kitty-events` and `spec-kitty-tracker` still resolve from PyPI), and only then
+tag the CLI.
 
 The tag push starts `Publish Release`. If that run never started, or its nightly
 gate failed and you have fixed the cause (see Release-Line Sanity), start it

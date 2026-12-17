@@ -3,7 +3,7 @@ title: 'Review Gates: Pre-PR Hygiene, Review-Cycle Mechanics, and the Consolidat
 description: Review-cycle-artifact and consolidation-gate mechanics, the --skip-review-artifact-check override, and issue-matrix discovery, so review focuses on substance.
 doc_status: active
 kind: How-To
-updated: '2026-12-13T00:00:00Z'
+updated: '2026-12-17T00:00:00Z'
 audience:
 - profile: internal/lead-developer
   guidance_text: Written for the Lead Developer reader.
@@ -37,7 +37,7 @@ uv sync --frozen
 
 ### Why
 
-The CLI consumes `spec-kitty-events` and `spec-kitty-tracker` from PyPI.
+The CLI consumes `spec-kitty-events` and `spec-kitty-tracker` as released packages.
 Compatibility ranges live in `pyproject.toml`; **exact pins** live in
 `uv.lock`. If your installed copy of either shared package drifts away
 from `uv.lock` (for example, after an ad-hoc `pip install` against a
