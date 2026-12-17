@@ -3,7 +3,7 @@ title: Contributing to Spec Kitty
 description: The full contributor guide for Spec Kitty — developer setup, running tests, submitting pull requests, AI-assistance disclosure, and the release process.
 doc_status: active
 kind: How-To
-updated: '2026-12-15T00:00:00Z'
+updated: '2026-12-17T00:00:00Z'
 audience:
 - profile: internal/lead-developer
   guidance_text: Written for the Lead Developer reader.
@@ -142,35 +142,34 @@ uv tool install --force --upgrade "spec-kitty-cli @ git+https://github.com/spec-
 pipx install --force "git+https://github.com/spec-kitty/spec-kitty.git@main"
 ```
 
-For the latest PyPI release instead of GitHub `main`, install or upgrade by
-package name:
+For the latest release instead of GitHub `main`, install or upgrade through the
+release index `https://open-kitty.github.io/spec-kitty/simple/` (releases after 4.0.0rc8 are published as GitHub
+Releases, not on PyPI; see [Install Spec Kitty](../guides/how-to/installation/install-spec-kitty.md)):
 
 ```bash
-uv tool install spec-kitty-cli
+uv tool install --index https://open-kitty.github.io/spec-kitty/simple/ spec-kitty-cli
 uv tool upgrade spec-kitty-cli
 ```
 
 ```bash
-pipx install spec-kitty-cli
-pipx upgrade spec-kitty-cli
+pipx install --pip-args="--extra-index-url https://open-kitty.github.io/spec-kitty/simple/" spec-kitty-cli
 ```
 
-After a new PyPI release, CDN caching can make upgrades lag briefly. If that
-happens, reinstall the exact version instead:
+The index is redeployed after each release. If an upgrade does not see a new
+version yet, reinstall the exact version instead:
 
 ```bash
-uv tool install --force spec-kitty-cli==X.Y.Z
-pipx install --force spec-kitty-cli==X.Y.Z
+uv tool install --force --index https://open-kitty.github.io/spec-kitty/simple/ spec-kitty-cli==X.Y.Z
 ```
 
 ### Shared Dependencies
 
-Spec-kitty's shared libraries are published to PyPI and resolved automatically by
-`uv sync` — **no SSH access or special repository permissions are required for
-local development**:
+Spec-kitty's shared libraries are resolved automatically by `uv sync` from the
+sources `uv.lock` records — **no SSH access or special repository permissions are
+required for local development**:
 
-- **[spec-kitty-events](https://pypi.org/project/spec-kitty-events/)** — event system and mission-next integration.
-- **[spec-kitty-tracker](https://pypi.org/project/spec-kitty-tracker/)** — tracker consumer surface.
+- **[spec-kitty-events](https://github.com/open-kitty/spec-kitty-events)** — event system and mission-next integration.
+- **spec-kitty-tracker** — tracker consumer surface.
 
 Compatibility ranges are declared in `pyproject.toml`; exact pinned versions live
 in `uv.lock`.
@@ -207,7 +206,7 @@ works is in [Running the test suite in parallel](testing/testing-parallel.md).
 ### Testing Unreleased Main or a Pull Request
 
 When you need to test the current `main` branch or a specific pull request
-before it is published to PyPI, avoid replacing your normal global
+before it is released, avoid replacing your normal global
 `spec-kitty` install unless that is the thing you are testing.
 
 For normal contributor work, run from a source checkout:
@@ -570,15 +569,15 @@ For larger releases with multiple changes:
 Pushing a `v*.*.*` tag triggers `.github/workflows/release.yml`, which:
 
 1. Requires a green nightly run for the exact tagged commit, plus a green nightly from the last 7 days in which the weekly `performance` job executed (the newest such run must be green), on that commit or a `main` ancestor of it (fail-closed; without either, the gate dispatches the nightly by the tag and waits, and publishes nothing unless it goes green)
-2. Installs dependencies with `uv sync --frozen` (the shared packages come from PyPI; no SSH key is involved)
+2. Installs dependencies with `uv sync --frozen` (the shared packages resolve from the sources `uv.lock` records; no SSH key is involved)
 3. Verifies test isolation (no version mismatch between source and installed package)
 4. Runs the release-specific tests (`tests/release`); the broad module matrix stays owned by main CI
 5. Validates release metadata (`scripts/release/validate_release.py --mode tag`)
 6. Classifies the release channel (a prerelease suffix marks the GitHub release as Pre-release)
 7. Builds wheel and source distributions, checks shared-package drift, and verifies the wheel installs and contains every migration file
 8. Generates an SBOM and records artifact checksums
-9. Extracts the changelog section for the release notes, creates the GitHub Release, and publishes to PyPI
-10. Verifies the exact version installs from PyPI
+9. Extracts the changelog section for the release notes, attests build provenance, and creates and publishes the GitHub Release after verifying the uploaded files against their checksums (nothing is published to PyPI; ADR `2026-12-15-1`)
+10. Redeploys the release index and verifies the exact version installs from it
 
 ### Release Checklist
 
@@ -597,14 +596,14 @@ After tagging, open the next development cycle on `main` (Full Release step 9).
 - **Tags MUST be created from `main`** after the release PR lands
 - **Use annotated tags** — always use `git tag -a`, not `git tag`
 - **Monitor the release workflow** — watch for failures and be ready to fix issues
-- **PyPI is immutable** — once published, a version cannot be changed (only yanked)
-- **PyPI CDN caching** — `pipx upgrade` may not find the new version immediately; use `pipx install --force spec-kitty-cli==X.Y.Z` instead
+- **Released files are never overwritten** — once a version is published, fix forward with a new version
+- **Index lag** — the release index is redeployed after the release; until then an upgrade may not find the new version, so install the exact version instead
 
 ### Troubleshooting Releases
 
 #### Release workflow fails — check the actual error first
 
-The workflow prints a generic error listing three possible causes ("PYPI_API_TOKEN", "version/changelog mismatch", "Tests failed") whenever ANY step fails. Check the actual failing step:
+Read the failing step's own log rather than the run summary:
 
 ```bash
 unset GITHUB_TOKEN && gh run view <run-id> --log-failed | head -80
@@ -637,9 +636,9 @@ git tag -a vX.Y.Z -m "Release vX.Y.Z - Brief description"
 git push origin vX.Y.Z
 ```
 
-#### Version already exists on PyPI
+#### Version already released
 
-- You attempted to release a version that's already published
+- You attempted to release a version that already has a GitHub Release
 - Bump to the next version number and retry
 
 #### Changelog validation fails
