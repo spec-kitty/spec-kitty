@@ -155,9 +155,11 @@ def test_shared_package_drift_is_local_and_unconditional() -> None:
     ("mutation", "diagnostic"),
     [
         ("none", "Shared package drift check passed."),
-        ("lock", "uv.lock version 0.0.0 is outside CLI constraint"),
+        # spec-kitty-events is consumed by direct reference to its release wheel (12.0.0):
+        # a lock version drift and a range in place of the sanctioned artifact both refuse.
+        ("lock", "spec-kitty-events uv.lock version 0.0.0 does not match release authority"),
         ("manifest", "does not match release authority 0.0.0"),
-        ("range", "does not match release authority"),
+        ("range", "dependency must be the sanctioned release artifact"),
         ("retired", "Retired runtime package must not be a CLI dependency"),
         ("missing-manifest", "Compatibility manifest not found:"),
     ],
