@@ -3,7 +3,7 @@ title: Run a Multi-Session Orchestration
 description: Run a dispatcher session that spawns triager, runner, reviewer and lander sessions, relays rulings, keeps a ledger and applies the standing rules.
 doc_status: active
 kind: How-To
-updated: '2026-12-16T00:00:00Z'
+updated: '2026-12-17T00:00:00Z'
 audience:
 - profile: internal/maintainer
   guidance_text: Written for the Maintainer reader.
@@ -23,7 +23,11 @@ the reasons behind them are on [Multi-session orchestration](../multi-session-or
 
 - A cloud environment set up as in
   [Set up a Claude Code cloud environment](cloud-environment-setup.md). All
-  sessions share it.
+  sessions share it. Every session in it, a runner or reviewer you spawn
+  included, starts with the released `spec-kitty` CLI as its instrument, the
+  Spec Kitty session hooks and the standing orientation, so a brief does not
+  need to repeat them. A brief still names the unit (Mission or Op), because
+  the orientation follows the unit a brief names.
 - GitHub connected, and the Claude GitHub App installed on every repository a
   session will write to.
 
