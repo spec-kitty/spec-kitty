@@ -49,7 +49,7 @@ def _pt_baseline() -> dict[str, list[str]]:
 def _ruff_hits(paths: list[str], rules: tuple[str, ...]) -> set[tuple[str, str]]:
     """(path, code) pairs ruff reports for ``rules`` on ``paths``, ignoring the baseline."""
     if importlib.util.find_spec("ruff") is None:
-        pytest.skip("ruff is not installed in this environment; install with --extra lint or uv sync")
+        pytest.skip("ruff is not installed in this environment; run `uv sync` (the dev group provides it)")
     proc = subprocess.run(
         [sys.executable, "-m", "ruff", "check", "--isolated", "--no-cache", "--select", ",".join(rules), "--output-format", "json", *paths],
         cwd=_REPO_ROOT,
