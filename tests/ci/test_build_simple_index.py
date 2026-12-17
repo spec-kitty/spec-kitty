@@ -179,3 +179,48 @@ def test_build_refuses_an_index_without_the_cli(index: ModuleType, tmp_path: Pat
     out = tmp_path / "simple"
     assert index.main(["build", "--repository", "open-kitty/spec-kitty", "--out", str(out)]) == 1
     assert not out.exists()
+
+
+_EVENTS = "spec_kitty_events-12.0.0-py3-none-any.whl"
+_EVENTS_SDIST = "spec_kitty_events-12.0.0.tar.gz"
+_EVENTS_DOWNLOAD = "https://github.com/open-kitty/spec-kitty-events/releases/download/v12.0.0/"
+_D, _E = "d" * 64, "e" * 64
+
+
+def _events_release(*extra: str) -> dict[str, object]:
+    """An Events release as its repository publishes it: one checksum file named ``SHA256SUMS``."""
+    names = [_EVENTS, _EVENTS_SDIST, *extra, "SHA256SUMS"]
+    return {"tag_name": "v12.0.0", "draft": False, "assets": [{"name": n, "browser_download_url": _EVENTS_DOWNLOAD + n} for n in names]}
+
+
+_EVENTS_SUMS = {_EVENTS_DOWNLOAD + "SHA256SUMS": f"{_D}  {_EVENTS}\n{_E}  {_EVENTS_SDIST}\n{_A}  {_CLI}\n"}
+
+
+def test_the_events_release_is_listed_and_can_supply_only_its_own_project(index: ModuleType) -> None:
+    """spec-kitty-events comes from its own releases; that repository can never place a CLI file."""
+    collected = index.collect_files([_events_release(_CLI)], _EVENTS_SUMS.__getitem__, ("spec-kitty-events",))
+    pages = index.render(collected.files)
+
+    events = index.listed_digests(pages["spec-kitty-events/index.html"], "https://open-kitty.github.io/spec-kitty/simple/spec-kitty-events/")
+    assert events == {_EVENTS: _D, _EVENTS_SDIST: _E}
+    assert _EVENTS_DOWNLOAD + _EVENTS in pages["spec-kitty-events/index.html"]
+    assert index.listed_digests(pages["spec-kitty-cli/index.html"], "https://example.invalid/") == {}
+    assert "spec-kitty-events/" in pages["index.html"]
+
+
+def test_build_lists_core_and_events_releases_and_refuses_an_index_without_events(index: ModuleType, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """The deployed index must serve the CLI's Events dependency, or the CLI would not install."""
+    sums = {**_SUMS, **_EVENTS_SUMS}
+    monkeypatch.setattr(index, "_load_sums", sums.__getitem__)
+    core = [_release(_asset(_CLI, _A), _asset(_SDIST), _asset(_SERVICES, _C))]
+    by_repository = {"open-kitty/spec-kitty": core, "open-kitty/spec-kitty-events": [_events_release()]}
+    monkeypatch.setattr(index, "fetch_releases", lambda repository, _token: by_repository[repository])
+    out = tmp_path / "simple"
+    assert index.main(["build", "--repository", "open-kitty/spec-kitty", "--out", str(out)]) == 0
+    assert _EVENTS in (out / "spec-kitty-events" / "index.html").read_text(encoding="utf-8")
+    assert _CLI in (out / "spec-kitty-cli" / "index.html").read_text(encoding="utf-8")
+
+    by_repository["open-kitty/spec-kitty-events"] = []
+    refused = tmp_path / "refused"
+    assert index.main(["build", "--repository", "open-kitty/spec-kitty", "--out", str(refused)]) == 1
+    assert not refused.exists()
