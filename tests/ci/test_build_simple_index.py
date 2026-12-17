@@ -208,19 +208,81 @@ def test_the_events_release_is_listed_and_can_supply_only_its_own_project(index:
     assert "spec-kitty-events/" in pages["index.html"]
 
 
+_CHARTER = "openkitty_charter_client-0.2.0rc5-py3-none-any.whl"
+_CHARTER_JAR = "charter-client-0.2.0-rc.5.jar"
+_CHARTER_DOWNLOAD = "https://github.com/open-kitty/spec-kitty-charter/releases/download/contract-charter-v0.2.0-rc.5/"
+_F = "f" * 64
+
+
+def _charter_release(*extra: str) -> dict[str, object]:
+    """A contract release as Charter publishes it: a ``<file>.sha256`` beside each file, jars included."""
+    names = [_CHARTER, f"{_CHARTER}.sha256", _CHARTER_JAR, f"{_CHARTER_JAR}.sha256", "charter-openapi.yaml", "charter-openapi.yaml.sha256", *extra]
+    return {
+        "tag_name": "contract-charter-v0.2.0-rc.5",
+        "draft": False,
+        "assets": [{"name": n, "browser_download_url": _CHARTER_DOWNLOAD + n} for n in names],
+    }
+
+
+# Only the client's checksum is served: reading any other .sha256 of the release is an error.
+_CHARTER_SUMS = {_CHARTER_DOWNLOAD + f"{_CHARTER}.sha256": f"{_F}  {_CHARTER}\n"}
+
+
+def test_the_charter_client_is_listed_from_its_per_file_checksum(index: ModuleType) -> None:
+    """Charter records a checksum beside each file; only the client's is read, and only the client is listed."""
+    collected = index.collect_files([_charter_release(_CLI, f"{_CLI}.sha256")], _CHARTER_SUMS.__getitem__, ("openkitty-charter-client",))
+    pages = index.render(collected.files)
+
+    page = pages["openkitty-charter-client/index.html"]
+    assert index.listed_digests(page, "https://open-kitty.github.io/spec-kitty/simple/openkitty-charter-client/") == {_CHARTER: _F}
+    assert _CHARTER_DOWNLOAD + _CHARTER in page
+    assert index.listed_digests(pages["spec-kitty-cli/index.html"], "https://example.invalid/") == {}
+    assert "openkitty-charter-client/" in pages["index.html"]
+
+
+def test_a_charter_client_whose_digest_disagrees_is_never_listed(index: ModuleType) -> None:
+    release = _charter_release()
+    next(a for a in release["assets"] if a["name"] == _CHARTER)["digest"] = "sha256:" + _A  # type: ignore[index]
+
+    collected = index.collect_files([release], _CHARTER_SUMS.__getitem__, ("openkitty-charter-client",))
+
+    assert collected.files == []
+    assert len(collected.rejected) == 1 and _CHARTER in collected.rejected[0]
+
+
 def test_build_lists_core_and_events_releases_and_refuses_an_index_without_events(index: ModuleType, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     """The deployed index must serve the CLI's Events dependency, or the CLI would not install."""
-    sums = {**_SUMS, **_EVENTS_SUMS}
+    sums = {**_SUMS, **_EVENTS_SUMS, **_CHARTER_SUMS}
     monkeypatch.setattr(index, "_load_sums", sums.__getitem__)
     core = [_release(_asset(_CLI, _A), _asset(_SDIST), _asset(_SERVICES, _C))]
-    by_repository = {"open-kitty/spec-kitty": core, "open-kitty/spec-kitty-events": [_events_release()]}
+    by_repository = {
+        "open-kitty/spec-kitty": core,
+        "open-kitty/spec-kitty-events": [_events_release()],
+        "open-kitty/spec-kitty-charter": [_charter_release()],
+    }
     monkeypatch.setattr(index, "fetch_releases", lambda repository, _token: by_repository[repository])
     out = tmp_path / "simple"
     assert index.main(["build", "--repository", "open-kitty/spec-kitty", "--out", str(out)]) == 0
     assert _EVENTS in (out / "spec-kitty-events" / "index.html").read_text(encoding="utf-8")
     assert _CLI in (out / "spec-kitty-cli" / "index.html").read_text(encoding="utf-8")
+    assert _CHARTER in (out / "openkitty-charter-client" / "index.html").read_text(encoding="utf-8")
 
     by_repository["open-kitty/spec-kitty-events"] = []
     refused = tmp_path / "refused"
     assert index.main(["build", "--repository", "open-kitty/spec-kitty", "--out", str(refused)]) == 1
     assert not refused.exists()
+
+
+def test_build_refuses_an_index_without_the_charter_client(index: ModuleType, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """The CLI's charter extra would otherwise not install from the index."""
+    monkeypatch.setattr(index, "_load_sums", {**_SUMS, **_EVENTS_SUMS}.__getitem__)
+    by_repository = {
+        "open-kitty/spec-kitty": [_release(_asset(_CLI, _A), _asset(_SDIST), _asset(_SERVICES, _C))],
+        "open-kitty/spec-kitty-events": [_events_release()],
+        "open-kitty/spec-kitty-charter": [],
+    }
+    monkeypatch.setattr(index, "fetch_releases", lambda repository, _token: by_repository[repository])
+    out = tmp_path / "refused"
+
+    assert index.main(["build", "--repository", "open-kitty/spec-kitty", "--out", str(out)]) == 1
+    assert not out.exists()
