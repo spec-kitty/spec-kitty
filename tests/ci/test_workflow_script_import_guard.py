@@ -1,15 +1,14 @@
 """Regression guard: every workflow-invoked ``scripts/`` file must survive a bare-script run.
 
-RED-FIRST for #5000: ``ci-fleet-verdict.yml`` invokes ``scripts/ci/fleet_verdict.py``
-as a plain script (``python3 scripts/ci/fleet_verdict.py ...``), never ``python -m``
+RED-FIRST for #5000: a since-removed workflow invoked a ``scripts/ci/`` reporter
+as a plain script (``python3 scripts/ci/<name>.py ...``), never ``python -m``
 and never an installed console entry. A bare script run puts the *script's own
 directory* (``scripts/ci/``) at ``sys.path[0]``, not the repository root, so its
 module-level ``from scripts.ci.reconcile_retry import retry_with_backoff`` raised
 ``ModuleNotFoundError: No module named 'scripts'`` on every ``identify``/``report``
 job run -- the ``identify`` job was red on every push (the regression landed in
-commit 50777e5fc). ``scripts/ci/stale_running_sweep.py`` already carries the fix
-for this exact defect class: resolve the repo root from ``__file__`` and insert it
-onto ``sys.path`` before importing any ``scripts.*`` sibling.
+commit 50777e5fc). The fix for this defect class: resolve the repo root from
+``__file__`` and insert it onto ``sys.path`` before importing any ``scripts.*`` sibling.
 
 This test closes the defect class by construction (DIRECTIVE_043) rather than
 pinning one script: it derives the list of scripts every ``.github/workflows/*.yml``
@@ -55,9 +54,8 @@ A guard-protected import (``if <repo root not on sys.path>:
 sys.path.insert(...)`` immediately followed by ``from scripts.x import y``) is
 still scanned: it is a sibling MODULE-level statement that runs unconditionally
 at import time, same as every guarded import in this repository's own fixed
-scripts (``fleet_verdict.py``, ``stale_running_sweep.py``,
-``wait_for_artifacts.py``, and three legacy docsite scripts retired since, #6943,
-at the time this scoping was added).
+scripts (``wait_for_artifacts.py``, and scripts retired since, at the time this
+scoping was added).
 
 The workflow-invoked candidate list is derived by parsing each workflow's YAML
 (``jobs.<job>.steps[].run``) with ``yaml.safe_load`` and scanning only those
@@ -109,9 +107,6 @@ write into.
 Every script in the ``scripts.*``-import-filtered set was individually audited
 for side effects under ``<abs path> --help`` with ``cwd=tmp_path`` (writes outside
 ``tmp_path``, including ``__file__``-anchored paths, and network access):
-- ``fleet_verdict.py`` and ``stale_running_sweep.py`` are argparse-based; ``--help`` is handled by argparse's
-  own built-in action, which prints usage and exits via ``SystemExit(0)`` before
-  any of the script's real logic (file I/O, network) runs.
 - ``wait_for_artifacts.py`` has no argument parsing at all -- ``main()`` reads
   ``os.environ["SOURCE_RUN_ID"]`` unconditionally first and ignores ``argv``
   entirely, so ``--help`` is inert. In this test's subprocess environment those
@@ -283,12 +278,10 @@ def _scripts_exposed_to_bare_script_import_defect() -> list[str]:
 def test_workflow_invoked_scripts_is_a_non_vacuous_floor() -> None:
     """Both the raw derived list and its scripts.*-import-filtered subset must
     actually cover a bare-invoked script that imports the ``scripts`` package, or the
-    parametrized guard below would pass vacuously. (The regressed fleet_verdict.py and
-    its sibling stale_running_sweep.py lost their workflows on 2026-12-15;
-    ci-aggregate.yml's bare ``wait_for_artifacts.py`` is the floor now.)"""
+    parametrized guard below would pass vacuously. (ci-aggregate.yml's bare
+    ``wait_for_artifacts.py`` is the floor.)"""
     scripts = _workflow_invoked_scripts()
     assert "scripts/ci/wait_for_artifacts.py" in scripts
-    assert "scripts/ci/fleet_main.py" not in scripts, "fleet_main.py is invoked via `-m`, not as a bare script"
 
     filtered = _scripts_exposed_to_bare_script_import_defect()
     assert "scripts/ci/wait_for_artifacts.py" in filtered

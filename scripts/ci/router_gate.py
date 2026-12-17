@@ -9,8 +9,7 @@ into the blocking set alongside ``failure``. But a ``timeout-minutes`` kill
 collapses to ``cancelled`` in the ``needs`` context (which cannot carry the
 ``timed_out`` conclusion), so a genuine timeout was indistinguishable from an
 external cancel in the reported verdict. The distinguishing signal is the
-Actions *jobs API* ``conclusion`` (API-only) -- the same conclusion vocabulary
-the fleet reporter consumes (``scripts/ci/fleet_verdict.py``).
+Actions *jobs API* ``conclusion`` (API-only).
 
 :func:`classify` takes the jobs-API conclusions and returns a
 :class:`GateDecision`. The blocking pass/fail decision is **byte-identical** to
@@ -37,9 +36,8 @@ __all__ = [
 
 # The only jobs-API conclusions that do NOT block the terminal gate: a clean
 # success and a router-scoped skip (a shard not selected for this diff). Every
-# other conclusion blocks -- the fleet reporter's failure vocabulary
-# (``failure``/``timed_out``/``startup_failure``/``action_required``, see
-# scripts/ci/fleet_verdict.py:89), an external ``cancelled``, and any
+# other conclusion blocks -- ``failure``/``timed_out``/``startup_failure``/
+# ``action_required``, an external ``cancelled``, and any
 # unrecognised or incomplete conclusion -- so the gate fails closed. This is
 # byte-identical to the historical needs-context policy for the conclusions that
 # context could report ({failure, cancelled} block; {success, skipped} pass) and
@@ -55,8 +53,8 @@ ROUTER_GATE_JOB_NAME = "router gate"
 # still block on failure and could read as incomplete while it runs; these rows are skipped like
 # the gate's own. tests/architectural/test_dual_mode_contract.py subtracts the same set from its
 # ``needs:`` invariant, and tests/ci/test_docs_site_job.py requires every job carrying job-level
-# ``continue-on-error`` to be named here (the run-conclusion half of "non-blocking": the fleet
-# verdict, the main P0 intake and skip-if-green read the run conclusion).
+# ``continue-on-error`` to be named here (the run-conclusion half of "non-blocking": skip-if-green
+# reads the run conclusion).
 #
 # One entry (operator rulings 2026-12-10 and 2026-12-11, #8003): the consolidate git-spawn budget
 # lane reports a breach on the pull request and does not block it; the nightly run of the same test

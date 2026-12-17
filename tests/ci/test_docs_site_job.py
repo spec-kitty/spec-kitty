@@ -389,8 +389,7 @@ def test_a_green_docs_site_row_passes_beside_another_failure_row(monkeypatch: py
 
 # --- required on the run conclusion too (#6937) ------------------------------------------------
 #
-# The fleet verdict (scripts/ci/fleet_verdict.py), the main-branch P0 intake (scripts/ci/fleet_main.py)
-# and skip-if-green (scripts/ci/green_match.py) read the CI Router RUN conclusion, not router-gate.
+# Skip-if-green (scripts/ci/green_match.py) reads the CI Router RUN conclusion, not router-gate.
 # A required job must therefore not turn its own failure into a non-blocking one via job-level
 # continue-on-error -- the ci-aggregate.yml `sonar-pr` precedent (the workflow-run-conclusion half of
 # "non-blocking"). The two halves travel together: a router job carries job-level

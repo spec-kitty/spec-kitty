@@ -1,16 +1,13 @@
 """Shared bounded retry-with-backoff primitive for CI reconciliation scripts.
 
-Extracted so `fleet_verdict.py`/`fleet_main.py` (retry-then-skip on a
-repeating `workflow_run` event) and `wait_for_artifacts.py` (a bounded
-in-process wait against a single, non-repeating event) can both retry an
-unstable read without each hand-rolling their own loop -- the duplication
-that produced the double-snapshot drift this mission fixes in the first
-place.
+Used by `wait_for_artifacts.py` (a bounded in-process wait against a
+single, non-repeating event) to retry an unstable read without hand-rolling
+its own loop.
 
 Compatibility contract (binding on this module and on all future changes to
 it): `reconcile_retry.py` MUST remain fully caller-agnostic. No
 GitHub-specific parameters (e.g. a PR-number or run-ID argument), no
-fleet-verdict-specific terminal-behavior knobs (e.g. a flag that changes
+caller-specific terminal-behavior knobs (e.g. a flag that changes
 what `None` means), and no optional hooks added for one caller's
 convenience. Any caller-specific need belongs in that caller's own
 `attempt()` closure or a caller-side wrapper, never inside this module. This

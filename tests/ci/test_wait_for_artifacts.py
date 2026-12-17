@@ -10,9 +10,9 @@ permanently missing, exactly the "fails once, passes on retry no longer
 reliably holds" defect #4675 describes. They pass once ``poll_for_artifacts``
 is wired to WP01's ``retry_with_backoff``.
 
-Mirrors ``test_fleet_verdict.py``'s ``API``/``GitHub``-mocking convention: a
+Uses an ``API``/``GitHub``-mocking convention: a
 fake implementing the same ``request``/``pages`` interface as
-``GitHub``/``GitHubCLI``, returning a controllable, evolving list of artifact
+``GitHub``, returning a controllable, evolving list of artifact
 names across calls.
 """
 
@@ -213,7 +213,7 @@ def _collect_job_step_names() -> list[str]:
 
 def test_pyyaml_install_precedes_the_wait_for_artifacts_step() -> None:
     """RED-FIRST for PR-MERGED-001: wait_for_artifacts.py (and its transitive
-    imports fleet_verdict.py/reconcile_shards.py) carry a module-level
+    import reconcile_shards.py) carry a module-level
     ``import yaml``. If "Install PyYAML" runs AFTER the "Wait for..." step, that
     step crashes with ModuleNotFoundError at import time on 100% of
     non-workflow_dispatch runs (the ubuntu-24.04 runner image has no

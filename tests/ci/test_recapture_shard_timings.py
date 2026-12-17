@@ -13,7 +13,7 @@ lists; no real capture, network, git or gh call is made. The pure decisions
 tested directly.
 
 The module is imported directly (``scripts.ci`` resolves as a namespace package with the
-repo root on ``sys.path``), mirroring ``tests/ci/test_stale_running_sweep.py``.
+repo root on ``sys.path``).
 """
 
 from __future__ import annotations

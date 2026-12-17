@@ -772,10 +772,6 @@ def test_ci_aggregate_embeds_stale_fallback_and_collision_guard_language() -> No
 # ---------------------------------------------------------------------------
 _EFFECTIVE_SOURCE_OUTPUTS = "steps.effective-source.outputs."
 _TRIGGER_RUN_REFERENCES = ("github.event.workflow_run.id", "inputs.source_run_id", "github.event.workflow_run.run_attempt", "inputs.source_run_attempt")
-_AGGREGATE_RUN_NAME = (
-    "CI Aggregate source ${{ github.event.workflow_run.id || inputs.source_run_id }}"
-    " attempt ${{ github.event.workflow_run.run_attempt || inputs.source_run_attempt }}"
-)
 
 
 def _collect_steps() -> list[dict[str, Any]]:
@@ -810,8 +806,3 @@ def test_ci_aggregate_collect_reads_source_only_through_effective_source() -> No
             run_id_refs.append(str(step["with"]["run-id"]))
     assert len(env_refs) >= 6 and len(run_id_refs) >= 2, f"gate went vacuous: {len(env_refs)} env refs, {len(run_id_refs)} run-id refs"
     assert all(_EFFECTIVE_SOURCE_OUTPUTS in value for value in [*env_refs, *run_id_refs]), "every source-run reference must read steps.effective-source.outputs.*"
-
-
-def test_ci_aggregate_run_name_stays_bound_to_the_trigger() -> None:
-    """Fleet Verdict binds the aggregate by the skip run's own display title (fleet_verdict.py): never re-point it."""
-    assert _aggregate_yaml()["run-name"] == _AGGREGATE_RUN_NAME

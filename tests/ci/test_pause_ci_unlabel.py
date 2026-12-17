@@ -12,8 +12,7 @@ label name), so such a run must stay a cheap no-op that neither cancels nor supe
   skipped job under the raw text of its ``name:`` expression, not its evaluated value, as seen
   on #7047; that text differs from the required name too.)
 - **Concurrency:** a no-op run gets its own group, so it never cancels the in-flight run.
-- **Followers:** CI Aggregate keys a skipped CI Modules source apart, and the fleet verdict never
-  reads a skipped label-triggered run as the latest evidence.
+- **Followers:** CI Aggregate keys a skipped CI Modules source apart.
 - **Closed PRs:** a label change on a closed PR is a no-op too (there is no merge ref to test).
 - **The pause workflow** cancels these three workflows' runs created before the label, but spares
   the run the label event started, and never re-runs their cancelled runs (a re-run would join the
@@ -35,7 +34,6 @@ from typing import Any
 import pytest
 import yaml
 
-from scripts.ci import fleet_verdict
 from tests.ci._gh_expr import evaluate, github_context, interpolate
 
 pytestmark = pytest.mark.fast
@@ -336,37 +334,3 @@ def test_ci_aggregate_skips_every_job_for_a_skipped_source() -> None:
     for job_id, job in jobs.items():
         assert not evaluate(str(job.get("if", "true")), skipped), f"ci-aggregate {job_id} runs for a skipped (no-op) source"
     assert evaluate(str(jobs["aggregate-gate"]["if"]), real), "aggregate-gate must still run for a real source"
-
-
-def test_fleet_verdict_knows_the_label_triggered_workflows() -> None:
-    assert sorted(fleet_verdict.LABEL_TRIGGERED_WORKFLOWS) == _label_triggered_files()
-
-
-def _run(name: str, run_id: int, conclusion: str) -> dict[str, Any]:
-    head = "a" * 40
-    repository = "spec-kitty/spec-kitty"
-    return {
-        "id": run_id,
-        "run_attempt": 1,
-        "workflow_id": 1,
-        "path": f".github/workflows/{name}",
-        "repository": {"full_name": repository},
-        "head_sha": head,
-        "event": "pull_request",
-        "status": "completed",
-        "conclusion": conclusion,
-        "pull_requests": [{"number": 7, "head": {"sha": head}, "base": {"repo": {"url": f"https://api.github.com/repos/{repository}"}}}],
-    }
-
-
-@pytest.mark.parametrize("name", _producer_files())
-def test_fleet_verdict_ignores_a_skipped_label_triggered_run(name: str) -> None:
-    real, no_op = _run(name, 10, "failure"), _run(name, 11, "skipped")
-    chosen = fleet_verdict.latest_run([real, no_op], workflow_id=1, repository="spec-kitty/spec-kitty", head="a" * 40, number=7, name=name)
-    assert chosen == real
-
-
-def test_fleet_verdict_still_reads_a_skipped_run_of_other_workflows() -> None:
-    real, skipped = _run("packs.yml", 10, "success"), _run("packs.yml", 11, "skipped")
-    chosen = fleet_verdict.latest_run([real, skipped], workflow_id=1, repository="spec-kitty/spec-kitty", head="a" * 40, number=7, name="packs.yml")
-    assert chosen == skipped

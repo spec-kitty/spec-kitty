@@ -57,7 +57,7 @@ from pathlib import Path  # noqa: E402
 # y``), so without this anchor they raise ``ModuleNotFoundError: No module
 # named 'scripts'`` the moment a real run reaches them (#5179). Resolve from
 # the script, never the caller's cwd or a ``PYTHONPATH`` the caller must
-# remember (mirrors ``scripts/ci/fleet_verdict.py`` / ``stale_running_sweep.py``).
+# remember.
 _REPO_ROOT = Path(__file__).resolve().parents[2]
 if str(_REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(_REPO_ROOT))

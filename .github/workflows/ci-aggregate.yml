@@ -58,8 +58,7 @@
 # and tested identity), then every later source-run reference aggregates the
 # matched attempt instead. An unverifiable marker FAILS `collect` ("re-run CI
 # Modules to execute"), never an empty-selection green. A source without a
-# marker is aggregated exactly as before. `run-name` deliberately stays bound
-# to the skip run, because Fleet Verdict binds the aggregate by that title.
+# marker is aggregated exactly as before.
 
 name: CI Aggregate
 run-name: "CI Aggregate source ${{ github.event.workflow_run.id || inputs.source_run_id }} attempt ${{ github.event.workflow_run.run_attempt || inputs.source_run_attempt }}"
@@ -213,7 +212,7 @@ jobs:
 
       - name: Install PyYAML (registry parsing only, no editable install needed)
         # Moved ahead of the poll step below (PR-MERGED-001): wait_for_artifacts.py
-        # and its transitive imports (fleet_verdict.py, reconcile_shards.py) carry
+        # and its transitive imports (reconcile_shards.py) carry
         # a module-level `import yaml`; installing PyYAML after the poll step made
         # it crash with ModuleNotFoundError at import time on every
         # non-workflow_dispatch run. The poll step must stay ahead of the
@@ -662,10 +661,9 @@ jobs:
   # aggregate-gate: the terminal verdict (contract §C4, surface 2 of 3).
   #
   # Its value is DECLARABILITY, not enforcement: job-level continue-on-error
-  # already holds the run conclusion green (10 sampled runs of the retiring
-  # reporter show 7 failed jobs and 10 green run conclusions), and
-  # scripts/ci/fleet_verdict.py's red set does not include `cancelled`, so no
-  # terminal job can rescue a run conclusion. What this job buys is a seam a
+  # already holds the run conclusion green (10 sampled runs show 7 failed jobs
+  # and 10 green run conclusions), so no terminal job can rescue a run
+  # conclusion. What this job buys is a seam a
   # test can assert `sonar-pr` is EXCLUDED from -- which is what makes the
   # workflow-run-conclusion half of the non-blocking guarantee assertable at
   # all, the way tests/architectural/test_suite_jobs_gate_blocking.py's
