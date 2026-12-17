@@ -6,7 +6,8 @@ required for built-in, optional otherwise), lineage edge (``parent_pack``),
 human handle (``name``), the declared Charter Pack ``pack_level`` (the single
 :mod:`kernel.pack_tiers` authority — ``built-in`` / ``org`` / ``project``), and
 the optional vendoring/layout metadata (``requires_core``, ``active_charter``,
-``pack_drg``).
+``pack_drg``), and three keys the pack format declares that core reads but does
+not interpret (``schema_version``, ``fallback_profile``, ``depends_on``).
 
 This is distinct from the generated ``PackManifest`` (``pack-manifest.yaml``),
 which holds the manifest schema, constituents, and provenance.
@@ -43,6 +44,21 @@ PACK_LEVEL_MISMATCH = "PACK_LEVEL_MISMATCH"
 PACK_LEVEL_MISSING = "PACK_LEVEL_MISSING"
 
 __all__ = ["PACK_LEVEL_MISMATCH", "PACK_LEVEL_MISSING", "load_pack_descriptor"]
+
+
+class PackDependency(BaseModel):
+    """One ``depends_on`` entry: another pack's id and the version range it needs.
+
+    Core accepts the declaration so that a pack carrying it can be read and
+    vendored; it does not resolve or enforce dependencies. The pack format and
+    its tooling own that (pack-doctor), so keys beyond ``pack_id`` and ``range``
+    are tolerated rather than refused, and ``range`` is not parsed.
+    """
+
+    model_config = ConfigDict(extra="ignore", frozen=True)
+
+    pack_id: str
+    range: str
 
 
 class PackDescriptor(BaseModel):
@@ -83,6 +99,14 @@ class PackDescriptor(BaseModel):
     pack_drg : str | None
         An optional pack-relative path to the DRG source. A plain string here;
         in-pack path resolution is validated by ``charter pack validate``.
+    schema_version : str | None
+        The descriptor schema version the pack declares. Read, not interpreted.
+    fallback_profile : str | None
+        The agent profile the pack names as its fallback. Read, not interpreted.
+    depends_on : tuple[PackDependency, ...]
+        Packs this pack declares it depends on, each with a version range.
+        Read so the pack can be vendored; core neither resolves nor enforces
+        them (the pack format and its tooling own that).
     """
 
     model_config = ConfigDict(extra="forbid", frozen=True)
@@ -126,6 +150,18 @@ class PackDescriptor(BaseModel):
     pack_drg: str | None = Field(
         default=None,
         description="Optional pack-relative path to the DRG source.",
+    )
+    schema_version: str | None = Field(
+        default=None,
+        description="Declared descriptor schema version; read, not interpreted by core.",
+    )
+    fallback_profile: str | None = Field(
+        default=None,
+        description="Declared fallback agent profile; read, not interpreted by core.",
+    )
+    depends_on: tuple[PackDependency, ...] = Field(
+        default=(),
+        description="Declared pack dependencies; read, not resolved or enforced by core.",
     )
 
     @field_validator("requires_core")
