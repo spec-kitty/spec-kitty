@@ -5,17 +5,11 @@ from __future__ import annotations
 import json
 import subprocess
 from pathlib import Path
-from typing import Any
 from unittest.mock import patch
 
 import pytest
-import yaml
 
 from charter.activation.mission_type_profiles import ResolvedMissionType
-from specify_cli.core.adapters import (
-    register_pending_origin_consumer,
-    reset_origin_consumer,
-)
 from specify_cli.core.mission_creation import (
     MissionCreationError,
     MissionCreationResult,
@@ -315,147 +309,23 @@ def test_result_created_files_populated(tmp_path: Path) -> None:
     assert sorted(f.name for f in result.uncommitted_files) == [".gitkeep", "README.md", "meta.json", "spec.md"]
 
 
-def _stub_bind_origin(feature_dir: Path, pending: dict[str, Any]) -> tuple[dict[str, Any], bool]:
-    """Test-only bind seam the stand-in consumer delegates to.
+def test_leftover_pending_origin_is_ignored_and_left_in_place(tmp_path: Path) -> None:
+    """A leftover staged ticket binding no longer blocks or changes mission creation.
 
-    Replaces the removed tracker origin-binding surface. Tests patch this to
-    simulate a successful or failing bind without depending on hosted code.
+    The pending-origin seam was retired with the tracker integration (ADR
+    2026-12-17-1): creation used to refuse when the file was present and no
+    consumer was registered. Now the file is not read, and it is not deleted
+    either (``intake --clear`` owns its removal).
     """
-    raise NotImplementedError
-
-
-def _read_pending_origin(repo_root: Path) -> dict[str, Any] | None:
-    """Read ``.kittify/pending-origin.yaml`` (inlined: the hosted
-    ``tracker.ticket_context`` read/clear helpers were removed from open-core
-    with the ticket-origin staging surface, #6164). Test-only."""
-    path = repo_root / ".kittify" / "pending-origin.yaml"
-    if not path.exists():
-        return None
-    try:
-        return yaml.safe_load(path.read_text(encoding="utf-8")) or {}
-    except Exception:  # noqa: BLE001
-        return None
-
-
-def _clear_pending_origin(repo_root: Path) -> None:
-    """Remove ``.kittify/pending-origin.yaml`` after the stand-in consumer binds
-    it (inlined for the same reason as :func:`_read_pending_origin`)."""
-    path = repo_root / ".kittify" / "pending-origin.yaml"
-    if path.exists():
-        path.unlink()
-
-
-def _origin_consumer_stub(
-    repo_root: Path,
-    feature_dir: Path,
-    meta: dict[str, Any],
-) -> tuple[bool, bool, str | None, dict[str, Any]]:
-    """Test-only PendingOriginConsumer exercising the core/adapters.py registry
-    dispatch chain (WP02 boundary fix) without the removed tracker binding
-    surface. The actual bind step is delegated to the module-level
-    ``_stub_bind_origin`` seam so tests can drive success/failure directly.
-    """
-    pending = _read_pending_origin(repo_root)
-    if not pending:
-        return False, False, None, meta
-
-    provider = str(pending.get("provider") or "").strip().lower()
-    issue_id = str(pending.get("issue_id") or "").strip()
-    issue_key = str(pending.get("issue_key") or "").strip()
-
-    if not provider or not issue_id or not issue_key:
-        return True, False, "Pending origin is missing required provider/issue identifiers.", meta
-
-    try:
-        updated_meta, _ = _stub_bind_origin(feature_dir, pending)
-    except Exception as exc:  # noqa: BLE001
-        return True, False, str(exc), meta
-
-    _clear_pending_origin(repo_root)
-    return True, True, None, updated_meta
-
-
-def test_consumes_pending_origin_after_creation(tmp_path: Path) -> None:
-    """A staged pending origin is bound and cleared during mission creation."""
     _init_git_repo(tmp_path)
     pending_origin = tmp_path / ".kittify" / "pending-origin.yaml"
-    pending_origin.write_text(
-        "\n".join(
-            [
-                "provider: linear",
-                "issue_key: ENG-42",
-                "issue_id: issue-123",
-                "title: Implement dark mode",
-                "url: https://linear.app/acme/ENG-42",
-                "status: In Progress",
-            ]
-        )
-        + "\n",
-        encoding="utf-8",
-    )
+    pending_origin.write_text("provider: linear\nissue_key: ENG-42\nissue_id: issue-123\n", encoding="utf-8")
 
-    # Register the test consumer that exercises the pending-origin dispatch via
-    # the core/adapters.py registry (WP02 boundary fix); the bind step is a
-    # local stub so the dispatch assertions remain meaningful without the
-    # removed tracker binding surface.
-    register_pending_origin_consumer(_origin_consumer_stub)
-    try:
-        with patch(f"{__name__}._stub_bind_origin") as mock_bind_origin:
-            mock_bind_origin.return_value = (
-                {
-                    "mission_id": "01KTESTMISSIONID00000000003",
-                    "mission_number": None,
-                    "slug": "ticket-feature-01KTESTM",
-                    "mission_slug": "ticket-feature-01KTESTM",
-                    "friendly_name": "ticket feature",
-                    "mission_type": "software-dev",
-                    "target_branch": "main",
-                    "created_at": "2026-04-01T00:00:00+00:00",
-                    "origin_ticket": {"provider": "linear"},
-                },
-                True,
-            )
-            result = create_mission_core(tmp_path, "ticket-feature", **_mission_summary("ticket-feature"))
-    finally:
-        reset_origin_consumer()
+    result = create_mission_core(tmp_path, "ticket-feature", **_mission_summary("ticket-feature"))
 
-    assert result.origin_binding_attempted is True
-    assert result.origin_binding_succeeded is True
-    assert result.origin_binding_error is None
-    assert pending_origin.exists() is False
-    mock_bind_origin.assert_called_once()
-
-
-def test_pending_origin_failure_is_reported_and_retained(tmp_path: Path) -> None:
-    """Bind failures should not clear the staged pending origin."""
-    _init_git_repo(tmp_path)
-    pending_origin = tmp_path / ".kittify" / "pending-origin.yaml"
-    pending_origin.write_text(
-        "\n".join(
-            [
-                "provider: linear",
-                "issue_key: ENG-42",
-                "issue_id: issue-123",
-                "title: Implement dark mode",
-                "url: https://linear.app/acme/ENG-42",
-                "status: In Progress",
-            ]
-        )
-        + "\n",
-        encoding="utf-8",
-    )
-
-    register_pending_origin_consumer(_origin_consumer_stub)
-    try:
-        with patch(f"{__name__}._stub_bind_origin", side_effect=RuntimeError("bind failed")):
-            result = create_mission_core(tmp_path, "ticket-feature", **_mission_summary("ticket-feature"))
-    finally:
-        reset_origin_consumer()
-
-    assert result.origin_binding_attempted is True
-    assert result.origin_binding_succeeded is False
-    assert result.origin_binding_error == "bind failed"
-    assert pending_origin.exists() is True
+    assert (result.feature_dir / "meta.json").exists()
+    assert "origin_ticket" not in result.meta
+    assert pending_origin.read_text(encoding="utf-8") == "provider: linear\nissue_key: ENG-42\nissue_id: issue-123\n"
 
 
 # ---------------------------------------------------------------------------

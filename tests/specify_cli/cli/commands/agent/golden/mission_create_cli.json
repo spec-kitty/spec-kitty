@@ -73,11 +73,6 @@
         "mission_slug": "gold-coord-ok-<MID8#1>",
         "mission_type": "software-dev",
         "next_step": "Created scaffold only. Run `/spec-kitty.specify <intent>` in your agent or edit and commit spec_file before `spec-kitty plan`.",
-        "origin_binding": {
-          "attempted": false,
-          "error": null,
-          "succeeded": false
-        },
         "plan_guard": "SPEC_NOT_SUBSTANTIVE_OR_UNCOMMITTED",
         "planning_base_branch": "main",
         "purpose_context": "Fixture mission for gold-coord-ok, pinned by the CLI golden matrix.",
@@ -188,11 +183,6 @@
         "mission_slug": "gold-no-origin-head-<MID8#1>",
         "mission_type": "software-dev",
         "next_step": "Created scaffold only. Run `/spec-kitty.specify <intent>` in your agent or edit and commit spec_file before `spec-kitty plan`.",
-        "origin_binding": {
-          "attempted": false,
-          "error": null,
-          "succeeded": false
-        },
         "plan_guard": "SPEC_NOT_SUBSTANTIVE_OR_UNCOMMITTED",
         "planning_base_branch": "feat-x",
         "purpose_context": "Fixture mission for gold-no-origin-head, pinned by the CLI golden matrix.",
@@ -288,11 +278,6 @@
         "mission_slug": "gold-default-nonprimary-<MID8#1>",
         "mission_type": "software-dev",
         "next_step": "Created scaffold only. Run `/spec-kitty.specify <intent>` in your agent or edit and commit spec_file before `spec-kitty plan`.",
-        "origin_binding": {
-          "attempted": false,
-          "error": null,
-          "succeeded": false
-        },
         "plan_guard": "SPEC_NOT_SUBSTANTIVE_OR_UNCOMMITTED",
         "planning_base_branch": "feat-x",
         "purpose_context": "Fixture mission for gold-default-nonprimary, pinned by the CLI golden matrix.",
@@ -388,11 +373,6 @@
         "mission_slug": "gold-owned-default-<MID8#1>",
         "mission_type": "software-dev",
         "next_step": "Created scaffold only. Run `/spec-kitty.specify <intent>` in your agent or edit and commit spec_file before `spec-kitty plan`.",
-        "origin_binding": {
-          "attempted": false,
-          "error": null,
-          "succeeded": false
-        },
         "owned_checkout": "<TMP>/owned",
         "plan_guard": "SPEC_NOT_SUBSTANTIVE_OR_UNCOMMITTED",
         "planning_base_branch": "owned-topic",
@@ -489,11 +469,6 @@
         "mission_slug": "gold-prbound-primary-<MID8#1>",
         "mission_type": "software-dev",
         "next_step": "Created scaffold only. Run `/spec-kitty.specify <intent>` in your agent or edit and commit spec_file before `spec-kitty plan`.",
-        "origin_binding": {
-          "attempted": false,
-          "error": null,
-          "succeeded": false
-        },
         "plan_guard": "SPEC_NOT_SUBSTANTIVE_OR_UNCOMMITTED",
         "planning_base_branch": "main",
         "purpose_context": "Fixture mission for gold-prbound-primary, pinned by the CLI golden matrix.",
@@ -589,11 +564,6 @@
         "mission_slug": "gold-prbound-protected-<MID8#1>",
         "mission_type": "software-dev",
         "next_step": "Created scaffold only. Run `/spec-kitty.specify <intent>` in your agent or edit and commit spec_file before `spec-kitty plan`.",
-        "origin_binding": {
-          "attempted": false,
-          "error": null,
-          "succeeded": false
-        },
         "plan_guard": "SPEC_NOT_SUBSTANTIVE_OR_UNCOMMITTED",
         "planning_base_branch": "feat-x",
         "purpose_context": "Fixture mission for gold-prbound-protected, pinned by the CLI golden matrix.",
@@ -689,11 +659,6 @@
         "mission_slug": "gold-prbound-default-<MID8#1>",
         "mission_type": "software-dev",
         "next_step": "Created scaffold only. Run `/spec-kitty.specify <intent>` in your agent or edit and commit spec_file before `spec-kitty plan`.",
-        "origin_binding": {
-          "attempted": false,
-          "error": null,
-          "succeeded": false
-        },
         "plan_guard": "SPEC_NOT_SUBSTANTIVE_OR_UNCOMMITTED",
         "planning_base_branch": "feat-x",
         "purpose_context": "Fixture mission for gold-prbound-default, pinned by the CLI golden matrix.",
@@ -789,11 +754,6 @@
         "mission_slug": "gold-prbound-topic-<MID8#1>",
         "mission_type": "software-dev",
         "next_step": "Created scaffold only. Run `/spec-kitty.specify <intent>` in your agent or edit and commit spec_file before `spec-kitty plan`.",
-        "origin_binding": {
-          "attempted": false,
-          "error": null,
-          "succeeded": false
-        },
         "plan_guard": "SPEC_NOT_SUBSTANTIVE_OR_UNCOMMITTED",
         "planning_base_branch": "feat-x",
         "purpose_context": "Fixture mission for gold-prbound-topic, pinned by the CLI golden matrix.",
@@ -888,11 +848,6 @@
         "mission_slug": "gold-default-primary-<MID8#1>",
         "mission_type": "software-dev",
         "next_step": "Created scaffold only. Run `/spec-kitty.specify <intent>` in your agent or edit and commit spec_file before `spec-kitty plan`.",
-        "origin_binding": {
-          "attempted": false,
-          "error": null,
-          "succeeded": false
-        },
         "plan_guard": "SPEC_NOT_SUBSTANTIVE_OR_UNCOMMITTED",
         "planning_base_branch": "main",
         "purpose_context": "Fixture mission for gold-default-primary, pinned by the CLI golden matrix.",
@@ -1007,11 +962,6 @@
         "mission_slug": "gold-flat-ok-<MID8#1>",
         "mission_type": "software-dev",
         "next_step": "Created scaffold only. Run `/spec-kitty.specify <intent>` in your agent or edit and commit spec_file before `spec-kitty plan`.",
-        "origin_binding": {
-          "attempted": false,
-          "error": null,
-          "succeeded": false
-        },
         "plan_guard": "SPEC_NOT_SUBSTANTIVE_OR_UNCOMMITTED",
         "planning_base_branch": "feat-x",
         "purpose_context": "Fixture mission for gold-flat-ok, pinned by the CLI golden matrix.",
@@ -1130,11 +1080,6 @@
         "mission_slug": "gold-owned-ok-<MID8#1>",
         "mission_type": "software-dev",
         "next_step": "Created scaffold only. Run `/spec-kitty.specify <intent>` in your agent or edit and commit spec_file before `spec-kitty plan`.",
-        "origin_binding": {
-          "attempted": false,
-          "error": null,
-          "succeeded": false
-        },
         "owned_checkout": "<TMP>/owned",
         "plan_guard": "SPEC_NOT_SUBSTANTIVE_OR_UNCOMMITTED",
         "planning_base_branch": "owned-topic",
@@ -1251,11 +1196,6 @@
         "mission_slug": "gold-protected-ok-<MID8#1>",
         "mission_type": "software-dev",
         "next_step": "Created scaffold only. Run `/spec-kitty.specify <intent>` in your agent or edit and commit spec_file before `spec-kitty plan`.",
-        "origin_binding": {
-          "attempted": false,
-          "error": null,
-          "succeeded": false
-        },
         "plan_guard": "SPEC_NOT_SUBSTANTIVE_OR_UNCOMMITTED",
         "planning_base_branch": "main",
         "purpose_context": "Fixture mission for gold-protected-ok, pinned by the CLI golden matrix.",

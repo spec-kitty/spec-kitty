@@ -231,7 +231,6 @@ from specify_cli.core.mission_creation_commit import (
     _commit_create_scaffold as _commit_create_scaffold,
     _commit_failure_kind as _commit_failure_kind,
     _build_create_result as _build_create_result,
-    _consume_pending_origin_if_present as _consume_pending_origin_if_present,
 )
 from specify_cli.core.mission_creation_rollback import (
     _COORDINATION_BRANCH_GLOB as _COORDINATION_BRANCH_GLOB,

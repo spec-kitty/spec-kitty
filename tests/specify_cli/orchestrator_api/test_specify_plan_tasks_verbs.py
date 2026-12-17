@@ -126,7 +126,6 @@ _SPECIFY_SUCCESS_DATA_KEYS = frozenset(
         "mission_type",
         "next_action",
         "next_step",
-        "origin_binding",
         "plan_guard",
         "planning_base_branch",
         "purpose_context",

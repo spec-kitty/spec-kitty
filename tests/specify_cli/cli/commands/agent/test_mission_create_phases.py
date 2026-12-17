@@ -291,7 +291,7 @@ def test_build_create_payload_shape(tmp_path: Path) -> None:
     assert payload["mission_slug"] == "001-demo"
     assert payload["scaffold_only"] is True
     assert payload["plan_guard"] == "SPEC_NOT_SUBSTANTIVE_OR_UNCOMMITTED"
-    assert "origin_binding" in payload
+    assert "origin_binding" not in payload  # retired, ADR 2026-12-17-1
 
 
 def test_emit_create_result_json_emits_success_payload(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:

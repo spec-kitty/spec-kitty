@@ -22,7 +22,6 @@ import yaml
 
 from kernel.clock import now_utc_iso
 from specify_cli.asset_preservation import guard_destructive_overwrite
-from specify_cli.core.adapters import PENDING_ORIGIN_FILENAME
 from specify_cli.intake.brief_writer import write_brief_atomic
 from specify_cli.intake.errors import (
     IntakeFileMissingError,
@@ -37,6 +36,10 @@ BRIEF_SOURCE_FILENAME = "brief-source.yaml"
 #: Tracker-ticket context written by ``mission create --from-ticket`` and read by
 #: the specify step's brief-intake mode, beside the brief pair.
 TICKET_CONTEXT_FILENAME = "ticket-context.md"
+#: The staged ticket binding a hosted ticket-first create once wrote. Nothing reads
+#: it since the tracker integration was retired (ADR 2026-12-17-1); a leftover copy
+#: is still an intake artifact, so ``intake --clear`` removes it.
+PENDING_ORIGIN_FILENAME = "pending-origin.yaml"
 
 #: Every ``.kittify/`` artifact the specify step's brief-intake mode consumes and
 #: then deletes. One list, one cleaner (``clear_intake_artifacts``, the surface

@@ -363,11 +363,7 @@ class TestCreateFeatureCommand:
         assert "Completed changes must merge into main." in output["branch_strategy_summary"]
         assert output["TARGET_BRANCH"] == "main"
         assert output["BASE_BRANCH"] == "main"
-        assert output["origin_binding"] == {
-            "attempted": False,
-            "succeeded": False,
-            "error": None,
-        }
+        assert "origin_binding" not in output  # retired with the tracker integration (ADR 2026-12-17-1)
 
         # Verify feature directory was created
         feature_dir = tmp_path / "kitty-specs" / f"test-feature-{mid8}"

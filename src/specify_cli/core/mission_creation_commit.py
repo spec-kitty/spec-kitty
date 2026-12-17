@@ -1,4 +1,4 @@
-"""The create-scaffold commit, origin-binding consumption and the result.
+"""The create-scaffold commit and the result.
 
 Moved verbatim from ``mission_creation.py`` (#5634). ``mission_creation`` re-exports
 every name defined here. A call to a name tests patch on ``mission_creation``, or to a
@@ -116,12 +116,9 @@ def _commit_feature_file(
 
 @dataclass(slots=True)
 class _CommitOutcome:
-    """Outcome of the scaffold commit + pending-origin consumption (T051)."""
+    """Outcome of the scaffold commit (T051)."""
 
     scaffold_commit_skipped: bool
-    origin_binding_attempted: bool
-    origin_binding_succeeded: bool
-    origin_binding_error: str | None
     meta: dict[str, Any]
 
 
@@ -135,15 +132,12 @@ def _commit_create_scaffold(
     planning_branch: str,
     meta: dict[str, Any],
 ) -> _CommitOutcome:
-    """Commit the scaffold, then consume + commit a pending origin binding.
+    """Commit the scaffold.
 
-    Sections 8.5, 9 and 9.5 of the pre-decomposition body (T051): ONE
-    transactional commit for the create-owned generated set (#2693), then the
-    ticket-first pending-origin consumption, then -- only on a successful
-    bind -- a SECOND commit landing the updated ``origin_ticket`` subtree
-    through the same sanctioned commit surface (squad follow-on to
-    #2739/#2693), so the tree never sits modified-uncommitted after a
-    successful origin bind.
+    Sections 8.5 and 9 of the pre-decomposition body (T051): ONE
+    transactional commit for the create-owned generated set (#2693). (The
+    pending-origin binding and its second commit were retired with the
+    tracker integration, ADR 2026-12-17-1.)
 
     FR-001 (#3673): do NOT suppress -- a hard git failure must raise so
     ``create_mission_core``'s rollback
@@ -182,45 +176,8 @@ def _commit_create_scaffold(
             exc,
         )
 
-    (
-        origin_binding_attempted,
-        origin_binding_succeeded,
-        origin_binding_error,
-        meta,
-    ) = _consume_pending_origin_if_present(
-        repo_root=resolved_root,
-        feature_dir=scaffold.feature_dir,
-        meta=meta,
-    )
-
-    if origin_binding_succeeded:
-        meta_file = scaffold.feature_dir / "meta.json"
-        try:
-            _commit_feature_file(
-                (meta_file,),
-                mission_slug_formatted,
-                "origin-ticket binding",
-                resolved_root,
-                worktree_root=write_root,
-                create_time_target=create_time_target,
-                owned=scaffold.owned_mission,
-            )
-        except _BOOTSTRAP_META_COMMIT_SKIPS as exc:
-            scaffold_commit_skipped = True
-            logger.info(
-                "Skipping origin-ticket binding commit for %s on planning branch %s: %s",
-                mission_slug_formatted,
-                planning_branch,
-                exc,
-            )
-        except Exception as exc:
-            raise RuntimeError(f"origin-ticket binding commit failed: {exc}") from exc
-
     return _CommitOutcome(
         scaffold_commit_skipped=scaffold_commit_skipped,
-        origin_binding_attempted=origin_binding_attempted,
-        origin_binding_succeeded=origin_binding_succeeded,
-        origin_binding_error=origin_binding_error,
         meta=meta,
     )
 
@@ -251,7 +208,7 @@ def _build_create_result(
     """Build the final result and fan out the local events (section 10, T051).
 
     Publishing happens after local creation has fully succeeded, including
-    main's explicitly disclosed bootstrap skips: a hard scaffold/origin
+    main's explicitly disclosed bootstrap skips: a hard scaffold
     failure must leave no hosted events whose local authority was rolled
     back.
 
@@ -301,36 +258,8 @@ def _build_create_result(
         current_branch=current_branch,
         created_files=created_files,
         uncommitted_files=uncommitted_files,
-        origin_binding_attempted=commit_outcome.origin_binding_attempted,
-        origin_binding_succeeded=commit_outcome.origin_binding_succeeded,
-        origin_binding_error=commit_outcome.origin_binding_error,
         coordination_branch=commit_outcome.meta.get("coordination_branch"),
         coordination_branch_created=coordination_branch_created,
         owned_checkout=owned_create_root,
         canonical_repo_root=resolved_root,
     )
-
-
-def _consume_pending_origin_if_present(
-    *,
-    repo_root: Path,
-    feature_dir: Path,
-    meta: dict[str, Any],
-) -> tuple[bool, bool, str | None, dict[str, Any]]:
-    """Bind a staged pending origin after mission creation, if present.
-
-    Dispatches to the registered PendingOriginConsumer via
-    ``core.adapters.consume_pending_origin`` so that this module carries no
-    direct INTEGRATION imports (FR-004/FR-006).  The concrete implementation
-    lives in ``tracker/origin_consumer.py`` and is registered at tracker
-    startup.  When no consumer is registered the call is a safe no-op
-    that returns ``(False, False, None, meta)``.
-    """
-    from specify_cli.core.adapters import consume_pending_origin
-
-    # Typed binding required: mypy uses follow_imports=skip for specify_cli.*
-    # so the return of consume_pending_origin is seen as Any here; the
-    # explicit annotation re-introduces the correct return type so the caller
-    # does not propagate Any (no blanket suppression needed).
-    result: tuple[bool, bool, str | None, dict[str, Any]] = consume_pending_origin(repo_root, feature_dir, meta)
-    return result
