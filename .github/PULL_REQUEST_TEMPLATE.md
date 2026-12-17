@@ -1,7 +1,7 @@
 <!--
 Spec Kitty PR-body contract (docs/development/how-to/pr-landing.md, "PR-body contract").
 Use EXACTLY these five sections, in this order. An ad-hoc body
-(Summary / Changes / Why / ...) draws a squad MAJOR and blocks merge.
+(Summary / Changes / Why / ...) fails the PR-body validator and review.
 
 - Title: `[#<n>] <what changes>`; branch `issue-<n>-<slug>` where possible.
 - Open as a draft while CI runs; never request review with a WIP/[WIP] title.

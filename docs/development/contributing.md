@@ -363,37 +363,11 @@ Here are a few things you can do that will increase the likelihood of your pull 
 - Test your changes with the Spec-Driven Development workflow to ensure compatibility.
 - Don't request review while your PR title is prefixed `WIP` / `[WIP]`. Keep the PR in draft until it is ready, then drop the prefix. See [Review Gates](how-to/review-gates.md#pr-draft-and-wip-title-conventions).
 
-## Label-driven fleet workflow
+## Issue and pull-request labels
 
-> **Status: the SkyKitty fleet is switched off** (the `CI Fleet Verdict` workflow was
-> removed on 2026-12-15). The issue-side `status:*` labels and `taken-by-human` stay in use as human
-> workflow state; the PR-lane labels below (`squad:*`, `needs:implementer`) were deleted on
-> 2026-10-19. The rest of this section describes the fleet while it was active.
-
-This repo is one of the programme's repos worked by the **[SkyKitty agent fleet](agent-fleet.md)**,
-and the fleet runs on a **label-driven queue**: GitHub labels are the *only* admission
-control. Agents and humans move work by changing labels, never by out-of-band assignment.
-As a contributor, two things follow:
-
-- **Issues** flow through a `status:*` lifecycle — `status:triage` → `status:ready` (the
-  fleet's admission queue) → `status:claimed` (an implementer holds a lease) →
-  `status:blocked`. A human-driven contributor may claim work by adding `status:claimed`
-  and `taken-by-human` while beginning it, then commenting
-  `claimed by <harness>/<model> on <machine>`; never add a bare claim when nobody is actively
-  working the issue, because the dispatcher treats the label as occupied capacity.
-  `taken-by-human` is the load-bearing half of that pair: it is the only label that keeps the
-  fleet's PR-routed fix and recovery lanes off your PR (they read the PR's own labels, never the
-  linked issue's `status:claimed`), so a claim without it can still collide with a fleet VM.
-- **Pull requests** flow through their own lane labels — `ready-for-squad` (request
-  adversarial review) → `squad:running` → `squad:passed` / `squad:majors` — plus
-  `needs:implementer`, which is **mandatory on any fix/rebase request that expects a new
-  push**. The dispatcher admits fix rounds carrying `needs:implementer` **or**
-  `squad:majors`; a request comment carrying neither label is never seen.
-
-The full label tables, the dispatcher admission/reaping loop, and the source control files
-are documented in
-[Managing the issue tracker → Label-driven fleet workflow](how-to/manage-issue-tracker.md#label-driven-fleet-workflow).
-For the roles behind the queue, see [The SkyKitty agent fleet](agent-fleet.md).
+Labels classify and triage work; they do not hand it from one actor to another. To take an
+issue, assign yourself to it. The label taxonomy is documented in
+[Managing the issue tracker](how-to/manage-issue-tracker.md).
 
 ## Maintainer guides
 

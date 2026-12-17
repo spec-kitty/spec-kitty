@@ -3,7 +3,7 @@ title: 'Pull the safety cord: unclog a deadlocked Actions queue'
 description: Pause CI on every PR you are not landing with the pr:pause-ci label, drain the Actions queue, and get the PRs you are landing back to a green signal.
 doc_status: active
 kind: How-To
-updated: '2026-11-01T00:00:00Z'
+updated: '2026-12-17T00:00:00Z'
 audience:
 - profile: internal/maintainer
   guidance_text: Written for the Maintainer reader.
@@ -89,12 +89,12 @@ PR runs use the workflows as merged with current `main`, so paused PRs need no r
 Verify `gh` flags against `gh <command> --help` before running a loop.
 
 On 2026-11-01 this took the in-flight count from 195 to 35, all from the keep-set, with 83 PRs
-paused. A fleet push to a paused PR now costs three quick gate jobs.
+paused. A push to a paused PR now costs three quick gate jobs.
 
 ## Why each step works
 
-- **Why the queue clogs.** An external contributor fleet rebases and force-pushes dozens of open
-  PRs every time `main` moves. Each push queues the full PR matrix: CI Router, CI Modules (about
+- **Why the queue clogs.** Rebasing and force-pushing many open PRs every time `main` moves
+  (as the retired agent fleet did on 2026-11-01) floods the queue. Each push queues the full PR matrix: CI Router, CI Modules (about
   60 jobs), CI Quality, Packs, Contracts, ci-windows, Release Readiness and more.
   A PR that lands on `main` starts a new wave.
 - **Why the label stops it.** Under `pr:pause-ci` the root job of each PR workflow skips, so the
@@ -127,13 +127,11 @@ paused. A fleet push to a paused PR now costs three quick gate jobs.
 - **Do not add a new skip label in the same crisis.** The change that teaches workflows to honor it
   must itself pass the clogged CI. (The `pr:pause-ci` change, PR #6961, was merged on GitHub by
   operator override because its own CI could not get a runner.)
-- **Do not rely on a cancel sweep alone.** The fleet and CI Aggregate refill the queue.
+- **Do not rely on a cancel sweep alone.** New pushes and CI Aggregate refill the queue.
 - **Shell pitfalls.** In zsh, `"$BR:refs/..."` eats `:r`; write `"${BR}:refs/..."`. Never
   `pkill -f` a pattern that appears in your own command line.
 
 ## Residuals
 
-- The root cause, the fleet's rebase on every move of `main`, is outside our control.
 - `ci-aggregate.yml` does not skip canceled or paused sources; a candidate follow-up.
-- `scripts/ci/fleet_verdict.py` reads a paused PR as red.
 - `mission-status-api.yml` is not guarded by the label.
