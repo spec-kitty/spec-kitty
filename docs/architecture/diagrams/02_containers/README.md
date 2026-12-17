@@ -291,7 +291,7 @@ flowchart TB
       reducer["<b>Status reducer</b><br/>status.reducer.materialize_snapshot<br/>wall clock (at, event_id)<br/><i>open-core · exists</i>"]
       statusapi["<b>Mission-Status Read API</b><br/>Java service · spec-kitty-events service/<br/>pinned: pins/read-service.source.yaml<br/>overview + mission detail<br/><i>open-core · released in spec-kitty-events · pinned by core (CI conformance only)</i>"]
       charter["<b>Charter</b><br/>src/charter/offering/<br/>governance / doctrine / DRG<br/><i>open-core · extracting</i>"]
-      packsrc["<b>Fetched packs</b><br/>packs/built-in + packs/internal<br/><i>open-core · exists (pinned, fetched from open-packs)</i>"]
+      packsrc["<b>Fetched packs</b><br/>packs/built-in<br/><i>open-core · exists (pinned, fetched from open-packs)</i>"]
     end
     events["spec-kitty-events<br/><i>pkg (wheel) · exists</i>"]
     tracker["spec-kitty-tracker<br/><i>pkg (wheel) · exists</i>"]

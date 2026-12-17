@@ -22,10 +22,8 @@ import pytest
 from ruamel.yaml import YAML
 from typer.testing import CliRunner
 
-from charter.activation.layer_roots import resolve_pack_chain
 from specify_cli.cli.commands.charter import pack_asset as asset_module
 from specify_cli.cli.commands.charter import charter_app
-from specify_cli.core.paths import locate_project_root
 
 pytestmark = [pytest.mark.unit, pytest.mark.fast]
 
@@ -85,52 +83,41 @@ def test_asset_path_unknown_id_exits_nonzero_naming_it() -> None:
     assert "no-such-asset-xyz" in result.output
 
 
-#: The repository's own org-tier pack; its sidecars anchor at this ``assets/`` dir.
-#:
-#: Both halves come from the SAME authority the command uses (#5740): the command
-#: resolves its org packs from the MAIN repository root (``locate_project_root``
-#: follows a lane worktree back to it), so anchoring this expectation to
-#: ``Path(__file__)`` made every such run of this test fail for a reason the diff
-#: did not cause. In a clean install with no project, ``locate_project_root`` is
-#: ``None`` and the checkout-relative fallback keeps the assertion meaningful.
-_MAIN_REPO_ROOT = locate_project_root() or Path(__file__).resolve().parents[4]
-_ORG_ASSET_DIRS = tuple(root / "assets" for root in resolve_pack_chain(_MAIN_REPO_ROOT, strict=False))
-_INTERNAL_ASSETS_DIR = next(
-    (directory for directory in _ORG_ASSET_DIRS if any(directory.glob("*.asset.yaml"))),
-    _MAIN_REPO_ROOT / "packs" / "internal" / "assets",
-)
-_INTERNAL_ASSET_IDS = sorted(
-    YAML(typ="safe").load(sidecar.read_text(encoding="utf-8"))["id"]
-    for sidecar in _INTERNAL_ASSETS_DIR.glob("*.asset.yaml")
-)
-
-
-def test_at_least_one_internal_pack_asset_was_collected() -> None:
-    """An empty id list parametrizes zero cases and the suite would pass untested."""
-    assert _INTERNAL_ASSET_IDS, (
-        f"no *.asset.yaml sidecar found under {_INTERNAL_ASSETS_DIR}; "
-        "the internal-asset suite collected nothing. Run `make sync-packs`."
+def _org_pack_project(root: Path) -> Path:
+    """A project whose one org pack ships a single asset sidecar (``path`` relative to ``assets/``)."""
+    pack = root / "acme-pack"
+    (pack / "drg").mkdir(parents=True)
+    (pack / "pack.yaml").write_text("pack_id: 01ARZ3NDEKTSV4RRFFQ69G5FAV\nname: acme\npack_level: org\n", encoding="utf-8")
+    (pack / "drg" / "fragment.yaml").write_text("nodes: []\nedges: []\n", encoding="utf-8")
+    (pack / "assets").mkdir()
+    (pack / "assets" / "acme-tool.asset.yaml").write_text("id: acme-tool\nmime: text/x-python\npath: acme-tool.py\n", encoding="utf-8")
+    (pack / "assets" / "acme-tool.py").write_text("print('acme')\n", encoding="utf-8")
+    (root / ".kittify").mkdir()
+    (root / ".kittify" / "config.yaml").write_text(
+        f"charter_packs:\n  org:\n    packs:\n    - name: acme\n      local_path: {pack}\n", encoding="utf-8"
     )
+    return pack
 
 
-@pytest.mark.parametrize("asset_id", _INTERNAL_ASSET_IDS)
-def test_asset_path_resolves_every_internal_pack_asset_to_its_blob(asset_id: str) -> None:
-    """Each org-tier asset in ``packs/internal`` resolves to a file that exists.
+def test_asset_path_resolves_an_org_pack_asset_to_its_blob(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """An org asset resolves to the file its sidecar names, relative to the pack's ``assets/``.
 
     Org sidecar ``path`` values are relative to the pack's ``assets/`` folder;
-    a ``path: assets/<blob>`` sidecar resolves to a doubled ``assets/assets/``
-    path that is not on disk.
+    a resolver that joined them onto the pack root would return a doubled or
+    missing path. (Formerly exercised against the repo's own ``packs/internal``,
+    which core no longer pins or loads.)
     """
+    pack = _org_pack_project(tmp_path)
+    monkeypatch.chdir(tmp_path)
     result = runner.invoke(
         charter_app,
-        ["pack", "asset", "path", asset_id, "--json"],
+        ["pack", "asset", "path", "acme-tool", "--json"],
         catch_exceptions=False,
     )
     assert result.exit_code == 0, result.output
     payload = json.loads(result.stdout)
     assert payload["tier"] == "org"
-    assert Path(payload["path"]).parent == _INTERNAL_ASSETS_DIR
-    assert Path(payload["path"]).is_file()
+    assert Path(payload["path"]).resolve() == (pack / "assets" / "acme-tool.py").resolve()
 
 
 def test_asset_list_includes_shipped_asset_and_tier() -> None:

@@ -154,7 +154,6 @@ def test_a_change_in_a_gates_scan_scope_selects_that_gate(router: Router, gate: 
     [
         ("docs/**", ("docs/**",)),
         ("packs/built-in/presets/**", ("packs/built-in.source.yaml",)),
-        ("packs/internal/**", ("packs/internal.source.yaml",)),
         ("packs/**", ("packs/**",)),
         ("**", ("**",)),
         ("tests/**", ("tests/**",)),

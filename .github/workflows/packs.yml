@@ -30,11 +30,9 @@
 #   (scripts/ci/corpus_select.py -> gate_selection.select_gates, never a
 #   second glob list); advisory = job-level continue-on-error, outside
 #   `packs-gate.needs`.
-# - **Internal lane** (`packs/internal/**`, MAINTAINER-only, NEVER ships):
-#   `spec-kitty charter org validate` (DRG-fragment validity + `refines`-edge
-#   resolution + `org-charter.yaml` required-id validation), plus the
-#   packaging-safety NEGATIVE guard proving the internal pack never ships in
-#   the wheel.
+# The former internal lane (`packs/internal/**`) is retired: core no longer pins
+# or loads the maintainer-only internal pack. The packaging-safety guard that no
+# internal content ships still runs with the packaging tests.
 #
 # Plus the retired-dir `__pycache__` sweep (T076): a retired test directory
 # lingering only as `__pycache__` orphans (bytecode with no live `.py`) must
@@ -91,7 +89,6 @@ jobs:
     runs-on: ubuntu-24.04
     outputs:
       built_in: ${{ (inputs.mode == 'full' || github.event_name == 'push') && 'true' || steps.filter.outputs.built_in }}
-      internal: ${{ (inputs.mode == 'full' || github.event_name == 'push') && 'true' || steps.filter.outputs.internal }}
       # FR-009: the corpus lane trigger, a superset of the deleted router `tests (corpus)`
       # job's (computed by scripts/ci/corpus_select.py via the single gate-selection authority).
       corpus: ${{ (inputs.mode == 'full' || github.event_name == 'push') && 'true' || steps.corpus.outputs.selected }}
@@ -140,9 +137,6 @@ jobs:
               # regen/DRG/manifest stale, so re-run the built-in lane. (#4010)
               - 'src/charter/offering/schemas/**'
               - 'src/charter/offering/drg/**'
-            internal:
-              # The pin lockfile: a pin bump re-runs the internal lane against the freshly fetched tree (#6451).
-              - 'packs/internal.source.yaml'
       - name: Install PyYAML (corpus selection only, no editable install)
         if: steps.green.outputs.skip != 'true'
         shell: bash
@@ -379,45 +373,6 @@ jobs:
             exit 1
           fi
 
-  # ===========================================================================
-  # Internal lane (MAINTAINER-only, packs/internal/** — must NEVER ship).
-  # ===========================================================================
-  internal-org-validate:
-    name: internal / DRG-fragment validity + refines-edge + org-charter required-ids
-    runs-on: ubuntu-24.04
-    timeout-minutes: 10
-    needs: [changes]
-    if: ${{ needs.changes.outputs.internal == 'true' }}
-    steps:
-      - uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8 # v5.0.0
-      - uses: astral-sh/setup-uv@20cfd1bf945f4377ade1205e4dbc17946fc9a30d # v10.0.1
-        with:
-          python-version: '3.12'
-      - uses: ./.github/actions/restore-open-packs
-      - name: Install the locked environment
-        run: uv sync --frozen --all-extras
-      - uses: ./.github/actions/sync-packs
-      - name: Validate the internal charter pack
-        run: uv run --frozen --no-sync spec-kitty charter org validate packs/internal
-
-  internal-packaging-safety:
-    name: internal / packaging-safety NEGATIVE guard (never ships)
-    runs-on: ubuntu-24.04
-    timeout-minutes: 15
-    needs: [changes]
-    if: ${{ needs.changes.outputs.internal == 'true' }}
-    steps:
-      - uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8 # v5.0.0
-      - uses: astral-sh/setup-uv@20cfd1bf945f4377ade1205e4dbc17946fc9a30d # v10.0.1
-        with:
-          python-version: '3.12'
-      - uses: ./.github/actions/restore-open-packs
-      - name: Install the locked environment
-        run: uv sync --frozen --all-extras
-      - uses: ./.github/actions/sync-packs
-      - name: Verify internal pack packaging exclusion
-        run: uv run --frozen --no-sync pytest tests/cross_cutting/packaging/test_packaging_safety.py::test_wheel_contains_only_known_packages -q
-
   # ---------------------------------------------------------------------------
   # packs-gate: terminal aggregator. `if: always() && !cancelled()` realizes
   # the FR-018/FR-019 full-mode semantics (skipped != pass) in both PR
@@ -434,8 +389,6 @@ jobs:
       - built-in-pin-check
       - built-in-pack-manifest
       - built-in-plugin-validate
-      - internal-org-validate
-      - internal-packaging-safety
     if: ${{ (github.repository == 'open-kitty/spec-kitty' || github.event_name == 'pull_request' || github.event_name == 'workflow_dispatch') && always() && !cancelled() }}
     steps:
       - name: Evaluate packs-gate decision

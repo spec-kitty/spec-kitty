@@ -458,11 +458,11 @@ jobs:
             # issue #6336: activation-store group, NON-src (not in the unmatched loop, so it can
             # never mask an unmapped src/** change, FR-004). An edit to the charter activation store
             # (.kittify/charter/charter.yaml -- the charter read authority -- and
-            # .kittify/charter/activation.yaml, ADR 2026-10-19-1) or to the internal-pack pin lockfile
-            # changes what the charter module's config-parity tests assert, but it matches no src
-            # group, so before this group the diff selected ZERO modules and the charter shard never
-            # ran (how #6333 reached main unchecked). packs/internal/** is untracked since #6451, so the
-            # pin lockfile is the only in-repo internal-pack signal. It cannot ride on the `charter`
+            # .kittify/charter/activation.yaml, ADR 2026-10-19-1) changes what the charter module's
+            # config-parity tests assert, but it matches no src group, so before this group the diff
+            # selected ZERO modules and the charter shard never ran (how #6333 reached main unchecked).
+            # Core no longer pins the internal pack, so its former pin lockfile is gone from this
+            # list. It cannot ride on the `charter`
             # group above: that group's globs are a verbatim transcription of the scrub's `charter`
             # roots (the charter SOURCE subsystem), which is why #6334 refused that edit. Not a module:
             # select_modules fans it out to `charter` (gate_selection.ACTIVATION_STORE_MODULE_FANOUT).
@@ -470,7 +470,6 @@ jobs:
             charter_activation:
               - '.kittify/charter/charter.yaml'
               - '.kittify/charter/activation.yaml'
-              - 'packs/internal.source.yaml'
             # issue #6125: dossier is a src-backed module (minted so tests/dossier runs per-PR);
             # globs verbatim the scrub `dossier` roots; src-backed, so it joins the unmatched
             # union and the heavy-battery `if:` below.

@@ -126,9 +126,7 @@ GROUP_MODULE_FANOUT: dict[str, frozenset[str]] = {
 # Activation-store fan-out (spec-kitty#6336). The charter activation store
 # (``.kittify/charter/charter.yaml``, the charter read authority, and
 # ``.kittify/charter/activation.yaml``, the single authority for charter activation --
-# ADR 2026-10-19-1) plus the internal-pack pin lockfile (``packs/internal.source.yaml``;
-# the pack tree itself is untracked since #6451, so the pin is the only in-repo signal)
-# change what the charter module's config-parity tests assert. Before this row they
+# ADR 2026-10-19-1) change what the charter module's config-parity tests assert. Before this row they
 # matched only the non-src ``corpus`` group and selected NO module, so the charter
 # shard never ran -- the hole through which #6333 reached ``main`` green and then
 # reddened every later PR (which is tested as merged, #6336).
@@ -596,7 +594,6 @@ BATTERY_SCOPE_GROUP = "arch_scan_scope"
 #: Untracked, fetched pack trees and the pin lockfile that is their only in-repo trigger (#6451).
 UNTRACKED_PACK_PINS: dict[str, str] = {
     "packs/built-in/": PACK_PIN_GLOB,
-    "packs/internal/": "packs/internal.source.yaml",
 }
 
 

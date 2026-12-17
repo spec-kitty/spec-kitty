@@ -1,8 +1,7 @@
-"""Routing pins for the charter activation store and the internal-pack pin (#6336).
+"""Routing pins for the charter activation store (#6336).
 
 An activation-store edit (``.kittify/charter/charter.yaml``,
-``.kittify/charter/activation.yaml``) or an internal-pack pin bump
-(``packs/internal.source.yaml``) can change what the charter module's
+``.kittify/charter/activation.yaml``) can change what the charter module's
 config-parity tests assert, but on pre-#6336 ``main`` such a diff matched only
 the non-src ``corpus`` group and selected **zero** modules — so
 ``module-tests (charter shard …)`` never ran. That is how #6333 reached ``main``
@@ -48,14 +47,12 @@ _SCRUB_PATH = _REPO_ROOT / "tests" / "release" / "ci_retirement_scrub.json"
 ACTIVATION_GROUP = "charter_activation"
 CHARTER_MODULE = "charter"
 
-#: The in-repo triggers of an activation change (#6336, with the two maintainer
-#: amendments: ``packs/internal/**`` is untracked since #6451, so the pin lockfile
-#: is the live internal-pack signal; the two activation-store files arrive with the
-#: persistent-deactivation-ledger mission).
+#: The in-repo triggers of an activation change (#6336; the two activation-store
+#: files arrive with the persistent-deactivation-ledger mission). The former
+#: internal-pack pin trigger is gone: core no longer pins or loads that pack.
 ACTIVATION_TRIGGERS: tuple[str, ...] = (
     ".kittify/charter/charter.yaml",
     ".kittify/charter/activation.yaml",
-    "packs/internal.source.yaml",
 )
 
 #: The activation ledger's kernel-side floor. A ``src/`` file, so it cannot live in
@@ -79,7 +76,7 @@ def _scrub_roots(group: str) -> list[str]:
 
 
 # ---------------------------------------------------------------------------
-# FR-002 / FR-003 — the activation store and the internal-pack pin select charter
+# FR-002 / FR-003 — the activation store selects charter
 # ---------------------------------------------------------------------------
 @pytest.mark.parametrize("path", ACTIVATION_TRIGGERS)
 def test_activation_trigger_selects_the_charter_module(path: str) -> None:

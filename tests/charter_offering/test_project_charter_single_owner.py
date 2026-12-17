@@ -37,7 +37,6 @@ _REPO_ROOT = Path(__file__).resolve().parents[2]
 _CHARTER_MD = _REPO_ROOT / ".kittify" / "charter" / "charter.md"
 _STANDING_ORDERS_DOC = _REPO_ROOT / "docs" / "development" / "reference" / "quality-and-tech-debt-standing-orders.md"
 _BUILT_IN_GLOSSARY = _REPO_ROOT / "packs" / "built-in" / "glossary_packs" / "spec-kitty-core.glossary-pack.yaml"
-_INTERNAL_GLOSSARY = _REPO_ROOT / "packs" / "internal" / "glossary_packs" / "spk-internal.glossary-pack.yaml"
 
 #: ``boring-code-review`` is deliberately excluded from this substring-check
 #: list: the retirement table's successor for the retired TACTIC of that
@@ -197,11 +196,9 @@ def test_standing_orders_doc_does_not_restate_point_cut_table() -> None:
 # --------------------------------------------------------------------------- #
 
 
-def test_adversarial_squad_term_lives_in_built_in_not_internal() -> None:
+def test_adversarial_squad_term_lives_in_built_in() -> None:
     built_in_text = _read(_BUILT_IN_GLOSSARY)
-    internal_text = _read(_INTERNAL_GLOSSARY)
     assert "surface: adversarial squad" in built_in_text
-    assert "surface: adversarial squad" not in internal_text
 
 
 def test_behaviour_behavior_alias_resolves() -> None:

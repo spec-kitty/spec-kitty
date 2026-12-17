@@ -1,24 +1,25 @@
 ---
-title: How to sync and bump the built-in and internal packs
-description: Fetch the pinned built-in and internal pack trees into a checkout, work offline from the cache, and bump a pin after changing pack content upstream.
+title: How to sync and bump the built-in pack
+description: Fetch the pinned built-in pack tree into a checkout, work offline from the cache, and bump the pin after changing pack content upstream.
 doc_status: active
 kind: How-To
-updated: '2026-10-19T00:00:00Z'
+updated: '2026-12-17T00:00:00Z'
 audience:
 - profile: internal/maintainer
   guidance_text: Written for the Maintainer reader.
 related:
-- development/how-to/enable-the-internal-pack
 - adr/3.x/2026-08-16-2-open-packs-is-source-of-truth-for-built-in-doctrine
 - adr/3.x/2026-08-16-3-spec-kitty-internal-is-a-public-org-pack-not-force-shipped
 ---
-# How to sync and bump the built-in and internal packs
+# How to sync and bump the built-in pack
 
-`packs/built-in/` and `packs/internal/` are not committed to this repository. Their source
-is `spec-kitty-open-packs`; core holds the pin lockfiles `packs/built-in.source.yaml` and
-`packs/internal.source.yaml`. This page covers fetching the trees and bumping a pin.
+`packs/built-in/` is not committed to this repository. Its source is
+`spec-kitty-open-packs`; core holds the pin lockfile `packs/built-in.source.yaml`. This page
+covers fetching the tree and bumping the pin. Core no longer pins or loads the `internal`
+pack; an old `packs/internal/` directory or `packs/internal.source.yaml` left in a checkout
+is ignored and can be deleted.
 
-## Fetch the trees
+## Fetch the tree
 
 Run this once in every checkout, including each lane and coordination worktree:
 
@@ -41,11 +42,11 @@ Windows (one authority since #6488: `kernel.user_dirs.user_cache_dir()`). To use
 uv run --frozen python scripts/sync_packs.py --pack all --offline
 ```
 
-To verify placed trees against the pins without changing anything, add `--check`.
+To verify the placed tree against the pin without changing anything, add `--check`.
 
 ## Change pack content
 
-1. Author the change in `spec-kitty-open-packs` (`packs/built-in` or `packs/internal`) and
+1. Author the change in `spec-kitty-open-packs` (`packs/built-in`) and
    merge it there.
 2. Bump the pin in core:
 
@@ -58,7 +59,7 @@ To verify placed trees against the pins without changing anything, add `--check`
 3. Run `make sync-packs` to place the new tree, then commit the lockfile.
 4. Verify offline with `spec-kitty charter pack vendor --pack built-in --check`.
 
-Never edit files under `packs/built-in/` or `packs/internal/` in core: the next sync
+Never edit files under `packs/built-in/` in core: the next sync
 overwrites them. Command templates under `.claude/` and the other agent directories are
 generated copies and are not edited either.
 
@@ -77,5 +78,5 @@ points to `make sync-packs`. An installed wheel is never affected.
 
 ## What does not change
 
-`packs/internal/` is still excluded from the wheel and sdist, and built-in content ships
+Nothing under `packs/internal/` ships in the wheel or sdist, and built-in content ships
 unchanged to every consumer. See ADR `2026-08-16-3`.

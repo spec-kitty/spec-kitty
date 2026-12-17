@@ -161,8 +161,8 @@ runs:
         fi
         echo "warmup-venv-$WARMUP_MODE: verified spec-kitty-events $installed (expected $rev)"
 
-    # #6451: packs/built-in and packs/internal are fetched from the pinned open-packs
-    # commits, never checked in; every shard that reads a pack needs them placed.
+    # #6451: packs/built-in is fetched from the pinned open-packs commit, never
+    # checked in; every shard that reads a pack needs it placed.
     # Runs after the sync (the script needs the environment) and re-verifies each
     # tree against its pinned digest, whether it was fetched or cache-restored.
     - name: Sync packs

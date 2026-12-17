@@ -891,6 +891,18 @@
     },
     {
       "gate": "relative-links",
+      "source": "archive/plans/doctrine/391-doctrine-usage-test.md",
+      "target": "../../../../packs/internal/procedures/tracker-organisation-workflow.procedure.yaml",
+      "reason": "core no longer pins or fetches packs/internal (operator decision 2026-12-17); the source lives in spec-kitty-open-packs and the archived body is never rewritten"
+    },
+    {
+      "gate": "relative-links",
+      "source": "archive/plans/doctrine/391-doctrine-usage-test.md",
+      "target": "../../../../packs/internal/tactics/tracker-backlog-iterative-deepening.tactic.yaml",
+      "reason": "core no longer pins or fetches packs/internal (operator decision 2026-12-17); the source lives in spec-kitty-open-packs and the archived body is never rewritten"
+    },
+    {
+      "gate": "relative-links",
       "source": "changelog/CHANGELOG.md",
       "target": "../architecture/team-kitty-saas.md",
       "reason": "unpublished by #6932 (operator ruling 2026-11-09); #6933 redirects the route to the section hub"

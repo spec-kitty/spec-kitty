@@ -45,9 +45,9 @@ artifacts:
   slug: testing-style-guide
 built_in_only: false
 bundle_content_hash: 
-  sha256:0eb011b5a362044dc05485ee77677d3580a7d66226c7b84c032bc5f0718a355c
+  sha256:d4b389e214dcec6b1172e5ff2032cc6cf9e1cb9f746dadcce5af67ac681937f4
 created_at: '1970-01-01T00:00:00+00:00'
-manifest_hash: 0a614ff0abfe831dd4fae16cdeb2ce58d907a53dfbb6264c76da0dc4bbe04554
+manifest_hash: c7af4cd121dac821814c343f729e7d0e0e51440c1e68b4c320642f83a0d0e8ca
 mission_id:
 run_id: fresh-project-seed
 schema_version: '3'

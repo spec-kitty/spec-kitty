@@ -1,8 +1,10 @@
-"""Gate: ``packs/built-in`` and ``packs/internal`` are fetched from open-packs, never tracked (#6451, FR-001).
+"""Gate: ``packs/built-in`` and ``packs/internal`` are never tracked (#6451, FR-001).
 
-Both trees are produced by ``make sync-packs`` from the pins ``packs/built-in.source.yaml`` /
-``packs/internal.source.yaml``. A tracked copy would be a second source of truth, so
-``git ls-files`` must list nothing under either path and both must be gitignored.
+``packs/built-in`` is produced by ``make sync-packs`` from ``packs/built-in.source.yaml``; a
+tracked copy would be a second source of truth. Core no longer pins or loads the internal
+pack, but an older checkout may still hold a fetched ``packs/internal`` tree, which must not
+be committed either. So ``git ls-files`` must list nothing under either path and both must be
+gitignored.
 
 Retired drift gate (``tests/architectural/test_built_in_drift_gate.py``, #6421, drift part of #6364).
 Each assertion it made has a named replacement in the pin gate:

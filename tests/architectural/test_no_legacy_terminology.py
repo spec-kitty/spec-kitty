@@ -518,7 +518,7 @@ def test_lane_consolidation_baseline_entries_are_currently_real() -> None:
 _COMMAND_SURFACE_PHRASE: str = "spec-kitty merge"
 _COMMAND_SURFACE_PHRASE_PATTERN = re.compile(r"spec-kitty merge(?![\w-])", re.IGNORECASE)
 _COMMAND_SURFACE_SCAN_ROOTS: tuple[str, ...] = ("src",)
-_COMMAND_SURFACE_PACK_ROOTS: tuple[str, ...] = ("packs/built-in", "packs/internal")
+_COMMAND_SURFACE_PACK_ROOTS: tuple[str, ...] = ("packs/built-in",)
 
 _COMMAND_SURFACE_PHRASE_BASELINE: frozenset[str] = frozenset()
 
@@ -630,7 +630,7 @@ def test_synced_pack_scan_refuses_an_unsynced_tree(tmp_path: Path, monkeypatch: 
     """A missing or empty pack tree fails the scan instead of passing it vacuously (#6553)."""
     monkeypatch.setattr(sys.modules[__name__], "_repo_root", lambda: tmp_path)
     with pytest.raises(AssertionError, match="make sync-packs"):
-        _synced_pack_phrase_hits(_COMMAND_SURFACE_PHRASE_PATTERN, ("packs/internal",))
+        _synced_pack_phrase_hits(_COMMAND_SURFACE_PHRASE_PATTERN, ("packs/built-in",))
 
 
 def test_command_surface_guard_green_on_baseline() -> None:

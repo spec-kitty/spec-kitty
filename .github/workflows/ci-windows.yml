@@ -129,8 +129,8 @@ jobs:
           echo "Using pipx venv Python: $VENV_PYTHON"
           echo "venv_python=$VENV_PYTHON" >> "$GITHUB_OUTPUT"
 
-      # #6451: packs/built-in and packs/internal are fetched from the pinned
-      # open-packs commits (NFR-004: the Windows leg must sync too), using the
+      # #6451: packs/built-in is fetched from the pinned open-packs commit
+      # (NFR-004: the Windows leg must sync too), using the
       # pipx venv interpreter so the script sees the installed dependencies.
       - name: Sync packs
         uses: ./.github/actions/sync-packs

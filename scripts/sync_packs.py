@@ -1,5 +1,7 @@
 #!/usr/bin/env python3
-"""Fetch, verify and place the pinned ``packs/built-in`` and ``packs/internal`` trees (#6451).
+"""Fetch, verify and place the pinned ``packs/built-in`` tree (#6451).
+
+Core no longer loads or pins ``packs/internal``; only the built-in pin remains.
 
 Thin argparse wrapper over :mod:`charter.offering.packs.pack_fetch`; it holds no
 sync logic. ``make sync-packs`` runs ``--pack all``.
@@ -28,7 +30,7 @@ from charter.offering.packs.pack_fetch import (
 from charter.offering.packs.pack_pin import PackPin, PackPinError, load_pack_pin
 from kernel.pack_tiers import pin_filename
 
-PACK_NAMES = ("built-in", "internal")
+PACK_NAMES = ("built-in",)
 _ALL = "all"
 _PLACEHOLDER_SHA = "0" * 40
 _PACKS_DIR = "packs"
