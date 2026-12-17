@@ -5,7 +5,7 @@ status: Proposed
 doc_status: active
 kind: ADR
 date: '2026-12-15'
-updated: '2026-12-15T00:00:00Z'
+updated: '2026-12-17T00:00:00Z'
 ---
 
 # Distribution moves from PyPI to GitHub Releases and a Pages simple index
@@ -76,3 +76,25 @@ failed with HTTP 403 at "Publish companion to PyPI" and nothing reached PyPI. Re
   index. Renaming them is follow-up work.
 - Shared packages (`spec-kitty-events`, `spec-kitty-tracker`) are still consumed from PyPI; their
   publication is not covered here.
+
+## Amendment 2026-12-17: the index also serves spec-kitty-events
+
+`spec-kitty-events` 12.0.0 and later are released on GitHub only (spec-kitty-events#334), and the
+Architect ruled on 2026-12-17 that a shared package is consumed as an officially released version
+from its distribution channel, here GitHub (that ruling is recorded in the charter and in ADR
+`2026-04-25-1` by #8319). The index now also lists `spec-kitty-events`:
+
+- `build_simple_index.py` reads the releases of `open-kitty/spec-kitty-events`
+  (`EXTERNAL_SOURCES`) besides this repository's own. The rules of Decision 2 apply unchanged: each
+  link is the original release-asset URL (nothing is copied), with the `#sha256=` fragment from
+  that release's `SHA256SUMS`. An asset whose GitHub digest disagrees is left out.
+- An external repository supplies only the projects named for it: the Events releases can never
+  place a `spec-kitty-cli` or `spec-kitty-services` file on the index. The build refuses to write an
+  index that lists no Events file, as it does for the CLI.
+- An Events release reaches the index at the next docs deploy. That deploy runs on a push to
+  `main` touching the docs inputs, on a manual dispatch, and after a Core release. Nothing runs
+  when an Events release is published, but no Core release is needed either: a manual dispatch
+  of `docs-pages.yml` lists it.
+- Decision 5's "dependencies stay on PyPI" now excludes `spec-kitty-events`, which the CLI resolves
+  from this index once it declares `spec-kitty-events>=12.0.0,<13` (a separate change). The
+  `pip --extra-index-url` merge exposure in Consequences then covers `spec-kitty-events` too.
