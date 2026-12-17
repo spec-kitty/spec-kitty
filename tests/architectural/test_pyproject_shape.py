@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import ast
 import copy
-import json
 import tomllib
 from pathlib import Path
 from typing import Any
@@ -25,22 +24,8 @@ _DOTTED = chr(46)
 _SHIPPED_TREES = ("specify_cli", "runtime")
 _RETIRED_MYPY_PREFIX = _DOTTED.join(("specify_cli", "sync"))
 _DEP_NAME_TERMINATORS = "[=<>!~;@ "
-_COMPATIBILITY_MANIFEST = _REPO_ROOT / ".kittify" / "release" / "shared-package-compatibility.json"
-
-
-def _sanctioned_references() -> dict[str, str]:
-    """The direct references the release authority sanctions, by package (one authority).
-
-    spec-kitty-events is published as a GitHub release only since 12.0.0, so the
-    compatibility manifest names its release wheel; every other shared package keeps a
-    public PyPI range.
-    """
-    manifest = json.loads(_COMPATIBILITY_MANIFEST.read_text(encoding="utf-8"))
-    return {entry["package"]: entry["cli_reference"] for entry in manifest["packages"] if "cli_reference" in entry}
-
-
-_EXPECTED_SHARED_DEPENDENCIES = {
-    "spec-kitty-events": f"spec-kitty-events @ {_sanctioned_references()['spec-kitty-events']}",
+_EXPECTED_SHARED_RANGES = {
+    "spec-kitty-events": "spec-kitty-events>=12.0.0,<13",
     "spec-kitty-tracker": "spec-kitty-tracker>=0.5.2,<0.6",
 }
 
@@ -56,6 +41,10 @@ def _load_uv_lock() -> dict[str, Any]:
 # The one sanctioned local source: the optional companion wheel (#6904), resolved from the workspace.
 _ALLOWED_UV_SOURCES: dict[str, dict[str, Any]] = {"spec-kitty-services": {"workspace": True}}
 _ALLOWED_WORKSPACE_MEMBERS = ["packages/spec-kitty-services"]
+# The one extra package index: core's release index, which serves spec-kitty-events' GitHub
+# releases (charter 1.12.0). Any other index would be another place a shared package could
+# resolve from.
+_ALLOWED_UV_INDEXES = [{"name": "spec-kitty-release", "url": "https://open-kitty.github.io/spec-kitty/simple/"}]
 
 
 def _dep_name(entry: str) -> str:
@@ -79,7 +68,7 @@ def _metadata_violations(data: dict[str, Any]) -> list[str]:
             failures.append(f"missing consumed dependency {package}")
         elif "==" in entry:
             failures.append(f"exact runtime pin for {package}: {entry}")
-        elif _is_direct_reference(entry) and entry != f"{package} @ {_sanctioned_references().get(package)}":
+        elif _is_direct_reference(entry):
             failures.append(f"unsanctioned direct reference for {package}: {entry}")
     if _RETIRED_PACKAGE in by_name:
         failures.append(f"retired dependency present: {by_name[_RETIRED_PACKAGE]}")
@@ -90,6 +79,9 @@ def _metadata_violations(data: dict[str, Any]) -> list[str]:
             failures.append(f"committed local source for {package}: {sources[package]!r}")
     if sources != _ALLOWED_UV_SOURCES:
         failures.append(f"[tool.uv.sources] must be exactly {_ALLOWED_UV_SOURCES!r}, found {sources!r}")
+    indexes = data.get("tool", {}).get("uv", {}).get("index", [])
+    if indexes != _ALLOWED_UV_INDEXES:
+        failures.append(f"[[tool.uv.index]] must be exactly {_ALLOWED_UV_INDEXES!r}, found {indexes!r}")
     members = data.get("tool", {}).get("uv", {}).get("workspace", {}).get("members")
     if members != _ALLOWED_WORKSPACE_MEMBERS:
         failures.append(f"[tool.uv.workspace].members must be exactly {_ALLOWED_WORKSPACE_MEMBERS!r}, found {members!r}")
@@ -135,17 +127,16 @@ def test_published_metadata_uses_consumable_shared_dependencies() -> None:
     assert _metadata_violations(local_source)
 
 
-def test_shared_dependencies_use_the_sanctioned_release_sources() -> None:
-    """Published metadata consumes each shared package from its sanctioned source.
+def test_shared_dependencies_use_public_pypi_ranges() -> None:
+    """Published metadata consumes each shared package as a bounded release range.
 
-    spec-kitty-tracker: the public PyPI range. spec-kitty-events: the release wheel the
-    compatibility manifest names (GitHub release only since 12.0.0). Any other direct
-    reference, for either package, is refused.
+    spec-kitty-tracker resolves from PyPI; spec-kitty-events (GitHub-released only since
+    12.0.0) from the release index, the one extra index allowed.
     """
     data = _load_pyproject()
     dependencies = data["project"]["dependencies"]
     by_name = {_dep_name(entry): entry for entry in dependencies}
-    assert {package: by_name[package] for package in _SHARED_PACKAGES} == _EXPECTED_SHARED_DEPENDENCIES
+    assert {package: by_name[package] for package in _SHARED_PACKAGES} == _EXPECTED_SHARED_RANGES
     assert _metadata_violations(data) == []
 
     for package in _SHARED_PACKAGES:
@@ -154,16 +145,9 @@ def test_shared_dependencies_use_the_sanctioned_release_sources() -> None:
         mutated["project"]["dependencies"] = [direct_reference if _dep_name(entry) == package else entry for entry in dependencies]
         assert _metadata_violations(mutated)
 
-    # Only the sanctioned release asset passes: a non-release URL, another release's asset
-    # and a branch ref are refused like any unsanctioned direct reference.
-    for planted in (
-        "spec-kitty-events @ https://example.com/spec_kitty_events-12.0.0-py3-none-any.whl",
-        "spec-kitty-events @ https://github.com/open-kitty/spec-kitty-events/releases/download/v11.9.9/spec_kitty_events-11.9.9-py3-none-any.whl",
-        "spec-kitty-events @ git+https://github.com/open-kitty/spec-kitty-events@main",
-    ):
-        mutated = copy.deepcopy(data)
-        mutated["project"]["dependencies"] = [planted if _dep_name(entry) == "spec-kitty-events" else entry for entry in dependencies]
-        assert f"unsanctioned direct reference for spec-kitty-events: {planted}" in _metadata_violations(mutated)
+    other_index = copy.deepcopy(data)
+    other_index["tool"]["uv"]["index"] = [{"name": "mirror", "url": "https://example.com/simple/"}]
+    assert any(failure.startswith("[[tool.uv.index]] must be exactly") for failure in _metadata_violations(other_index))
 
 
 def test_events_dependency_floor_rejects_pre_v10_contract() -> None:
@@ -250,7 +234,7 @@ def _dependency_config_violations(
         package = _dep_name(entry)
         if package in _RETIRED_CONFIG_PACKAGES:
             failures.append(f"retired dependency in {table}: {entry}")
-        if package == "spec-kitty-events" and not Requirement(entry).url and not Requirement(entry).specifier.contains("11.5.0"):
+        if package == "spec-kitty-events" and not Requirement(entry).specifier.contains("12.0.0"):
             failures.append(f"retired spec-kitty-events range in {table}: {entry}")
 
     sources = data.get("tool", {}).get("uv", {}).get("sources", {})

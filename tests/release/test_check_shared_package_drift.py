@@ -416,92 +416,46 @@ def test_installed_version_guard_reports_missing_package_with_remediation() -> N
     ]
 
 
-# --- spec-kitty-events by direct reference to its release wheel (12.0.0, GitHub release only) ---
+_RELEASE_INDEX = "https://open-kitty.github.io/spec-kitty/simple/"
+_EVENTS_WHEEL = "https://github.com/open-kitty/spec-kitty-events/releases/download/v12.0.0/spec_kitty_events-12.0.0-py3-none-any.whl"
+_RELEASE_SHA = "b" * 64
 
-_EVENTS_URL = "https://github.com/open-kitty/spec-kitty-events/releases/download/v12.0.0/spec_kitty_events-12.0.0-py3-none-any.whl"
-_EVENTS_SHA = "b" * 64
 
-
-def _write_reference_manifest(tmp_path: Path) -> None:
-    path = tmp_path / ".kittify" / "release" / "shared-package-compatibility.json"
-    path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(
-        json.dumps(
-            {
-                "release_train": "4.0.0",
-                "authority": "test",
-                "packages": [
-                    {
-                        "package": "spec-kitty-events",
-                        "cli_reference": _EVENTS_URL,
-                        "artifact_sha256": _EVENTS_SHA,
-                        "locked_version": "12.0.0",
-                    },
-                    {"package": "spec-kitty-tracker", "cli_range": ">=0.5.2,<0.6", "locked_version": "0.5.2"},
-                ],
-                "retired_packages": [{"package": "spec-kitty-runtime", "status": "retired-for-cli-release"}],
-            }
-        ),
+def _release_index_fixture(tmp_path: Path, *, registry: str, wheel_hash: str) -> list[str]:
+    """pyproject, lock and manifest for Events served by the release index (charter 1.12.0)."""
+    cli = tmp_path / "pyproject.toml"
+    lockfile = tmp_path / "uv.lock"
+    write_pyproject(cli, dependencies=["spec-kitty-events>=12.0.0,<13", "spec-kitty-tracker>=0.4,<0.5"])
+    lockfile.write_text(
+        'version = 1\nrevision = 3\nrequires-python = ">=3.11"\n\n'
+        f'[[package]]\nname = "spec-kitty-events"\nversion = "12.0.0"\nsource = {{ registry = "{registry}" }}\n'
+        f'wheels = [\n    {{ url = "{_EVENTS_WHEEL}", hash = "sha256:{wheel_hash}" }},\n]\n\n'
+        '[[package]]\nname = "spec-kitty-tracker"\nversion = "0.4.2"\nsource = { registry = "https://pypi.org/simple" }\n',
         encoding="utf-8",
     )
+    manifest = tmp_path / ".kittify" / "release" / "shared-package-compatibility.json"
+    write_manifest(manifest, events_range=">=12.0.0,<13", events_version="12.0.0")
+    document = json.loads(manifest.read_text(encoding="utf-8"))
+    document["packages"][0].update({"release_index": _RELEASE_INDEX, "artifact_sha256": _RELEASE_SHA})
+    manifest.write_text(json.dumps(document), encoding="utf-8")
+    return ["--pyproject", str(cli), "--lockfile", str(lockfile)]
 
 
-def _write_reference_lock(path: Path, *, url: str = _EVENTS_URL, sha: str = _EVENTS_SHA, version: str = "12.0.0") -> None:
-    path.write_text(
-        "\n".join(
-            [
-                "version = 1",
-                "revision = 3",
-                'requires-python = ">=3.11"',
-                "",
-                f'[[package]]\nname = "spec-kitty-events"\nversion = "{version}"\nsource = {{ url = "{url}" }}\n'
-                f'wheels = [\n    {{ url = "{url}", hash = "sha256:{sha}" }},\n]\n',
-                '[[package]]\nname = "spec-kitty-tracker"\nversion = "0.5.2"\nsource = { registry = "https://pypi.org/simple" }\n',
-            ]
-        ),
-        encoding="utf-8",
-    )
-
-
-def _run_reference_case(tmp_path: Path, events_dependency: str, **lock: str) -> subprocess.CompletedProcess[str]:
-    _write_reference_manifest(tmp_path)
-    write_pyproject(tmp_path / "pyproject.toml", dependencies=[events_dependency, "spec-kitty-tracker>=0.5.2,<0.6"])
-    _write_reference_lock(tmp_path / "uv.lock", **lock)
-    return run_check(tmp_path, "--pyproject", str(tmp_path / "pyproject.toml"), "--lockfile", str(tmp_path / "uv.lock"))
-
-
-def test_the_sanctioned_release_artifact_reference_passes(tmp_path: Path) -> None:
-    result = _run_reference_case(tmp_path, f"spec-kitty-events @ {_EVENTS_URL}")
-
+def test_a_release_index_package_locked_from_the_index_with_the_release_hash_passes(tmp_path: Path) -> None:
+    result = run_check(tmp_path, *_release_index_fixture(tmp_path, registry=_RELEASE_INDEX, wheel_hash=_RELEASE_SHA))
     assert result.returncode == 0, result.stdout + result.stderr
     assert "Shared package drift check passed." in result.stdout
 
 
-def test_a_different_direct_reference_is_refused(tmp_path: Path) -> None:
-    other = _EVENTS_URL.replace("v12.0.0", "v12.0.1").replace("12.0.0-py3", "12.0.1-py3")
-    result = _run_reference_case(tmp_path, f"spec-kitty-events @ {other}")
-
+@pytest.mark.parametrize(
+    ("registry", "wheel_hash", "diagnostic"),
+    [
+        ("https://pypi.org/simple", _RELEASE_SHA, "is not the release index"),
+        (_RELEASE_INDEX, "c" * 64, "do not match the release authority"),
+    ],
+    ids=["locked-from-pypi", "other-bytes"],
+)
+def test_a_release_index_package_locked_elsewhere_or_with_other_bytes_is_refused(tmp_path: Path, registry: str, wheel_hash: str, diagnostic: str) -> None:
+    result = run_check(tmp_path, *_release_index_fixture(tmp_path, registry=registry, wheel_hash=wheel_hash))
     assert result.returncode == 1
-    assert "spec-kitty-events: dependency must be the sanctioned release artifact" in result.stderr
-
-
-def test_a_range_is_refused_where_the_manifest_sanctions_a_release_artifact(tmp_path: Path) -> None:
-    result = _run_reference_case(tmp_path, "spec-kitty-events>=12.0.0,<13")
-
-    assert result.returncode == 1
-    assert "spec-kitty-events: dependency must be the sanctioned release artifact" in result.stderr
-
-
-def test_a_lock_whose_wheel_hash_differs_from_the_release_authority_fails(tmp_path: Path) -> None:
-    result = _run_reference_case(tmp_path, f"spec-kitty-events @ {_EVENTS_URL}", sha="c" * 64)
-
-    assert result.returncode == 1
-    assert "spec-kitty-events uv.lock wheel hash" in result.stdout
-    assert "does not match the release authority" in result.stdout
-
-
-def test_a_lock_resolving_another_version_from_the_reference_fails(tmp_path: Path) -> None:
-    result = _run_reference_case(tmp_path, f"spec-kitty-events @ {_EVENTS_URL}", version="11.5.0")
-
-    assert result.returncode == 1
-    assert "spec-kitty-events uv.lock version 11.5.0 does not match release authority 12.0.0" in result.stdout
+    assert diagnostic in result.stdout
