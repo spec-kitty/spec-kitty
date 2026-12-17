@@ -127,7 +127,8 @@ are cloned and before Claude starts, from the directory that holds the
 checkouts (so core is at `./spec-kitty`).
 
 This is the script of the core team's **SpecKitty** environment, copied from
-the environment settings on 2026-12-17. The environment settings are where it
+the environment settings on 2026-12-17 (after the 20:30 UTC update that
+records the accepted interim risk). The environment settings are where it
 runs; this page is where it is kept, explained and reviewed. Change the two
 together: when you edit the stored script, update this copy in the same pull
 request as any page text that depends on it.
@@ -178,7 +179,7 @@ if [ -d spec-kitty ]; then
 fi
 # Spec Kitty CLI: the released version from the Open Kitty index is the operating instrument, never an editable build. Roll by SK_VERSION.
 SK_VERSION=4.0.0rc9; SK_INDEX=https://open-kitty.github.io/spec-kitty/simple/
-# uv first. With open-kitty/spec-kitty attached, the GitHub proxy answers uv's HEAD probe of the asset with 401, so pip (GET only) is the fallback.
+# uv fails (proxy 401; RC9 needs events<12, tracker 0.5 not on the index). pip with PyPI as extra index: accepted interim risk (operator, 2026-12-17).
 if ! uv tool install --force --prerelease=allow --index "$SK_INDEX" "spec-kitty-cli==$SK_VERSION"; then
   echo "note: uv install of spec-kitty-cli $SK_VERSION failed; trying pip"
   uv tool uninstall spec-kitty-cli >/dev/null 2>&1 || true
@@ -193,12 +194,12 @@ M="$HOME/.claude/CLAUDE.md"; mkdir -p "$HOME/.claude"; touch "$M"; sed -i '/CUST
 cat >> "$M" <<'MD'
 <!-- CUSTODIAN_LAB_START -->
 ## How we work here (Custodian Lab standing orientation)
-- **Instrument**: run governance through the released `/root/.local/bin/spec-kitty` 4.0.0rc9, whose doctrine is vendored. A repo's `.venv` or `uv run spec-kitty` is the product under test.
+- **Instrument**: run governance through the released `spec-kitty` on PATH (4.0.0rc9, vendored doctrine; check `spec-kitty --version`). A repo's `.venv`/`uv run spec-kitty` is the product under test.
 - **Choose the unit first**, whatever the request's wording (RC9 `DIRECTIVE_053`, `tactic:op-or-mission-selection`). Use the unit your brief names; otherwise choose one and say which.
   - **Mission**: the work needs a spec or plan, work packages, a specified review gate, several sittings or a hand-over. `spec-kitty specify`, then `spec-kitty next`.
     An ordinary PR review does not, on its own, make a change Mission-sized.
-  - **Op**: a one-off question, review, piece of advice or small fix. `spec-kitty dispatch "<request>" [--profile <id>]` on a topic branch (it refuses on protected `main`).
-    Commit `kitty-ops/<id>.jsonl` with the work, then close the Op truthfully: `spec-kitty profile-invocation complete --invocation-id <id> --outcome <done|failed|abandoned>`.
+  - **Op**: a one-off question, review, advice, read-only investigation or small fix. `spec-kitty dispatch "<request>" [--profile <id>]` on a topic branch (refused on `main`).
+    Commit `kitty-ops/<id>.jsonl` with the work (if you may not push, keep it local and say so); close it: `spec-kitty profile-invocation complete --invocation-id <id> --outcome <...>`.
   - **Ad hoc**: only for work outside Spec Kitty governance; say so. Each repository's own governance and review rules still apply.
 - **Guidance**: `spec-kitty profiles list`, `agent profile show <id>`, and `charter context --action <a> --profile <id>` or `--include procedure|tactic|directive:<id>`.
   For doctrine RC9 does not vendor (for example the dispatcher and runner procedures), read the source in `open-kitty/open-packs` `packs/`. Attach it read-only with `add_repo` if it is absent.
@@ -294,8 +295,7 @@ external source.
   packages, so pip also takes PyPI as an extra index (`--extra-index-url`).
   After a fallback, `/root/.local/bin/spec-kitty` does not exist; the hooks
   below allow for that.
-- **Why uv fails today, for two reasons.** The script's own comment names only
-  the first.
+- **Why uv fails today, for two reasons.** The script's comment names both.
   - **The proxy's 401.** Before it downloads a wheel, uv sends a `HEAD`
     request to the wheel's URL. In a live Claude cloud session, a `HEAD` for a
     release file of a repository attached to the session is redirected to
@@ -319,15 +319,17 @@ external source.
   under `/opt/spec-kitty-cli`. The setup script's output is not kept, so a
   probe there has to write to a file (for example under `/tmp`) to be read
   afterwards.
-- **The current interim state.** For RC9, the pip fallback is the route that
-  actually installs the instrument. Because it searches PyPI beside the
-  release index for every package, a package with the same name on PyPI is
-  also eligible, `spec-kitty-cli` included. That is the dependency-confusion
+- **Accepted interim risk (operator decision, 2026-12-17).** RC9 is installed
+  through the pip fallback with PyPI as an extra index, so its transitive
+  dependencies (`spec-kitty-events` 11.5.x and `spec-kitty-tracker` 0.5.x,
+  which the Open Kitty index does not carry) may come from PyPI. Because pip
+  searches both indexes for every package, a package of the same name on PyPI
+  is eligible too, `spec-kitty-cli` included. This is the dependency-confusion
   exposure the built-in `python-supply-chain` toolguide warns about
-  (`--extra-index-url` with more than one index). RC9 is not a long-term
-  release and the focus is 4.0, so this page proposes no fix for it.
-  Accepting the risk in the meantime is the operator's decision to record,
-  not this page's.
+  (`--extra-index-url` with more than one index). The operator accepted it for
+  the RC9 interim only: RC9 is not a long-term release, and the focus is 4.0.
+  The script's comment records the same decision. Do not carry this
+  arrangement to a later version without a new decision.
 - **Never an editable build.** The instrument is always a released version
   from the index. Do not install the CLI from a checkout
   (`uv tool install --editable`, `pip install -e`) as the instrument, not even
@@ -391,8 +393,8 @@ nothing in any repository.
   (`spec-kitty init` does, and so can the `spec-kitty agent config`
   commands), both sets run and the banner prints twice. That is harmless.
 - **The block names the version.** The orientation's first line names
-  `4.0.0rc9` and `/root/.local/bin/spec-kitty`. Change it together with
-  `SK_VERSION`.
+  `4.0.0rc9`, the released `spec-kitty` on `PATH`, and how to check it
+  (`spec-kitty --version`). Change it together with `SK_VERSION`.
 
 **Summary block.** The setup script's output is not kept anywhere a session can
 read later. The summary prints the tool versions, the PlantUML jar, the
@@ -565,8 +567,8 @@ does not rerun it in sessions that already exist. To check a change:
   meets the proxy's 401 on its `HEAD` request and cannot resolve RC9's
   `spec-kitty-events` and `spec-kitty-tracker` ranges from the release index.
   The pip fallback installs it, and the hooks then find the CLI on `PATH`.
-  The fallback's extra index is a dependency-confusion exposure whose
-  acceptance is the operator's to record. See
+  The fallback's extra index is a dependency-confusion exposure, accepted by
+  the operator on 2026-12-17 for the RC9 interim only. See
   [Released CLI install](#what-each-part-does).
 - **The orientation applies from the next session.** Claude Code reads
   `~/.claude/CLAUDE.md` when a session starts, so a change to the block, or a
