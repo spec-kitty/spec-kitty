@@ -2292,7 +2292,7 @@ requires-dist = [
     { name = "rich", specifier = ">=14.3.3" },
     { name = "ruamel-yaml", specifier = ">=0.18.0" },
     { name = "ruff", marker = "extra == 'lint'", specifier = ">=0.4.0" },
-    { name = "spec-kitty-events", url = "https://github.com/open-kitty/spec-kitty-events/releases/download/v12.0.0/spec_kitty_events-12.0.0-py3-none-any.whl" },
+    { name = "spec-kitty-events", specifier = ">=12.0.0,<13" },
     { name = "spec-kitty-services", marker = "extra == 'services'", editable = "packages/spec-kitty-services" },
     { name = "spec-kitty-tracker", specifier = ">=0.5.2,<0.6" },
     { name = "toml", specifier = ">=0.10.2" },
@@ -2325,28 +2325,15 @@ sbom = [{ name = "cyclonedx-bom", specifier = ">=4.0" }]
 [[package]]
 name = "spec-kitty-events"
 version = "12.0.0"
-source = { url = "https://github.com/open-kitty/spec-kitty-events/releases/download/v12.0.0/spec_kitty_events-12.0.0-py3-none-any.whl" }
+source = { registry = "https://open-kitty.github.io/spec-kitty/simple/" }
 dependencies = [
     { name = "pydantic" },
     { name = "python-ulid" },
 ]
+sdist = { url = "https://github.com/open-kitty/spec-kitty-events/releases/download/v12.0.0/spec_kitty_events-12.0.0.tar.gz", hash = "sha256:7824816e74aa8ef07e4a354bd7c38b3f2f87b7da7e04cf57bc994cebe18594bf" }
 wheels = [
     { url = "https://github.com/open-kitty/spec-kitty-events/releases/download/v12.0.0/spec_kitty_events-12.0.0-py3-none-any.whl", hash = "sha256:b7740cb0d4df3d8b91530e7183197e2263535ac56a718acd56477ca1191ae47d" },
 ]
-
-[package.metadata]
-requires-dist = [
-    { name = "hypothesis", marker = "extra == 'dev'", specifier = ">=6.0.0" },
-    { name = "jsonschema", marker = "extra == 'conformance'", specifier = ">=4.21.0,<5.0.0" },
-    { name = "mypy", marker = "extra == 'dev'", specifier = ">=1.0.0" },
-    { name = "pydantic", specifier = ">=2.0.0,<3.0.0" },
-    { name = "pytest", marker = "extra == 'dev'", specifier = ">=7.0.0" },
-    { name = "pytest-bdd", marker = "extra == 'dev'", specifier = ">=9.0.1,<10" },
-    { name = "pytest-cov", marker = "extra == 'dev'", specifier = ">=4.0.0" },
-    { name = "python-ulid", specifier = ">=1.1.0" },
-    { name = "pyyaml", marker = "extra == 'dev'", specifier = ">=6.0,<7" },
-]
-provides-extras = ["dev", "conformance"]
 
 [[package]]
 name = "spec-kitty-services"
