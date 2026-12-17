@@ -5,7 +5,7 @@ status: Accepted
 doc_status: active
 kind: ADR
 date: '2026-04-25'
-updated: '2026-10-29T00:00:00Z'
+updated: '2026-12-17T00:00:00Z'
 ---
 
 ## Context
@@ -155,5 +155,17 @@ The boundary now means public **symbols**. A production import of a `_`-prefixed
 [ADR 2026-10-29-1](../4.x/2026-10-29-1-the-events-domain-and-its-java-services-live-in-spec-kitty-events.md) records the operator and CEO ruling of 2026-10-29 that the events domain's Java services and contracts move to `spec-kitty-events`, and that core consumes a released, pinned build.
 
 - **What `spec-kitty-events` is to core.** Core now consumes two artifact kinds from `spec-kitty-events`: the PyPI package (a SemVer range plus `uv.lock`, unchanged) and pinned service builds (`pins/<service>.source.yaml`, holding a `service-v*` tag, the commit and a sha256 per asset). A pin is the release record for a binary, just as `uv.lock` is for the package. No editable, path or moving-branch reference is allowed for either.
+
+Nothing else in this record changes.
+
+## Amendment 2026-12-17: officially released versions from each package's distribution channel
+
+The Architect ruled on 2026-12-17, in a ruling given to the Wayfinder dispatcher session: "a + amend charter to remove the need for pypi, but keep the 'reference officially released versions from distribution channel' (in this case: github)".
+
+- **Why.** `spec-kitty-events` 12.0.0 (the Open Kitty identifier swap, spec-kitty-events#334) is published as a GitHub release only, with its wheel, sdist and `SHA256SUMS`, attested. The PyPI-only rule of this record would have frozen core on 11.x.
+- **The rule now.** A shared package is consumed as an officially released version from its distribution channel, through the normal dependency graph, with the exact artifact hash-locked in `uv.lock`. A branch, an unreleased commit, a path dependency or an editable install is still never a source.
+- **Per package today.** `spec-kitty-events`: its GitHub Releases. Core references the release wheel, and the locked hash must equal the release's `SHA256SUMS`. `spec-kitty-tracker`: PyPI, with a SemVer range, unchanged.
+- **One authority.** `.kittify/release/shared-package-compatibility.json` records each package's sanctioned source: a `cli_range`, or a `cli_reference` with its `artifact_sha256`. `scripts/release/check_shared_package_drift.py` and `tests/architectural/test_pyproject_shape.py` read it and refuse any other direct reference, a lock resolved from another source or version, and a wheel hash that differs.
+- **The charter** is amended to match (version 1.12.0). The two-artifact-kinds bullet of Amendment 2026-10-29 now reads "the Python package, from its distribution channel".
 
 Nothing else in this record changes.
