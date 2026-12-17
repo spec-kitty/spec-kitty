@@ -15,6 +15,7 @@ mypy``, which requires the ``lint`` extra to be installed in the test env
 
 from __future__ import annotations
 
+import importlib.util
 import subprocess
 import sys
 from pathlib import Path
@@ -29,6 +30,8 @@ TARGET = "src/charter/offering/agent_profiles/repository.py"
 
 @pytest.mark.slow  # mypy invocation is comparatively expensive
 def test_agent_profile_repository_is_mypy_strict_clean() -> None:
+    if importlib.util.find_spec("mypy") is None:
+        pytest.skip("mypy is not installed in this environment; install with --extra lint or uv sync")
     result = subprocess.run(
         [sys.executable, "-m", "mypy", "--strict", TARGET],
         cwd=REPO_ROOT,

@@ -19,6 +19,7 @@ lane environment satisfies it without ``--extra lint``.
 
 from __future__ import annotations
 
+import importlib.util
 import subprocess
 import sys
 from pathlib import Path
@@ -40,6 +41,8 @@ SCOPED_TARGETS: tuple[str, ...] = (
 @pytest.mark.slow  # mypy invocation is comparatively expensive
 @pytest.mark.parametrize("target", SCOPED_TARGETS)
 def test_scoped_module_is_mypy_strict_clean(target: str, tmp_path: Path) -> None:
+    if importlib.util.find_spec("mypy") is None:
+        pytest.skip("mypy is not installed in this environment; install with --extra lint or uv sync")
     # A per-test --cache-dir keeps .mypy_cache/ out of the checkout (#6953).
     result = subprocess.run(
         [sys.executable, "-m", "mypy", "--strict", "--cache-dir", str(tmp_path / "mypy_cache"), target],
