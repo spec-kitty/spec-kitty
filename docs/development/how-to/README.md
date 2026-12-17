@@ -22,8 +22,8 @@ Spec Kitty. Each page is scoped to one job you can pick up and finish.
 - [Review gates: pre-PR / pre-review checklist](review-gates.md) — the hygiene steps to run locally before requesting review.
 - [Auditing special-case workarounds](auditing-special-case-workarounds.md) — find, classify and remove the branches that tolerate a wrong input, a private seam or a test double, with the disposition ledger from #6745.
 - [Local overrides for cross-package development](local-overrides.md) — dev-only editable installs across `spec-kitty-cli`/`-events`/`-tracker` that must never be committed.
-- [Set up a Claude Code cloud session](cloud-session-setup.md) — make the `spec-kitty` CLI, test package and CodeGraph available in a cloud session.
-- [Set up a Claude Code cloud environment](cloud-environment-setup.md) — the shared environment underneath: network hosts, variables, the setup script (Java 25, Gradle mirror, core warm-up, released CLI install from the `open-kitty.github.io` release index, with its uv and pip paths), validation and the GitHub side.
+- [Set up a Claude Code cloud session](cloud-session-setup.md) — make the released `spec-kitty` CLI, the checkout under test, the test package and CodeGraph available in a cloud session.
+- [Set up a Claude Code cloud environment](cloud-environment-setup.md) — the shared environment underneath: network hosts, variables, the setup script (Java 25, core warm-up, released CLI install from the `open-kitty.github.io` release index with its uv and pip paths, the standing orientation and user-level Spec Kitty hooks), validation and the GitHub side.
 - [Run a multi-session orchestration](run-a-multi-session-orchestration.md) — run a dispatcher that spawns triager, runner, reviewer and lander sessions, with the standing rules, brief templates, ledger and loop.
 - [Managing the issue tracker](manage-issue-tracker.md) — epics vs. meta-trackers, native sub-issue parenting, and triage conventions.
 - [Contract pinning workflow](contract-pinning.md) — pinning the `spec-kitty-events` envelope contract in tests.

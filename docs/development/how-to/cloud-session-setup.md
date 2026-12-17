@@ -3,7 +3,7 @@ title: Set Up a Claude Code Cloud Session
 description: Prepare a Claude Code cloud session so the Spec Kitty CLI, the test package and CodeGraph are ready before you run a Mission or an Op.
 doc_status: active
 kind: How-To
-updated: '2026-12-16T00:00:00Z'
+updated: '2026-12-17T00:00:00Z'
 audience:
 - profile: internal/maintainer
   guidance_text: Written for the Maintainer reader.
@@ -12,8 +12,9 @@ audience:
 
 This page is for maintainers and contributors who run Spec Kitty Missions or
 Ops in a Claude Code cloud session. When you finish, the session has the
-`spec-kitty` CLI installed from your checkout, the test dependencies synced, and
-the pinned packs in place, and a CodeGraph index ready to query.
+released `spec-kitty` CLI as its operating instrument, the checkout installed
+into its `.venv` as the product under test, the test dependencies synced, the
+pinned packs in place, and a CodeGraph index ready to query.
 
 Setup has two layers:
 
@@ -48,12 +49,15 @@ tools are missing later, see [Troubleshooting](#troubleshooting).
 
 ### The full environment setup script
 
-The script above is the minimum. The environment the core team uses also
-installs a pinned Java 25, resolves Maven Central through a mirror for the
-Gradle builds of the service repositories, warms up the core checkout, and
-installs a pinned release of the `spec-kitty` CLI from the GitHub Releases
-index, including for sessions that have no core checkout. That script, its network hosts and a step-by-step explanation
-are on [Set up a Claude Code cloud environment](cloud-environment-setup.md).
+The script above is the minimum, and it does not install the operating
+instrument. The environment the core team uses also installs a pinned Java 25,
+warms up the core checkout, installs a pinned release of the `spec-kitty` CLI
+from the GitHub Releases index (including for sessions that have no core
+checkout), and sets up the standing way of working: an orientation in the
+user-level `~/.claude/CLAUDE.md` and the released CLI's `session-start` and
+`session-stop` hooks at user level. That script, its network hosts and a
+step-by-step explanation are on
+[Set up a Claude Code cloud environment](cloud-environment-setup.md).
 
 ### Optional: environment variables
 
@@ -68,9 +72,9 @@ SPEC_KITTY_NO_UPGRADE_CHECK=1
 
 - `PWHEADLESS=1` runs Playwright tests headless.
 - `CODEGRAPH_TELEMETRY=0` turns off CodeGraph usage reporting.
-- `SPEC_KITTY_NO_NAG=1` hides the "newer version available" banner. The CLI
-  comes from your checkout or from a version the environment pins, so the
-  banner does not apply.
+- `SPEC_KITTY_NO_NAG=1` hides the "newer version available" banner. The
+  instrument is a version the environment pins, so a newer release is picked
+  up by changing that pin, and the banner does not apply.
 - `SPEC_KITTY_NO_UPGRADE_CHECK=1` skips the upgrade check and its network call.
   The check reads the release index on `open-kitty.github.io`; releases are no
   longer published to PyPI.
@@ -124,8 +128,12 @@ on a local machine. In a cloud session it:
   and fail without them. The CLI does not need them, so a failure here prints a
   note and the script goes on;
 - installs `build`;
-- runs `uv pip install -e .`, so the `spec-kitty` CLI comes from your checkout.
-  Tests that start `spec-kitty` as a subprocess need this;
+- runs `uv pip install -e .`, so the checkout's `.venv/bin/spec-kitty` runs your
+  checkout. Tests that start `spec-kitty` as a subprocess need this. This
+  editable copy is the product under test, not the instrument: run governance
+  (`dispatch`, `specify`, `next` and the rest) with the released `spec-kitty`
+  on `PATH`
+  ([why](cloud-environment-setup.md#the-instrument-and-the-product-under-test));
 - writes `PWHEADLESS=1` and `CODEGRAPH_TELEMETRY=0` to `CLAUDE_ENV_FILE`, when
   that file exists;
 - adds `.codegraph/` to `.git/info/exclude`. An untracked index would make the
@@ -167,10 +175,20 @@ Spec Kitty writes its own hooks into `.claude/settings.json`. If that file were
 tracked with a setup hook in it, every checkout would become dirty. Running the
 script by hand (or wiring it in as above) keeps the tree clean.
 
+Spec Kitty's own `SessionStart` and `Stop` hooks (`spec-kitty session-start`
+and `spec-kitty session-stop`) are answered the same way, from outside the
+repository: the core team's environment setup script installs them in the
+user-level `~/.claude/settings.json`, running the released CLI, together with
+the standing orientation in `~/.claude/CLAUDE.md`. Every session in the
+environment gets them, and no checkout changes. See
+[Standing way of working](cloud-environment-setup.md#what-each-part-does).
+
 ## Step 3: Check the result
 
 ```bash
-.venv/bin/spec-kitty --version   # CLI installed from the checkout
+spec-kitty --version             # the instrument: the released version the environment pins
+command -v spec-kitty            # /root/.local/bin or /usr/local/bin, never .venv/bin
+.venv/bin/spec-kitty --version   # the product under test: installed from the checkout
 uv run --frozen python scripts/sync_packs.py --check   # packs in place: "built-in: ok", "internal: ok"
 make test-fast                   # test package and pytest-xdist work
 codegraph status                 # index state
@@ -186,6 +204,13 @@ tail /tmp/codegraph-init.log     # progress of a background index build
   environment is stale. Run `uv sync --frozen --all-extras` again.
 - **The environment setup script fails.** Fix it in the environment settings
   (Step 1). New sessions use the fixed script.
+- **`spec-kitty` is missing, or is not the released version.** Do not install
+  the CLI from the checkout to stand in for it. Reinstall the released version
+  as the environment script does, or fix the script and start a fresh session;
+  see [Released CLI install](cloud-environment-setup.md#what-each-part-does).
+- **The session did not open with the Spec Kitty orientation.** The user-level
+  hooks or orientation are missing; see
+  [Roll forward, roll back, repair](cloud-environment-setup.md#roll-forward-roll-back-repair).
 
 ## See also
 

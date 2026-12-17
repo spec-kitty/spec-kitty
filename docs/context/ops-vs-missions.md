@@ -3,7 +3,7 @@ title: Ops vs. Missions
 description: 'What separates a lightweight, governed ad-hoc Op from a full spec-to-consolidate Mission, and a concrete rule for choosing between them.'
 doc_status: active
 kind: Explanation
-updated: '2026-11-13T00:00:00Z'
+updated: '2026-12-17T00:00:00Z'
 audience:
 - profile: external/tech-lead-evaluator
   guidance_text: Read this to see the two units of governed work and the rule for choosing between them.
@@ -97,6 +97,14 @@ Use this table to decide before you start:
 A useful heuristic: if you can describe the entire task in one sentence and
 expect it done in one sitting, it's an Op. If you'd naturally want to write a
 spec for it, or if "let's continue this tomorrow" makes sense, it's a Mission.
+
+Work that is not governed by Spec Kitty at all is neither: it is ad hoc, and
+the repository's own governance and review rules still apply to it. The core
+team's cloud environment puts this choice in front of every session: a
+standing orientation in the user-level `~/.claude/CLAUDE.md` asks the agent to
+choose Mission, Op or ad hoc before it starts, to say which, and to close an Op
+truthfully. See
+[Standing way of working](../development/how-to/cloud-environment-setup.md#what-each-part-does).
 
 The choice can change while you work. If an Op turns up work that is too
 large to finish cleanly now, or that needs its own design pass (a spec, an
