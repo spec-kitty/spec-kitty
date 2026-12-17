@@ -1,5 +1,5 @@
 <div align="center">
-    <img src="https://github.com/spec-kitty/spec-kitty/raw/main/docs/assets/logo_small.webp" alt="Spec Kitty logo"/>
+    <img src="https://github.com/open-kitty/spec-kitty/raw/main/docs/assets/readme-banner.png" alt="Spec Kitty: from intent to implementation. Three bespectacled cats in a brass workshop build a robotic arm from a blueprint." width="100%"/>
     <h1>Spec Kitty</h1>
     <p><strong>Spec-driven development for AI coding agents, multi-agent workflows, and governed software factories.</strong></p>
 </div>
