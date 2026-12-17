@@ -1,16 +1,11 @@
 #!/usr/bin/env python3
 """Validate contract-bearing shared package constraints across release metadata.
 
-A shared package is consumed one of two ways, and the compatibility manifest is the one
-authority for which:
-
-* a bounded PyPI range (manifest ``cli_range``): ``pyproject.toml`` must declare exactly
-  that range and ``uv.lock`` must resolve ``locked_version`` inside it;
-* a release artifact by direct reference (manifest ``cli_reference`` plus
-  ``artifact_sha256``; spec-kitty-events since 12.0.0, which is published as a GitHub
-  release only): ``pyproject.toml`` must declare exactly that URL, and ``uv.lock`` must
-  resolve ``locked_version`` from that URL with that wheel hash. Any other direct
-  reference is refused.
+Every shared package is declared as the bounded range the compatibility manifest records, never
+as a direct reference. A manifest entry that also names a ``release_index`` (spec-kitty-events
+since 12.0.0, which is released on GitHub only and served by core's release index) must be
+locked from that index, with every locked wheel carrying the manifest's ``artifact_sha256``
+(the line of the package's release ``SHA256SUMS``).
 """
 
 from __future__ import annotations
@@ -126,19 +121,8 @@ def extract_dependencies(pyproject: dict[str, object]) -> list[str]:
 
 
 def extract_constraints(
-    dependencies: Iterable[str],
-    *,
-    packages: Iterable[str],
-    exact_required: bool = False,
-    sanctioned_references: dict[str, str] | None = None,
+    dependencies: Iterable[str], *, packages: Iterable[str], exact_required: bool = False
 ) -> dict[str, str]:
-    """The CLI's declared constraint per shared package.
-
-    ``sanctioned_references`` maps a package to the one direct reference the
-    compatibility manifest allows for it; such a package must be declared as exactly
-    that reference, and every other package must not use a direct reference.
-    """
-    references = sanctioned_references or {}
     constraints: dict[str, str] = {}
     issues: list[str] = []
     canonical = {package.lower(): package for package in packages}
@@ -149,18 +133,6 @@ def extract_constraints(
         if name not in canonical:
             continue
         package = canonical[name]
-        if package in references:
-            if req.url != references[package]:
-                issues.append(
-                    f"{req.name}: dependency must be the sanctioned release artifact "
-                    f"{package} @ {references[package]} ({raw})"
-                )
-                continue
-            if package in constraints:
-                issues.append(f"{req.name}: duplicate dependency entries found")
-                continue
-            constraints[package] = raw
-            continue
         if req.url:
             issues.append(f"{req.name}: direct references are forbidden ({raw})")
             continue
@@ -223,20 +195,15 @@ def extract_manifest_package_authority(
             raise SystemExit("Compatibility manifest package entries must be objects")
         package = entry.get("package")
         cli_range = entry.get("cli_range")
-        cli_reference = entry.get("cli_reference")
-        artifact_sha256 = entry.get("artifact_sha256")
         locked_version = entry.get("locked_version")
-        if not isinstance(package, str) or not isinstance(locked_version, str):
-            raise SystemExit("Manifest package entries must include package and locked_version")
-        if isinstance(cli_reference, str):
-            if cli_range is not None or not isinstance(artifact_sha256, str):
-                raise SystemExit(
-                    f"{package}: a cli_reference entry needs artifact_sha256 and no cli_range"
-                )
-        elif not isinstance(cli_range, str):
-            raise SystemExit(
-                "Manifest package entries must include cli_range, or cli_reference with artifact_sha256"
-            )
+        if not isinstance(package, str) or not isinstance(cli_range, str) or not isinstance(locked_version, str):
+            raise SystemExit("Manifest package entries must include package, cli_range, and locked_version")
+        release_index = entry.get("release_index")
+        artifact_sha256 = entry.get("artifact_sha256")
+        if (release_index is None) != (artifact_sha256 is None) or not all(
+            value is None or isinstance(value, str) for value in (release_index, artifact_sha256)
+        ):
+            raise SystemExit(f"{package}: release_index and artifact_sha256 are given together, as strings")
         if package not in expected:
             issues.append(f"{package}: manifest package is not part of the CLI release authority set")
             continue
@@ -244,22 +211,17 @@ def extract_manifest_package_authority(
             issues.append(f"{package}: duplicate manifest package entry")
             continue
         try:
-            if isinstance(cli_range, str):
-                SpecifierSet(cli_range)
+            SpecifierSet(cli_range)
             Version(locked_version)
         except Exception as exc:
             raise SystemExit(f"{package}: invalid manifest version authority") from exc
-        if isinstance(cli_reference, str):
-            authority[package] = {
-                "cli_reference": cli_reference,
-                "artifact_sha256": str(artifact_sha256),
-                "locked_version": locked_version,
-            }
-        else:
-            authority[package] = {
-                "cli_range": str(cli_range),
-                "locked_version": locked_version,
-            }
+        authority[package] = {
+            "cli_range": cli_range,
+            "locked_version": locked_version,
+        }
+        if isinstance(release_index, str) and isinstance(artifact_sha256, str):
+            authority[package]["release_index"] = release_index
+            authority[package]["artifact_sha256"] = artifact_sha256
 
     missing = sorted(expected - set(authority))
     if missing:
@@ -294,13 +256,6 @@ def collect_manifest_alignment_issues(
 ) -> list[str]:
     issues: list[str] = []
     for package, authority in manifest_authority.items():
-        if "cli_reference" in authority:
-            expected_lock = authority["locked_version"]
-            if lock_versions[package] != expected_lock:
-                issues.append(
-                    f"{package} uv.lock version {lock_versions[package]} does not match release authority {expected_lock}"
-                )
-            continue
         expected_range = SpecifierSet(authority["cli_range"])
         actual_range = requirement_specifier(cli_constraints[package])
         if actual_range != expected_range:
@@ -347,30 +302,28 @@ def extract_lock_versions(lockfile: dict[str, object], *, packages: Iterable[str
     return versions
 
 
-def collect_reference_lock_issues(
+def collect_release_index_lock_issues(
     lockfile: dict[str, object], manifest_authority: dict[str, dict[str, str]]
 ) -> list[str]:
-    """A direct-reference package must be locked from its URL with the recorded wheel hash."""
+    """A package the manifest serves from a release index is locked from it, with the release's hash."""
     issues: list[str] = []
     tables = lockfile.get("package")
     entries = [entry for entry in tables if isinstance(entry, dict)] if isinstance(tables, list) else []
     for package, authority in manifest_authority.items():
-        url = authority.get("cli_reference")
-        if url is None:
+        index = authority.get("release_index")
+        if index is None:
             continue
-        expected_hash = f"sha256:{authority['artifact_sha256']}"
         entry = next((item for item in entries if str(item.get("name", "")).lower() == package.lower()), None)
         if entry is None:
             continue  # extract_lock_versions already reports a missing package
         source = entry.get("source")
-        if not isinstance(source, dict) or source.get("url") != url:
-            issues.append(f"{package} uv.lock source {source!r} is not the sanctioned release artifact {url}")
+        if not isinstance(source, dict) or source.get("registry") != index:
+            issues.append(f"{package} uv.lock source {source!r} is not the release index {index}")
         wheels = entry.get("wheels")
-        hashes = {wheel.get("hash") for wheel in wheels if isinstance(wheel, dict) and wheel.get("url") == url} if isinstance(wheels, list) else set()
-        if hashes != {expected_hash}:
-            issues.append(
-                f"{package} uv.lock wheel hash {sorted(str(h) for h in hashes)} does not match the release authority {expected_hash}"
-            )
+        hashes = {str(wheel.get("hash")) for wheel in wheels if isinstance(wheel, dict)} if isinstance(wheels, list) else set()
+        expected = f"sha256:{authority['artifact_sha256']}"
+        if hashes != {expected}:
+            issues.append(f"{package} uv.lock wheel hashes {sorted(hashes)} do not match the release authority {expected}")
     return issues
 
 
@@ -443,14 +396,7 @@ def main() -> int:
     cli_pyproject = load_toml(args.pyproject)
     assert cli_pyproject is not None
     cli_dependencies = extract_dependencies(cli_pyproject)
-    sanctioned = {
-        package: authority["cli_reference"]
-        for package, authority in manifest_authority.items()
-        if "cli_reference" in authority
-    }
-    cli_constraints = extract_constraints(
-        cli_dependencies, packages=PACKAGES, sanctioned_references=sanctioned
-    )
+    cli_constraints = extract_constraints(cli_dependencies, packages=PACKAGES)
     retired = extract_absent_packages(cli_dependencies, packages=RETIRED_PACKAGES)
 
     issues = collect_override_issues(extract_overrides(cli_pyproject))
@@ -466,7 +412,7 @@ def main() -> int:
     issues.extend(
         collect_manifest_alignment_issues(cli_constraints, lock_versions, manifest_authority)
     )
-    issues.extend(collect_reference_lock_issues(lockfile, manifest_authority))
+    issues.extend(collect_release_index_lock_issues(lockfile, manifest_authority))
 
     summary: list[str] = [
         f"release train: {manifest.get('release_train', 'unknown')}",
@@ -475,8 +421,6 @@ def main() -> int:
         "cli spec-kitty-runtime: retired / not a dependency",
     ]
     for package, version in lock_versions.items():
-        if package in sanctioned:
-            continue  # a direct reference pins one artifact; its version is checked against the manifest
         if not requirement_contains_version(cli_constraints[package], version):
             issues.append(
                 f"{package} uv.lock version {version} is outside CLI constraint "

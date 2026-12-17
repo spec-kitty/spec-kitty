@@ -75,9 +75,11 @@ dependencies = [
     # src/runtime/next/ (see WP01 of mission
     # shared-package-boundary-cutover-01KQ22DS), and absence is enforced by
     # tests/architectural/test_pyproject_shape.py.
-    # The bounded ranges keep clean-wheel installs on the public release train
-    # while preserving the release authority's compatibility contract.
-    "spec-kitty-events @ https://github.com/open-kitty/spec-kitty-events/releases/download/v12.0.0/spec_kitty_events-12.0.0-py3-none-any.whl",
+    # The bounded ranges keep clean-wheel installs on each package's release train
+    # while preserving the release authority's compatibility contract. Since
+    # 12.0.0 spec-kitty-events is released on GitHub only; the release index
+    # (below, and the index users install the CLI from) serves those releases.
+    "spec-kitty-events>=12.0.0,<13",
     "spec-kitty-tracker>=0.5.2,<0.6",
     "toml>=0.10.2",  # Config file parsing
     "tomli-w>=1.0.0",  # TOML write serialiser (stdlib tomllib is read-only)
@@ -157,11 +159,6 @@ spec-kitty = "specify_cli:main"
 # transitive and float. Keep every pin in lockstep with uv.lock.
 requires = ["hatchling==1.31.0", "ruamel.yaml==0.19.1", "pydantic==2.13.3", "packaging==26.2", "python-ulid==3.1.0", "platformdirs==4.9.6"]
 build-backend = "hatchling.build"
-
-[tool.hatch.metadata]
-# spec-kitty-events is consumed as a GitHub release wheel by direct URL (its releases are not on
-# PyPI since 12.0.0); hatchling refuses a direct reference in project.dependencies without this.
-allow-direct-references = true
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/kernel", "src/glossary", "src/mission_runtime", "src/runtime", "src/specify_cli", "src/charter"]
@@ -303,6 +300,15 @@ exclude = [
 # is never on PyPI when commit X is locked. This is not a dev override of an external package
 # (CLAUDE.md, Shared Package Boundary); it is the only member and the only source entry
 # (tests/cross_cutting/packaging/test_companion_version_lock.py).
+# The release index (ADR docs/adr/4.x/2026-12-15-1): a PEP 503 view of the GitHub Releases of
+# spec-kitty-cli, spec-kitty-services and spec-kitty-events (scripts/release/build_simple_index.py).
+# Listed before PyPI, so spec-kitty-events (GitHub-released only since 12.0.0; charter 1.12.0,
+# ADR 2026-04-25-1 Amendment 2026-12-17) locks from the same index users install the CLI from,
+# with the checksum its release recorded. The index serves no other project.
+[[tool.uv.index]]
+name = "spec-kitty-release"
+url = "https://open-kitty.github.io/spec-kitty/simple/"
+
 [tool.uv.workspace]
 members = ["packages/spec-kitty-services"]
 
