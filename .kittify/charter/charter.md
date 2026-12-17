@@ -1,7 +1,16 @@
 # Spec Kitty Charter
 
 > Created: 2026-01-27
-> Version: 1.14.0
+> Version: 1.15.0
+> Updated: 2026-12-18 — the retired agent fleet leaves the charter (Operation Ghost Fleet,
+> operator commission of 2026-12-17). Collaboration Strategy no longer links the fleet's page
+> or keeps `ready-for-squad` as a workflow label, and the PR process points at the in-repo PR
+> template and PR landing runbook instead of the fleet-era planning repository's `PROGRAM.md`.
+> Programme PR Workflow also no longer says nothing on GitHub enforces the workflow: the `main`
+> rulesets require a pull request, linear history, resolved review threads and three status
+> checks (as read on 2026-12-17). The 2026-10-19 note stays as history. Version 1.15.0 (drafted as 1.13.0, which
+> #8337 reserved for it; the Captain chose 1.15.0 on 2026-12-18 because 1.14.0 landed first): a substantive governance change.
+> Proposed amendment: the operator accepts it by merging this change.
 > Updated: 2026-12-18 — the test-suite rule stands on its own after core stopped loading the
 > internal pack (#8331, Operation Saving Grace, operator decision 2026-12-17; the Captain
 > approved this follow-up, including the Doctrine Pack Tiers correction, on 2026-12-18). The
@@ -308,9 +317,7 @@ How agents and orchestrators should work so quality and context survive long mis
 ## Collaboration Strategy
 
 How missions are executed between the operator (human-in-command) and the governed
-agents working in session. The autonomous agent fleet (**SkyKitty**) is switched off; see
-[The SkyKitty agent fleet](../../docs/development/agent-fleet.md) for its former roles.
-`ready-for-squad` remains only as a human workflow-state label.
+agents working in session.
 
 - **Dispatch a governed profile to run the mission.** The operator delegates mission
   execution to a governed orchestrator; planning and tracker work runs under
@@ -322,7 +329,7 @@ agents working in session. The autonomous agent fleet (**SkyKitty**) is switched
   `issue-<n>-<slug>` branch as a pull request targeting `main`, with compact history.
 - **Draft PR first.** The implementer runs the required tests and self-review, then
   opens the PR as a draft; the lean modular CI and in-session reviewers (human or agent)
-  own review. No autonomous fleet picks the PR up.
+  own review.
 - **The operator merges.** Implementers never merge. → git/workflow discipline
   (`DIRECTIVE_045`), Agent Operating Discipline above.
 
@@ -596,11 +603,12 @@ The former `2.x` branch was merged into `main` when the SaaS transformation reac
 
 **All changes must land on `main` through a pull request. Direct pushes to `main` are never allowed — not for mission merges, hotfixes, doc updates, or any other reason.**
 
-Nothing on GitHub enforces this workflow: there is no branch protection or required
-review. The leftover workflow files still run and post check results, but nothing
-requires them to pass — a failing run has no power to block a PR. The binding process is
-[`EXPERIMENTAL-spec-kitty-planning/PROGRAM.md`](https://github.com/spec-kitty/EXPERIMENTAL-spec-kitty-planning/blob/main/PROGRAM.md)
-§5–§9.
+GitHub enforces it: the `main` rulesets require a pull request, forbid force-pushes and
+deletion, require linear history and resolved review threads, and require three status
+checks (`Clean install verification`, `router gate`, `CI Modules gate`). They require no
+approving review count; the operator merges. The PR shape is
+[`.github/PULL_REQUEST_TEMPLATE.md`](../../.github/PULL_REQUEST_TEMPLATE.md) and the landing
+steps are in [PR landing](../../docs/development/how-to/pr-landing.md).
 
 ### Agent Push Authorization (binding)
 
@@ -633,8 +641,9 @@ The 1.x/2.x branch split was originally documented in [ADR-12: Two-Branch Strate
 
 ### Pull Request Requirements
 
-- Use the exact PR body sections from programme `PROGRAM.md` §5.
-- Run the implementer tests from §6 and open complete work as a draft PR.
+- Use the exact PR body sections of `.github/PULL_REQUEST_TEMPLATE.md`.
+- Run the tests the repository's test policy requires (`AGENTS.md`, "Test policy") and open
+  complete work as a draft PR.
 - Implementers never merge; the lean modular CI and in-session reviewers (human or
   agent) own review, and the operator merges.
 
