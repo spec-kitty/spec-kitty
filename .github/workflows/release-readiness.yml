@@ -222,7 +222,8 @@ jobs:
       - name: Install the source-only guard environment
         run: |
           python -m pip install --upgrade pip
-          uv export --frozen --no-dev --no-hashes \
+          # --emit-index-url: spec-kitty-events resolves from the release index, not PyPI.
+          uv export --frozen --no-dev --no-hashes --emit-index-url \
             --no-emit-package spec-kitty-cli \
             --output-file .cutover-requirements.lock.txt
           python -m pip install -r .cutover-requirements.lock.txt
