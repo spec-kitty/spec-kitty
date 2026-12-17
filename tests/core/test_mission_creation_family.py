@@ -71,7 +71,7 @@ _FROZEN_FACADE_ATTRIBUTES = (
     "_META_KEY_CREATED_AT", "_META_KEY_MISSION_TYPE", "_MetaBuild", "_Purpose", "_Scaffold",
     "_build_create_meta", "_build_create_result",
     "_commit_coord_create_events", "_commit_create_scaffold", "_commit_failure_kind",
-    "_commit_feature_file", "_consume_pending_origin_if_present", "_create_mission_core_impl",
+    "_commit_feature_file", "_create_mission_core_impl",
     "_emit_create_events", "_failure_is_disposable_create_refusal",
     "_find_live_duplicate_mission", "_list_coordination_branches",
     "_list_mission_scaffolds", "_local_branch_exists", "_mint_protected_branch_for_topology",
@@ -99,7 +99,6 @@ _FROZEN_FACADE_ATTRIBUTES = (
 # Modules that must never be imported at module scope anywhere in the family.
 _LAZY_ONLY_MODULES = frozenset(
     {
-        "specify_cli.core.adapters",
         "specify_cli.coordination.teardown",
         "specify_cli.missions._read_path_resolver",
         "specify_cli.status",

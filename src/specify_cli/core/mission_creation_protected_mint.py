@@ -100,7 +100,7 @@ class _ProtectionProbe:
         if self._facts is None:
             self._facts = self._resolve()
         policy, primary_branch = self._facts
-        # Typed binding (the ``_consume_pending_origin_if_present`` idiom): mypy uses
+        # Typed binding: mypy uses
         # follow_imports=skip for specify_cli.*, so the decisions core reads as Any.
         protected: bool = target_is_protected(policy, target_branch, primary_branch)
         return protected

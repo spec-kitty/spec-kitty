@@ -759,11 +759,6 @@ def _build_create_payload(result: MissionCreationResult, *, implied_switch: _Imp
         "requires_agent_authoring": True,
         "plan_guard": "SPEC_NOT_SUBSTANTIVE_OR_UNCOMMITTED",
         "next_step": ("Created scaffold only. Run `/spec-kitty.specify <intent>` in your agent or edit and commit spec_file before `spec-kitty plan`."),
-        "origin_binding": {
-            "attempted": result.origin_binding_attempted,
-            "succeeded": result.origin_binding_succeeded,
-            "error": result.origin_binding_error,
-        },
         # Coordination branch (WP03 / issue #1348) — top-level field so
         # downstream tooling (lane allocator, BookkeepingTransaction, merge)
         # can read the canonical ref without re-deriving it.
@@ -1058,15 +1053,6 @@ def create_mission(
             explicit_topology=topology,
             owned_create_root=owned_create_root,
         )
-
-        # Import the tracker package here (NOT at module scope) so ``tracker/__init__.py``
-        # registers ``consume_pending_origin_impl`` with ``core.adapters`` BEFORE
-        # ``create_mission_core`` runs ``consume_pending_origin`` (register-before-use,
-        # T012). Keeping this import inside the command body — rather than at module
-        # scope — keeps the whole tracker/sync/SaaS stack off the CLI cold-start path
-        # (NFR-003), while preserving the CLI-layer placement so no CORE→INTEGRATION
-        # import edge is introduced in ``core/mission_creation.py`` (#614 leak fix).
-        import specify_cli.tracker  # noqa: F401  (import side-effect: origin-consumer registration)
 
         result = _run_create_core_phase(
             repo_root=repo_root,

@@ -318,7 +318,11 @@ from kernel.clock import now_utc_iso
 # records it), unless a merge record for the Mission already exists: ``PREFLIGHT_FAILED`` with
 # ``data.preflight_error_code`` = ``ACCEPTANCE_NOT_RECORDED`` (a new code). A call that could answer
 # ``success: true`` now refuses, so a minor bump; no field or ``error_code`` is removed or renamed.
-CONTRACT_VERSION = "1.40.0"
+# 2.0.0 (ADR 2026-12-17-1): the ``specify`` verb's success ``data`` no longer carries
+# ``origin_binding`` (``{attempted, succeeded, error}``). The pending-origin binding it reported
+# was retired with the tracker integration; since #6164 it could only read ``attempted: false``.
+# A declared removal of a field, so a major bump; no ``error_code`` is added, removed or renamed.
+CONTRACT_VERSION = "2.0.0"
 MIN_PROVIDER_VERSION = "0.1.0"
 
 # Banned flags: enforced by parse_and_validate_policy() below (a policy whose

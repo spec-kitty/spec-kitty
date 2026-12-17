@@ -31,7 +31,7 @@ It is intentionally stricter than the human-facing CLI:
 
 ## Contract Version
 
-- `CONTRACT_VERSION`: `1.40.0`
+- `CONTRACT_VERSION`: `2.0.0`
 - `MIN_PROVIDER_VERSION`: `0.1.0`
 - Startup probe: `spec-kitty orchestrator-api contract-version`
 - A `--provider-version` below `MIN_PROVIDER_VERSION`, or one that does not
@@ -393,6 +393,10 @@ constant in `src/specify_cli/orchestrator_api/envelope.py`):
   Mission whose remote is unreachable gets `ORIGIN_UNREACHABLE` here (the `spec-kitty consolidate`
   CLI checks acceptance first). A call that could answer `success: true` now refuses, so a minor bump;
   no field or `error_code` is removed or renamed.
+- `2.0.0` — the `specify` verb's success `data` no longer carries `origin_binding`
+  (`{attempted, succeeded, error}`): the pending-origin binding it reported was retired with the
+  tracker integration (ADR 2026-12-17-1), and since #6164 it could only read `attempted: false`.
+  A declared removal of a field, so a major bump; no `error_code` is added, removed or renamed.
 
 ## Experimental verbs
 
@@ -425,7 +429,7 @@ Every command returns exactly one JSON object with these 7 top-level keys:
 
 ```json
 {
-  "contract_version": "1.40.0",
+  "contract_version": "2.0.0",
   "command": "orchestrator-api.mission-state",
   "timestamp": "2026-04-08T12:00:00+00:00",
   "correlation_id": "corr-0123456789abcdef",

@@ -6,8 +6,8 @@ and there the order is pinned through its observable consequence (a branch
 still checked out cannot be deleted; a dirty worktree refuses teardown).
 Each test goes red on a planted break of its invariant.
 
-Routes are real wherever one exists (real repos, a real ``pre-commit`` hook,
-the public ``core.adapters`` pending-origin registration). One invariant has
+Routes are real wherever one exists (real repos, a real ``pre-commit`` hook).
+One invariant has
 no real route, because every disposable commit refusal raised inside the
 scaffold commit is swallowed as a bootstrap skip, so it injects one:
 
@@ -23,14 +23,12 @@ from __future__ import annotations
 
 import json
 import subprocess
-from collections.abc import Iterator
 from pathlib import Path
 from typing import Any
 
 import pytest
 
 from mission_runtime import MissionTopology
-from specify_cli.core import adapters as origin_adapters
 from specify_cli.core import mission_creation
 from specify_cli.core.mission_creation import (
     MissionAlreadyExistsError,
@@ -39,7 +37,6 @@ from specify_cli.core.mission_creation import (
     create_mission_core,
 )
 from specify_cli.git.commit_helpers import SafeCommitHeadMismatch
-from specify_cli.mission_metadata import write_meta
 from tests._factories.coord_mission import _init_repo_with_target
 
 pytestmark = [pytest.mark.integration, pytest.mark.git_repo]
@@ -266,66 +263,8 @@ def test_inv5_create_commit_boundary_spec_untracked_tasks_readme_committed(tmp_p
     assert result.uncommitted_files == [result.feature_dir / "spec.md"]
 
 
-# ---------------------------------------------------------------------------
-# 6. Meta commit after origin binding
-# ---------------------------------------------------------------------------
-
-
-class _CommitStateProbingConsumer:
-    """Pending-origin consumer that records the committed ``meta.json`` when it is called."""
-
-    def __init__(self, repo: Path) -> None:
-        self.repo = repo
-        self.committed_meta_at_call: list[dict[str, Any] | None] = []
-
-    def __call__(self, repo_root: Path, feature_dir: Path, meta: dict[str, Any]) -> tuple[bool, bool, str | None, dict[str, Any]]:
-        rel = feature_dir.relative_to(self.repo).as_posix()
-        shown = subprocess.run(
-            ["git", "-C", str(self.repo), "show", f"HEAD:{rel}/meta.json"],
-            capture_output=True,
-            text=True,
-            check=False,
-        )
-        self.committed_meta_at_call.append(json.loads(shown.stdout) if shown.returncode == 0 else None)
-        bound = dict(meta)
-        bound["origin_ticket"] = {"provider": "test", "key": "invariant-6"}
-        write_meta(feature_dir, bound)
-        return True, True, None, bound
-
-
-@pytest.fixture
-def probing_consumer(tmp_path: Path) -> Iterator[_CommitStateProbingConsumer]:
-    previous = origin_adapters._origin_consumer
-    consumer = _CommitStateProbingConsumer(tmp_path / "repo")
-    origin_adapters.register_pending_origin_consumer(consumer)
-    try:
-        yield consumer
-    finally:
-        if previous is None:
-            origin_adapters.reset_origin_consumer()
-        else:
-            origin_adapters.register_pending_origin_consumer(previous)
-
-
-def test_inv6_origin_binding_meta_commit_follows_the_binding(tmp_path: Path, probing_consumer: _CommitStateProbingConsumer) -> None:
-    """The consumer runs after the scaffold commit and before the origin-ticket meta commit:
-    at call time HEAD's ``meta.json`` has no binding; afterwards HEAD carries it, clean."""
-    repo = _init_repo_with_target(tmp_path, target_branch=_TOPIC, protected_primary=True)
-    assert probing_consumer.repo == repo
-
-    result = _create(repo, "inv-six", topology=MissionTopology.SINGLE_BRANCH, target_branch=_TOPIC)
-
-    assert len(probing_consumer.committed_meta_at_call) == 1
-    at_call = probing_consumer.committed_meta_at_call[0]
-    assert at_call is not None, "the scaffold commit (with meta.json) must precede the origin binding"
-    assert "origin_ticket" not in at_call, "the binding must not be committed before the consumer ran"
-    rel_meta = f"{_SPECS}/{result.mission_slug}/meta.json"
-    head_meta = json.loads(_git(repo, "show", f"HEAD:{rel_meta}"))
-    assert head_meta["origin_ticket"] == {"provider": "test", "key": "invariant-6"}
-    assert _git(repo, "status", "--porcelain", "--", rel_meta) == "", "meta.json must not sit modified-uncommitted after binding"
-    assert result.origin_binding_succeeded is True
-
-
+# 6. (Retired) Meta commit after origin binding: the pending-origin binding
+#    was removed with the tracker integration (ADR 2026-12-17-1).
 # ---------------------------------------------------------------------------
 # 7. mid8 derived once
 # ---------------------------------------------------------------------------

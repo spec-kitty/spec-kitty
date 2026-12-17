@@ -135,45 +135,6 @@ def test_hard_commit_failure_does_not_fanout_discarded_creation(tmp_path, monkey
     assert not emitted
 
 
-def test_origin_commit_failure_preserves_evidence_without_creation_fanout(tmp_path, monkeypatch):
-    from specify_cli.core import mission_creation
-    from specify_cli.core.adapters import register_pending_origin_consumer, reset_origin_consumer
-    from specify_cli.mission_metadata import write_meta
-    from tests.core.test_mission_create_scaffold_rollback import _init_git_repo, _mission_summary
-
-    _init_git_repo(tmp_path)
-    original_head = _git(tmp_path, "rev-parse", "HEAD").stdout
-    emitted = []
-
-    def bind(repo_root, feature_dir, meta):
-        meta["origin_ticket"] = {"id": "TEST-1"}
-        write_meta(feature_dir, meta)
-        return True, True, None, meta
-
-    # A real pending-origin consumer (the registry the tracker uses) and a
-    # real ``commit-msg`` hook that refuses the second, origin-binding commit.
-    record = _install_commit_msg_hook(tmp_path, refuse_prefix="Add origin-ticket binding for", message="injected origin commit failure")
-    monkeypatch.setattr("specify_cli.status.adapters.fire_lifecycle_fanout", lambda **kwargs: emitted.append(kwargs))
-    register_pending_origin_consumer(bind)
-    try:
-        with pytest.raises(RuntimeError, match="origin-ticket binding commit failed"):
-            mission_creation.create_mission_core(tmp_path, "origin-failure", allow_worktree_context=True, **_mission_summary("origin-failure"))
-    finally:
-        reset_origin_consumer()
-    attempts = record.read_text(encoding="utf-8").splitlines()
-    assert [line.split(" for mission ")[0] for line in attempts] == ["Add scaffold", "Add origin-ticket binding"]
-    assert not emitted
-    assert _git(tmp_path, "rev-parse", "HEAD").stdout == original_head
-    # Re-pinned (coord-artifact-single-home-01M3V4BE WP06, T032): the default
-    # (coord) topology never scaffolds ``status.events.jsonl`` under the
-    # repository-root ``kitty-specs/`` tree at all (#5440) -- it is seeded onto
-    # the coordination surface instead, and T032's rollback (this create fails
-    # and is therefore undone) tears that coordination worktree/branch down
-    # too. So, unlike the pre-WP06 single-mechanism scaffold, there is no
-    # surviving on-disk copy to find here -- the count is 0, not 1.
-    assert len(list((tmp_path / "kitty-specs").glob("*/status.events.jsonl"))) == 0
-
-
 def test_head_mismatch_bootstrap_keeps_planning_target_and_disclosure(tmp_path, monkeypatch):
     """Re-pinned (coord-artifact-single-home-01M3V4BE WP06, T032/FR-002a): same
     shape as ``test_protected_bootstrap_preserves_disclosed_local_source`` -- the
