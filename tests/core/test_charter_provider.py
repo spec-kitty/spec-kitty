@@ -78,6 +78,41 @@ class _Service:
     mission_type_state: _State = _State.ACTIVE
 
 
+class _EffectiveMissionTypesApi:
+    """The mission-type reads: a definition of three steps (one on demand) and one skeleton."""
+
+    def __init__(self, client: object) -> None:
+        pass
+
+    def get_effective_mission_type(self, activation: str, mission_type: str, _request_timeout: object) -> Any:
+        artifact = lambda key, path, blocking, template=None: types.SimpleNamespace(  # noqa: E731
+            artifact_key=key, path_pattern=path, blocking=blocking, artifact_class="output", template_path=template
+        )
+        steps = [types.SimpleNamespace(id="specify"), types.SimpleNamespace(id="plan"), types.SimpleNamespace(id="retro")]
+        definition = types.SimpleNamespace(
+            id=mission_type, schema_version="1.0", title="Checks", description="d", content=None,
+            requires_substantive_spec=True, path_conventions=None, expected_output_artifacts=[artifact("output.report", "report.md", False)],
+            steps=steps, skeletons=[types.SimpleNamespace(path="templates/spec-template.md")],
+        )  # fmt: skip
+        self._artifact = artifact
+        return types.SimpleNamespace(mission_type=definition, pack_id="foundation")
+
+    def get_effective_mission_step(self, activation: str, mission_type: str, step_id: str, _request_timeout: object) -> Any:
+        artifact = lambda key, path, template=None: types.SimpleNamespace(  # noqa: E731
+            artifact_key=key, path_pattern=path, blocking=True, artifact_class="output", template_path=template
+        )
+        outputs = {"specify": [artifact("input.spec.main", "spec.md", "templates/spec-template.md")], "plan": [artifact("output.plan.main", "plan.md")]}
+        return types.SimpleNamespace(
+            id=step_id, title=step_id.title(), description=None, role=None, on_demand=step_id == "retro",
+            prompt=f"PROMPT-{step_id}", guidelines="GUIDE" if step_id == "specify" else None,
+            expected_input_artifacts=[], expected_output_artifacts=outputs.get(step_id, []), substeps=[],
+        )  # fmt: skip
+
+    def get_effective_mission_skeleton(self, activation: str, mission_type: str, name: str, _request_timeout: object) -> Any:
+        assert name == "spec-template.md"
+        return types.SimpleNamespace(path="templates/spec-template.md", encoding="text", content="# Spec\n")
+
+
 def _client_module(service: _Service, version: str = "0.2.0rc5") -> types.ModuleType:
     module = types.ModuleType("openkitty_charter_client")
     module.__version__ = version  # type: ignore[attr-defined]
@@ -120,40 +155,9 @@ def _client_module(service: _Service, version: str = "0.2.0rc5") -> types.Module
             active = [types.SimpleNamespace(artifact_id="checks")] if service.mission_type_state is _State.ACTIVE else []
             return types.SimpleNamespace(items=active)
 
-    class EffectiveMissionTypesApi:
-        def __init__(self, client: ApiClient) -> None:
-            pass
-
-        def get_effective_mission_type(self, activation: str, mission_type: str, _request_timeout: object) -> Any:
-            artifact = lambda key, path, blocking, template=None: types.SimpleNamespace(  # noqa: E731
-                artifact_key=key, path_pattern=path, blocking=blocking, artifact_class="output", template_path=template
-            )
-            steps = [types.SimpleNamespace(id="specify"), types.SimpleNamespace(id="plan"), types.SimpleNamespace(id="retro")]
-            definition = types.SimpleNamespace(
-                id=mission_type, schema_version="1.0", title="Checks", description="d", content=None,
-                requires_substantive_spec=True, path_conventions=None, expected_output_artifacts=[artifact("output.report", "report.md", False)],
-                steps=steps, skeletons=[types.SimpleNamespace(path="templates/spec-template.md")],
-            )  # fmt: skip
-            self._artifact = artifact
-            return types.SimpleNamespace(mission_type=definition, pack_id="foundation")
-
-        def get_effective_mission_step(self, activation: str, mission_type: str, step_id: str, _request_timeout: object) -> Any:
-            artifact = lambda key, path, template=None: types.SimpleNamespace(  # noqa: E731
-                artifact_key=key, path_pattern=path, blocking=True, artifact_class="output", template_path=template
-            )
-            outputs = {"specify": [artifact("input.spec.main", "spec.md", "templates/spec-template.md")], "plan": [artifact("output.plan.main", "plan.md")]}
-            return types.SimpleNamespace(
-                id=step_id, title=step_id.title(), description=None, role=None, on_demand=step_id == "retro",
-                prompt=f"PROMPT-{step_id}", guidelines="GUIDE" if step_id == "specify" else None,
-                expected_input_artifacts=[], expected_output_artifacts=outputs.get(step_id, []), substeps=[],
-            )  # fmt: skip
-
-        def get_effective_mission_skeleton(self, activation: str, mission_type: str, name: str, _request_timeout: object) -> Any:
-            assert name == "spec-template.md"
-            return types.SimpleNamespace(path="templates/spec-template.md", encoding="text", content="# Spec\n")
-
-    for cls in (Configuration, ApiClient, ServiceApi, ActivationApi, EffectiveMissionTypesApi):
+    for cls in (Configuration, ApiClient, ServiceApi, ActivationApi):
         setattr(module, cls.__name__, cls)
+    module.EffectiveMissionTypesApi = _EffectiveMissionTypesApi  # type: ignore[attr-defined]
     module.ActivatableKind = str  # type: ignore[attr-defined]
     module.EffectiveArtifactState = str  # type: ignore[attr-defined]
     return module
