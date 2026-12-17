@@ -44,7 +44,7 @@ _Stylized splash — decorative only. Platform install paths and CLI steps are i
 
 #### From the release index (Recommended)
 
-> **Where Spec Kitty is published.** Spec Kitty is released on [GitHub Releases](https://github.com/open-kitty/spec-kitty/releases) and installed through the release index `https://open-kitty.github.io/spec-kitty/simple/`, not PyPI: versions after 4.0.0rc8 are not published to PyPI. Every install command passes that index (`--index` for uv, `--extra-index-url` for pip and pipx); the CLI's own dependencies still come from PyPI.
+> **Where Spec Kitty is published.** Spec Kitty is released on [GitHub Releases](https://github.com/open-kitty/spec-kitty/releases) and installed through the release index `https://open-kitty.github.io/spec-kitty/simple/`, not PyPI: versions after 4.0.0rc8 are not published to PyPI. Every install command passes that index (`--index` for uv, `--extra-index-url` for pip and pipx); the index also serves the CLI's `spec-kitty-events` dependency, which is released on GitHub only since 12.0.0, and the CLI's other dependencies still come from PyPI. With pip and pipx, keep `--extra-index-url`: a plain `--index-url` would hide PyPI. uv's `--index` takes `spec-kitty-cli` and `spec-kitty-events` from the release index only.
 
 > **Installing 4.0.0rc9?** The uv and pipx commands below do not install it today. Use the [verified RC9 route](#install-the-rc9-release).
 
@@ -190,21 +190,21 @@ Linux with Python 3.13.18, each in a fresh environment:
 #### From GitHub (Latest Development)
 
 Use the GitHub install path when you need the latest unreleased code from
-`main`.
+`main`. These commands also pass the release index, which serves the `spec-kitty-events` dependency.
 
 **Using pipx (preferred):**
 ```bash
-pipx install git+https://github.com/spec-kitty/spec-kitty.git
+pipx install --pip-args="--extra-index-url https://open-kitty.github.io/spec-kitty/simple/" git+https://github.com/spec-kitty/spec-kitty.git
 ```
 
 **Using uv:**
 ```bash
-uv tool install spec-kitty-cli --from git+https://github.com/spec-kitty/spec-kitty.git
+uv tool install --index https://open-kitty.github.io/spec-kitty/simple/ spec-kitty-cli --from git+https://github.com/spec-kitty/spec-kitty.git
 ```
 
 **Using pip in an activated virtual environment or managed CI Python image:**
 ```bash
-python -m pip install git+https://github.com/spec-kitty/spec-kitty.git
+python -m pip install --extra-index-url https://open-kitty.github.io/spec-kitty/simple/ git+https://github.com/spec-kitty/spec-kitty.git
 ```
 
 ### Initialize a New Project
