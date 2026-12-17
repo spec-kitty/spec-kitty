@@ -37,7 +37,7 @@ answers:
     100+ work packages without lag. No unnecessary git clones/checkouts.
   deployment_constraints: >
     Cross-platform: Linux, macOS, Windows 10+. Python 3.11+. Git required.
-    PyPI distribution via automated release workflow.
+    Verifiable release artifacts via automated release workflow.
   documentation_policy: >
     CLI commands must have clear help text with examples. Public APIs need
     docstrings. Breaking changes documented in CHANGELOG.md. Architecture

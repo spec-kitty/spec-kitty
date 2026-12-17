@@ -1,7 +1,22 @@
 # Spec Kitty Charter
 
 > Created: 2026-01-27
-> Version: 1.11.0
+> Version: 1.12.0
+> Updated: 2026-12-17 — internal package distribution is provider-neutral (the Captain's
+> Operation Clean Sweep supplement §2, Internal package distribution policy, 2026-12-17). PyPI
+> is not a publication destination or a required distribution mechanism for packages Open Kitty
+> produces. The charter states the lasting guarantee: each release is an identifiable,
+> accessible, verifiable and consumable artifact published by an automated release workflow. It
+> no longer names a provider. The current provider (GitHub Releases with checksums and the
+> release index `https://open-kitty.github.io/spec-kitty/simple/`) is an operational choice
+> recorded in ADR [`2026-12-15-1`](../../docs/adr/4.x/2026-12-15-1-distribution-moves-from-pypi-to-github-releases.md), the release workflow and `RELEASE_CHECKLIST.md`; it is not a charter
+> constraint. External dependencies keep their upstream registries. Amended in place:
+> Deployment and Constraints (the PyPI distribution line), Shared Package Boundaries (internal
+> shared packages are consumed as released artifacts from their supported distribution channel,
+> not as "PyPI packages"; this changes no dependency or lockfile, and the move of
+> `spec-kitty-events` off PyPI stays with its own transition) and Doctrine Pack Tiers (built-in
+> ships in the CLI wheel). Earlier notes stay as history. Version 1.12.0: a substantive
+> governance change. Proposed amendment: the operator accepts it by merging this change.
 > Updated: 2026-12-13 — the Burn-down Policy becomes the Allowlist Policy (operator ruling
 > 2026-12-13, "Amend and retire"; ADR `2026-09-30-1`, Amendment 2026-12-13). An allowlist is
 > held by its own gate; an entry names an owner and the condition under which it ends, with a
@@ -405,7 +420,9 @@ noted where they bind harder than advisory.
 - **Cross-platform:** Linux, macOS, Windows 10+
 - **Python 3.11+** (no legacy Python 2 support)
 - **Git required** (all worktree features depend on Git)
-- **PyPI distribution** via automated release workflow
+- **Verifiable release artifacts** via automated release workflow: every release is identifiable,
+  accessible, verifiable (checksums) and consumable with standard Python tooling. The current
+  provider is an operational choice (ADR [`2026-12-15-1`](../../docs/adr/4.x/2026-12-15-1-distribution-moves-from-pypi-to-github-releases.md)), not a charter constraint.
 
 ---
 
@@ -415,7 +432,7 @@ noted where they bind harder than advisory.
 
 `spec-kitty-events` and `spec-kitty-tracker` are true external package dependencies for the Spec Kitty CLI. Treat them like normal third-party Python libraries with Spec Kitty-owned governance:
 
-- Consume released PyPI packages through the normal dependency graph.
+- Consume released artifacts from the package's supported distribution channel through the normal dependency graph.
 - Do not vendor their source into the CLI package.
 - Do not commit path dependencies, editable installs, or moving branch refs for production or release builds.
 - Use SemVer-compatible dependency ranges in library/package metadata where compatibility allows; keep exact artifact resolution in lockfiles and release records.
@@ -430,7 +447,7 @@ core, the shared `domain-model` and `event-log` libraries, and the `mission-stat
 native binaries, a JVM jar, contract bundles and conformance fixtures, each with a sha256). Core
 consumes `spec-kitty-events` as two artifact kinds:
 
-- **the PyPI package**, a SemVer range plus `uv.lock`, unchanged;
+- **the Python package**, a SemVer range plus `uv.lock`, unchanged;
 - **the pinned service build**, which core pins with one lockfile per service
   (`pins/<service>.source.yaml`: tag, commit and per-asset sha256), bumped only through
   `spec-kitty service vendor`. The mechanism is built (#6590). The first pin is vendored:
@@ -491,7 +508,7 @@ Doctrine packs are tiered by audience, and the boundary is binding (ADR
 explainer `packs/internal/README.md`):
 
 - **`packs/built-in/` is public product doctrine** shipped to every consumer in
-  the PyPI wheel (single-rooted, resolved by a kernel ancestor-walk). Only
+  the CLI wheel (single-rooted, resolved by a kernel ancestor-walk). Only
   doctrine that should govern *every downstream Spec Kitty user* belongs here.
 - **`packs/internal/` is the org-tier maintainer pack** — how *we* (the Spec
   Kitty core team) land PRs, triage the tracker, calibrate P0/escalation, keep
