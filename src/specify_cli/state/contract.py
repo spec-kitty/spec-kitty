@@ -865,11 +865,18 @@ STATE_SURFACES: tuple[StateSurface, ...] = (
         path_pattern="~/.spec-kitty/credentials",
         root=StateRoot.GLOBAL_SYNC,
         format=StateFormat.TOML,
-        authority=AuthorityClass.SECRET,
+        authority=AuthorityClass.DEPRECATED,
         git_class=GitClass.OUTSIDE_REPO,
-        owner_module="tracker/credentials",
-        creation_trigger="spec-kitty tracker bind",
-        cleanup_policy=CleanupPolicy(RetentionRule.NEVER),
+        owner_module="legacy",
+        creation_trigger="historical",
+        deprecated=True,
+        notes=(
+            "Historical residue: written by the retired tracker integration "
+            "(tracker/credentials, ADR 2026-12-17-1) and, before #6164, by the "
+            "hosted authentication; may still hold tokens. No current module "
+            "reads, rewrites or deletes it: the operator removes it by hand."
+        ),
+        cleanup_policy=CleanupPolicy(RetentionRule.RETIRED),
     ),
     # -----------------------------------------------------------------------
     # The lamport_clock through scoped_queue and project_sync_store through
@@ -877,8 +884,9 @@ STATE_SURFACES: tuple[StateSurface, ...] = (
     # the hosted CLI<->SaaS sync transport deleted in #114 (clock, offline
     # queue, sync daemon, ProjectSyncStore, machine layout generation,
     # project-store migration). They are frozen/historical and fully
-    # tombstoned: no current module creates or reads any of these paths, and
-    # tracker_cache above remains a live AUTHORITATIVE surface.
+    # tombstoned: no current module creates or reads any of these paths. The
+    # tracker surfaces above (sync_credentials, tracker_cache) were tombstoned
+    # with the tracker integration (ADR 2026-12-17-1).
     # -----------------------------------------------------------------------
     StateSurface(
         name="lamport_clock",
@@ -962,11 +970,18 @@ STATE_SURFACES: tuple[StateSurface, ...] = (
         path_pattern="~/.spec-kitty/trackers/<scope>.db",
         root=StateRoot.GLOBAL_SYNC,
         format=StateFormat.SQLITE,
-        authority=AuthorityClass.AUTHORITATIVE,
+        authority=AuthorityClass.DEPRECATED,
         git_class=GitClass.OUTSIDE_REPO,
-        owner_module="tracker/store",
-        creation_trigger="tracker sync or cache init",
-        cleanup_policy=CleanupPolicy(RetentionRule.MANUAL),
+        owner_module="legacy",
+        creation_trigger="historical",
+        deprecated=True,
+        notes=(
+            "Historical residue: the retired tracker integration's cache, "
+            "checkpoints and Work Package mappings (tracker/store, ADR "
+            "2026-12-17-1). The mappings are the operator's own record; no "
+            "current module reads, rewrites or deletes the file."
+        ),
+        cleanup_policy=CleanupPolicy(RetentionRule.RETIRED),
     ),
     StateSurface(
         name="project_sync_store",

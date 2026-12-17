@@ -67,10 +67,9 @@ dependencies = [
     "pydantic>=2.0",
     "packaging>=23.0",
     "psutil>=5.9.0",  # Cross-platform process management
-    # spec-kitty-events / spec-kitty-tracker: public shared-package
-    # dependencies. Their public-surface contracts are pinned in
-    # tests/contract/spec_kitty_events_consumer/ and
-    # tests/contract/spec_kitty_tracker_consumer/. spec-kitty-runtime is
+    # spec-kitty-events: public shared-package dependency. Its public-surface
+    # contract is pinned in tests/contract/spec_kitty_events_consumer/.
+    # spec-kitty-runtime is
     # intentionally absent: the CLI's runtime surface is internalized under
     # src/runtime/next/ (see WP01 of mission
     # shared-package-boundary-cutover-01KQ22DS), and absence is enforced by
@@ -80,7 +79,6 @@ dependencies = [
     # 12.0.0 spec-kitty-events is released on GitHub only; the release index
     # (below, and the index users install the CLI from) serves those releases.
     "spec-kitty-events>=12.0.0,<13",
-    "spec-kitty-tracker>=0.5.2,<0.6",
     "toml>=0.10.2",  # Config file parsing
     "tomli-w>=1.0.0",  # TOML write serialiser (stdlib tomllib is read-only)
     "requests>=2.33.0",  # HTTP client for charter pack https/api sources (CVE-2026-25645 fix)
@@ -729,12 +727,6 @@ exclude = [
     "src/specify_cli/tool_surface/providers/managed_skills.py",
     "src/specify_cli/tool_surface/providers/plugin_bundle.py",
     "src/specify_cli/tool_surface/status.py",
-    "src/specify_cli/tracker/config.py",
-    "src/specify_cli/tracker/egress_verdict.py",
-    "src/specify_cli/tracker/gateway.py",
-    "src/specify_cli/tracker/local_service.py",
-    "src/specify_cli/tracker/service.py",
-    "src/specify_cli/tracker/store.py",
     "src/specify_cli/upgrade/detector.py",
     "src/specify_cli/upgrade/metadata.py",
     "src/specify_cli/upgrade/migrations/__init__.py",
@@ -857,7 +849,6 @@ exclude = [
     "tests/architectural/test_suite_jobs_gate_blocking.py",
     "tests/architectural/test_tid251_enforcement.py",
     "tests/architectural/test_topology_inference_retired.py",
-    "tests/architectural/test_tracker_egress_guards_3108.py",
     "tests/architectural/test_unregistered_shim_scanner.py",
     "tests/architectural/test_untrusted_path_containment.py",
     "tests/architectural/test_verdict_vocab_single_source.py",
@@ -1160,7 +1151,6 @@ exclude = [
     "tests/concurrency/test_ensure_runtime_concurrent.py",
     "tests/context/test_mission_resolver.py",
     "tests/contract/spec_kitty_events_consumer/test_consumer_contract.py",
-    "tests/contract/spec_kitty_tracker_consumer/test_consumer_contract.py",
     "tests/contract/test_charter_compact_includes_section_anchors.py",
     "tests/contract/test_cross_repo_consumers.py",
     "tests/contract/test_events_envelope_matches_resolved_version.py",
@@ -1220,7 +1210,6 @@ exclude = [
     "tests/docs/test_no_retrospect_preview.py",
     "tests/docs/test_readme_canonical_path.py",
     "tests/docs/test_sync_changelog.py",
-    "tests/docs/test_tracker_egress_upgrade_note_3108.py",
     "tests/doctor/test_identity_audit.py",
     "tests/dossier/test_determinism.py",
     "tests/dossier/test_events.py",
@@ -2324,7 +2313,6 @@ module = [
     "specify_cli.cli.commands.init",
     "specify_cli.cli.commands.merge",
     "specify_cli.cli.commands.next_cmd",
-    "specify_cli.cli.commands.tracker",
     "specify_cli.cli.commands.upgrade",
     "specify_cli.cli.ui",
     "specify_cli.core.context_validation",
@@ -2349,9 +2337,6 @@ module = [
     "specify_cli.scripts.validate_encoding",
     "specify_cli.status.validate",
     "specify_cli.template.github_client",
-    "specify_cli.tracker.factory",
-    "specify_cli.tracker.service",
-    "specify_cli.tracker.store",
     "specify_cli.upgrade.migrations.m_0_9_1_complete_lane_migration",
     "specify_cli.verify_enhanced",
 ]
@@ -2492,7 +2477,6 @@ also_copy = [
     "src/specify_cli/missions/",  # Copy missions
     "src/specify_cli/upgrade/",  # Copy upgrade system
     "src/specify_cli/runtime/",  # Copy runtime
-    "src/specify_cli/tracker/",  # Copy tracker
     "src/specify_cli/events/",  # Copy events
     "src/specify_cli/dossier/",  # Copy dossier
     "src/specify_cli/orchestrator_api/",  # Copy orchestrator API

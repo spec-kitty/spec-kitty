@@ -27,9 +27,9 @@ Concretely, after this release:
   `pipx install spec-kitty-cli` for the CLI; `python -m pip install
   spec-kitty-cli` remains supported inside a virtual environment or another
   intentionally managed Python environment.
-- `spec-kitty-events` and `spec-kitty-tracker` are pulled in transitively
-  with current 3.2 compatibility ranges (`>=5.2.0,<6.0.0` for events and the tracker range declared by the release,
-  respectively); exact versions live in `uv.lock`.
+- `spec-kitty-events` is pulled in transitively with the compatibility range
+  declared by the release; exact versions live in `uv.lock`. (`spec-kitty-tracker`
+  was also pulled in until the tracker integration was retired, ADR 2026-12-17-1.)
 - `spec-kitty-runtime` is not installed and is not referenced.
 
 ## Action required
@@ -83,8 +83,7 @@ The repo's CI runs an automated equivalent of this check on every PR
 
 ## Developer workflows
 
-If you work across `spec-kitty-cli` and `spec-kitty-events` /
-`spec-kitty-tracker` simultaneously (e.g. testing an unreleased events
+If you work across `spec-kitty-cli` and `spec-kitty-events` simultaneously (e.g. testing an unreleased events
 contract change), see
 [`docs/development/local-overrides.md`](https://github.com/spec-kitty/spec-kitty/blob/main/docs/development/local-overrides.md)
 for editable-install patterns that don't pollute committed config.

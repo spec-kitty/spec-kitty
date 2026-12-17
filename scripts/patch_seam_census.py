@@ -73,7 +73,7 @@ from scripts.check_patch_targets import (  # noqa: E402
 
 # Installed distributions and test-tree roots that are first-party but are not
 # directories under src/. Declared, not inferred, so the boundary is auditable.
-_DECLARED_EXTRA_ROOTS = frozenset({"tests", "spec_kitty_events", "spec_kitty_tracker"})
+_DECLARED_EXTRA_ROOTS = frozenset({"tests", "spec_kitty_events"})
 
 # Attribute names that constitute a "sleep seam". `_sleep` is the module-local
 # alias form; `sleep` covers the reach-through `time.sleep` shape.

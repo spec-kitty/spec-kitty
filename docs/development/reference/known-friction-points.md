@@ -116,8 +116,8 @@ closed — so the "known reds" below are already a different set than a month ag
   --agent-output docs/api/agent-subcommands.md` explicitly.
 - **Shared-package boundary:** anchor new runtime code in
   `src/runtime/next/_internal_runtime/`; the old `src/specify_cli/next/` shim
-  was removed on 2026-07-03 — do not recreate it. Consume events / tracker
-  only via `spec_kitty_events.*` / `spec_kitty_tracker.*`.
+  was removed on 2026-07-03 — do not recreate it. Consume events
+  only via `spec_kitty_events.*`.
 - **A pyenv-scoped editable `spec-kitty-cli` install shadows a pipx install.**
   Recurring: if `pyenv` manages the Python version active for this repo (a
   `.python-version` file, or `pyenv local`), an editable install left in that

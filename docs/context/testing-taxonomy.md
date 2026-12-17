@@ -60,8 +60,8 @@ The categories below are listed by the question they answer.
 
 | | |
 |---|---|
-| **Definition** | A consumer-surface test that pins the shape of an external public API this project depends on (currently the `spec-kitty-events` and `spec-kitty-tracker` PyPI packages and the pinned service assets). The test fails when an upstream contract changes in a way that would break this CLI's consumption. |
-| **Use when** | You are asserting that a serialized event envelope matches a published schema, that a tracker bind payload carries the right keys, or that a fixture from `contracts/fixtures/` validates against a Pydantic model from `spec_kitty_events`. |
+| **Definition** | A consumer-surface test that pins the shape of an external public API this project depends on (currently the `spec-kitty-events` PyPI package and the pinned service assets). The test fails when an upstream contract changes in a way that would break this CLI's consumption. |
+| **Use when** | You are asserting that a serialized event envelope matches a published schema, or that a fixture from `contracts/fixtures/` validates against a Pydantic model from `spec_kitty_events`. |
 | **Do NOT use when** | The test exercises *internal* CLI-only behavior with no external contract — that is `unit` or `integration`. The test exercises a runtime end-to-end flow — that is `e2e`. |
 | **CI role** | A contract failure is by definition a blocking upstream regression. No CI `-m contract` gate exists today; contract tests run by path in the module matrix. |
 | **Context** | Testing Taxonomy |

@@ -1,4 +1,8 @@
-"""Keep every production root on the public events/tracker package boundary."""
+"""Keep every production root on the public events package boundary.
+
+(The file name predates the tracker retirement, ADR 2026-12-17-1, which
+removed the ``spec_kitty_tracker`` dependency.)
+"""
 
 from __future__ import annotations
 
@@ -11,7 +15,7 @@ from tests.architectural.test_shared_package_boundary import _PRODUCTION_ROOTS
 
 pytestmark = pytest.mark.architectural
 
-_PACKAGES = ("spec_kitty_events", "spec_kitty_tracker")
+_PACKAGES = ("spec_kitty_events",)
 
 
 def _is_private_segment(segment: str) -> bool:
@@ -26,7 +30,7 @@ def _is_private_module(module: str) -> bool:
 
 
 def _private_imports(paths: list[Path]) -> list[str]:
-    """Report private events/tracker imports: a private module path or a private imported name.
+    """Report private events imports: a private module path or a private imported name.
 
     The gate checks ``alias.name`` (the name taken from the package), never
     ``asname``, so ``from pkg import public as _local`` stays clean and
@@ -96,7 +100,7 @@ def _private_attribute_findings(path: Path, tree: ast.Module) -> list[str]:
     return found
 
 
-def test_cli_never_imports_private_events_or_tracker_names(tmp_path: Path) -> None:
+def test_cli_never_imports_private_events_names(tmp_path: Path) -> None:
     """Scan every production root and prove the same oracle rejects planted bypasses."""
     corpus = sorted(path for root in _PRODUCTION_ROOTS for path in root.rglob("*.py"))
     assert corpus
@@ -117,7 +121,6 @@ def test_cli_never_imports_private_events_or_tracker_names(tmp_path: Path) -> No
 
     for index, (source, expected) in enumerate(
         (
-            ("from spec_kitty_tracker._internal.store import TrackerStore\n", "spec_kitty_tracker._internal.store"),
             (
                 "from spec_kitty_events.conformance.validators import _EVENT_TYPE_TO_MODEL\n",
                 "spec_kitty_events.conformance.validators._EVENT_TYPE_TO_MODEL",

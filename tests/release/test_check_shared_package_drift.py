@@ -61,8 +61,6 @@ def write_manifest(
     *,
     events_range: str = ">=4.0.0,<5.0.0",
     events_version: str = "4.0.0",
-    tracker_range: str = ">=0.4,<0.5",
-    tracker_version: str = "0.4.2",
 ) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(
@@ -75,11 +73,6 @@ def write_manifest(
                         "package": "spec-kitty-events",
                         "cli_range": events_range,
                         "locked_version": events_version,
-                    },
-                    {
-                        "package": "spec-kitty-tracker",
-                        "cli_range": tracker_range,
-                        "locked_version": tracker_version,
                     },
                 ],
                 "retired_packages": [
@@ -124,14 +117,12 @@ def test_shared_package_drift_passes_with_aligned_sources(tmp_path: Path) -> Non
         cli,
         dependencies=[
             "spec-kitty-events>=4.0.0,<5.0.0",
-            "spec-kitty-tracker>=0.4,<0.5",
         ],
     )
     write_lockfile(
         lockfile,
         versions={
             "spec-kitty-events": "4.0.0",
-            "spec-kitty-tracker": "0.4.2",
         },
     )
     write_pyproject(runtime, dependencies=["spec-kitty-events==3.3.0"])
@@ -159,7 +150,6 @@ def test_shared_package_drift_fails_when_override_remains(tmp_path: Path) -> Non
         cli,
         dependencies=[
             "spec-kitty-events>=4.0.0,<5.0.0",
-            "spec-kitty-tracker>=0.4,<0.5",
         ],
         overrides=["spec-kitty-events==3.2.0"],
     )
@@ -167,7 +157,6 @@ def test_shared_package_drift_fails_when_override_remains(tmp_path: Path) -> Non
         lockfile,
         versions={
             "spec-kitty-events": "4.0.0",
-            "spec-kitty-tracker": "0.4.2",
         },
     )
     write_pyproject(runtime, dependencies=["spec-kitty-events==3.2.0"])
@@ -195,14 +184,12 @@ def test_shared_package_drift_fails_when_runtime_dependency_remains(tmp_path: Pa
         dependencies=[
             "spec-kitty-events>=4.0.0,<5.0.0",
             "spec-kitty-runtime==0.4.5",
-            "spec-kitty-tracker>=0.4,<0.5",
         ],
     )
     write_lockfile(
         lockfile,
         versions={
             "spec-kitty-events": "4.0.0",
-            "spec-kitty-tracker": "0.4.2",
         },
     )
 
@@ -226,14 +213,12 @@ def test_shared_package_drift_fails_when_cli_constraint_is_unbounded(tmp_path: P
         cli,
         dependencies=[
             "spec-kitty-events>=4.0.0",
-            "spec-kitty-tracker>=0.4,<0.5",
         ],
     )
     write_lockfile(
         lockfile,
         versions={
             "spec-kitty-events": "4.0.0",
-            "spec-kitty-tracker": "0.4.2",
         },
     )
 
@@ -258,21 +243,18 @@ def test_shared_package_drift_fails_when_cli_range_does_not_match_manifest(
         tmp_path / ".kittify" / "release" / "shared-package-compatibility.json",
         events_range=">=5.2.0,<6.0.0",
         events_version="5.2.0",
-        tracker_version="0.4.2",
     )
 
     write_pyproject(
         cli,
         dependencies=[
             "spec-kitty-events>=4.0.0,<5.0.0",
-            "spec-kitty-tracker>=0.4,<0.5",
         ],
     )
     write_lockfile(
         lockfile,
         versions={
             "spec-kitty-events": "5.2.0",
-            "spec-kitty-tracker": "0.4.2",
         },
     )
 
@@ -302,14 +284,12 @@ def test_shared_package_drift_fails_when_lock_does_not_match_manifest(
         cli,
         dependencies=[
             "spec-kitty-events>=4.0.0,<5.0.0",
-            "spec-kitty-tracker>=0.4,<0.5",
         ],
     )
     write_lockfile(
         lockfile,
         versions={
             "spec-kitty-events": "4.0.0",
-            "spec-kitty-tracker": "0.4.2",
         },
     )
 
@@ -335,22 +315,18 @@ def test_shared_package_drift_fails_on_cli_direct_reference(
         tmp_path / ".kittify" / "release" / "shared-package-compatibility.json",
         events_range=">=9,<10",
         events_version="9.1.4",
-        tracker_range=">=0.5.2,<0.6",
-        tracker_version="0.5.2",
     )
 
     write_pyproject(
         cli,
         dependencies=[
             "spec-kitty-events @ git+https://github.com/spec-kitty/spec-kitty-events@9fe707345469aaaf5d232247724a0e6a08925645",
-            "spec-kitty-tracker>=0.5.2,<0.6",
         ],
     )
     write_lockfile(
         lockfile,
         versions={
             "spec-kitty-events": "9.1.4",
-            "spec-kitty-tracker": "0.5.2",
         },
     )
 
@@ -425,12 +401,11 @@ def _release_index_fixture(tmp_path: Path, *, registry: str, wheel_hash: str) ->
     """pyproject, lock and manifest for Events served by the release index (charter 1.12.0)."""
     cli = tmp_path / "pyproject.toml"
     lockfile = tmp_path / "uv.lock"
-    write_pyproject(cli, dependencies=["spec-kitty-events>=12.0.0,<13", "spec-kitty-tracker>=0.4,<0.5"])
+    write_pyproject(cli, dependencies=["spec-kitty-events>=12.0.0,<13"])
     lockfile.write_text(
         'version = 1\nrevision = 3\nrequires-python = ">=3.11"\n\n'
         f'[[package]]\nname = "spec-kitty-events"\nversion = "12.0.0"\nsource = {{ registry = "{registry}" }}\n'
-        f'wheels = [\n    {{ url = "{_EVENTS_WHEEL}", hash = "sha256:{wheel_hash}" }},\n]\n\n'
-        '[[package]]\nname = "spec-kitty-tracker"\nversion = "0.4.2"\nsource = { registry = "https://pypi.org/simple" }\n',
+        f'wheels = [\n    {{ url = "{_EVENTS_WHEEL}", hash = "sha256:{wheel_hash}" }},\n]\n',
         encoding="utf-8",
     )
     manifest = tmp_path / ".kittify" / "release" / "shared-package-compatibility.json"

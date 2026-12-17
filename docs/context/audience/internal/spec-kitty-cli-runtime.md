@@ -28,7 +28,7 @@ audience:
 
 - **Role Focus**: Command orchestration, policy execution, and artifact consistency.
 - **Primary Function**: Validates prerequisites, decides the next step of each Mission (`spec-kitty next`), and records state transitions.
-- **Environment / Context**: Local-first repository workflows with optional external integrations, such as local issue-tracker bindings (`spec-kitty tracker`). The hosted surfaces were removed from open-core in #6164.
+- **Environment / Context**: Local-first repository workflows. The hosted surfaces were removed from open-core in #6164, and the tracker integration was retired with ADR 2026-12-17-1.
 
 ---
 

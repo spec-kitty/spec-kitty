@@ -489,7 +489,6 @@ modules:
   - src/specify_cli/skills/**
   - src/specify_cli/task_utils/**
   - src/specify_cli/template/**
-  - src/specify_cli/tracker/**
   - src/specify_cli/validators/**
   - src/specify_cli/workspace/**
   cov_targets:
@@ -504,7 +503,6 @@ modules:
   - specify_cli.skills
   - specify_cli.task_utils
   - specify_cli.template
-  - specify_cli.tracker
   - specify_cli.validators
   - specify_cli.workspace
   tier: standard
@@ -529,12 +527,10 @@ modules:
   - src/kernel/**
   - src/specify_cli/skills/**
   - src/specify_cli/task_utils/**
-  - src/specify_cli/tracker/**
   cov_targets:
   - kernel
   - specify_cli.skills
   - specify_cli.task_utils
-  - specify_cli.tracker
   tier: standard
   shard_count: 1
 - module: glossary
@@ -807,7 +803,6 @@ modules:
   - src/specify_cli/migration/**
   - src/specify_cli/mission_loader/**
   - src/specify_cli/task_utils/**
-  - src/specify_cli/tracker/**
   - src/specify_cli/workspace/**
   cov_targets:
   - specify_cli.status
@@ -821,7 +816,6 @@ modules:
   - specify_cli.migration
   - specify_cli.mission_loader
   - specify_cli.task_utils
-  - specify_cli.tracker
   - specify_cli.workspace
   tier: standard
   shard_count: 1
@@ -1255,7 +1249,6 @@ out_of_matrix_test_dirs:
   - tests/mission
   - tests/paths
   - tests/policy
-  - tests/tracker
 
 - reason: >-
     Sharpen-reason (spec-kitty#4374 disposition ledger, WP01/T004 EG2 marker-presence
@@ -1330,7 +1323,6 @@ out_of_matrix_test_dirs:
   - tests/compat
   - tests/concurrency
   - tests/context
-  - tests/contract/spec_kitty_tracker_consumer
   - tests/cross_branch
   - tests/cross_cutting/packaging
   - tests/cross_cutting/versioning
@@ -1545,7 +1537,6 @@ special_tiers:
       - {gate: tests/architectural/test_status_path_ordering_claims.py, globs: ['docs/adr/4.x/**']}
       - {gate: tests/architectural/test_timing_coverage_invariant.py, globs: ['tests/**']}
       - {gate: tests/architectural/test_tmp_path_cache_key_collision_risk.py, globs: ['tests/**']}
-      - {gate: tests/architectural/test_tracker_egress_guards_3108.py, globs: ['tests/**']}
       - {gate: tests/architectural/test_transition_guard_shrink_only.py, globs: ['**']}
       - {gate: tests/architectural/test_universe_store.py, globs: ['.gitignore']}
       - {gate: tests/architectural/test_upgrade_recovery_preservation.py, globs: ['kitty-specs/**', 'kitty-ops/**', '.kittify/missions/**', 'docs/archive/program-evidence/**']}

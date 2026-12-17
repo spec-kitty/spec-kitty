@@ -25,10 +25,7 @@ from packaging.requirements import Requirement
 from packaging.specifiers import SpecifierSet
 from packaging.version import Version
 
-PACKAGES = (
-    "spec-kitty-events",
-    "spec-kitty-tracker",
-)
+PACKAGES = ("spec-kitty-events",)
 RETIRED_PACKAGES = ("spec-kitty-runtime",)
 INSTALLED_DRIFT_REMEDIATION = "Run `uv sync --extra test --extra lint` before collecting release evidence."
 def parse_args() -> argparse.Namespace:
@@ -417,7 +414,6 @@ def main() -> int:
     summary: list[str] = [
         f"release train: {manifest.get('release_train', 'unknown')}",
         f"cli spec-kitty-events: {cli_constraints['spec-kitty-events']} (uv.lock {lock_versions['spec-kitty-events']})",
-        f"cli spec-kitty-tracker: {cli_constraints['spec-kitty-tracker']} (uv.lock {lock_versions['spec-kitty-tracker']})",
         "cli spec-kitty-runtime: retired / not a dependency",
     ]
     for package, version in lock_versions.items():

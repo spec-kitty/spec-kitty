@@ -3,8 +3,9 @@
 ``auth``, ``issue-search``, ``live-work``, ``moments``, ``routes`` and
 ``zeitgeist`` were the hidden hosted CLI entries. #6164 removed them outright:
 they are no longer registered at all (not merely hidden), so they cannot be
-invoked by name, and the visible commands that share the tracker surface
-(``tracker`` for its local providers) stay registered.
+invoked by name, and the unrelated visible commands stay registered. (The
+``tracker`` group that once shared their surface was retired later, ADR
+2026-12-17-1; ``tests/architectural/test_no_retired_subsystems.py`` keeps it out.)
 """
 
 from __future__ import annotations
@@ -46,9 +47,8 @@ def test_removed_hosted_surfaces_are_not_registered(monkeypatch: pytest.MonkeyPa
 
 
 def test_non_hosted_commands_stay_registered(monkeypatch: pytest.MonkeyPatch) -> None:
-    # tracker keeps its local providers (beads, fp); research/implement are unaffected.
+    # research/implement are unaffected by the hosted removal.
     names = _registered_names(_registered_root(monkeypatch))
-    assert "tracker" in names
     assert "implement" in names
     assert "research" in names
 

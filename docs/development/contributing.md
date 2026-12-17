@@ -169,7 +169,6 @@ sources `uv.lock` records — **no SSH access or special repository permissions 
 required for local development**:
 
 - **[spec-kitty-events](https://github.com/open-kitty/spec-kitty-events)** — event system and mission-next integration.
-- **spec-kitty-tracker** — tracker consumer surface.
 
 Compatibility ranges are declared in `pyproject.toml`; exact pinned versions live
 in `uv.lock`.

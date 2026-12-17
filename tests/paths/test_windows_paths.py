@@ -27,7 +27,6 @@ def test_get_runtime_root_on_windows(tmp_path: Path, monkeypatch: pytest.MonkeyP
     assert root.platform == "win32"
     assert root.base == fake_localappdata / "spec-kitty"
     assert root.auth_dir == root.base / "auth"
-    assert root.tracker_dir == root.base / "tracker"
     assert root.cache_dir == root.base / "cache"
 
 

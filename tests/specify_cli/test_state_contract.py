@@ -73,9 +73,16 @@ def test_all_git_classes_used():
 
 
 def test_all_authority_classes_used():
-    """At least one surface per AuthorityClass value."""
+    """At least one surface per AuthorityClass value.
+
+    SECRET is exempt: its only surface, ``sync_credentials``, was tombstoned
+    with the tracker integration (ADR 2026-12-17-1) and so carries DEPRECATED.
+    The value stays for the next surface that holds secrets.
+    """
     authorities_used = {s.authority for s in STATE_SURFACES}
     for auth in AuthorityClass:
+        if auth is AuthorityClass.SECRET:
+            continue
         assert auth in authorities_used, f"AuthorityClass.{auth.name} has no surfaces"
 
 
@@ -534,6 +541,8 @@ def test_section_e_historical_sync_rows_are_fully_tombstoned():
         "project_sync_layout_generation_lock",
         "project_sync_layout_generation_marker",
         "project_sync_migration_reports",
+        # Tombstoned with the tracker integration (ADR 2026-12-17-1).
+        "tracker_cache",
     }
     for name in historical_names:
         surface = surfaces_by_name[name]
@@ -557,10 +566,9 @@ def test_section_e_historical_sync_rows_are_fully_tombstoned():
         for names in authority_names.values()
         for name in historical_names
     )
-    tracker_cache = surfaces_by_name["tracker_cache"]
-    assert tracker_cache.authority is AuthorityClass.AUTHORITATIVE
-    assert tracker_cache.deprecated is False
-    assert tracker_cache.name in authority_names[AuthorityClass.AUTHORITATIVE]
+    credentials = surfaces_by_name["sync_credentials"]
+    assert credentials.authority is AuthorityClass.DEPRECATED
+    assert credentials.deprecated is True
 
 
 def test_section_f_global_runtime_present():

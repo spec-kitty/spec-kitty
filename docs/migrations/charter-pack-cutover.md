@@ -213,7 +213,6 @@ Every old spelling exits 2 as an unknown command. Replace it with the new one.
 | `spec-kitty doctrine fetch` / `new` / `validate` / `org init` / `org validate` | `spec-kitty charter fetch` / `new` / `validate` / `org init` / `org validate` | |
 | `spec-kitty doctrine mission-type list` | `spec-kitty charter mission-type list --include-inactive` | |
 | `spec-kitty doctor doctrine [--json]` | `spec-kitty doctor charter-packs [--json]` | JSON keys unchanged. |
-| `spec-kitty tracker bind --doctrine-mode <m>` | `spec-kitty tracker bind --ownership-mode <m>` | The `doctrine_mode` JSON key is gone; read `ownership_mode`. |
 | `spec-kitty doctor tool-surfaces --kind doctrine-skill` | `spec-kitty doctor tool-surfaces --kind charter-skill` | Kind value `charter_skill`; surface ids contain `.charter_skill.`. |
 
 `spec-kitty charter pack list --json` now prints `{"packs": [{"name", "tier", "root", "presets": [{"name", "description", "path"}]}]}`.
