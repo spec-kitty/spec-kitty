@@ -50,6 +50,11 @@ REVIEWED_LANES: frozenset[str] = frozenset({"approved", "done"})
 #: The one definition of this set: import it, do not retype it.
 NEVER_STARTED_LANES: frozenset[str] = frozenset(lane.value for lane in (_PackageLane.PLANNED, _PackageLane.BLOCKED, _PackageLane.CANCELED))
 
+#: The lanes a work package that never started may have LEFT: the never-started lanes
+#: plus the pre-finalize ``genesis``. A transition out of any other lane proves the
+#: work package started, even when the event into that lane is missing (#8274, #8309).
+NEVER_STARTED_FROM_LANES: frozenset[str] = NEVER_STARTED_LANES | NON_AUTHORABLE_LANES
+
 #: The ``reason_source`` discriminator value that marks a canceled event's
 #: reason as operator-authored (as opposed to the CLI's auto-synthesized
 #: default). Projected onto the reduced snapshot by
