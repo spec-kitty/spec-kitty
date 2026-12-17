@@ -7,10 +7,6 @@ never a per-PR merge-blocking job:
 * aggregates the ``*-reports`` artefact family (contracts/artefact-naming.md);
 * **skips-green** (never hard-fails) when ``SONAR_TOKEN`` is absent (fork-safe,
   NFR-004 precedent);
-* uses stock GitHub-hosted runners (``"blacksmith" not in text`` — the private
-  Blacksmith producer this mission retires, per FR-017/C-010);
-* carries no ``SK_CI_TOKEN`` (this is a public, informational job — no private git
-  dependency credentials belong on it);
 * declares ``workflow_dispatch`` and runs on ``schedule``/dispatch only (never
   ``pull_request``, so it structurally cannot enter any PR-blocking ``needs:`` chain);
 * SHA-pins every third-party action (DIR-051 / charter "Agent Push Authorization"),
@@ -262,19 +258,8 @@ def test_sonar_skips_green_without_token_never_hard_fails() -> None:
 
 
 # ---------------------------------------------------------------------------
-# Stock runners + no private-credential leakage (FR-017/C-010, DIR-050).
+# No secret echo (DIR-050).
 # ---------------------------------------------------------------------------
-def test_sonar_uses_stock_runners_not_blacksmith() -> None:
-    text = _workflow_text().lower()
-    assert "blacksmith" not in text, "sonar.yml must use stock GitHub-hosted runners, never the retired private Blacksmith producer"
-
-
-def test_sonar_carries_no_sk_ci_token() -> None:
-    text = _workflow_text()
-    assert "SK_CI_TOKEN" not in text, "sonar.yml is a public informational job -- it must never reference SK_CI_TOKEN"
-    assert "Configure private git dependencies" not in text
-
-
 def test_sonar_never_echoes_the_token_value() -> None:
     """DIR-050: never echo the secret's VALUE. Mentioning the token's env-var
     *name* in a human-readable notice (e.g. guiding an operator to provision

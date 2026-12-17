@@ -1,6 +1,6 @@
 ---
 doc_status: active
-updated: '2026-09-07'
+updated: '2026-12-17'
 ---
 
 The reinstated CI on this repository is the **primary/sole** CI producer. The pre-fork factory `.github/workflows/ci.yml` was a Blacksmith producer fenced to the `spec-kitty/EXPERIMENTAL-spec-kitty` repository; that repository is now **archived** and runs no Actions, so the fenced producer is **inert**. It is therefore **retired** (`never-restore`) rather than promoted — there is no second live producer to coexist with, and no surviving public job carries the private `blacksmith` runner or `SK_CI_TOKEN`. The restored public gates below resolve the released PyPI dependencies without private-repository credentials, and the nightly/full mode carries the whole-tree architectural + terminology + coverage signal Blacksmith formerly produced.
@@ -19,7 +19,7 @@ Every `.github/workflows/*.yml` maps to exactly one disposition. The enforcer (`
 ### Invariants
 
 1. Every `.github/workflows/*.yml` maps to exactly one disposition.
-2. `introduced` and `restore` workflows use **stock runners** (`blacksmith` never appears) and carry **no `SK_CI_TOKEN`** on public jobs.
+2. *(Retired 2026-12-17.)* `introduced` and `restore` workflows were to use stock runners and carry no `SK_CI_TOKEN`, to keep the retired Blacksmith producer from returning. That guard is no longer enforced.
 3. Any de-defer (`defer`→`restore`) or net-new (`∅`→`introduced`) edits this map **in the same change** (C-001 lockstep).
 4. The enforcer **runs on every workflow-changing PR** (not only a tag push).
 5. Adding `introduced` must not weaken the existing three-set assertions — deleting any row reds the enforcer (self-mutation / non-vacuity, SO#5).

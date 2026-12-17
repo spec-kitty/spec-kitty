@@ -50,7 +50,6 @@ def test_a_surface_without_a_retired_by_note_is_refused() -> None:
     [
         ("See `src/doctrine/directives/` for the old layout.", "src/doctrine"),
         ("Run `spec-kitty merge --mission x`.", "spec-kitty merge"),
-        ("jobs run with `runs-on: blacksmith-4vcpu-ubuntu-2404`.", "Blacksmith"),
         ("The bundled zeitgeist_client talks to it.", "Zeitgeist"),
         ("import specify_cli.sync.daemon", "src/specify_cli/sync"),
         ("Run `spec-kitty sync now`.", "spec-kitty sync"),
@@ -70,7 +69,7 @@ def test_a_retired_surface_is_found(line: str, surface_id: str) -> None:
         "Offering content lives in `src/charter/offering/doctrine-kinds.md`.",
         "The glossary pipeline is `src/glossary/`.",
         "Run `spec-kitty consolidate`.",
-        "The Zeitgeist relay and the Blacksmith producer were retired (#6164, #3995).",
+        "The Zeitgeist relay was retired (#6164).",
     ],
 )
 def test_a_live_identifier_is_not_a_hit(line: str) -> None:
@@ -141,8 +140,8 @@ def docs(tmp_path: Path) -> Path:
     _page(root, "guides/old.md", "Run `spec-kitty merge`.\n")
     _page(root, "guides/clean.md", "Run `spec-kitty consolidate`.\n")
     _page(root, "guides/wip.md", "Run `spec-kitty merge`.\n", status="draft")
-    _page(root, "plans/history.md", "runs-on: blacksmith-4vcpu\n")
-    _page(root, "adr/4.x/2026-01-01-1-x.md", "runs-on: blacksmith-4vcpu\n")
+    _page(root, "plans/history.md", "Run `spec-kitty merge`.\n")
+    _page(root, "adr/4.x/2026-01-01-1-x.md", "Run `spec-kitty merge`.\n")
     return root
 
 

@@ -1,0 +1,1 @@
+- Removed the test and docs-gate guards whose only job was to keep the retired Blacksmith CI producer and its private `SK_CI_TOKEN` from returning.

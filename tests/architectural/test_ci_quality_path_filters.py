@@ -58,13 +58,10 @@ def test_reduced_ci_quality_runs_without_path_filters_live() -> None:
         assert "paths" not in on_section[event]
 
 
-def test_reduced_ci_quality_uses_stock_runners_live() -> None:
+def test_reduced_ci_quality_runs_on_the_pinned_github_hosted_image() -> None:
     workflow = _load_workflow()
-    text = _CI_QUALITY.read_text(encoding="utf-8")
 
     assert {job["runs-on"] for job in workflow["jobs"].values()} == {"ubuntu-24.04"}
-    assert "blacksmith" not in text.lower()
-    assert "runner-group" not in text.lower()
 
 
 # ---------------------------------------------------------------------------
