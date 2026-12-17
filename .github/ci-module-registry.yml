@@ -1459,7 +1459,6 @@ special_tiers:
       - {gate: tests/architectural/test_archive_root_byte_identical.py, globs: ['docs/archive/program-evidence/**', 'kitty-specs/**']}
       - {gate: tests/architectural/test_bare_prose_corpus_ratchet.py, globs: ['kitty-specs/**', 'tests/fixtures/bare_prose_corpus_baseline.json']}
       - {gate: tests/architectural/test_battery_scan_scope_routing.py, globs: ['scripts/**', 'tests/**']}
-      - {gate: tests/architectural/test_builtin_pack_provenance_ratchet.py, globs: ['packs/built-in/**']}
       - {gate: tests/architectural/test_charter_offering_public_surface.py, globs: ['kitty-specs/**']}
       - {gate: tests/architectural/test_charter_pack_path_authority.py, globs: ['.gitignore']}
       - {gate: tests/architectural/test_charter_sole_door_inner_reacharound.py, globs: ['tests/**']}
@@ -1523,7 +1522,6 @@ special_tiers:
       - {gate: tests/architectural/test_no_sys_modules_patch_dict.py, globs: ['tests/**']}
       - {gate: tests/architectural/test_no_tmp_paths_in_tests.py, globs: ['tests/**']}
       - {gate: tests/architectural/test_no_unsandboxed_agent_dispatch.py, globs: ['packs/**']}
-      - {gate: tests/architectural/test_offering_missions_stale_path_sweep.py, globs: ['packs/**']}
       - {gate: tests/architectural/test_operating_procedures_resolve.py, globs: ['packs/built-in/**']}
       - {gate: tests/architectural/test_out_of_matrix_evidence.py, globs: ['tests/**', 'kitty-specs/**']}
       - {gate: tests/architectural/test_owned_checkout_single_authority.py, globs: ['tests/**']}

@@ -42,10 +42,10 @@ pytestmark = pytest.mark.architectural
 _REPO_ROOT = Path(__file__).resolve().parents[2]
 _OFFERING_MISSIONS_ROOT = _REPO_ROOT / "src" / "charter" / "offering" / "missions"
 _STALE_FRAGMENT = "src/charter/offering/missions/"
-_SCAN_ROOTS = (
-    _REPO_ROOT / "packs",
-    _REPO_ROOT / "src" / "charter" / "offering" / "skills",
-)
+#: Only core's own skills are scanned. Pack prose is checked where it is authored:
+#: open-packs' ``scripts/ci/check_source_repo_citations.py`` (open-packs #413) fails
+#: any ``src/charter/...`` citation in a consumer pack.
+_SCAN_ROOTS = (_REPO_ROOT / "src" / "charter" / "offering" / "skills",)
 _SCAN_SUFFIXES = {".md", ".yaml", ".yml"}
 # Path-token characters that may legitimately follow the stale fragment in
 # prose: word chars, path separators, and placeholder markup such as
@@ -74,7 +74,7 @@ def _resolves_on_disk(remainder: str) -> bool:
 
 
 def test_no_stale_offering_missions_data_path_in_shipped_prose() -> None:
-    """packs/** and src/charter/offering/skills/** must not reference retired
+    """src/charter/offering/skills/** must not reference retired
     src/charter/offering/missions/ data paths; the canonical data home is
     packs/built-in/missions/. References that still resolve on disk (the
     surviving charter.offering.missions Python modules) are exempt.
