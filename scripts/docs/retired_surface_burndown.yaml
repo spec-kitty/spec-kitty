@@ -19,6 +19,3 @@ entries:
   - page: migrations/relocate-builtin-doctrine-packs.md
     issue: "#7527"
     surfaces: {"src/doctrine": 20}
-  - page: migrations/tracker-egress-refusal.md
-    issue: "#7527"
-    surfaces: {"spec-kitty sync": 9}

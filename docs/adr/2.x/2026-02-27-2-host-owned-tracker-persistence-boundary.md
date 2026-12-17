@@ -1,12 +1,18 @@
 ---
 title: Host-Owned Tracker Persistence Boundary
 description: Keeps SQLite caches and checkpoints in the host CLI and leaves the tracker core protocol-only, matching how the sync queue and status store are already owned.
-status: Accepted
-doc_status: active
+status: Superseded
+doc_status: superseded
 kind: ADR
 date: '2026-02-27'
-updated: '2026-02-27T00:00:00Z'
+updated: '2026-12-17T00:00:00Z'
+superseded_by: docs/adr/4.x/2026-12-17-1-the-tracker-integration-is-retired.md
 ---
+
+> **Superseded (2026-12-17)** by
+> [`2026-12-17-1-the-tracker-integration-is-retired.md`](../4.x/2026-12-17-1-the-tracker-integration-is-retired.md).
+> The tracker integration whose persistence this record placed in the host CLI was retired;
+> its cache and credentials files are left on disk untouched. Retained as historical record.
 
 ## Context and Problem Statement
 

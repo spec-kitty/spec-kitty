@@ -23,7 +23,6 @@ related:
 - migrations/relocate-builtin-doctrine-packs
 - migrations/retrospective-events-upstream
 - migrations/shared-package-boundary-cutover
-- migrations/tracker-egress-refusal
 - migrations/upgrade-to-0-12-0
 ---
 > Migration note: This page collects migration paths and historical cutover notes. For new projects, start with [Getting Started](../guides/tutorials/getting-started.md).
@@ -51,8 +50,9 @@ Use these pages when an existing project, script, or operator habit predates the
 - [Planning lane writes to the Mission branch](planning-lane-write-branch.md) — a default Mission's planning work package refused with `IMPLEMENTATION_MISSING` after upgrading (#7860).
 - [Mission type flag deprecation](mission-type-flag-deprecation.md)
 - [Feature flag deprecation](feature-flag-deprecation.md)
-- [Tracker egress refusal](tracker-egress-refusal.md) — your `beads`/`fp`
-  tracker binding stopped working after upgrading.
+- [Tracker integration retired](../archive/migrations/tracker-egress-refusal.md) —
+  the tracker integration and its consent gate were retired (ADR 2026-12-17-1); the
+  former egress-refusal migration page is kept in the archive as a record.
 
 ## Migration and shim rules
 

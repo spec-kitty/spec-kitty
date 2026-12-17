@@ -121,7 +121,6 @@ def test_a_second_unrelated_leaf_command_stays_isolated_too() -> None:
         "specify_cli.cli.commands.consolidate",
         "specify_cli.cli.commands.merge_driver",
         "specify_cli.cli.commands.upgrade",
-        "specify_cli.cli.commands.tracker",
         "specify_cli.cli.commands.charter",
     }
     assert not (other_command_modules & mods), f"`doctor --help` imported unrelated command modules: {sorted(other_command_modules & mods)}"

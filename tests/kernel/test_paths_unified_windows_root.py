@@ -1,6 +1,6 @@
 """Windows runtime-root consistency tests.
 
-Tracker and kernel runtime state resolve through the shared runtime root: on
+Kernel runtime state resolves through the shared runtime root: on
 Windows it lives under the platformdirs LocalAppData base
 (``%LOCALAPPDATA%\\spec-kitty``) and honors ``SPEC_KITTY_HOME`` when set.
 """
@@ -16,10 +16,11 @@ pytestmark = [pytest.mark.unit, pytest.mark.fast]
 
 @pytest.mark.windows_ci
 def test_runtime_consumers_share_single_windows_root() -> None:
-    """Tracker/kernel runtime state resolves under RuntimeRoot.base.
+    """Kernel runtime state resolves under RuntimeRoot.base.
 
     (The sync/daemon and auth sections of this probe died with the sync
-    transport, issue #5, and the hosted-surface removal, issue #6164.)
+    transport, issue #5, and the hosted-surface removal, issue #6164; the
+    tracker section with the tracker integration, ADR 2026-12-17-1.)
     """
     from specify_cli.paths import get_runtime_root
 
@@ -28,14 +29,6 @@ def test_runtime_consumers_share_single_windows_root() -> None:
         f"This test must run on Windows; platform={root.platform}"
     )
     base_str = str(root.base).lower()
-
-    # Tracker
-    from specify_cli.tracker import credentials
-
-    tracker_root = credentials._tracker_root()
-    assert base_str in str(tracker_root).lower(), (
-        f"Tracker root {tracker_root} is not under unified root {root.base}"
-    )
 
     # kernel.paths — get_kittify_home() Windows branch uses the same
     # platformdirs call (app="spec-kitty", roaming=False) as get_runtime_root(),
@@ -71,9 +64,7 @@ def test_runtime_root_base_is_absolute() -> None:
 # SPEC_KITTY_HOME precedence flows into the unified runtime root (FR-011/FR-012).
 # These run on every platform (no windows_ci gate) by pinning the platform-
 # detection source, proving the env base is honored cross-platform and that the
-# RuntimeRoot-derived directories inherit it. (Wiring the per-surface consumers
-# — tracker — through this base is downstream WP02-WP05 work and is
-# intentionally NOT asserted here.)
+# RuntimeRoot-derived directories inherit it.
 # ---------------------------------------------------------------------------
 
 
@@ -92,7 +83,7 @@ def test_spec_kitty_home_sets_runtime_base_on_all_platforms(
 
     assert root.platform == platform
     assert root.base == base
-    assert root.tracker_dir == base / "tracker"
+    assert root.cache_dir == base / "cache"
 
 
 @pytest.mark.parametrize("platform", ["linux", "darwin"])

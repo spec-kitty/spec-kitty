@@ -5,8 +5,14 @@ status: Proposed
 doc_status: active
 kind: ADR
 date: '2026-02-11'
-updated: '2026-02-11T00:00:00Z'
+updated: '2026-12-17T00:00:00Z'
 ---
+
+> **Note (2026-12-17).** This record was never accepted, and its subject, the tracker
+> connector architecture, was retired by
+> [`2026-12-17-1-the-tracker-integration-is-retired.md`](../4.x/2026-12-17-1-the-tracker-integration-is-retired.md).
+> It stays as Proposed, as history. Future interoperability with external work-management
+> systems starts from a new design.
 
 ## Context and Problem Statement
 

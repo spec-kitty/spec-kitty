@@ -37,7 +37,7 @@ uv sync --frozen
 
 ### Why
 
-The CLI consumes `spec-kitty-events` and `spec-kitty-tracker` as released packages.
+The CLI consumes `spec-kitty-events` as a released package.
 Compatibility ranges live in `pyproject.toml`; **exact pins** live in
 `uv.lock`. If your installed copy of either shared package drifts away
 from `uv.lock` (for example, after an ad-hoc `pip install` against a
@@ -64,7 +64,7 @@ Run `uv sync --frozen` any time:
 - You switch branches.
 - You change `pyproject.toml` or `uv.lock`.
 - You temporarily installed an editable / sibling-checkout copy of
-  `spec-kitty-events` or `spec-kitty-tracker` for cross-package work
+  `spec-kitty-events` for cross-package work
   (see [`local-overrides.md`](local-overrides.md) for the dev workflow).
 - A review gate or local command reports dependency drift.
 
@@ -605,8 +605,8 @@ references live in
 ## See also
 
 - [`local-overrides.md`](local-overrides.md) -- developer-only workflow
-  for working across `spec-kitty-cli` / `spec-kitty-events` /
-  `spec-kitty-tracker` checkouts without committing editable sources.
+  for working across `spec-kitty-cli` / `spec-kitty-events` checkouts
+  without committing editable sources.
 - [`tests/architectural/test_pyproject_shape.py`](https://github.com/spec-kitty/spec-kitty/blob/main/tests/architectural/test_pyproject_shape.py)
   -- TOML-shape assertions for the shared-package boundary
   (compatibility ranges, no committed editable sources, etc.).

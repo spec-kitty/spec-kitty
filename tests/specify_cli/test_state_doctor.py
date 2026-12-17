@@ -159,15 +159,17 @@ def test_historical_sync_surfaces_report_as_deprecated(tmp_path):
         "project_sync_layout_generation_lock",
         "project_sync_layout_generation_marker",
         "project_sync_migration_reports",
+        # Tombstoned with the tracker integration (ADR 2026-12-17-1).
+        "tracker_cache",
     }
     for name in historical_names:
         check = surfaces_by_name[name]
         assert check.surface.authority is AuthorityClass.DEPRECATED
         assert check.surface.deprecated is True
 
-    tracker_cache = surfaces_by_name["tracker_cache"]
-    assert tracker_cache.surface.authority is AuthorityClass.AUTHORITATIVE
-    assert tracker_cache.surface.deprecated is False
+    credentials = surfaces_by_name["sync_credentials"]
+    assert credentials.surface.authority is AuthorityClass.DEPRECATED
+    assert credentials.surface.deprecated is True
 
 
 # ---------------------------------------------------------------------------

@@ -56,7 +56,7 @@ modules within a single-process CLI application. The main ones map as follows.
 | **Control Plane** | `src/specify_cli/cli/` | `specify_cli` | Typer-based CLI. Single user entry point for all commands. |
 | **Kitty-core** | `src/specify_cli/core/`, `mission.py`, `mission_v1/`, `missions/`, `template/`, `runtime/` | `specify_cli` | Planning pipeline (specify→plan→tasks). The next-action loop itself lives at `src/runtime/next/_internal_runtime/` (`specify_cli/next` is gone). |
 | **Event Store** | `src/specify_cli/status/` | `specify_cli` | JSONL event logs (`store.py`), reducer (`reducer.py`), WP frontmatter, `meta.json`. Filesystem-only today. |
-| **Orchestration** | `src/specify_cli/orchestrator_api/`, `consolidation/`, `post_merge/`, `lanes/`, `workspace/`, `tracker/` | `specify_cli` | Lifecycle engine, worktree management, lane consolidation, tracker projection. (The former local `sync/` transport was retired in the convergence; tracker projection now flows from `status/emit.py`.) |
+| **Orchestration** | `src/specify_cli/orchestrator_api/`, `consolidation/`, `post_merge/`, `lanes/`, `workspace/` | `specify_cli` | Lifecycle engine, worktree management, lane consolidation. (The former local `sync/` transport was retired in the convergence, and the tracker projection with the tracker integration, ADR 2026-12-17-1.) |
 | **Dashboard** | None in the CLI (the former dashboard package was removed, #5530) | external | The container now lives outside the CLI. Interim read path: `spec-kitty agent tasks status` and `orchestrator-api mission-state`. Replacement UIs, in their own repository, will consume the planned Mission Status Read API (#5528; [ADR 2026-10-01-2](../../adr/4.x/2026-10-01-2-mission-status-read-api-and-dashboard-extraction.md), Accepted — open-core producer surface). |
 | **Agent Tool Connectors** | `packs/built-in/missions/mission-steps/*/*/prompt.md` (source) → deployed as `.claude/`, `.codex/`, `.amazonq/`, etc. | `charter` (offering source), `specify_cli` (deployment) | Current connector is a rendered markdown prompt template. One "adapter" per agent. Source templates live under `packs/built-in/missions/`; charter offering code lives at `src/charter/offering/`. |
 | **Skills Installer** | `src/specify_cli/skills/` | `specify_cli` | Deployment bridge introduced in mission 055. `SkillRegistry` discovers canonical skills from `src/charter/offering/skills/`; `ManagedSkillManifest` tracks installed files by hash for drift detection; `installer.py` and `verifier.py` deploy skills into agent directories alongside command templates during `spec-kitty init`. |
@@ -116,7 +116,6 @@ vars are sanctioned by design.
 | **Human In Charge** | CLI commands, interview prompts | `src/specify_cli/cli/commands/` (Typer command groups) |
 | **Human In Charge** (read) | Lane status board | `spec-kitty agent tasks status` (bundled browser dashboard removed, #5530) |
 | **Agent Tools** | Command template prompts | `.claude/commands/`, `.codex/prompts/`, etc. (12 agent directories) |
-| **External Trackers** | Optional status projection | `src/specify_cli/tracker/` (feature-gated; the local `sync/` transport was retired in the convergence) |
 | **Project Repository** | Filesystem read/write | `kitty-specs/`, `.kittify/`, `status.events.jsonl`, WP frontmatter |
 
 ### Boundary rule compliance
@@ -194,18 +193,12 @@ User runs: spec-kitty agent tasks status [--json]
 The bundled browser dashboard was removed (#5530). A replacement UI will
 read through the planned Mission Status Read API (#5528) from its own repository.
 
-### Loop E: External Projection (Orchestration → Tracker)
+### Loop E: External Projection (retired)
 
-```
-Orchestration lifecycle event triggers:
-  → src/specify_cli/status/emit.py (status projection seam)
-  → src/specify_cli/tracker/ (tracker connector gateway)
-  → External tracker API (optional, feature-gated)
-```
-
-> The local `sync/` transport that formerly coordinated this projection was
-> retired in the convergence; projection now flows directly from the status
-> emit seam to the tracker gateway.
+There is no external tracker projection. The tracker integration that once
+received status events from the emit seam was retired with ADR 2026-12-17-1;
+`src/specify_cli/status/adapters.py` remains the publish/subscribe seam and
+registers no handler by default.
 
 ---
 
@@ -227,7 +220,6 @@ Orchestration lifecycle event triggers:
 | **Lifecycle Command Gateway** | `status/emit.py` | `emit_status_transition()` — single entry point for state changes |
 | **WP Lifecycle Engine** | `status/transitions.py` | 16-pair transition matrix, guard conditions |
 | **Target-Line Router** | `mission_runtime/lifecycle_phase.py`, `core/` | Phase resolution, target branch routing |
-| **Tracker Connector Gateway** | `tracker/` | External tracker API adapters (the former `sync/` runtime coordinator was retired in the convergence) |
 | **Charter Offering Loader** | `src/charter/offering/service.py` | `CharterOfferingService` — lazy aggregation facade |
 | **Schema Validation Gate** | `src/charter/offering/*/validation.py`, `src/charter/offering/schemas/` | JSON Schema + Pydantic validation |
 | **Glossary Hook Coordinator** | `src/charter/offering/missions/glossary_hook.py`, `src/glossary/` | Glossary checks during mission execution |

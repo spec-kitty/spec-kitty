@@ -546,7 +546,6 @@ jobs:
             cli_cmd_consolidate:
               - '**/specify_cli/cli/commands/consolidate.py'
             cli_cmd_agent:
-              - '**/specify_cli/cli/commands/tracker.py'
               - '**/specify_cli/cli/commands/accept.py'
               - '**/specify_cli/cli/commands/research.py'
               - '**/specify_cli/cli/commands/glossary.py'
@@ -613,14 +612,12 @@ jobs:
               - 'src/specify_cli/skills/**'
               - 'src/specify_cli/task_utils/**'
               - 'src/specify_cli/template/**'
-              - 'src/specify_cli/tracker/**'
               - 'src/specify_cli/validators/**'
               - 'src/specify_cli/workspace/**'
             kernel:
               - 'src/kernel/**'
               - 'src/specify_cli/skills/**'
               - 'src/specify_cli/task_utils/**'
-              - 'src/specify_cli/tracker/**'
             glossary:
               - 'src/glossary/**'
               # Not a src file: the pins name the torn-tail repair goldens (the pinned conformance-fixtures of spec-kitty-events,
@@ -718,7 +715,6 @@ jobs:
               - 'src/specify_cli/migration/**'
               - 'src/specify_cli/mission_loader/**'
               - 'src/specify_cli/task_utils/**'
-              - 'src/specify_cli/tracker/**'
               - 'src/specify_cli/workspace/**'
             specify_cli_runtime:
               - 'src/specify_cli/runtime/**'

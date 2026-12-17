@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import ast
-import importlib
 from pathlib import Path
 
 import pytest
@@ -17,7 +16,6 @@ _SRC = _REPO_ROOT / "src"
 # real live top-level packages ``mission_runtime`` + ``glossary`` so the retired-import scan
 # covers every production root, not a stale subset.
 _PRODUCTION_ROOTS = tuple(_SRC / name for name in ("specify_cli", "runtime", "charter", "glossary", "kernel", "mission_runtime"))
-_TRACKER_PUBLIC_SURFACE = frozenset({"FieldOwner", "OwnershipMode", "OwnershipPolicy", "SyncEngine", "ExternalRef"})
 
 
 def _forbidden_imports(roots: tuple[Path, ...], prefix: str) -> list[str]:
@@ -61,27 +59,3 @@ def test_production_never_imports_retired_runtime_package(tmp_path: Path) -> Non
 
 def test_production_never_imports_retired_vendored_events(tmp_path: Path) -> None:
     _assert_live_negative_import_guard(tmp_path, "specify_cli.spec_kitty_events")
-
-
-def _tracker_reexports(
-    cli_namespace: dict[str, object],
-    upstream_namespace: dict[str, object],
-    names: frozenset[str],
-) -> set[str]:
-    raw_declared = cli_namespace.get("__all__", ())
-    declared = {str(name) for name in raw_declared} if isinstance(raw_declared, (list, tuple, set, frozenset)) else set()
-    return {
-        name for name in names if name in declared or (name in cli_namespace and name in upstream_namespace and cli_namespace[name] is upstream_namespace[name])
-    }
-
-
-def test_cli_tracker_does_not_reexport_public_sdk() -> None:
-    cli_tracker = importlib.import_module("specify_cli.tracker")
-    upstream = importlib.import_module("spec_kitty_tracker")
-    assert _TRACKER_PUBLIC_SURFACE
-    assert _tracker_reexports(vars(cli_tracker), vars(upstream), _TRACKER_PUBLIC_SURFACE) == set()
-
-    victim = next(name for name in _TRACKER_PUBLIC_SURFACE if hasattr(upstream, name))
-    incompatible = dict(vars(cli_tracker))
-    incompatible[victim] = getattr(upstream, victim)
-    assert _tracker_reexports(incompatible, vars(upstream), _TRACKER_PUBLIC_SURFACE) == {victim}

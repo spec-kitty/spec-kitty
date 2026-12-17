@@ -17,7 +17,7 @@ _REPO_ROOT = Path(__file__).resolve().parents[2]
 _PYPROJECT = _REPO_ROOT / "pyproject.toml"
 _UV_LOCK = _REPO_ROOT / "uv.lock"
 _SRC = _REPO_ROOT / "src"
-_SHARED_PACKAGES = ("spec-kitty-events", "spec-kitty-tracker")
+_SHARED_PACKAGES = ("spec-kitty-events",)
 _RETIRED_PACKAGE = "spec-kitty-runtime"
 _RETIRED_CONFIG_PACKAGES = ("spec-kitty-runtime", "websockets", "transitions")
 _DOTTED = chr(46)
@@ -26,7 +26,6 @@ _RETIRED_MYPY_PREFIX = _DOTTED.join(("specify_cli", "sync"))
 _DEP_NAME_TERMINATORS = "[=<>!~;@ "
 _EXPECTED_SHARED_RANGES = {
     "spec-kitty-events": "spec-kitty-events>=12.0.0,<13",
-    "spec-kitty-tracker": "spec-kitty-tracker>=0.5.2,<0.6",
 }
 
 
@@ -123,15 +122,15 @@ def test_published_metadata_uses_consumable_shared_dependencies() -> None:
     assert _metadata_violations(exact_pin)
 
     local_source = copy.deepcopy(data)
-    local_source.setdefault("tool", {}).setdefault("uv", {}).setdefault("sources", {})["spec-kitty-tracker"] = {"path": "../spec-kitty-tracker", "editable": True}
+    local_source.setdefault("tool", {}).setdefault("uv", {}).setdefault("sources", {})["spec-kitty-events"] = {"path": "../spec-kitty-events", "editable": True}
     assert _metadata_violations(local_source)
 
 
 def test_shared_dependencies_use_public_pypi_ranges() -> None:
     """Published metadata consumes each shared package as a bounded release range.
 
-    spec-kitty-tracker resolves from PyPI; spec-kitty-events (GitHub-released only since
-    12.0.0) from the release index, the one extra index allowed.
+    spec-kitty-events (GitHub-released only since 12.0.0) resolves from the release
+    index, the one extra index allowed.
     """
     data = _load_pyproject()
     dependencies = data["project"]["dependencies"]

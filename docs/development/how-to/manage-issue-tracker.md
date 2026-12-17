@@ -391,7 +391,7 @@ below.
 | `domain:acceptance` | `src/specify_cli/acceptance/` — the `accept` gate: acceptance matrix, verify, `summary_core` path conventions |
 | `domain:orchestrator` | `src/specify_cli/orchestrator_api/` — the `orchestrator-api` external machine contract (JSON envelope + subcommands), documented in `docs/api/orchestrator-api.md` |
 | `domain:contracts` | `src/specify_cli/contracts/` + `docs/contracts/` — payload / handoff-packet contract registry |
-| `domain:tracker` | `src/specify_cli/tracker/` — tracker provider integrations & connectors (`spec_kitty_tracker` consumer) |
+| `domain:tracker` | Retired with the tracker integration (ADR 2026-12-17-1); kept for historical issues only, not for new ones |
 | `domain:docs` | `docs/` + `scripts/docs/` + `src/specify_cli/docs/` + `cli/commands/docs.py` — documentation content, docs build/freshness tooling, and the `docs query` retrieval index |
 | `domain:ci` | GitHub Actions workflows (`.github/workflows/`) + `scripts/ci/` — pipeline, gate selection, coverage aggregation |
 | `domain:onboarding` | first-run setup spanning modules (init, charter, remote, first mission) |

@@ -1,13 +1,22 @@
 ---
 title: 'Migration: Tracker Egress Refusal'
 description: 'Why every existing beads/fp tracker binding now needs a recorded consent decision, what the two channels are, and how to remediate each refusing state.'
-doc_status: active
+doc_status: deprecated
 kind: How-To
-updated: '2026-12-14T00:00:00Z'
+updated: '2026-12-17T00:00:00Z'
 related:
 - migrations
 ---
 > Migration note: This page documents a migration path or historical transition. It is not the current 3.2 happy path.
+
+> **Historical record.** The tracker integration this page describes (the
+> `spec-kitty tracker` command group, its local `beads` and `fp` providers and
+> the `tracker.egress` consent gate) was retired on 2026-12-17
+> ([ADR 2026-12-17-1](../../adr/4.x/2026-12-17-1-the-tracker-integration-is-retired.md)).
+> Nothing on this page applies to a current installation. It is kept, as
+> written, as the record of how the consent gate behaved. What the integration
+> was for and what it guaranteed is recorded in the Wayfinder research record
+> [Operation Loose Ends](https://github.com/open-kitty/wayfinder/blob/main/docs/research/operation-loose-ends-2026-12/README.md).
 
 # Migration: Tracker Egress Refusal
 
@@ -225,4 +234,4 @@ your decision back to absence.
 
 ## Related Documentation
 
-- [Migrations index](README.md)
+- [Migrations index](../../migrations/README.md)

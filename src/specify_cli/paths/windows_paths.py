@@ -1,7 +1,7 @@
 """Platform-aware runtime state path resolution for spec-kitty.
 
-This module is a leaf — it must not import from specify_cli.auth,
-specify_cli.tracker, or any kernel subpackage other than ``kernel.paths``
+This module is a leaf — it must not import from specify_cli.auth
+or any kernel subpackage other than ``kernel.paths``
 (the asset-home authority it delegates to, and already imports here).
 """
 
@@ -39,10 +39,6 @@ class RuntimeRoot:
     @property
     def auth_dir(self) -> Path:
         return self.base / "auth"
-
-    @property
-    def tracker_dir(self) -> Path:
-        return self.base / "tracker"
 
     @property
     def cache_dir(self) -> Path:

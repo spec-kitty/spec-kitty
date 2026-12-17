@@ -191,7 +191,6 @@ module's sink vocabulary (which by design does not see the relay opener's
 from __future__ import annotations
 
 import ast
-import warnings
 from collections import Counter
 from dataclasses import dataclass, field
 from enum import StrEnum
@@ -1238,10 +1237,9 @@ class TestFR015StructuralTighteningMeasurement:
 # transport; the census below now covers the two surviving hosted senders.
 # ---------------------------------------------------------------------------
 
-_PROJECT_SENDER_ROOTS = (
-    _SRC / "specify_cli" / "tracker",
-    # #6164: specify_cli/saas_client removed with the frozen hosted surfaces
-)
+# The project sender roots (the tracker package, and before #6164 the hosted
+# saas_client) are all removed (ADR 2026-12-17-1), so the source census over them
+# is retired; the collector below stays, exercised by the mutant test.
 
 
 @dataclass(frozen=True, order=True)
@@ -1549,27 +1547,13 @@ def _scan_project_sinks(
     source_root: Path = _SRC,
 ) -> tuple[_ProjectSinkSite, ...]:
     if paths is None:
-        roots = _PROJECT_SENDER_ROOTS if source_root == _SRC else (source_root,)
-        paths = _layout_paths(roots)
+        paths = _layout_paths((source_root,))
     sites: list[_ProjectSinkSite] = []
     for path in sorted(paths):
         visitor = _ProjectSinkVisitor(path, source_root)
         visitor.visit(ast.parse(path.read_text(encoding="utf-8"), filename=str(path)))
         sites.extend(visitor.sites)
     return tuple(sorted(sites))
-
-
-# #6164: every sink line below named a file removed with the frozen hosted
-# surfaces (saas_client/client.py, tracker/saas_client.py,
-# tracker/saas_readiness.py), so the census over the surviving sender roots is
-# now empty. The variable is kept: a new transmit primitive reappearing under
-# _PROJECT_SENDER_ROOTS reds the growth assertion below against this empty baseline.
-_KNOWN_PROJECT_SINK_COUNTS: Counter[str] = Counter()
-
-#: Empty since issue-5-delete-sync-transport: its single entry was the deleted
-#: sync daemon's quiesce/restart handshake. A loopback control sink reappearing
-#: under the surviving roots reds the growth assertion below instead.
-_WP10_LOOPBACK_CONTROL_SINK_COUNTS: Counter[str] = Counter()
 
 
 def _new_sender_violations(
@@ -1585,27 +1569,11 @@ def _new_sender_violations(
     return tuple(violations)
 
 
-def test_source_discovered_sender_census_is_counted_and_shrink_only() -> None:
-    sites = _scan_project_sinks()
-    loopback = Counter(site.key for site in sites if site.key in _WP10_LOOPBACK_CONTROL_SINK_COUNTS)
-    assert loopback == _WP10_LOOPBACK_CONTROL_SINK_COUNTS
-    observed = Counter(site.key for site in sites if site.key not in _WP10_LOOPBACK_CONTROL_SINK_COUNTS)
-    growth = observed - _KNOWN_PROJECT_SINK_COUNTS
-    assert not growth, "new project sender sites:\n" + "\n".join(f"{key} (+{count})" for key, count in sorted(growth.items()))
-    shrink = _KNOWN_PROJECT_SINK_COUNTS - observed
-    if shrink:
-        warnings.warn(
-            "project sender census shrank: " + ", ".join(f"{key} (-{count})" for key, count in sorted(shrink.items())),
-            stacklevel=1,
-        )
-
-
-def test_hosted_sender_census_is_exact_per_symbol_not_per_file() -> None:
-    """The surviving hosted senders are pinned per symbol: a NEW transmit call inside an already-
-    allowlisted file cannot be seen by the file-keyed gate above, so this exact census is what
-    reds on it."""
-    observed = Counter(site.key for site in _scan_project_sinks() if site.key not in _WP10_LOOPBACK_CONTROL_SINK_COUNTS)
-    assert observed == _KNOWN_PROJECT_SINK_COUNTS
+# The source-discovered and per-symbol hosted sender censuses
+# (test_source_discovered_sender_census_is_counted_and_shrink_only,
+# test_hosted_sender_census_is_exact_per_symbol_not_per_file) were retired with
+# their last subject, specify_cli/tracker (ADR 2026-12-17-1): both scanned an
+# empty root set against an empty baseline.
 
 
 # #6164: the T034 durable-adapter census (_T034_DURABLE_ADAPTER_SINK_COUNTS,

@@ -402,12 +402,6 @@ def _register_session_stop(app: typer.Typer) -> None:
     app.command(name="session-stop", help="Emit the open-Ops reminder for the Claude Code Stop hook.")(session_stop_module.session_stop)
 
 
-def _register_tracker(app: typer.Typer) -> None:
-    from . import tracker as tracker_module
-
-    app.add_typer(tracker_module.app, name="tracker", help="Task tracker commands")
-
-
 def _register_upgrade(app: typer.Typer) -> None:
     from . import upgrade as upgrade_module
 
@@ -515,7 +509,6 @@ _ALL_COMMAND_REGISTRARS: tuple[_CommandRegistrar, ...] = (
     _register_service,
     _register_session_start,
     _register_session_stop,
-    _register_tracker,
     _register_upgrade,
     _register_validate_encoding,
     _register_validate_tasks,
@@ -573,7 +566,6 @@ _COMMAND_REGISTRARS: dict[str, _CommandRegistrar] = {
     "service": _register_service,
     "session-start": _register_session_start,
     "session-stop": _register_session_stop,
-    "tracker": _register_tracker,
     "upgrade": _register_upgrade,
     "validate-encoding": _register_validate_encoding,
     "validate-tasks": _register_validate_tasks,

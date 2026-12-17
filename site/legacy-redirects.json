@@ -793,7 +793,7 @@
   "/migrations/shared-package-boundary-cutover.html": "/migrations/shared-package-boundary-cutover/",
   "/migrations/teamspace-mission-state-920-closeout.html": "/migrations/",
   "/migrations/teamspace-mission-state-repair.html": "/migrations/",
-  "/migrations/tracker-egress-refusal.html": "/migrations/tracker-egress-refusal/",
+  "/migrations/tracker-egress-refusal.html": "/migrations/",
   "/migrations/upgrade-to-0-12-0.html": "/migrations/upgrade-to-0-12-0/",
   "/migrations/verdict-provenance-backfill.html": "/migrations/verdict-provenance-backfill/",
   "/operations/coord-branch-base-strand.html": "/operations/coord-branch-base-strand/",

@@ -373,7 +373,7 @@ _FACADE_TABLE: dict[str, list[tuple[str, str]]] = {
 #: both are correctly excluded by keying on these origins rather than on "not
 #: charter". (Until #3732 WP25 this keyed on the top-level package ``doctrine``,
 #: which no longer exists, so no offering re-export was ever checked.)
-_IDENTITY_REQUIRED_ORIGINS = frozenset({"charter.offering", "spec_kitty_events", "spec_kitty_tracker"})
+_IDENTITY_REQUIRED_ORIGINS = frozenset({"charter.offering", "spec_kitty_events"})
 
 _CHARTER_SRC = pathlib.Path(__file__).resolve().parents[2] / "src" / "charter"
 
