@@ -35,8 +35,8 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument(
         "--extra-index-url",
         help=(
-            "Optional pip --extra-index-url for --from-index verification "
-            "(the release index; dependencies still resolve from PyPI)."
+            "Optional pip --extra-index-url, in both modes: the release index, which also "
+            "serves spec-kitty-events (other dependencies still resolve from PyPI)."
         ),
     )
     parser.add_argument(
@@ -164,7 +164,9 @@ def main() -> int:
         install_cmd = [*pip_cmd, "install", "--no-cache-dir"]
         if args.from_index and args.index_url:
             install_cmd.extend(["--index-url", args.index_url])
-        if args.from_index and args.extra_index_url:
+        # An extra index also serves a built wheel's dependencies (spec-kitty-events, which the
+        # release index serves since 12.0.0), so it applies in both modes.
+        if args.extra_index_url:
             install_cmd.extend(["--extra-index-url", args.extra_index_url])
         install_cmd.append(install_target)
         install = run(install_cmd)

@@ -105,7 +105,8 @@ jobs:
           TMP: ${{ runner.temp }}
           TEMP: ${{ runner.temp }}
         run: |
-          pipx install --editable . --force
+          # The release index serves spec-kitty-events (GitHub-released only since 12.0.0).
+          pipx install --editable . --force --pip-args="--extra-index-url=https://open-kitty.github.io/spec-kitty/simple/"
           pipx inject spec-kitty-cli pytest pytest-cov pytest-asyncio pytest-timeout respx pytestarch
 
       - name: Resolve pipx venv Python

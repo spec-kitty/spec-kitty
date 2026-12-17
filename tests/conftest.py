@@ -1261,8 +1261,11 @@ def installed_wheel_venv(
     if not pip.exists():
         pytest.fail("pip not found in venv", pytrace=False)
 
+    # The release index serves spec-kitty-events (GitHub-released only since 12.0.0), as for users.
+    from specify_cli.distribution.release_index import RELEASE_INDEX_URL
+
     result = subprocess.run(
-        [str(pip), "install", str(wheel)],
+        [str(pip), "install", "--extra-index-url", RELEASE_INDEX_URL, str(wheel)],
         capture_output=True,
         text=True,
     )

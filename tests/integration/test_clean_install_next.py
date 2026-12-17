@@ -27,6 +27,8 @@ from pathlib import Path
 
 import pytest
 
+from specify_cli.distribution.release_index import RELEASE_INDEX_URL
+
 pytestmark = [pytest.mark.distribution, pytest.mark.integration, pytest.mark.git_repo]
 
 
@@ -85,7 +87,8 @@ def test_clean_install_next_runs_without_runtime(tmp_path: Path) -> None:
         capture_output=True,
     )
     subprocess.run(
-        [str(pip), "install", str(wheel)],
+        # The release index serves spec-kitty-events (GitHub-released only since 12.0.0).
+        [str(pip), "install", "--extra-index-url", RELEASE_INDEX_URL, str(wheel)],
         check=True,
         capture_output=True,
     )
