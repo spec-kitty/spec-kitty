@@ -3,7 +3,7 @@ title: 'Landing Contributor PRs: The Maintainer Runbook'
 description: 'The maintainer workflow for landing contributor PRs: claim, worktree isolation, rebase, red classification, folds, red-first checks, push, hand-off and post-merge cleanup.'
 doc_status: active
 kind: How-To
-updated: '2026-11-12T00:00:00Z'
+updated: '2026-12-17T00:00:00Z'
 audience:
 - profile: internal/maintainer
   guidance_text: Written for the Maintainer reader.
@@ -81,12 +81,7 @@ What you update at the end depends on the outcome. A RESCOPE gets a changelog en
 for the kept part only; a CLOSE gets a closing rationale in the PR body instead of a
 changelog entry.
 
-### PRs prepared by the SkyKitty fleet
-
-A `squad:passed` label (see [the agent fleet](../agent-fleet.md); the fleet is now
-switched off and the label was deleted, so this applies to PRs it prepared earlier) meant the fleet's
-review passed against the base the PR had at that time. It does not mean the PR is
-ready now. After the rebase:
+### Generated docs surfaces after a rebase
 
 - **Do not regenerate the generated docs surfaces.** The docs retrieval index
   (`docs/development/docs-retrieval-index.yaml`), the page inventory
@@ -100,11 +95,6 @@ ready now. After the rebase:
   bot-owned and rebuilt from `main` on every docs merge: approve and merge its PR
   promptly, and never push to that branch by hand (the next run force-pushes over
   any manual commit).
-- **Fix the fleet's follow-up issues.** The fleet files its smaller findings as
-  separate issues that reference the PR. Search for them
-  (`gh issue list --repo spec-kitty/spec-kitty --search "#<N>"`, plus the PR's own
-  comments), fix each one in this landing (or at least make the PR-body correction it
-  asks for), and add `Closes #<n>` to the PR body next to the PR's own issue line.
 
 ## 1. Claim before touching
 
@@ -820,12 +810,11 @@ no-op:
   differs from the required name, and GitHub posts a skipped job under the raw text of that
   expression (seen on #7047), so the row reads `(github.event.action == 'labeled' || ...)`;
 - the run has its own concurrency group, so it never cancels the real run;
-- the CI Aggregate run it triggers skips every job, and the fleet verdict does not read it as
-  evidence.
+- the CI Aggregate run it triggers skips every job.
 
 The skipped jobs still post check runs under their usual names (`ruff (lint + format)`, the module
 shards and so on), so after a label change the PR's checks list can show those rows as skipped over
-a real result. Read the three required gates and the fleet `[ci]` comment; they are not masked.
+a real result. Read the three required gates; they are not masked.
 
 For the full queue-recovery sequence, see [Pull the safety cord](unclog-ci.md).
 

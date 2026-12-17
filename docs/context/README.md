@@ -3,7 +3,7 @@ title: Context
 description: "Context section landing page: the unified home for Spec Kitty's canonical glossary contexts, the stakeholder/audience persona catalog, and the Charter governance model."
 doc_status: active
 kind: Hub
-updated: '2026-11-13T00:00:00Z'
+updated: '2026-12-17T00:00:00Z'
 audience:
 - profile: internal/system-architect
   guidance_text: Start here to find the glossary context, persona or Charter page that owns a term or rule.
@@ -38,7 +38,7 @@ root-level `glossary/` stub and the previously homeless context docs:
   pages generate Contextive-compatible IDE hover glossaries.
 - [Spec Kitty Inc. Product Lines](product-lines.md) — Build Kitty and Brain Kitty (the
   open-core producer lines) and Team Kitty (the consumer line, "Multiplayer Mode"),
-  distinct from the Spec Kitty toolkit and the SkyKitty fleet.
+  distinct from the Spec Kitty toolkit.
 - [Team Kitty and Zeitgeist](team-kitty.md) — the hosted surfaces that were
   removed from open-core in #6164, what open-core keeps (the Mission Status Read
   API and the status-event produce seam), the vocabulary of the removed model, and
@@ -48,10 +48,6 @@ root-level `glossary/` stub and the previously homeless context docs:
 - [Naming Decision: Tool vs Agent](naming-decision-tool-vs-agent.md) — the
   canonical split between *tool* (concrete execution product) and *agent*
   (logical collaborator identity/role).
-- [The SkyKitty Agent Fleet](../development/agent-fleet.md) — **SkyKitty**, the
-  company agent fleet that runs missions on this repo (distinct from **Spec Kitty**,
-  the toolkit, and **Team Kitty**, the hosted product), its roles, and the
-  `ready-for-squad` handshake.
 - [Historical Terms and Mappings](historical-terms.md) — legacy wording mapped
   to its current canonical term, with version scope and migration notes.
 

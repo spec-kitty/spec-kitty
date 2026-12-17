@@ -3,7 +3,7 @@ title: 'CI and Architectural Gate Mechanics'
 description: 'What trips each spec-kitty CI gate — marker gates, the architectural battery, docs-freshness registration, and accept-to-consolidate close-out — with symptom and repro.'
 doc_status: active
 kind: Reference
-updated: '2026-12-15T00:00:00Z'
+updated: '2026-12-17T00:00:00Z'
 audience:
 - profile: internal/maintainer
   guidance_text: Written for the Maintainer reader.
@@ -1050,7 +1050,7 @@ lock-interop job and release run in `spec-kitty-events` (`.github/workflows/serv
 
 ### What only a merge can confirm
 
-- The fleet-verdict job is triggered by `workflow_run`, and GitHub runs the copy of
+- CI Aggregate is triggered by `workflow_run`, and GitHub runs the copy of
   such a workflow that is on the default branch. A change to the workflows it lists
   cannot be tested from a pull request; confirm it on the first run after the merge.
 - The Packs `built-in-corpus-suite` does **not** run the reality check or the other

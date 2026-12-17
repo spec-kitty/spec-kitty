@@ -3,7 +3,7 @@ title: Historical Terms and Mappings
 description: "Legacy Spec Kitty terminology mapped to its current canonical term, with applicable version scope and migration notes for each historical wording."
 doc_status: active
 kind: Explanation
-updated: '2026-11-13T00:00:00Z'
+updated: '2026-12-17T00:00:00Z'
 audience:
 - profile: internal/lead-developer
   guidance_text: Read this to map a legacy word you meet in old code or docs to the current canonical term.
@@ -24,3 +24,4 @@ related:
 | Feature as runtime primary identity | Mission Run (runtime), Mission (tracked item) | `1.x`, `2.x` | A Mission Run is keyed by `run_id`; tracked-item identity is `mission_id` / `mission_slug`. |
 | Workflow as primary domain object | Mission Type / Mission Action / Procedure | `1.x`, `2.x` | Keep `workflow` as umbrella prose only. |
 | Ad-hoc term definitions in prompts | Canonical glossary entries + append-only events | `1.x`, `2.x` | Preserve decisions and replay history. |
+| SkyKitty (also KittyFleet, FleetKitty), "the fleet", fleet squad, merge agent, `[ci]` verdict comment | None: retired | `3.x`, `4.0` pre-releases | An experiment with unattended agent runners in an externally hosted cluster that filed, implemented, reviewed and landed work by changing tracker labels. Switched off 2026-10-19 (#6503). Its labels and CI reporter are removed. Work now goes through individual engineering sessions, Lander sessions and operator landings. Old Missions, reports and closed issues still use these words. |

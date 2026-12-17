@@ -3,14 +3,13 @@ title: Multi-Session Orchestration
 description: How a dispatcher session coordinates triager, runner, reviewer and lander sessions, what each role owns, and how sessions and the operator talk to each other.
 doc_status: active
 kind: Explanation
-updated: '2026-12-16T00:00:00Z'
+updated: '2026-12-17T00:00:00Z'
 audience:
 - profile: internal/maintainer
   guidance_text: Written for the Maintainer reader.
 related:
 - development/how-to/run-a-multi-session-orchestration
 - development/how-to/cloud-environment-setup
-- development/agent-fleet
 - architecture/multi-agent-orchestration
 ---
 # Multi-Session Orchestration
@@ -176,9 +175,6 @@ columns are in the
 
 ## Relation to other pages
 
-- [The SkyKitty agent fleet](agent-fleet.md) describes an earlier, label-driven
-  fleet on the issue tracker, now switched off. This setup coordinates sessions
-  through messages and a ledger instead.
 - [Multi-agent orchestration](../architecture/multi-agent-orchestration.md)
   describes how external orchestration providers drive a Mission through
   `spec-kitty orchestrator-api`. That is a different layer: one Mission's work

@@ -426,3 +426,4 @@ moves:
   - {from: /retrospective-learning-loop.html, to: /architecture/retrospective-learning-loop.html, ref: "#7681"}
   - {from: /api/batch-api-contract.html, to: /api/index.html, ref: "#7526", note: "wire contract of the retired sync transport, archived (#7526)"}
   - {from: /operations/manual-test-plan.html, to: /operations/index.html, ref: "#7528", note: "manual test plan for the hosted platform, archived (#7528)"}
+  - {from: /development/agent-fleet.html, to: /development/index.html, ref: "#6503", note: "the SkyKitty agent fleet is retired; its page is removed"}

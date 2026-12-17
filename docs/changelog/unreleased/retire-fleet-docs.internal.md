@@ -1,0 +1,1 @@
+- Removed the retired agent fleet's contributor documentation (the SkyKitty page and the label-driven fleet workflow sections); the issue tracker guide now records issue ownership by assignee.

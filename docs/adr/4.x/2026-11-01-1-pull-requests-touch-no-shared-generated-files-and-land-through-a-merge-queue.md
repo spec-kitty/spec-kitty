@@ -5,10 +5,16 @@ status: Accepted
 doc_status: active
 kind: ADR
 date: '2026-11-01'
-updated: '2026-11-01T00:00:00Z'
+updated: '2026-12-17T00:00:00Z'
 ---
 
 # Pull requests touch no shared generated file and land through a merge queue
+
+> **Note 2026-12-17: the agent fleet is retired.** The fleet (SkyKitty) was switched off on
+> 2026-10-19 (#6503); the `CI Fleet Verdict` workflow was removed on 2026-12-15 and its scripts
+> (`scripts/ci/fleet_verdict.py`, `scripts/ci/fleet_main.py`, `scripts/ci/stale_running_sweep.py`)
+> were removed on 2026-12-17. Passages that describe the fleet, its verdict comment or its P0 intake record the design
+> as it stood and no longer describe live behaviour.
 
 **Status:** Accepted (2026-11-01). Operator rulings of 2026-11-01 on the landing-bottleneck brief.
 

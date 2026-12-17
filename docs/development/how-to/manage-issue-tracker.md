@@ -1,14 +1,13 @@
 ---
 title: Managing the Issue Tracker
-description: 'Conventions for the Spec Kitty issue tracker: epics vs meta-trackers, sub-issue parenting, dependencies, triage, the label taxonomy, and the label-driven fleet workflow.'
+description: 'Conventions for the Spec Kitty issue tracker: epics vs meta-trackers, sub-issue parenting, dependencies, triage, and the label taxonomy.'
 doc_status: active
 kind: How-To
-updated: '2026-12-15T00:00:00Z'
+updated: '2026-12-17T00:00:00Z'
 audience:
 - profile: internal/maintainer
   guidance_text: Written for the Maintainer reader.
 related:
-- development/agent-fleet
 - development/contributing
 - guides/how-to/missions/keep-main-clean
 - development/how-to/pr-landing
@@ -280,9 +279,8 @@ applies. Three points are easy to miss:
 
 - **Never set `priority:P0` in a pass.** Name the criterion the issue meets and flag
   it; escalation is the operator's decision.
-- **Leave `status:*` and `taken-by-human` alone, with one exception.** They are leases
-  and queue state, set by a human or by contributor tooling (see
-  [Issue workflow-state labels](#issue-workflow-state-labels)). The exception is
+- **Leave `status:*` alone, with one exception.** They are workflow state set by a
+  person (see [Issue workflow-state labels](#issue-workflow-state-labels)). The exception is
   `status:triage`: once an issue's triage decisions are applied, remove it, and add no
   other status label in its place (`triage:*` sub-labels stay). A flagged issue keeps
   `status:triage` until the operator's ruling is applied. Report any other status label
@@ -420,6 +418,11 @@ non-namespaced labels (`dashboard`, `saas`, `agent-profiles`,
 `schema-versioning`, `git`) are complete. A `legacy:*` label exists only for a
 retired *code area*; retired *process* labels are deleted outright.
 
+The coordination labels of the retired agent fleet were deleted the same way:
+`ready-for-squad`, `squad:*`, `needs:implementer`, `ci:green` / `ci:red`,
+`status:claimed`, `taken-by-human`, `stage:*` and `build-kitty:*`. Old issues and
+pull requests may still mention them; they carry no meaning now.
+
 ### Cross-cutting concern labels — *what quality/experience axis*, not a code domain
 
 These name a concern that spans modules; they are **not** `domain:*` labels and
@@ -469,11 +472,6 @@ priority and domain.
 
 These live on pull requests, not issues.
 
-- `ready-for-squad` — the implementer has run the required tests and self-review;
-  the PR is finished and independently testable. Do **not** apply it to a
-  still-draft scope or to work whose tests have not run. (While the
-  [SkyKitty agent fleet](../agent-fleet.md) was active this label also handed the
-  PR to the fleet; the fleet is switched off.)
 - `pr:p0-repro` — the PR lands the red-first reproduction test for a confirmed open
   P0 `Bug`. Reference the issue with `Refs #<n>`, not `Closes`, and mark the test
   `@pytest.mark.p0_repro(issue=<n>)` (see
@@ -516,92 +514,19 @@ they are not free-floating classification labels and carry structural obligation
 
 ## Issue workflow-state labels
 
-The issue-side `status:*` labels and `taken-by-human` are human workflow state:
+The issue-side `status:*` labels are workflow state set by a person:
 
 | Label | Meaning |
 | --- | --- |
 | `status:triage` | New, untriaged work |
 | `status:ready` | Triaged, de-duplicated, and resolvable without a pending decision; ready to pick up |
-| `status:claimed` | Someone is actively working the issue. A lease: valid only with a live claim comment naming who is working it. Remove it when you stop |
 | `status:blocked` | Blocked, with a **Depends on:** #`<n>` line naming the gating issue |
-| `taken-by-human` | A human contributor owns the issue or its linked PR. Pair it with `status:claimed` when you begin |
 
-Contributor tooling may also set these labels; treat a label it set like one a
-person set.
-
-## Label-driven fleet workflow
-
-> **Status: the SkyKitty fleet is switched off** (the `CI Fleet Verdict` workflow
-> was removed on 2026-12-15; last run 2026-09-26). The issue-side `status:*` labels and
-> `taken-by-human` stay in use as human workflow state (see
-> [Issue workflow-state labels](#issue-workflow-state-labels)). The PR-lane
-> labels (`squad:*`, `needs:implementer`, `ci:green` / `ci:red`) were deleted on
-> 2026-10-19 and would be recreated if the fleet is reactivated. The rest of this
-> section is historical: it records how the fleet consumed the labels while active.
-
-The [SkyKitty agent fleet](../agent-fleet.md) and its sibling programme repos run on a
-**label-driven queue**: GitHub labels are the *only* admission control. Agents and humans
-move work by changing labels, never by out-of-band assignment. This section documents the
-queue that consumes the labels catalogued above. Source of truth: the planning repo's
-`agents/dispatcher.md`, `agents/groom.md`, `agents/merge.md`, `agents/review.md`, and
-`PROGRAM.md`.
-
-The fleet scripts named below (`bin/unblock.py`, `bin/take-next-ticket.sh`, and
-`bin/dispatch.sh`) live in the private `EXPERIMENTAL-spec-kitty-planning` repository,
-not in this Spec Kitty checkout. They describe fleet behavior; contributors do not
-need to run them to manage an issue.
-
-### The `status:*` lifecycle (issues)
-
-This is the fleet's admission lifecycle, distinct from the transient `triage:*` hygiene
-sub-states above (which flag *why* an issue sits in triage, not *where* it is in the queue).
-
-| Label | Meaning | Who sets it |
-|---|---|---|
-| `status:triage` | New/untriaged work. The groom agent's queue. | Filing agents (`from:review`, `from:squad`, `from:ci`, …) always file into triage |
-| `status:ready` | Valid, de-duplicated, resolvable without a reserved decision. **The fleet's admission queue.** | The groom agent promotes triage → ready. Review-agent findings are promoted by the controller, never by the review agent itself |
-| `status:claimed` | An implementer is actively working this issue. **Lease — valid only with a live claim comment naming the harness/model or dispatcher VM.** | The dispatcher sets and reaps fleet claims. A human-driven contributor must add both `status:claimed` and `taken-by-human` when beginning work, then comment `claimed by <harness>/<model> on <machine>`. Never add a bare claim when nobody is working the issue: the dispatcher treats the label as occupied capacity |
-| `status:blocked` | Genuinely blocked, with a **Depends on:** #`<n>` line naming the concrete gating issue. `bin/unblock.py` flips it back to `status:ready` automatically once all dependencies close. | Groom/controller |
-| `taken-by-human` | A human contributor (not a fleet VM) owns the linked PR. **The only label that keeps the fleet's PR-routed fix and recovery lanes off human-driven work:** those lanes select on the PR's own labels and never see the linked issue's `status:claimed`, so this — not `status:claimed` — is what holds a fleet implementer VM off your PR (`PROGRAM.md` §13). (Initial admission is separate: the dispatcher already skips issues that carry `status:claimed`.) Pair it with `status:claimed` on the issue when you begin. | The human contributor; `bin/take-next-ticket.sh` sets it automatically for fleet-assisted human claims |
-
-Issues with no `status:*` label **and** an open linked PR (a real `closes #` relationship)
-are **mid-negotiation**, not unowned — the groom skips them deliberately.
-
-### Admission: from label to VM
-
-1. The dispatcher (`bin/dispatch.sh`, deterministic, not an LLM) sweeps continuously. Each
-   sweep lists open issues with `status:ready` and **no** `status:claimed`, ordered by
-   priority `P0..P3`, then repo order (`PROGRAM.md` §2), then issue number.
-2. It skips issues labelled `status:blocked`, `epic`, or `triage:needs-decision` (formerly
-   `type:decision`; a reactivated dispatcher must match the new name) — a decision issue
-   is never autonomous implementation work, even at `status:ready`; it waits on a resolving
-   comment (`docs/DECISION-ISSUES.md`).
-3. For each issue up to free implementer capacity, the dispatcher claims it: adds
-   `status:claimed`, comments `claimed by dispatcher → sk-impl-<repo>-<n>`, and boots a
-   one-shot implementer VM.
-4. **Reaping:** when an implementer VM exits with no linked PR, the dispatcher posts the last
-   40 log lines as `[dispatcher] implementer exited without a PR`, removes `status:claimed`,
-   and destroys the VM — the issue returns to the `status:ready` queue and is re-claimed on a
-   later sweep. A VM older than 6 hours with no PR is treated the same.
-
-### PR-lane labels (review and landing; historical, labels deleted)
-
-PRs moved through their own label set, driven by the same dispatcher (see also the
-`ready-for-squad` handshake under [PR-workflow labels](#pr-workflow-labels--for-pull-requests-not-issues)):
-
-| Label | Meaning |
-| --- | --- |
-| `ready-for-squad` | PR is ready for adversarial review; dispatcher boots a squad VM (one iteration) |
-| `squad:running` | Squad VM active (lease; stale-claim recovery requires confirming the VM is actually dead, never elapsed time alone) |
-| `squad:passed` / `squad:majors` | Squad verdict. Two `squad:majors` rounds is the cap — the merge agent then decides merge-with-findings or sends it back; never a third squad |
-| `squad:exhausted` | Two verdicts already posted (or the merge agent ruled out a further pass); merge proceeds on `[ci]` + controller evidence |
-| `ci:green` / `ci:red` | Best-effort label mirror of the latest exact-head `[ci]` comment. The comment is authoritative; the label is never a gate on its own |
-| `needs:implementer` | Any fix/rebase request that expects a new push. **Mandatory on every such request** — the dispatcher dispatches fix-round VMs when this label or `squad:majors` admits the PR to the fix lane; a request comment carrying neither is never seen |
+Who is working an issue is recorded by its GitHub assignee, not by a label. Assign
+yourself when you start, and unassign yourself when you stop.
 
 ## See also
 
-- [The SkyKitty agent fleet](../agent-fleet.md) — the fleet that acts on this repo, its
-  roles, and the `ready-for-squad` handshake these labels feed.
 - [Contributing to Spec Kitty](../contributing.md) — pull-request and maintainer workflow.
 - [Keep main clean](../../guides/how-to/missions/keep-main-clean.md) — branch and merge discipline.
 - [PR landing](pr-landing.md) — the fork-PR landing runbook, incl. red classification.
