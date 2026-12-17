@@ -181,7 +181,10 @@ WP02_PATH_TOKEN_ONLY_REFERRERS: tuple[str, ...] = (
     # the line count — a real content addition, not a path-token flip.
     "src/charter/offering/tactics/README.md",
     "src/charter/offering/templates/README.md",
-    "tests/architectural/test_no_dead_doctrine_paths.py",
+    # tests/architectural/test_no_dead_doctrine_paths.py is intentionally NOT
+    # frozen here: Gate C's pack half moved upstream to open-packs (#413), so the
+    # scan scope and its pinned counts were rewritten. Same documented escape as
+    # the charter README above.
 )
 
 WP02_CONTEXT_SOURCES_CONSOLIDATION_REFERRERS = frozenset(
@@ -313,13 +316,6 @@ _LATER_WAVE_DOC_REPLACEMENTS: dict[str, tuple[tuple[str, str], ...]] = {
     "src/charter/offering/paradigms/README.md": (("in the doctrine", "in the charter"),),
     "src/charter/offering/tactics/README.md": (("in the doctrine glossary", "in the charter glossary"),),
     "src/charter/offering/templates/README.md": (("doctrine glossary", "charter glossary"),),
-    "tests/architectural/test_no_dead_doctrine_paths.py": (
-        ("_DOCTRINE_ROOT", "_OFFERING_ROOT"),
-        ("scan_doctrine_cross_links", "scan_built_in_cross_links"),
-        ("test_every_built_in_doctrine_cross_link_resolves", "test_every_built_in_cross_link_resolves"),
-        ("spk-doctrine-show-me", "spk-practice-show-me"),
-        ("skills/spec-kitty-spdd-reasons/SKILL.md", "skills/spk-charter-spdd-reasons/references/reasons-canvas-workflow.md"),
-    ),
 }
 
 #: Referrers retired as historical records in the 4.x docs remediation
@@ -431,7 +427,7 @@ def test_wp02_referrer_diffs_are_exactly_the_path_token() -> None:
                 continue
             violations.append(f"{rel_path}: diff is not the sanctioned context-sources consolidation")
             continue
-        allow_source_topology = rel_path.startswith("src/charter/offering/") or rel_path == ("tests/architectural/test_no_dead_doctrine_paths.py")
+        allow_source_topology = rel_path.startswith("src/charter/offering/")
         expected_lines = _with_6929_frontmatter_migration(
             rel_path,
             [

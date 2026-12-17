@@ -207,30 +207,21 @@ def scan_built_in_cross_links(
 
 
 def scan_built_in_cross_links_shipped() -> CrossLinkScan:
-    """Gate C over the shipped doctrine markdown: ``src/charter/offering/`` merged with
-    ``packs/built-in/``.
+    """Gate C over core's own shipped doctrine markdown, ``src/charter/offering/``.
 
-    The in-boundary set for *both* sub-scans is the union of both shipped
-    roots (mission ``doctrine-consumer-surface-missions-extraction-01KZ6G6H``
-    WP02 cycle-2, B1): a link is a ``boundary_escape`` only when it lands
-    outside every shipped root, not merely outside whichever single root it
-    was scanned under. Without this, a link crossing ``src/charter/offering/`` <->
-    ``packs/built-in/`` escaped the boundary of its own scan root even though
-    the two scans are merged into one corpus two lines below -- silently
-    exempting a genuinely broken cross-tree link from resolution checking
-    instead of surfacing it as ``unresolved``.
+    The in-boundary set is still the union of ``src/charter/offering/`` and the
+    pinned ``packs/built-in/`` tree (mission
+    ``doctrine-consumer-surface-missions-extraction-01KZ6G6H`` WP02 cycle-2, B1): a
+    link from core's markdown into the built-in pack is resolution-checked like any
+    in-boundary link, and is a ``boundary_escape`` only when it lands outside both.
+
+    The pack's own markdown is no longer scanned here: relative links inside a pack
+    are checked where the pack is authored, by ``scripts/ci/check_relative_links.py``
+    in ``spec-kitty-open-packs`` (open-packs #413), which also fails a link that
+    leaves the pack.
     """
     boundary_roots = (_OFFERING_ROOT, _PACKS_ROOT)
-    src, pack = (
-        scan_built_in_cross_links(_OFFERING_ROOT, boundary_roots),
-        scan_built_in_cross_links(_PACKS_ROOT, boundary_roots),
-    )
-    return CrossLinkScan(
-        unresolved=tuple(sorted(src.unresolved + pack.unresolved)),
-        code_examples=tuple(sorted(src.code_examples + pack.code_examples)),
-        placeholders=tuple(sorted(src.placeholders + pack.placeholders)),
-        boundary_escapes=tuple(sorted(src.boundary_escapes + pack.boundary_escapes)),
-    )
+    return scan_built_in_cross_links(_OFFERING_ROOT, boundary_roots)
 
 
 # ---------------------------------------------------------------------------
@@ -248,14 +239,10 @@ def test_code_example_links_would_false_red_without_their_discriminator() -> Non
     """NFR-003 proof for discriminator C1, with its effect set pinned."""
     scan = scan_built_in_cross_links_shipped()
     excluded = sorted({(site.path, site.text) for site in scan.code_examples})
-    # Relocated (mission relocate-builtin-doctrine-packs-01KYT87F): the toolguide
-    # markdown moved to the flattened ``packs/built-in/toolguides/`` home; the
-    # SKILL.md stays under ``src/charter/offering/skills/`` (skills did not move).
-    # ``spk-practice-show-me`` carries byte-pinned portable copies of both
-    # guides, so their fenced link examples intentionally appear twice.
+    # Only ``src/charter/offering/`` is scanned (the pack's own markdown is checked
+    # upstream, open-packs #413). ``spk-practice-show-me`` carries portable copies of
+    # the two diagramming toolguides, so their fenced link examples appear here.
     assert excluded == [
-        ("packs/built-in/toolguides/MERMAID_DIAGRAMMING.md", "diagram.svg"),
-        ("packs/built-in/toolguides/PLANTUML_DIAGRAMMING.md", "diagram.svg"),
         ("src/charter/offering/skills/spk-charter-spdd-reasons/references/reasons-canvas-workflow.md", "../spec.md#x"),
         (
             "src/charter/offering/skills/spk-practice-show-me/assets/MERMAID_DIAGRAMMING.md",
@@ -423,31 +410,23 @@ def test_cross_link_scope_is_pinned() -> None:
     """The one scope exclusion is the mission-tier template subtree, whose
     links resolve at the mission directory they are copied into.
 
-    Relocated (mission relocate-builtin-doctrine-packs-01KYT87F): Gate C now
-    covers BOTH shipped trees, so the in-scope corpus is the union of
-    ``src/charter/offering/`` markdown (skills, templates, package READMEs — the
-    ``missions`` subtree still lives here and is still excluded) and the
-    relocated ``packs/built-in/`` markdown (toolguides, pack READMEs).
+    Gate C scans core's own ``src/charter/offering/`` markdown (skills, templates,
+    package READMEs — the ``missions`` subtree still lives here and is still
+    excluded). The ``packs/built-in/`` markdown is checked upstream (open-packs
+    #413) and is only part of the in-boundary set here.
     """
-    in_scope: set[str] = set()
-    for root in (_OFFERING_ROOT, _PACKS_ROOT):
-        skipped = root / _DEPLOYMENT_RELATIVE_SUBTREE
-        in_scope |= {
-            _rel(path, root)
-            for path in root.rglob("*.md")
-            if skipped not in path.parents
-        }
+    skipped = _OFFERING_ROOT / _DEPLOYMENT_RELATIVE_SUBTREE
+    in_scope = {_rel(path, _OFFERING_ROOT) for path in _OFFERING_ROOT.rglob("*.md") if skipped not in path.parents}
     assert _OFFERING_ROOT.is_dir() and _PACKS_ROOT.is_dir()
     assert not any(path.startswith("src/charter/offering/missions/") for path in in_scope)
-    # Pinned near the live combined count (159 = 141 under src/doctrine + 18 under
-    # packs/built-in), not at a token floor. The exclusion is subtree-shaped, so
-    # this assertion is the only thing standing between Gate C and a silencing
-    # move: at a floor of 20, most files could be relocated under a skipped
-    # subtree before anything noticed. Re-measured 2026-07-30 after the built-in
-    # pack relocation; the gap to 159 is slack for ordinary authoring, not for a
-    # migration.
-    assert len(in_scope) >= 150, (
-        f"Gate C's in-scope set fell to {len(in_scope)} from a measured 159. "
+    # Pinned near the live count (143 under src/charter/offering, measured
+    # 2026-12-17 when the pack half moved upstream), not at a token floor. The
+    # exclusion is subtree-shaped, so this assertion is the only thing standing
+    # between Gate C and a silencing move: at a floor of 20, most files could be
+    # relocated under a skipped subtree before anything noticed. The gap to 143 is
+    # slack for ordinary authoring, not for a migration.
+    assert len(in_scope) >= 135, (
+        f"Gate C's in-scope set fell to {len(in_scope)} from a measured 143. "
         "Moving files under a skipped `missions/` subtree removes them from link "
         "checking entirely — if that is intended, say why and re-pin."
     )
