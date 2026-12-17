@@ -280,8 +280,8 @@ directives:
     severity: warn
     references: []
   - id: DIR-004
-    title: '**PyPI distribution** via automated release workfl'
-    description: '**PyPI distribution** via automated release workflow'
+    title: '**Verifiable release artifacts** via automated rel'
+    description: '**Verifiable release artifacts** via automated release workflow'
     severity: warn
     references: []
   - id: DIR-005
