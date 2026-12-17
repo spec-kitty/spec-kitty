@@ -285,35 +285,49 @@ CLI is the session's operating instrument. Install it here, not from a
 session: a session's permission classifier can refuse installing code from an
 external source.
 
-- **uv is the installer.** `uv tool install --prerelease=allow --index <index>
-  spec-kitty-cli==<version>` is the supported command, here and on any other
-  machine. It places the command at `~/.local/bin/spec-kitty`
+- **uv is tried first.** `uv tool install --prerelease=allow --index <index>
+  spec-kitty-cli==<version>` places the command at `~/.local/bin/spec-kitty`
   (`/root/.local/bin/spec-kitty`, since the script runs as root).
-- **pip is the supported alternative.** The script falls back to pip in a
-  virtual environment under `/opt/spec-kitty-cli`, linked as
+- **pip is the fallback.** The script falls back to pip in a virtual
+  environment under `/opt/spec-kitty-cli`, linked as
   `/usr/local/bin/spec-kitty`. The release index lists only Spec Kitty's own
-  packages, so pip also takes PyPI as an extra index for the dependencies.
+  packages, so pip also takes PyPI as an extra index (`--extra-index-url`).
   After a fallback, `/root/.local/bin/spec-kitty` does not exist; the hooks
   below allow for that.
-- **Why the fallback exists.** Before it downloads a wheel, uv sends a `HEAD`
-  request to the wheel's URL. What has been observed:
-  - In a live Claude cloud session, a `HEAD` for a release file of a repository
-    attached to the session is redirected to `objects.githubusercontent.com`,
-    which returns 401, so uv fails. The same file fetched with `GET` is
-    redirected to `release-assets.githubusercontent.com` and succeeds, and pip
-    sends only `GET`.
-  - In the same session, a `HEAD` for a release of a repository not attached
-    to it succeeds. After that repository was attached, the same `HEAD` got the
-    401.
-  - In one fresh session with `open-kitty/spec-kitty` attached, the uv install
-    inside the setup script succeeded. In another, on 2026-12-17, it did not:
-    `/root/.local/bin/spec-kitty` was absent and `spec-kitty` resolved to the
-    pip install under `/opt/spec-kitty-cli`.
+- **Why uv fails today, for two reasons.** The script's own comment names only
+  the first.
+  - **The proxy's 401.** Before it downloads a wheel, uv sends a `HEAD`
+    request to the wheel's URL. In a live Claude cloud session, a `HEAD` for a
+    release file of a repository attached to the session is redirected to
+    `objects.githubusercontent.com`, which returns 401. The same file fetched
+    with `GET` is redirected to `release-assets.githubusercontent.com` and
+    succeeds, and pip sends only `GET`. A `HEAD` for a release of a repository
+    not attached to the session succeeds; after that repository was attached,
+    the same `HEAD` got the 401. So the 401 follows the repository's
+    attachment, not uv or the index.
+  - **The index cannot satisfy RC9's dependencies.** `spec-kitty-cli`
+    4.0.0rc9 requires `spec-kitty-events>=11.5.0,<12` and
+    `spec-kitty-tracker>=0.5.2,<0.6`. On 2026-12-17 the release index carried
+    `spec-kitty-events` 12.0.0 only and no `spec-kitty-tracker`. uv takes each
+    package from the first index that lists it, so it will not take
+    `spec-kitty-events` from PyPI, and the resolution fails. pip compares
+    versions across both indexes and installs `spec-kitty-events` 11.5.0 and
+    `spec-kitty-tracker` 0.5.2 from PyPI.
 
-  So the 401 follows the repository's attachment, not uv or the index, and the
-  setup script can meet it too. The setup script's output is not kept, so a
+  On 2026-12-17 a fresh session with `open-kitty/spec-kitty` attached had no
+  `/root/.local/bin/spec-kitty`; `spec-kitty` resolved to the pip install
+  under `/opt/spec-kitty-cli`. The setup script's output is not kept, so a
   probe there has to write to a file (for example under `/tmp`) to be read
-  afterwards. uv stays first, and pip runs only when uv fails.
+  afterwards.
+- **The current interim state.** For RC9, the pip fallback is the route that
+  actually installs the instrument. Because it searches PyPI beside the
+  release index for every package, a package with the same name on PyPI is
+  also eligible, `spec-kitty-cli` included. That is the dependency-confusion
+  exposure the built-in `python-supply-chain` toolguide warns about
+  (`--extra-index-url` with more than one index). RC9 is not a long-term
+  release and the focus is 4.0, so this page proposes no fix for it.
+  Accepting the risk in the meantime is the operator's decision to record,
+  not this page's.
 - **Never an editable build.** The instrument is always a released version
   from the index. Do not install the CLI from a checkout
   (`uv tool install --editable`, `pip install -e`) as the instrument, not even
@@ -547,10 +561,12 @@ does not rerun it in sessions that already exist. To check a change:
 - **One repository per name.** Two repositories with the same name, such as
   the old `spec-kitty/doc-kitty` and `open-kitty/doc-kitty`, cannot be attached
   to one session. Start a new session from the `open-kitty` repositories.
-- **uv may fail to install a release of an attached repository.** With
-  `open-kitty/spec-kitty` attached, uv's `HEAD` request for the wheel can get
-  401, in a live session and in the setup script. The setup script falls back
-  to pip, and the hooks then find the CLI on `PATH`. See
+- **uv cannot install RC9 here; pip does, with PyPI as an extra index.** uv
+  meets the proxy's 401 on its `HEAD` request and cannot resolve RC9's
+  `spec-kitty-events` and `spec-kitty-tracker` ranges from the release index.
+  The pip fallback installs it, and the hooks then find the CLI on `PATH`.
+  The fallback's extra index is a dependency-confusion exposure whose
+  acceptance is the operator's to record. See
   [Released CLI install](#what-each-part-does).
 - **The orientation applies from the next session.** Claude Code reads
   `~/.claude/CLAUDE.md` when a session starts, so a change to the block, or a
