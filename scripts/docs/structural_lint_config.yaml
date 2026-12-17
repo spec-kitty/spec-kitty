@@ -162,7 +162,7 @@ structural_lint_config:
     - "assets/"
     - "contracts/"
     - "templates/"
-    # ``templates/spec-kitty/`` is the DocFX template zone; the broader
+    # ``templates/spec-kitty/`` is the retired docs-site template zone; the broader
     # ``templates/`` above subsumes it (incl. the templates/ landing). Entries
     # are matched as full path prefixes (nested-dir aware), so a two-segment
     # entry like this one is honoured — the prior top-level-only comparison
