@@ -7,7 +7,7 @@ here from the revision *before* the deletion, so no check is circular.
 
 Run from the repository root::
 
-    python tests/_support/base_capture.py --at <base_sha>
+    .venv/bin/python tests/_support/base_capture.py --at <base_sha>
 
 It checks ``<base_sha>`` out into a temporary git worktree, places the pinned
 ``packs/built-in`` tree there (``scripts/sync_packs.py``, the ``make sync-packs``
@@ -78,37 +78,83 @@ _PROFILE_REASON = "agent profiles are resolved only by the deleted profile repos
 
 @dataclass(frozen=True)
 class RemovalRule:
-    """Select command paths: ``path`` itself, and every subpath when ``subtree``."""
+    """Select command paths: ``path`` itself, and every subpath when ``subtree``.
+
+    ``backend`` names the deleted module(s) the selected commands ran on (comma
+    separated); ``backends`` overrides it for a command path and its subpaths.
+    Every named module must exist at the captured revision.
+    """
 
     path: str
     reason: str
+    backend: str
     subtree: bool = False
     keep: tuple[str, ...] = ()
+    backends: tuple[tuple[str, str], ...] = ()
 
+    def backend_for(self, path: str) -> str:
+        """Return the deleted backend of ``path``: the longest matching override, else ``backend``."""
+        matches = [(key, mod) for key, mod in self.backends if path == key or path.startswith(key + " ")]
+        return max(matches, key=lambda m: len(m[0]))[1] if matches else self.backend
+
+
+_ACTIVATION = "charter.activation"
+_CHARTER_BACKENDS: tuple[tuple[str, str], ...] = (
+    ("charter activate", _ACTIVATION),
+    ("charter deactivate", _ACTIVATION),
+    ("charter consistency-check", "charter.activation.consistency_check"),
+    ("charter new", "charter.drg, charter.packs"),
+    ("charter validate", "charter.drg, charter.packs"),
+    ("charter fetch", "charter.drg, charter.packs"),
+    ("charter interview", "charter.activation.interview"),
+    ("charter generate", "charter.activation.compiler"),
+    ("charter status", "specify_cli.charter_runtime.freshness, charter.activation"),
+    ("charter synthesize", "charter.activation.synthesizer"),
+    ("charter resynthesize", "charter.activation.synthesizer"),
+    ("charter lint", "specify_cli.charter_runtime.lint"),
+    ("charter preflight", "specify_cli.charter_runtime.preflight"),
+    ("charter bundle", "charter.bundle"),
+    ("charter mission-type", "charter.missions"),
+    ("charter list", "charter.resolution, charter.template_catalog"),
+    ("charter pack", "charter.packs"),
+    ("charter pack asset", "charter.assets"),
+    ("charter org", "charter.packs, charter.drg"),
+)
 
 REMOVAL_RULES: tuple[RemovalRule, ...] = (
-    RemovalRule("charter", _CHARTER_REASON, subtree=True, keep=("charter", "charter context")),
+    RemovalRule("charter", _CHARTER_REASON, "charter", subtree=True, keep=("charter", "charter context"), backends=_CHARTER_BACKENDS),
     RemovalRule(
         "doctor charter-packs",
         "charter-pack and profile-health checks; their only backend is the deleted governance package",
+        "charter.profiles, charter.drg",
+    ),
+    RemovalRule(
+        "doctor mission-type",
+        "audits Mission Type resolution against the built-in and activated types, which are no longer Core's "
+        "(ADR-0007 D-1); its only backend, cli/commands/_mission_type_audit.py, ran on the deleted package",
+        "charter.missions, charter.activation.mission_type_profiles",
     ),
     RemovalRule(
         "agent retrospect synthesize",
         "applies retrospective proposals to project governance; its only backend, specify_cli.charter_pack_synthesizer, is deleted",
+        "specify_cli.charter_pack_synthesizer",
     ),
-    RemovalRule("profiles", _PROFILE_REASON, subtree=True),
-    RemovalRule("agent profile", _PROFILE_REASON, subtree=True),
+    RemovalRule("profiles", _PROFILE_REASON, "charter.profiles", subtree=True),
+    RemovalRule("agent profile", _PROFILE_REASON, "charter.profiles", subtree=True),
     RemovalRule(
         "migrate activation-ledger",
         "moves activation keys into the activation ledger, which is deleted (kernel.activation_ledger_store, charter.activation)",
+        "kernel.activation_ledger_store, charter.activation.api",
     ),
     RemovalRule(
         "migrate charter-encoding",
         "normalises incumbent charter content through charter.activation._io; incumbent governance paths are never read or rewritten after the cut (FR-008)",
+        "charter.activation._io",
     ),
     RemovalRule(
         "migrate rewrite-opposed-by",
         "rewrites pack graph YAML through charter.drg; pack authoring belongs to Open Packs",
+        "charter.drg",
     ),
 )
 
@@ -124,6 +170,7 @@ DELETED_PATHS: tuple[str, ...] = (
     "src/kernel/charter_pack_paths.py",
     "src/kernel/pack_tiers.py",
     "src/specify_cli/lanes/lane_packs.py",
+    "src/specify_cli/cli/commands/_mission_type_audit.py",
 )
 
 #: Moved out of the deleted package before the deletion (WP01 T002, FR-018).
@@ -411,21 +458,31 @@ def _envelope(sha: str, what: str) -> dict[str, Any]:
     return {
         "mission": MISSION,
         "base_sha": sha,
-        "command": f"python {SCRIPT_RELPATH} --at {sha}",
+        "command": f".venv/bin/python {SCRIPT_RELPATH} --at {sha}",
         "what": what,
     }
 
 
-def _removed(rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
+def _module_exists(tree: Path, dotted: str) -> bool:
+    base = tree / "src" / Path(*dotted.split("."))
+    return base.with_suffix(".py").is_file() or (base / "__init__.py").is_file()
+
+
+def _removed(rows: list[dict[str, Any]], tree: Path) -> list[dict[str, Any]]:
     by_path = {r["path"]: r for r in rows}
     removed: list[dict[str, Any]] = []
     for rule in REMOVAL_RULES:
         if rule.path not in by_path:
             raise SystemExit(f"removal rule names a command absent from the base tree: {rule.path}")
-        for path, row in by_path.items():
+        for path in by_path:
             selected = path == rule.path or (rule.subtree and path.startswith(rule.path + " "))
-            if selected and path not in rule.keep:
-                removed.append({"path": path, "reason": rule.reason, "backend_module": row["backend_module"]})
+            if not selected or path in rule.keep:
+                continue
+            backend = rule.backend_for(path)
+            missing = [m for m in backend.split(", ") if not _module_exists(tree, m)]
+            if missing:
+                raise SystemExit(f"backend of {path!r} names modules absent at the base revision: {missing}")
+            removed.append({"path": path, "reason": rule.reason, "backend_module": backend})
     return sorted(removed, key=lambda r: r["path"])
 
 
@@ -522,7 +579,7 @@ def capture(sha: str, repo: Path, out_root: Path, python: str) -> list[Path]:
                 "removed_commands": {
                     **_envelope(sha, "commands the Mission removes; pinned once, never regenerated (additions go to added_commands.json)"),
                     "source": "kitty-specs/core-consumes-only-01MA3P9W/contracts/cli-surface.md, Removed",
-                    "commands": _removed(rows),
+                    "commands": _removed(rows, tree),
                 },
                 "deletion_set": {**_envelope(sha, "modules the cut deletes, census roots, moves and build evidence"), **_deletion_set(tree)},
                 "delivered_surface": delivered,

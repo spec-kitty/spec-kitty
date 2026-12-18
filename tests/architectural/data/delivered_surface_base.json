@@ -1,7 +1,7 @@
 {
   "mission": "core-consumes-only-01MA3P9W",
   "base_sha": "37ebc75699db60089e3cde51c4ca004a28c05609",
-  "command": "python tests/_support/base_capture.py --at 37ebc75699db60089e3cde51c4ca004a28c05609",
+  "command": ".venv/bin/python tests/_support/base_capture.py --at 37ebc75699db60089e3cde51c4ca004a28c05609",
   "what": "every file `init --ai <agent> --non-interactive` installs, per agent, by category",
   "roots": {
     "project": "the directory init ran in",

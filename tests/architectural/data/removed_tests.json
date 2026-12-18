@@ -3,6 +3,7 @@
   "work_package": "WP01",
   "what": "test files removed because the code they covered was deleted; kinds: subject_deleted (WP01), retired (later work packages)",
   "base_sha": "37ebc75699db60089e3cde51c4ca004a28c05609",
+  "command": "hand-classified in T005 (per-file subject from each file's imports of the deletion set, else its directory's deleted subject); amended after review",
   "removed_tests": [
     {
       "file": "tests/agent/test_implement_lane_packs.py",
@@ -3743,12 +3744,6 @@
       "reason": "tests of the deleted doctrine offering src/charter/offering"
     },
     {
-      "file": "tests/charter_offering/test_generic_artifact_language_bias.py",
-      "kind": "subject_deleted",
-      "subject": "charter.offering.shared",
-      "reason": "tests of the deleted doctrine offering src/charter/offering"
-    },
-    {
       "file": "tests/charter_offering/test_glossary_link_integrity.py",
       "kind": "subject_deleted",
       "subject": "charter.offering",
@@ -4099,8 +4094,8 @@
     {
       "file": "tests/charter_offering/test_retired_ids_absent.py",
       "kind": "subject_deleted",
-      "subject": "charter.offering.drg",
-      "reason": "tests of the deleted doctrine offering src/charter/offering"
+      "subject": "retired doctrine ids (governance content of the deleted offering)",
+      "reason": "checks that retired doctrine ids stay absent from the shipped governance content; that content is no longer Core's to ship, so the guarantee ends with it"
     },
     {
       "file": "tests/charter_offering/test_retirement_table_consistency.py",
@@ -4617,6 +4612,12 @@
       "kind": "subject_deleted",
       "subject": "charter.activation.charter_yaml_io, specify_cli.charter_runtime.freshness, specify_cli.charter_runtime.preflight",
       "reason": "tests of the deleted charter runtime ring"
+    },
+    {
+      "file": "tests/specify_cli/cli/commands/test_doctor_mission_type.py",
+      "kind": "subject_deleted",
+      "subject": "specify_cli.cli.commands._mission_type_audit (doctor mission-type)",
+      "reason": "tests of the removed `doctor mission-type` command and its deleted backend; it audited built-in and activated Mission Types, which are no longer Core's (ADR-0007 D-1)"
     },
     {
       "file": "tests/specify_cli/drg_writers/__init__.py",

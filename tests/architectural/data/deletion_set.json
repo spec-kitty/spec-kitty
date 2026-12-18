@@ -1,7 +1,7 @@
 {
   "mission": "core-consumes-only-01MA3P9W",
   "base_sha": "37ebc75699db60089e3cde51c4ca004a28c05609",
-  "command": "python tests/_support/base_capture.py --at 37ebc75699db60089e3cde51c4ca004a28c05609",
+  "command": ".venv/bin/python tests/_support/base_capture.py --at 37ebc75699db60089e3cde51c4ca004a28c05609",
   "what": "modules the cut deletes, census roots, moves and build evidence",
   "modules": [
     {
@@ -73,6 +73,13 @@
       "kind": "module",
       "tracked_files": 1,
       "lines": 93
+    },
+    {
+      "path": "src/specify_cli/cli/commands/_mission_type_audit.py",
+      "python_name": "specify_cli.cli.commands._mission_type_audit",
+      "kind": "module",
+      "tracked_files": 1,
+      "lines": 461
     }
   ],
   "census_import_roots": [
@@ -83,6 +90,7 @@
     "specify_cli.charter_pack_synthesizer",
     "specify_cli.charter_packs",
     "specify_cli.charter_runtime",
+    "specify_cli.cli.commands._mission_type_audit",
     "specify_cli.drg_writers",
     "specify_cli.lanes.lane_packs",
     "specify_cli.mission_step_contracts"
