@@ -1,0 +1,21 @@
+{
+  "create_return_branch": "feat/core-consumes-only",
+  "created_at": "2026-12-18T04:24:30.391126+00:00",
+  "flattened": false,
+  "friendly_name": "Core consumes only",
+  "mid8": "01MA3P9W",
+  "mission_base_sha": "bd6146695cb9ee77c611c6acd48951bcb5aeb39e",
+  "mission_branch": "kitty/mission-core-consumes-only-01MA3P9W",
+  "mission_id": "01MA3P9WBX76V126GXP3PZ0XTM",
+  "mission_number": null,
+  "mission_slug": "core-consumes-only-01MA3P9W",
+  "mission_type": "software-dev",
+  "pr_bound": true,
+  "purpose_context": "Phase A of the retirement proposal in open-kitty/wayfinder#74 under Wayfinder ADR-0007. Core work that needs no Charter release. Operator answered R-2, R-3, R-4 as recommended on 2026-12-18.",
+  "purpose_tldr": "Make Core a consumer of governance only: close the governed leaks, refuse incumbent governance without a provider, retire migrations without importing charter, and detach Core's own operating surface from governance machinery.",
+  "slug": "core-consumes-only-01MA3P9W",
+  "target_branch": "feat/core-consumes-only",
+  "topology": "single_branch",
+  "topology_settled": false,
+  "topology_source": "default"
+}
