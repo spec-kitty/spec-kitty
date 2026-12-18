@@ -42,6 +42,7 @@ owned_files:
 - tests/core/test_governance_provider.py
 - tests/core/provider_double.py
 - tests/integration/test_governed_seam.py
+- src/specify_cli/services/policies.py
 role: implementer
 tags: []
 task_type: implement
@@ -72,7 +73,7 @@ Then load the action context yourself: `spec-kitty charter context --action impl
 ## Objectives & Success Criteria
 
 - D-3 holds against a contract double: operations requiring the provider's input refuse while it is unavailable (absent `on_unavailable` == `refuse`), inspection and recovery stay usable, one step-scoped consultation happens before the advance, and `charter context` answers nothing locally.
-- FR-008's refusal is retired (Captain, round 4): incumbent governance paths are only reported by `upgrade` (WP10). This WP builds no incumbent detection, predicate, seeds or refusal code.
+- FR-008's refusal is retired (Operator, round 4): incumbent governance paths are only reported by `upgrade` (WP10). This WP builds no incumbent detection, predicate, seeds or refusal code.
 
 ## Context & Constraints
 
@@ -98,7 +99,7 @@ Then load the action context yourself: `spec-kitty charter context --action impl
 
 ### Subtask T032 – The provider states (R-3 as refined by the `on_unavailable` ruling)
 
-Purpose: FR-017. Captain's ruling (dispatcher, 2026-12-18; spec Decisions recorded; open-kitty/wayfinder#83): "distinguish operational failure handling from governance exemptions. Core may own the former, not the latter. For the current integration, absence and explicit `refuse` should have equivalent semantics for operations requiring the unavailable input. Unrelated inspection and recovery remain usable."
+Purpose: FR-017. Operator's ruling (dispatcher, 2026-12-18; spec Decisions recorded; open-kitty/wayfinder#83): "distinguish operational failure handling from governance exemptions. Core may own the former, not the latter. For the current integration, absence and explicit `refuse` should have equivalent semantics for operations requiring the unavailable input. Unrelated inspection and recovery remain usable."
 
 - Operations requiring the provider's input (create; next, implement, review) refuse while the provider is unavailable, whether `on_unavailable` is absent or `refuse`.
 - An explicit provider refusal refuses; an unreadable pointer is unavailable.
@@ -140,6 +141,8 @@ Sources: `analysis-report.md`, `research/post-spec-squad.md` §6–§7. These bi
 - **NFR-002:** the 3 s bound is enforced in `src/`, measured through the CLI with a hanging double.
 - **Ownership:** `prompt_builder.py` and the advance path (`runtime_bridge.py`, `runtime_bridge_engine.py`) are this WP's; `runtime_bridge_cores.py` and `runtime_bridge_composition.py` are WP07's (out-of-map edit with rationale if needed).
 - **Tests to run:** `tests/core/test_governance_provider.py`, `tests/integration/test_governed_seam.py`, `tests/next/`, `tests/runtime/`, and the test files of every module touched.
+
+- **Charter launch residue (Operator ruling 2026-12-18: Charter retires native-image and ships a JVM jar; Charter's own installer provisions it).** Remove the `CHARTER_SERVICE` launch policy recorded "for shape only" (`launchable=False`) in `src/specify_cli/services/policies.py`, with its `_charter_service_args` and any test that pins it. Core never launches, pins or provisions Charter; it reads the pointer and talks to the endpoint named there. Keep the write and read service policies unchanged.
 
 ## Definition of Done
 

@@ -76,6 +76,7 @@
         "src/specify_cli/mission_step_contracts/**",
         "src/specify_cli/review/gate_bindings.py",
         "src/specify_cli/runtime/resolver.py",
+        "src/specify_cli/services/policies.py",
         "src/specify_cli/skills/command_installer.py",
         "src/specify_cli/skills/command_renderer.py",
         "src/specify_cli/upgrade/**",
@@ -150,7 +151,7 @@
       "parallel_group": 1
     }
   ],
-  "computed_at": "2026-12-18T08:14:47.432506+00:00",
+  "computed_at": "2026-12-18T09:11:25.250651+00:00",
   "computed_from": "dependency_graph+ownership",
   "planning_artifact_wps": [],
   "planning_commit_sha": "09c76ee62fd73a47fa2deb025557d4dc146c1af2",
@@ -208,7 +209,7 @@
         "wp_a": "WP02",
         "wp_b": "WP08",
         "rule": "write_scope_overlap",
-        "evidence": "overlapping globs: 'src/runtime/**' vs 'src/runtime/next/prompt_builder.py', 'src/runtime/**' vs 'src/runtime/next/runtime_bridge.py', 'src/runtime/**' vs 'src/runtime/next/runtime_bridge_engine.py', 'src/specify_cli/**' vs 'src/specify_cli/core/governance_provider.py', 'src/specify_cli/**' vs 'src/specify_cli/core/mission_creation.py', 'src/specify_cli/**' vs 'src/specify_cli/cli/commands/charter/**', 'src/specify_cli/**' vs 'src/specify_cli/cli/commands/next_cmd.py', 'src/specify_cli/**' vs 'src/specify_cli/cli/commands/agent/workflow.py', 'src/specify_cli/**' vs 'src/specify_cli/cli/commands/agent/workflow_executor.py', 'src/specify_cli/**' vs 'src/specify_cli/cli/commands/agent/mission_create.py', 'tests/**' vs 'tests/core/test_governance_provider.py', 'tests/**' vs 'tests/core/provider_double.py', 'tests/**' vs 'tests/integration/test_governed_seam.py'"
+        "evidence": "overlapping globs: 'src/runtime/**' vs 'src/runtime/next/prompt_builder.py', 'src/runtime/**' vs 'src/runtime/next/runtime_bridge.py', 'src/runtime/**' vs 'src/runtime/next/runtime_bridge_engine.py', 'src/specify_cli/**' vs 'src/specify_cli/core/governance_provider.py', 'src/specify_cli/**' vs 'src/specify_cli/core/mission_creation.py', 'src/specify_cli/**' vs 'src/specify_cli/cli/commands/charter/**', 'src/specify_cli/**' vs 'src/specify_cli/cli/commands/next_cmd.py', 'src/specify_cli/**' vs 'src/specify_cli/cli/commands/agent/workflow.py', 'src/specify_cli/**' vs 'src/specify_cli/cli/commands/agent/workflow_executor.py', 'src/specify_cli/**' vs 'src/specify_cli/cli/commands/agent/mission_create.py', 'src/specify_cli/**' vs 'src/specify_cli/services/policies.py', 'tests/**' vs 'tests/core/test_governance_provider.py', 'tests/**' vs 'tests/core/provider_double.py', 'tests/**' vs 'tests/integration/test_governed_seam.py'"
       }
     ],
     "total_merges": 9,

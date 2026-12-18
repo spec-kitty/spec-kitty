@@ -2,7 +2,7 @@
 
 **Mission**: `core-consumes-only-01MA3P9W` · **Planning branch**: `kitty/mission-core-consumes-only-01MA3P9W` · **Lands on**: `feat/core-consumes-only`
 
-Subtask rows are reference rows; completion is recorded with `spec-kitty agent tasks mark-status`. Phase 1 (WP01–WP05) is the cut, cut first (research R-01, proposal §9.5): WP01 deletes the package and pins the base-revision data, WP02–WP04 make the tree import and run again by removing Core's use of it, WP05 qualifies the cut tree. These are codebase-wide WPs; the tree may be red between WP01 and WP05. Phase 2 (WP06–WP11) adds the replacement behaviour on the qualified tree. Nothing starts until the Captain has approved this breakdown (dispatcher, 2026-12-18).
+Subtask rows are reference rows; completion is recorded with `spec-kitty agent tasks mark-status`. Phase 1 (WP01–WP05) is the cut, cut first (research R-01, proposal §9.5): WP01 deletes the package and pins the base-revision data, WP02–WP04 make the tree import and run again by removing Core's use of it, WP05 qualifies the cut tree. These are codebase-wide WPs; the tree may be red between WP01 and WP05. Phase 2 (WP06–WP11) adds the replacement behaviour on the qualified tree. Nothing starts until the Operator has approved this breakdown (dispatcher, 2026-12-18).
 
 ## Subtask Index
 

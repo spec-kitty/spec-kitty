@@ -9,6 +9,9 @@ requirement_refs:
 planning_base_branch: feat/core-consumes-only
 merge_target_branch: feat/core-consumes-only
 branch_strategy: Planning artifacts for this mission were generated on feat/core-consumes-only. During /spec-kitty.implement this WP may branch from a dependency-specific base, but completed changes must merge back into feat/core-consumes-only unless the human explicitly redirects the landing branch.
+base_branch: kitty/mission-core-consumes-only-01MA3P9W
+base_commit: 006013a49b9eeac80ed2eb26ba6bccd8fb332133
+created_at: '2026-12-18T08:16:31.910803+00:00'
 subtasks:
 - T001
 - T002
@@ -147,7 +150,7 @@ Purpose: US2. Delete `tests/charter/**`, `tests/charter_offering/**`, `tests/cha
 
 ## Implementation Guidance
 
-Do not repair importers here beyond what T002's moves require; that is WP02–WP04. Do not start until the Captain has approved this breakdown (dispatcher, 2026-12-18): this WP deletes about 99k lines.
+Do not repair importers here beyond what T002's moves require; that is WP02–WP04. Do not start until the Operator has approved this breakdown (dispatcher, 2026-12-18): this WP deletes about 99k lines.
 
 ## Pre-implement squad remediations (2026-12-18)
 
@@ -156,7 +159,7 @@ Sources: `analysis-report.md` and `research/post-spec-squad.md` §6. These bind;
 - **Capture is reproducible (T001).** Commit the extractor as `tests/_support/base_capture.py`; WP05 reuses it on the cut tree. Every pinned JSON records `base_sha` and the exact command that produced it. Run `make sync-packs` first: the base capture needs the pinned pack tree. `removed_commands.json` entries are `{path, reason, backend_module}` and are **never regenerated after T001**; phase-2 additions go in `added_commands.json` (WP06, WP10 append). `make sync-packs` is not a CLI command: record it in `deletion_set.json` as build evidence (FR-002), not in `removed_commands.json`.
 - **Delivered surface (T001).** Also pin `delivered_surface_base.json`: every file `init` installs for claude, codex and opencode (command files, command skills, skills). From WP01 until WP09 the mission-step slash commands have no source (the pack is retired and `mission-steps` is **not** copied into `assets/`, ADR-0007 I-2). Declare that interim loss here; WP09 restores Core shells.
 - **Golden hashes (T002).** Hash only installed content files; exclude or normalise version- and time-bearing files (`.kittify/config.yaml`, manifests, ledger) and say which in a header of the golden file. Declared differences are a pinned file, `tests/specify_cli/assets/golden/declared_diffs.json`, never prose.
-- **Retired skills (Captain ruling 2026-12-18: retire all seven).** Do not move `spk-charter-profile-load`, `spk-charter-governance`, `spec-kitty`, `spec-kitty-runtime-next`, `spk-admin-agent-config`, `spec-kitty-mission-system`, `spk-practice-semantic-compression`; delete them with the package and list each in `declared_diffs.json` with reason "names a removed command; re-authoring belongs to Open Packs". WP11 records the loss.
+- **Retired skills (Operator ruling 2026-12-18: retire all seven).** Do not move `spk-charter-profile-load`, `spk-charter-governance`, `spec-kitty`, `spec-kitty-runtime-next`, `spk-admin-agent-config`, `spec-kitty-mission-system`, `spk-practice-semantic-compression`; delete them with the package and list each in `declared_diffs.json` with reason "names a removed command; re-authoring belongs to Open Packs". WP11 records the loss.
 - **Kernel module rules (T002, charter):** modules moved into `src/kernel/` (`hasher.py`, the path constants) declare `__all__` and pass the dead-symbol gate; `kernel` stays the root layer (imports nothing above it).
 - **Keep `kernel` importable (T003).** `src/kernel/paths.py` imports `kernel.pack_tiers.BUILT_IN` at module top and `get_package_asset_root` uses the deleted pack paths. In this WP drop the import and make `get_package_asset_root` raise a named error; WP02 repoints its callers. Without this nothing imports after WP01.
 - **Leftovers (T002, T004).** Move the `.gitattributes` rule `src/charter/offering/skills/** text eol=lf` to `src/specify_cli/assets/skills/**` (#4998). Remove `sync-packs` from the Makefile's `dev-setup`.
