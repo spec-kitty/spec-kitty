@@ -1,1 +1,4 @@
 {"event": "started", "invocation_id": "01MA3SW71C5PFD8BB2KSX4EG5N", "profile_id": "curator-carla", "action": "classify", "request_text": "Add a separate subsection listing obsolete or questionable SpecKitty allowlist entries with purpose and removal consequences (Captain ruling)", "actor": "claude", "mode_of_work": "task_execution", "governance_context_hash": "bcbcba30d24d2a2a", "governance_context_available": true, "started_at": "2026-12-18T05:26:58.427797+00:00"}
+{"event": "completed", "invocation_id": "01MA3SW71C5PFD8BB2KSX4EG5N", "completed_at": "2026-12-18T05:27:38.168587+00:00", "outcome": "done", "closed_by": "agent"}
+{"event": "artifact_link", "invocation_id": "01MA3SW71C5PFD8BB2KSX4EG5N", "at": "2026-12-18T05:27:38.173416+00:00", "kind": "artifact", "ref": "docs/development/how-to/cloud-environment-setup.md"}
+{"event": "commit_link", "invocation_id": "01MA3SW71C5PFD8BB2KSX4EG5N", "at": "2026-12-18T05:27:38.174463+00:00", "sha": "3b39d0ec04"}
