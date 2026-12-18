@@ -298,7 +298,9 @@ def test_agent_check_uv_tool_command_targets_latest_version(tmp_path: Path, monk
     assert result.exit_code == 0
     payload = json.loads(result.output)
     assert payload["action"] == "prompt"
-    assert payload["upgrade_command"] == "uv tool install --force --extra-index-url https://open-kitty.github.io/spec-kitty/simple/ spec-kitty-cli==999.0.0"
+    assert payload["upgrade_command"] == (
+        "uv tool install --force --index-strategy unsafe-best-match --extra-index-url https://open-kitty.github.io/spec-kitty/simple/ spec-kitty-cli==999.0.0"
+    )
 
 
 def test_agent_choice_not_now_records_snooze(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:

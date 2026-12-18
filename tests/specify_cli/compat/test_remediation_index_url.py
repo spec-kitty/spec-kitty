@@ -131,3 +131,78 @@ def test_chk028_rejects_over_512() -> None:
     assert cmd.argv is not None
     with pytest.raises(ValueError, match="CHK028"):
         cmd.render("posix")
+
+
+# ---------------------------------------------------------------------------
+# The upgrade command must be resolvable when the CLI's dependencies are on
+# the other index (the 4.0.0rc9 case: spec-kitty-events<12 and
+# spec-kitty-tracker are on PyPI only, the release index carries events
+# 12.0.0). uv, and pipx's uv backend, take every version of a package from
+# the first index that lists it, so they must be told to compare versions
+# across indexes (uv) or to use pip (pipx), and the version must be pinned.
+# Verified route: docs/guides/how-to/installation/install-spec-kitty.md,
+# "Install the RC9 release".
+# ---------------------------------------------------------------------------
+
+_RELEASE_INDEX = "https://open-kitty.github.io/spec-kitty/simple/"
+_RC = "4.0.0rc9"
+
+
+def _flag_value(argv: tuple[str, ...], flag: str) -> str | None:
+    """Value of ``flag`` given as ``flag value`` or ``flag=value``, else None."""
+    for i, token in enumerate(argv):
+        if token == flag and i + 1 < len(argv):
+            return argv[i + 1]
+        if token.startswith(flag + "="):
+            return token.split("=", 1)[1]
+    return None
+
+
+def _upgrade_argv(method: InstallMethod, target: str | None, extra_index: str | None) -> tuple[str, ...]:
+    cmd = plan_remediation(
+        _runtime(method),
+        RemediationIntent.UPGRADE,
+        target,
+        package_name="spec-kitty-cli",
+        extra_index_url=extra_index,
+    )
+    assert cmd.argv is not None
+    cmd.render("posix")  # stays inside the CHK028 allow-list
+    return cmd.argv
+
+
+@pytest.mark.parametrize(
+    "method",
+    [InstallMethod.UV_TOOL, InstallMethod.PIPX, InstallMethod.PIP_USER, InstallMethod.PIP_SYSTEM],
+)
+def test_upgrade_with_extra_index_pins_the_target(method: InstallMethod) -> None:
+    argv = _upgrade_argv(method, _RC, _RELEASE_INDEX)
+    assert f"spec-kitty-cli=={_RC}" in argv
+
+
+def test_uv_upgrade_with_extra_index_compares_versions_across_indexes() -> None:
+    argv = _upgrade_argv(InstallMethod.UV_TOOL, _RC, _RELEASE_INDEX)
+    assert _flag_value(argv, "--extra-index-url") == _RELEASE_INDEX
+    assert _flag_value(argv, "--index-strategy") == "unsafe-best-match"
+
+
+def test_uv_unpinned_upgrade_with_extra_index_allows_prereleases() -> None:
+    """Unpinned, the cross-index best match must not fall back to an older stable release."""
+    argv = _upgrade_argv(InstallMethod.UV_TOOL, None, _RELEASE_INDEX)
+    assert _flag_value(argv, "--index-strategy") == "unsafe-best-match"
+    assert _flag_value(argv, "--prerelease") == "allow"
+
+
+def test_pipx_upgrade_with_extra_index_uses_the_pip_backend_and_reinstalls_the_pin() -> None:
+    argv = _upgrade_argv(InstallMethod.PIPX, _RC, _RELEASE_INDEX)
+    assert argv[:3] == ("pipx", "install", "--force")
+    assert _flag_value(argv, "--backend") == "pip"
+    assert _flag_value(argv, "--pip-args") == f"--extra-index-url={_RELEASE_INDEX}"
+
+
+@pytest.mark.parametrize("method", [InstallMethod.UV_TOOL, InstallMethod.PIPX])
+def test_without_an_extra_index_first_index_protection_is_kept(method: InstallMethod) -> None:
+    """Cross-index resolution is only asked for when a second index is in play."""
+    argv = _upgrade_argv(method, _RC, None)
+    assert _flag_value(argv, "--index-strategy") is None
+    assert _flag_value(argv, "--backend") is None

@@ -171,8 +171,8 @@
         },
         "command": {
           "type": ["string", "null"],
-          "pattern": "^[A-Za-z0-9 .\\-+_/=:]{1,128}$",
-          "description": "Copy-pasteable upgrade command, when known. Sanitised against ANSI / shell metacharacters. Null for source / unknown install methods."
+          "pattern": "^[A-Za-z0-9 .\\-+_/=:]{1,512}$",
+          "description": "Copy-pasteable upgrade command, when known. Sanitised against ANSI / shell metacharacters. Null for source / unknown install methods. Up to 512 characters, the bound the command renderer enforces (CHK028), so that a command naming an extra index and a pinned version fits."
         },
         "note": {
           "type": ["string", "null"],

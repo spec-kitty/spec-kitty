@@ -41,6 +41,22 @@ _VERSION_RE = re.compile(r"^[A-Za-z0-9.\-+]{1,64}$")
 _PACKAGE_NAME = "spec-kitty-cli"
 _PYTEST_NAME = "pytest"
 
+# Upgrade commands that combine a second (extra) index with the default one.
+# uv, and pipx's uv backend (pipx >= 1.12 picks it whenever ``uv`` is on
+# PATH), take every version of a package from the first index that lists it.
+# A release candidate whose dependency range only the other index satisfies
+# is then unresolvable (4.0.0rc9: ``spec-kitty-events<12`` and
+# ``spec-kitty-tracker`` are on PyPI only, while the release index carries
+# events 12.0.0). The verified route (docs/guides/how-to/installation/
+# install-spec-kitty.md, "Install the RC9 release") pins the version and lets
+# the resolver compare versions across both indexes: pip (``--backend pip``
+# for pipx) or uv with ``--index-strategy unsafe-best-match``. Both accept the
+# same dependency-confusion exposure as pip with ``--extra-index-url``; the
+# operator accepted it as an RC9 interim risk (2026-12-17).
+_UV_CROSS_INDEX_FLAGS: tuple[str, ...] = ("--index-strategy", "unsafe-best-match")
+_UV_UNPINNED_PRERELEASE_FLAG = "--prerelease=allow"
+_PIPX_PIP_BACKEND_FLAGS: tuple[str, ...] = ("--backend", "pip")
+
 # Shown when a uv-tool reinstall cannot be reconstructed from the receipt
 # without risking a clobber of the user's real source (unsupported/unknown
 # requirement shape, or missing spec-kitty entry). Mirrors the legacy
@@ -178,9 +194,10 @@ def plan_remediation(
     Args:
         runtime: Immutable snapshot of the running installation.
         intent:  What the caller wants to achieve.
-        target_version: Optional version specifier for the upgrade.  Only
-            applied to UV_TOOL UPGRADE when the value matches
-            ``^[A-Za-z0-9.\\-+]{1,64}$``.  Ignored for other methods.
+        target_version: Optional version specifier for the upgrade.  Pins
+            the UPGRADE command of uv-tool, pipx and pip installs (and the
+            uv-tool test reinstall fallback) when the value matches
+            ``^[A-Za-z0-9.\\-+]{1,64}$``.  Ignored otherwise.
         package_name: Distribution name for argv composition.
         package_aliases: Alternate names when matching uv receipt entries.
         index_url: Optional ``--index-url`` for pip/pipx/uv remediation.
@@ -204,13 +221,13 @@ def plan_remediation(
     if install_method == InstallMethod.UV_TOOL:
         return _plan_uv_tool(runtime, intent, target_version, packaging)
     if install_method == InstallMethod.PIPX:
-        return _plan_pipx(intent, packaging)
+        return _plan_pipx(intent, target_version, packaging)
     if install_method == InstallMethod.BREW:
         return _plan_brew(intent, packaging)
     if install_method == InstallMethod.PIP_USER:
-        return _plan_pip_user(intent, packaging)
+        return _plan_pip_user(intent, target_version, packaging)
     if install_method == InstallMethod.PIP_SYSTEM:
-        return _plan_pip_system(intent, packaging)
+        return _plan_pip_system(intent, target_version, packaging)
 
     # SOURCE, UNKNOWN, SYSTEM_PACKAGE — no automated path
     note = _manual_note(str(install_method), intent)
@@ -295,6 +312,12 @@ def _plan_uv_tool_upgrade(
     base: tuple[str, ...] = ("uv", "tool", "install", "--force")
     if runtime.python is not None:
         base = base + ("--python", runtime.python)
+    if packaging.extra_index_url:
+        base = base + _UV_CROSS_INDEX_FLAGS
+        if pkg == packaging.package_name:
+            # Unpinned: without this, the cross-index best match is the newest
+            # stable release, which can be older than an installed candidate.
+            base = base + (_UV_UNPINNED_PRERELEASE_FLAG,)
     base = base + (pkg,)
     base = _with_index_before_package(base, packaging)
 
@@ -468,12 +491,22 @@ def _uv_git_source(git: str) -> str:
 
 def _plan_pipx(
     intent: RemediationIntent,
+    target_version: str | None,
     packaging: _RemediationPackaging,
 ) -> RemediationCommand:
-    """Build a RemediationCommand for PIPX installs."""
+    """Build a RemediationCommand for PIPX installs.
+
+    UPGRADE with a valid *target_version* reinstalls that exact version
+    (``pipx upgrade`` takes no version, and without ``--pre`` pip never moves
+    from one release candidate to the next).  With an extra index, pipx is
+    told to use its pip backend (see ``_PIPX_PIP_BACKEND_FLAGS``).
+    """
     argv: tuple[str, ...]
     if intent == RemediationIntent.UPGRADE:
-        argv = ("pipx", "upgrade", packaging.package_name)
+        pkg = _pypi_package_arg(target_version, packaging.package_name)
+        verb: tuple[str, ...] = ("install", "--force") if pkg != packaging.package_name else ("upgrade",)
+        backend = _PIPX_PIP_BACKEND_FLAGS if packaging.extra_index_url else ()
+        argv = ("pipx", *verb, *backend, pkg)
     else:
         argv = ("pipx", "install", "--include-deps", f"{packaging.package_name}[test]")
     argv = _with_pipx_pip_args(argv, packaging)
@@ -523,11 +556,12 @@ def _plan_brew(
 
 def _plan_pip_user(
     intent: RemediationIntent,
+    target_version: str | None,
     packaging: _RemediationPackaging,
 ) -> RemediationCommand:
     """Build a RemediationCommand for PIP_USER installs."""
     if intent == RemediationIntent.UPGRADE:
-        argv: tuple[str, ...] = ("pip", "install", "--user", "--upgrade", packaging.package_name)
+        argv: tuple[str, ...] = ("pip", "install", "--user", "--upgrade", _pypi_package_arg(target_version, packaging.package_name))
         argv = _with_index_before_package(argv, packaging)
         return RemediationCommand(
             intent=intent,
@@ -545,11 +579,12 @@ def _plan_pip_user(
 
 def _plan_pip_system(
     intent: RemediationIntent,
+    target_version: str | None,
     packaging: _RemediationPackaging,
 ) -> RemediationCommand:
     """Build a RemediationCommand for PIP_SYSTEM installs."""
     if intent == RemediationIntent.UPGRADE:
-        argv: tuple[str, ...] = ("pip", "install", "--upgrade", packaging.package_name)
+        argv: tuple[str, ...] = ("pip", "install", "--upgrade", _pypi_package_arg(target_version, packaging.package_name))
         argv = _with_index_before_package(argv, packaging)
         return RemediationCommand(
             intent=intent,
