@@ -56,7 +56,7 @@
     },
     "WP02": {
       "actor": "claude",
-      "agent": "claude::reviewer-renata",
+      "agent": null,
       "agent_profile": "__resolved_profile_absent__",
       "agent_profile_version": "__resolved_profile_version_absent__",
       "force_count": 2,
@@ -74,6 +74,7 @@
         "Re-submitted so the review stamp covers de2c2e9b. That commit makes review readiness refuse a Mission with no recorded definition with MISSION_DEFINITION_NOT_FOUND, with the remedy spec-kitty mission-type record. tests/agent/test_review_validation_unit.py: 11 passed, including the refusal and a positive control. The rest of the evidence is unchanged from the earlier for_review note at 0625bf72."
       ],
       "provider": "__resolved_provider_absent__",
+      "review": null,
       "review_result": {
         "feedback_path": "kitty-specs/core-consumes-only-01MA3P9W/tasks/WP02-restore-the-execution-path/review-cycle-1.md",
         "reference": "review-cycle://core-consumes-only-01MA3P9W/WP02-restore-the-execution-path/review-cycle-1.md",
@@ -81,14 +82,14 @@
         "verdict": "changes_requested"
       },
       "role": "reviewer",
-      "shell_pid": 31905,
-      "shell_pid_created_at": "1797606866.85",
+      "shell_pid": null,
+      "shell_pid_created_at": null,
       "subtasks": {
-        "T006": "done",
-        "T007": "done",
-        "T008": "done",
-        "T009": "done",
-        "T010": "done"
+        "T006": "planned",
+        "T007": "planned",
+        "T008": "planned",
+        "T009": "planned",
+        "T010": "planned"
       }
     },
     "WP03": {
