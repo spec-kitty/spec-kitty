@@ -22,7 +22,7 @@ No separate planning interview was held. The Captain directed "run the post-spec
 - `.kittify/mission-types/<id>/` (supplied definitions);
 - `.kittify/migration-ledger.jsonl` and `.kittify/migrations/clone-local.jsonl` (ledger);
 - `.kittify/charter/charter-service.json` (provider pointer);
-- the incumbent `.kittify/charter/*`, which is detected and never rewritten.
+- the incumbent `.kittify/charter/*`, reported by existence at upgrade (FR-008) and never read or rewritten.
 
 **Testing**: pytest through `make test-fast` plus the blast-radius rule in CLAUDE.md. New acceptance tests drive the production CLI (subprocess or Typer runner) on fixtures. Each refusal or absence assertion has a positive control on the same fixture (tactic `acceptance-criteria-non-vacuity`). The deleted package is made unimportable in the tests that must prove independence from it. Architectural gates are edited in the same change as the code they pin.
 **Target Platform**: Linux, macOS and Windows, as today (`ci-windows.yml` stays).
@@ -37,7 +37,7 @@ No separate planning interview was held. The Captain directed "run the post-spec
 
 **Scale/Scope**: measured on the Mission branch, `508cf25`.
 - `src/charter`: 77,154 lines.
-- The ring, about 21,800 lines: `charter_runtime` 4,673, `charter_packs` 2,843, `charter_pack_synthesizer` 1,320, `mission_step_contracts` 886, `cli/commands/charter` 12,116.
+- The ring, about 21,800 lines: `charter_runtime` 4,673, `charter_packs` 2,843, `charter_pack_synthesizer` 1,320, `mission_step_contracts` 886, `cli/commands/charter` 12,116; plus `specify_cli/drg_writers/`, `kernel/activation_ledger_store.py`, `kernel/charter_pack_paths.py`, `kernel/pack_tiers.py` and `lanes/lane_packs.py` (WP01 T003).
 - Outside importers: 126 files.
 - Tests of the removed code: about 120k lines.
 
@@ -52,13 +52,14 @@ Core's charter (`.kittify/charter/charter.md`) and CLAUDE.md, against this plan:
 | Single canonical authority (DIRECTIVE_044) | One source of Mission Type definitions (the recorded copy). One retirement path for migrations (the ledger's retired records, through an ADR amendment, FR-019). Error codes are added to their existing owners (NFR-003) |
 | Shipped migrations are never edited | Retired by removal with history kept (FR-006, FR-019); none is edited |
 | Architectural gate discipline | `test_layer_rules`, `test_pyproject_shape`, `test_packaging_safety` and `ci-module-registry.yml` change in the same change as the package removal. The `charter` layer leaves the enforced chain, which becomes `kernel <- {glossary, runtime, mission_runtime} <- specify_cli`. No gate is disabled; each gate that pinned the removed layer is rewritten or retired with it |
-| ATDD-first, purpose before proxy | Each FR's acceptance test is written against the production entry point first. Tests that pinned the incumbent's wording or structure are retired with it, never kept green by shims |
+| ATDD-first, purpose before proxy | **Architect-approved waiver of strict ATDD-first for this Mission (Captain, 2026-12-18; spec Decisions recorded).** WP01–WP04 rely on the baseline pinned before deletion and WP05's qualification checks; WP06–WP10 use test-first where it gives design feedback or stronger evidence. The named evidence checks stay (including FR-017, FR-014's inverse case), each naming its base and showing the behavioural failure reason. Acceptance tests drive the production entry point. Tests that pinned the incumbent's wording or structure are retired with it, never kept green by shims |
 | Test policy (blast radius, no full suite in Mission work) | Per work package: `make test-fast`, the owning subsystems' directories, and the specific architectural gate files touched (`NO_FULL_HEAVY_SUITES_IN_MISSION`) |
 | Terminology | "Mission", never "feature". The overloaded word "charter" is named by sense (spec Domain Language) |
 | ruff, mypy, format gates | Zero new findings; `make format-check-files` on touched files |
 | Draft-PR-first, operator merges | Work lands on `feat/core-consumes-only` through the Mission; the PR to `main` is a draft for the operator |
+| No version numbers in scope | **Overridden for this Mission by Captain ruling (2026-12-18):** WP10 sets the project to 4.0.0 so the consolidated migration is selected (the registry treats the installed version as an upper bound) |
 
-**Status: passes.** One recorded tension, not a violation: the charter's own "Charter Activation and Doctrine Integrity Model" section, and CLAUDE.md's matching sections, describe the machinery this Mission removes. They are rewritten in the documentation concern (IC-09), not kept as stale guidance.
+**Status: passes with two recorded Captain rulings** (the ATDD-first waiver and the version-rule override above). One recorded tension, not a violation: the charter's own "Charter Activation and Doctrine Integrity Model" section, and CLAUDE.md's matching sections, describe the machinery this Mission removes. They are rewritten in the documentation concern (IC-09), not kept as stale guidance.
 
 ## Project Structure
 
@@ -92,7 +93,7 @@ src/
 ├── specify_cli/
 │   ├── charter_runtime/ charter_packs/ charter_pack_synthesizer/ mission_step_contracts/   # DELETED
 │   ├── cli/commands/charter/      # reduced to the thin `charter context` (IC-08)
-│   ├── core/governance_provider.py        # R-3 default; incumbent-governance detection (IC-04, IC-08)
+│   ├── core/governance_provider.py        # provider states; absent on_unavailable == refuse for input-requiring operations (IC-08)
 │   ├── core/mission_creation*.py          # recorded/supplied definition only (IC-05)
 │   ├── invocation/                         # record-only dispatch (IC-06)
 │   ├── review/gate_bindings.py            # one interim constant (IC-06)
@@ -111,7 +112,7 @@ docs/adr/4.x/2026-10-17-1-explicit-migration-ledger.md   # amended (FR-019)
 
 ## Complexity Tracking
 
-No Charter Check violations to justify.
+No unjustified Charter Check deviation. The two deviations are Captain rulings recorded in the spec's Decisions: the ATDD-first waiver (a technique, not the assurance obligations) and the version-number override (4.0.0, WP10).
 
 ## Implementation Concern Map
 
@@ -165,12 +166,12 @@ No Charter Check violations to justify.
 
 ### IC-04 — Upgrade, migrations and incumbent state
 
-- **Purpose**: every project from 3.2.7 upgrades. Authored governance is refused, never rewritten. In-flight Missions stop the upgrade until the operator chooses.
+- **Purpose**: every project from 3.2.7 upgrades. Incumbent governance paths are reported by existence at upgrade and never rewritten; nothing refuses on them (round-4 ruling). In-flight Missions stop the upgrade until the operator chooses.
 - **Relevant requirements**: FR-006, FR-007, FR-008, FR-009, FR-010, FR-019, SC-003, SC-006
 - **Affected surfaces**:
   - `src/specify_cli/upgrade/migrations/` (retired modules and manifest entries; the consolidated migration if needed);
   - `upgrade/` (the in-flight stop, the salvage path);
-  - `core/governance_provider.py` (incumbent detection, as a property of "not established");
+  - `upgrade` output: the informational incumbent-paths notice (existence only; no detection in `core/governance_provider.py`);
   - the ledger ADR amendment.
 - **Sequencing/depends-on**: the census (R-03) depends on IC-01's final deletion set. It lands in the cut, because the registry must import.
 - **Risks**: the floor-shortfall rule in `upgrade/floor.py` assumes no release at or below the floor writes the ledger; it is re-qualified with rc8 and rc9 fixtures. The salvage path must not make up a definition: it only records one the operator supplies, marked as late.
@@ -222,7 +223,7 @@ No Charter Check violations to justify.
 - **Purpose**: users and maintainers are told what ended and what replaces it.
 - **Relevant requirements**: squad dispositions §2 row 14, §4 rows 23 and 25
 - **Affected surfaces**:
-  - `docs/changelog/unreleased/` (removed commands, ended capabilities, the in-flight and authored-governance paths, the RC9 instrument);
+  - `docs/changelog/unreleased/` (removed commands, ended capabilities, the in-flight path and the incumbent-governance notice and re-authoring route, the RC9 instrument);
   - Core's `CLAUDE.md` sections on charter activation, packs and template source;
   - the relevant `docs/` pages.
   - `.kittify/charter/charter.md` is the maintainers' to amend; the plan names it and does not edit it.

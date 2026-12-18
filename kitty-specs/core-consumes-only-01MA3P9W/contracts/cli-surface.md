@@ -16,8 +16,8 @@ The externally visible surface this Mission adds, changes or removes. The codes 
 | Surface | Change | Codes |
 |---|---|---|
 | `agent mission create` | Takes its definition only from the provider (governed) or from `.kittify/mission-types/<id>/` (ungoverned). Refuses when none is supplied | `MISSION_DEFINITION_NOT_FOUND` (existing); provider `CHARTER_*` (existing) |
-| `agent mission create`, `next`, `agent action implement`, `agent action review`, `accept`, `consolidate` | Refuse when authored incumbent governance is present and no pointer exists. `upgrade`, `doctor`, `migrate ledger` and `status` do not refuse | `INCUMBENT_GOVERNANCE_PRESENT` (provider-state owner), naming the files and recommending cleanup and re-initialisation |
-| `next`, `implement`, `review` in a governed project, provider unavailable | Proceed with the gap stated, unless the pointer says `on_unavailable: refuse` | `CHARTER_*` unavailable codes (existing) |
+| `upgrade` | Reports which incumbent governance paths exist (existence only), says they will no longer be consumed, and explains the re-authoring and Charter establishment route (Open Packs for reusable material, a project-local pack for project-specific material). Informational only: no stop, no confirmation, no acknowledgement state; files unchanged. Human and `--json` (`incumbent_governance_paths`: list of paths) | none (a notice, not a refusal) |
+| `agent mission create`, `next`, `implement`, `review` in a governed project, provider unavailable | Refuse: they require the provider's input. Absent `on_unavailable` and explicit `refuse` have the same semantics; Core adds no policy keys (Captain's `on_unavailable` ruling, wayfinder#83). `status`, `doctor`, `upgrade`, `migrate ledger` and `charter context` (which reports the unavailability) stay usable | `CHARTER_*` unavailable codes (existing) |
 | Definition loading | Refuses any field it does not execute, at top level and step level; lists the fields it carries as written | `MISSION_DEFINITION_UNSUPPORTED_FIELD` (definition family) |
 | `spec-kitty charter context --action <a> [--include <k:id>]` | Returns the provider's answer, its named unavailability, or "no provider established". Never local material | existing provider codes |
 | `dispatch`, `profile-invocation complete` | Work without the governance engine. `--profile` is recorded as stated with `profile_verified: false`, and no guidance is loaded | none new |
@@ -25,10 +25,13 @@ The externally visible surface this Mission adds, changes or removes. The codes 
 
 ## Removed
 
-These are derived mechanically at implementation as the base revision's CLI command tree minus the new one, and listed in the changelog. Expected:
+Pinned before deletion in `tests/architectural/data/removed_commands.json` (WP01 T001; never regenerated), each entry `{path, reason, backend_module}`, and listed in the changelog. WP05 checks `tree == base − removed + added` (`added_commands.json`, appended by phase-2 work packages). The list:
 - `charter` subcommands other than `context`: activate, deactivate, interview, generate, synthesize, status, pack and org groups, presets;
 - `doctor charter-packs` and the profile-health checks;
-- `make sync-packs`.
+- `agent retrospect synthesize`;
+- any other command whose only backend is deleted, named in the pinned file.
+
+Build evidence (FR-002), not a CLI command: the `make sync-packs` target and its scripts are removed; recorded in `deletion_set.json`.
 
 ## Ledger
 

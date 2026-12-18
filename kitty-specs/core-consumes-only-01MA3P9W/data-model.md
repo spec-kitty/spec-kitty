@@ -38,19 +38,20 @@
 - **Unfinished** otherwise.
 - **In-flight** means unfinished with no recorded definition.
 
-### Authored incumbent governance (a presence predicate; Core never reads contents)
-- **Markers**, any one of:
+### Incumbent governance paths (existence only; Core never reads contents)
+- **The fixed list**:
   - `.kittify/charter/charter.md`;
   - `.kittify/charter/interview/`;
   - `.kittify/charter/synthesis-manifest.yaml`;
   - `.kittify/charter-packs/`;
   - an org pack registered in `.kittify/config.yaml`;
-  - `.kittify/charter/activation.yaml` whose bytes differ from the released `init` seed.
-- **Relationship**: it is evaluated only when no provider pointer exists. When a pointer exists, the markers are leftover state and are not consulted.
+  - `.kittify/charter/activation.yaml`.
+- **Used by**: `upgrade`'s informational notice only (FR-008). No content inspection, no comparison with any `init` seed, no inference of applicability, no stored acknowledgement. No work command reads them; nothing refuses on them.
+- **After the cut**: inert records the team re-authors as pack material (Open Packs for reusable material, a project-local pack for project-specific material) for Charter to establish.
 
 ### Provider pointer
 - **Where**: `.kittify/charter/charter-service.json` (First Contact's file).
-- **Read by Core**: presence, `activation_id`, `revision`, `on_unavailable` (`refuse` | `report`; absent means the R-3 default).
+- **Read by Core**: presence, `activation_id`, `revision`. `on_unavailable` is not Core's policy key: for operations requiring the provider's input, absent and `refuse` mean the same (refuse); any `report`-style continuation is for Charter/First Contact to define (Captain's ruling, wayfinder#83).
 - **States** (D-3):
   - not established;
   - established and answering;

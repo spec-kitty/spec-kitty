@@ -32,8 +32,9 @@ spec-kitty upgrade --in-flight salvage && spec-kitty mission-type record <missio
 spec-kitty migrate ledger          # retired migrations listed as retired
 ```
 
-## Authored incumbent governance (US4)
+## Incumbent governance paths (US4)
 
 A project with `.kittify/charter/charter.md` and no pointer:
-- `create` and `next` refuse with `INCUMBENT_GOVERNANCE_PRESENT`;
-- `doctor`, `upgrade` and `migrate ledger` still run.
+- `spec-kitty upgrade` (and `--json`) lists the incumbent governance paths that exist, says they are no longer consumed, and points to the re-authoring guide; it changes none of them and does not stop;
+- afterwards the project runs ungoverned: `create` and `next` work, and `charter context` answers "no provider established".
+

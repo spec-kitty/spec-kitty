@@ -128,7 +128,7 @@ The briefs were reference-directed. All four found the first breakdown not ready
 |---|---|---|---|
 | 1 | The chain contradicts R-01 and proposal §9.5: deletion came last, after eight WPs of coexistence | Opposed | **accepted**. Cut first: WP01 deletes, WP02–WP04 restore, WP05 qualifies |
 | 2 | Copied assets left duplicate trees for eight WPs | Opposed | **accepted**. `git mv` in WP01 |
-| 3 | Import-blocked acceptance tests cannot pass until every importer is cut (eager CLI registration) | Reviewer, opposed | **accepted**. The cut is qualified as a whole in WP05; per-feature tests run on the cut tree in phase 2 |
+| 3 | Import-blocked acceptance tests cannot pass until every importer is cut (eager CLI registration) | Reviewer, opposed | **accepted**. The cut is qualified as a whole in WP05; per-Mission tests run on the cut tree in phase 2 |
 | 4 | 7 source importers and about 223–279 tests had no owner; CI workflows and scripts unowned | Planner, implementer | **accepted**. Cut WPs are codebase-wide and name them: kernel/paths, discovery, state/contract, lane_checkout, implement_phases, agent_retrospect, path_conventions, CI workflows, scripts, test triage per subsystem |
 | 5 | WP02 would turn the shared suite red, with no fixture to supply a definition | Implementer | **accepted**. WP02 T008 adds a shared supply fixture |
 | 6 | WP01's `analysis_inputs` / retrospective policy is a redesign, not a move | Implementer | **accepted**. Moved to WP02 T007, with the decision on what `analyze` reads recorded there |
@@ -178,7 +178,7 @@ Analyze gate (21 findings: 1 critical, 1 high) plus phase-1 lenses: feasibility 
 | 20 | Diff-cover ≥90% risk | verification | changed: WP05 local diff-cover run |
 | A-CH1 | ATDD-First exception unrecorded | analyze, critical | escalated → Captain: waiver (below) |
 | A-F1 | Migration targets 4.0.0 but version is rc10 | analyze, high | escalated → Captain: bump to 4.0.0 (WP10) |
-| A-U1..U4, E1, CH3, F2..F7, E2, A1, T1, CH2, CH4..CH6 | ownership, edge cases, NFR-003, ownership proof, wording | analyze | changed in WP06, WP07, WP10, WP11 and here; WP08 items deferred with FR-008; CH2: tracer files seeded under `research/` |
+| A-U1..U4, E1, CH3, F2..F7, E2, A1, T1, CH2, CH4..CH6 | ownership, edge cases, NFR-003, ownership proof, wording | analyze | *Corrected in §7 (analyze v2, N4):* commit `75d4775e` changed only the WP prompts (WP06, WP07, WP10, WP11), spec Decisions and research; CH2 (tracer files) was done there. The spec, plan, contract and data-model items (F2–F7, T1, CH4–CH6, A1, U1, U3) were left open and are dispositioned in §7 |
 
 ### ATDD-First decision squad
 
@@ -192,3 +192,41 @@ Analyze gate (21 findings: 1 critical, 1 high) plus phase-1 lenses: feasibility 
 - **Consumer-journey lens:** refusal right in principle; announced too late (after upgrade); "re-initialise" misdirects; byte-equality may falsely refuse rc8-migrated projects; adopt cannot yet carry the team's own material.
 - **Ruling (Captain, verbatim):** "Reconsider the premise of the authored-governance migration problem. We have a successor ecosystem specifically designed to author, distribute, establish and consume governance material. Why are we treating incumbent governance as runtime state requiring technical salvage rather than intellectual material that can be re-authored as native pack artefacts? Reusable material can be authored in Open Packs. Project-specific material can be authored in project-local packs. Charter can subsequently establish the appropriate governance. Investigate that route before introducing additional migration, detection or runtime refusal machinery. Preserve intellectual material and meaningful obligations, not their incumbent representation. We are undertaking a fundamental capability replacement, not attempting to make 4.0 impersonate RC9. If the successor ecosystem cannot yet support this straightforward transition, identify the missing capability in the responsible domain rather than compensating for it inside Core."
 - **Disposition:** deferred_with_rationale: FR-008 and WP08 T030/T031 on hold; a re-authoring-route squad is investigating. Phase 1 proceeds.
+
+## §7 Re-authoring investigation and analyze v2 (2026-12-18)
+
+### Re-authoring route (the Captain's round-4 question)
+
+- **Feasibility lens (successor-ecosystem route):** every step belongs outside Core. Authors separate rules from history and inputs; reusable rules become Open Packs artefacts (guides, the `pack-authoring` pack, CI validation against Charter-owned schemas, not Core's CLI); the configured org pack is already a pack, registered through Charter's `PUT /api/v1/packs/{id}`; project-specific material becomes a `pack_level: project` pack (Open Packs overview "three layers"; Charter ADR-0065 D3 makes org and project packs writable); `charter.md`'s binding rules become directives and procedures, history stays in git; `activation.yaml` selections carry across as Charter selections and exclusions (249 of 259 mechanically; persistent deactivation, Charter ADR-0013); Core marks the project governed by the First Contact pointer. Core's part: read the pointer, consult, deliver, say "no provider established". Not Core's: FR-008's detection, refusal and "clean up and re-initialise".
+- **Opposed lens (what the route loses):** governance stops applying at the upgrade; that is ordinary ungoverned state under D-3, not a silent fallback, provided the operator is told at the change itself. A changelog does not meet that test for harness-run upgrades; the upgrade's own output does. No material is destroyed (FR-006); the real destruction risk was FR-008's own "remove the material" advice. Verdict: sound, with an existence-only notice in `upgrade` (human and JSON), no runtime refusal, Core's own repository crossing as a release qualification, and the reversibility of an upgrade to be checked.
+- **Why the default registration path is not itself the gap:** Charter #452 refused Core's synthesized project pack because of its incumbent representation (no `pack.yaml`, singular folders, a different graph format). A pack re-authored natively goes through the same default registration as any `project` pack. Remaining limitations are reported by the dispatcher in their domains (Charter, Open Packs), not compensated for in Core.
+- **Ruling (Captain, verbatim):** "Accept the re-authoring investigation and retire FR-008's detection, refusal and cleanup/re-initialisation machinery. Adopt the first reviewer's notification proposal: During upgrade, report existing incumbent governance paths that will no longer be consumed. Preserve the files unchanged. Communicate this in both human-readable and structured JSON output. Explain the re-authoring and Charter establishment route, referencing the appropriate guide. This is an informational migration notice, not a governance assessment, refusal condition or additional confirmation gate. Do not inspect the semantic contents, compare them against defaults, infer applicability or introduce persistent migration state merely to track acknowledgement. Without an established provider, Core operates as an ungoverned consumer. This is an ordinary supported arrangement under ADR-0007. Ensure the re-authoring guidance distinguishes reusable Open Packs contributions from project-local material. Report any remaining adoption limitations in the responsible domain. Excellent investigation. Preserve the reasoning behind the removal of FR-008, including the original concern and why the revised responsibility allocation makes the proposed machinery unnecessary. Proceed."
+- **Disposition:** changed. FR-008 rewritten as the upgrade notice (spec US4, FR-008, Decisions recorded with the reasoning); WP08 T030/T031 removed; WP10 T044 added; WP11 documents the route. Gap routing is the coordinator's (dispatcher).
+
+### Further Captain rulings relayed by the dispatcher (about 08:05 UTC)
+
+- **`on_unavailable`:** absent and explicit `refuse` equivalent for operations requiring the unavailable input; inspection and recovery usable; Core owns operational failure handling, not governance exemptions; policy semantics referred to Charter/First Contact (open-kitty/wayfinder#83). Applied: FR-017, US8, contract, data-model, WP08 T032.
+- **Installer:** Charter provides an independently useful installation arrangement that provisions and registers the foundation pack; registration does not imply establishment; amendment routed to K4. Applied: recorded in spec; WP06 and WP10 state that they provision and register no pack.
+
+### Analyze v2 (verdict ready: 0 critical, 0 high, 5 medium, 13 low)
+
+| # | Finding | Disposition |
+|---|---|---|
+| D1 | FR-008 pending; WP08 prompt still builds the refusal | changed: FR-008 rewritten; WP08 T030/T031 removed; spec, contract, quickstart, data-model, plan IC-04 updated |
+| U1 | T043 edits files WP08 does not own | changed: `prompt_builder.py`, `runtime_bridge.py`, `runtime_bridge_engine.py`, `mission_creation.py` added to WP08 |
+| U3 | WP07 glob matched nothing; readers unowned | changed: WP07 owns the real reader paths; readers in WP06/WP08 files are out-of-map edits |
+| N1 | Retained evidence checks not written into phase 2 | changed: WP07 (FR-014 inverse), WP08 (FR-017/T043, T032, NFR-002); base = WP05-approved tip, recorded by SHA |
+| N2 | 4.0.0 bump touches more files | changed: WP10 owns the services pin, companion `pyproject.toml`, `uv.lock`; `validate_release.py` as out-of-map if needed |
+| F3 | FR-003 no-op column | changed: regression guard; non-vacuity from WP05 |
+| F4 | Contract "Removed" list | changed: pinned in `removed_commands.json`; `agent retrospect synthesize` added; `make sync-packs` moved to build evidence |
+| F6 | Plan inventory | changed: `drg_writers`, three `kernel` modules, `lane_packs.py` |
+| F7 | FR-007 "7 ids" | changed: the census's retired ids, detection shown once |
+| A1 | WP08 T032 SC-004 note | changed: settled |
+| T1 | "per-feature tests" | changed: "per-Mission tests" |
+| CH4 | `__all__` rule for moved kernel modules | changed: WP01 |
+| CH5 | NFR-002 3 s vs charter < 2 s | changed: stated as the atypical unreachable-provider path |
+| CH6 | "Tests to run" only in phase 1 | changed: WP06–WP11 |
+| N3 | finalize not re-run | changed: finalize-tasks re-run with this change |
+| N4 | §6 row overstated | changed: corrected above |
+| N5 | FR-018 control vs retired skills | changed: control excludes the seven retired skills |
+| N6 | `added_commands.json` shape | changed: `{path, option?, wp}`; WP10 appends `mission-type record` and `upgrade --in-flight`; each phase-2 WP re-runs T022(b) |
