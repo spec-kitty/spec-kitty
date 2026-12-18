@@ -1,9 +1,0 @@
-schema_version: "1.0"
-key: software-dev
-name: Software Development
-steps:
-  - id: plan
-    display_name: Planning
-    step_type: agent
-    prompt_template: plan-prompt.md
-    agent-profile: "Planner_Profile"

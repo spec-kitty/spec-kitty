@@ -1,9 +1,0 @@
-pack_name: regnology-pack-a
-source_kind: local_path
-source_ref: "/nonexistent/regnology-pack-a"
-layer_index: 1
-nodes:
-  - id: company-logo
-    kind: assets
-    title: "Pack A's Regnology Company Logo"
-edges: []

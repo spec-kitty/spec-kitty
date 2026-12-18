@@ -1,5 +1,0 @@
-schema_version: "1.0"
-id: DEFENSIVE_REVIEW_LENIENT
-title: Defensive Review With Missing Allowances
-intent: Review with hard policy checks first, allowing documented exceptions.
-enforcement: lenient-adherence

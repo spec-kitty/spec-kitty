@@ -1,6 +1,0 @@
-schema_version: "1.0"
-id: DEFENSIVE_REVIEW
-title: Defensive Review
-intent: Review with hard policy checks first.
-enforcement: required
-# Post-WP02: inline `tactic_refs` removed — relationships live in graph.yaml.

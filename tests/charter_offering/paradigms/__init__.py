@@ -1,2 +1,0 @@
-"""Paradigm test package."""
-
