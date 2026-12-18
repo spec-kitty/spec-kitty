@@ -3,7 +3,7 @@ title: How to Install the Spec Kitty Claude Code Plugin
 description: How to install Spec Kitty as a native Claude Code plugin that surfaces canonical mission commands and built-in agent profiles.
 doc_status: active
 kind: How-To
-updated: '2026-06-20T00:00:00Z'
+updated: '2026-12-18T00:00:00Z'
 audience:
 - profile: external/project-owner
   guidance_text: Written for the Project Owner reader.
@@ -30,6 +30,8 @@ pipx install --pip-args="--pre --extra-index-url https://open-kitty.github.io/sp
 ```
 
 ---
+
+> **Installing 4.0.0rc9?** The uv and pipx commands on this page do not install it today. Use the [verified RC9 route](install-spec-kitty.md#install-the-rc9-release).
 
 ## Option 1: Marketplace install (recommended)
 

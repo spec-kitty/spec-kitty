@@ -3,7 +3,7 @@ title: Uninstall Spec Kitty
 description: 'How to uninstall spec kitty with Spec Kitty 3.2: Remove the spec-kitty CLI and, optionally, the project files it generated. This page also covers rollback.'
 doc_status: active
 kind: How-To
-updated: '2026-06-12T00:00:00Z'
+updated: '2026-12-18T00:00:00Z'
 related:
 - guides/how-to/installation/install-macos
 - guides/how-to/installation/upgrade-cli
@@ -116,6 +116,8 @@ git worktree remove .worktrees/<name>
 If a CLI upgrade or project migration left you in a bad state, roll back in two steps.
 
 ### 1. Reinstall the previous CLI version
+
+> **Rolling back to a 4.0 release candidate?** Every 4.0 release candidate needs a `spec-kitty-events` version below 12, which the release index does not carry. The uv line, and pipx when it uses its uv backend, cannot install one today. Use the pip line, or pipx with `--backend pip`. See [Install the RC9 release](install-spec-kitty.md#install-the-rc9-release).
 
 ```bash
 # pipx

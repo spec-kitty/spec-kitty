@@ -3,7 +3,7 @@ title: Install Spec Kitty on Linux
 description: Install the Spec Kitty 3.2 CLI on Linux with pipx, uv, or a virtual environment and verify the command works.
 doc_status: active
 kind: How-To
-updated: '2026-06-03T00:00:00Z'
+updated: '2026-12-18T00:00:00Z'
 related:
 - guides/how-to/installation/install-macos
 - guides/how-to/installation/install-windows
@@ -43,6 +43,8 @@ Install the `spec-kitty` CLI on a Linux distribution using your preferred Python
   ```
 
 - On modern distros (Ubuntu 24.04, Debian 12, Fedora 39+) the system Python is "externally managed" per PEP 668. Use pipx or uv tool to avoid `--break-system-packages`.
+
+> **Installing 4.0.0rc9?** The uv and pipx commands on this page do not install it today. Use the [verified RC9 route](install-spec-kitty.md#install-the-rc9-release).
 
 ## Method 1: pipx (recommended for global tool install)
 
