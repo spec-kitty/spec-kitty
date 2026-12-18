@@ -20,7 +20,7 @@
   "work_packages": {
     "WP01": {
       "actor": "claude",
-      "agent": "claude",
+      "agent": "claude::implementer-ivan",
       "agent_profile": "__resolved_profile_absent__",
       "agent_profile_version": "__resolved_profile_version_absent__",
       "force_count": 0,
@@ -29,6 +29,9 @@
       "last_event_id": "01MA44W0906K67E6M2PNT4FT27",
       "last_transition_at": "2026-12-18T08:39:03.200925+00:00",
       "model": "__resolved_model_absent__",
+      "notes": [
+        "Pins committed first (b8deb0bc, base 37ebc756, extractor --check reproduces them); moves by git mv (072545f4, 139 renames); deletion set removed (bf01d585), kernel imports with charter absent, get_package_asset_root raises PackageAssetRootRetiredError; hook/pin/sync-packs gone (91fa1221); 782 tests of deleted code removed with removed_tests.json (f991ba12); 7 retired skills absent and declared; lane has no packs/built-in or src/charter leftovers. Tree red by design until WP02-WP04."
+      ],
       "provider": "__resolved_provider_absent__",
       "role": "implementer",
       "shell_pid": 6691,
