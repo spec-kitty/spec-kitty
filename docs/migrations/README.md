@@ -50,9 +50,9 @@ Use these pages when an existing project, script, or operator habit predates the
 - [Planning lane writes to the Mission branch](planning-lane-write-branch.md) — a default Mission's planning work package refused with `IMPLEMENTATION_MISSING` after upgrading (#7860).
 - [Mission type flag deprecation](mission-type-flag-deprecation.md)
 - [Feature flag deprecation](feature-flag-deprecation.md)
-- [Tracker integration retired](../archive/migrations/tracker-egress-refusal.md) —
-  the tracker integration and its consent gate were retired (ADR 2026-12-17-1); the
-  former egress-refusal migration page is kept in the archive as a record.
+- Tracker integration retired — the tracker integration and its consent gate were
+  retired (ADR 2026-12-17-1); the former egress-refusal migration page is kept in the
+  repository's `docs/archive/migrations/` folder as a record, outside the published site.
 
 ## Migration and shim rules
 

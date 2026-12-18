@@ -1178,7 +1178,6 @@ exclude = [
     "tests/coordination/test_surface_resolver_solo_coord_primary.py",
     "tests/coordination/test_verdict_dir_co_resolution.py",
     "tests/coordination/test_write_seam_adoption.py",
-    "tests/core/test_adapters.py",
     "tests/core/test_dependency_parser.py",
     "tests/core/test_mission_create_activation_gate.py",
     "tests/core/test_mission_creation_identity.py",

@@ -353,7 +353,6 @@
         "src/specify_cli/skills/**",
         "src/specify_cli/task_utils/**",
         "src/specify_cli/template/**",
-        "src/specify_cli/tracker/**",
         "src/specify_cli/validators/**",
         "src/specify_cli/workspace/**"
       ],
@@ -369,7 +368,6 @@
         "specify_cli.skills",
         "specify_cli.task_utils",
         "specify_cli.template",
-        "specify_cli.tracker",
         "specify_cli.validators",
         "specify_cli.workspace"
       ],
@@ -380,14 +378,12 @@
       "roots": [
         "src/kernel/**",
         "src/specify_cli/skills/**",
-        "src/specify_cli/task_utils/**",
-        "src/specify_cli/tracker/**"
+        "src/specify_cli/task_utils/**"
       ],
       "cov_targets": [
         "kernel",
         "specify_cli.skills",
-        "specify_cli.task_utils",
-        "specify_cli.tracker"
+        "specify_cli.task_utils"
       ],
       "census_evidence": "known-live"
     },
@@ -571,7 +567,6 @@
         "src/specify_cli/migration/**",
         "src/specify_cli/mission_loader/**",
         "src/specify_cli/task_utils/**",
-        "src/specify_cli/tracker/**",
         "src/specify_cli/workspace/**"
       ],
       "cov_targets": [
@@ -586,7 +581,6 @@
         "specify_cli.migration",
         "specify_cli.mission_loader",
         "specify_cli.task_utils",
-        "specify_cli.tracker",
         "specify_cli.workspace"
       ],
       "census_evidence": "known-live",

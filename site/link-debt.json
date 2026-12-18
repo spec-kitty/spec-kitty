@@ -585,6 +585,12 @@
     },
     {
       "gate": "check-links",
+      "source": "adr/3.x/2026-04-25-1-shared-package-boundary.md",
+      "target": "../../../tests/contract/spec_kitty_tracker_consumer/",
+      "reason": "the tracker consumer contract tests were deleted with the tracker integration (ADR 2026-12-17-1); the dated ADR body is never rewritten"
+    },
+    {
+      "gate": "check-links",
       "source": "adr/3.x/2026-06-07-1-execution-state-canonical-surface.md",
       "target": "../../../docs/plans/engineering-notes/runtime_and_state_overhaul/06-proposed-domains-and-splits.md",
       "reason": "unpublished by #6932 (operator ruling 2026-11-09); #6933 redirects the route to the section hub"
@@ -810,6 +816,12 @@
       "source": "changelog/CHANGELOG.md",
       "target": "../guides/project-sync-consent.md",
       "reason": "unpublished by #6932 (operator ruling 2026-11-09); #6933 redirects the route to the section hub"
+    },
+    {
+      "gate": "check-links",
+      "source": "changelog/CHANGELOG.md",
+      "target": "../migrations/tracker-egress-refusal.md",
+      "reason": "the egress-refusal migration page moved to archive/migrations/ with the tracker retirement (ADR 2026-12-17-1); the changelog body is never rewritten"
     },
     {
       "gate": "check-links",

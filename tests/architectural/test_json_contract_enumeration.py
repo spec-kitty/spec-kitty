@@ -222,7 +222,6 @@ PARSEABLE: dict[str, tuple[tuple[str, ...], int, str]] = {
     "spec-commit": (("missing", "--message", "missing"), 1, "outside"),
     "specify": (("missing",), 1, "outside"),
     "tasks": ((), 1, "outside"),
-    "tracker providers": ((), 0, "total"),
     "upgrade": (("--project", "--dry-run"), 1, "outside"),
 }
 
@@ -234,7 +233,6 @@ TOTAL_RESULT_EVIDENCE: dict[str, str] = {
     "doctor channel": "_channel_doctor.py:63; total environment-channel report; no modeled error arm",
     "service fetch": "service.py fetch; no service is pinned in this core version yet (C-003): the no-pin report is a result, exit 0",
     "service status": "service.py status; read-only report of pin, cache and instance; no pin is a result, exit 0",
-    "tracker providers": "tracker.py:549; fixed provider roster; no modeled domain-error arm",
 }
 
 
@@ -456,31 +454,6 @@ DEFERRED: dict[str, tuple[tuple[str, ...], str, str]] = {
         (),
         "outside",
         "retrospect.py:901; empty stdout; human diagnostic on stderr; Follow-up: #4664",
-    ),
-    "tracker map list": (
-        (),
-        "outside",
-        "tracker.py:1100; empty stdout; human diagnostic on stderr; Follow-up: #4664",
-    ),
-    "tracker status": (
-        (),
-        "outside",
-        "tracker.py:930; empty stdout; human diagnostic on stderr; Follow-up: #4664",
-    ),
-    "tracker sync pull": (
-        (),
-        "outside",
-        "tracker.py:1174; empty stdout; unhandled TrackerConfigError; Follow-up: #4664",
-    ),
-    "tracker sync push": (
-        (),
-        "outside",
-        "tracker.py:1218; empty stdout; unhandled TrackerConfigError; Follow-up: #4664",
-    ),
-    "tracker sync run": (
-        (),
-        "outside",
-        "tracker.py:1303; empty stdout; unhandled TrackerConfigError; Follow-up: #4664",
     ),
 }
 
