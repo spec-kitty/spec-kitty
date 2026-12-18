@@ -1,0 +1,76 @@
+# Occurrence map for Mission core-consumes-only-01MA3P9W (change_mode: bulk_edit).
+#
+# The bulk edit is the removal of the Python package `charter` (src/charter) and the
+# relocation of what Core owns out of it. "charter" also names a retained CLI command
+# (`spec-kitty charter context`) and the project directory `.kittify/charter/`, which keep
+# their meaning; those senses are carved out below (spec, Domain Language: "Deleted
+# governance package").
+#
+# The per-file classification of src/** importers is produced by the census at the start
+# of the cut (research R-02) and recorded under `exceptions` there; until then src/** is
+# manual_review, never a blanket rewrite.
+
+target:
+  term: "charter."
+  replacement: null
+  operation: remove
+
+categories:
+  # `from charter...` / `import charter` in src/**: each importer is cut to "none", to the
+  # provider, or to the moved module, case by case (IC-03).
+  import_paths:         { action: manual_review }
+  # Symbols defined in the deleted package disappear; uses are reviewed per call site.
+  code_symbols:         { action: manual_review }
+  # src/charter/** paths are deleted; moved assets get new paths (see moves).
+  filesystem_paths:     { action: manual_review }
+  # Serialized keys in user projects (.kittify/charter/*, activation.yaml keys, ledger ids)
+  # are never rewritten: authored governance is detected and refused (FR-008), ledger
+  # history is kept (FR-007).
+  serialized_keys:      { action: do_not_change }
+  # `spec-kitty charter context` stays; other `charter` subcommands are removed (contract).
+  cli_commands:         { action: manual_review }
+  # Messages and docs that name removed commands are rewritten in IC-09; messages naming
+  # `.kittify/charter/` stay.
+  user_facing_strings:  { action: rename_if_user_visible }
+  # Tests of deleted code are deleted with it; tests importing it for fixtures are
+  # reviewed per file (US2: each removed test file maps to its deleted module).
+  tests_fixtures:       { action: manual_review }
+  # Ops logs and events are append-only evidence.
+  logs_telemetry:       { action: do_not_change }
+
+exceptions:
+  - path: "kitty-specs/**"
+    action: do_not_change
+    reason: "Immutable Mission snapshots"
+  - path: "kitty-ops/**"
+    action: do_not_change
+    reason: "Append-only operational evidence"
+  - path: "docs/adr/**"
+    action: do_not_change
+    reason: "ADR text is historical record; only the ledger ADR gains an amendment (FR-019), written as a new section"
+  - path: "docs/changelog/**"
+    action: do_not_change
+    reason: "Released changelog history; new fragments go to docs/changelog/unreleased/"
+  - path: ".kittify/charter/**"
+    action: do_not_change
+    reason: "Project directory, not the Python package; holds the provider pointer and incumbent files FR-008 detects"
+  - path: "src/specify_cli/upgrade/migrations/order_manifest.txt"
+    action: manual_review
+    reason: "Retired migration ids are removed per the R-03 census; the gate requires every remaining entry to resolve"
+
+moves:
+  - from: ["src/charter/hasher.py"]
+    to: "src/kernel/hasher.py"
+    reason: "Utility, not governance (FR-018, research R-04)"
+  - from: ["src/charter/offering/skills"]
+    to: "src/specify_cli/assets/skills"
+    reason: "Core's installed skills move unchanged (FR-018, research R-05)"
+  - from: ["src/charter/offering/templates"]
+    to: "src/specify_cli/assets/templates"
+    reason: "Core's scaffold templates (FR-018)"
+  - from: ["src/charter/offering/schemas/occurrence-map.schema.yaml"]
+    to: "src/specify_cli/assets/schemas/occurrence-map.schema.yaml"
+    reason: "Core's own bulk-edit schema (FR-018)"
+  - from: ["src/charter/activation/invocation_context.py"]
+    to: "src/runtime/invocation_context.py"
+    reason: "Operational context belongs to execution (FR-018, research R-04)"
