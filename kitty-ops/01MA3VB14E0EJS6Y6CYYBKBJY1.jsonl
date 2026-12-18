@@ -1,1 +1,4 @@
 {"event": "started", "invocation_id": "01MA3VB14E0EJS6Y6CYYBKBJY1", "profile_id": "curator-carla", "action": "classify", "request_text": "Document a verified installation route for RC9 users (Captain ruling option C)", "actor": "claude", "mode_of_work": "task_execution", "governance_context_hash": "bcbcba30d24d2a2a", "governance_context_available": true, "started_at": "2026-12-18T05:52:32.561679+00:00"}
+{"event": "completed", "invocation_id": "01MA3VB14E0EJS6Y6CYYBKBJY1", "completed_at": "2026-12-18T05:54:40.595092+00:00", "outcome": "done", "closed_by": "agent"}
+{"event": "artifact_link", "invocation_id": "01MA3VB14E0EJS6Y6CYYBKBJY1", "at": "2026-12-18T05:54:40.599723+00:00", "kind": "artifact", "ref": "docs/guides/how-to/installation/install-spec-kitty.md"}
+{"event": "commit_link", "invocation_id": "01MA3VB14E0EJS6Y6CYYBKBJY1", "at": "2026-12-18T05:54:40.602114+00:00", "sha": "9df0ee2fce"}
