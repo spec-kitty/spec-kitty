@@ -20,7 +20,7 @@
   "work_packages": {
     "WP01": {
       "actor": "claude",
-      "agent": "claude::implementer-ivan",
+      "agent": null,
       "agent_profile": "__resolved_profile_absent__",
       "agent_profile_version": "__resolved_profile_version_absent__",
       "force_count": 1,
@@ -30,9 +30,11 @@
       "last_transition_at": "2026-12-18T08:46:35.820850+00:00",
       "model": "__resolved_model_absent__",
       "notes": [
-        "Pins committed first (b8deb0bc, base 37ebc756, extractor --check reproduces them); moves by git mv (072545f4, 139 renames); deletion set removed (bf01d585), kernel imports with charter absent, get_package_asset_root raises PackageAssetRootRetiredError; hook/pin/sync-packs gone (91fa1221); 782 tests of deleted code removed with removed_tests.json (f991ba12); 7 retired skills absent and declared; lane has no packs/built-in or src/charter leftovers. Tree red by design until WP02-WP04."
+        "Pins committed first (b8deb0bc, base 37ebc756, extractor --check reproduces them); moves by git mv (072545f4, 139 renames); deletion set removed (bf01d585), kernel imports with charter absent, get_package_asset_root raises PackageAssetRootRetiredError; hook/pin/sync-packs gone (91fa1221); 782 tests of deleted code removed with removed_tests.json (f991ba12); 7 retired skills absent and declared; lane has no packs/built-in or src/charter leftovers. Tree red by design until WP02-WP04.",
+        "Changes requested: restore test_generic_artifact_language_bias (surviving subject); doctor mission-type removal pending coordinator ruling; review gate blocked by occurrence_map classification"
       ],
       "provider": "__resolved_provider_absent__",
+      "review": null,
       "review_result": {
         "feedback_path": "kitty-specs/core-consumes-only-01MA3P9W/tasks/WP01-delete-the-governance-package/review-cycle-1.md",
         "reference": "review-cycle://core-consumes-only-01MA3P9W/WP01-delete-the-governance-package/review-cycle-1.md",
@@ -40,14 +42,14 @@
         "verdict": "changes_requested"
       },
       "role": "implementer",
-      "shell_pid": 6691,
-      "shell_pid_created_at": "1797581768.08",
+      "shell_pid": null,
+      "shell_pid_created_at": null,
       "subtasks": {
-        "T001": "done",
-        "T002": "done",
-        "T003": "done",
-        "T004": "done",
-        "T005": "done"
+        "T001": "planned",
+        "T002": "planned",
+        "T003": "planned",
+        "T004": "planned",
+        "T005": "planned"
       }
     },
     "WP02": {
