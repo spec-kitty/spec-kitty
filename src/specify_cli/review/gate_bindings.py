@@ -18,7 +18,6 @@ from dataclasses import dataclass, field
 from enum import StrEnum
 from pathlib import Path
 
-from kernel.mission_runtime_shape import step_ids_declare_wp_iteration
 
 __all__ = [
     "GateBinding",
@@ -66,9 +65,7 @@ def _code_producing(mission_dir: Path) -> bool:
     from runtime.next.mission_definition import frozen_definition  # noqa: PLC0415
 
     definition = frozen_definition(mission_dir)
-    if definition is None:
-        return False
-    return step_ids_declare_wp_iteration(step.id for step in (*definition.steps, *definition.on_demand_steps))
+    return definition is not None and definition.code_producing()
 
 
 def resolve_gate_bindings_for_transition(mission_dir: Path, edge_key: str) -> GateBindingResolution:

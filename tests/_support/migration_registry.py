@@ -9,8 +9,7 @@ reloaded class, and the outcome depends on how ``--dist loadfile`` schedules fil
 
 The suites that clear the registry (``tests/upgrade``, ``tests/specify_cli``) each
 wire :func:`restored_migration_registry` into an autouse fixture in their own
-``conftest.py``; the root ``tests/conftest.py`` is deliberately not used (see
-:mod:`tests._support.charter_warning`).
+``conftest.py``; the root ``tests/conftest.py`` is deliberately not used.
 """
 
 from __future__ import annotations

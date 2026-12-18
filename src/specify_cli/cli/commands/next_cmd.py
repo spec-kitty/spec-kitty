@@ -357,17 +357,8 @@ def next_step(
 
     _maybe_emit_runtime_notice(json_output)
 
-    # FR-006 caller contract: charter preflight runs BEFORE any state
-    # mutation. On failure, print blocked_reason and exit 1 — the runtime
-    # decision engine is never entered. Query mode (result is None) is
-    # read-only and follows the warn-only "log + warn + continue" path
-    # so that operators can inspect mission state in repos whose charter
-    # has not yet been synthesized (e.g., fresh clones, test envs).
-    from pathlib import Path as _Path
-
-    # The charter ``next`` enforces is the owned checkout's own (P-local governance read).
+    # The governance ``next`` consults is the owned checkout's own (P-local governance read).
     charter_root = owned.owned_root if owned is not None else repo_root
-    _run_charter_preflight_for_next(_Path(str(charter_root)), advancing=result is not None, json_output=json_output)
 
     bare_selection = not (isinstance(mission, str) and mission.strip())
     mission_slug = _resolve_slug_or_exit(mission, repo_root, json_output, owned=owned)
@@ -770,55 +761,6 @@ def _maybe_emit_runtime_notice(json_output: bool) -> None:
     # combine stderr into result.output.
     if not json_output:
         maybe_emit_runtime_pkg_notice()
-
-
-def _run_charter_preflight_for_next(repo_root, *, advancing: bool, json_output: bool) -> None:
-    """Run charter preflight without letting advisory text contaminate JSON stdout."""
-    if advancing:
-        from specify_cli.charter_runtime.preflight.hook import run_preflight_or_abort
-
-        if json_output:
-            stderr_buffer = io.StringIO()
-            error_payload: dict[str, str] | None = None
-            advisory_output = ""
-            with (
-                contextlib.redirect_stdout(sys.stderr),
-                contextlib.redirect_stderr(stderr_buffer),
-            ):
-                try:
-                    run_preflight_or_abort(repo_root, consumer="next")
-                except typer.Exit:
-                    message = stderr_buffer.getvalue().strip() or "charter preflight failed"
-                    blocked_reason = message.removeprefix("Error: ").strip()
-                    error_payload = {
-                        "error_code": "CHARTER_PREFLIGHT_FAILED",
-                        "error": message,
-                        "blocked_reason": blocked_reason,
-                    }
-                else:
-                    advisory_output = stderr_buffer.getvalue()
-            if advisory_output:
-                sys.stderr.write(advisory_output)
-            if error_payload is not None:
-                print(json.dumps(error_payload))
-                raise typer.Exit(1)
-            return
-        run_preflight_or_abort(repo_root, consumer="next")
-        return
-
-    from specify_cli.charter_runtime.preflight.hook import (
-        emit_advisory_warnings,
-        run_preflight_warn_only,
-    )
-
-    # Query mode is read-only: warn-and-continue. #4731: the shared helper is
-    # told which consumer is running it, so a failed preflight is logged as
-    # next's.
-    stdout_redirect = contextlib.redirect_stdout(sys.stderr) if json_output else contextlib.nullcontext()
-    with stdout_redirect:
-        result = run_preflight_warn_only(repo_root, consumer="next")
-    # #3971: scope the single surfaced ambient warning to this consumer.
-    emit_advisory_warnings(result, consumer="next", repo_root=repo_root)
 
 
 # ---------------------------------------------------------------------------

@@ -4,24 +4,22 @@ An occurrence map is a YAML file that describes how a bulk rename/remove/depreca
 operation should be classified across different occurrence categories. Each category
 carries an ``action`` that tells the executor how to handle occurrences of that kind.
 
-The canonical schema lives in ``src/charter/offering/schemas/occurrence-map.schema.yaml``
-and the user-facing starter template lives in
-``src/charter/offering/templates/occurrence-map-template.yaml``. Both are loaded at import
-time via :mod:`charter.offering.shared.schema_utils` so the constants below stay in lock
-step with the published schema — there is no second source of truth to drift.
+The canonical schema and the user-facing starter template are Core's own assets
+(:mod:`specify_cli.assets`, FR-018): ``schemas/occurrence-map.schema.yaml`` and
+``templates/occurrence-map-template.yaml``. The schema is loaded at import time so the
+constants below stay in lock step with it — there is no second source of truth to drift.
 """
 
 from __future__ import annotations
 
 from dataclasses import dataclass, field
 from functools import cache
-from importlib.resources import files
 from pathlib import Path
 from typing import Any
 
 from ruamel.yaml import YAML
 
-from kernel.schema_utils import SchemaUtilities
+from specify_cli.assets import schemas_root, templates_root
 from specify_cli.core.constants import OCCURRENCE_MAP_FILENAME
 
 
@@ -33,29 +31,17 @@ SCHEMA_NAME: str = "occurrence-map"
 TEMPLATE_FILENAME: str = "occurrence-map-template.yaml"
 
 
+@cache
 def load_schema() -> dict[str, Any]:
-    """Return the JSON Schema dict for ``occurrence_map.yaml``.
-
-    The schema lives in ``src/charter/offering/schemas/occurrence-map.schema.yaml``
-    and is loaded (and cached) by :class:`charter.offering.shared.schema_utils.SchemaUtilities`.
-    """
-    return SchemaUtilities.load_schema(SCHEMA_NAME)
+    """Return the JSON Schema dict for ``occurrence_map.yaml`` (Core's asset, loaded once)."""
+    with (schemas_root() / f"{SCHEMA_NAME}.schema.yaml").open(encoding="utf-8") as handle:
+        schema: dict[str, Any] = YAML(typ="safe").load(handle)
+    return schema
 
 
 def template_path() -> Path:
     """Return the filesystem path to the starter template YAML."""
-    try:
-        resource = files("charter.offering") / "templates" / TEMPLATE_FILENAME
-        return Path(str(resource))
-    except (ModuleNotFoundError, TypeError):
-        # Development fallback for non-resource contexts.
-        return (
-            Path(__file__).resolve().parents[2]
-            / "charter"
-            / "offering"
-            / "templates"
-            / TEMPLATE_FILENAME
-        )
+    return templates_root() / TEMPLATE_FILENAME
 
 
 def load_template_text() -> str:

@@ -28,6 +28,8 @@ from typing import Any
 
 import yaml
 
+from kernel.mission_runtime_shape import step_ids_declare_wp_iteration
+
 from runtime.next._internal_runtime.schema import (
     MissionMeta,
     MissionRuntimeError,
@@ -120,6 +122,10 @@ class MissionDefinition:
         for step in (*self.steps, *self.on_demand_steps):
             patterns.update(artifact.path_pattern for artifact in (*step.expected_inputs, *step.expected_outputs))
         return frozenset(patterns)
+
+    def code_producing(self) -> bool:
+        """True when the definition declares the steps that iterate work packages (research R-10)."""
+        return step_ids_declare_wp_iteration(step.id for step in (*self.steps, *self.on_demand_steps))
 
     def artifact_name(self, artifact_key: str) -> str | None:
         """The path pattern the definition declares for ``artifact_key``, if it declares one."""

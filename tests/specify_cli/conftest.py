@@ -16,19 +16,11 @@ from typing import Any
 
 import pytest
 
-from tests._support.charter_warning import rearmed_charter_warning
 from tests._support.migration_registry import restored_migration_registry
 
 from tests.integration.coord_topology_fixture import (  # noqa: F401 — pytest fixture re-export
     flat_topology_mission,
 )
-
-
-@pytest.fixture(autouse=True)
-def _rearm_charter_ambient_warning() -> Iterator[None]:
-    """Re-arm the once-per-process charter warning around each test (#5714; see tests/_support/charter_warning.py)."""
-    with rearmed_charter_warning():
-        yield
 
 
 @pytest.fixture(autouse=True)

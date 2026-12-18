@@ -1169,23 +1169,16 @@ def _validate_worktree_state(
     return None
 
 
-def _is_code_producing(repo_root: Path, mission_type: str) -> bool:
-    """Whether *mission_type* produces committed code — a capability, not a family name.
+def _is_code_producing(mission_dir: Path) -> bool:
+    """Whether the Mission produces committed code — a capability its recorded definition declares (R-10).
 
-    Routes through the activation public seam (``charter.activation.api``), never
-    ``charter.activation.mission_type_profiles``: the boundary gate forbids a new
-    external reach into the activation internals. The resolve + built-in fallback
-    lives behind that seam, so this never raises and a resolution failure leaves
-    ``software-dev`` gated and an unknown type ungated (#6327 / #6328).
+    Never the ``software-dev`` family name: a definition that declares the
+    work-package steps is code-producing; any other, or none recorded, is not.
     """
-    from charter.activation.api import code_producing_for
+    from runtime.next.mission_definition import frozen_definition  # noqa: PLC0415
 
-    # Bind to a bool-annotated local before returning: under the ``specify_cli.*``
-    # ``follow_imports = "skip"`` narrow mypy check, a name imported from the
-    # (``charter.*``-skipped) activation seam resolves as ``Any``, so a bare
-    # ``return`` would read "Returning Any from function declared to return bool".
-    produces_code: bool = code_producing_for(repo_root, mission_type)
-    return produces_code
+    definition = frozen_definition(mission_dir)
+    return definition is not None and definition.code_producing()
 
 
 def _validate_ready_for_review(
@@ -1283,7 +1276,7 @@ def _validate_ready_for_review(
     # fail review-readiness with nothing implemented, and a non-code type
     # (research / documentation / plan / a custom non-code type) keeps bypassing
     # this block, exactly as it does today.
-    if _is_code_producing(main_repo_root, mission_type):
+    if _is_code_producing(feature_dir):
         worktree_result = _validate_worktree_state(
             repo_root=repo_root,
             main_repo_root=main_repo_root,

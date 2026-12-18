@@ -15,18 +15,12 @@ factory's ``meta.json`` output is byte-identical to a direct
 ``{mission_id, created_at}`` fields (and the ``mid8`` embedded in the
 slug-derived fields), minus explicit overrides.
 
-**Charter provisioning (WP04 fail-closed follow-up).** ``create_mission_core()``
-now hard-requires at least one activated mission type
-(``charter.activation.mission_type_profiles.existing_mission_types``) and raises
-``ActiveCharterConfigError`` when a project's ``.kittify/config.yaml`` has no
-``mission_type_activations`` key -- exactly the state of a bare ``tmp_path``
-git-init test fixture that never ran ``spec-kitty init``/``upgrade``.
-:func:`provision_test_charter` mirrors what those commands do (via the real,
-production ``provision_default_mission_type_activations`` provisioner) so
-test fixtures see the same activated-mission-type surface a real project
-would. ``make_mission()`` calls it automatically; direct
-``create_mission_core()`` callers must call it themselves (see
-``provision_test_charter``'s docstring).
+**Mission Type supply.** ``create_mission_core()`` creates a Mission only from a
+definition the project supplies (``.kittify/mission-types/<id>/``, FR-003).
+:func:`provision_test_charter` places the pinned Open Packs definitions
+(:mod:`tests._support.mission_definition`) the way an operator would;
+``make_mission()`` calls it automatically, and direct ``create_mission_core()``
+callers call it themselves.
 """
 
 from __future__ import annotations
@@ -45,26 +39,17 @@ __all__ = ["make_mission", "provision_test_charter"]
 
 
 def provision_test_charter(project_path: Path) -> None:
-    """Seed ``project_path``'s ``.kittify/config.yaml`` with activated mission types.
+    """Supply ``project_path`` with the pinned Mission Type definitions (FR-003).
 
-    Thin wrapper over the real, production
-    :func:`specify_cli.provisioning.default_charter.provision_default_mission_type_activations`
-    provisioner -- NOT a second, test-only seeder. Idempotent and additive
-    (a no-op if the key is already present), so it is safe to call
-    unconditionally at the top of a test's git-repo setup.
-
-    Every test that calls ``create_mission_core()`` directly (bypassing
-    ``make_mission()``, which already provisions internally) or resolves a
-    mission-type profile against a bare ``tmp_path`` project MUST call this
-    first -- otherwise ``existing_mission_types()`` returns an empty list and
-    the mission-create / mission-type-resolution boundary fails closed
-    exactly as it does for a real, unprovisioned project.
+    Idempotent and additive, so it is safe to call unconditionally at the top of
+    a test's git-repo setup. Every test that calls ``create_mission_core()``
+    directly (bypassing ``make_mission()``) against a bare ``tmp_path`` project
+    calls this first; without a supplied definition create refuses with
+    ``MISSION_DEFINITION_NOT_FOUND``, exactly as for a real project.
     """
-    from specify_cli.provisioning.default_charter import (
-        provision_default_mission_type_activations,
-    )
+    from tests._support.mission_definition import PINNED_MISSION_TYPES, supply_mission_types
 
-    provision_default_mission_type_activations(project_path)
+    supply_mission_types(project_path, PINNED_MISSION_TYPES)
 
 
 def make_mission(

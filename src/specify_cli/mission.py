@@ -8,12 +8,12 @@ writing, etc.) with domain-specific templates, workflows, and validation.
 from specify_cli.core.constants import (
     KITTY_SPECS_DIR,
     MISSION_TYPE_RESEARCH,
-    MISSION_TYPE_SOFTWARE_DEV,
+    MISSION_TYPE_SOFTWARE_DEV as MISSION_TYPE_SOFTWARE_DEV,
 )
 import re
 import warnings
 from pathlib import Path
-from typing import TYPE_CHECKING, Any, Literal
+from typing import Any, Literal
 
 import yaml
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
@@ -22,12 +22,6 @@ from pydantic import BaseModel, ConfigDict, Field, ValidationError
 # in ``charter`` so ``specify_cli`` may consume it without crossing the layer rule.
 from kernel.mission_type_key import read_mission_type
 from specify_cli.mission_metadata import load_meta_or_empty
-
-if TYPE_CHECKING:
-    # Type-only: the charter import is otherwise kept lazy/local (T020/T021)
-    # so this module's runtime import graph is unchanged for callers that
-    # never hit the org-aware fallback path.
-    from charter.offering.missions.models import MissionType
 
 
 class MissionError(Exception):
@@ -309,22 +303,7 @@ class Mission:
 
     @property
     def templates_dir(self) -> Path:
-        """Get the templates directory for this mission.
-
-        A built-in mission loaded from the packaged ``specify_cli/missions/``
-        tree reads its templates from the packs copy. This holds for every
-        packaged mission (``documentation``, ``plan``, ``research``,
-        ``software-dev``): the packs tree carries a ``templates/`` directory
-        for each of them, and the ``documentation``/``research`` ``templates/``
-        in the packaged tree are frozen, migration-only sources (#5280) that
-        runtime must never serve. The packs copy renamed ``plan-template.md`` / ``spec-template.md`` to
-        ``<type>-plan-template.md`` / ``<type>-spec-template.md``, and the packs
-        tree must be present (``get_package_asset_root`` raises otherwise).
-        """
-        if self.path.resolve().parent == _packaged_missions_dir():
-            from specify_cli.runtime.home import get_package_asset_root  # noqa: PLC0415 -- lazy, mirrors the resolver import below
-
-            return get_package_asset_root() / self.path.name / "templates"
+        """Get the templates directory for this mission."""
         return self.path / "templates"
 
     @property
@@ -354,14 +333,9 @@ class Mission:
     def get_command_template(self, command_name: str, project_dir: Path | None = None) -> Path:
         """Get path to a command template file.
 
-        When *project_dir* is provided the 4-tier resolver is used
-        (override > legacy > global > package default).  When omitted the
-        method falls back to the original direct-path behaviour so that
-        existing callers continue to work unchanged.
-
         Args:
             command_name: Name of command (e.g., 'plan', 'implement')
-            project_dir: Optional project root for 4-tier resolution.
+            project_dir: Unused; no command template is resolved through tiers.
 
         Returns:
             Path to the command template file
@@ -373,14 +347,7 @@ class Mission:
         if not command_name.endswith(".md"):
             command_name = f"{command_name}.md"
 
-        # When a project directory is supplied, use the 4-tier resolver
-        if project_dir is not None:
-            from specify_cli.runtime.resolver import resolve_command
-
-            mission_type = self.path.name  # e.g. "software-dev"
-            result = resolve_command(command_name, project_dir, mission=mission_type)
-            return result.path
-
+        del project_dir  # no tier resolution (FR-003)
         command_path = self.command_templates_dir / command_name
 
         if not command_path.exists():
@@ -447,182 +414,20 @@ def list_available_missions(kittify_dir: Path | None = None) -> list[str]:
     return sorted(missions)
 
 
-def _registered_org_mission_type(mission_name: str, project_dir: Path) -> "MissionType | None":
-    """Return the activated org/project ``MissionType`` for *mission_name*, or ``None``.
-
-    T021 (#3831): a project may register a mission type via a sparse
-    ``mission_types/<type>.yaml`` (id/display_name/action_sequence) with no
-    corresponding ``mission.yaml`` at any resolver tier. This probes the
-    charter FR-006 activation gate first (``existing_mission_types`` -- an
-    id that is not activated is treated as unregistered and never inspected
-    further), then loads the full layered roster (built-in -> org ->
-    project precedence, ``charter.missions.resolve_layered_mission_types``)
-    the same way ``spec-kitty charter mission-type list`` does, and looks
-    *mission_name* up in it.
-
-    Returns ``None`` both when the type is not activated at all and when it
-    is activated but no layer has a loadable ``MissionType`` file for it --
-    the caller (:func:`get_mission_by_name`) treats both as "no org type
-    either" and raises its own ``MissionNotFoundError`` (T022); this helper
-    does not need to distinguish the two.
-    """
-    from charter.activation.mission_type_profiles import existing_mission_types  # noqa: PLC0415
-    from charter.activation.pack_context import PackContext  # noqa: PLC0415
-    from charter.missions import MissionTemplateRepository, resolve_layered_mission_types  # noqa: PLC0415
-
-    if mission_name not in existing_mission_types(project_dir):
-        return None
-
-    pack_context = PackContext.from_config(project_dir)
-    mission_types_dirs = (MissionTemplateRepository.default_missions_root() / "mission_types",)
-    roster = resolve_layered_mission_types(mission_types_dirs, pack_context)
-    return roster.get(mission_name)
-
-
-def _neutral_workflow_from_action_sequence(action_sequence: list[str] | None) -> WorkflowConfig:
-    """Derive a minimal, always-valid ``WorkflowConfig`` for a sparse org type.
-
-    ``WorkflowConfig.phases`` requires at least one entry (``min_length=1``);
-    a sparse org registration (T021) carries no software-dev-shaped phase
-    list at all. When the type declares an ``action_sequence`` this renders
-    it as a single descriptive phase (never software-dev's own multi-phase
-    workflow); when it declares none (``docs-audit``'s fixture case, where
-    ``action_sequence`` is ``None``) a single generic phase is used instead,
-    so the schema's non-empty invariant is satisfied without inventing
-    per-step phases the type never declared.
-    """
-    if action_sequence:
-        description = "Derived from the mission type's action_sequence: " + " -> ".join(action_sequence)
-    else:
-        description = "Org mission type declares no action_sequence; no workflow phases are implied."
-    return WorkflowConfig(phases=[PhaseConfig(name="org-mission-type", description=description)])
-
-
-def _build_neutral_org_mission(mission_name: str, project_dir: Path, kittify_dir: Path) -> Mission | None:
-    """Build a neutral, in-memory ``Mission`` for a registered, sparse org type.
-
-    T021 (#3831): no resolver tier has a ``mission.yaml`` for *mission_name*,
-    but the project has activated it as an org mission type via a bare
-    ``mission_types/<type>.yaml`` (id/display_name/action_sequence -- no
-    software-dev-shaped path/artifact conventions). The resulting
-    :class:`Mission` carries the org type's own identity (``name`` =
-    ``display_name``) and neutral conventions: ``paths`` projects the type's
-    own ``path_conventions`` slot (WP02) when declared, else stays empty
-    (path-convention checks then no-op rather than applying software-dev's
-    ``src/``/``tests/``, SC-004); ``artifacts`` stays empty; and the
-    workflow is a minimal single phase derived from the type's
-    ``action_sequence`` (see :func:`_neutral_workflow_from_action_sequence`).
-
-    Returns ``None`` when *mission_name* is not a registered org type
-    either, so the caller can raise its own ``MissionNotFoundError`` (T022)
-    instead of silently substituting software-dev.
-    """
-    mission_type = _registered_org_mission_type(mission_name, project_dir)
-    if mission_type is None:
-        return None
-
-    config = MissionConfig(
-        name=mission_type.display_name,
-        description=(
-            f"Org-registered mission type '{mission_type.id}' -- no mission.yaml "
-            "exists for it at any resolver tier, so this identity is built from its "
-            "sparse mission_types/ registration with neutral conventions (no "
-            "software-dev path/artifact assumptions apply)."
-        ),
-        version="0.0.0",
-        domain="other",
-        workflow=_neutral_workflow_from_action_sequence(mission_type.action_sequence),
-        artifacts=ArtifactsConfig(),
-        # WP02's path_conventions slot lets an org type declare its own
-        # conventions; a type that declares none (``None``, e.g. the
-        # docs-audit fixture) yields the neutral empty mapping -- the
-        # path-convention check no-ops rather than applying software-dev's
-        # src/tests shape (SC-004).
-        paths=dict(mission_type.path_conventions or {}),
-    )
-    # No mission.yaml exists on disk for this synthetic identity -- this is a
-    # descriptive marker path only (mirrors the project-tier layout); Mission
-    # skips the on-disk existence check whenever a pre-built config is given.
-    mission_path = kittify_dir / "missions" / mission_name
-    return Mission(mission_path, config=config)
-
-
 def get_mission_by_name(mission_name: str, kittify_dir: Path | None = None) -> Mission:
-    """Get a mission by name.
+    """Refuse: Core resolves no Mission Type configuration by name (FR-003).
 
-    Resolves *mission_name* through the org-aware precedence chain
-    (:func:`specify_cli.runtime.resolver.resolve_mission`: override -> legacy
-    -> org -> global-mission -> package) instead of the legacy, org-blind
-    two-tier lookup that only ever checked ``kittify_dir/missions/`` and the
-    packaged missions directory (T020, #3831/#4088). When no tier has a
-    ``mission.yaml`` but *mission_name* is a registered org/project mission
-    type with only a sparse ``mission_types/<type>.yaml`` registration, a
-    neutral in-memory ``Mission`` is built from that registration instead
-    (T021) -- never a silent software-dev substitution.
-
-    Args:
-        mission_name: Name of the mission (e.g., 'software-dev', 'research')
-        kittify_dir: Path to .kittify directory (defaults to current project)
-
-    Returns:
-        Mission object
+    A Mission runs only from the definition recorded in it at create
+    (``kitty-specs/<mission>/mission-type/``); no packaged, project, org or
+    global ``mission.yaml`` is looked up in its place.
 
     Raises:
-        MissionNotFoundError: If *mission_name* resolves to no
-            ``mission.yaml`` at any resolver tier AND is not a registered
-            org/project mission type.
+        MissionNotFoundError: always, naming the Mission Type asked for.
     """
-    if kittify_dir is None:
-        kittify_dir = Path.cwd() / ".kittify"
-
-    project_dir = kittify_dir.parent
-
-    from specify_cli.runtime.resolver import ResolutionTier, resolve_mission  # noqa: PLC0415
-
-    try:
-        result = resolve_mission(mission_name, project_dir)
-    except FileNotFoundError:
-        pass
-    else:
-        # Built-in mission-type names (software-dev, research, writing, seo,
-        # ...) are package-canonical. A GLOBAL_MISSION hit (tier 4:
-        # ~/.kittify/missions/<name>/) is an artifact of the *user's global
-        # runtime cache*, not a deliberate project decision the way an
-        # OVERRIDE (tier 1, .kittify/overrides/missions/<name>/, #4088) or a
-        # LEGACY project mission (tier 2, .kittify/missions/<name>/) is. Left
-        # unguarded, a populated global runtime would silently shadow the
-        # packaged built-in and split-brain against discover_missions /
-        # list_available_missions, which never consult
-        # ~/.kittify and read _packaged_missions_dir() directly (NFR-001).
-        # Pin a GLOBAL_MISSION hit for a built-in name back to the historical
-        # project -> package view instead. OVERRIDE/LEGACY/ORG tiers are left
-        # untouched -- they are explicit, in-repo/in-org-pack configuration
-        # (including #4088's project-override-wins-over-built-in fix) and
-        # must keep taking effect for built-in names too. Fully unifying the
-        # two package roots (packs/built-in/missions vs specify_cli/missions)
-        # and this discovery path is the deferred #2652 convergence.
-        if result.tier is ResolutionTier.GLOBAL_MISSION and _mission_dir_if_valid(_packaged_missions_dir() / mission_name) is not None:
-            builtin_path = _mission_path_by_name(mission_name, kittify_dir)
-            if builtin_path is not None:
-                return Mission(builtin_path)
-        if result.tier is ResolutionTier.PACKAGE_DEFAULT:
-            # Keep built-in (package-tier) missions on the historical
-            # ``specify_cli/missions/`` source rather than the resolver's
-            # ``packs/built-in/missions/`` package tier. This holds built-in
-            # behaviour byte-unchanged (NFR-001) and avoids a split-brain with
-            # ``discover_missions``/``list_available_missions``, which read ``_packaged_missions_dir()``.
-            # Unifying the two package roots (and deleting the ``specify_cli``
-            # copy) is the #2652 convergence, not this targeted slice.
-            legacy_pkg = _mission_dir_if_valid(_packaged_missions_dir() / mission_name)
-            return Mission(legacy_pkg if legacy_pkg is not None else result.path.parent)
-        return Mission(result.path.parent)
-
-    neutral_mission = _build_neutral_org_mission(mission_name, project_dir, kittify_dir)
-    if neutral_mission is not None:
-        return neutral_mission
-
-    available = list_available_missions(kittify_dir)
-    raise MissionNotFoundError(f"Mission '{mission_name}' not found.\nAvailable missions: {', '.join(available) if available else 'none'}")
+    del kittify_dir  # nothing is looked up
+    raise MissionNotFoundError(
+        f"Mission Type {mission_name!r} has no local configuration: a Mission runs only from the definition recorded in it at create."
+    )
 
 
 # =============================================================================
@@ -841,59 +646,16 @@ def validate_deliverables_path(deliverables_path: str) -> tuple[bool, str]:
 
 
 def get_mission_for_feature(feature_dir: Path, project_root: Path | None = None) -> Mission:
-    """Get the mission for a specific feature.
+    """Refuse: a Mission's configuration is its recorded definition, not a looked-up ``mission.yaml`` (FR-003).
 
-    Reads the mission key from the feature's meta.json and loads the
-    corresponding mission through the org-aware loader
-    (:func:`get_mission_by_name`, T020/T021).
-
-    T022 (FR-007/SC-003) -- the two cases are handled identically here, but
-    resolve to two different, deliberate outcomes:
-
-    * **Typeless** (``meta.json`` has no ``mission_type``): a
-      TEMPLATE-FILE-SELECTION path (it returns a ``Mission`` template
-      object), not a governance read. Per C-006/FR-003a the ``software-dev``
-      *template* default is preserved -- ``get_mission_type`` yields the
-      neutral empty key, coalesced to ``software-dev`` below -- and it
-      always resolves (built-in), so no warning is ever emitted.
-    * **Typed but unresolvable** (a real ``mission_type`` that matches no
-      ``mission.yaml`` at any resolver tier AND no registered org mission
-      type): :func:`get_mission_by_name` raises ``MissionNotFoundError``,
-      which now propagates to the caller unchanged -- a visible, diagnosable
-      failure. The former warn-and-substitute-to-software-dev fallback (the
-      #3831 defect for this path) has been removed; there is no silent
-      software-dev substitution for a typed value.
-
-    Args:
-        feature_dir: Path to the feature directory (kitty-specs/<feature>/)
-        project_root: Optional project root (defaults to finding .kittify)
-
-    Returns:
-        Mission object for the feature
+    Callers that need what a Mission declares read its recorded definition
+    (``runtime.next.mission_definition.frozen_definition``).
 
     Raises:
-        MissionNotFoundError: If feature meta.json not found and no default
-            available, or (T022) a typed ``mission_type`` resolves to
-            neither a ``mission.yaml`` nor a registered org mission type.
+        MissionNotFoundError: always.
     """
-    mission_type = get_mission_type(feature_dir) or MISSION_TYPE_SOFTWARE_DEV
-
-    # Find project root if not provided
-    if project_root is None:
-        # Walk up from feature_dir to find .kittify
-        current = feature_dir.resolve()
-        while current != current.parent:
-            if (current / ".kittify").exists():
-                project_root = current
-                break
-            current = current.parent
-
-        if project_root is None:
-            raise MissionNotFoundError(f"Could not find .kittify directory from {feature_dir}\nIs this a Spec Kitty project?")
-
-    kittify_dir = project_root / ".kittify"
-
-    return get_mission_by_name(mission_type, kittify_dir)
+    del project_root  # nothing is looked up
+    return get_mission_by_name(get_mission_type(feature_dir) or "(typeless)")
 
 
 def discover_missions(project_root: Path | None = None) -> dict[str, tuple[Mission, str]]:

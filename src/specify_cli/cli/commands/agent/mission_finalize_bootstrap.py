@@ -73,35 +73,6 @@ from specify_cli.cli.commands.agent.mission_finalize_seams import (
 _WP_FILE_ID_PATTERN = r"^(WP\d{2})(?:[-_.]|$)"
 
 
-def _enforce_charter_activation_gate(wp_meta: WPMetadata, wp_id: str, repo_root: Path) -> None:
-    """Phase: T044 / FR-017 charter activation gate (fires before any write)."""
-
-    from specify_cli.cli.commands.agent import mission_finalize as _mf
-
-    profile = wp_meta.agent_profile
-    if not profile:
-        return
-    from charter.activation.exceptions import CharterActivationError
-    from runtime.invocation_context import ProjectContext
-
-    from charter.drg import ArtifactKind
-
-    pack_ctx = ProjectContext.from_repo(repo_root).require_pack_context()
-    # Effective membership (FR-016): an explicit allow list or a deny entry excludes the profile.
-    if not pack_ctx.admits(ArtifactKind.AGENT_PROFILE, profile, available=frozenset({profile})):
-        activated_profiles = pack_ctx.allow_for(ArtifactKind.AGENT_PROFILE)
-        activated_list = "(all except deactivated)" if activated_profiles is None else ", ".join(sorted(activated_profiles)) or "(none)"
-        resolution_cmd = f"spec-kitty charter activate agent-profile {profile}"
-        _mf.console.print(
-            f"[red]✗ Charter activation gate FAILED[/red]\n"
-            f"  WP {wp_id} assigns profile: [bold]{profile}[/bold]\n"
-            f"  '{profile}' is not in the effective agent-profile set.\n"
-            f"  Currently activated: {activated_list}\n"
-            f"  Resolution: {resolution_cmd}"
-        )
-        raise CharterActivationError(f"artifact={profile!r}, activated={activated_list!r}, resolution={resolution_cmd!r}")
-
-
 @dataclass
 class _BootstrapState:
     """Accumulated in-memory state from the 8-field bootstrap-mutation loop."""
@@ -259,7 +230,6 @@ def _bootstrap_one_wp(
     wp_requirement_refs: dict[str, list[str]],
     wps_manifest: WpsManifest | None,
     mission_slug: str,
-    repo_root: Path,
     target_branch: str,
     *,
     merge_target_branch: str | None,
@@ -300,8 +270,6 @@ def _bootstrap_one_wp(
         if not json_output:
             _mf.console.print(f"[yellow]Warning:[/yellow] Could not read {wp_file.name}: {e}")
         return None
-
-    _enforce_charter_activation_gate(wp_meta, wp_id, repo_root)
 
     parsed_deps = wp_dependencies.get(wp_id, [])
     existing_deps = list(wp_meta.dependencies)
@@ -360,7 +328,6 @@ def _run_bootstrap_loop(
     dep_resolution: _DependencyResolution,
     wps_manifest: WpsManifest | None,
     mission_slug: str,
-    repo_root: Path,
     target_branch: str,
     concern_coverage_warnings: list[str],
     requirement_extraction_warnings: list[str],
@@ -392,7 +359,6 @@ def _run_bootstrap_loop(
             wp_requirement_refs,
             wps_manifest,
             mission_slug,
-            repo_root,
             target_branch,
             merge_target_branch=merge_target_branch,
             validate_only=validate_only,

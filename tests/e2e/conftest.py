@@ -11,46 +11,19 @@ import shutil
 import subprocess
 import tomllib
 from dataclasses import dataclass
-from kernel.clock import now_utc_iso
 from pathlib import Path
-from textwrap import dedent
 
 import pytest
 import yaml
 
-from tests._support.builtin_missions import copy_builtin_missions
+from tests._support.mission_definition import PINNED_MISSION_TYPES, supply_mission_types
 from tests._support.fixture_pollution import scrub_repo_mission_overrides
 from tests._support.git_cli import commit_init_leftovers
 from tests.test_isolation_helpers import get_installed_version, run_cli_subprocess
 from specify_cli.migration.schema_version import MAX_SUPPORTED_SCHEMA, SCHEMA_CAPABILITIES
-from charter.activation.sync import sync as sync_charter
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 E2E_STATUS_COMMIT_BRANCH = "e2e-status-commit"
-
-
-def _write_built_in_only_manifest(project: Path) -> None:
-    """Seed fresh-project doctrine state for local workflow E2E fixtures."""
-    manifest_path = project / ".kittify" / "charter" / "synthesis-manifest.yaml"
-    manifest_path.parent.mkdir(parents=True, exist_ok=True)
-    manifest_path.write_text(
-        dedent(
-            """\
-            schema_version: '2'
-            mission_id: null
-            created_at: '2099-01-01T00:00:00+00:00'
-            run_id: 01JTESTRUNIDXXXXXXXXXXXXXX
-            adapter_id: test
-            adapter_version: '0.0.0'
-            synthesizer_version: '0.0.0'
-            manifest_hash: aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
-            artifacts: []
-            built_in_only: true
-            """
-        ),
-        encoding="utf-8",
-    )
-    (project / ".kittify" / "charter-packs" / "graph.yaml").unlink(missing_ok=True)
 
 
 # ---------------------------------------------------------------------------
@@ -222,8 +195,7 @@ def e2e_project(tmp_path: Path) -> Path:
 
     This is the foundation fixture for E2E tests. It:
     - Copies .kittify from the real repo root
-    - Copies missions from src/specify_cli/missions/ (frozen fork templates
-      replaced by the packs copies, #5280)
+    - Supplies the pinned Open Packs Mission Type definitions (FR-003)
     - Initializes git with main branch and initial commit
     - Checks out an E2E status commit branch for workflow write operations
     - Aligns metadata version with source to avoid mismatch errors
@@ -238,65 +210,9 @@ def e2e_project(tmp_path: Path) -> Path:
         symlinks=True,
     )
     scrub_repo_mission_overrides(project)
-    charter_path = project / ".kittify" / "charter" / "charter.md"
-    if charter_path.exists():
-        sync_charter(charter_path, charter_path.parent, force=True)
-    _write_built_in_only_manifest(project)
-
-    # Synthesize charter runtime state so preflight passes normally.
-    #
-    # .kittify/charter/metadata.yaml is gitignored (line 108 of .gitignore) and
-    # is always absent in CI clones. The preflight system treats a missing
-    # metadata.yaml as charter_source=stale and blocks `spec-kitty implement`.
-    #
-    # Rather than disabling preflight entirely, we synthesize a valid
-    # metadata.yaml from the committed charter.md so the preflight check sees a
-    # consistent state (charter_source=fresh, synced_bundle=fresh,
-    # synthesized_drg=built_in_only).
-    #
-    # Three layers must pass:
-    #   1. charter_source=fresh  — metadata.yaml present with matching hash
-    #   2. synced_bundle=fresh   — metadata.yaml is counted as a bundle file,
-    #                              so its presence + charter_source=fresh suffices
-    #   3. synthesized_drg=built_in_only — PROVENANCE.md with the legacy
-    #                              fresh-seed sentinel phrases (see
-    #                              charter_runtime/freshness/computer.py
-    #                              _looks_like_legacy_fresh_seed)
-    _charter_dir = project / ".kittify" / "charter"
-    _charter_md = _charter_dir / "charter.md"
-    if _charter_md.exists():
-        from kernel.hasher import hash_content as _hash_content  # noqa: PLC0415
-
-        _charter_content = _charter_md.read_text(encoding="utf-8")
-        _charter_hash = _hash_content(_charter_content)  # returns "sha256:<hex>"
-        _now_iso = now_utc_iso()
-        (_charter_dir / "metadata.yaml").write_text(
-            f'charter_hash: {_charter_hash}\nextracted_at: "{_now_iso}"\n',
-            encoding="utf-8",
-        )
-
-    # Write the legacy fresh-seed PROVENANCE.md so compute_freshness returns
-    # synthesized_drg=built_in_only (a passing state) instead of missing.
-    _pack_dir = project / ".kittify" / "charter-packs"
-    _pack_dir.mkdir(parents=True, exist_ok=True)
-    (_pack_dir / "PROVENANCE.md").write_text(
-        "# Spec Kitty Doctrine — Fresh Project Seed\n\n"
-        "This `.kittify/charter-packs/` tree was materialized by `spec-kitty charter\n"
-        "synthesize` running against a **fresh project** (no LLM-authored YAML under\n"
-        "`.kittify/charter/generated/`). It exists so `ActiveCharterService` discovers a\n"
-        "project layer and the runtime can advance; it is intentionally empty.\n\n"
-        "The runtime falls back to the in-package built-in doctrine\n"
-        "(`src/charter/offering/`) for all artifact lookups until the LLM harness writes\n"
-        "project-local artifacts under `.kittify/charter/generated/` and you re-run\n"
-        "`spec-kitty charter synthesize`.\n",
-        encoding="utf-8",
-    )
-
-    # Copy the built-in missions, with the canonical packs templates in place
-    # of the frozen forks (#5280)
-    missions_dest = project / ".kittify" / "missions"
-    if not missions_dest.exists():
-        copy_builtin_missions(missions_dest)
+    # Supply the pinned Mission Type definitions the project runs (FR-003). No
+    # incumbent charter state is seeded: Core no longer reads it.
+    supply_mission_types(project, PINNED_MISSION_TYPES)
 
     # Create .gitignore
     (project / ".gitignore").write_text(

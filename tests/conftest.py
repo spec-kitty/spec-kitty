@@ -30,7 +30,7 @@ from tests._support.pack_tree_guard import assert_pack_tree_current
 from kernel.clock import now_epoch
 from kernel.locks import LockAcquireTimeout, machine_file_lock
 from runtime.next._tmp_namespace import prompt_tmp_dir
-from tests._support.builtin_missions import copy_builtin_missions
+from tests._support.mission_definition import PINNED_MISSION_TYPES, supply_mission_types
 from tests._support.fixture_pollution import scrub_repo_mission_overrides
 from tests._support.quarantine import (
     QUARANTINE_MARKER,
@@ -479,39 +479,6 @@ def _apply_seam(
         apply(importlib.import_module(module_name))
         return
     request.addfinalizer(run_when_imported(module_name, apply))
-
-
-@pytest.fixture(autouse=True)
-def _isolate_global_encoding_provenance(
-    request: pytest.FixtureRequest,
-    monkeypatch: pytest.MonkeyPatch,
-    tmp_path: Path,
-) -> None:
-    """Keep relative charter provenance writes inside each test sandbox.
-
-    ``charter.activation._io`` intentionally routes non-mission inputs to the relative
-    ``.kittify/encoding-provenance/global.jsonl`` sink.  Tests commonly load
-    absolute files from ``tmp_path`` while pytest's process CWD remains the
-    source checkout; under xdist those otherwise append the same ignored
-    source file while source-pollution tests inventory it.  Redirect only that
-    canonical relative sink.  Absolute and per-mission routes keep exercising
-    the production resolver unchanged, and CLI subprocesses retain their own
-    project CWD.
-    """
-    isolated_sink = tmp_path / ".kittify" / "encoding-provenance" / "global.jsonl"
-
-    def _isolate(charter_io: ModuleType) -> None:
-        original_route = charter_io._route_provenance_path
-
-        def _isolated_route(source_path: Path | None) -> Path:
-            routed = original_route(source_path)
-            if routed == Path(".kittify/encoding-provenance/global.jsonl"):
-                return isolated_sink
-            return routed
-
-        monkeypatch.setattr(charter_io, "_route_provenance_path", _isolated_route)
-
-    _apply_seam(request, "charter.activation._io", _isolate)
 
 
 # ---------------------------------------------------------------------------
@@ -1441,11 +1408,8 @@ def test_project(tmp_path: Path) -> Path:
     )
     scrub_repo_mission_overrides(project)
 
-    # Copy the built-in missions (src/specify_cli/missions/ -> .kittify/missions/),
-    # with the canonical packs templates in place of the frozen forks (#5280).
-    missions_dest = project / ".kittify" / "missions"
-    if not missions_dest.exists():
-        copy_builtin_missions(missions_dest)
+    # Supply the pinned Mission Type definitions the project runs (FR-003).
+    supply_mission_types(project, PINNED_MISSION_TYPES)
 
     (project / ".gitignore").write_text("__pycache__/\n", encoding="utf-8")
 

@@ -339,14 +339,8 @@ def _resolve_effective_base(repo_root: Path, base: str | None, resolved_workspac
 def detect_context(
     mission: str, wp_id: str, repo_root: Path, auto_commit: bool | None, *, json_mode: bool, accepts_no_auto_commit: bool = True
 ) -> ImplementContext:
-    """Charter preflight, then resolve the mission and the WP (the ``detect`` step)."""
+    """Resolve the mission and the WP (the ``detect`` step)."""
     json_output = json_mode
-    # FR-006 caller contract (T024): charter preflight runs BEFORE
-    # any worktree allocation or .kittify/ modification. On failure
-    # we exit 1 with the blocked_reason — no state mutation.
-    from specify_cli.charter_runtime.preflight.hook import run_preflight_or_abort
-
-    run_preflight_or_abort(repo_root, consumer="implement")
     auto_commit, mission_slug, feature_dir, wp_file, declared_deps = _detect_wp_context(mission, wp_id, repo_root, auto_commit, json_mode=json_output)
     return ImplementContext(repo_root, auto_commit, mission_slug, feature_dir, wp_file, declared_deps, accepts_no_auto_commit)
 

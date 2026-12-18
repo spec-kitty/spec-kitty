@@ -81,9 +81,7 @@ from specify_cli.workspace.context import get_normalized_wp
 logger = logging.getLogger(__name__)
 
 #: The 👤 sentinel map one render builds for the profile ids its rows name
-#: (#6917): ``{profile_id: profile.sentinel}``, produced once per render by
-#: ``charter.activation.active_charter_service_builder.build_agent_profile_sentinels``
-#: and read by ``_get_hic_marker``. Keyed exactly on the ids the board names, so a
+#: (#6917): ``{profile_id: profile.sentinel}``, read by ``_get_hic_marker``. Keyed exactly on the ids the board names, so a
 #: render never materialises the profile catalogue.
 SentinelMap: TypeAlias = "Mapping[str, bool]"
 
@@ -913,46 +911,9 @@ def _st_render_human(st: _StatusState, ports: TasksPorts) -> None:
     except MissingLanesError as exc:
         stale_results = build_stale_fallback_results(by_lane[Lane.IN_PROGRESS], exc)
 
-    # Lazy read (#6917): skip the lookup entirely when no rendered WP carries an
-    # ``agent_profile`` -- e.g. a freshly-tasked mission where nothing has been
-    # claimed yet.
+    # No profile repository exists without a governance provider (research R-11),
+    # so no work package is marked as human-run.
     sentinels: SentinelMap | None = None
-    _profile_ids = sorted(
-        {row["agent_profile"] for rows in by_lane.values() for row in rows if isinstance(row.get("agent_profile"), str) and row.get("agent_profile")}
-    )
-    if _profile_ids:
-        try:
-            # ISSUE #6917: one id-scoped structural read replaces the whole
-            # ``ActiveCharterService`` build plus the complete
-            # ``AgentProfileRepository`` (26 shipped profile documents and the
-            # lineage graph) this site used to pay for one boolean per row.
-            # ``build_agent_profile_sentinels`` resolves only the ids below,
-            # through the same built-in → org → project layers and the same
-            # loader, and consults no activation *state* because ``sentinel`` is
-            # a *structural* property, not an activation-gated one (the
-            # charter-sole-door-bypass-closure-01KZ3WAA rationale for
-            # ``agent_profile_repository``); it does build a ``PackContext`` for
-            # its side effect of validating the config. The marker therefore
-            # still survives a narrowed or denied ``activated_agent_profiles``.
-            from charter.activation.active_charter_service_builder import (  # noqa: PLC0415
-                build_agent_profile_sentinels,
-            )
-
-            sentinels = build_agent_profile_sentinels(_st_config_root(st), _profile_ids)
-        except ImportError:
-            # Genuinely-absent-module case only: ``charter`` is first-party
-            # and ships in the same wheel, so this can only fire under a
-            # broken/partial install. Any other failure here -- most
-            # notably the charter configuration error the builder raises for a
-            # malformed or invalid ``.kittify/config.yaml`` --
-            # MUST propagate to ``_do_status``'s outer ``except Exception``
-            # handler and surface as a structured error (FR-002's fail-closed
-            # contract), not degrade this dashboard to a markerless render.
-            # The builder validates ``.kittify/config.yaml`` through the charter
-            # configuration authority before it reads any layer, so an unreadable
-            # or invalid config raises here exactly as the activation-aware
-            # service build did.
-            sentinels = None
 
     for wp in by_lane[Lane.IN_PROGRESS]:
         wp_id = wp["id"]
@@ -1044,46 +1005,16 @@ def _get_hic_marker(
     *,
     sentinels: SentinelMap | None = None,
 ) -> str:
-    """Return the 👤 marker when the work package profile is a human-run sentinel.
+    """Return the 👤 marker when ``sentinels`` names ``agent_profile`` a human-run sentinel.
 
-    Accepts ``object`` because the callers read ``agent_profile`` out of the
-    heterogeneous ``dict[str, object]`` status rows; a non-``str`` (or falsy)
-    value yields no marker, exactly as the historical ``if not agent_profile``
-    guard did for ``None``/empty strings.
-
-    ``sentinels`` is the per-render map built by ``_st_render_human`` from the
-    ids the board's rows name (issue #6917). All production call sites pass it,
-    so a render parses only those profile documents instead of the whole
-    catalogue. ``sentinels=None`` is the self-resolving fallback for
-    direct/external callers: it resolves this one id through
-    ``build_agent_profile_sentinels``, which stays inside the charter sole door,
-    answers ``profile.sentinel`` (a *structural* property, never
-    activation-gated), and consults no activation state.
+    Core resolves no agent profile (no profile repository exists without a
+    governance provider, research R-11), so only a caller-supplied ``sentinels``
+    map can mark a work package.
     """
-    if not isinstance(agent_profile, str) or not agent_profile:
+    del repo_root  # profiles are not resolved locally
+    if not isinstance(agent_profile, str) or not agent_profile or sentinels is None:
         return ""
-
-    try:
-        if sentinels is None:
-            from charter.activation.active_charter_service_builder import (  # noqa: PLC0415
-                build_agent_profile_sentinels,
-            )
-
-            sentinels = build_agent_profile_sentinels(repo_root, [agent_profile])
-
-        if sentinels.get(agent_profile, False):
-            return "👤 "
-    except ImportError:
-        # Genuinely-absent-module case only, matching the sibling call site
-        # (``_st_render_human``): ``charter`` is first-party and ships in the
-        # same wheel, so this can only fire under a broken/partial install.
-        # Any other failure -- most notably the charter configuration error the
-        # builder's layer resolution raises for a malformed
-        # ``.kittify/config.yaml`` -- MUST propagate to the caller rather than
-        # degrade this marker to a silent "" (FR-002's fail-closed contract).
-        return ""
-
-    return ""
+    return "👤 " if sentinels.get(agent_profile, False) else ""
 
 
 def _apply_stale_status_fields(wp: dict[str, Any], stale_result: StaleCheckResult) -> None:
