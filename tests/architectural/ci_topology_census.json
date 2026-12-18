@@ -263,14 +263,6 @@
       "target_shard": "specify-cli-heavy"
     },
     {
-      "dir": "tracker",
-      "cone_roots": [
-        "tests/tracker"
-      ],
-      "target_group": "agent_surface",
-      "target_shard": "specify-cli-rest"
-    },
-    {
       "dir": "validators",
       "cone_roots": [],
       "target_group": "governance",
