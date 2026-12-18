@@ -5476,6 +5476,20 @@
       "subject": "mission template discovery (scan roots, manifests, tiers, org tier)",
       "reason": "discovery is deleted; the engine loads only the recorded definition (FR-003, C-003)",
       "work_package": "WP02"
+    },
+    {
+      "file": "tests/cli/test_agent_retrospect_missing_record.py",
+      "kind": "retired",
+      "subject": "agent retrospect synthesize",
+      "reason": "the command is removed with its only backend, the deleted pack synthesizer (WP01); retrospective records are still created and summarised",
+      "work_package": "WP02"
+    },
+    {
+      "file": "tests/cli/test_agent_retrospect_synthesize.py",
+      "kind": "retired",
+      "subject": "agent retrospect synthesize",
+      "reason": "the command is removed with its only backend, the deleted pack synthesizer (WP01); retrospective records are still created and summarised",
+      "work_package": "WP02"
     }
   ]
 }

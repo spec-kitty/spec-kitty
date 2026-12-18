@@ -31,7 +31,6 @@ def isolate_global_io(monkeypatch: pytest.MonkeyPatch) -> None:
     """Keep root/default binding real; replace only unrelated external services."""
     # On Windows migrate performs this before checking the project root.
     monkeypatch.setattr("specify_cli.paths.windows_migrate.migrate_windows_state", lambda **_kwargs: [])
-    monkeypatch.setattr("specify_cli.runtime.bootstrap.ensure_runtime", lambda: None)
     monkeypatch.setattr("specify_cli.runtime.agent_skills.refresh_installed_global_agent_skills", lambda: None)
     monkeypatch.setattr("specify_cli.runtime.agent_commands.ensure_global_agent_commands", lambda: None)
     monkeypatch.setattr("specify_cli.readiness.evaluate_readiness", lambda _ctx: None)

@@ -242,16 +242,10 @@ _RUNTIME_ALLOWED_SPECIFY_CLI: frozenset[str] = frozenset(
         # ``get_mission_type``. Ends when it is owned below ``specify_cli`` or its
         # result is passed to the loop.
         "mission",
-        # Step-contract registry and synthesis for composed missions. Ends when the
-        # contract registry is passed to the composition seam.
-        "mission_loader",
         # Identity and metadata fields of ``meta.json`` (``resolve_mission_identity``,
         # ``mission_identity_fields``, ``load_meta_or_empty``). Ends when those three
         # are owned below ``specify_cli`` or their results are passed to the loop.
         "mission_metadata",
-        # The step-contract executor that runs a composed step. Ends when the
-        # executor is injected into the composition seam.
-        "mission_step_contracts",
         # The legacy ``mission-events.jsonl`` writer (``MissionNextInvoked``). Ends
         # when that event log is retired or its writer is injected.
         "mission_v1",
@@ -270,13 +264,6 @@ _RUNTIME_ALLOWED_SPECIFY_CLI: frozenset[str] = frozenset(
         # the anti-pattern checklist. Ends when prompt sections are supplied by
         # their owners instead of being imported by the prompt builder.
         "review",
-        # ``specify_cli.runtime`` (installed-runtime assets, not this top-level
-        # package): command and mission template resolution. Ends when one asset
-        # resolver is owned below ``specify_cli``.
-        "runtime",
-        # The consumer-skill registry (which commands are CLI- or prompt-driven).
-        # Ends when the registry is owned below ``specify_cli`` or passed in.
-        "shims",
         # The status vocabulary, the status read door (``resolve_status_read``),
         # the event-log readers and reducer, WP state and progress. Ends when the
         # vocabulary and the read door have an owner below ``specify_cli``.
