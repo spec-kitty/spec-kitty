@@ -153,6 +153,8 @@ def test_an_unavailable_provider_under_report_proceeds_with_the_gap_stated(tmp_p
     prompt = Path(prompt_file).read_text(encoding="utf-8")
     assert "Governance: UNAVAILABLE" in prompt
     assert "Charter activation proj" in prompt
+    # The operator is told too: governed work does not go on ungoverned unannounced.
+    assert "continues WITHOUT the governance of Charter activation proj" in implement.stderr
     assert '"claimed"' in project.wp01_lane(slug) or '"in_progress"' in project.wp01_lane(slug)
 
 

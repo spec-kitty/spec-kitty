@@ -100,6 +100,72 @@ def test_unavailable_under_report_continues_with_the_gap_stated(tmp_path: Path) 
     assert "Obligations may apply" in text
 
 
+_REFUSED = gp.ProviderRefused("proj", "CHARTER_ACTIVATION_NOT_FOUND", "no such activation")
+
+
+def _unavailable(code: gp.UnavailableCode) -> object:
+    return lambda state, **_: gp.Unavailable(state.activation, code, "detail", state.on_unavailable)
+
+
+@pytest.mark.parametrize("on_unavailable", ["refuse", "report"])
+@pytest.mark.parametrize(
+    ("answer", "hand_off_refused"),
+    [
+        (lambda state, **_: _REFUSED, {"refuse": True, "report": True}),
+        (_unavailable(gp.UnavailableCode.NO_ANSWER), {"refuse": True, "report": False}),
+        (_unavailable(gp.UnavailableCode.CONTRACT_MISMATCH), {"refuse": True, "report": False}),
+    ],
+    ids=["refusal", "unreachable", "incompatible"],
+)
+def test_a_hand_off_follows_the_project_statement_except_for_an_explicit_refusal(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, on_unavailable: str, answer: object, hand_off_refused: dict[str, bool]
+) -> None:
+    """The class of failure is kept; whether a hand-off goes on is the operation's and the project's statement's."""
+    _pointer(tmp_path, {**_VALID, "on_unavailable": on_unavailable})
+    monkeypatch.setattr(gp, "_ask", answer)
+
+    if hand_off_refused[on_unavailable]:
+        with pytest.raises(gp.GovernanceRefusal):
+            gp.preflight(tmp_path, mission_type="software-dev", action="implement", operation="implement WP01")
+        return
+    guidance = gp.preflight(tmp_path, mission_type="software-dev", action="implement", operation="implement WP01")
+    notice = gp.gap_notice(guidance, "implement WP01")
+    assert notice is not None and "WITHOUT the governance" in notice
+    assert "The performer's prompt states the gap" in notice
+
+
+@pytest.mark.parametrize("code", [gp.UnavailableCode.NO_ANSWER, gp.UnavailableCode.CONTRACT_MISMATCH])
+@pytest.mark.parametrize("on_unavailable", ["refuse", "report"])
+def test_creating_a_mission_needs_its_definition_whatever_the_failure_or_statement(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, code: gp.UnavailableCode, on_unavailable: str
+) -> None:
+    from specify_cli.core import charter_provider
+
+    _pointer(tmp_path, {**_VALID, "on_unavailable": on_unavailable})
+    monkeypatch.setattr(
+        charter_provider, "obtain_definition", lambda state, mission_type, workdir: gp.Unavailable(state.activation, code, "detail", state.on_unavailable)
+    )
+
+    with pytest.raises(gp.GovernanceRefusal) as caught:
+        gp.provided_definition(tmp_path, "software-dev", operation="agent mission create")
+    assert caught.value.error_code == code.value
+
+
+def test_incompatibility_is_named_apart_from_unreachability(tmp_path: Path) -> None:
+    incompatible = gp.Unavailable("proj", gp.UnavailableCode.CONTRACT_MISMATCH, "contract 0.3.0", "report")
+    unreachable = gp.Unavailable("proj", gp.UnavailableCode.NO_ANSWER, "connection refused", "report")
+
+    for guidance, words in ((incompatible, "answers on a contract this Core cannot read"), (unreachable, "could not be asked")):
+        assert words in (gp.render(guidance) or "")
+        assert words in (gp.gap_notice(guidance, "op") or "")
+    assert "could not be asked" not in (gp.render(incompatible) or "")
+
+
+def test_nothing_is_announced_when_governance_is_delivered_or_not_established() -> None:
+    for guidance in (gp.Answered("proj", "r1", "fp", "- D1"), gp.NothingApplies("proj", "r1", "fp"), gp.NotEstablished()):
+        assert gp.gap_notice(guidance, "op") is None
+
+
 def test_an_explicit_refusal_refuses_even_under_report(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     _pointer(tmp_path, {**_VALID, "on_unavailable": "report"})
     monkeypatch.setattr(gp, "_ask", lambda state, **_: gp.ProviderRefused(state.activation, "CHARTER_REFUSED", "mission type not in force"))

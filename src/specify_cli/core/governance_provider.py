@@ -230,11 +230,35 @@ def provided_definition(project_root: Path, mission_type: str, *, operation: str
     )
 
 
+def _situation(guidance: Unavailable) -> str:
+    """Why the governance is missing, in words that keep incompatibility apart from unreachability."""
+    if guidance.code is UnavailableCode.CONTRACT_MISMATCH:
+        return "it answers on a contract this Core cannot read"
+    return "it could not be asked"
+
+
 def _unavailable_refusal(guidance: Unavailable, operation: str) -> str:
     return (
         f"{operation} refused: this project is governed through Charter activation {guidance.activation}, "
-        f"and it is unavailable ({guidance.code.value}: {guidance.detail}). Nothing was changed. "
+        f"and {_situation(guidance)} ({guidance.code.value}: {guidance.detail}). Nothing was changed. "
         f'To continue with the gap stated instead, set "on_unavailable": "report" in {POINTER_PATH.as_posix()}.'
+    )
+
+
+def gap_notice(guidance: Guidance, operation: str) -> str | None:
+    """The operator's statement that ``operation`` goes on without the governance it is subject to.
+
+    Under ``report`` an operation that hands work to a performer continues when the
+    provider is unavailable; the performer's prompt states the gap, and this line
+    states it to whoever ran the command, so governed work never turns ungoverned
+    unannounced. ``None`` when nothing is missing.
+    """
+    if not isinstance(guidance, Unavailable):
+        return None
+    return (
+        f"Warning: {guidance.code.value}: {operation} continues WITHOUT the governance of Charter activation "
+        f"{guidance.activation}: {_situation(guidance)} ({guidance.detail}). The performer's prompt states the gap. "
+        f'To refuse instead, set "on_unavailable": "refuse" in {POINTER_PATH.as_posix()}.'
     )
 
 
@@ -254,6 +278,6 @@ def render(guidance: Guidance) -> str | None:
         return f"Governance: REFUSED by Charter activation {guidance.activation} ({guidance.code}: {guidance.detail})."
     return (
         f"Governance: UNAVAILABLE. This project is governed through Charter activation {guidance.activation}, "
-        f"which could not be asked ({guidance.code.value}: {guidance.detail}). "
+        f"and {_situation(guidance)} ({guidance.code.value}: {guidance.detail}). "
         "Obligations may apply to this step that this prompt does not show."
     )

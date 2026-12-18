@@ -35,6 +35,7 @@ load time (``workflow.py`` imports this module for its re-export shims).
 from __future__ import annotations
 
 import logging
+import sys
 from collections.abc import Callable
 from contextlib import ExitStack
 from dataclasses import dataclass
@@ -629,17 +630,21 @@ def refuse_without_governance(main_repo_root: Path, mission_slug: str, *, action
     """Consult an established governance provider before ``action`` claims ``wp_id``.
 
     Exits before any transition when the provider refuses, or is unavailable under
-    the project's ``on_unavailable: refuse``. A project with no provider established
-    is not asked anything.
+    the project's ``on_unavailable: refuse``; under ``report`` it continues and says
+    so on stderr. A project with no provider established is not asked anything.
     """
-    from specify_cli.core.governance_provider import GovernanceRefusal, preflight  # noqa: PLC0415
+    from specify_cli.core.governance_provider import GovernanceRefusal, gap_notice, preflight  # noqa: PLC0415
 
     mission_type, _deliverables = implement_resolve_mission_type(main_repo_root, mission_slug)
+    operation = f"agent action {action} {wp_id} ({mission_slug})"
     try:
-        preflight(main_repo_root, mission_type=mission_type, action=action, operation=f"agent action {action} {wp_id} ({mission_slug})")
+        guidance = preflight(main_repo_root, mission_type=mission_type, action=action, operation=operation)
     except GovernanceRefusal as exc:
         print(f"Error: {exc.error_code}: {exc}")
         raise typer.Exit(1) from exc
+    notice = gap_notice(guidance, operation)
+    if notice:
+        print(notice, file=sys.stderr)
 
 
 def render_charter_context_text(
