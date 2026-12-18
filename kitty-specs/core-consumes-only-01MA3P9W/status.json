@@ -1,7 +1,7 @@
 {
-  "event_count": 13,
-  "last_event_id": "01MA43JZP2GFECZ9GTYBWBYPHY",
-  "materialized_at": "2026-12-18T08:16:37.833658+00:00",
+  "event_count": 17,
+  "last_event_id": "01MA45D5781KQFTSP8BWG8KXAT",
+  "materialized_at": "2026-12-18T08:48:23.899588+00:00",
   "mission_number": "",
   "mission_slug": "core-consumes-only-01MA3P9W",
   "mission_type": "software-dev",
@@ -20,19 +20,37 @@
   "work_packages": {
     "WP01": {
       "actor": "claude",
-      "agent": "claude",
+      "agent": "claude::implementer-ivan",
       "agent_profile": "__resolved_profile_absent__",
       "agent_profile_version": "__resolved_profile_version_absent__",
-      "force_count": 0,
-      "implementer_of_record": "claude",
+      "force_count": 1,
+      "implementer_of_record": "claude::implementer-ivan",
       "lane": "in_progress",
-      "last_event_id": "01MA43JZP2GFECZ9GTYBWBYPHY",
-      "last_transition_at": "2026-12-18T08:16:37.833658+00:00",
+      "last_event_id": "01MA45D5781KQFTSP8BWG8KXAT",
+      "last_transition_at": "2026-12-18T08:48:23.899588+00:00",
       "model": "__resolved_model_absent__",
+      "notes": [
+        "Pins committed first (b8deb0bc, base 37ebc756, extractor --check reproduces them); moves by git mv (072545f4, 139 renames); deletion set removed (bf01d585), kernel imports with charter absent, get_package_asset_root raises PackageAssetRootRetiredError; hook/pin/sync-packs gone (91fa1221); 782 tests of deleted code removed with removed_tests.json (f991ba12); 7 retired skills absent and declared; lane has no packs/built-in or src/charter leftovers. Tree red by design until WP02-WP04.",
+        "Changes requested: restore test_generic_artifact_language_bias (surviving subject); doctor mission-type removal pending coordinator ruling; review gate blocked by occurrence_map classification"
+      ],
       "provider": "__resolved_provider_absent__",
+      "review": null,
+      "review_result": {
+        "feedback_path": "kitty-specs/core-consumes-only-01MA3P9W/tasks/WP01-delete-the-governance-package/review-cycle-1.md",
+        "reference": "review-cycle://core-consumes-only-01MA3P9W/WP01-delete-the-governance-package/review-cycle-1.md",
+        "reviewer": "claude::reviewer-renata",
+        "verdict": "changes_requested"
+      },
       "role": "implementer",
-      "shell_pid": 6691,
-      "shell_pid_created_at": "1797581768.08"
+      "shell_pid": 7916,
+      "shell_pid_created_at": "1797583683.15",
+      "subtasks": {
+        "T001": "planned",
+        "T002": "planned",
+        "T003": "planned",
+        "T004": "planned",
+        "T005": "planned"
+      }
     },
     "WP02": {
       "actor": "finalize-tasks",

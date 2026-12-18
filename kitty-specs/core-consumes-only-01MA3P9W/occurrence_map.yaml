@@ -74,3 +74,27 @@ moves:
   - from: ["src/charter/activation/invocation_context.py"]
     to: "src/runtime/invocation_context.py"
     reason: "Operational context belongs to execution (FR-018, research R-04)"
+  # WP01 review (2026-12-18): the deleted package's own data files and the build/CI files the
+  # cut removes or edits are in WP01's declared scope; `serialized_keys` is meant for user-project
+  # keys and must not block them by extension.
+  - path: "src/charter/**"
+    action: manual_review
+    reason: "The deleted governance package itself (FR-001); its YAML, schemas and diagrams go with it"
+  - path: "pyproject.toml"
+    action: manual_review
+    reason: "Build config: package list, data globs, per-file entries for deleted files (FR-002)"
+  - path: "ruff.toml"
+    action: manual_review
+    reason: "Per-file entries for deleted files"
+  - path: ".github/**"
+    action: manual_review
+    reason: "sync-packs / restore-open-packs actions and workflows (FR-002, WP05)"
+  - path: "packs/**"
+    action: manual_review
+    reason: "The built-in pin and fetched tree are retired (FR-002)"
+  - path: ".gitattributes"
+    action: manual_review
+    reason: "eol rule follows the moved skills (#4998)"
+  - path: "Makefile"
+    action: manual_review
+    reason: "sync-packs target and dev-setup call removed (FR-002)"
