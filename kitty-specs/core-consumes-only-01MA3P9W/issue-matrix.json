@@ -13,7 +13,7 @@
       "wp": null
     },
     "#8333": {
-      "evidence_ref": "<link or commit>",
+      "evidence_ref": "PR #8333: kept untouched by constraint C-002; cited as context only",
       "fr": null,
       "nfr": null,
       "repo": null,
@@ -21,7 +21,7 @@
       "scope": null,
       "source_file": "spec.md",
       "title": "<fill at WP-implementation time>",
-      "verdict": "unknown",
+      "verdict": "not-applicable",
       "wp": null
     },
     "#8334": {
