@@ -5,12 +5,12 @@ status: Accepted
 doc_status: active
 kind: ADR
 date: '2026-10-22'
-updated: '2026-10-29T00:00:00Z'
+updated: '2026-12-18T00:00:00Z'
 ---
 
 # The Java write service is the canonical event writer, one resident service per repository
 
-**Status:** Accepted (2026-10-22). Operator rulings of 2026-10-22, recorded on #6117, #6185 and #6608. Amended by [ADR 2026-10-27-1](2026-10-27-1-the-write-service-protocol-is-loopback-http-with-a-bearer-token.md) (open question 3, D-3, D-7); see Amendment 2026-10-27. Amended by [ADR 2026-10-29-1](2026-10-29-1-the-events-domain-and-its-java-services-live-in-spec-kitty-events.md) (the events services live in spec-kitty-events); see Amendment 2026-10-29.
+**Status:** Accepted (2026-10-22). Operator rulings of 2026-10-22, recorded on #6117, #6185 and #6608. Amended by [ADR 2026-10-27-1](2026-10-27-1-the-write-service-protocol-is-loopback-http-with-a-bearer-token.md) (open question 3, D-3, D-7); see Amendment 2026-10-27. Amended by [ADR 2026-10-29-1](2026-10-29-1-the-events-domain-and-its-java-services-live-in-spec-kitty-events.md) (the events services live in spec-kitty-events); see Amendment 2026-10-29. D-5's "native first" now cites Wayfinder ADR-0010 (proposed); see Amendment 2026-12-18.
 
 > **What was ruled and what is derived.**
 > - **Ruled by the operator:** the event writer is a Java service that reuses the read API's domain models; one service per repository; the CLI decides when and what, the service how and where; a JVM jar fallback for a missing native binary; #6185 folds into #6117's modules.
@@ -312,5 +312,35 @@ C-3 D-2 states the core side of the read API amendment (ADR 2026-10-01-2 D-3, D-
 **Steps 4 and 4a ship in one release** (C-1 D-10). `coordination_ref_commit` goes live only in the release that also ships C-1's artefact rule (notes, trace, issue matrix, decisions, byproducts; #7266) and the drain and removal of existing coordination worktrees. Step 4 deletes the Python appenders and D-5 forbids a Python fallback writer, so a step 4 without step 4a would leave every existing coordination Mission refused with `COORDINATION_REF_CHECKED_OUT` on every transition.
 
 **Open question 2** (when write-location resolution moves into the service) keeps its default, step 4; for coordination Missions the location the service resolves is `refs/heads/<coord>`, and `destinationRef` becomes required for that surface (C-1 D-7, amending [ADR 2026-10-27-1](2026-10-27-1-the-write-service-protocol-is-loopback-http-with-a-bearer-token.md) D-3).
+
+Nothing else in this record changes.
+
+## Amendment 2026-12-18: D-5 cites Wayfinder ADR-0010; native distribution is optional
+
+**Status of this amendment.** Written on the Operator's instruction, relayed on 2026-12-18: "Core cites it too". It takes effect when the Operator merges it. The record it cites, Wayfinder [ADR-0010](https://github.com/open-kitty/wayfinder/blob/42373c1/docs/adr/0010-a-qualified-jvm-journey-on-every-supported-os-native-distribution-optional.md), is **proposed**, not accepted: it is in draft pull request open-kitty/wayfinder#86 at `42373c1`. Its source record is [the Operator's native-distribution decisions of 18 December 2026](https://github.com/open-kitty/wayfinder/blob/42373c1/docs/context/architect-direction-2026-12-18-native-distribution.md), whose section 10 covers Core.
+
+**What changes in D-5.** D-5's first step, "native first", is no longer a Core decision. For the guarantee every Java service gives, Core cites Wayfinder ADR-0010:
+
+- Every Java service of the ecosystem offers a qualified JVM journey on every OS the ecosystem supports. A platform is supported when that journey is qualified there, with or without a native executable.
+- Native compilation is optional, and the component that owns the service decides it, per platform or not at all. A release may proceed without a native executable for a platform.
+- No alternative packaging machinery stands in for native compilation.
+- Native distribution is revisited on need, not on a schedule.
+
+Where an owner does ship a native build for a host, Core runs it: D-5's order survives as Core's way of consuming whatever the pinned release offers, not as a requirement that natives exist. D-5's other steps are unchanged: the same build as a JVM jar, then a named refusal with nothing written, and no Python fallback writer. So are the Amendment 2026-10-29 rules (both builds come from a pinned `service-v*` release and are executed only when their sha256 matches the pin).
+
+**What the owners have decided** (observed on 2026-12-18 in their open pull requests; neither is merged):
+
+- **Charter** retires its GraalVM native-image distribution on all platforms and ships the service as a jar. See Charter ADR-0090, open-kitty/spec-kitty-charter#805.
+- **Events** drops the macOS native builds of its services; macOS runs the jars on Java 25. See Events ADR-0009, open-kitty/spec-kitty-events#353.
+
+**Consequence for Core's users.** A Java 25 runtime becomes a prerequisite wherever the owner ships no native build for the host: every Charter user, and Events on macOS. Startup is slower and memory use higher than a native build. Wayfinder ADR-0010 records both and leaves the startup requirement to be revisited.
+
+**Observations: what in Core follows D-5 today** (recorded only; this amendment changes none of them):
+
+- `src/kernel/service_hosts.py` (`select_build`) is the one authority for "the pinned native build for this host, else the pinned jar". `src/specify_cli/services/resolution.py` applies it, and `src/kernel/service_artifacts.py` sets the executable bits of a native build. With no native asset pinned for a host, the jar runs, with no code change.
+- The refusal `SERVICE_UNSUPPORTED_PLATFORM` (`src/specify_cli/services/errors.py`) offers "install a Java 25 runtime (JAVA_HOME) to use the pinned jar, or run on one of: {targets}". It stays correct when no native targets are pinned.
+- `pins/read-service.source.yaml` (spec-kitty-events `service-v0.1.0-rc.5`) pins native builds for linux-arm64, linux-x64, macos-arm64 and windows-x64 beside the jar. The CLI never launches the read service; the pin serves CI conformance. A future `spec-kitty service vendor` bump to an Events release without macOS natives would pin no macos-arm64 asset, and `vendor` reports targets with no build. No write-service or Charter pin exists yet.
+- These tests pin the selection rule: `tests/kernel/test_service_hosts.py`, `tests/kernel/test_service_pin.py` and `tests/ci/test_sync_services.py`.
+- Text that still reads "native first": D-5 and the Confirmation's "Fail closed" line in this record; the D-5 entry of the Amendment 2026-10-29 above; [ADR 2026-10-29-1](2026-10-29-1-the-events-domain-and-its-java-services-live-in-spec-kitty-events.md); `docs/architecture/event-ledger-writers-and-readers.md` (frozen in Core, corrected in `spec-kitty-events` under ADR 2026-10-29-1 D-1); and the Events services paragraph of `CLAUDE.md` ("per-OS native binaries").
 
 Nothing else in this record changes.
