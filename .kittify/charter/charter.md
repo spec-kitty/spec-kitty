@@ -1,7 +1,18 @@
 # Spec Kitty Charter
 
 > Created: 2026-01-27
-> Version: 1.12.0
+> Version: 1.14.0
+> Updated: 2026-12-18 — the test-suite rule stands on its own after core stopped loading the
+> internal pack (#8331, Operation Saving Grace, operator decision 2026-12-17; the Captain
+> approved this follow-up, including the Doctrine Pack Tiers correction, on 2026-12-18). The
+> rule "No full heavy-suite runs in mission work" (`NO_FULL_HEAVY_SUITES_IN_MISSION`) is this
+> charter's own rule; it no longer points at the internal pack as its source, and its substance
+> is unchanged. Amended in place: Agent Operating Discipline (the rule's attribution),
+> Governance by Workflow Action (the Review action's citation) and Doctrine Pack Tiers (core
+> no longer pins, fetches or loads the internal pack; its source stays in
+> `spec-kitty-open-packs`, and the placement rule and the packaging invariant are unchanged).
+> Earlier notes stay as history. Version 1.14.0 (1.13.0 is held by #8324): a substantive
+> governance change. Proposed amendment: the operator accepts it by merging this change.
 > Updated: 2026-12-17 — internal package distribution is provider-neutral (the Captain's
 > Operation Clean Sweep supplement §2, Internal package distribution policy, 2026-12-17). PyPI
 > is not a publication destination or a required distribution mechanism for packages Open Kitty
@@ -289,9 +300,10 @@ How agents and orchestrators should work so quality and context survive long mis
   and the owning module's fast tier instead, and record commands + counts in
   the PR. CI (the module matrix, `ci-nightly`, the aggregate gate) owns the
   full/cross-cutting/nightly runs; exception only on an explicit operator
-  request. → `NO_FULL_HEAVY_SUITES_IN_MISSION` (internal pack), which
-  reconciles with (not duplicates) `no-parallel-duplicate-test-runs` and
-  `red-main-release-discipline`.
+  request. This is this charter's own rule, named
+  `NO_FULL_HEAVY_SUITES_IN_MISSION` (it was first stated in the internal pack,
+  which core no longer loads); it reconciles with (not duplicates)
+  `no-parallel-duplicate-test-runs` and `red-main-release-discipline`.
 
 ## Collaboration Strategy
 
@@ -331,7 +343,7 @@ context for the detail).
   test surface (every file/module the change touches, not a hand-picked subset of
   it) plus the specific named architectural gate files it implicates — never a
   full `tests/architectural/`/e2e/performance/`test-full` sweep during mission
-  work (`NO_FULL_HEAVY_SUITES_IN_MISSION`); verify no duplicate authority, no
+  work (`NO_FULL_HEAVY_SUITES_IN_MISSION`, under Agent Operating Discipline); verify no duplicate authority, no
   dead code, and live evidence; apply tiered rigour; grant ownership-map
   leeway (no-overlap is the real guard).
 - **Merge** — PRs only, the operator merges; isolated PR-review
@@ -505,31 +517,30 @@ Mission runtime behavior is CLI-owned implementation code, not an external share
 
 Doctrine packs are tiered by audience, and the boundary is binding (ADR
 [`2026-08-16-3`](../../docs/adr/3.x/2026-08-16-3-spec-kitty-internal-is-a-public-org-pack-not-force-shipped.md);
-explainer `packs/internal/README.md`):
+explainer `packs/internal/README.md` in `spec-kitty-open-packs`):
 
 - **`packs/built-in/` is public product doctrine** shipped to every consumer in
   the CLI wheel (single-rooted, resolved by a kernel ancestor-walk). Only
   doctrine that should govern *every downstream Spec Kitty user* belongs here.
-- **`packs/internal/` is the org-tier maintainer pack** — how *we* (the Spec
-  Kitty core team) land PRs, triage the tracker, calibrate P0/escalation, keep
-  main honest, run our own glossary. It is loaded as an org pack
-  (`.kittify/config.yaml` → `doctrine.org.packs`) and **must never ship**:
+- **`internal` is the org-tier maintainer pack** — how *we* (the Spec Kitty
+  core team) land PRs, triage the tracker, calibrate P0/escalation, keep main
+  honest, run our own glossary. Its source is `spec-kitty-open-packs`
+  (`packs/internal`). Core no longer pins, fetches or loads it (#8331,
+  operator decision 2026-12-17): this repository holds no
+  `packs/internal.source.yaml`, `make sync-packs` does not fetch it, and
+  `.kittify/config.yaml` registers no org pack. It **must never ship**:
   `pyproject.toml` narrows the wheel/sdist `packs` include to `packs/built-in/`,
-  guarded by `tests/cross_cutting/packaging/test_packaging_safety.py`.
+  guarded by `tests/cross_cutting/packaging/test_packaging_safety.py`, which also
+  checks that nothing under `packs/internal/` ships.
 
-**Source home: `spec-kitty-open-packs`.** The *source* of **both** pack trees —
-`packs/built-in/` and `packs/internal/` — is the `spec-kitty-open-packs` repository:
-authored there, pinned here by commit in the lockfiles `packs/built-in.source.yaml` and
-`packs/internal.source.yaml`, and fetched, digest-verified and placed by `make sync-packs`
-instead of being committed (#6451, ADR `2026-08-16-2` Amendment 2026-10-19; consumer-side
-runtime fetch stays deferred, #3022). This is a
-**source-location move only, and it changes neither pack's packaging invariant.**
-`packs/internal/` stays excluded from the wheel/sdist (the `packs` include stays narrowed to
-`packs/built-in/`, guarded by `tests/cross_cutting/packaging/test_packaging_safety.py`), and
-built-in content stays present, byte-identical, in every consumer install. This is **not** a
-reversal of ADR `2026-08-16-3` (internal is a public org pack, not force-shipped); it extends
-the open-packs provenance already chosen for built-in content (ADR `2026-08-16-2`) to name
-internal's source home as well. No packaging code or gate is changed by this note.
+**Source home: `spec-kitty-open-packs`.** The *source* of both packs is the
+`spec-kitty-open-packs` repository (`packs/built-in`, `packs/internal`). Core pins only the
+built-in pack, by commit in the lockfile `packs/built-in.source.yaml`, and `make sync-packs`
+fetches, digest-verifies and places that tree instead of committing it (#6451, ADR
+`2026-08-16-2` Amendment 2026-10-19; consumer-side runtime fetch stays deferred, #3022).
+Built-in content stays present, byte-identical, in every consumer install, and
+`packs/internal/` stays excluded from the wheel/sdist. This is **not** a reversal of ADR
+`2026-08-16-3` (internal is a public org pack, not force-shipped).
 
 **Rule of placement.** Before adding doctrine to a pack, ask *"does this govern
 consumers, or only how the core team works?"* Product behavior → `built-in`;
