@@ -18,6 +18,7 @@ from unittest.mock import patch
 
 import pytest
 
+from tests._support.mission_definition import record_mission_type
 from runtime.next.decision import DecisionKind, _state_to_action
 from runtime.next.discovery import ClaimablePreview, preview_claimable_wp
 from specify_cli.status.models import Lane, StatusEvent
@@ -52,6 +53,7 @@ def _scaffold(
         json.dumps({"mission_type": "software-dev", "mission_id": "01KRKTT58XC5KR0HF523333R9S"}),
         encoding="utf-8",
     )
+    record_mission_type(feature_dir)
     (feature_dir / "spec.md").write_text("# Spec\n", encoding="utf-8")
     (feature_dir / "plan.md").write_text("# Plan\n", encoding="utf-8")
     (feature_dir / "tasks.md").write_text("# Tasks\n", encoding="utf-8")
@@ -303,7 +305,6 @@ def _advancing_implement_wp(feature_dir: Path, mission_slug: str, repo: Path) ->
             mission_slug,
             feature_dir,
             repo,
-            "software-dev",
         )
     assert action == "implement"
     return wp_id

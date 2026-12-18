@@ -13,6 +13,7 @@ from pathlib import Path
 import pytest
 from pydantic import ValidationError
 
+from tests._support.mission_definition import record_mission_type
 from runtime.next._internal_runtime.schema import NextDecision
 from runtime.next.decision import (
     Decision,
@@ -63,6 +64,7 @@ def feature_dir(tmp_path: Path) -> Path:
     # Create meta.json
     meta = fd / "meta.json"
     meta.write_text('{"mission_type": "software-dev"}', encoding="utf-8")
+    record_mission_type(fd)
     return fd
 
 
@@ -416,61 +418,6 @@ class TestDecideNextOwnedCheckout:
         assert captured["kwargs"] == {"owned": None}
 
 
-# ---------------------------------------------------------------------------
-# Atomic task step alias tests
-# ---------------------------------------------------------------------------
-
-
-class TestTaskStepAliases:
-    def test_tasks_outline_maps_to_tasks_outline_action(self, feature_dir: Path) -> None:
-        """Verify _state_to_action maps tasks_outline → tasks-outline via alias."""
-        from runtime.next.decision import _state_to_action
-
-        repo_root = feature_dir.parent.parent
-        action, wp_id, workspace_path = _state_to_action(
-            "tasks_outline",
-            "042-test-feature",
-            feature_dir,
-            repo_root,
-            "software-dev",
-        )
-        assert action == "tasks-outline"
-        assert wp_id is None
-        assert workspace_path is None
-
-    def test_tasks_packages_maps_to_tasks_packages_action(self, feature_dir: Path) -> None:
-        """Verify _state_to_action maps tasks_packages → tasks-packages via alias."""
-        from runtime.next.decision import _state_to_action
-
-        repo_root = feature_dir.parent.parent
-        action, wp_id, workspace_path = _state_to_action(
-            "tasks_packages",
-            "042-test-feature",
-            feature_dir,
-            repo_root,
-            "software-dev",
-        )
-        assert action == "tasks-packages"
-        assert wp_id is None
-        assert workspace_path is None
-
-    def test_tasks_finalize_maps_to_tasks_finalize_action(self, feature_dir: Path) -> None:
-        """Verify _state_to_action maps tasks_finalize → tasks-finalize via alias."""
-        from runtime.next.decision import _state_to_action
-
-        repo_root = feature_dir.parent.parent
-        action, wp_id, workspace_path = _state_to_action(
-            "tasks_finalize",
-            "042-test-feature",
-            feature_dir,
-            repo_root,
-            "software-dev",
-        )
-        assert action == "tasks-finalize"
-        assert wp_id is None
-        assert workspace_path is None
-
-
 class TestDecisionQuestionOptions:
     def test_decision_has_question_and_options(self) -> None:
         """Decision with question/options exposes them in to_dict()."""
@@ -573,7 +520,6 @@ class TestInReviewLaneDecision:
             feature_only_in_review.name,
             feature_only_in_review,
             repo_root,
-            "software-dev",
         )
         # in_review WPs are not actionable — return None
         assert action is None
@@ -596,7 +542,6 @@ class TestInReviewLaneDecision:
                 feature_for_review_and_in_review.name,
                 feature_for_review_and_in_review,
                 repo_root,
-                "software-dev",
             )
 
         assert action == "review"
@@ -619,7 +564,6 @@ class TestInReviewLaneDecision:
                 feature_for_review_and_in_review.name,
                 feature_for_review_and_in_review,
                 repo_root,
-                "software-dev",
             )
 
         assert action == "review"
@@ -630,19 +574,12 @@ class TestInReviewLaneDecision:
         from unittest.mock import patch
 
         repo_root = feature_only_in_review.parent.parent
-        # review state falls through to generic template resolution
-        # when no for_review WPs exist — verify it doesn't pick up in_review
-        with patch(
-            "specify_cli.runtime.resolver.resolve_command",
-            side_effect=FileNotFoundError,
-        ):
-            action, wp_id, ws = _state_to_action(
-                "review",
-                feature_only_in_review.name,
-                feature_only_in_review,
-                repo_root,
-                "software-dev",
-            )
+        action, wp_id, ws = _state_to_action(
+            "review",
+            feature_only_in_review.name,
+            feature_only_in_review,
+            repo_root,
+        )
 
         # No WP assigned — in_review WPs are not available for pickup
         assert wp_id is None

@@ -141,11 +141,13 @@ def test_board_keeps_the_named_block_for_an_unmaterialized_worktree(tmp_path: Pa
 def _owned_coordination_mission(tmp_path: Path, topology: MissionTopology, cell: str) -> tuple[Path, OwnedCheckout]:
     """The WP02 owned matrix Mission (WP01 ``in_progress`` on the branch), with a finalized task board in P."""
     from tests._factories import provision_test_charter
+    from tests._support.mission_definition import record_mission_type
     from tests.status.test_read_surface_owned_coordination import _coord_worktree, _owned_only_coordination_mission
     from tests.status.test_status_read_matrix import KITTY_SPECS, MATERIALIZED as MATRIX_MATERIALIZED, SLUG
 
     repo, fact = _owned_only_coordination_mission(tmp_path, topology, MATRIX_MATERIALIZED)
     (fact.mission_dir / "tasks.md").write_text("# Tasks\n", encoding="utf-8")
+    record_mission_type(fact.mission_dir)
     provision_test_charter(repo)
     provision_test_charter(fact.owned_root)
     if cell == EMPTY:

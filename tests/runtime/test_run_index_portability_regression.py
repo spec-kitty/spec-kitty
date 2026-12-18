@@ -25,6 +25,7 @@ from typing import Any
 
 import pytest
 
+from tests._support.mission_definition import record_mission_type
 from runtime.next import runtime_bridge_io as io_seam
 from runtime.next.runtime_bridge_io import RunStateMissing
 
@@ -47,6 +48,7 @@ def _write_meta(repo_root: Path, slug: str, mission_id: str) -> None:
         "mission_number": None,
     }
     (feature_dir / "meta.json").write_text(json.dumps(meta), encoding="utf-8")
+    record_mission_type(feature_dir, _MISSION_TYPE)
 
 
 def _init_mission(repo_root: Path, slug: str, mission_id: str) -> None:

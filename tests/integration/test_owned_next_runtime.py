@@ -661,7 +661,7 @@ class TestPreFinalizeFallbackPin:
         # WP01 as planned on P's own status surface.
         seed_wp_lane(feature_dir, checkouts.mission_slug, "WP01", "planned")
 
-        action, wp_id, workspace = _state_to_action("implement", checkouts.mission_slug, feature_dir, checkouts.repository_root, "software-dev", owned=fact)
+        action, wp_id, workspace = _state_to_action("implement", checkouts.mission_slug, feature_dir, checkouts.repository_root, owned=fact)
         assert (action, wp_id) == ("implement", "WP01")
         assert workspace is not None and Path(workspace).resolve() == fact.owned_root.resolve()
 

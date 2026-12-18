@@ -99,14 +99,13 @@ def _seam(case: Case) -> PlacementSeam | None:
 
 
 def _search_paths(case: Case) -> dict[str, str]:
-    raw = io_seam.artifact_search_paths(case.feature_dir, mission_family="software-dev", repo_root=case.repo, names=NAMES, owned=case.owned, seam=_seam(case))
+    raw = io_seam.artifact_search_paths(case.feature_dir, repo_root=case.repo, names=NAMES, owned=case.owned, seam=_seam(case))
     return {name: _token(case, path) for name, path in raw.items()}
 
 
 def _guard_paths(case: Case) -> dict[str, str]:
     raw = io_seam.guard_failure_artifact_paths(
         case.feature_dir,
-        mission_family="software-dev",
         repo_root=case.repo,
         guard_failures=GUARD_FAILURES,
         owned=case.owned,
@@ -116,7 +115,7 @@ def _guard_paths(case: Case) -> dict[str, str]:
 
 
 def _present(case: Case, step_id: str) -> set[str]:
-    snapshot = io_seam.gather_artifact_presence(case.feature_dir, mission_family="software-dev", step_id=step_id, repo_root=case.repo, seam=_seam(case))
+    snapshot = io_seam.gather_artifact_presence(case.feature_dir, mission_family="software-dev", step_id=step_id, seam=_seam(case))
     return set(snapshot.present_artifacts) & {"spec.md", "plan.md", "tasks.md"}
 
 

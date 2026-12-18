@@ -1018,6 +1018,7 @@ def test_gather_artifact_presence_reads_file_presence(tmp_path: Path, monkeypatc
 
     snapshot = io_seam.gather_artifact_presence(
         tmp_path, mission_family="software-dev", step_id="tasks_outline"
+
     )
     assert snapshot.present_artifacts == {"spec.md", "plan.md", "wps.yaml"}
     assert snapshot.blocking_artifact_names == {"wps.yaml"}
@@ -1033,6 +1034,7 @@ def test_gather_artifact_presence_reads_file_presence(tmp_path: Path, monkeypatc
     monkeypatch.setattr(io_seam, "_presence_filenames_for", lambda *_a, **_k: frozenset({"spec.md", "plan.md"}))
     overridden = io_seam.gather_artifact_presence(
         tmp_path, mission_family="software-dev", step_id="tasks_outline"
+
     )
     assert "wps.yaml" in overridden.present_artifacts
     # ...and the same holds for the finalize side's generated tasks.md.
@@ -1069,6 +1071,7 @@ def test_gather_artifact_presence_reads_wp_lane_and_dependencies(
 
     snapshot = io_seam.gather_artifact_presence(
         tmp_path, mission_family="software-dev", step_id="implement", legacy_step_id="tasks_finalize"
+
     )
     assert "tasks_wp_files" in snapshot.present_artifacts
     assert snapshot.status_facts["tasks_dir_is_dir"] is True

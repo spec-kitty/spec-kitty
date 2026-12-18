@@ -451,6 +451,7 @@ def _existing_run_ref(
 def _start_ephemeral_query_run(
     mission_slug: str,
     repo_root: Path,
+    owned: OwnedCheckout | None = None,
 ) -> tuple[MissionRunRef, Path]:
     """Start a fresh query-only run outside the repository.
 
@@ -460,7 +461,7 @@ def _start_ephemeral_query_run(
     bootstrap step raises so we never leak directories on failure paths.
     """
 
-    template, template_path = _recorded_run_template(mission_slug, repo_root)
+    template, template_path = _recorded_run_template(mission_slug, repo_root, owned)
     run_store = Path(tempfile.mkdtemp(prefix="spec-kitty-query-run-"))
     try:
         run_ref = start_mission_run(
@@ -496,13 +497,13 @@ def _run_ref_for_entry(
     return _build_run_ref(run_id=entry["run_id"], run_dir=str(run_dir), mission_type=stored_mission_type)
 
 
-def _recorded_run_template(mission_slug: str, repo_root: Path) -> tuple[MissionTemplate, str]:
+def _recorded_run_template(mission_slug: str, repo_root: Path, owned: OwnedCheckout | None = None) -> tuple[MissionTemplate, str]:
     """The run template of ``mission_slug``'s recorded definition, and where it came from.
 
     A Mission runs only from the definition recorded in it at create (FR-003); a
     Mission that recorded none is refused, never resolved from anywhere else.
     """
-    feature_dir = _definition_home(repo_root, mission_slug)
+    feature_dir = _definition_home(repo_root, mission_slug, owned)
     definition = frozen_definition(feature_dir)
     if definition is None:
         raise MissionDefinitionNotFoundError(
@@ -511,13 +512,13 @@ def _recorded_run_template(mission_slug: str, repo_root: Path) -> tuple[MissionT
     return definition.to_template(), f"{feature_dir / FROZEN_DEFINITION_DIRNAME}#{definition.digest}"
 
 
-def _definition_home(repo_root: Path, mission_slug: str) -> Path:
+def _definition_home(repo_root: Path, mission_slug: str, owned: OwnedCheckout | None = None) -> Path:
     """The directory holding ``mission_slug``'s recorded definition: its PRIMARY metadata home.
 
     The definition is recorded beside ``meta.json`` at create, so a coordination
     topology reads it from the planning surface, not from the status surface.
     """
-    return placement_seam(repo_root, mission_slug).read_dir(MissionArtifactKind.PRIMARY_METADATA)
+    return placement_seam(repo_root, mission_slug, owned=owned).read_dir(MissionArtifactKind.PRIMARY_METADATA)
 
 
 def _recorded_definition(feature_dir: Path) -> MissionDefinition | None:
@@ -529,10 +530,11 @@ def _start_new_run(
     mission_slug: str,
     repo_root: Path,
     emitter: Any | None,
+    owned: OwnedCheckout | None = None,
 ) -> MissionRunRef:
     """Start a fresh run in the repo-local run store (no index write here)."""
 
-    template, template_path = _recorded_run_template(mission_slug, repo_root)
+    template, template_path = _recorded_run_template(mission_slug, repo_root, owned)
     return start_mission_run(
         template,
         template_path,
@@ -585,7 +587,7 @@ def get_or_start_run(
 
     # Phase 2 — start a new run OUTSIDE the lock (unique run_id; slow template /
     # bootstrap I/O must not hold the lock — adversarial review C3 / NFR-002).
-    run_ref = _start_new_run(mission_slug, repo_root, emitter)
+    run_ref = _start_new_run(mission_slug, repo_root, emitter, owned)
 
     # Phase 3 — commit under the lock, re-reading fresh and re-checking the mission
     # still absent. A same-mission racer that won reuses its entry; our just-started

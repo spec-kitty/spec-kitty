@@ -236,8 +236,8 @@ class TestAnalyzeCurrencyGeneralizedToCustomFamily:
         feature_dir = repo / "kitty-specs" / slug
         check = _verdict("stale", "spec.md")
 
-        custom = gather_artifact_presence(feature_dir, mission_family=CUSTOM_ANALYZE_FAMILY, step_id="analyze", repo_root=repo, analysis_currency=check)
-        other_step = gather_artifact_presence(feature_dir, mission_family=CUSTOM_ANALYZE_FAMILY, step_id="implement", repo_root=repo, analysis_currency=check)
+        custom = gather_artifact_presence(feature_dir, mission_family=CUSTOM_ANALYZE_FAMILY, step_id="analyze", analysis_currency=check)
+        other_step = gather_artifact_presence(feature_dir, mission_family=CUSTOM_ANALYZE_FAMILY, step_id="implement", analysis_currency=check)
 
         assert custom.status_facts["analysis_currency"] == {"status": "stale", "stale_inputs": ("spec.md",)}
         assert "analysis_currency" not in other_step.status_facts
@@ -401,7 +401,7 @@ class TestAnalyzeStepResolves:
         repo = tmp_path / "walked"
         slug = _walked_to(repo, "tasks")
 
-        action = _state_to_action("analyze", slug, repo / "kitty-specs" / slug, repo, "software-dev")
+        action = _state_to_action("analyze", slug, repo / "kitty-specs" / slug, repo)
 
         assert action == ("analyze", None, None)
 

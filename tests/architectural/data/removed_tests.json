@@ -4696,6 +4696,149 @@
       "kind": "subject_deleted",
       "subject": "charter.offering.missions, specify_cli.mission_step_contracts, specify_cli.mission_step_contracts.executor",
       "reason": "tests of the deleted mission-step-contract executor"
+    },
+    {
+      "file": "tests/next/test_composition_gate_widening.py",
+      "kind": "retired",
+      "subject": "runtime.next.runtime_bridge_composition (composition dispatch)",
+      "reason": "pinned which steps the deleted composed-action guard dispatched; a Mission's steps are now checked against its recorded definition's blocking outputs",
+      "work_package": "WP02"
+    },
+    {
+      "file": "tests/next/test_prompt_builder_unit.py",
+      "kind": "retired",
+      "subject": "charter-compiled governance in prompts",
+      "reason": "built prompts against a compiled local charter; a prompt now carries the recorded step prompt and only the governance provider's answer (FR-003; tests/next/test_recorded_definition_only.py)",
+      "work_package": "WP02"
+    },
+    {
+      "file": "tests/runtime/next/test_composed_guard_launder.py",
+      "kind": "retired",
+      "subject": "runtime.next.runtime_bridge_composition (composition dispatch)",
+      "reason": "covered manifest-error laundering in the deleted composed-action guard",
+      "work_package": "WP02"
+    },
+    {
+      "file": "tests/runtime/next/test_pertype_presence_gate.py",
+      "kind": "retired",
+      "subject": "charter.offering.missions (per-type expected-artifact manifests)",
+      "reason": "pinned presence vocabularies read from pack manifests by mission-type name; presence now comes from the recorded definition",
+      "work_package": "WP02"
+    },
+    {
+      "file": "tests/runtime/next/test_cli_guard_family.py",
+      "kind": "retired",
+      "subject": "runtime.next.runtime_bridge_composition (composition dispatch)",
+      "reason": "parity between the CLI guard and the deleted composed-action guard",
+      "work_package": "WP02"
+    },
+    {
+      "file": "tests/runtime/next/test_presence_filenames.py",
+      "kind": "retired",
+      "subject": "charter manifest lookup in _presence_filenames_for",
+      "reason": "characterised presence filenames looked up by mission-type name from pack/org manifests; the function now reads the recorded definition only",
+      "work_package": "WP02"
+    },
+    {
+      "file": "tests/runtime/test_bridge_composition.py",
+      "kind": "retired",
+      "subject": "runtime.next.runtime_bridge_composition (composition dispatch)",
+      "reason": "tests of the deleted composition dispatch and step-contract executor",
+      "work_package": "WP02"
+    },
+    {
+      "file": "tests/runtime/test_composition_advance_alignment.py",
+      "kind": "retired",
+      "subject": "runtime.next.runtime_bridge_composition (composition dispatch)",
+      "reason": "aligned the run cursor after the deleted composition dispatch",
+      "work_package": "WP02"
+    },
+    {
+      "file": "tests/runtime/test_pack_runtime_template_parity.py",
+      "kind": "retired",
+      "subject": "pack mission-runtime templates",
+      "reason": "compared run templates resolved from the built-in pack tree; Core resolves no template, a Mission runs from its recorded definition",
+      "work_package": "WP02"
+    },
+    {
+      "file": "tests/runtime/test_runtime_seam.py",
+      "kind": "retired",
+      "subject": "charter.activation.mission_type_profiles",
+      "reason": "tested the charter mission-type resolution seam the runtime no longer calls",
+      "work_package": "WP02"
+    },
+    {
+      "file": "tests/specify_cli/next/test_runtime_bridge_composition.py",
+      "kind": "retired",
+      "subject": "runtime.next.runtime_bridge_composition (composition dispatch)",
+      "reason": "tests of the deleted composition dispatch",
+      "work_package": "WP02"
+    },
+    {
+      "file": "tests/specify_cli/next/test_runtime_bridge_dispatch.py",
+      "kind": "retired",
+      "subject": "runtime.next.runtime_bridge_composition (composition dispatch)",
+      "reason": "tests of the deleted composition dispatch",
+      "work_package": "WP02"
+    },
+    {
+      "file": "tests/specify_cli/next/test_runtime_bridge_documentation_composition.py",
+      "kind": "retired",
+      "subject": "runtime.next.runtime_bridge_composition (composition dispatch)",
+      "reason": "documentation-family composition dispatch, deleted",
+      "work_package": "WP02"
+    },
+    {
+      "file": "tests/specify_cli/next/test_runtime_bridge_research_composition.py",
+      "kind": "retired",
+      "subject": "runtime.next.runtime_bridge_composition (composition dispatch)",
+      "reason": "research-family composition dispatch, deleted",
+      "work_package": "WP02"
+    },
+    {
+      "file": "tests/specify_cli/next/test_wp_prompt_governance_contract.py",
+      "kind": "retired",
+      "subject": "charter.activation.context (local governance rendering in WP prompts)",
+      "reason": "pinned charter-rendered governance in work-package prompts; governed prompts now carry only the provider's answer",
+      "work_package": "WP02"
+    },
+    {
+      "file": "tests/next/test_internal_runtime_engine.py",
+      "kind": "retired",
+      "subject": "runtime.next._internal_runtime.discovery",
+      "reason": "drove run start through the deleted template discovery; starting a run from a supplied template is covered by tests/next/test_engine_*.py",
+      "work_package": "WP02"
+    },
+    {
+      "file": "tests/runtime/test_terminal_gate_before_completion.py",
+      "test": "test_composition_refusal_is_the_same_typed_decision, test_composition_foreign_append_during_the_gate_survives_a_refusal, test_composition_dispatch_does_not_wrap_the_refusal_as_advance_failed",
+      "kind": "retired",
+      "subject": "runtime.next.runtime_bridge_composition (composition dispatch)",
+      "reason": "the composition dispatch these three cases drove is deleted; the engine-path cases in the same file stay",
+      "work_package": "WP02"
+    },
+    {
+      "file": "tests/runtime/test_invocation_context.py",
+      "test": "TestProjectContextDefaults, TestProjectContextFromRepo, TestProjectContextGuards",
+      "kind": "retired",
+      "subject": "runtime.invocation_context.ProjectContext",
+      "reason": "ProjectContext (a PackContext holder) is removed; OperationalContext tests stay",
+      "work_package": "WP02"
+    },
+    {
+      "file": "tests/runtime/conftest.py",
+      "kind": "retired",
+      "subject": "charter.offering.resolver / MissionTemplateRepository",
+      "reason": "fixtures patching the deleted charter resolver; no test used them",
+      "work_package": "WP02"
+    },
+    {
+      "file": "tests/next/test_decision_unit.py",
+      "test": "TestTaskStepAliases (3 cases)",
+      "kind": "retired",
+      "subject": "runtime.next.decision._STATE_ALIASES",
+      "reason": "pinned the incumbent underscore-to-hyphen state alias table; a run's state names are now the recorded definition's step ids",
+      "work_package": "WP02"
     }
   ]
 }

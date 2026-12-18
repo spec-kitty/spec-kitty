@@ -6,6 +6,7 @@ from pathlib import Path
 
 import pytest
 
+from tests._support.mission_definition import record_mission_type
 from runtime.next.decision import DecisionKind
 from specify_cli.status.models import Lane, StatusEvent
 from tests._support.status_seed import seed_status_event
@@ -35,6 +36,7 @@ def _scaffold(
     tasks_dir = feature_dir / "tasks"
     tasks_dir.mkdir(parents=True)
     (feature_dir / "meta.json").write_text(json.dumps({"mission_type": "software-dev"}), encoding="utf-8")
+    record_mission_type(feature_dir)
     (feature_dir / "spec.md").write_text("# Spec\n", encoding="utf-8")
     (feature_dir / "plan.md").write_text("# Plan\n", encoding="utf-8")
     (feature_dir / "tasks.md").write_text("# Tasks\n", encoding="utf-8")

@@ -234,7 +234,6 @@ def test_finalized_owned_tasks_resolve_for_next_implementation(checkouts):
         SLUG,
         owned / "kitty-specs" / SLUG,
         primary,
-        "software-dev",
         owned=fact,
     )
     assert (action, wp_id, workspace) == ("implement", "WP01", str(fact.owned_root))

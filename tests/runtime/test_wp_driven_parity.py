@@ -75,7 +75,6 @@ def _guard_fact(repo_root: Path, slug: str) -> bool:
         repo_root / "kitty-specs" / slug,
         mission_family=CUSTOM_ANALYZE_FAMILY,
         step_id="implement",
-        repo_root=repo_root,
         run_dir=Path(run_ref.run_dir),
     )
     return snapshot.wp_driven

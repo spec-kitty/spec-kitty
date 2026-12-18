@@ -8,6 +8,7 @@ from pathlib import Path
 
 import pytest
 
+from tests._support.mission_definition import record_mission_type
 from mission_runtime import MissionArtifactKind, placement_seam
 from runtime.next import runtime_bridge as bridge
 from runtime.next import runtime_bridge_composition as composition
@@ -50,6 +51,7 @@ def _mission(tmp_path: Path, topology: str = "coord") -> tuple[Path, Path, Path]
     if topology in {"coord", "lanes_with_coord"}:
         meta["coordination_branch"] = COORD_BRANCH
     (primary / "meta.json").write_text(json.dumps(meta), encoding="utf-8")
+    record_mission_type(primary)
     _git(repo, "add", ".kittify", "kitty-specs")
     _git(repo, "commit", "-qm", "Seed mission identity")
     status = primary
@@ -75,9 +77,9 @@ def test_split_artifact_guards(tmp_path: Path, topology: str, artifact: str, ste
     expected = [] if authoritative else [f"Required artifact missing: {artifact}"]
 
     seam = presence_seam(repo, MISSION_SLUG)
-    cli_failures = bridge._check_cli_guards(step, status, mission_family="software-dev", repo_root=repo, seam=seam)
+    cli_failures = bridge._check_cli_guards(step, status, mission_family="software-dev", seam=seam)
     composed_failures = composition._check_composed_action_guard(step, status, repo_root=repo, seam=seam)
-    snapshot = gather_artifact_presence(status, mission_family="software-dev", step_id=step, repo_root=repo, seam=seam)
+    snapshot = gather_artifact_presence(status, mission_family="software-dev", step_id=step, seam=seam)
     assert (cli_failures, composed_failures) == (expected, expected)
     assert (artifact in snapshot.present_artifacts) is authoritative
     assert not ((status if authoritative else primary) / artifact).exists()
@@ -89,7 +91,7 @@ def test_non_coord_guard_control(tmp_path: Path, topology: str) -> None:
     for artifact, step in [("spec.md", "specify"), ("plan.md", "plan")]:
         (primary / artifact).write_text("# Planning contract\n", encoding="utf-8")
         seam = presence_seam(repo, MISSION_SLUG)
-        assert bridge._check_cli_guards(step, status, mission_family="software-dev", repo_root=repo, seam=seam) == []
+        assert bridge._check_cli_guards(step, status, mission_family="software-dev", seam=seam) == []
         assert composition._check_composed_action_guard(step, status, repo_root=repo, seam=seam) == []
 
 
@@ -120,7 +122,7 @@ def test_planning_tasks_and_coord_lifecycle_facts(tmp_path: Path) -> None:
         '{"type":"source_documented"}\n{"type":"gate_passed","name":"publication_approved"}\n',
         encoding="utf-8",
     )
-    snapshot = gather_artifact_presence(status, mission_family="software-dev", step_id="tasks_finalize", repo_root=repo, seam=presence_seam(repo, MISSION_SLUG))
+    snapshot = gather_artifact_presence(status, mission_family="software-dev", step_id="tasks_finalize", seam=presence_seam(repo, MISSION_SLUG))
     assert "tasks_wp_files" in snapshot.present_artifacts
     assert snapshot.status_facts["wp_lane_raw"] == {"WP01": Lane.FOR_REVIEW}
     assert snapshot.status_facts["wp_dependencies_present"] == {"WP01": True}
@@ -138,7 +140,7 @@ def test_unclassified_artifact_retains_local_authority(tmp_path: Path) -> None:
     # home. #5697: ``report.md`` is now classified (RESEARCH_OUTPUT, primary-home),
     # so this uses ``source-register.csv``, still a None-kind research deliverable.
     (status / "source-register.csv").write_text("id,source\n1,x\n", encoding="utf-8")
-    snapshot = gather_artifact_presence(status, mission_family="research", step_id="output", repo_root=repo, seam=presence_seam(repo, MISSION_SLUG))
+    snapshot = gather_artifact_presence(status, mission_family="research", step_id="output", seam=presence_seam(repo, MISSION_SLUG))
     assert "source-register.csv" in snapshot.present_artifacts
     assert not (primary / "source-register.csv").exists()
 
@@ -149,7 +151,7 @@ def test_occurrence_guard_reads_primary_metadata(tmp_path: Path) -> None:
     meta = json.loads(meta_path.read_text(encoding="utf-8"))
     meta["change_mode"] = "bulk_edit"
     meta_path.write_text(json.dumps(meta), encoding="utf-8")
-    snapshot = gather_artifact_presence(status, mission_family="software-dev", step_id="tasks_finalize", repo_root=repo, seam=presence_seam(repo, MISSION_SLUG))
+    snapshot = gather_artifact_presence(status, mission_family="software-dev", step_id="tasks_finalize", seam=presence_seam(repo, MISSION_SLUG))
     assert snapshot.status_facts["occurrence_gate_failures"]
     assert str(primary / "occurrence_map.yaml") in snapshot.status_facts["occurrence_gate_failures"][0]
 
@@ -176,10 +178,10 @@ def test_owned_checkout_artifact_guards(tmp_path: Path, artifact: str, step: str
     assert seam.read_dir(MissionArtifactKind.SPEC) == owned_mission
     expected = [] if authoritative else [f"Required artifact missing: {artifact}"]
 
-    cli_failures = bridge._check_cli_guards(step, owned_mission, mission_family="software-dev", repo_root=owned, seam=seam)
+    cli_failures = bridge._check_cli_guards(step, owned_mission, mission_family="software-dev", seam=seam)
     composed_failures = composition._check_composed_action_guard(step, owned_mission, repo_root=owned, seam=seam)
     assert (cli_failures, composed_failures) == (expected, expected)
-    snapshot = gather_artifact_presence(owned_mission, mission_family="software-dev", step_id=step, repo_root=owned, seam=seam)
+    snapshot = gather_artifact_presence(owned_mission, mission_family="software-dev", step_id=step, seam=seam)
     assert (artifact in snapshot.present_artifacts) is authoritative
     assert not ((primary if authoritative else owned_mission) / artifact).exists()
 
@@ -194,7 +196,7 @@ def test_normal_linked_caller_keeps_canonical_status_authority(tmp_path: Path, t
     status = placement_seam(linked, MISSION_SLUG).read_dir(MissionArtifactKind.STATUS_STATE)
     assert status == canonical_status
     seam = presence_seam(linked, MISSION_SLUG)
-    assert bridge._check_cli_guards("specify", status, mission_family="software-dev", repo_root=linked, seam=seam) == []
+    assert bridge._check_cli_guards("specify", status, mission_family="software-dev", seam=seam) == []
     assert composition._check_composed_action_guard("specify", status, repo_root=linked, seam=seam) == []
     assert not (linked / "kitty-specs" / MISSION_SLUG / "spec.md").exists()
 
@@ -214,10 +216,10 @@ def test_coord_mission_called_from_primary_dir_keeps_supplied_directory(tmp_path
     (primary / "spec.md").write_text("# Canonical planning contract\n", encoding="utf-8")
 
     seam = presence_seam(repo, MISSION_SLUG)
-    snapshot = gather_artifact_presence(primary, mission_family="software-dev", step_id="specify", repo_root=repo, seam=seam)
+    snapshot = gather_artifact_presence(primary, mission_family="software-dev", step_id="specify", seam=seam)
 
     assert "spec.md" in snapshot.present_artifacts
-    assert bridge._check_cli_guards("specify", primary, mission_family="software-dev", repo_root=repo, seam=seam) == []
+    assert bridge._check_cli_guards("specify", primary, mission_family="software-dev", seam=seam) == []
     assert composition._check_composed_action_guard("specify", primary, repo_root=repo, seam=seam) == []
 
 
@@ -229,10 +231,10 @@ def test_deleted_coordination_branch_does_not_fail_primary_presence(tmp_path: Pa
     _git(repo, "branch", "-D", COORD_BRANCH)
 
     seam = presence_seam(repo, MISSION_SLUG)
-    snapshot = gather_artifact_presence(primary, mission_family="software-dev", step_id="specify", repo_root=repo, seam=seam)
+    snapshot = gather_artifact_presence(primary, mission_family="software-dev", step_id="specify", seam=seam)
 
     assert "spec.md" in snapshot.present_artifacts
-    assert bridge._check_cli_guards("specify", primary, mission_family="software-dev", repo_root=repo, seam=seam) == []
+    assert bridge._check_cli_guards("specify", primary, mission_family="software-dev", seam=seam) == []
 
 
 def test_owned_checkout_under_coord_topology_keeps_supplied_directory(tmp_path: Path) -> None:
@@ -246,6 +248,6 @@ def test_owned_checkout_under_coord_topology_keeps_supplied_directory(tmp_path: 
 
     # A caller with no seam for this checkout (WP05: the caller, not the port, owns the seam)
     # keeps the supplied directory and never raises.
-    snapshot = gather_artifact_presence(owned_mission, mission_family="software-dev", step_id="specify", repo_root=owned, seam=None)
+    snapshot = gather_artifact_presence(owned_mission, mission_family="software-dev", step_id="specify", seam=None)
 
     assert "spec.md" in snapshot.present_artifacts

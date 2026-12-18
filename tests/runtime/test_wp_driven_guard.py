@@ -163,7 +163,6 @@ def test_presence_fact_takes_wp_driven_from_the_threaded_run(tmp_path: Path) -> 
             feature_dir,
             mission_family=CUSTOM_ANALYZE_FAMILY,
             step_id="implement",
-            repo_root=tmp_path,
             **kwargs,  # type: ignore[arg-type]
         ).wp_driven
 
@@ -219,7 +218,6 @@ def test_cli_guard_reads_the_threaded_run_when_the_dir_name_is_not_a_handle(tmp_
         "implement",
         feature_dir,
         mission_family=CUSTOM_ANALYZE_FAMILY,
-        repo_root=tmp_path,
         run_dir=Path(run_ref.run_dir),
     ) == [_PENDING]
 
@@ -284,7 +282,6 @@ def test_an_unreadable_frozen_template_logs_the_fail_closed_downgrade(tmp_path: 
             tmp_path / "kitty-specs" / slug,
             mission_family=CUSTOM_ANALYZE_FAMILY,
             step_id="implement",
-            repo_root=tmp_path,
             run_dir=run_dir,
         )
         assert healthy.wp_driven is True
@@ -295,7 +292,6 @@ def test_an_unreadable_frozen_template_logs_the_fail_closed_downgrade(tmp_path: 
             tmp_path / "kitty-specs" / slug,
             mission_family=CUSTOM_ANALYZE_FAMILY,
             step_id="implement",
-            repo_root=tmp_path,
             run_dir=run_dir,
         )
 
