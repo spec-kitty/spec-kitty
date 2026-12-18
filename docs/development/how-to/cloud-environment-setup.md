@@ -269,10 +269,9 @@ checkout:
 - `uv sync --frozen --all-extras` installs the dev and test extras, and the
   checkout itself into `.venv`. That copy is the product under test, not the
   instrument (see [The instrument and the product under test](#the-instrument-and-the-product-under-test)).
-- `make sync-packs` fetches the pinned `packs/built-in` and `packs/internal`
-  trees from `open-kitty/open-packs` (the `repository` in
-  `packs/built-in.source.yaml` and `packs/internal.source.yaml`). Without them a
-  command fails with `BuiltInPackMissing`.
+- `make sync-packs` fetches the pinned `packs/built-in` tree from
+  `open-kitty/open-packs` (the `repository` in `packs/built-in.source.yaml`).
+  Without it a command fails with `BuiltInPackMissing`.
 - `make sync-services` fetches the pinned service assets.
 
 The step is non-fatal: a failure prints a note and the build goes on, so a
@@ -591,5 +590,5 @@ does not rerun it in sessions that already exist. To check a change:
 - [Standing orientation for cloud sessions, December 2026](https://github.com/open-kitty/wayfinder/blob/main/docs/research/standing-orientation-2026-12/README.md) (Wayfinder research): the rationale behind the standing way of working.
 - [Run a multi-session orchestration](run-a-multi-session-orchestration.md): how coordinating sessions commission others.
 - [Multi-session orchestration](../multi-session-orchestration.md): the sessions that share this environment.
-- [How to sync and bump the built-in and internal packs](sync-packs.md)
+- [How to sync and bump the built-in pack](sync-packs.md)
 - [How-to index](README.md)
