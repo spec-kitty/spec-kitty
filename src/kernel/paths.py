@@ -15,8 +15,7 @@ import os
 import warnings
 from pathlib import Path, PurePath, PurePosixPath
 
-from kernel.pack_tiers import BUILT_IN
-from kernel.sibling_paths import SiblingPathNotFound, resolve_installed_sibling
+from kernel.sibling_paths import resolve_installed_sibling
 
 #: PUBLIC: canonical name of the runtime STATE directory — the single owner of
 #: the string, so no consumer re-types it (DIRECTIVE_044). The user-global
@@ -32,6 +31,23 @@ RUNTIME_STATE_DIR_NAME = ".spec-kitty"
 CHARTER_MD = Path(".kittify/charter/charter.md")
 CHARTER_YAML = Path(".kittify/charter/charter.yaml")
 
+#: The ``built-in`` pack directory name, formerly ``kernel.pack_tiers.BUILT_IN``
+#: (deleted with the pack machinery, Mission core-consumes-only-01MA3P9W). Private,
+#: and kept only until WP02 retires the pack-root resolution below with its callers.
+_BUILT_IN_PACK_DIR = "built-in"
+
+
+class PackageAssetRootRetiredError(FileNotFoundError):
+    """Raised by :func:`get_package_asset_root`: Core no longer bundles mission assets.
+
+    The built-in pack and its build hook are deleted (Mission
+    core-consumes-only-01MA3P9W, FR-001/FR-002; ADR-0007 I-2): a Mission runs from
+    the definition recorded at its creation, never from package-bundled assets.
+    Subclasses :class:`FileNotFoundError` so callers that already handled the
+    door's fail-closed error keep failing closed.
+    """
+
+
 #: Environment variable naming the pack root (default- or operator-supplied).
 #: Read here, at the kernel floor, so built-in-pack-root *resolution* has exactly
 #: ONE ``SPEC_KITTY_PACKS_ROOT`` read (FR-001/DR-1) -- the resolve in
@@ -44,14 +60,10 @@ CHARTER_YAML = Path(".kittify/charter/charter.yaml")
 #: granularity -- holds.)
 _PACKS_ROOT_ENV = "SPEC_KITTY_PACKS_ROOT"
 
-#: Environment variable naming a template/asset-copy root (CI/testing). Still
-#: honoured for the asset-copy/template path, but only when ``PACKS_ROOT`` is
-#: not governing pack-root location (C-R3): ``PACKS_ROOT`` wins for *location*.
-_TEMPLATE_ROOT_ENV = "SPEC_KITTY_TEMPLATE_ROOT"
-
-#: Fail-closed message when no package mission assets can be located. Kept as a
-#: module constant so the door's two closed-error branches speak with one voice.
-_MISSION_ASSETS_NOT_FOUND_MSG = "Cannot locate package mission assets. Set SPEC_KITTY_TEMPLATE_ROOT or reinstall spec-kitty-cli."
+#: The named refusal of :func:`get_package_asset_root` once the pack is deleted.
+_MISSION_ASSETS_RETIRED_MSG = (
+    "Spec Kitty no longer bundles mission assets: a Mission runs from the definition recorded at its creation (PACKAGE_ASSET_ROOT_RETIRED)."
+)
 
 
 def is_windows() -> bool:
@@ -110,11 +122,7 @@ def get_kittify_home() -> Path:
     return Path.home() / ".kittify"
 
 
-#: The relative shape sought for the *env-var* override branch below: either
-#: the mission-assets directory itself, or a checkout/package root one or two
-#: levels above it. Generic (a bare directory name, not a package name) --
-#: see ``_looks_like_missions_root`` for the content sniff that disambiguates
-#: an actual hit from an unrelated directory that happens to be named this.
+#: The ``missions`` leaf of the built-in pack tree.
 _MISSION_ASSETS_DIR_NAME = "missions"
 
 #: The relative shape handed to :func:`kernel.sibling_paths.resolve_installed_sibling`
@@ -142,105 +150,13 @@ _MISSION_ASSETS_DIR_NAME = "missions"
 #: forking the literal. Built with the multi-argument ``PurePosixPath``
 #: constructor (not ``/`` joins) so the shape is a single owned constant, not a
 #: scattered ``<path> / "built-in"`` filesystem-join literal.
-BUILT_IN_PACK_SIBLING_PATTERN = PurePosixPath("packs", BUILT_IN)
+BUILT_IN_PACK_SIBLING_PATTERN = PurePosixPath("packs", _BUILT_IN_PACK_DIR)
 
 #: PUBLIC: the full ``packs/built-in/missions`` sibling shape -- the built-in
 #: pack pattern above composed with the ``missions`` leaf. The one owned
 #: composition every consumer (this module's ancestor walk; WP02's
 #: ``charter.offering.missions.repository``) reuses instead of re-spelling the literal.
 MISSION_ASSETS_SIBLING_PATTERN = BUILT_IN_PACK_SIBLING_PATTERN / _MISSION_ASSETS_DIR_NAME
-
-#: The relative shape used only by :func:`_resolve_env_root` below, globbed
-#: directly against a caller-supplied ``SPEC_KITTY_TEMPLATE_ROOT`` checkout
-#: root -- NOT handed to the sibling-resolution primitive. A checkout root
-#: sits above the sibling package's missions dir
-#: (``<root>/src/<namespace>/<pkg>/missions``), unlike the primitive's own anchor (this
-#: module's file, one level below ``src/``), so this candidate needs the
-#: ``src/`` segment that :data:`MISSION_ASSETS_SIBLING_PATTERN` above must
-#: not carry.
-#: The editable-checkout ``src`` layout marker: the grandparent directory name
-#: a ``<root>/src/<pkg>/missions`` TEMPLATE_ROOT sits under. Owned once so the
-#: checkout glob and the sibling-scan guard in :func:`_resolve_env_root` agree.
-_SRC_LAYOUT_DIR_NAME = "src"
-
-_MISSION_ASSETS_CHECKOUT_GLOB_PATTERN = PurePosixPath(_SRC_LAYOUT_DIR_NAME) / "*" / "*" / _MISSION_ASSETS_DIR_NAME
-
-
-def _looks_like_missions_root(path: Path) -> bool:
-    """Content-sniff: does ``path`` hold mission-type subdirectories with real content?
-
-    Generic by construction: the mission-type segment is a glob wildcard, not
-    an enumerated, hard-coded vocabulary of mission-type names.
-    """
-    has_content_templates = any(path.glob("*/templates/*.md"))
-    has_legacy_commands = any(path.glob("*/command-templates/*.md"))
-    has_step_prompts = any(path.glob("mission-steps/*/*/prompt.md"))
-    return has_content_templates or has_legacy_commands or has_step_prompts
-
-
-def _find_relocated_missions_ancestor(root: Path) -> Path | None:
-    """Walk ``root`` and its ancestors for the real, post-relocation missions root.
-
-    Mission ``doctrine-consumer-surface-missions-extraction-01KZ6G6H`` (FR-005)
-    moved the missions data from ``src/charter/offering/missions`` to
-    ``packs/built-in/missions``. ``SPEC_KITTY_TEMPLATE_ROOT`` may be set to any
-    of several legacy shapes (the bare missions directory, a full checkout
-    root, a stale sibling-package leaf, ...), each sitting at a *different*
-    depth relative to the real repository root -- so this walks every
-    ancestor (including ``root`` itself) rather than assuming a fixed number
-    of ``.parent`` hops, finding the relocated data uniformly regardless of
-    which legacy shape the caller supplied. Unlike the other candidates in
-    :func:`_resolve_env_root`, the ``packs/built-in/missions`` shape is
-    unambiguous -- no unrelated tree can accidentally satisfy it -- so no
-    content-sniff is needed once a candidate is found to exist.
-    """
-    for ancestor in (root, *root.parents):
-        candidate = ancestor / MISSION_ASSETS_SIBLING_PATTERN
-        if candidate.is_dir():
-            return candidate
-    return None
-
-
-def _resolve_env_root(root: Path) -> Path:
-    """Resolve ``SPEC_KITTY_TEMPLATE_ROOT`` under its several legacy accepted shapes.
-
-    ``root`` may itself already be the mission-assets directory, a checkout
-    root one or two levels above it, or (historically) a stale sibling
-    package's own copy -- disambiguated by :func:`_looks_like_missions_root`,
-    never by naming a specific package. The relocated ``packs/built-in/missions``
-    location (see :func:`_find_relocated_missions_ancestor`) is tried first and
-    unconditionally, since every legacy shape below predates mission #3091's
-    move and would otherwise resolve into the now data-less
-    ``src/charter/offering/missions`` package directory or the unrelated
-    ``specify_cli/missions`` legacy tree.
-
-    Candidate order matters: the checkout-root candidate (bare ``root``) is
-    tried LAST, after the more specific ``src/*/missions`` glob. A real
-    checkout root generally also satisfies ``_looks_like_missions_root``'s
-    loose content sniff on its own (e.g. via an unrelated ``docs/templates/
-    *.md``), so if bare ``root`` were tried first it would short-circuit
-    before the glob ever gets a chance to find the actual missions directory
-    nested under it.
-    """
-    if (relocated := _find_relocated_missions_ancestor(root)) is not None:
-        return relocated
-
-    candidates: list[Path] = [root / _MISSION_ASSETS_DIR_NAME]
-    candidates.extend(sorted(root.glob(str(_MISSION_ASSETS_CHECKOUT_GLOB_PATTERN))))
-    # Sibling-package scan only for a real ``<checkout>/src/<pkg>/missions``
-    # shape (grandparent named ``src``): remap a stale sibling package's
-    # missions leaf onto the canonical one. Guarded by the grandparent name so
-    # a bare ``<dir>/missions`` TEMPLATE_ROOT never scans its arbitrary
-    # grandparent's children (which, under a shared pytest tmp base, would
-    # non-deterministically pick an unrelated sibling ``*/missions``) -- this
-    # preserves the pre-collapse ``home.py`` behavior (behavior parity, DR-1).
-    if root.name == _MISSION_ASSETS_DIR_NAME and root.parent.parent.name == _SRC_LAYOUT_DIR_NAME:
-        candidates.extend(sorted(root.parent.parent.glob(f"*/*/{_MISSION_ASSETS_DIR_NAME}")))
-    candidates.append(root)
-    for candidate in candidates:
-        if candidate.is_dir() and _looks_like_missions_root(candidate):
-            return candidate
-    raise FileNotFoundError(f"SPEC_KITTY_TEMPLATE_ROOT does not contain mission assets: {root}. Expected a missions directory or a Spec Kitty checkout root.")
 
 
 def get_built_in_pack_root() -> Path:
@@ -278,7 +194,7 @@ def get_built_in_pack_root() -> Path:
             -- so kernel need not know either upward-layer error type.
     """
     env_value = os.environ.get(_PACKS_ROOT_ENV)
-    env_override = Path(env_value) / BUILT_IN if env_value else None
+    env_override = Path(env_value) / _BUILT_IN_PACK_DIR if env_value else None
     if env_override is not None and not env_override.is_dir():
         warnings.warn(
             f"{_PACKS_ROOT_ENV}={env_value!r} does not resolve to a directory "
@@ -394,61 +310,16 @@ def ensure_runtime_state_root() -> Path:
 
 
 def get_package_asset_root() -> Path:
-    """Return the path to the package's bundled mission assets.
+    """Refuse: Core no longer bundles mission assets.
 
-    Resolution order (DR-1 unified resolver):
-
-    1. ``SPEC_KITTY_PACKS_ROOT`` takes *precedence* over the
-       ``SPEC_KITTY_TEMPLATE_ROOT`` branch whenever it is set: the assets are
-       ``<built-in-pack-root>/missions`` resolved through
-       :func:`get_built_in_pack_root`. Note this is precedence, not a guarantee
-       that the override governs the final path -- a set-but-unresolvable
-       ``PACKS_ROOT`` (its ``/built-in`` child is not a directory) does not fail
-       closed here; :func:`get_built_in_pack_root` falls through to the installed
-       sibling. This no longer happens silently (operator decision 2026-08-07,
-       superseding DR-1's original silent-parity framing): the door inherits a
-       loud :class:`UserWarning` from :func:`get_built_in_pack_root` naming the
-       misconfigured override before falling through.
-    2. ``SPEC_KITTY_TEMPLATE_ROOT`` (CI/testing), only when ``PACKS_ROOT`` is
-       unset -- several accepted legacy shapes, see :func:`_resolve_env_root`.
-    3. Otherwise the same :func:`get_built_in_pack_root` primitive locates the
-       installed ``packs/built-in`` sibling and the ``missions`` leaf is joined
-       onto it. The primitive's ancestor walk is bounded (see
-       :mod:`kernel.sibling_paths`) so a broken install fails closed instead of
-       matching an unrelated tree several levels up.
-
-    Fail-closed (C-R4 / FR-013): raises rather than returning a nonexistent
-    path, and never falls through to a legacy ``specify_cli/missions`` or
-    ``dev_root`` layout (those fallbacks are intentionally gone, DR-2). The one
-    exception is a set-but-unresolvable ``PACKS_ROOT`` override (point 1), which
-    resolves to the installed sibling rather than raising on the override --
-    fail-open, but loudly warned (2026-08-07), not silently, as of the DR-1
-    supersession above.
-
-    Returns:
-        Path: Absolute path to the missions directory.
+    Mission core-consumes-only-01MA3P9W deleted the built-in pack this door
+    resolved (FR-001/FR-002). It stays as a named refusal until WP02 repoints its
+    callers onto the recorded Mission definition.
 
     Raises:
-        FileNotFoundError: If no valid asset root can be found.
+        PackageAssetRootRetiredError: always.
     """
-    # SPEC_KITTY_TEMPLATE_ROOT still governs the asset-copy/template path, but
-    # only when PACKS_ROOT is not governing pack-root location (PACKS_ROOT-first
-    # ordering, C-R3): PACKS_ROOT wins.
-    if not os.environ.get(_PACKS_ROOT_ENV) and (env_root := os.environ.get(_TEMPLATE_ROOT_ENV)):
-        root = Path(env_root)
-        if root.is_dir():
-            return _resolve_env_root(root)
-        raise FileNotFoundError(f"{_TEMPLATE_ROOT_ENV} path does not exist: {env_root}")
-
-    try:
-        pack_root = get_built_in_pack_root()
-    except SiblingPathNotFound as exc:
-        raise FileNotFoundError(_MISSION_ASSETS_NOT_FOUND_MSG) from exc
-
-    missions = pack_root / _MISSION_ASSETS_DIR_NAME
-    if missions.is_dir():
-        return missions
-    raise FileNotFoundError(f"Built-in pack root {pack_root} has no {_MISSION_ASSETS_DIR_NAME!r} directory (fail-closed: no legacy fall-through).")
+    raise PackageAssetRootRetiredError(_MISSION_ASSETS_RETIRED_MSG)
 
 
 def render_runtime_path(path: Path, *, for_user: bool = True) -> str:
@@ -548,6 +419,7 @@ __all__ = [
     "BUILT_IN_PACK_SIBLING_PATTERN",
     "CHARTER_MD",
     "CHARTER_YAML",
+    "PackageAssetRootRetiredError",
     "MISSION_ASSETS_SIBLING_PATTERN",
     "get_built_in_pack_root",
     "get_kittify_home",

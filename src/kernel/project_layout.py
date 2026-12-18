@@ -3,12 +3,12 @@
 ``kernel`` owns these names because layers on both sides of ``specify_cli``
 compose paths under them, and only ``kernel`` is importable from all of them.
 ``mission_runtime``, ``runtime`` and ``specify_cli`` take the name from here;
-``charter`` may, and today still spells its own literal.
 ``specify_cli.core.constants`` re-exports :data:`KITTY_SPECS_DIR`, so existing
 imports keep working.
 
-The state directory name (``.kittify``) is owned by
-:data:`kernel.charter_pack_paths.KITTIFY_DIRNAME`.
+The state directory name (``.kittify``) was owned by the deleted
+``kernel.charter_pack_paths`` (Mission core-consumes-only-01MA3P9W); its callers
+are repointed in WP02.
 """
 
 from __future__ import annotations

@@ -1,1 +1,0 @@
-"""Charter lint checker modules."""
