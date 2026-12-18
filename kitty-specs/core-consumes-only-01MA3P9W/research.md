@@ -2,18 +2,21 @@
 
 The evidence behind the spec is in Wayfinder PR #74, proposal §9, and in the squad record [research/post-spec-squad.md](./research/post-spec-squad.md). This file records the implementation decisions the plan rests on, in the format Decision / Rationale / Alternatives.
 
-## R-01 One change for the cut, reviewed as commits
+## R-01 Cut first, as a short sequence of codebase-wide work packages
 
-- **Decision**: IC-01, IC-02 and IC-03 land together, with the parts of IC-04 the registry needs and the gate edits, as one work package on the Mission branch. It is ordered as reviewable commits:
-  1. move Core-owned assets and utilities;
-  2. cut importers to "none" or to the provider;
-  3. retire migrations;
-  4. delete the package and the tests of deleted code;
-  5. rewrite the gates.
-- **Rationale**: the tree does not import in any intermediate state that deletes the package. The Captain rules out bridging machinery (C-003), and RC9 is the instrument meanwhile.
+- **Decision**: the cut is phase 1, before any replacement work:
+  - WP01 pins the base-revision data, then deletes the package and its ring and moves Core's own assets with `git mv`;
+  - WP02 makes the execution path import and run again;
+  - WP03 does the same for delivery and tooling;
+  - WP04 retires the migrations the deletion breaks;
+  - WP05 rewrites the gates and qualifies the cut tree.
+
+  They run as a strict sequence on one lane, declared codebase-wide. The tree may be red from WP01 until WP05. Replacement behaviour (explicit supply, closed-world definitions, the governed seam, shells, in-flight handling, docs) follows in phase 2, on the qualified tree.
+- **Rationale**: the Captain's correction (removal before replacement), RC9 as the instrument, and the post-tasks squad. An earlier breakdown cut importers subsystem by subsystem while the package still existed. That kept the old and new code side by side for eight work packages, needed duplicate asset trees, and left about 280 tests and seven importers with no owner. Its import-blocked acceptance tests could not pass before the end (research/post-spec-squad.md §5).
 - **Alternatives**:
-  - *Strangle the package import by import over several changes*: rejected. It is coexistence, which the correction rejects.
-  - *Keep a stub `charter` package*: rejected. It is a shim.
+  - *Strangle import by import with the package present*: rejected for the reasons above.
+  - *One literal change*: rejected, because it cannot be reviewed alongside the replacement work.
+  - *A stub `charter` package*: rejected as a shim.
 
 ## R-02 Census of what imports the package
 

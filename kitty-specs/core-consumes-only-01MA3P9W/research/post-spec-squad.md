@@ -113,3 +113,39 @@ The briefs were reference-directed, and each delegate listed the sources it read
 | 23 | Release-note losses (row 14 of §2) have no requirement | Analyst | **deferred** to plan as a documentation work package |
 | 24 | "The deleted package" is ambiguous with the `charter` command and `.kittify/charter/` | Analyst | **accepted**. Domain Language entry |
 | 25 | Stale guidance in Core's own CLAUDE.md and `charter.md` | Analyst | **deferred** to plan (a documentation work package); Core's charter is the maintainers' |
+
+## 5. Post-tasks squad, on the first breakdown
+
+Lenses:
+- `reviewer-renata`: fakeable DoDs;
+- `planner-priti`: decomposition;
+- `implementer-ivan`: realism;
+- `paula-patterns`: opposed, on whether the breakdown is coexistence in disguise.
+
+The briefs were reference-directed. All four found the first breakdown not ready. It was regenerated cut-first (research R-01), and these dispositions apply to the regenerated WP01–WP11.
+
+| # | Finding | Lens | Disposition |
+|---|---|---|---|
+| 1 | The chain contradicts R-01 and proposal §9.5: deletion came last, after eight WPs of coexistence | Opposed | **accepted**. Cut first: WP01 deletes, WP02–WP04 restore, WP05 qualifies |
+| 2 | Copied assets left duplicate trees for eight WPs | Opposed | **accepted**. `git mv` in WP01 |
+| 3 | Import-blocked acceptance tests cannot pass until every importer is cut (eager CLI registration) | Reviewer, opposed | **accepted**. The cut is qualified as a whole in WP05; per-feature tests run on the cut tree in phase 2 |
+| 4 | 7 source importers and about 223–279 tests had no owner; CI workflows and scripts unowned | Planner, implementer | **accepted**. Cut WPs are codebase-wide and name them: kernel/paths, discovery, state/contract, lane_checkout, implement_phases, agent_retrospect, path_conventions, CI workflows, scripts, test triage per subsystem |
+| 5 | WP02 would turn the shared suite red, with no fixture to supply a definition | Implementer | **accepted**. WP02 T008 adds a shared supply fixture |
+| 6 | WP01's `analysis_inputs` / retrospective policy is a redesign, not a move | Implementer | **accepted**. Moved to WP02 T007, with the decision on what `analyze` reads recorded there |
+| 7 | WP07 would break the names that kept migrations import from `command_installer` | Implementer | **accepted**. WP03 T011 keeps them stable |
+| 8 | Lazy imports hide breakage (`mission-type` → charter `mission_type`; `agent retrospect synthesize`) | Implementer | **accepted**. Named in WP02 and WP03; `synthesize` removed and declared in the removal list |
+| 9 | The command-tree check is circular | Reviewer | **accepted**. WP01 T001 pins `removed_commands.json` before the deletion; WP05 T022(b) uses it |
+| 10 | The symbol census is name-only | Reviewer | **accepted**. Labelled a tripwire; WP05 T022(c) is the capability evidence, with non-marker sentinels and full-prompt comparison |
+| 11 | The seed control is self-referential | Reviewer | **accepted**. WP08 T030 uses golden seeds from released 3.2.7, rc8 and rc9 `init` |
+| 12 | The journeys are never re-run after the deletion | Reviewer | **accepted**. WP05 T023 runs them, plus wheel install and golden hashes |
+| 13 | WP01 T006 checked names, not bytes | Reviewer | **accepted**. Golden sha256 per installed file (WP01 T002, WP05 T023) |
+| 14 | Authored governance is checked only if the optional migration exists | Reviewer | **accepted**. WP04 T019 asserts byte-identical authored governance across the whole upgrade; the retired-id list comes from the census |
+| 15 | Refusals tested through helpers; the timeout could live in the double | Reviewer | **accepted**. WP08 T031 has one CLI test per command; T033 measures the bound through the CLI |
+| 16 | `--help` is a weak meaning of "runs"; no check that shells carry no guidance | Reviewer | **accepted**. WP09 T036 parses invocations against Click and scans the step-prompt corpus |
+| 17 | Fail-open untested; inverse capability case missing | Reviewer | **accepted**. WP07 T028, T029 |
+| 18 | Needless edges (WP03→WP04, WP06→WP03) | Planner | **changed**. Not applicable after the regeneration; phase 2 depends only on WP05, plus WP06→WP07 (shared file) and WP06/WP09→WP10 (salvage, orphan copies) |
+| 19 | WP03 and WP09 too big | Planner, implementer | **changed**. WP03 split into supply (WP06) and closed-world/capabilities (WP07); the deletion is split across WP01–WP05 |
+| 20 | Interim build check before the deletion | Planner | **changed**. Moot: the build is qualified in WP05 |
+| 21 | SC-004's governed-create "answered" case needs #8334's definition | Reviewer | **accepted** as scope. WP08 T032: governed create refuses until #8334 supplies one |
+| 22 | FR-019's gate clause is a ratchet; T029 floor has no DoD line | Reviewer | **accepted**. WP04 T017/T019 cover the floor; the ADR text is review-checked |
+| 23 | `on_unavailable` ownership | Dispatcher | **routed** to the First Contact session as a question (2026-12-18); not decided here |

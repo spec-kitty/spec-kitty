@@ -116,6 +116,8 @@ No Charter Check violations to justify.
 ## Implementation Concern Map
 
 > These are concerns, not work packages. `/spec-kitty.tasks` turns them into work packages.
+>
+> *Decomposition (2026-12-18, after the post-tasks squad):* IC-01, IC-02, IC-03 and the registry half of IC-04 form phase 1, the cut (WP01–WP05, codebase-wide, cut first; research R-01). IC-05, IC-07, IC-08, the in-flight half of IC-04, and IC-09 are phase 2 (WP06–WP11).
 
 ### IC-01 — Remove the package, the built-in pack pin and the build hook
 
