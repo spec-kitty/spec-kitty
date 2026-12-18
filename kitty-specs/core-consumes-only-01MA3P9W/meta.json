@@ -17,5 +17,8 @@
   "target_branch": "feat/core-consumes-only",
   "topology": "single_branch",
   "topology_settled": false,
-  "topology_source": "default"
+  "topology_source": "default",
+  "change_mode": "bulk_edit",
+  "vcs": "git",
+  "source_description": "Phase A of open-kitty/wayfinder#74 (governance responsibility transfer, ADR-0007); operator instruction 2026-12-18"
 }
