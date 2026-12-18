@@ -1,0 +1,164 @@
+---
+work_package_id: WP01
+title: 'Cut 1: delete the governance package and its ring; move what Core owns'
+dependencies: []
+requirement_refs:
+- FR-001
+- FR-002
+- FR-018
+planning_base_branch: feat/core-consumes-only
+merge_target_branch: feat/core-consumes-only
+branch_strategy: Planning artifacts for this mission were generated on feat/core-consumes-only. During /spec-kitty.implement this WP may branch from a dependency-specific base, but completed changes must merge back into feat/core-consumes-only unless the human explicitly redirects the landing branch.
+subtasks:
+- T001
+- T002
+- T003
+- T004
+- T005
+phase: Phase 1 - The cut
+scope: codebase-wide
+history:
+- at: '2026-12-18T05:46:43Z'
+  actor: system
+  action: Prompt generated via /spec-kitty.tasks
+agent_profile: implementer-ivan
+authoritative_surface: src/charter/
+create_intent:
+- src/specify_cli/assets/__init__.py
+- src/kernel/hasher.py
+- src/runtime/invocation_context.py
+- tests/architectural/data/cli_tree_base.json
+- tests/architectural/data/removed_commands.json
+- tests/architectural/data/deletion_set.json
+- tests/architectural/data/removed_tests.json
+execution_mode: code_change
+model: ''
+owned_files:
+- src/charter/**
+- src/specify_cli/charter_runtime/**
+- src/specify_cli/charter_packs/**
+- src/specify_cli/charter_pack_synthesizer/**
+- src/specify_cli/mission_step_contracts/**
+- src/specify_cli/drg_writers/**
+- src/kernel/**
+- src/runtime/invocation_context.py
+- src/specify_cli/assets/**
+- src/specify_cli/lanes/lane_packs.py
+- hatch_build.py
+- packs/built-in.source.yaml
+- scripts/sync_packs.py
+- Makefile
+- pyproject.toml
+- .github/actions/**
+- tests/charter/**
+- tests/charter_offering/**
+- tests/charter_pack_synthesizer/**
+- tests/architectural/data/**
+- tests/specify_cli/assets/**
+role: implementer
+tags: []
+task_type: implement
+tracker_refs: []
+---
+
+# Work Package Prompt: WP01 – Cut 1: delete the governance package and its ring; move what Core owns
+
+## ⚡ Do This First: Load Agent Profile
+
+Use the `/spk-charter-profile-load` skill to load the agent profile specified in the frontmatter, and behave according to its guidance before parsing the rest of this prompt.
+
+- **Profile**: `implementer-ivan`
+- **Role**: `implementer`
+- **Agent/tool**: `claude`
+
+Then load the action context yourself: `spec-kitty charter context --action implement --profile implementer-ivan`. Read the referenced sources directly; this prompt points at them, it does not reproduce them.
+
+---
+
+## ⚠️ IMPORTANT: Review Feedback
+
+- **Has review feedback?** Check the `review_ref` field in the event log (`spec-kitty agent tasks status`).
+- Address every feedback item before your work is complete; record progress with `spec-kitty agent tasks add-history <WPID> --note "..."`.
+
+---
+
+## Objectives & Success Criteria
+
+- The deletion set is gone; Core's own assets and utilities are moved (history kept by `git mv`), not copied; the build no longer fetches or ships packs.
+- The removal inventory, base CLI tree, golden install hashes and removed-test map are pinned from the base revision before anything changes.
+- The tree does not need to import after this WP; WP02–WP04 restore it and WP05 qualifies it.
+
+## Context & Constraints
+
+- Spec: `kitty-specs/core-consumes-only-01MA3P9W/spec.md` (requirements this WP serves are listed in its frontmatter `requirement_refs` after finalize).
+- Plan: `plan.md` (Implementation Concern Map), `research.md` (R-01..R-11), `data-model.md`, `contracts/cli-surface.md`, `quickstart.md`, `occurrence_map.yaml` (this Mission is a bulk edit: every `charter` import you touch is classified there; record per-file outcomes in your commit messages).
+- Squad dispositions: `research/post-spec-squad.md`.
+- Direction: Wayfinder ADR-0007 (Core executes and consumes; no local resolution, layering, default or fallback; three provider situations); Wayfinder PR #74 proposal §9 (deletion first). Read them yourself; do not rely on this summary.
+- Constraint C-003: build nothing that only keeps the incumbent working. Phase 1 (WP01–WP05) is the cut: WP01 deletes the package, WP02–WP04 make the tree import and run again by removing Core's use of it (answering "none", the provider, or the recorded definition), WP05 qualifies the cut. The tree may be red between WP01 and WP05 (spec Assumptions; RC9 is the instrument). Phase 2 (WP06–WP11) adds replacement behaviour on the qualified tree.
+- Constraint C-002: PRs #8333 and #8334 stay untouched; if you edit a file #8334 also edits, keep the provider interface (`core/governance_provider.py` public functions) stable.
+- Test policy: `make test-fast`, the owning subsystems' test directories, and the specific architectural gate files you touch (CLAUDE.md "Test policy"). Every refusal or absence assertion is paired with a positive control on the same fixture (tactic `acceptance-criteria-non-vacuity`). ruff, mypy and `make format-check-files` clean; no new suppressions; complexity <= 15.
+- Ownership: phase-1 WPs are codebase-wide (they reach every importer, including tests, CI and scripts); phase-2 WPs stay inside `owned_files`, and a small out-of-map edit needs a one-line rationale in the commit message.
+
+## Branch Strategy
+
+- **Strategy**: lane-based execution; `finalize-tasks` computes lanes from the declared dependencies.
+- **Planning base branch**: `feat/core-consumes-only`
+- **Merge target branch**: `feat/core-consumes-only`
+- Prepare the workspace only with `spec-kitty agent action implement WP01 --mission core-consumes-only-01MA3P9W --agent <name>`; never hand-pick a base branch.
+
+**Dependencies**: none (a claim gate: they must be approved or done).
+
+## Subtasks & Detailed Guidance
+
+### Subtask T001 – Pin the declared removal inventory
+
+Purpose: make every later check non-circular (squad post-tasks, reviewer HIGH 1). Before deleting anything, capture from the base revision and commit as test data under `tests/architectural/data/`:
+- `cli_tree_base.json`: the full CLI command tree (every command and subcommand path);
+- `removed_commands.json`: the commands this Mission removes, from `contracts/cli-surface.md` "Removed" (the `charter` subcommands other than `context`, `doctor charter-packs`, profile-health checks, `agent retrospect synthesize` and any other command whose only backend is deleted; list each with its reason);
+- `deletion_set.json`: the modules deleted (below) and the entry points the symbol census looks for.
+A command dropped later that is not in `removed_commands.json` fails WP05's check.
+
+### Subtask T002 – Move Core-owned assets and utilities with `git mv`
+
+Purpose: FR-018, research R-04/R-05; no duplicate trees (squad: opposed MEDIUM). `git mv`:
+- `src/charter/offering/skills/` → `src/specify_cli/assets/skills/`;
+- `src/charter/offering/templates/` → `src/specify_cli/assets/templates/`;
+- `src/charter/offering/schemas/occurrence-map.schema.yaml` → `src/specify_cli/assets/schemas/`;
+- `src/charter/hasher.py` → `src/kernel/hasher.py`;
+- `src/charter/activation/invocation_context.py` → `src/runtime/invocation_context.py`;
+- the charter path constants and `SEVERITY_ORDER` into `kernel/paths.py` / beside `analysis_report.py`.
+Add `src/specify_cli/assets/__init__.py` with `skills_root()`, `templates_root()`, `schemas_root()`. Before moving, record a golden sha256 per installed file from the base revision's `init` (claude, codex, opencode) under `tests/specify_cli/assets/golden/`.
+
+### Subtask T003 – Delete the package, its ring and the pack machinery
+
+Purpose: FR-001. Delete `src/charter/**` (what remains after T002), `src/specify_cli/charter_runtime/**`, `charter_packs/**`, `charter_pack_synthesizer/**`, `mission_step_contracts/**`, `drg_writers/**`, `kernel/activation_ledger_store.py`, `kernel/charter_pack_paths.py`, `kernel/pack_tiers.py`, `lanes/lane_packs.py`.
+
+### Subtask T004 – Build without the hook and the pin
+
+Purpose: FR-002. Delete the `hatch_build.py` hook and its `pyproject.toml` registration, `packs/built-in.source.yaml`, `scripts/sync_packs.py`, the `sync-packs` Makefile target and `.github/actions/sync-packs`, `.github/actions/restore-open-packs`; drop `src/charter` from `pyproject` packages and data globs; add `src/specify_cli/assets/**`. Workflows that call sync-packs (`ci-router.yml`, `ci-nightly.yml`, `packs.yml`, `release.yml`) are edited in WP05; note the list in the commit.
+
+### Subtask T005 – Delete the tests of deleted code
+
+Purpose: US2. Delete `tests/charter/**`, `tests/charter_offering/**`, `tests/charter_pack_synthesizer/**` and every other test whose only subject was deleted; commit a removed-test map (each file → the deleted module it covered) as `tests/architectural/data/removed_tests.json`. Tests of surviving behaviour are triaged in WP02–WP04, not deleted here.
+
+## Implementation Guidance
+
+Do not repair importers here beyond what T002's moves require; that is WP02–WP04. Do not start until the Captain has approved this breakdown (dispatcher, 2026-12-18): this WP deletes about 99k lines.
+
+## Definition of Done
+
+- [ ] Pinned data committed before the deletion commit (check commit order).
+- [ ] Deletion set removed; moves done with `git mv`; build hook, pin and sync script gone.
+- [ ] Removed-test map lists every deleted test file with its subject.
+
+## Risks
+
+- Deleting before the importers are cut leaves the tree red until WP04: expected; reviewers review the diff and the pinned data.
+
+## Reviewer Guidance
+
+Verify the pinned base data were generated from the base revision (commit order), and that nothing outside the deletion set was deleted.
+
+## Activity Log
+
+- 2026-12-18T05:46:43Z – system – Prompt created.
