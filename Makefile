@@ -1,6 +1,6 @@
 .DEFAULT_GOAL := help
 
-.PHONY: help dev-setup sync-packs sync-services lint format-check format-check-files docs-lint docs-site docs-site-plantuml docs-site-bump typecheck test-fast test-full convergence-census ci-parity
+.PHONY: help dev-setup sync-services lint format-check format-check-files docs-lint docs-site docs-site-plantuml docs-site-bump typecheck test-fast test-full convergence-census ci-parity
 
 help: ## Show available targets
 	@grep -E '^[a-zA-Z_-]+:.*?## .*$$' $(MAKEFILE_LIST) | \
@@ -8,12 +8,8 @@ help: ## Show available targets
 
 dev-setup: ## Sync deps and install all slash commands for configured agents
 	uv sync --frozen --all-extras
-	$(MAKE) sync-packs
 	$(MAKE) sync-services ARGS=--extras-only
 	uv run --frozen spec-kitty doctor skills --fix
-
-sync-packs: ## Fetch and verify packs/built-in (test-fast does NOT sync; run once per worktree)
-	uv run --frozen python scripts/sync_packs.py --pack all
 
 # dev-setup runs this with ARGS=--extras-only: the conformance and golden tests read the pinned
 # extras; only the nightly corpus compare and the release need the service build (#6915).

@@ -145,27 +145,20 @@ spec-kitty = "specify_cli:main"
 # `twine==6.*` (pkginfo) rejects as "not a valid metadata version" — failing
 # `twine check` before publish. hatchling 1.31.0 emits the widely-accepted
 # `2.4`. Keep this in lockstep with uv.lock's hatchling entry.
-# The custom build hook (hatch_build.py) imports charter.offering.packs.pack_fetch from
-# src/ to verify/fetch the pinned packs/built-in tree. Measured import closure of that
-# import (python -I, src/ on sys.path): ruamel.yaml, pydantic (with its own
-# pydantic-core / annotated-types / typing-extensions / typing-inspection), packaging,
-# python-ulid, and platformdirs -- the last because pack_fetch resolves the per-user cache
-# through kernel.user_dirs, which delegates to platformdirs (#6488). These run arbitrary
-# code in the build environment, so the direct requirements below (hatchling, ruamel.yaml,
-# pydantic, packaging, python-ulid, platformdirs) are pinned EXACTLY to the uv.lock
-# versions (supply chain). annotated-types, typing-extensions and typing-inspection are
-# transitive and float. Keep every pin in lockstep with uv.lock.
-requires = ["hatchling==1.31.0", "ruamel.yaml==0.19.1", "pydantic==2.13.3", "packaging==26.2", "python-ulid==3.1.0", "platformdirs==4.9.6"]
+# The pack-fetching build hook and the requirements it imported are removed with the
+# built-in pack (Mission core-consumes-only-01MA3P9W, FR-002): the build needs only
+# hatchling. Keep the pin in lockstep with uv.lock.
+requires = ["hatchling==1.31.0"]
 build-backend = "hatchling.build"
 
 [tool.hatch.build.targets.wheel]
-packages = ["src/kernel", "src/glossary", "src/mission_runtime", "src/runtime", "src/specify_cli", "src/charter"]
+packages = ["src/kernel", "src/glossary", "src/mission_runtime", "src/runtime", "src/specify_cli"]
 exclude = [
     "src/specify_cli/**/tests/**",
 ]
 # Include all non-Python files (templates, configs, etc.)
-# Runtime command templates now live under packs/built-in/missions (shipped as pack
-# assets); charter/offering/missions holds the governance/action-bundle side of the surface.
+# Core's own delivery assets (skills, scaffold templates, schemas) live under
+# src/specify_cli/assets/ and ship whole (Mission core-consumes-only-01MA3P9W, FR-018).
 artifacts = [
     "src/specify_cli/**/*.md",
     "src/specify_cli/**/*.yaml",
@@ -181,44 +174,8 @@ artifacts = [
     "src/runtime/**/*.yml",
     "src/runtime/**/*.json",
     "src/runtime/**/*.jsonl",
-    "src/charter/**/*.yaml",
-    "src/charter/**/*.yml",
-    # R2 wheel silent-drop fix (charter-code-topology-01M152G1, S5): the
-    # broader src/charter/** glob (files directly under src/charter/, e.g.
-    # ERROR_CODES.md, plus everything under offering/) shipped only *.yaml/
-    # *.yml before this change, silently dropping src/charter/activation/ERROR_CODES.md
-    # and src/charter/README.md from the wheel. Widen to the same extension
-    # set the offering/ subtree already ships (.md/.json/.csv/.template) so
-    # the top-level charter docs/config surface is not silently excluded.
-    "src/charter/**/*.md",
-    "src/charter/**/*.json",
-    "src/charter/**/*.csv",
-    "src/charter/**/*.template",
-    "src/charter/offering/**/*.md",
-    "src/charter/offering/**/*.yaml",
-    "src/charter/offering/**/*.yml",
-    "src/charter/offering/**/*.json",
-    "src/charter/offering/**/*.csv",
-    "src/charter/offering/**/*.template",
+    "src/specify_cli/assets/**",
 ]
-# Relocated built-in doctrine packs (mission relocate-builtin-doctrine-packs-01KYT87F).
-# `packs/` is a top-level tree, NOT under `src/`, so the `packages`/`artifacts`
-# globs above never match it. `force-include` lands `packs/` as a site-packages
-# sibling of the `charter` package (nesting the former top-level `doctrine`
-# package as `charter.offering`) — exactly what the kernel sibling-path
-# ancestor walk (`kernel.sibling_paths.resolve_installed_sibling`, which
-# `resolve_pack_root("built-in")` now delegates to since #3091/#3204) expects:
-# it walks up from an installed module to the ancestor holding `packs/built-in`.
-#
-# SCOPED TO `packs/built-in` ON PURPOSE: only the public product doctrine ships to
-# consumers. Other repo-local packs (e.g. `packs/internal/`, the maintainer-only
-# org-tier pack) must NOT be shipped. Guarded by
-# tests/cross_cutting/packaging/test_packaging_safety.py.
-#
-# The wheel's `packs/built-in` -> `packs/built-in` force-include is NOT declared here:
-# the build hook (hatch_build.py, registered below) adds it to `build_data["force_include"]`
-# only after the tree has been fetched/verified against packs/built-in.source.yaml, so a
-# stale or missing tree fails the build instead of shipping (#6451).
 
 # Service pins (#6590, FR-014): `pins/<service>.source.yaml` names the released service
 # build an installed CLI runs, so the wheel carries the whole `pins/` directory as the
@@ -231,29 +188,12 @@ artifacts = [
 [tool.hatch.build.targets.wheel.force-include]
 "pins" = "specify_cli/_pins"
 
-[tool.hatch.build.hooks.custom]
-path = "hatch_build.py"
-
 [tool.hatch.build.targets.sdist]
-# The pinned built-in tree is fetched, not tracked, so VCS-ignore would drop it from the
-# sdist; `artifacts` re-adds it (and `include` selects it). The pin file travels with it so
-# a wheel can be built from the sdist offline with a verify-only hook.
-artifacts = [
-    "packs/built-in/**",
-]
 include = [
     "src/**/*",
-    # Relocated built-in doctrine packs — a top-level tree that `src/**/*` excludes.
-    # Without this the sdist ships ZERO built-in doctrine content (mission
-    # relocate-builtin-doctrine-packs-01KYT87F, WP05 / NFR-002). Scoped to
-    # `packs/built-in/**` so the maintainer-only `packs/internal/` pack never ships.
-    "packs/built-in/**",
-    "packs/built-in.source.yaml",
     # Service pins (#6590): the wheel force-includes `pins/` as `specify_cli/_pins`, so a
     # wheel built from this sdist needs them too. Lockfiles and README only, no binary.
     "pins/**",
-    "hatch_build.py",
-    "src/charter/offering/curation/imports/**/*",
     # Anchored with a leading `/` (#6926): patterns are gitignore-style, so a bare `README.md` matched at any
     # depth and shipped every nested README of docs/, kitty-specs/, tests/ and scripts/. CHANGELOG.md is
     # force-included below, never matched here.
