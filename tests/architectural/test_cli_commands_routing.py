@@ -51,7 +51,7 @@ _INVENTORY: tuple[tuple[str, str, frozenset[str]], ...] = (
         "src/specify_cli/cli/commands/consolidate.py",
         frozenset({"consolidation", "agent", "core_misc", "execution_context", "lanes", "post_merge", "missions"}),
     ),
-    ("cli_cmd_agent", "src/specify_cli/cli/commands/tracker.py", frozenset({"agent"})),
+    ("cli_cmd_agent", "src/specify_cli/cli/commands/accept.py", frozenset({"agent"})),
     ("cli_cmd_implement", "src/specify_cli/cli/commands/implement.py", frozenset({"agent", "lanes", "core_misc", "execution_context"})),
     ("cli_cmd_init", "src/specify_cli/cli/commands/init.py", frozenset({"core_misc", "upgrade", "agent", "execution_context"})),
     ("cli_cmd_doctor", "src/specify_cli/cli/commands/doctor.py", frozenset({"charter", "core_misc", "agent", "consolidation", "upgrade"})),
