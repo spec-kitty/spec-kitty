@@ -18,6 +18,7 @@ subtasks:
 - T031
 - T032
 - T033
+- T043
 phase: Phase 2 - Replacement
 history:
 - at: '2026-12-18T05:46:43Z'
@@ -108,11 +109,31 @@ Purpose: FR-008. `INCUMBENT_GOVERNANCE_PRESENT` naming the files and recommendin
 
 ### Subtask T032 – R-3 and the provider states
 
-Purpose: FR-017. Absent `on_unavailable` → next/implement/review proceed with the gap stated; explicit `refuse` honoured; explicit provider refusal refuses; unreadable pointer unavailable; creation needs the provider's definition (refuses until #8334 supplies one — confirm SC-004's create case is out of scope here). The ownership question on the key is with First Contact (asked 2026-12-18); follow its answer if it lands first.
+Purpose: FR-017. Absent `on_unavailable` → next/implement/review proceed with the gap stated; explicit `refuse` honoured; explicit provider refusal refuses; unreadable pointer unavailable; creation needs the provider's definition (refuses until #8334 supplies one — confirm SC-004's create case is out of scope here). Facts from the First Contact session (2026-12-18):
+- `on_unavailable` is Core-originated (#8317). First Contact's pointer schema has only `{activation_id, revision, arrangement}`, and no owner has ratified the key.
+- SG-3 reportedly plans an adopt command that writes `refuse` explicitly. If it does, R-3's default reaches only hand-written pointers.
+
+Ownership and the absent-versus-explicit distinction are the dispatcher's and the Captain's to settle. Implement R-3 as specified, and follow their decision if it lands first.
 
 ### Subtask T033 – Thin `charter context` and the bound
 
 Purpose: FR-012, NFR-002. `charter context` answers from the provider or "no provider established"; sentinel fixture, base-revision control. A contract double that answers, refuses, hangs until released, and counts calls; the 3 s bound measured through the CLI so production code enforces the timeout; at most one consultation per operation.
+
+### Subtask T043 – One step-scoped consultation, before the advance
+
+Purpose: governed work never silently proceeds as ungoverned (input from SG-3 via the dispatcher, 2026-12-18). Today `next` asks a project-level question before advancing and the prompt builder asks the step's question after the run has advanced. A refusal or failure at the second question only reaches the prompt: it is not announced to the operator and not refused under `on_unavailable: refuse`. `implement`/`review` ask twice.
+
+Steps:
+- Resolve the step first.
+- Ask the provider once, for that step, before the run advances.
+- Apply refusal or unavailability (R-3) to that one answer.
+- Then advance and render the same answer into the prompt.
+
+No second consultation (NFR-002: at most one per operation).
+
+Tests:
+- With a double that answers the project question but refuses the step question, `next` refuses before advancing, and the run state is unchanged.
+- `implement` and `review` consult once (the counting double).
 
 ## Implementation Guidance
 
