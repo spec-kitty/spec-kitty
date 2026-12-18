@@ -1,6 +1,6 @@
 ---
 work_package_id: WP10
-title: 'In-flight Missions: upgrade stop, salvage, consolidated migration'
+title: 'In-flight Missions, the upgrade notice and the consolidated migration'
 dependencies:
 - WP06
 - WP09
@@ -30,7 +30,7 @@ authoritative_surface: src/specify_cli/upgrade/
 create_intent:
 - src/specify_cli/upgrade/in_flight.py
 - src/specify_cli/upgrade/incumbent_notice.py
-- src/specify_cli/upgrade/migrations/m_4_0_0_retire_incumbent_governance.py
+- src/specify_cli/upgrade/migrations/m_4_0_0_remove_pack_rendered_commands.py
 - tests/specify_cli/upgrade/test_consolidated_migration.py
 - src/specify_cli/cli/commands/mission_type_record.py
 - tests/specify_cli/upgrade/test_in_flight.py
@@ -40,7 +40,7 @@ model: ''
 owned_files:
 - src/specify_cli/upgrade/in_flight.py
 - src/specify_cli/upgrade/incumbent_notice.py
-- src/specify_cli/upgrade/migrations/m_4_0_0_retire_incumbent_governance.py
+- src/specify_cli/upgrade/migrations/m_4_0_0_remove_pack_rendered_commands.py
 - src/specify_cli/cli/commands/mission_type_record.py
 - tests/specify_cli/upgrade/test_in_flight.py
 - tests/specify_cli/upgrade/test_incumbent_notice.py
@@ -79,6 +79,7 @@ Then load the action context yourself: `spec-kitty charter context --action impl
 
 ## Objectives & Success Criteria
 
+- `upgrade` reports the incumbent governance paths that exist, informationally (T044, FR-008).
 - Work in progress is never stranded silently; salvage records a late definition marked as such; the consolidated migration carries only needed effects.
 
 ## Context & Constraints
@@ -121,7 +122,7 @@ Purpose: FR-008 as rewritten (Captain, round 4). During `upgrade`, report which 
 - Informational only: no stop, no prompt, no confirmation, no exit-code change, no persisted acknowledgement state.
 - No content inspection, no comparison with any `init` seed, no inference of applicability.
 - Files byte-identical after the upgrade.
-- Tests: a fixture with `.kittify/charter/charter.md` and `.kittify/charter-packs/` lists exactly those; the control without them lists nothing; a second run lists them again; every file is unchanged; the base revision prints no such notice.
+- Tests: a fixture with `.kittify/charter/charter.md` and `.kittify/charter-packs/` lists exactly those; the control without them lists nothing; a second run lists them again; every file is unchanged; the base revision (the WP05-approved tip of the Mission branch, named by SHA in the WP history) prints no such notice.
 
 ## Implementation Guidance
 

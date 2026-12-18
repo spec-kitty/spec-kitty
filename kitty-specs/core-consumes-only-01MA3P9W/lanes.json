@@ -81,7 +81,7 @@
         "src/specify_cli/upgrade/**",
         "src/specify_cli/upgrade/in_flight.py",
         "src/specify_cli/upgrade/incumbent_notice.py",
-        "src/specify_cli/upgrade/migrations/m_4_0_0_retire_incumbent_governance.py",
+        "src/specify_cli/upgrade/migrations/m_4_0_0_remove_pack_rendered_commands.py",
         "src/specify_cli/upgrade/migrations/order_manifest.txt",
         "tests/**",
         "tests/_support/**",
@@ -150,7 +150,7 @@
       "parallel_group": 1
     }
   ],
-  "computed_at": "2026-12-18T08:10:26.449554+00:00",
+  "computed_at": "2026-12-18T08:14:47.432506+00:00",
   "computed_from": "dependency_graph+ownership",
   "planning_artifact_wps": [],
   "planning_commit_sha": "09c76ee62fd73a47fa2deb025557d4dc146c1af2",

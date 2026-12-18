@@ -103,7 +103,7 @@ Purpose: the pipeline runs. `.github/ci-module-registry.yml` (charter rows and g
 Purpose: FR-001, NFR-001, SC-001 (reviewer HIGH 1–3). `tests/architectural/test_governance_package_absent.py`:
 (a) a name-based tripwire: no module in the built wheel defines the entry points in `deletion_set.json` (stated as a tripwire, not as proof);
 (b) the CLI tree equals `cli_tree_base.json` minus `removed_commands.json` exactly — an undeclared loss fails;
-(c) capability evidence: a project holding incumbent material that is *not* a marker (generated `.kittify/charter/governance.yaml`, `directives.yaml`, `references.yaml`, a byte-equal `init` seed, a `packs/` directory), each carrying a sentinel, gives the same full `next` prompt as a project without it, and the sentinel never appears; control: on the base revision the sentinel appears.
+(c) capability evidence: a project holding every incumbent governance path of the fixed list (data-model.md) plus other incumbent material (generated `.kittify/charter/governance.yaml`, `directives.yaml`, `references.yaml`, a `packs/` directory), each carrying a sentinel, gives the same full `next`, `charter context` and `agent action implement` output as a project without it, and the sentinel never appears (FR-001's third check, SC-004, US4 scenario 2); control: on the base revision (the Mission's start revision, recorded as `base_sha` by WP01 T001) the sentinel appears.
 (a) and (b) fail on the base revision.
 
 ### Subtask T023 – Qualify after the deletion

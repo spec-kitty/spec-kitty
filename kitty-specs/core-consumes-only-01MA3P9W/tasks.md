@@ -102,7 +102,7 @@ T014 Triage delivery and tooling tests (WP03)
 
 **Phase**: Phase 1 - The cut · **Prompt**: [tasks/WP04-retire-migrations-and-amend-the-ledger-adr.md](tasks/WP04-retire-migrations-and-amend-the-ledger-adr.md)
 
-**Goal**: Every project from 3.2.7 upgrades on the cut tree; the registry imports; retired migrations stay in the audit trail; authored governance is never rewritten; the ADR says how.
+**Goal**: Every project from 3.2.7 upgrades on the cut tree; the registry imports; retired migrations stay in the audit trail; incumbent governance paths are never rewritten; the ADR says how.
 
 Dependencies: WP03
 

@@ -69,7 +69,7 @@ Then load the action context yourself: `spec-kitty charter context --action impl
 
 ## Objectives & Success Criteria
 
-- Every project from 3.2.7 upgrades on the cut tree; the registry imports; retired migrations stay in the audit trail; authored governance is never rewritten; the ADR says how.
+- Every project from 3.2.7 upgrades on the cut tree; the registry imports; retired migrations stay in the audit trail; incumbent governance paths are never rewritten; the ADR says how.
 
 ## Context & Constraints
 
@@ -129,7 +129,7 @@ Sources: `analysis-report.md` and `research/post-spec-squad.md` §6. These bind;
 ## Definition of Done
 
 - [ ] Registry imports with the package absent; order-manifest gate passes.
-- [ ] T019 fixtures pass, including byte-identical authored governance.
+- [ ] T019 fixtures pass, including byte-identical incumbent governance paths.
 - [ ] ADR amendment lists the census.
 - [ ] Census run after `base.py` and shared helpers import; FR-019 negative case passes.
 
