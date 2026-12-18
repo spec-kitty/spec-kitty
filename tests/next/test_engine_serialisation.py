@@ -30,8 +30,8 @@ import yaml
 
 from kernel.locks import LockAcquireTimeout
 from runtime.next import run_lock
+from runtime.next._internal_runtime.schema import load_mission_template_file
 from runtime.next._internal_runtime import (
-    DiscoveryContext,
     MissionPolicySnapshot,
     NullEmitter,
     next_step,
@@ -55,12 +55,11 @@ def _start(tmp_path: Path, steps: list[dict[str, Any]]) -> MissionRunRef:
     yaml_path.parent.mkdir(parents=True)
     raw = {"mission": {"key": "m", "name": "M", "version": "1.0.0"}, "steps": steps}
     yaml_path.write_text(yaml.safe_dump(raw, sort_keys=True), encoding="utf-8")
-    ctx = DiscoveryContext(explicit_paths=[yaml_path], builtin_roots=[yaml_path], user_home=tmp_path / "home")
     return start_mission_run(
-        template_key=str(yaml_path),
+        template=load_mission_template_file(yaml_path),
+        template_path=str(yaml_path),
         inputs={},
         policy_snapshot=MissionPolicySnapshot(),
-        context=ctx,
         run_store=tmp_path / "runs",
         emitter=NullEmitter(),
     )

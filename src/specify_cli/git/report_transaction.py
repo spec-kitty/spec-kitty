@@ -18,7 +18,7 @@ from uuid import uuid4
 from kernel.paths import CHARTER_MD, CHARTER_YAML
 from kernel.git import GitPath, IndexEntry, commit_paths, index_entries, status_entries, tracked_paths
 from mission_runtime import ActionContextError, MissionArtifactKind, OwnedCheckout, placement_seam
-from specify_cli.analysis_inputs import collect_material_inputs, pack_pin_state
+from specify_cli.analysis_inputs import collect_material_inputs
 from specify_cli.analysis_report import (
     ANALYSIS_REPORT_FILENAME,
     _sha256_file,
@@ -88,11 +88,6 @@ def _index(root: Path, report: str) -> tuple[IndexEntry, ...]:
         if entry.path != report_path:
             result.append(entry)
     return tuple(result)
-
-
-def _under_any(path: str, roots: tuple[str, ...]) -> bool:
-    """Is *path* inside one of *roots*? Component-wise, never a raw string prefix."""
-    return any(path.startswith(f"{root}/") for root in roots)
 
 
 def _working(root: Path, report: str) -> dict[str, tuple[str, int]]:
@@ -297,26 +292,15 @@ def _dirty_material_inputs(
 
     Four sources: index/worktree dirt on a material path (or on the report), a
     dirty charter of the owned checkout (the one the owned renderer hashes), and a material path that exists on disk but is not
-    in the index. The last one is the only source that can be satisfied by
-    committed authority the repository does not hold itself: a fetched pack tree
-    is gitignored because its commit is pinned in ``packs/<name>.source.yaml``
-    (``make sync-packs``), so a tree matching its committed pin's digests has
-    content-addressed state (#7128). Only the untracked-material set is reduced;
-    status-visible dirt, including ordinary non-ignored untracked files, is never
-    reduced. Every other untracked or ignored material input keeps refusing.
+    in the index. Material inputs are the project's own files and the
+    recorded definition, so none of them has committed state outside this
+    repository: every untracked or ignored material input refuses.
     """
     material_paths = {entry["path"] for entry in inputs.values()}
     relevant = _dirty_paths(repo_root) & (material_paths | {relative})
     relevant.update(_canonical_charter_dirt(owned, canonical_inputs))
     tracked = {str(path) for path in tracked_paths(repo_root)}
     untracked_material = {path for path in material_paths if isinstance(path, str) and (repo_root / path).is_file() and path not in tracked}
-    if untracked_material:
-        pins = pack_pin_state(repo_root)
-        untracked_material = {path for path in untracked_material if not _under_any(path, pins.verified_roots)}
-        # An uncommitted or symlinked pin is *why* a fetched tree could not be
-        # verified: also name it beside the uncommitted material. A refused pin
-        # can be a trust-refusal cause even when its own Git status is clean.
-        relevant.update(pins.refused_pins)
     relevant.update(untracked_material)
     return relevant
 

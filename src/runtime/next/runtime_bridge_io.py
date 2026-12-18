@@ -68,6 +68,7 @@ from mission_runtime import (
     PlacementSeam,
     StatusReadPathNotFound,
     kind_for_mission_file,
+    placement_seam,
 )
 from runtime.next._internal_runtime import (
     MissionPolicySnapshot,
@@ -501,7 +502,7 @@ def _recorded_run_template(mission_slug: str, repo_root: Path) -> tuple[MissionT
     A Mission runs only from the definition recorded in it at create (FR-003); a
     Mission that recorded none is refused, never resolved from anywhere else.
     """
-    feature_dir = _identity._resolve_runtime_feature_dir(repo_root, mission_slug)
+    feature_dir = _definition_home(repo_root, mission_slug)
     definition = frozen_definition(feature_dir)
     if definition is None:
         raise MissionDefinitionNotFoundError(
@@ -510,14 +511,18 @@ def _recorded_run_template(mission_slug: str, repo_root: Path) -> tuple[MissionT
     return definition.to_template(), f"{feature_dir / FROZEN_DEFINITION_DIRNAME}#{definition.digest}"
 
 
+def _definition_home(repo_root: Path, mission_slug: str) -> Path:
+    """The directory holding ``mission_slug``'s recorded definition: its PRIMARY metadata home.
+
+    The definition is recorded beside ``meta.json`` at create, so a coordination
+    topology reads it from the planning surface, not from the status surface.
+    """
+    return placement_seam(repo_root, mission_slug).read_dir(MissionArtifactKind.PRIMARY_METADATA)
+
+
 def _recorded_definition(feature_dir: Path) -> MissionDefinition | None:
     """The definition ``feature_dir``'s Mission was created with, if any."""
     return frozen_definition(feature_dir)
-
-
-def has_recorded_definition(feature_dir: Path) -> bool:
-    """True when ``feature_dir``'s Mission was created from a recorded definition."""
-    return (feature_dir / FROZEN_DEFINITION_DIRNAME).is_dir()
 
 
 def _start_new_run(
@@ -807,14 +812,14 @@ def _build_operational_context_for_decision(
 # ---------------------------------------------------------------------------
 
 
-def _presence_filenames_for(feature_dir: Path) -> frozenset[str]:
+def _presence_filenames_for(homes: _ArtifactPresenceHomes) -> frozenset[str]:
     """The artifact path patterns the Mission's recorded definition expects (FR-003).
 
     The definition recorded in the Mission at create is the only vocabulary: no
     manifest is looked up by mission-type name. A Mission that recorded no
     definition expects nothing here.
     """
-    definition = _recorded_definition(feature_dir)
+    definition = homes.definition()
     return definition.artifact_patterns() if definition is not None else frozenset()
 
 
@@ -893,6 +898,10 @@ def presence_seam(repo_root: Path, mission_slug: str, *, owned: OwnedCheckout | 
         return None
 
 
+#: The file beside which the recorded definition lives.
+_META_JSON = "meta.json"
+
+
 class _ArtifactPresenceHomes:
     """Per-``gather_artifact_presence`` memo of artifact kind -> read directory.
 
@@ -926,6 +935,10 @@ class _ArtifactPresenceHomes:
             self._by_kind[kind] = home
         return home
 
+    def definition(self) -> MissionDefinition | None:
+        """The Mission's recorded definition, read beside its ``meta.json`` (its PRIMARY home)."""
+        return _recorded_definition(self.read_dir(_META_JSON))
+
 
 def artifact_search_paths(
     feature_dir: Path,
@@ -952,7 +965,7 @@ def artifact_search_paths(
     artifact to ``feature_dir``.
     """
     homes = _ArtifactPresenceHomes(feature_dir, seam)
-    wanted = set(names) if names is not None else set(_presence_filenames_for(feature_dir))
+    wanted = set(names) if names is not None else set(_presence_filenames_for(homes))
     resolved: dict[str, str] = {}
     for tag in sorted(wanted):
         candidate = homes.read_dir(tag) / tag
@@ -1015,7 +1028,7 @@ def guard_failure_artifact_paths(
     # genuinely missing artifact whose tag is absent from this family's vocab
     # would silently drop its ``looked for`` line. Keep the per-family artifact
     # manifest aligned with the runtime action vocabulary.
-    known_tags = _presence_filenames_for(feature_dir)
+    known_tags = _presence_filenames_for(_ArtifactPresenceHomes(feature_dir, seam))
     tags: set[str] = set()
     for failure in guard_failures:
         candidate = next((failure[len(prefix) :] for prefix in artifact_prefixes if failure.startswith(prefix)), failure)
@@ -1151,7 +1164,7 @@ def gather_artifact_presence(
     # lists: an org/project whole-file override written before ``wps.yaml``
     # existed would otherwise never gather it and deadlock the outline (#2642).
     guard_required = {TASKS_ARTIFACT, TASKS_INDEX_ARTIFACT}
-    for tag in _presence_filenames_for(feature_dir) | guard_required:
+    for tag in _presence_filenames_for(homes) | guard_required:
         if (homes.read_dir(tag) / tag).is_file():
             present.add(tag)
 
@@ -1220,7 +1233,7 @@ def gather_artifact_presence(
         status_facts[ANALYSIS_CURRENCY_FACT] = gather_analysis_currency(analysis_currency)
 
     blocking_artifact_names: frozenset[str] | None = None
-    definition = _recorded_definition(feature_dir)
+    definition = homes.definition()
     if definition is not None:
         # A Mission is checked against what its recorded definition declares, never
         # against a manifest looked up by mission-type name.

@@ -25,8 +25,8 @@ from spec_kitty_events import (
 )
 from spec_kitty_events.conformance import validate_event
 
+from runtime.next._internal_runtime.schema import load_mission_template_file
 from runtime.next._internal_runtime import (
-    DiscoveryContext,
     MissionPolicySnapshot,
     MissionRunRef,
     NullEmitter,
@@ -247,12 +247,11 @@ def _start_audit_run(
         ],
     }
     yaml_path.write_text(yaml.safe_dump(raw, sort_keys=True), encoding="utf-8")
-    ctx = DiscoveryContext(explicit_paths=[yaml_path], builtin_roots=[yaml_path], user_home=tmp_path / "home")
     run_ref = start_mission_run(
-        template_key=str(yaml_path),
+        template=load_mission_template_file(yaml_path),
+        template_path=str(yaml_path),
         inputs=inputs,
         policy_snapshot=MissionPolicySnapshot(),
-        context=ctx,
         run_store=tmp_path / "runs",
         emitter=NullEmitter(),
     )

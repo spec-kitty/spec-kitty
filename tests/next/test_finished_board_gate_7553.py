@@ -20,6 +20,7 @@ tree-snapshot probe requires as its positive control.
 from __future__ import annotations
 
 import json
+import shutil
 import subprocess
 from collections.abc import Callable, Iterable
 from pathlib import Path
@@ -34,7 +35,8 @@ from specify_cli import app as cli_app
 from specify_cli.status.models import Lane, StatusEvent
 from tests._support.status_seed import seed_status_events
 from tests.next.test_finalized_task_routing import _scaffold
-from tests.runtime._next_mission_scaffold import analysis_is_current, provision_mission_type_activations
+from tests._support.mission_definition import record_mission_type, write_definition
+from tests.runtime._next_mission_scaffold import analysis_is_current
 
 if TYPE_CHECKING:
     from runtime.next.board_status import BoardStatus
@@ -105,7 +107,7 @@ def _board(
     repo = tmp_path / "repo"
     repo.mkdir()
     feature_dir, slug = _scaffold(repo, wps)
-    provision_mission_type_activations(repo, "software-dev")
+    record_mission_type(feature_dir)
     meta_path = feature_dir / "meta.json"
     meta = json.loads(meta_path.read_text(encoding="utf-8"))
     meta["mission_id"] = str(ULID())
@@ -547,7 +549,8 @@ def test_control_documentation_mission_with_a_finished_board_is_not_gated(tmp_pa
     meta = json.loads(meta_path.read_text(encoding="utf-8"))
     meta["mission_type"] = "documentation"
     meta_path.write_text(json.dumps(meta, indent=2), encoding="utf-8")
-    provision_mission_type_activations(repo, "documentation")
+    shutil.rmtree(feature_dir / "mission-type")
+    record_mission_type(feature_dir, "documentation", source=write_definition(tmp_path / "documentation", "documentation", ("discovery", "audit", "publish")))
     _commit(repo, "documentation mission")
 
     decision = _bridge(repo, slug)

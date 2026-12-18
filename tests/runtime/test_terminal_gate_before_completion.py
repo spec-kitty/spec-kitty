@@ -33,14 +33,14 @@ import yaml
 from runtime.next import runtime_bridge as rb
 from runtime.next import runtime_bridge_engine as engine_adapter
 from runtime.next import runtime_bridge_retrospective as retro
+from runtime.next._internal_runtime.schema import load_mission_template_file
 from runtime.next._internal_runtime import (
-    DiscoveryContext,
     MissionPolicySnapshot,
     NullEmitter,
     next_step,
     start_mission_run,
 )
-from runtime.next._internal_runtime.engine import MissionRunRef, plan_advance
+from runtime.next._internal_runtime.engine import MissionRunRef
 from runtime.next._internal_runtime.events import RuntimeEventEmitter
 from runtime.next.decision import DecisionKind
 
@@ -84,12 +84,11 @@ def _start_one_step_run(tmp_path: Path) -> tuple[MissionRunRef, Path]:
     mission_dir.mkdir(parents=True)
     yaml_path = mission_dir / "mission.yaml"
     yaml_path.write_text(yaml.safe_dump(raw, sort_keys=True), encoding="utf-8")
-    ctx = DiscoveryContext(explicit_paths=[yaml_path], builtin_roots=[yaml_path], user_home=tmp_path / "home")
     run_ref = start_mission_run(
-        template_key=str(yaml_path),
+        template=load_mission_template_file(yaml_path),
+        template_path=str(yaml_path),
         inputs={},
         policy_snapshot=MissionPolicySnapshot(),
-        context=ctx,
         run_store=tmp_path / "runs",
         emitter=NullEmitter(),
     )
@@ -311,96 +310,6 @@ def test_policy_error_is_a_typed_refusal(tmp_path: Path, monkeypatch: pytest.Mon
     assert "bad retrospective policy" in (decision.reason or "")
     assert run.gate_calls == 0
     assert not any(marker in _read(run.events) for marker in COMPLETED_MARKERS)
-
-
-def test_composition_refusal_is_the_same_typed_decision(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    """The composition path reads the refusal exactly as the legacy path does,
-    not as the generic ``Run-state advancement after composition failed``."""
-    run = _Run(tmp_path, monkeypatch, path="commit_advance", policy=_strict_policy())
-    plan = plan_advance(run.run_ref, "tester", "success")
-    wp_resolution = None
-    before_events, before_state = _read(run.events), _read(run.state)
-
-    with pytest.raises(retro.RetrospectiveGateRefused) as excinfo:
-        engine_adapter.advance_run_state_after_composition(
-            run_ref=run.run_ref,
-            agent="tester",
-            mission_slug=SLUG,
-            mission_type="terminal-gate",
-            repo_root=tmp_path,
-            feature_dir=run.ctx.feature_dir,
-            timestamp=NOW,
-            progress=None,
-            origin={},
-            sync_emitter=run.emitter,
-            plan=plan,
-            wp_resolution=wp_resolution,
-        )
-    assert isinstance(excinfo.value.__cause__, RuntimeError)
-    assert _read(run.events) == before_events
-    assert _read(run.state) == before_state
-
-    decision = rb._retrospective_gate_refused_decision(run.ctx, excinfo.value)
-    legacy = run.advance()
-    assert decision.kind == legacy.kind == DecisionKind.blocked
-    assert decision.reason == legacy.reason
-
-
-def test_composition_foreign_append_during_the_gate_survives_a_refusal(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    """The composition path leaves the run files as another writer left them,
-    including a record appended while the gate runs."""
-    run = _Run(tmp_path, monkeypatch, path="commit_advance", policy=_strict_policy())
-    run.append_foreign_in_gate = True
-    plan = plan_advance(run.run_ref, "tester", "success")
-    before_events, before_state = _read(run.events), _read(run.state)
-
-    with pytest.raises(retro.RetrospectiveGateRefused):
-        engine_adapter.advance_run_state_after_composition(
-            run_ref=run.run_ref,
-            agent="tester",
-            mission_slug=SLUG,
-            mission_type="terminal-gate",
-            repo_root=tmp_path,
-            feature_dir=run.ctx.feature_dir,
-            timestamp=NOW,
-            progress=None,
-            origin={},
-            sync_emitter=run.emitter,
-            plan=plan,
-        )
-
-    assert _read(run.events) == before_events + FOREIGN_LINE
-    assert _read(run.state) == before_state
-    assert run.emitter.calls == []
-
-
-def test_composition_dispatch_does_not_wrap_the_refusal_as_advance_failed(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    run = _Run(tmp_path, monkeypatch, path="commit_advance", policy=_strict_policy())
-    refusal = retro.RetrospectiveGateRefused(RuntimeError("capture exploded"))
-
-    # Drive the whole composition phase: the advance (now inlined into
-    # ``_dn_composition_dispatch``) refuses, and the refusal must read as the
-    # typed retrospective-gate refusal rather than the generic advance-failed.
-    monkeypatch.setattr(rb._composition, "_should_dispatch_via_composition", lambda *a, **k: True)
-    monkeypatch.setattr(rb._composition, "_normalize_action_for_composition", lambda step_id: "accept")
-    monkeypatch.setattr(rb._composition, "_composition_dispatch_inputs", lambda **k: (None, None))
-    monkeypatch.setattr(rb._composition, "_dispatch_via_composition", lambda **k: [])
-    monkeypatch.setattr(rb, "_dn_plan_composition_advance", lambda ctx, action: (object(), None))
-
-    def refuse(**kwargs: Any) -> Any:
-        raise refusal
-
-    monkeypatch.setattr(engine_adapter, "advance_run_state_after_composition", refuse)
-
-    decision = rb._dn_composition_dispatch(run.ctx)
-
-    assert (decision.reason or "").startswith("Retrospective gate refused completion")
-    assert "advancement after composition failed" not in (decision.reason or "")
-
-
-# ---------------------------------------------------------------------------
-# A terminal re-poll does not re-run the gate or the non-blocking capture (B7)
-# ---------------------------------------------------------------------------
 
 
 def _complete_run(run: _Run) -> None:

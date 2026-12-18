@@ -31,6 +31,7 @@ from unittest.mock import patch
 import pytest
 
 from specify_cli.status.models import Lane, StatusEvent
+from tests._support.mission_definition import record_mission_type
 from tests._support.status_seed import seed_status_event
 
 pytestmark = [pytest.mark.unit, pytest.mark.fast]
@@ -54,12 +55,6 @@ def _init_git_repo(path: Path) -> None:
 def _commit_all(path: Path, message: str) -> None:
     subprocess.run(["git", "add", "."], cwd=path, capture_output=True, check=True)
     subprocess.run(["git", "commit", "-m", message], cwd=path, capture_output=True, check=True)
-
-
-def _provision_mission_type_activations(repo_root: Path, mission_type: str) -> None:
-    kittify_dir = repo_root / ".kittify"
-    kittify_dir.mkdir(exist_ok=True)
-    (kittify_dir / "config.yaml").write_text(f"mission_type_activations:\n  - {mission_type}\n", encoding="utf-8")
 
 
 def _seed(
@@ -134,10 +129,9 @@ def _build_repo(tmp_path: Path, mission_slug: str, *, mission_number: int | None
     """
     repo_root = tmp_path
     _init_git_repo(repo_root)
-    _provision_mission_type_activations(repo_root, "software-dev")
-
     primary_dir = repo_root / "kitty-specs" / mission_slug
     _write_meta(primary_dir, mission_slug, mission_number=mission_number)
+    record_mission_type(primary_dir)
     for wp_id, lane in wps.items():
         from_lane = Lane.APPROVED if lane in (Lane.DONE,) else Lane.GENESIS
         _seed(primary_dir, mission_slug, wp_id, from_lane=from_lane, to_lane=lane)

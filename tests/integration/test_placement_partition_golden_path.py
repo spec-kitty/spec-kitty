@@ -56,6 +56,7 @@ from specify_cli.missions._read_path_resolver import (
     resolve_planning_read_dir,
 )
 from specify_cli.status.bootstrap import bootstrap_canonical_state
+from tests._support.mission_definition import supply_mission_types
 from tests.git.protected_target_fixtures import (  # noqa: F401 — pytest fixture re-export
     PROTECTED_TARGET_BRANCH,
     ProtectedTargetRepo,
@@ -138,8 +139,10 @@ def _create_mission(
     lane worktree genuinely IS a spec-kitty worktree, so the create opts out
     with ``allow_worktree_context=True`` (the same flag ``make_mission`` uses).
     Every resolver (``is_git_repo`` / ``get_current_branch``) runs for real
-    against ``repo`` — this is real git, not a stub.
+    against ``repo`` — this is real git, not a stub. The project supplies the
+    pinned ``software-dev`` definition first, as an operator would (FR-003).
     """
+    supply_mission_types(repo)
     return create_mission_core(
         repo,
         slug,

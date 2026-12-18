@@ -12,20 +12,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from pathlib import Path
 
-from charter.activation.api import GovernanceDiagnosticCode
-from charter.activation.resolver import (
-    GovernanceResolutionError,
-    resolve_project_governance,
-)
 from specify_cli.runtime.home import get_kittify_home
-
-# Managed mission directories expected under ~/.kittify/missions/.
-# These correspond to the bundled missions shipped with the package.
-MANAGED_MISSION_DIRS: tuple[str, ...] = (
-    "missions/software-dev",
-    "missions/research",
-    "missions/documentation",
-)
 
 
 @dataclass
@@ -88,28 +75,6 @@ def check_version_lock() -> DoctorCheck:
     )
 
 
-def check_mission_integrity() -> DoctorCheck:
-    """Check if all expected managed mission directories exist (1A-13)."""
-    home = get_kittify_home()
-    missing = []
-    for managed_dir in MANAGED_MISSION_DIRS:
-        if not (home / managed_dir).is_dir():
-            missing.append(managed_dir)
-    if not missing:
-        return DoctorCheck(
-            "mission_integrity",
-            True,
-            f"{len(MANAGED_MISSION_DIRS)} mission dirs present",
-            "info",
-        )
-    return DoctorCheck(
-        "mission_integrity",
-        False,
-        f"Missing: {', '.join(missing)}",
-        "error",
-    )
-
-
 def check_stale_legacy_assets(project_dir: Path) -> DoctorCheck:
     """Count legacy shared assets in project .kittify/ (1A-10)."""
     kittify = project_dir / ".kittify"
@@ -133,59 +98,6 @@ def check_stale_legacy_assets(project_dir: Path) -> DoctorCheck:
         False,
         f"{stale_count} shared assets could be migrated. Run 'spec-kitty migrate'.",
         "warning",
-    )
-
-
-def check_governance_resolution(project_dir: Path) -> DoctorCheck:
-    """Validate charter-centric governance resolution for this project."""
-    try:
-        resolution = resolve_project_governance(project_dir)
-    except GovernanceResolutionError as exc:
-        return DoctorCheck(
-            "governance_resolution",
-            False,
-            str(exc),
-            "error",
-        )
-    except Exception as exc:
-        return DoctorCheck(
-            "governance_resolution",
-            False,
-            f"Could not resolve governance: {exc}",
-            "warning",
-        )
-
-    unknown = [d.message for d in resolution.diagnostics if d.code is GovernanceDiagnosticCode.UNKNOWN_SELECTION_DROPPED]
-    if unknown:
-        # #6407/#6460: a selected id that exists in no layer is dropped; a green line would hide the typo,
-        # so the check fails (warning severity) and `agent status doctor` reports the project unhealthy.
-        return DoctorCheck(
-            "governance_resolution",
-            False,
-            "Governance resolved, but selected artifact(s) were dropped: " + " | ".join(unknown),
-            "warning",
-        )
-
-    if resolution.metadata.get("template_set_source") == "fallback":
-        return DoctorCheck(
-            "governance_resolution",
-            True,
-            (
-                f"Resolved governance with template fallback '{resolution.template_set}'. "
-                "Set governance.charter.template_set in .kittify/charter/charter.yaml to make this explicit."
-            ),
-            "warning",
-        )
-
-    return DoctorCheck(
-        "governance_resolution",
-        True,
-        (
-            f"Resolved governance: {len(resolution.paradigms)} paradigm(s), "
-            f"{len(resolution.directives)} directive(s), "
-            f"{len(resolution.tools)} tool(s), template_set={resolution.template_set}"
-        ),
-        "info",
     )
 
 
@@ -369,11 +281,9 @@ def run_global_checks(
     checks = [
         check_global_runtime_exists(),
         check_version_lock(),
-        check_mission_integrity(),
     ]
     if project_dir:
         checks.append(check_stale_legacy_assets(project_dir))
-        checks.append(check_governance_resolution(project_dir))
     return checks
 
 

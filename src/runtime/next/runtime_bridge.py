@@ -1384,26 +1384,11 @@ def _dn_dependency_gate(ctx: DecideNextContext) -> Decision | None:
                 status_read=ctx.status_read,
             )
 
-    # Check guards for non-WP steps before advancing.
-    #
-    # This CLI-native pre-check (#3407 M3) is scoped to the ``software-dev``
-    # mission family only. Its ``kind=step`` "re-issue the current step"
-    # semantic belongs to software-dev's linear specify → plan → tasks CLI
-    # vocabulary; it must NOT pre-empt composition dispatch for the other
-    # families. For ``documentation`` / ``research`` / ``plan`` and every
-    # custom mission type, the composed-action guard (Phase 3) is the
-    # authority — it surfaces the same missing-artifact failure as a
-    # ``kind=blocked`` decision (the fail-CLOSED contract, spec.md AC of the
-    # documentation/research runtime walks) and, unlike ``_check_cli_guards``
-    # here, degrades gracefully for guard-table-unregistered custom families
-    # instead of raising ``UnregisteredMissionFamilyError``. Gating on the
-    # family keeps software-dev byte-identical to its pre-#3407 behavior
-    # (AC-14) while restoring the correct blocked decision for the composed
-    # families (WP06 wrongly routed them through this ``kind=step`` path).
-    # A Mission created from a recorded definition is checked here too, against the
-    # blocking outputs its own definition declares (gather_artifact_presence).
-    checked_here = mission_type == MISSION_TYPE_SOFTWARE_DEV or _io_seam.has_recorded_definition(feature_dir)
-    if ctx.result == "success" and current_step_id and not _mapping._is_wp_iteration_step(current_step_id) and checked_here:
+    # Check guards for non-WP steps before advancing (#3407 M3): a step whose
+    # blocking outputs, as the Mission's recorded definition declares them, are
+    # missing is re-issued instead of advanced. Every running Mission has a
+    # recorded definition (FR-003), so every Mission is checked the same way.
+    if ctx.result == "success" and current_step_id and not _mapping._is_wp_iteration_step(current_step_id):
         guard_failures = _check_cli_guards(
             current_step_id,
             feature_dir,

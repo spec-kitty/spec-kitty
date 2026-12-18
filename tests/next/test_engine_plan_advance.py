@@ -16,8 +16,8 @@ from typing import Any
 import pytest
 import yaml
 
+from runtime.next._internal_runtime.schema import load_mission_template_file
 from runtime.next._internal_runtime import (
-    DiscoveryContext,
     MissionPolicySnapshot,
     NullEmitter,
     next_step,
@@ -61,12 +61,11 @@ def _start_run(tmp_path: Path, *, low_significance_gate: bool) -> Any:
     mission_dir.mkdir(parents=True)
     yaml_path = mission_dir / "mission.yaml"
     yaml_path.write_text(yaml.safe_dump(raw, sort_keys=True), encoding="utf-8")
-    ctx = DiscoveryContext(explicit_paths=[yaml_path], builtin_roots=[yaml_path], user_home=tmp_path / "home")
     run_ref = start_mission_run(
-        template_key=str(yaml_path),
+        template=load_mission_template_file(yaml_path),
+        template_path=str(yaml_path),
         inputs={"mission_owner_id": "owner-1"},
         policy_snapshot=MissionPolicySnapshot(),
-        context=ctx,
         run_store=tmp_path / "runs",
         emitter=NullEmitter(),
     )

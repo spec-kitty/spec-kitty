@@ -23,9 +23,9 @@ from specify_cli.core import MISSION_CHOICES
 from specify_cli.core.paths import UnsafePathSegmentError
 from specify_cli.mission import get_mission_type
 from specify_cli.plan_validation import PlanValidationError, validate_plan_filled
-from specify_cli.runtime.resolver import resolve_template
 from specify_cli.task_utils import TaskCliError, find_repo_root
 from mission_runtime import MissionArtifactKind, OwnedCheckout, placement_seam
+from runtime.next.mission_definition import frozen_definition
 
 
 #: Destination (relative to the mission's planning dir) -> the shipped
@@ -72,31 +72,17 @@ def _has_preserved_existing(skipped: list[tuple[Path, str, str]]) -> bool:
     return any(reason in _PRESERVED_EXISTING_REASONS for _, _, reason in skipped)
 
 
-#: `get_mission_type`'s neutral result for a typeless / absent / unreadable
-#: `meta.json` (FR-003a). Never silently defaulted for GOVERNANCE reads, but
-#: for TEMPLATE-FILE SELECTION the `software-dev` default is preserved (C-006,
-#: mirroring `mission.get_mission_for_feature`'s identical coalesce) so a
-#: typeless mission still probes the mission-independent tiers (override,
-#: legacy, global-generic) through a real, non-blank mission segment instead
-#: of a nonsensical ``missions//templates`` path.
-_TYPELESS_MISSION_TYPE = ""
-_TEMPLATE_SELECTION_DEFAULT_MISSION = "software-dev"
+def _resolve_research_template(template_rel: Path, mission_dir: Path) -> Path | None:
+    """The research template inside the Mission's recorded definition, or ``None``.
 
-
-def _resolve_research_template(
-    template_rel: Path,
-    project_root: Path,
-    mission_type: str,
-) -> Path | None:
-    """Resolve one research template through the canonical 6-tier resolver
-    (FR-006, Decision 2), or ``None`` when no tier has it."""
-    resolution_mission = mission_type if mission_type != _TYPELESS_MISSION_TYPE else _TEMPLATE_SELECTION_DEFAULT_MISSION
-    try:
-        result = resolve_template(str(template_rel), project_root, mission=resolution_mission)
-    except FileNotFoundError:
+    Only the copy frozen at create is read (FR-003): there is no project,
+    global or package tier to fall back to.
+    """
+    definition = frozen_definition(mission_dir)
+    if definition is None or definition.root is None:
         return None
-    resolved_path: Path = result.path
-    return resolved_path
+    candidate = definition.root / "templates" / template_rel
+    return candidate if candidate.is_file() else None
 
 
 def _write_research_asset(
@@ -105,7 +91,6 @@ def _write_research_asset(
     template_rel: Path,
     planning_dir: Path,
     project_root: Path,
-    mission_type: str,
     force: bool,
 ) -> _AssetOutcome:
     """Decide-then-write ONE research asset through
@@ -117,7 +102,7 @@ def _write_research_asset(
     assets shared the same destroyer, so they now share the same fix.
     """
     dest_path = planning_dir / dest_rel
-    template_path = _resolve_research_template(template_rel, project_root, mission_type)
+    template_path = _resolve_research_template(template_rel, planning_dir)
     substantive = template_path is not None and template_path.is_file()
     dest_path.parent.mkdir(parents=True, exist_ok=True)
 
@@ -324,7 +309,6 @@ def research(
                 template_rel=_RESEARCH_ASSET_TEMPLATES[relative_path],
                 planning_dir=planning_dir,
                 project_root=project_root,
-                mission_type=mission_type,
                 force=force,
             )
         except Exception as exc:  # pragma: no cover - surfaces filesystem errors
@@ -356,7 +340,6 @@ def research(
                 template_rel=template_rel,
                 planning_dir=planning_dir,
                 project_root=project_root,
-                mission_type=mission_type,
                 force=force,
             )
         except Exception as exc:  # pragma: no cover

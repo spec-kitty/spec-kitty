@@ -15,8 +15,8 @@ from typing import Any
 import pytest
 import yaml
 
+from runtime.next._internal_runtime.schema import load_mission_template_file
 from runtime.next._internal_runtime import (
-    DiscoveryContext,
     MissionPolicySnapshot,
     NullEmitter,
     next_step,
@@ -102,16 +102,11 @@ def _bootstrap_audit_run(
         enforcement=enforcement,
     )
     run_store = tmp_path / "runs"
-    ctx = DiscoveryContext(
-        explicit_paths=[yaml_path],
-        builtin_roots=[yaml_path],
-        user_home=tmp_path / "home",
-    )
     run_ref = start_mission_run(
-        template_key=str(yaml_path),
+        template=load_mission_template_file(yaml_path),
+        template_path=str(yaml_path),
         inputs=inputs or {"mission_owner_id": "owner-1"},
         policy_snapshot=MissionPolicySnapshot(),
-        context=ctx,
         run_store=run_store,
         emitter=NullEmitter(),
     )
@@ -233,15 +228,11 @@ def test_input_decision_re_poll_does_not_duplicate_event(tmp_path: Path) -> None
         encoding="utf-8",
     )
     run_store = tmp_path / "runs"
-    ctx = DiscoveryContext(
-        explicit_paths=[yaml_path],
-        user_home=tmp_path / "home",
-    )
     run_ref = start_mission_run(
-        template_key=str(yaml_path),
+        template=load_mission_template_file(yaml_path),
+        template_path=str(yaml_path),
         inputs={},
         policy_snapshot=MissionPolicySnapshot(),
-        context=ctx,
         run_store=run_store,
         emitter=NullEmitter(),
     )

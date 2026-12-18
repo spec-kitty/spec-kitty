@@ -26,10 +26,10 @@ from runtime.next.decision import AnalysisVerdict, Decision, DecisionKind
 from specify_cli import app as cli_app
 from specify_cli.status.models import Lane
 from tests.next.test_finalized_task_routing import _scaffold
+from tests._support.mission_definition import record_mission_type
 from tests.runtime._next_mission_scaffold import (
     CUSTOM_ANALYZE_FAMILY,
     advance_to_step,
-    provision_mission_type_activations,
     scaffold_custom_analyze_mission,
     scaffold_software_dev,
 )
@@ -64,8 +64,8 @@ def _raising_check() -> AnalysisVerdict:
 def _finalized_board(repo: Path) -> str:
     """A hand-run specify, plan and tasks with a finalized board; returns the slug."""
     repo.mkdir()
-    _, mission_slug = _scaffold(repo, {"WP01": Lane.PLANNED})
-    provision_mission_type_activations(repo, "software-dev")
+    feature_dir, mission_slug = _scaffold(repo, {"WP01": Lane.PLANNED})
+    record_mission_type(feature_dir)
     return mission_slug
 
 
