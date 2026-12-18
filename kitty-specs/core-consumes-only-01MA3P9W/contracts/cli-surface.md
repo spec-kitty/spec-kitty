@@ -9,6 +9,7 @@ The externally visible surface this Mission adds, changes or removes. The codes 
 | `spec-kitty init --mission-type <path>` (repeatable) | Validates and copies each named definition (a directory, or a `.tar.gz` / `.zip` archive of mission-type directories) into `.kittify/mission-types/<id>/`. No fetching, no default | `MISSION_DEFINITION_*` (existing family); `MISSION_DEFINITION_DUPLICATE` |
 | `spec-kitty mission-type add <path>` | Same as above, after `init` | as above |
 | `spec-kitty mission-type record <mission> <path>` | Salvage: records a supplied definition into an unfinished Mission that has none, with provenance `recorded_after_creation: true` | `MISSION_DEFINITION_*`; `SALVAGE_STEP_NOT_IN_DEFINITION`; `MISSION_ALREADY_RECORDED` |
+| `spec-kitty agent profile show <id>` | Returns the agent profile in force in the established activation (provider read), "no provider established", or the provider's named unavailability; nothing local (FR-020) | `CHARTER_*` unavailable codes (existing); the no-provider code `charter context` uses (FR-012) |
 | `spec-kitty upgrade --in-flight wait\|salvage` | Required when unfinished Missions without a recorded definition exist. `wait` exits without change; `salvage` proceeds | `UPGRADE_IN_FLIGHT_MISSIONS` (upgrade module) |
 
 ## Changed
@@ -29,6 +30,7 @@ Pinned before deletion in `tests/architectural/data/removed_commands.json` (WP01
 - `charter` subcommands other than `context`: activate, deactivate, interview, generate, synthesize, status, pack and org groups, presets;
 - `doctor charter-packs` and the profile-health checks;
 - `agent retrospect synthesize`;
+- `profiles` and `agent profile list` / `get` (`agent profile show` is re-added, reading from the provider, FR-020); `doctor mission-type`; `migrate activation-ledger`, `charter-encoding`, `rewrite-opposed-by`;
 - any other command whose only backend is deleted, named in the pinned file.
 
 Build evidence (FR-002), not a CLI command: the `make sync-packs` target and its scripts are removed; recorded in `deletion_set.json`.

@@ -57,7 +57,7 @@ exceptions:
     reason: "Released changelog history; new fragments go to docs/changelog/unreleased/"
   - path: ".kittify/charter/**"
     action: do_not_change
-    reason: "Project directory, not the Python package; holds the provider pointer and incumbent files FR-008 detects"
+    reason: "Project directory, not the Python package; holds the provider pointer and the incumbent governance paths `upgrade` reports by existence (FR-008)"
   - path: "src/specify_cli/upgrade/migrations/order_manifest.txt"
     action: manual_review
     reason: "Retired migration ids are removed per the R-03 census; the gate requires every remaining entry to resolve"

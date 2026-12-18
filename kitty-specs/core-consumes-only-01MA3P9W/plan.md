@@ -11,7 +11,7 @@ There are no compatibility shims or bridging infrastructure for the incumbent (C
 
 ## Engineering alignment (planning questions)
 
-No separate planning interview was held. The Operator directed "run the post-spec squad, then plan" and answered every question this plan depends on (spec, "Decisions recorded"). The remaining choices are implementation choices, settled here with their rationale in [research.md](./research.md). None of them is a Operator decision; the one open question that is not Core's (installer placement) is with the Operator through the dispatcher and does not block this plan.
+No separate planning interview was held. The Operator directed "run the post-spec squad, then plan" and answered every question this plan depends on (spec, "Decisions recorded"). The remaining choices are implementation choices, settled here with their rationale in [research.md](./research.md). None of them is an Operator decision; the one open question that is not Core's (installer placement) is with the Operator through the dispatcher and does not block this plan.
 
 ## Technical Context
 
