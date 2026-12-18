@@ -1550,6 +1550,7 @@ pages:
     - {slug: "references", text: "References", level: 2}
     - {slug: "amendment-2026-10-22-the-boundary-covers-public-symbols-not-only-the-public-package-6607", text: "Amendment 2026-10-22: the boundary covers public symbols, not only the public package (#6607)", level: 2}
     - {slug: "amendment-2026-10-29-accepted-the-events-services-live-in-spec-kitty-events", text: "Amendment 2026-10-29 (Accepted): the events services live in spec-kitty-events", level: 2}
+    - {slug: "amendment-2026-12-17-officially-released-versions-from-each-package-s-distribution-channel", text: "Amendment 2026-12-17: officially released versions from each package's distribution channel", level: 2}
   - path: "docs/adr/3.x/2026-04-26-1-contract-pinning-resolved-version.md"
     title: "ADR: Contract Pinning to the Resolved Package Version"
     divio_type: "none"
@@ -4005,6 +4006,7 @@ pages:
     - {slug: "more-information", text: "More Information", level: 2}
     - {slug: "amendment-2026-10-29-accepted-the-events-services-live-in-spec-kitty-events", text: "Amendment 2026-10-29 (Accepted): the events services live in spec-kitty-events", level: 2}
     - {slug: "amendment-2026-11-06-d-6-records-and-step-4a", text: "Amendment 2026-11-06: D-6 records and step 4a", level: 2}
+    - {slug: "amendment-2026-12-18-d-5-cites-wayfinder-adr-0010-native-distribution-is-optional", text: "Amendment 2026-12-18: D-5 cites Wayfinder ADR-0010; native distribution is optional", level: 2}
   - path: "docs/adr/4.x/2026-10-26-1-done-judges-every-issue-matrix-row.md"
     title: "ADR: at done, every issue-matrix row is judged, cited or not"
     divio_type: "none"
@@ -4392,6 +4394,15 @@ pages:
     - {slug: "consequences", text: "Consequences", level: 2}
     - {slug: "amendment-2026-12-17-the-index-also-serves-spec-kitty-events", text: "Amendment 2026-12-17: the index also serves spec-kitty-events", level: 2}
     - {slug: "amendment-2026-12-17-b-the-index-also-serves-the-charter-client", text: "Amendment 2026-12-17 (b): the index also serves the Charter client", level: 2}
+  - path: "docs/adr/4.x/2026-12-17-1-the-tracker-integration-is-retired.md"
+    title: "ADR: the tracker integration is retired"
+    divio_type: "none"
+    abstract: "The tracker command group and package, the mission-origin seam and the spec-kitty-tracker dependency are removed with no replacement; user data is left untouched."
+    anchors:
+    - {slug: "context", text: "Context", level: 2}
+    - {slug: "decision", text: "Decision", level: 2}
+    - {slug: "consequences", text: "Consequences", level: 2}
+    - {slug: "not-decided-here", text: "Not decided here", level: 2}
   - path: "docs/adr/4.x/README.md"
     title: "4.x Architectural Decision Records"
     divio_type: "none"
@@ -4939,18 +4950,6 @@ pages:
     - {slug: "spec-kitty-spec-commit", text: "spec-kitty spec-commit", level: 2}
     - {slug: "spec-kitty-specify", text: "spec-kitty specify", level: 2}
     - {slug: "spec-kitty-tasks", text: "spec-kitty tasks", level: 2}
-    - {slug: "spec-kitty-tracker", text: "spec-kitty tracker", level: 2}
-    - {slug: "spec-kitty-tracker-bind", text: "spec-kitty tracker bind", level: 2}
-    - {slug: "spec-kitty-tracker-map", text: "spec-kitty tracker map", level: 2}
-    - {slug: "spec-kitty-tracker-map-add", text: "spec-kitty tracker map add", level: 2}
-    - {slug: "spec-kitty-tracker-map-list", text: "spec-kitty tracker map list", level: 2}
-    - {slug: "spec-kitty-tracker-providers", text: "spec-kitty tracker providers", level: 2}
-    - {slug: "spec-kitty-tracker-status", text: "spec-kitty tracker status", level: 2}
-    - {slug: "spec-kitty-tracker-sync", text: "spec-kitty tracker sync", level: 2}
-    - {slug: "spec-kitty-tracker-sync-pull", text: "spec-kitty tracker sync pull", level: 2}
-    - {slug: "spec-kitty-tracker-sync-push", text: "spec-kitty tracker sync push", level: 2}
-    - {slug: "spec-kitty-tracker-sync-run", text: "spec-kitty tracker sync run", level: 2}
-    - {slug: "spec-kitty-tracker-unbind", text: "spec-kitty tracker unbind", level: 2}
     - {slug: "spec-kitty-upgrade", text: "spec-kitty upgrade", level: 2}
     - {slug: "spec-kitty-validate-encoding", text: "spec-kitty validate-encoding", level: 2}
     - {slug: "spec-kitty-validate-tasks", text: "spec-kitty validate-tasks", level: 2}
@@ -5480,7 +5479,7 @@ pages:
     - {slug: "loop-c-governance-user-charter-charter-offering", text: "Loop C: Governance (User → Charter → Charter Offering)", level: 3}
     - {slug: "loop-c-action-context-bootstrap-agent-charter-charter-offering", text: "Loop C': action context bootstrap (Agent → Charter → Charter Offering)", level: 3}
     - {slug: "loop-d-visibility-status-read-event-store", text: "Loop D: Visibility (Status read ← Event Store)", level: 3}
-    - {slug: "loop-e-external-projection-orchestration-tracker", text: "Loop E: External Projection (Orchestration → Tracker)", level: 3}
+    - {slug: "loop-e-external-projection-retired", text: "Loop E: External Projection (retired)", level: 3}
     - {slug: "level-3-components-modules", text: "Level 3 — Components → Modules", level: 2}
     - {slug: "tiered-template-resolution-pipeline", text: "Tiered Template Resolution Pipeline", level: 3}
     - {slug: "charter-offering-stack-layer-model", text: "Charter Offering Stack: Layer Model", level: 2}
@@ -6845,6 +6844,22 @@ pages:
     - {slug: "what-the-repair-canonicalizes", text: "What The Repair Canonicalizes", level: 2}
     - {slug: "cross-repo-rehearsal", text: "Cross-Repo Rehearsal", level: 2}
     - {slug: "release-sequencing", text: "Release Sequencing", level: 2}
+  - path: "docs/archive/migrations/tracker-egress-refusal.md"
+    title: "Migration: Tracker Egress Refusal"
+    divio_type: "how-to"
+    abstract: "Why every existing beads/fp tracker binding now needs a recorded consent decision, what the two channels are, and how to remediate each refusing state."
+    anchors:
+    - {slug: "what-changed-and-why-it-breaks-you", text: "What Changed and Why It Breaks You", level: 2}
+    - {slug: "the-two-consent-channels-and-what-absence-means-at-each", text: "The Two Consent Channels, and What Absence Means at Each", level: 2}
+    - {slug: "how-to-tell-which-channel-is-refusing-you", text: "How to Tell Which Channel Is Refusing You", level: 2}
+    - {slug: "the-three-channel-1-states-and-their-remedies", text: "The Three Channel-1 States and Their Remedies", level: 2}
+    - {slug: "the-identity-less-checkout", text: "The Identity-less Checkout", level: 2}
+    - {slug: "what-permitted-does-and-does-not-do", text: "What `permitted` Does and Does Not Do", level: 2}
+    - {slug: "the-map-list-split", text: "The `map list` Split", level: 2}
+    - {slug: "a-typo-refuses", text: "A Typo Refuses", level: 2}
+    - {slug: "which-commands-are-gated", text: "Which Commands Are Gated", level: 2}
+    - {slug: "a-recorded-decision-outlives-its-binding", text: "A Recorded Decision Outlives Its Binding", level: 2}
+    - {slug: "related-documentation", text: "Related Documentation", level: 2}
   - path: "docs/archive/operations/internal-hosted-readiness.md"
     title: "Internal Hosted-Readiness Mode (Removed)"
     divio_type: "how-to"
@@ -12005,16 +12020,6 @@ pages:
     - {slug: "non-page-artifacts", text: "Non-page artifacts", level: 2}
     - {slug: "repo-owned-workflow-commands", text: "Repo-owned workflow commands", level: 2}
     - {slug: "see-also", text: "See also", level: 2}
-  - path: "docs/development/agent-fleet.md"
-    title: "The SkyKitty Agent Fleet"
-    divio_type: "explanation"
-    abstract: "SkyKitty, the Spec Kitty company agent fleet: its roles and the ready-for-squad handshake that hands a PR from the implementer to the review squad and CI."
-    anchors:
-    - {slug: "skykitty-is-the-fleet-spec-kitty-is-the-toolkit", text: "SkyKitty is the fleet; Spec Kitty is the toolkit", level: 2}
-    - {slug: "roles-in-the-fleet", text: "Roles in the fleet", level: 2}
-    - {slug: "the-ready-for-squad-handshake", text: "The `ready-for-squad` handshake", level: 2}
-    - {slug: "related-pr-workflow-labels", text: "Related PR-workflow labels", level: 3}
-    - {slug: "see-also", text: "See also", level: 2}
   - path: "docs/development/analysis-report-transactions.md"
     title: "Analysis report transactions"
     divio_type: "reference"
@@ -12042,7 +12047,7 @@ pages:
     - {slug: "troubleshooting-shared-package-import-issues", text: "Troubleshooting Shared Package Import Issues", level: 3}
     - {slug: "how-test-isolation-works", text: "How Test Isolation Works", level: 3}
     - {slug: "submitting-a-pull-request", text: "Submitting a pull request", level: 2}
-    - {slug: "label-driven-fleet-workflow", text: "Label-driven fleet workflow", level: 2}
+    - {slug: "issue-and-pull-request-labels", text: "Issue and pull-request labels", level: 2}
     - {slug: "maintainer-guides", text: "Maintainer guides", level: 2}
     - {slug: "development-workflow", text: "Development workflow", level: 2}
     - {slug: "release-process", text: "Release Process", level: 2}
@@ -12238,7 +12243,7 @@ pages:
   - path: "docs/development/how-to/local-overrides.md"
     title: "Local Overrides for Cross-Package Development"
     divio_type: "how-to"
-    abstract: "Dev-only patterns for editable cross-package installs of spec-kitty-events and -tracker, and why committing [tool.uv.sources] path overrides in pyproject.toml is prohibited."
+    abstract: "Dev-only patterns for editable cross-package installs of spec-kitty-events, and why committing [tool.uv.sources] path overrides in pyproject.toml is prohibited."
     anchors:
     - {slug: "pattern-a-ad-hoc-editable-installs", text: "Pattern A — ad-hoc editable installs", level: 2}
     - {slug: "pattern-b-a-personal-pyproject-local-toml", text: "Pattern B — a personal `pyproject.local.toml`", level: 2}
@@ -12247,7 +12252,7 @@ pages:
   - path: "docs/development/how-to/manage-issue-tracker.md"
     title: "Managing the Issue Tracker"
     divio_type: "how-to"
-    abstract: "Conventions for the Spec Kitty issue tracker: epics vs meta-trackers, sub-issue parenting, dependencies, triage, the label taxonomy, and the label-driven fleet workflow."
+    abstract: "Conventions for the Spec Kitty issue tracker: epics vs meta-trackers, sub-issue parenting, dependencies, triage, and the label taxonomy."
     anchors:
     - {slug: "functional-epics-versus-meta-trackers", text: "Functional epics versus meta-trackers", level: 2}
     - {slug: "parent-and-child-are-native-sub-issue-links", text: "Parent and child are native sub-issue links", level: 2}
@@ -12274,10 +12279,6 @@ pages:
     - {slug: "lifecycle-community-labels", text: "Lifecycle & community labels", level: 3}
     - {slug: "grouping-labels-documented-above", text: "Grouping labels (documented above)", level: 3}
     - {slug: "issue-workflow-state-labels", text: "Issue workflow-state labels", level: 2}
-    - {slug: "label-driven-fleet-workflow", text: "Label-driven fleet workflow", level: 2}
-    - {slug: "the-status-lifecycle-issues", text: "The `status:*` lifecycle (issues)", level: 3}
-    - {slug: "admission-from-label-to-vm", text: "Admission: from label to VM", level: 3}
-    - {slug: "pr-lane-labels-review-and-landing-historical-labels-deleted", text: "PR-lane labels (review and landing; historical, labels deleted)", level: 3}
     - {slug: "see-also", text: "See also", level: 2}
   - path: "docs/development/how-to/pr-landing.md"
     title: "Landing Contributor PRs: The Maintainer Runbook"
@@ -12286,7 +12287,7 @@ pages:
     anchors:
     - {slug: "the-workflow-at-a-glance", text: "The workflow at a glance", level: 2}
     - {slug: "before-you-claim-check-the-pr-is-handed-off-and-worth-landing", text: "Before you claim: check the PR is handed off and worth landing", level: 2}
-    - {slug: "prs-prepared-by-the-skykitty-fleet", text: "PRs prepared by the SkyKitty fleet", level: 3}
+    - {slug: "generated-docs-surfaces-after-a-rebase", text: "Generated docs surfaces after a rebase", level: 3}
     - {slug: "1-claim-before-touching", text: "1. Claim before touching", level: 2}
     - {slug: "2-one-isolated-worktree-per-pr", text: "2. One isolated worktree per PR", level: 2}
     - {slug: "3-rebase-onto-current-upstream-main-first", text: "3. Rebase onto current upstream/main first", level: 2}
@@ -14556,22 +14557,6 @@ pages:
     - {slug: "developer-workflows", text: "Developer workflows", level: 2}
     - {slug: "why-this-happened", text: "Why this happened", level: 2}
     - {slug: "supersedes", text: "Supersedes", level: 2}
-  - path: "docs/migrations/tracker-egress-refusal.md"
-    title: "Migration: Tracker Egress Refusal"
-    divio_type: "how-to"
-    abstract: "Why every existing beads/fp tracker binding now needs a recorded consent decision, what the two channels are, and how to remediate each refusing state."
-    anchors:
-    - {slug: "what-changed-and-why-it-breaks-you", text: "What Changed and Why It Breaks You", level: 2}
-    - {slug: "the-two-consent-channels-and-what-absence-means-at-each", text: "The Two Consent Channels, and What Absence Means at Each", level: 2}
-    - {slug: "how-to-tell-which-channel-is-refusing-you", text: "How to Tell Which Channel Is Refusing You", level: 2}
-    - {slug: "the-three-channel-1-states-and-their-remedies", text: "The Three Channel-1 States and Their Remedies", level: 2}
-    - {slug: "the-identity-less-checkout", text: "The Identity-less Checkout", level: 2}
-    - {slug: "what-permitted-does-and-does-not-do", text: "What `permitted` Does and Does Not Do", level: 2}
-    - {slug: "the-map-list-split", text: "The `map list` Split", level: 2}
-    - {slug: "a-typo-refuses", text: "A Typo Refuses", level: 2}
-    - {slug: "which-commands-are-gated", text: "Which Commands Are Gated", level: 2}
-    - {slug: "a-recorded-decision-outlives-its-binding", text: "A Recorded Decision Outlives Its Binding", level: 2}
-    - {slug: "related-documentation", text: "Related Documentation", level: 2}
   - path: "docs/migrations/upgrade-floor.md"
     title: "Upgrading a Project Older Than 3.2.7"
     divio_type: "how-to"

@@ -1466,6 +1466,12 @@
   owning_workstream: none
   current_target: true
   notes: null
+- path: docs/adr/4.x/2026-12-17-1-the-tracker-integration-is-retired.md
+  tag: current
+  divio_type: none
+  owning_workstream: none
+  current_target: true
+  notes: null
 - path: docs/adr/4.x/README.md
   tag: current
   divio_type: none
@@ -2241,6 +2247,12 @@
   current_target: true
   notes: null
 - path: docs/archive/migrations/teamspace-mission-state-repair.md
+  tag: current
+  divio_type: how-to
+  owning_workstream: none
+  current_target: true
+  notes: null
+- path: docs/archive/migrations/tracker-egress-refusal.md
   tag: current
   divio_type: how-to
   owning_workstream: none
@@ -3950,12 +3962,6 @@
   owning_workstream: none
   current_target: true
   notes: null
-- path: docs/development/agent-fleet.md
-  tag: current
-  divio_type: explanation
-  owning_workstream: none
-  current_target: true
-  notes: null
 - path: docs/development/analysis-report-transactions.md
   tag: current
   divio_type: reference
@@ -4947,12 +4953,6 @@
   current_target: true
   notes: null
 - path: docs/migrations/shared-package-boundary-cutover.md
-  tag: current
-  divio_type: how-to
-  owning_workstream: none
-  current_target: true
-  notes: null
-- path: docs/migrations/tracker-egress-refusal.md
   tag: current
   divio_type: how-to
   owning_workstream: none
