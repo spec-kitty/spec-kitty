@@ -1,0 +1,174 @@
+{
+  "mission": "core-consumes-only-01MA3P9W",
+  "base_sha": "37ebc75699db60089e3cde51c4ca004a28c05609",
+  "command": "python tests/_support/base_capture.py --at 37ebc75699db60089e3cde51c4ca004a28c05609",
+  "what": "modules the cut deletes, census roots, moves and build evidence",
+  "modules": [
+    {
+      "path": "src/charter",
+      "python_name": "charter",
+      "kind": "package",
+      "tracked_files": 423,
+      "lines": 96561
+    },
+    {
+      "path": "src/specify_cli/charter_runtime",
+      "python_name": "specify_cli.charter_runtime",
+      "kind": "package",
+      "tracked_files": 22,
+      "lines": 4673
+    },
+    {
+      "path": "src/specify_cli/charter_packs",
+      "python_name": "specify_cli.charter_packs",
+      "kind": "package",
+      "tracked_files": 13,
+      "lines": 2843
+    },
+    {
+      "path": "src/specify_cli/charter_pack_synthesizer",
+      "python_name": "specify_cli.charter_pack_synthesizer",
+      "kind": "package",
+      "tracked_files": 4,
+      "lines": 1320
+    },
+    {
+      "path": "src/specify_cli/mission_step_contracts",
+      "python_name": "specify_cli.mission_step_contracts",
+      "kind": "package",
+      "tracked_files": 3,
+      "lines": 886
+    },
+    {
+      "path": "src/specify_cli/drg_writers",
+      "python_name": "specify_cli.drg_writers",
+      "kind": "package",
+      "tracked_files": 2,
+      "lines": 239
+    },
+    {
+      "path": "src/kernel/activation_ledger_store.py",
+      "python_name": "kernel.activation_ledger_store",
+      "kind": "module",
+      "tracked_files": 1,
+      "lines": 351
+    },
+    {
+      "path": "src/kernel/charter_pack_paths.py",
+      "python_name": "kernel.charter_pack_paths",
+      "kind": "module",
+      "tracked_files": 1,
+      "lines": 111
+    },
+    {
+      "path": "src/kernel/pack_tiers.py",
+      "python_name": "kernel.pack_tiers",
+      "kind": "module",
+      "tracked_files": 1,
+      "lines": 87
+    },
+    {
+      "path": "src/specify_cli/lanes/lane_packs.py",
+      "python_name": "specify_cli.lanes.lane_packs",
+      "kind": "module",
+      "tracked_files": 1,
+      "lines": 93
+    }
+  ],
+  "census_import_roots": [
+    "charter",
+    "kernel.activation_ledger_store",
+    "kernel.charter_pack_paths",
+    "kernel.pack_tiers",
+    "specify_cli.charter_pack_synthesizer",
+    "specify_cli.charter_packs",
+    "specify_cli.charter_runtime",
+    "specify_cli.drg_writers",
+    "specify_cli.lanes.lane_packs",
+    "specify_cli.mission_step_contracts"
+  ],
+  "moves": [
+    {
+      "from": "src/charter/offering/skills",
+      "to": "src/specify_cli/assets/skills"
+    },
+    {
+      "from": "src/charter/offering/templates",
+      "to": "src/specify_cli/assets/templates"
+    },
+    {
+      "from": "src/charter/offering/schemas/occurrence-map.schema.yaml",
+      "to": "src/specify_cli/assets/schemas/occurrence-map.schema.yaml"
+    },
+    {
+      "from": "src/charter/hasher.py",
+      "to": "src/kernel/hasher.py"
+    },
+    {
+      "from": "src/charter/activation/invocation_context.py",
+      "to": "src/runtime/invocation_context.py"
+    },
+    {
+      "from": "src/charter/bundle.py::CHARTER_MD, CHARTER_YAML",
+      "to": "src/kernel/paths.py"
+    },
+    {
+      "from": "src/specify_cli/charter_runtime/lint/findings.py::SEVERITY_ORDER",
+      "to": "src/specify_cli/analysis_report.py"
+    }
+  ],
+  "retired_skills": [
+    "spk-charter-profile-load",
+    "spk-charter-governance",
+    "spec-kitty",
+    "spec-kitty-runtime-next",
+    "spk-admin-agent-config",
+    "spec-kitty-mission-system",
+    "spk-practice-semantic-compression"
+  ],
+  "build_evidence": [
+    {
+      "path": "Makefile::sync-packs",
+      "what": "make target fetching the pinned pack tree; also dropped from dev-setup"
+    },
+    {
+      "path": "scripts/sync_packs.py",
+      "what": "the sync-packs script"
+    },
+    {
+      "path": "packs/built-in.source.yaml",
+      "what": "the built-in pack pin"
+    },
+    {
+      "path": "hatch_build.py",
+      "what": "the wheel/sdist build hook that fetched, verified and shipped packs/built-in"
+    },
+    {
+      "path": "pyproject.toml::[tool.hatch.build.hooks.custom]",
+      "what": "the hook registration"
+    },
+    {
+      "path": ".github/actions/sync-packs",
+      "what": "composite action running sync-packs in CI"
+    },
+    {
+      "path": ".github/actions/restore-open-packs",
+      "what": "composite action restoring the open-packs cache in CI"
+    }
+  ],
+  "build_callers_left_for_wp05": [
+    ".github/actions/warmup/action.yml",
+    ".github/workflows/ci-aggregate.yml",
+    ".github/workflows/ci-nightly.yml",
+    ".github/workflows/ci-quality.yml",
+    ".github/workflows/ci-router.yml",
+    ".github/workflows/ci-shard-recapture.yml",
+    ".github/workflows/ci-windows.yml",
+    ".github/workflows/docs-index-regen.yml",
+    ".github/workflows/packs.yml",
+    ".github/workflows/release-readiness.yml",
+    ".github/workflows/release.yml",
+    "scripts/dev/cloud-session-setup.sh",
+    "scripts/docs/staleness_audit.py"
+  ]
+}

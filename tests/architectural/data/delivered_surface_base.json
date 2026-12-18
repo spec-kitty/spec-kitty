@@ -1,0 +1,5490 @@
+{
+  "mission": "core-consumes-only-01MA3P9W",
+  "base_sha": "37ebc75699db60089e3cde51c4ca004a28c05609",
+  "command": "python tests/_support/base_capture.py --at 37ebc75699db60089e3cde51c4ca004a28c05609",
+  "what": "every file `init --ai <agent> --non-interactive` installs, per agent, by category",
+  "roots": {
+    "project": "the directory init ran in",
+    "home": "the isolated HOME (user-global installs)"
+  },
+  "agents": {
+    "claude": [
+      {
+        "path": "home/.claude/commands/spec-kitty.accept.md",
+        "category": "command_file"
+      },
+      {
+        "path": "home/.claude/commands/spec-kitty.analyze.md",
+        "category": "command_file"
+      },
+      {
+        "path": "home/.claude/commands/spec-kitty.charter.md",
+        "category": "command_file"
+      },
+      {
+        "path": "home/.claude/commands/spec-kitty.consolidate.md",
+        "category": "command_file"
+      },
+      {
+        "path": "home/.claude/commands/spec-kitty.implement.md",
+        "category": "command_file"
+      },
+      {
+        "path": "home/.claude/commands/spec-kitty.plan.md",
+        "category": "command_file"
+      },
+      {
+        "path": "home/.claude/commands/spec-kitty.research.md",
+        "category": "command_file"
+      },
+      {
+        "path": "home/.claude/commands/spec-kitty.review.md",
+        "category": "command_file"
+      },
+      {
+        "path": "home/.claude/commands/spec-kitty.specify.md",
+        "category": "command_file"
+      },
+      {
+        "path": "home/.claude/commands/spec-kitty.status.md",
+        "category": "command_file"
+      },
+      {
+        "path": "home/.claude/commands/spec-kitty.tasks-finalize.md",
+        "category": "command_file"
+      },
+      {
+        "path": "home/.claude/commands/spec-kitty.tasks-outline.md",
+        "category": "command_file"
+      },
+      {
+        "path": "home/.claude/commands/spec-kitty.tasks-packages.md",
+        "category": "command_file"
+      },
+      {
+        "path": "home/.claude/commands/spec-kitty.tasks.md",
+        "category": "command_file"
+      },
+      {
+        "path": "home/.claude/skills/adversarial-squad/SKILL.md",
+        "category": "skill"
+      },
+      {
+        "path": "home/.claude/skills/spec-kitty-git-workflow/SKILL.md",
+        "category": "skill"
+      },
+      {
+        "path": "home/.claude/skills/spec-kitty-git-workflow/references/git-operations-matrix.md",
+        "category": "skill"
+      },
+      {
+        "path": "home/.claude/skills/spec-kitty-implement-review/SKILL.md",
+        "category": "skill"
+      },
+      {
+        "path": "home/.claude/skills/spec-kitty-implement-review/references/agent-dispatch-matrix.md",
+        "category": "skill"
+      },
+      {
+        "path": "home/.claude/skills/spec-kitty-implement-review/references/rejection-loop-checklist.md",
+        "category": "skill"
+      },
+      {
+        "path": "home/.claude/skills/spec-kitty-mission-review/SKILL.md",
+        "category": "skill"
+      },
+      {
+        "path": "home/.claude/skills/spec-kitty-mission-review/references/mission-review-fr-trace-guide.md",
+        "category": "skill"
+      },
+      {
+        "path": "home/.claude/skills/spec-kitty-mission-system/SKILL.md",
+        "category": "skill"
+      },
+      {
+        "path": "home/.claude/skills/spec-kitty-mission-system/references/mission-comparison-matrix.md",
+        "category": "skill"
+      },
+      {
+        "path": "home/.claude/skills/spec-kitty-orchestrator-api-operator/SKILL.md",
+        "category": "skill"
+      },
+      {
+        "path": "home/.claude/skills/spec-kitty-orchestrator-api-operator/references/host-boundary-rules.md",
+        "category": "skill"
+      },
+      {
+        "path": "home/.claude/skills/spec-kitty-orchestrator-api-operator/references/orchestrator-api-contract.md",
+        "category": "skill"
+      },
+      {
+        "path": "home/.claude/skills/spec-kitty-program-orchestrate/SKILL.md",
+        "category": "skill"
+      },
+      {
+        "path": "home/.claude/skills/spec-kitty-runtime-next/SKILL.md",
+        "category": "skill"
+      },
+      {
+        "path": "home/.claude/skills/spec-kitty-runtime-next/references/blocked-state-recovery.md",
+        "category": "skill"
+      },
+      {
+        "path": "home/.claude/skills/spec-kitty-runtime-next/references/runtime-result-taxonomy.md",
+        "category": "skill"
+      },
+      {
+        "path": "home/.claude/skills/spec-kitty-runtime-review/SKILL.md",
+        "category": "skill"
+      },
+      {
+        "path": "home/.claude/skills/spec-kitty-runtime-review/references/review-checklist.md",
+        "category": "skill"
+      },
+      {
+        "path": "home/.claude/skills/spec-kitty-setup-doctor/SKILL.md",
+        "category": "skill"
+      },
+      {
+        "path": "home/.claude/skills/spec-kitty-setup-doctor/references/agent-path-matrix.md",
+        "category": "skill"
+      },
+      {
+        "path": "home/.claude/skills/spec-kitty-setup-doctor/references/common-failure-signatures.md",
+        "category": "skill"
+      },
+      {
+        "path": "home/.claude/skills/spec-kitty-setup-doctor/scripts/.gitkeep",
+        "category": "skill"
+      },
+      {
+        "path": "home/.claude/skills/spec-kitty/SKILL.md",
+        "category": "skill"
+      },
+      {
+        "path": "home/.claude/skills/spk-admin-agent-config/SKILL.md",
+        "category": "skill"
+      },
+      {
+        "path": "home/.claude/skills/spk-admin-git-workflow/SKILL.md",
+        "category": "skill"
+      },
+      {
+        "path": "home/.claude/skills/spk-admin-setup-doctor/SKILL.md",
+        "category": "skill"
+      },
+      {
+        "path": "home/.claude/skills/spk-admin-upgrade/SKILL.md",
+        "category": "skill"
+      },
+      {
+        "path": "home/.claude/skills/spk-charter-glossary/SKILL.md",
+        "category": "skill"
+      },
+      {
+        "path": "home/.claude/skills/spk-charter-glossary/references/glossary-field-guide.md",
+        "category": "skill"
+      },
+      {
+        "path": "home/.claude/skills/spk-charter-glossary/references/glossary-workflow.md",
+        "category": "skill"
+      },
+      {
+        "path": "home/.claude/skills/spk-charter-glossary/references/semantic-drift-examples.md",
+        "category": "skill"
+      },
+      {
+        "path": "home/.claude/skills/spk-charter-governance/SKILL.md",
+        "category": "skill"
+      },
+      {
+        "path": "home/.claude/skills/spk-charter-governance/references/charter-artifact-structure.md",
+        "category": "skill"
+      },
+      {
+        "path": "home/.claude/skills/spk-charter-governance/references/charter-command-map.md",
+        "category": "skill"
+      },
+      {
+        "path": "home/.claude/skills/spk-charter-governance/references/charter-governance-workflow.md",
+        "category": "skill"
+      },
+      {
+        "path": "home/.claude/skills/spk-charter-profile-load/SKILL.md",
+        "category": "skill"
+      },
+      {
+        "path": "home/.claude/skills/spk-charter-profile-load/references/profile-load-mechanics.md",
+        "category": "skill"
+      },
+      {
+        "path": "home/.claude/skills/spk-charter-spdd-reasons/SKILL.md",
+        "category": "skill"
+      },
+      {
+        "path": "home/.claude/skills/spk-charter-spdd-reasons/references/reasons-canvas-workflow.md",
+        "category": "skill"
+      },
+      {
+        "path": "home/.claude/skills/spk-gate-accept/SKILL.md",
+        "category": "skill"
+      },
+      {
+        "path": "home/.claude/skills/spk-gate-consolidate/SKILL.md",
+        "category": "skill"
+      },
+      {
+        "path": "home/.claude/skills/spk-gate-mission-review/SKILL.md",
+        "category": "skill"
+      },
+      {
+        "path": "home/.claude/skills/spk-gate-retrospective/SKILL.md",
+        "category": "skill"
+      },
+      {
+        "path": "home/.claude/skills/spk-integrate-orchestrator-api/SKILL.md",
+        "category": "skill"
+      },
+      {
+        "path": "home/.claude/skills/spk-meta-skill-authoring/SKILL.md",
+        "category": "skill"
+      },
+      {
+        "path": "home/.claude/skills/spk-meta-skill-map/SKILL.md",
+        "category": "skill"
+      },
+      {
+        "path": "home/.claude/skills/spk-meta-skill-map/references/spk-skill-map.md",
+        "category": "skill"
+      },
+      {
+        "path": "home/.claude/skills/spk-mission-documentation/SKILL.md",
+        "category": "skill"
+      },
+      {
+        "path": "home/.claude/skills/spk-mission-plan/SKILL.md",
+        "category": "skill"
+      },
+      {
+        "path": "home/.claude/skills/spk-mission-research/SKILL.md",
+        "category": "skill"
+      },
+      {
+        "path": "home/.claude/skills/spk-mission-specify/SKILL.md",
+        "category": "skill"
+      },
+      {
+        "path": "home/.claude/skills/spk-mission-tasks/SKILL.md",
+        "category": "skill"
+      },
+      {
+        "path": "home/.claude/skills/spk-mission-types/SKILL.md",
+        "category": "skill"
+      },
+      {
+        "path": "home/.claude/skills/spk-practice-bulk-edit/SKILL.md",
+        "category": "skill"
+      },
+      {
+        "path": "home/.claude/skills/spk-practice-bulk-edit/references/bulk-edit-workflow.md",
+        "category": "skill"
+      },
+      {
+        "path": "home/.claude/skills/spk-practice-semantic-compression/SKILL.md",
+        "category": "skill"
+      },
+      {
+        "path": "home/.claude/skills/spk-practice-show-me/SKILL.md",
+        "category": "skill"
+      },
+      {
+        "path": "home/.claude/skills/spk-practice-show-me/assets/MERMAID_DIAGRAMMING.md",
+        "category": "skill"
+      },
+      {
+        "path": "home/.claude/skills/spk-practice-show-me/assets/PLANTUML_DIAGRAMMING.md",
+        "category": "skill"
+      },
+      {
+        "path": "home/.claude/skills/spk-practice-show-me/assets/mermaid-theme-bluegray-conversation-template.md",
+        "category": "skill"
+      },
+      {
+        "path": "home/.claude/skills/spk-practice-show-me/assets/mermaid-theme-common-template.md",
+        "category": "skill"
+      },
+      {
+        "path": "home/.claude/skills/spk-practice-show-me/references/humanlayer-origin-and-license.md",
+        "category": "skill"
+      },
+      {
+        "path": "home/.claude/skills/spk-practice-show-me/references/spec-kitty-diagram-sources.md",
+        "category": "skill"
+      },
+      {
+        "path": "home/.claude/skills/spk-run-blocked-recovery/SKILL.md",
+        "category": "skill"
+      },
+      {
+        "path": "home/.claude/skills/spk-run-implement-review/SKILL.md",
+        "category": "skill"
+      },
+      {
+        "path": "home/.claude/skills/spk-run-next/SKILL.md",
+        "category": "skill"
+      },
+      {
+        "path": "home/.claude/skills/spk-run-program-orchestrate/SKILL.md",
+        "category": "skill"
+      },
+      {
+        "path": "home/.claude/skills/spk-run-review-wp/SKILL.md",
+        "category": "skill"
+      },
+      {
+        "path": "home/.claude/skills/spk-run-verdict-capture/SKILL.md",
+        "category": "skill"
+      },
+      {
+        "path": "home/.claude/skills/spk-start-agent-surface/SKILL.md",
+        "category": "skill"
+      },
+      {
+        "path": "home/.claude/skills/spk-start-command-map/SKILL.md",
+        "category": "skill"
+      },
+      {
+        "path": "home/.claude/skills/spk-start-command-map/references/command-map.md",
+        "category": "skill"
+      },
+      {
+        "path": "home/.claude/skills/spk-start-first-mission/SKILL.md",
+        "category": "skill"
+      },
+      {
+        "path": "home/.claude/skills/spk-start-here/SKILL.md",
+        "category": "skill"
+      },
+      {
+        "path": "home/.kittify/missions/documentation/README.md",
+        "category": "mission_assets"
+      },
+      {
+        "path": "home/.kittify/missions/documentation/actions/accept/index.yaml",
+        "category": "mission_assets"
+      },
+      {
+        "path": "home/.kittify/missions/documentation/actions/audit/index.yaml",
+        "category": "mission_assets"
+      },
+      {
+        "path": "home/.kittify/missions/documentation/actions/design/index.yaml",
+        "category": "mission_assets"
+      },
+      {
+        "path": "home/.kittify/missions/documentation/actions/discover/index.yaml",
+        "category": "mission_assets"
+      },
+      {
+        "path": "home/.kittify/missions/documentation/actions/generate/index.yaml",
+        "category": "mission_assets"
+      },
+      {
+        "path": "home/.kittify/missions/documentation/actions/publish/index.yaml",
+        "category": "mission_assets"
+      },
+      {
+        "path": "home/.kittify/missions/documentation/actions/retrospect/index.yaml",
+        "category": "mission_assets"
+      },
+      {
+        "path": "home/.kittify/missions/documentation/actions/validate/index.yaml",
+        "category": "mission_assets"
+      },
+      {
+        "path": "home/.kittify/missions/documentation/expected-artifacts.yaml",
+        "category": "mission_assets"
+      },
+      {
+        "path": "home/.kittify/missions/documentation/governance-profile.yaml",
+        "category": "mission_assets"
+      },
+      {
+        "path": "home/.kittify/missions/documentation/mission-runtime.yaml",
+        "category": "mission_assets"
+      },
+      {
+        "path": "home/.kittify/missions/documentation/mission.yaml",
+        "category": "mission_assets"
+      },
+      {
+        "path": "home/.kittify/missions/documentation/templates/README.md",
+        "category": "mission_assets"
+      },
+      {
+        "path": "home/.kittify/missions/documentation/templates/divio/README.md",
+        "category": "mission_assets"
+      },
+      {
+        "path": "home/.kittify/missions/documentation/templates/divio/explanation-template.md",
+        "category": "mission_assets"
+      },
+      {
+        "path": "home/.kittify/missions/documentation/templates/divio/howto-template.md",
+        "category": "mission_assets"
+      },
+      {
+        "path": "home/.kittify/missions/documentation/templates/divio/reference-template.md",
+        "category": "mission_assets"
+      },
+      {
+        "path": "home/.kittify/missions/documentation/templates/divio/tutorial-template.md",
+        "category": "mission_assets"
+      },
+      {
+        "path": "home/.kittify/missions/documentation/templates/documentation-plan-template.md",
+        "category": "mission_assets"
+      },
+      {
+        "path": "home/.kittify/missions/documentation/templates/documentation-spec-template.md",
+        "category": "mission_assets"
+      },
+      {
+        "path": "home/.kittify/missions/documentation/templates/generators/README.md",
+        "category": "mission_assets"
+      },
+      {
+        "path": "home/.kittify/missions/documentation/templates/generators/jsdoc.json.template",
+        "category": "mission_assets"
+      },
+      {
+        "path": "home/.kittify/missions/documentation/templates/generators/sphinx-conf.py.template",
+        "category": "mission_assets"
+      },
+      {
+        "path": "home/.kittify/missions/documentation/templates/release-template.md",
+        "category": "mission_assets"
+      },
+      {
+        "path": "home/.kittify/missions/documentation/templates/task-prompt-template.md",
+        "category": "mission_assets"
+      },
+      {
+        "path": "home/.kittify/missions/documentation/templates/tasks-template.md",
+        "category": "mission_assets"
+      },
+      {
+        "path": "home/.kittify/missions/plan/README.md",
+        "category": "mission_assets"
+      },
+      {
+        "path": "home/.kittify/missions/plan/actions/plan/index.yaml",
+        "category": "mission_assets"
+      },
+      {
+        "path": "home/.kittify/missions/plan/actions/research/index.yaml",
+        "category": "mission_assets"
+      },
+      {
+        "path": "home/.kittify/missions/plan/actions/review/index.yaml",
+        "category": "mission_assets"
+      },
+      {
+        "path": "home/.kittify/missions/plan/actions/specify/index.yaml",
+        "category": "mission_assets"
+      },
+      {
+        "path": "home/.kittify/missions/plan/expected-artifacts.yaml",
+        "category": "mission_assets"
+      },
+      {
+        "path": "home/.kittify/missions/plan/governance-profile.yaml",
+        "category": "mission_assets"
+      },
+      {
+        "path": "home/.kittify/missions/plan/mission-runtime.yaml",
+        "category": "mission_assets"
+      },
+      {
+        "path": "home/.kittify/missions/plan/mission.yaml",
+        "category": "mission_assets"
+      },
+      {
+        "path": "home/.kittify/missions/plan/templates/.gitkeep",
+        "category": "mission_assets"
+      },
+      {
+        "path": "home/.kittify/missions/plan/templates/README.md",
+        "category": "mission_assets"
+      },
+      {
+        "path": "home/.kittify/missions/plan/templates/plan-plan-skeleton.md",
+        "category": "mission_assets"
+      },
+      {
+        "path": "home/.kittify/missions/plan/templates/plan-spec-skeleton.md",
+        "category": "mission_assets"
+      },
+      {
+        "path": "home/.kittify/missions/research/README.md",
+        "category": "mission_assets"
+      },
+      {
+        "path": "home/.kittify/missions/research/actions/gathering/index.yaml",
+        "category": "mission_assets"
+      },
+      {
+        "path": "home/.kittify/missions/research/actions/methodology/index.yaml",
+        "category": "mission_assets"
+      },
+      {
+        "path": "home/.kittify/missions/research/actions/output/index.yaml",
+        "category": "mission_assets"
+      },
+      {
+        "path": "home/.kittify/missions/research/actions/retrospect/index.yaml",
+        "category": "mission_assets"
+      },
+      {
+        "path": "home/.kittify/missions/research/actions/scoping/index.yaml",
+        "category": "mission_assets"
+      },
+      {
+        "path": "home/.kittify/missions/research/actions/synthesis/index.yaml",
+        "category": "mission_assets"
+      },
+      {
+        "path": "home/.kittify/missions/research/expected-artifacts.yaml",
+        "category": "mission_assets"
+      },
+      {
+        "path": "home/.kittify/missions/research/governance-profile.yaml",
+        "category": "mission_assets"
+      },
+      {
+        "path": "home/.kittify/missions/research/mission-runtime.yaml",
+        "category": "mission_assets"
+      },
+      {
+        "path": "home/.kittify/missions/research/mission.yaml",
+        "category": "mission_assets"
+      },
+      {
+        "path": "home/.kittify/missions/research/templates/README.md",
+        "category": "mission_assets"
+      },
+      {
+        "path": "home/.kittify/missions/research/templates/data-model-template.md",
+        "category": "mission_assets"
+      },
+      {
+        "path": "home/.kittify/missions/research/templates/research-plan-template.md",
+        "category": "mission_assets"
+      },
+      {
+        "path": "home/.kittify/missions/research/templates/research-spec-template.md",
+        "category": "mission_assets"
+      },
+      {
+        "path": "home/.kittify/missions/research/templates/research-template.md",
+        "category": "mission_assets"
+      },
+      {
+        "path": "home/.kittify/missions/research/templates/research/README.md",
+        "category": "mission_assets"
+      },
+      {
+        "path": "home/.kittify/missions/research/templates/research/evidence-log.csv",
+        "category": "mission_assets"
+      },
+      {
+        "path": "home/.kittify/missions/research/templates/research/source-register.csv",
+        "category": "mission_assets"
+      },
+      {
+        "path": "home/.kittify/missions/research/templates/task-prompt-template.md",
+        "category": "mission_assets"
+      },
+      {
+        "path": "home/.kittify/missions/research/templates/tasks-template.md",
+        "category": "mission_assets"
+      },
+      {
+        "path": "home/.kittify/missions/software-dev/README.md",
+        "category": "mission_assets"
+      },
+      {
+        "path": "home/.kittify/missions/software-dev/actions/implement/index.yaml",
+        "category": "mission_assets"
+      },
+      {
+        "path": "home/.kittify/missions/software-dev/actions/plan/index.yaml",
+        "category": "mission_assets"
+      },
+      {
+        "path": "home/.kittify/missions/software-dev/actions/retrospect/index.yaml",
+        "category": "mission_assets"
+      },
+      {
+        "path": "home/.kittify/missions/software-dev/actions/review/index.yaml",
+        "category": "mission_assets"
+      },
+      {
+        "path": "home/.kittify/missions/software-dev/actions/specify/index.yaml",
+        "category": "mission_assets"
+      },
+      {
+        "path": "home/.kittify/missions/software-dev/actions/tasks/index.yaml",
+        "category": "mission_assets"
+      },
+      {
+        "path": "home/.kittify/missions/software-dev/expected-artifacts.yaml",
+        "category": "mission_assets"
+      },
+      {
+        "path": "home/.kittify/missions/software-dev/governance-profile.yaml",
+        "category": "mission_assets"
+      },
+      {
+        "path": "home/.kittify/missions/software-dev/mission-runtime.yaml",
+        "category": "mission_assets"
+      },
+      {
+        "path": "home/.kittify/missions/software-dev/mission.yaml",
+        "category": "mission_assets"
+      },
+      {
+        "path": "home/.kittify/missions/software-dev/templates/README.md",
+        "category": "mission_assets"
+      },
+      {
+        "path": "home/.kittify/missions/software-dev/templates/plan-template.md",
+        "category": "mission_assets"
+      },
+      {
+        "path": "home/.kittify/missions/software-dev/templates/spec-template.md",
+        "category": "mission_assets"
+      },
+      {
+        "path": "home/.kittify/missions/software-dev/templates/task-prompt-template.md",
+        "category": "mission_assets"
+      },
+      {
+        "path": "home/.kittify/missions/software-dev/templates/tasks-template.md",
+        "category": "mission_assets"
+      },
+      {
+        "path": "project/.claude/CLAUDE.md",
+        "category": "scaffold"
+      },
+      {
+        "path": "project/.claude/agents/analyst-annie.md",
+        "category": "agent_profile"
+      },
+      {
+        "path": "project/.claude/agents/architect-alphonso.md",
+        "category": "agent_profile"
+      },
+      {
+        "path": "project/.claude/agents/comms-cleo.md",
+        "category": "agent_profile"
+      },
+      {
+        "path": "project/.claude/agents/curator-carla.md",
+        "category": "agent_profile"
+      },
+      {
+        "path": "project/.claude/agents/debugger-debbie.md",
+        "category": "agent_profile"
+      },
+      {
+        "path": "project/.claude/agents/designer-dagmar.md",
+        "category": "agent_profile"
+      },
+      {
+        "path": "project/.claude/agents/diagram-daisy.md",
+        "category": "agent_profile"
+      },
+      {
+        "path": "project/.claude/agents/doctrine-daphne.md",
+        "category": "agent_profile"
+      },
+      {
+        "path": "project/.claude/agents/drupal-dries.md",
+        "category": "agent_profile"
+      },
+      {
+        "path": "project/.claude/agents/frontend-freddy.md",
+        "category": "agent_profile"
+      },
+      {
+        "path": "project/.claude/agents/generic-agent.md",
+        "category": "agent_profile"
+      },
+      {
+        "path": "project/.claude/agents/implementer-ivan.md",
+        "category": "agent_profile"
+      },
+      {
+        "path": "project/.claude/agents/java-jenny.md",
+        "category": "agent_profile"
+      },
+      {
+        "path": "project/.claude/agents/lexical-larry.md",
+        "category": "agent_profile"
+      },
+      {
+        "path": "project/.claude/agents/minutes-mahad.md",
+        "category": "agent_profile"
+      },
+      {
+        "path": "project/.claude/agents/node-norris.md",
+        "category": "agent_profile"
+      },
+      {
+        "path": "project/.claude/agents/paula-patterns.md",
+        "category": "agent_profile"
+      },
+      {
+        "path": "project/.claude/agents/planner-priti.md",
+        "category": "agent_profile"
+      },
+      {
+        "path": "project/.claude/agents/python-pedro.md",
+        "category": "agent_profile"
+      },
+      {
+        "path": "project/.claude/agents/randy-reducer.md",
+        "category": "agent_profile"
+      },
+      {
+        "path": "project/.claude/agents/researcher-robbie.md",
+        "category": "agent_profile"
+      },
+      {
+        "path": "project/.claude/agents/retrospective-facilitator.md",
+        "category": "agent_profile"
+      },
+      {
+        "path": "project/.claude/agents/reviewer-renata.md",
+        "category": "agent_profile"
+      },
+      {
+        "path": "project/.claude/agents/scribe-sally.md",
+        "category": "agent_profile"
+      },
+      {
+        "path": "project/.claude/agents/synthesizer-sam.md",
+        "category": "agent_profile"
+      },
+      {
+        "path": "project/.claude/settings.json",
+        "category": "scaffold"
+      },
+      {
+        "path": "project/.claude/skills/adversarial-squad/SKILL.md",
+        "category": "skill"
+      },
+      {
+        "path": "project/.claude/skills/spec-kitty-git-workflow/SKILL.md",
+        "category": "skill"
+      },
+      {
+        "path": "project/.claude/skills/spec-kitty-git-workflow/references/git-operations-matrix.md",
+        "category": "skill"
+      },
+      {
+        "path": "project/.claude/skills/spec-kitty-implement-review/SKILL.md",
+        "category": "skill"
+      },
+      {
+        "path": "project/.claude/skills/spec-kitty-implement-review/references/agent-dispatch-matrix.md",
+        "category": "skill"
+      },
+      {
+        "path": "project/.claude/skills/spec-kitty-implement-review/references/rejection-loop-checklist.md",
+        "category": "skill"
+      },
+      {
+        "path": "project/.claude/skills/spec-kitty-mission-review/SKILL.md",
+        "category": "skill"
+      },
+      {
+        "path": "project/.claude/skills/spec-kitty-mission-review/references/mission-review-fr-trace-guide.md",
+        "category": "skill"
+      },
+      {
+        "path": "project/.claude/skills/spec-kitty-mission-system/SKILL.md",
+        "category": "skill"
+      },
+      {
+        "path": "project/.claude/skills/spec-kitty-mission-system/references/mission-comparison-matrix.md",
+        "category": "skill"
+      },
+      {
+        "path": "project/.claude/skills/spec-kitty-orchestrator-api-operator/SKILL.md",
+        "category": "skill"
+      },
+      {
+        "path": "project/.claude/skills/spec-kitty-orchestrator-api-operator/references/host-boundary-rules.md",
+        "category": "skill"
+      },
+      {
+        "path": "project/.claude/skills/spec-kitty-orchestrator-api-operator/references/orchestrator-api-contract.md",
+        "category": "skill"
+      },
+      {
+        "path": "project/.claude/skills/spec-kitty-program-orchestrate/SKILL.md",
+        "category": "skill"
+      },
+      {
+        "path": "project/.claude/skills/spec-kitty-runtime-next/SKILL.md",
+        "category": "skill"
+      },
+      {
+        "path": "project/.claude/skills/spec-kitty-runtime-next/references/blocked-state-recovery.md",
+        "category": "skill"
+      },
+      {
+        "path": "project/.claude/skills/spec-kitty-runtime-next/references/runtime-result-taxonomy.md",
+        "category": "skill"
+      },
+      {
+        "path": "project/.claude/skills/spec-kitty-runtime-review/SKILL.md",
+        "category": "skill"
+      },
+      {
+        "path": "project/.claude/skills/spec-kitty-runtime-review/references/review-checklist.md",
+        "category": "skill"
+      },
+      {
+        "path": "project/.claude/skills/spec-kitty-setup-doctor/SKILL.md",
+        "category": "skill"
+      },
+      {
+        "path": "project/.claude/skills/spec-kitty-setup-doctor/references/agent-path-matrix.md",
+        "category": "skill"
+      },
+      {
+        "path": "project/.claude/skills/spec-kitty-setup-doctor/references/common-failure-signatures.md",
+        "category": "skill"
+      },
+      {
+        "path": "project/.claude/skills/spec-kitty/SKILL.md",
+        "category": "skill"
+      },
+      {
+        "path": "project/.claude/skills/spk-admin-agent-config/SKILL.md",
+        "category": "skill"
+      },
+      {
+        "path": "project/.claude/skills/spk-admin-git-workflow/SKILL.md",
+        "category": "skill"
+      },
+      {
+        "path": "project/.claude/skills/spk-admin-setup-doctor/SKILL.md",
+        "category": "skill"
+      },
+      {
+        "path": "project/.claude/skills/spk-admin-upgrade/SKILL.md",
+        "category": "skill"
+      },
+      {
+        "path": "project/.claude/skills/spk-charter-glossary/SKILL.md",
+        "category": "skill"
+      },
+      {
+        "path": "project/.claude/skills/spk-charter-glossary/references/glossary-field-guide.md",
+        "category": "skill"
+      },
+      {
+        "path": "project/.claude/skills/spk-charter-glossary/references/glossary-workflow.md",
+        "category": "skill"
+      },
+      {
+        "path": "project/.claude/skills/spk-charter-glossary/references/semantic-drift-examples.md",
+        "category": "skill"
+      },
+      {
+        "path": "project/.claude/skills/spk-charter-governance/SKILL.md",
+        "category": "skill"
+      },
+      {
+        "path": "project/.claude/skills/spk-charter-governance/references/charter-artifact-structure.md",
+        "category": "skill"
+      },
+      {
+        "path": "project/.claude/skills/spk-charter-governance/references/charter-command-map.md",
+        "category": "skill"
+      },
+      {
+        "path": "project/.claude/skills/spk-charter-governance/references/charter-governance-workflow.md",
+        "category": "skill"
+      },
+      {
+        "path": "project/.claude/skills/spk-charter-profile-load/SKILL.md",
+        "category": "skill"
+      },
+      {
+        "path": "project/.claude/skills/spk-charter-profile-load/references/profile-load-mechanics.md",
+        "category": "skill"
+      },
+      {
+        "path": "project/.claude/skills/spk-charter-spdd-reasons/SKILL.md",
+        "category": "skill"
+      },
+      {
+        "path": "project/.claude/skills/spk-charter-spdd-reasons/references/reasons-canvas-workflow.md",
+        "category": "skill"
+      },
+      {
+        "path": "project/.claude/skills/spk-gate-accept/SKILL.md",
+        "category": "skill"
+      },
+      {
+        "path": "project/.claude/skills/spk-gate-consolidate/SKILL.md",
+        "category": "skill"
+      },
+      {
+        "path": "project/.claude/skills/spk-gate-mission-review/SKILL.md",
+        "category": "skill"
+      },
+      {
+        "path": "project/.claude/skills/spk-gate-retrospective/SKILL.md",
+        "category": "skill"
+      },
+      {
+        "path": "project/.claude/skills/spk-integrate-orchestrator-api/SKILL.md",
+        "category": "skill"
+      },
+      {
+        "path": "project/.claude/skills/spk-meta-skill-authoring/SKILL.md",
+        "category": "skill"
+      },
+      {
+        "path": "project/.claude/skills/spk-meta-skill-map/SKILL.md",
+        "category": "skill"
+      },
+      {
+        "path": "project/.claude/skills/spk-meta-skill-map/references/spk-skill-map.md",
+        "category": "skill"
+      },
+      {
+        "path": "project/.claude/skills/spk-mission-documentation/SKILL.md",
+        "category": "skill"
+      },
+      {
+        "path": "project/.claude/skills/spk-mission-plan/SKILL.md",
+        "category": "skill"
+      },
+      {
+        "path": "project/.claude/skills/spk-mission-research/SKILL.md",
+        "category": "skill"
+      },
+      {
+        "path": "project/.claude/skills/spk-mission-specify/SKILL.md",
+        "category": "skill"
+      },
+      {
+        "path": "project/.claude/skills/spk-mission-tasks/SKILL.md",
+        "category": "skill"
+      },
+      {
+        "path": "project/.claude/skills/spk-mission-types/SKILL.md",
+        "category": "skill"
+      },
+      {
+        "path": "project/.claude/skills/spk-practice-bulk-edit/SKILL.md",
+        "category": "skill"
+      },
+      {
+        "path": "project/.claude/skills/spk-practice-bulk-edit/references/bulk-edit-workflow.md",
+        "category": "skill"
+      },
+      {
+        "path": "project/.claude/skills/spk-practice-semantic-compression/SKILL.md",
+        "category": "skill"
+      },
+      {
+        "path": "project/.claude/skills/spk-practice-show-me/SKILL.md",
+        "category": "skill"
+      },
+      {
+        "path": "project/.claude/skills/spk-practice-show-me/assets/MERMAID_DIAGRAMMING.md",
+        "category": "skill"
+      },
+      {
+        "path": "project/.claude/skills/spk-practice-show-me/assets/PLANTUML_DIAGRAMMING.md",
+        "category": "skill"
+      },
+      {
+        "path": "project/.claude/skills/spk-practice-show-me/assets/mermaid-theme-bluegray-conversation-template.md",
+        "category": "skill"
+      },
+      {
+        "path": "project/.claude/skills/spk-practice-show-me/assets/mermaid-theme-common-template.md",
+        "category": "skill"
+      },
+      {
+        "path": "project/.claude/skills/spk-practice-show-me/references/humanlayer-origin-and-license.md",
+        "category": "skill"
+      },
+      {
+        "path": "project/.claude/skills/spk-practice-show-me/references/spec-kitty-diagram-sources.md",
+        "category": "skill"
+      },
+      {
+        "path": "project/.claude/skills/spk-run-blocked-recovery/SKILL.md",
+        "category": "skill"
+      },
+      {
+        "path": "project/.claude/skills/spk-run-implement-review/SKILL.md",
+        "category": "skill"
+      },
+      {
+        "path": "project/.claude/skills/spk-run-next/SKILL.md",
+        "category": "skill"
+      },
+      {
+        "path": "project/.claude/skills/spk-run-program-orchestrate/SKILL.md",
+        "category": "skill"
+      },
+      {
+        "path": "project/.claude/skills/spk-run-review-wp/SKILL.md",
+        "category": "skill"
+      },
+      {
+        "path": "project/.claude/skills/spk-run-verdict-capture/SKILL.md",
+        "category": "skill"
+      },
+      {
+        "path": "project/.claude/skills/spk-start-agent-surface/SKILL.md",
+        "category": "skill"
+      },
+      {
+        "path": "project/.claude/skills/spk-start-command-map/SKILL.md",
+        "category": "skill"
+      },
+      {
+        "path": "project/.claude/skills/spk-start-command-map/references/command-map.md",
+        "category": "skill"
+      },
+      {
+        "path": "project/.claude/skills/spk-start-first-mission/SKILL.md",
+        "category": "skill"
+      },
+      {
+        "path": "project/.claude/skills/spk-start-here/SKILL.md",
+        "category": "skill"
+      },
+      {
+        "path": "project/.gitattributes",
+        "category": "scaffold"
+      },
+      {
+        "path": "project/.gitignore",
+        "category": "scaffold"
+      },
+      {
+        "path": "project/.kittify/AGENTS.md",
+        "category": "scaffold"
+      },
+      {
+        "path": "project/.kittify/agent_profiles_manifest.json",
+        "category": "state"
+      },
+      {
+        "path": "project/.kittify/canonical-events.jsonl",
+        "category": "state"
+      },
+      {
+        "path": "project/.kittify/charter/activation.yaml",
+        "category": "scaffold"
+      },
+      {
+        "path": "project/.kittify/config.yaml",
+        "category": "state"
+      },
+      {
+        "path": "project/.kittify/memory/058-architectural-review.md",
+        "category": "scaffold"
+      },
+      {
+        "path": "project/.kittify/memory/README.md",
+        "category": "scaffold"
+      },
+      {
+        "path": "project/.kittify/memory/available_tooling.md",
+        "category": "scaffold"
+      },
+      {
+        "path": "project/.kittify/memory/lane-base-vs-moving-upstream.md",
+        "category": "scaffold"
+      },
+      {
+        "path": "project/.kittify/memory/no-recursionerror-is-not-no-cycle.md",
+        "category": "scaffold"
+      },
+      {
+        "path": "project/.kittify/memory/sync-identity-form-split.md",
+        "category": "scaffold"
+      },
+      {
+        "path": "project/.kittify/memory/templates/POWERSHELL_SYNTAX.md",
+        "category": "scaffold"
+      },
+      {
+        "path": "project/.kittify/metadata.yaml",
+        "category": "state"
+      },
+      {
+        "path": "project/.kittify/migration-ledger.jsonl",
+        "category": "state"
+      },
+      {
+        "path": "project/.kittify/missions/README.md",
+        "category": "mission_assets"
+      },
+      {
+        "path": "project/.kittify/missions/built_in_step_contracts/__init__.py",
+        "category": "mission_assets"
+      },
+      {
+        "path": "project/.kittify/missions/built_in_step_contracts/documentation-accept.step-contract.yaml",
+        "category": "mission_assets"
+      },
+      {
+        "path": "project/.kittify/missions/built_in_step_contracts/documentation-audit.step-contract.yaml",
+        "category": "mission_assets"
+      },
+      {
+        "path": "project/.kittify/missions/built_in_step_contracts/documentation-design.step-contract.yaml",
+        "category": "mission_assets"
+      },
+      {
+        "path": "project/.kittify/missions/built_in_step_contracts/documentation-discover.step-contract.yaml",
+        "category": "mission_assets"
+      },
+      {
+        "path": "project/.kittify/missions/built_in_step_contracts/documentation-generate.step-contract.yaml",
+        "category": "mission_assets"
+      },
+      {
+        "path": "project/.kittify/missions/built_in_step_contracts/documentation-publish.step-contract.yaml",
+        "category": "mission_assets"
+      },
+      {
+        "path": "project/.kittify/missions/built_in_step_contracts/documentation-validate.step-contract.yaml",
+        "category": "mission_assets"
+      },
+      {
+        "path": "project/.kittify/missions/built_in_step_contracts/implement.step-contract.yaml",
+        "category": "mission_assets"
+      },
+      {
+        "path": "project/.kittify/missions/built_in_step_contracts/plan-plan.step-contract.yaml",
+        "category": "mission_assets"
+      },
+      {
+        "path": "project/.kittify/missions/built_in_step_contracts/plan-research.step-contract.yaml",
+        "category": "mission_assets"
+      },
+      {
+        "path": "project/.kittify/missions/built_in_step_contracts/plan-review.step-contract.yaml",
+        "category": "mission_assets"
+      },
+      {
+        "path": "project/.kittify/missions/built_in_step_contracts/plan-specify.step-contract.yaml",
+        "category": "mission_assets"
+      },
+      {
+        "path": "project/.kittify/missions/built_in_step_contracts/plan.step-contract.yaml",
+        "category": "mission_assets"
+      },
+      {
+        "path": "project/.kittify/missions/built_in_step_contracts/research-gathering.step-contract.yaml",
+        "category": "mission_assets"
+      },
+      {
+        "path": "project/.kittify/missions/built_in_step_contracts/research-methodology.step-contract.yaml",
+        "category": "mission_assets"
+      },
+      {
+        "path": "project/.kittify/missions/built_in_step_contracts/research-output.step-contract.yaml",
+        "category": "mission_assets"
+      },
+      {
+        "path": "project/.kittify/missions/built_in_step_contracts/research-scoping.step-contract.yaml",
+        "category": "mission_assets"
+      },
+      {
+        "path": "project/.kittify/missions/built_in_step_contracts/research-synthesis.step-contract.yaml",
+        "category": "mission_assets"
+      },
+      {
+        "path": "project/.kittify/missions/built_in_step_contracts/review.step-contract.yaml",
+        "category": "mission_assets"
+      },
+      {
+        "path": "project/.kittify/missions/built_in_step_contracts/specify.step-contract.yaml",
+        "category": "mission_assets"
+      },
+      {
+        "path": "project/.kittify/missions/built_in_step_contracts/tasks.step-contract.yaml",
+        "category": "mission_assets"
+      },
+      {
+        "path": "project/.kittify/missions/documentation/README.md",
+        "category": "mission_assets"
+      },
+      {
+        "path": "project/.kittify/missions/documentation/actions/accept/index.yaml",
+        "category": "mission_assets"
+      },
+      {
+        "path": "project/.kittify/missions/documentation/actions/audit/index.yaml",
+        "category": "mission_assets"
+      },
+      {
+        "path": "project/.kittify/missions/documentation/actions/design/index.yaml",
+        "category": "mission_assets"
+      },
+      {
+        "path": "project/.kittify/missions/documentation/actions/discover/index.yaml",
+        "category": "mission_assets"
+      },
+      {
+        "path": "project/.kittify/missions/documentation/actions/generate/index.yaml",
+        "category": "mission_assets"
+      },
+      {
+        "path": "project/.kittify/missions/documentation/actions/publish/index.yaml",
+        "category": "mission_assets"
+      },
+      {
+        "path": "project/.kittify/missions/documentation/actions/retrospect/index.yaml",
+        "category": "mission_assets"
+      },
+      {
+        "path": "project/.kittify/missions/documentation/actions/validate/index.yaml",
+        "category": "mission_assets"
+      },
+      {
+        "path": "project/.kittify/missions/documentation/expected-artifacts.yaml",
+        "category": "mission_assets"
+      },
+      {
+        "path": "project/.kittify/missions/documentation/governance-profile.yaml",
+        "category": "mission_assets"
+      },
+      {
+        "path": "project/.kittify/missions/documentation/mission-runtime.yaml",
+        "category": "mission_assets"
+      },
+      {
+        "path": "project/.kittify/missions/documentation/mission.yaml",
+        "category": "mission_assets"
+      },
+      {
+        "path": "project/.kittify/missions/documentation/templates/README.md",
+        "category": "mission_assets"
+      },
+      {
+        "path": "project/.kittify/missions/documentation/templates/divio/README.md",
+        "category": "mission_assets"
+      },
+      {
+        "path": "project/.kittify/missions/documentation/templates/divio/explanation-template.md",
+        "category": "mission_assets"
+      },
+      {
+        "path": "project/.kittify/missions/documentation/templates/divio/howto-template.md",
+        "category": "mission_assets"
+      },
+      {
+        "path": "project/.kittify/missions/documentation/templates/divio/reference-template.md",
+        "category": "mission_assets"
+      },
+      {
+        "path": "project/.kittify/missions/documentation/templates/divio/tutorial-template.md",
+        "category": "mission_assets"
+      },
+      {
+        "path": "project/.kittify/missions/documentation/templates/documentation-plan-template.md",
+        "category": "mission_assets"
+      },
+      {
+        "path": "project/.kittify/missions/documentation/templates/documentation-spec-template.md",
+        "category": "mission_assets"
+      },
+      {
+        "path": "project/.kittify/missions/documentation/templates/generators/README.md",
+        "category": "mission_assets"
+      },
+      {
+        "path": "project/.kittify/missions/documentation/templates/generators/jsdoc.json.template",
+        "category": "mission_assets"
+      },
+      {
+        "path": "project/.kittify/missions/documentation/templates/generators/sphinx-conf.py.template",
+        "category": "mission_assets"
+      },
+      {
+        "path": "project/.kittify/missions/documentation/templates/release-template.md",
+        "category": "mission_assets"
+      },
+      {
+        "path": "project/.kittify/missions/documentation/templates/task-prompt-template.md",
+        "category": "mission_assets"
+      },
+      {
+        "path": "project/.kittify/missions/documentation/templates/tasks-template.md",
+        "category": "mission_assets"
+      },
+      {
+        "path": "project/.kittify/missions/mission-steps/documentation/accept/guidelines.md",
+        "category": "mission_assets"
+      },
+      {
+        "path": "project/.kittify/missions/mission-steps/documentation/accept/prompt.md",
+        "category": "mission_assets"
+      },
+      {
+        "path": "project/.kittify/missions/mission-steps/documentation/accept/step.yaml",
+        "category": "mission_assets"
+      },
+      {
+        "path": "project/.kittify/missions/mission-steps/documentation/audit/guidelines.md",
+        "category": "mission_assets"
+      },
+      {
+        "path": "project/.kittify/missions/mission-steps/documentation/audit/prompt.md",
+        "category": "mission_assets"
+      },
+      {
+        "path": "project/.kittify/missions/mission-steps/documentation/audit/step.yaml",
+        "category": "mission_assets"
+      },
+      {
+        "path": "project/.kittify/missions/mission-steps/documentation/design/guidelines.md",
+        "category": "mission_assets"
+      },
+      {
+        "path": "project/.kittify/missions/mission-steps/documentation/design/prompt.md",
+        "category": "mission_assets"
+      },
+      {
+        "path": "project/.kittify/missions/mission-steps/documentation/design/step.yaml",
+        "category": "mission_assets"
+      },
+      {
+        "path": "project/.kittify/missions/mission-steps/documentation/discover/guidelines.md",
+        "category": "mission_assets"
+      },
+      {
+        "path": "project/.kittify/missions/mission-steps/documentation/discover/prompt.md",
+        "category": "mission_assets"
+      },
+      {
+        "path": "project/.kittify/missions/mission-steps/documentation/discover/step.yaml",
+        "category": "mission_assets"
+      },
+      {
+        "path": "project/.kittify/missions/mission-steps/documentation/generate/guidelines.md",
+        "category": "mission_assets"
+      },
+      {
+        "path": "project/.kittify/missions/mission-steps/documentation/generate/prompt.md",
+        "category": "mission_assets"
+      },
+      {
+        "path": "project/.kittify/missions/mission-steps/documentation/generate/step.yaml",
+        "category": "mission_assets"
+      },
+      {
+        "path": "project/.kittify/missions/mission-steps/documentation/publish/guidelines.md",
+        "category": "mission_assets"
+      },
+      {
+        "path": "project/.kittify/missions/mission-steps/documentation/publish/prompt.md",
+        "category": "mission_assets"
+      },
+      {
+        "path": "project/.kittify/missions/mission-steps/documentation/publish/step.yaml",
+        "category": "mission_assets"
+      },
+      {
+        "path": "project/.kittify/missions/mission-steps/documentation/retrospect/prompt.md",
+        "category": "mission_assets"
+      },
+      {
+        "path": "project/.kittify/missions/mission-steps/documentation/retrospect/step.yaml",
+        "category": "mission_assets"
+      },
+      {
+        "path": "project/.kittify/missions/mission-steps/documentation/validate/guidelines.md",
+        "category": "mission_assets"
+      },
+      {
+        "path": "project/.kittify/missions/mission-steps/documentation/validate/prompt.md",
+        "category": "mission_assets"
+      },
+      {
+        "path": "project/.kittify/missions/mission-steps/documentation/validate/step.yaml",
+        "category": "mission_assets"
+      },
+      {
+        "path": "project/.kittify/missions/mission-steps/plan/plan/prompt.md",
+        "category": "mission_assets"
+      },
+      {
+        "path": "project/.kittify/missions/mission-steps/plan/plan/step.yaml",
+        "category": "mission_assets"
+      },
+      {
+        "path": "project/.kittify/missions/mission-steps/plan/research/prompt.md",
+        "category": "mission_assets"
+      },
+      {
+        "path": "project/.kittify/missions/mission-steps/plan/research/step.yaml",
+        "category": "mission_assets"
+      },
+      {
+        "path": "project/.kittify/missions/mission-steps/plan/review/prompt.md",
+        "category": "mission_assets"
+      },
+      {
+        "path": "project/.kittify/missions/mission-steps/plan/review/step.yaml",
+        "category": "mission_assets"
+      },
+      {
+        "path": "project/.kittify/missions/mission-steps/plan/specify/prompt.md",
+        "category": "mission_assets"
+      },
+      {
+        "path": "project/.kittify/missions/mission-steps/plan/specify/step.yaml",
+        "category": "mission_assets"
+      },
+      {
+        "path": "project/.kittify/missions/mission-steps/research/gathering/guidelines.md",
+        "category": "mission_assets"
+      },
+      {
+        "path": "project/.kittify/missions/mission-steps/research/gathering/prompt.md",
+        "category": "mission_assets"
+      },
+      {
+        "path": "project/.kittify/missions/mission-steps/research/gathering/step.yaml",
+        "category": "mission_assets"
+      },
+      {
+        "path": "project/.kittify/missions/mission-steps/research/methodology/guidelines.md",
+        "category": "mission_assets"
+      },
+      {
+        "path": "project/.kittify/missions/mission-steps/research/methodology/prompt.md",
+        "category": "mission_assets"
+      },
+      {
+        "path": "project/.kittify/missions/mission-steps/research/methodology/step.yaml",
+        "category": "mission_assets"
+      },
+      {
+        "path": "project/.kittify/missions/mission-steps/research/output/guidelines.md",
+        "category": "mission_assets"
+      },
+      {
+        "path": "project/.kittify/missions/mission-steps/research/output/prompt.md",
+        "category": "mission_assets"
+      },
+      {
+        "path": "project/.kittify/missions/mission-steps/research/output/step.yaml",
+        "category": "mission_assets"
+      },
+      {
+        "path": "project/.kittify/missions/mission-steps/research/retrospect/prompt.md",
+        "category": "mission_assets"
+      },
+      {
+        "path": "project/.kittify/missions/mission-steps/research/retrospect/step.yaml",
+        "category": "mission_assets"
+      },
+      {
+        "path": "project/.kittify/missions/mission-steps/research/scoping/guidelines.md",
+        "category": "mission_assets"
+      },
+      {
+        "path": "project/.kittify/missions/mission-steps/research/scoping/prompt.md",
+        "category": "mission_assets"
+      },
+      {
+        "path": "project/.kittify/missions/mission-steps/research/scoping/step.yaml",
+        "category": "mission_assets"
+      },
+      {
+        "path": "project/.kittify/missions/mission-steps/research/synthesis/guidelines.md",
+        "category": "mission_assets"
+      },
+      {
+        "path": "project/.kittify/missions/mission-steps/research/synthesis/prompt.md",
+        "category": "mission_assets"
+      },
+      {
+        "path": "project/.kittify/missions/mission-steps/research/synthesis/step.yaml",
+        "category": "mission_assets"
+      },
+      {
+        "path": "project/.kittify/missions/mission-steps/software-dev/accept/prompt.md",
+        "category": "mission_assets"
+      },
+      {
+        "path": "project/.kittify/missions/mission-steps/software-dev/accept/step.yaml",
+        "category": "mission_assets"
+      },
+      {
+        "path": "project/.kittify/missions/mission-steps/software-dev/analyze/prompt.md",
+        "category": "mission_assets"
+      },
+      {
+        "path": "project/.kittify/missions/mission-steps/software-dev/analyze/step.yaml",
+        "category": "mission_assets"
+      },
+      {
+        "path": "project/.kittify/missions/mission-steps/software-dev/charter/prompt.md",
+        "category": "mission_assets"
+      },
+      {
+        "path": "project/.kittify/missions/mission-steps/software-dev/charter/step.yaml",
+        "category": "mission_assets"
+      },
+      {
+        "path": "project/.kittify/missions/mission-steps/software-dev/implement/guidelines.md",
+        "category": "mission_assets"
+      },
+      {
+        "path": "project/.kittify/missions/mission-steps/software-dev/implement/prompt.md",
+        "category": "mission_assets"
+      },
+      {
+        "path": "project/.kittify/missions/mission-steps/software-dev/implement/step.yaml",
+        "category": "mission_assets"
+      },
+      {
+        "path": "project/.kittify/missions/mission-steps/software-dev/plan/guidelines.md",
+        "category": "mission_assets"
+      },
+      {
+        "path": "project/.kittify/missions/mission-steps/software-dev/plan/prompt.md",
+        "category": "mission_assets"
+      },
+      {
+        "path": "project/.kittify/missions/mission-steps/software-dev/plan/step.yaml",
+        "category": "mission_assets"
+      },
+      {
+        "path": "project/.kittify/missions/mission-steps/software-dev/research/prompt.md",
+        "category": "mission_assets"
+      },
+      {
+        "path": "project/.kittify/missions/mission-steps/software-dev/research/step.yaml",
+        "category": "mission_assets"
+      },
+      {
+        "path": "project/.kittify/missions/mission-steps/software-dev/review/guidelines.md",
+        "category": "mission_assets"
+      },
+      {
+        "path": "project/.kittify/missions/mission-steps/software-dev/review/prompt.md",
+        "category": "mission_assets"
+      },
+      {
+        "path": "project/.kittify/missions/mission-steps/software-dev/review/step.yaml",
+        "category": "mission_assets"
+      },
+      {
+        "path": "project/.kittify/missions/mission-steps/software-dev/specify/guidelines.md",
+        "category": "mission_assets"
+      },
+      {
+        "path": "project/.kittify/missions/mission-steps/software-dev/specify/prompt.md",
+        "category": "mission_assets"
+      },
+      {
+        "path": "project/.kittify/missions/mission-steps/software-dev/specify/step.yaml",
+        "category": "mission_assets"
+      },
+      {
+        "path": "project/.kittify/missions/mission-steps/software-dev/tasks-finalize/prompt.md",
+        "category": "mission_assets"
+      },
+      {
+        "path": "project/.kittify/missions/mission-steps/software-dev/tasks-finalize/step.yaml",
+        "category": "mission_assets"
+      },
+      {
+        "path": "project/.kittify/missions/mission-steps/software-dev/tasks-outline/prompt.md",
+        "category": "mission_assets"
+      },
+      {
+        "path": "project/.kittify/missions/mission-steps/software-dev/tasks-outline/step.yaml",
+        "category": "mission_assets"
+      },
+      {
+        "path": "project/.kittify/missions/mission-steps/software-dev/tasks-packages/prompt.md",
+        "category": "mission_assets"
+      },
+      {
+        "path": "project/.kittify/missions/mission-steps/software-dev/tasks-packages/step.yaml",
+        "category": "mission_assets"
+      },
+      {
+        "path": "project/.kittify/missions/mission-steps/software-dev/tasks/guidelines.md",
+        "category": "mission_assets"
+      },
+      {
+        "path": "project/.kittify/missions/mission-steps/software-dev/tasks/prompt.md",
+        "category": "mission_assets"
+      },
+      {
+        "path": "project/.kittify/missions/mission-steps/software-dev/tasks/step.yaml",
+        "category": "mission_assets"
+      },
+      {
+        "path": "project/.kittify/missions/mission_types/documentation.yaml",
+        "category": "mission_assets"
+      },
+      {
+        "path": "project/.kittify/missions/mission_types/plan.yaml",
+        "category": "mission_assets"
+      },
+      {
+        "path": "project/.kittify/missions/mission_types/research.yaml",
+        "category": "mission_assets"
+      },
+      {
+        "path": "project/.kittify/missions/mission_types/software-dev.yaml",
+        "category": "mission_assets"
+      },
+      {
+        "path": "project/.kittify/missions/plan/README.md",
+        "category": "mission_assets"
+      },
+      {
+        "path": "project/.kittify/missions/plan/actions/plan/index.yaml",
+        "category": "mission_assets"
+      },
+      {
+        "path": "project/.kittify/missions/plan/actions/research/index.yaml",
+        "category": "mission_assets"
+      },
+      {
+        "path": "project/.kittify/missions/plan/actions/review/index.yaml",
+        "category": "mission_assets"
+      },
+      {
+        "path": "project/.kittify/missions/plan/actions/specify/index.yaml",
+        "category": "mission_assets"
+      },
+      {
+        "path": "project/.kittify/missions/plan/expected-artifacts.yaml",
+        "category": "mission_assets"
+      },
+      {
+        "path": "project/.kittify/missions/plan/governance-profile.yaml",
+        "category": "mission_assets"
+      },
+      {
+        "path": "project/.kittify/missions/plan/mission-runtime.yaml",
+        "category": "mission_assets"
+      },
+      {
+        "path": "project/.kittify/missions/plan/mission.yaml",
+        "category": "mission_assets"
+      },
+      {
+        "path": "project/.kittify/missions/plan/templates/.gitkeep",
+        "category": "mission_assets"
+      },
+      {
+        "path": "project/.kittify/missions/plan/templates/README.md",
+        "category": "mission_assets"
+      },
+      {
+        "path": "project/.kittify/missions/plan/templates/plan-plan-skeleton.md",
+        "category": "mission_assets"
+      },
+      {
+        "path": "project/.kittify/missions/plan/templates/plan-spec-skeleton.md",
+        "category": "mission_assets"
+      },
+      {
+        "path": "project/.kittify/missions/research/README.md",
+        "category": "mission_assets"
+      },
+      {
+        "path": "project/.kittify/missions/research/actions/gathering/index.yaml",
+        "category": "mission_assets"
+      },
+      {
+        "path": "project/.kittify/missions/research/actions/methodology/index.yaml",
+        "category": "mission_assets"
+      },
+      {
+        "path": "project/.kittify/missions/research/actions/output/index.yaml",
+        "category": "mission_assets"
+      },
+      {
+        "path": "project/.kittify/missions/research/actions/retrospect/index.yaml",
+        "category": "mission_assets"
+      },
+      {
+        "path": "project/.kittify/missions/research/actions/scoping/index.yaml",
+        "category": "mission_assets"
+      },
+      {
+        "path": "project/.kittify/missions/research/actions/synthesis/index.yaml",
+        "category": "mission_assets"
+      },
+      {
+        "path": "project/.kittify/missions/research/expected-artifacts.yaml",
+        "category": "mission_assets"
+      },
+      {
+        "path": "project/.kittify/missions/research/governance-profile.yaml",
+        "category": "mission_assets"
+      },
+      {
+        "path": "project/.kittify/missions/research/mission-runtime.yaml",
+        "category": "mission_assets"
+      },
+      {
+        "path": "project/.kittify/missions/research/mission.yaml",
+        "category": "mission_assets"
+      },
+      {
+        "path": "project/.kittify/missions/research/templates/README.md",
+        "category": "mission_assets"
+      },
+      {
+        "path": "project/.kittify/missions/research/templates/data-model-template.md",
+        "category": "mission_assets"
+      },
+      {
+        "path": "project/.kittify/missions/research/templates/research-plan-template.md",
+        "category": "mission_assets"
+      },
+      {
+        "path": "project/.kittify/missions/research/templates/research-spec-template.md",
+        "category": "mission_assets"
+      },
+      {
+        "path": "project/.kittify/missions/research/templates/research-template.md",
+        "category": "mission_assets"
+      },
+      {
+        "path": "project/.kittify/missions/research/templates/research/README.md",
+        "category": "mission_assets"
+      },
+      {
+        "path": "project/.kittify/missions/research/templates/research/evidence-log.csv",
+        "category": "mission_assets"
+      },
+      {
+        "path": "project/.kittify/missions/research/templates/research/source-register.csv",
+        "category": "mission_assets"
+      },
+      {
+        "path": "project/.kittify/missions/research/templates/task-prompt-template.md",
+        "category": "mission_assets"
+      },
+      {
+        "path": "project/.kittify/missions/research/templates/tasks-template.md",
+        "category": "mission_assets"
+      },
+      {
+        "path": "project/.kittify/missions/software-dev/README.md",
+        "category": "mission_assets"
+      },
+      {
+        "path": "project/.kittify/missions/software-dev/actions/implement/index.yaml",
+        "category": "mission_assets"
+      },
+      {
+        "path": "project/.kittify/missions/software-dev/actions/plan/index.yaml",
+        "category": "mission_assets"
+      },
+      {
+        "path": "project/.kittify/missions/software-dev/actions/retrospect/index.yaml",
+        "category": "mission_assets"
+      },
+      {
+        "path": "project/.kittify/missions/software-dev/actions/review/index.yaml",
+        "category": "mission_assets"
+      },
+      {
+        "path": "project/.kittify/missions/software-dev/actions/specify/index.yaml",
+        "category": "mission_assets"
+      },
+      {
+        "path": "project/.kittify/missions/software-dev/actions/tasks/index.yaml",
+        "category": "mission_assets"
+      },
+      {
+        "path": "project/.kittify/missions/software-dev/expected-artifacts.yaml",
+        "category": "mission_assets"
+      },
+      {
+        "path": "project/.kittify/missions/software-dev/governance-profile.yaml",
+        "category": "mission_assets"
+      },
+      {
+        "path": "project/.kittify/missions/software-dev/mission-runtime.yaml",
+        "category": "mission_assets"
+      },
+      {
+        "path": "project/.kittify/missions/software-dev/mission.yaml",
+        "category": "mission_assets"
+      },
+      {
+        "path": "project/.kittify/missions/software-dev/templates/README.md",
+        "category": "mission_assets"
+      },
+      {
+        "path": "project/.kittify/missions/software-dev/templates/plan-template.md",
+        "category": "mission_assets"
+      },
+      {
+        "path": "project/.kittify/missions/software-dev/templates/spec-template.md",
+        "category": "mission_assets"
+      },
+      {
+        "path": "project/.kittify/missions/software-dev/templates/task-prompt-template.md",
+        "category": "mission_assets"
+      },
+      {
+        "path": "project/.kittify/missions/software-dev/templates/tasks-template.md",
+        "category": "mission_assets"
+      },
+      {
+        "path": "project/.kittify/skills-manifest.json",
+        "category": "state"
+      }
+    ],
+    "codex": [
+      {
+        "path": "home/.agents/skills/adversarial-squad/SKILL.md",
+        "category": "skill"
+      },
+      {
+        "path": "home/.agents/skills/spec-kitty-git-workflow/SKILL.md",
+        "category": "skill"
+      },
+      {
+        "path": "home/.agents/skills/spec-kitty-git-workflow/references/git-operations-matrix.md",
+        "category": "skill"
+      },
+      {
+        "path": "home/.agents/skills/spec-kitty-implement-review/SKILL.md",
+        "category": "skill"
+      },
+      {
+        "path": "home/.agents/skills/spec-kitty-implement-review/references/agent-dispatch-matrix.md",
+        "category": "skill"
+      },
+      {
+        "path": "home/.agents/skills/spec-kitty-implement-review/references/rejection-loop-checklist.md",
+        "category": "skill"
+      },
+      {
+        "path": "home/.agents/skills/spec-kitty-mission-review/SKILL.md",
+        "category": "skill"
+      },
+      {
+        "path": "home/.agents/skills/spec-kitty-mission-review/references/mission-review-fr-trace-guide.md",
+        "category": "skill"
+      },
+      {
+        "path": "home/.agents/skills/spec-kitty-mission-system/SKILL.md",
+        "category": "skill"
+      },
+      {
+        "path": "home/.agents/skills/spec-kitty-mission-system/references/mission-comparison-matrix.md",
+        "category": "skill"
+      },
+      {
+        "path": "home/.agents/skills/spec-kitty-orchestrator-api-operator/SKILL.md",
+        "category": "skill"
+      },
+      {
+        "path": "home/.agents/skills/spec-kitty-orchestrator-api-operator/references/host-boundary-rules.md",
+        "category": "skill"
+      },
+      {
+        "path": "home/.agents/skills/spec-kitty-orchestrator-api-operator/references/orchestrator-api-contract.md",
+        "category": "skill"
+      },
+      {
+        "path": "home/.agents/skills/spec-kitty-program-orchestrate/SKILL.md",
+        "category": "skill"
+      },
+      {
+        "path": "home/.agents/skills/spec-kitty-runtime-next/SKILL.md",
+        "category": "skill"
+      },
+      {
+        "path": "home/.agents/skills/spec-kitty-runtime-next/references/blocked-state-recovery.md",
+        "category": "skill"
+      },
+      {
+        "path": "home/.agents/skills/spec-kitty-runtime-next/references/runtime-result-taxonomy.md",
+        "category": "skill"
+      },
+      {
+        "path": "home/.agents/skills/spec-kitty-runtime-review/SKILL.md",
+        "category": "skill"
+      },
+      {
+        "path": "home/.agents/skills/spec-kitty-runtime-review/references/review-checklist.md",
+        "category": "skill"
+      },
+      {
+        "path": "home/.agents/skills/spec-kitty-setup-doctor/SKILL.md",
+        "category": "skill"
+      },
+      {
+        "path": "home/.agents/skills/spec-kitty-setup-doctor/references/agent-path-matrix.md",
+        "category": "skill"
+      },
+      {
+        "path": "home/.agents/skills/spec-kitty-setup-doctor/references/common-failure-signatures.md",
+        "category": "skill"
+      },
+      {
+        "path": "home/.agents/skills/spec-kitty-setup-doctor/scripts/.gitkeep",
+        "category": "skill"
+      },
+      {
+        "path": "home/.agents/skills/spec-kitty/SKILL.md",
+        "category": "skill"
+      },
+      {
+        "path": "home/.agents/skills/spk-admin-agent-config/SKILL.md",
+        "category": "skill"
+      },
+      {
+        "path": "home/.agents/skills/spk-admin-git-workflow/SKILL.md",
+        "category": "skill"
+      },
+      {
+        "path": "home/.agents/skills/spk-admin-setup-doctor/SKILL.md",
+        "category": "skill"
+      },
+      {
+        "path": "home/.agents/skills/spk-admin-upgrade/SKILL.md",
+        "category": "skill"
+      },
+      {
+        "path": "home/.agents/skills/spk-charter-glossary/SKILL.md",
+        "category": "skill"
+      },
+      {
+        "path": "home/.agents/skills/spk-charter-glossary/references/glossary-field-guide.md",
+        "category": "skill"
+      },
+      {
+        "path": "home/.agents/skills/spk-charter-glossary/references/glossary-workflow.md",
+        "category": "skill"
+      },
+      {
+        "path": "home/.agents/skills/spk-charter-glossary/references/semantic-drift-examples.md",
+        "category": "skill"
+      },
+      {
+        "path": "home/.agents/skills/spk-charter-governance/SKILL.md",
+        "category": "skill"
+      },
+      {
+        "path": "home/.agents/skills/spk-charter-governance/references/charter-artifact-structure.md",
+        "category": "skill"
+      },
+      {
+        "path": "home/.agents/skills/spk-charter-governance/references/charter-command-map.md",
+        "category": "skill"
+      },
+      {
+        "path": "home/.agents/skills/spk-charter-governance/references/charter-governance-workflow.md",
+        "category": "skill"
+      },
+      {
+        "path": "home/.agents/skills/spk-charter-profile-load/SKILL.md",
+        "category": "skill"
+      },
+      {
+        "path": "home/.agents/skills/spk-charter-profile-load/references/profile-load-mechanics.md",
+        "category": "skill"
+      },
+      {
+        "path": "home/.agents/skills/spk-charter-spdd-reasons/SKILL.md",
+        "category": "skill"
+      },
+      {
+        "path": "home/.agents/skills/spk-charter-spdd-reasons/references/reasons-canvas-workflow.md",
+        "category": "skill"
+      },
+      {
+        "path": "home/.agents/skills/spk-gate-accept/SKILL.md",
+        "category": "skill"
+      },
+      {
+        "path": "home/.agents/skills/spk-gate-consolidate/SKILL.md",
+        "category": "skill"
+      },
+      {
+        "path": "home/.agents/skills/spk-gate-mission-review/SKILL.md",
+        "category": "skill"
+      },
+      {
+        "path": "home/.agents/skills/spk-gate-retrospective/SKILL.md",
+        "category": "skill"
+      },
+      {
+        "path": "home/.agents/skills/spk-integrate-orchestrator-api/SKILL.md",
+        "category": "skill"
+      },
+      {
+        "path": "home/.agents/skills/spk-meta-skill-authoring/SKILL.md",
+        "category": "skill"
+      },
+      {
+        "path": "home/.agents/skills/spk-meta-skill-map/SKILL.md",
+        "category": "skill"
+      },
+      {
+        "path": "home/.agents/skills/spk-meta-skill-map/references/spk-skill-map.md",
+        "category": "skill"
+      },
+      {
+        "path": "home/.agents/skills/spk-mission-documentation/SKILL.md",
+        "category": "skill"
+      },
+      {
+        "path": "home/.agents/skills/spk-mission-plan/SKILL.md",
+        "category": "skill"
+      },
+      {
+        "path": "home/.agents/skills/spk-mission-research/SKILL.md",
+        "category": "skill"
+      },
+      {
+        "path": "home/.agents/skills/spk-mission-specify/SKILL.md",
+        "category": "skill"
+      },
+      {
+        "path": "home/.agents/skills/spk-mission-tasks/SKILL.md",
+        "category": "skill"
+      },
+      {
+        "path": "home/.agents/skills/spk-mission-types/SKILL.md",
+        "category": "skill"
+      },
+      {
+        "path": "home/.agents/skills/spk-practice-bulk-edit/SKILL.md",
+        "category": "skill"
+      },
+      {
+        "path": "home/.agents/skills/spk-practice-bulk-edit/references/bulk-edit-workflow.md",
+        "category": "skill"
+      },
+      {
+        "path": "home/.agents/skills/spk-practice-semantic-compression/SKILL.md",
+        "category": "skill"
+      },
+      {
+        "path": "home/.agents/skills/spk-practice-show-me/SKILL.md",
+        "category": "skill"
+      },
+      {
+        "path": "home/.agents/skills/spk-practice-show-me/assets/MERMAID_DIAGRAMMING.md",
+        "category": "skill"
+      },
+      {
+        "path": "home/.agents/skills/spk-practice-show-me/assets/PLANTUML_DIAGRAMMING.md",
+        "category": "skill"
+      },
+      {
+        "path": "home/.agents/skills/spk-practice-show-me/assets/mermaid-theme-bluegray-conversation-template.md",
+        "category": "skill"
+      },
+      {
+        "path": "home/.agents/skills/spk-practice-show-me/assets/mermaid-theme-common-template.md",
+        "category": "skill"
+      },
+      {
+        "path": "home/.agents/skills/spk-practice-show-me/references/humanlayer-origin-and-license.md",
+        "category": "skill"
+      },
+      {
+        "path": "home/.agents/skills/spk-practice-show-me/references/spec-kitty-diagram-sources.md",
+        "category": "skill"
+      },
+      {
+        "path": "home/.agents/skills/spk-run-blocked-recovery/SKILL.md",
+        "category": "skill"
+      },
+      {
+        "path": "home/.agents/skills/spk-run-implement-review/SKILL.md",
+        "category": "skill"
+      },
+      {
+        "path": "home/.agents/skills/spk-run-next/SKILL.md",
+        "category": "skill"
+      },
+      {
+        "path": "home/.agents/skills/spk-run-program-orchestrate/SKILL.md",
+        "category": "skill"
+      },
+      {
+        "path": "home/.agents/skills/spk-run-review-wp/SKILL.md",
+        "category": "skill"
+      },
+      {
+        "path": "home/.agents/skills/spk-run-verdict-capture/SKILL.md",
+        "category": "skill"
+      },
+      {
+        "path": "home/.agents/skills/spk-start-agent-surface/SKILL.md",
+        "category": "skill"
+      },
+      {
+        "path": "home/.agents/skills/spk-start-command-map/SKILL.md",
+        "category": "skill"
+      },
+      {
+        "path": "home/.agents/skills/spk-start-command-map/references/command-map.md",
+        "category": "skill"
+      },
+      {
+        "path": "home/.agents/skills/spk-start-first-mission/SKILL.md",
+        "category": "skill"
+      },
+      {
+        "path": "home/.agents/skills/spk-start-here/SKILL.md",
+        "category": "skill"
+      },
+      {
+        "path": "home/.kittify/missions/documentation/README.md",
+        "category": "mission_assets"
+      },
+      {
+        "path": "home/.kittify/missions/documentation/actions/accept/index.yaml",
+        "category": "mission_assets"
+      },
+      {
+        "path": "home/.kittify/missions/documentation/actions/audit/index.yaml",
+        "category": "mission_assets"
+      },
+      {
+        "path": "home/.kittify/missions/documentation/actions/design/index.yaml",
+        "category": "mission_assets"
+      },
+      {
+        "path": "home/.kittify/missions/documentation/actions/discover/index.yaml",
+        "category": "mission_assets"
+      },
+      {
+        "path": "home/.kittify/missions/documentation/actions/generate/index.yaml",
+        "category": "mission_assets"
+      },
+      {
+        "path": "home/.kittify/missions/documentation/actions/publish/index.yaml",
+        "category": "mission_assets"
+      },
+      {
+        "path": "home/.kittify/missions/documentation/actions/retrospect/index.yaml",
+        "category": "mission_assets"
+      },
+      {
+        "path": "home/.kittify/missions/documentation/actions/validate/index.yaml",
+        "category": "mission_assets"
+      },
+      {
+        "path": "home/.kittify/missions/documentation/expected-artifacts.yaml",
+        "category": "mission_assets"
+      },
+      {
+        "path": "home/.kittify/missions/documentation/governance-profile.yaml",
+        "category": "mission_assets"
+      },
+      {
+        "path": "home/.kittify/missions/documentation/mission-runtime.yaml",
+        "category": "mission_assets"
+      },
+      {
+        "path": "home/.kittify/missions/documentation/mission.yaml",
+        "category": "mission_assets"
+      },
+      {
+        "path": "home/.kittify/missions/documentation/templates/README.md",
+        "category": "mission_assets"
+      },
+      {
+        "path": "home/.kittify/missions/documentation/templates/divio/README.md",
+        "category": "mission_assets"
+      },
+      {
+        "path": "home/.kittify/missions/documentation/templates/divio/explanation-template.md",
+        "category": "mission_assets"
+      },
+      {
+        "path": "home/.kittify/missions/documentation/templates/divio/howto-template.md",
+        "category": "mission_assets"
+      },
+      {
+        "path": "home/.kittify/missions/documentation/templates/divio/reference-template.md",
+        "category": "mission_assets"
+      },
+      {
+        "path": "home/.kittify/missions/documentation/templates/divio/tutorial-template.md",
+        "category": "mission_assets"
+      },
+      {
+        "path": "home/.kittify/missions/documentation/templates/documentation-plan-template.md",
+        "category": "mission_assets"
+      },
+      {
+        "path": "home/.kittify/missions/documentation/templates/documentation-spec-template.md",
+        "category": "mission_assets"
+      },
+      {
+        "path": "home/.kittify/missions/documentation/templates/generators/README.md",
+        "category": "mission_assets"
+      },
+      {
+        "path": "home/.kittify/missions/documentation/templates/generators/jsdoc.json.template",
+        "category": "mission_assets"
+      },
+      {
+        "path": "home/.kittify/missions/documentation/templates/generators/sphinx-conf.py.template",
+        "category": "mission_assets"
+      },
+      {
+        "path": "home/.kittify/missions/documentation/templates/release-template.md",
+        "category": "mission_assets"
+      },
+      {
+        "path": "home/.kittify/missions/documentation/templates/task-prompt-template.md",
+        "category": "mission_assets"
+      },
+      {
+        "path": "home/.kittify/missions/documentation/templates/tasks-template.md",
+        "category": "mission_assets"
+      },
+      {
+        "path": "home/.kittify/missions/plan/README.md",
+        "category": "mission_assets"
+      },
+      {
+        "path": "home/.kittify/missions/plan/actions/plan/index.yaml",
+        "category": "mission_assets"
+      },
+      {
+        "path": "home/.kittify/missions/plan/actions/research/index.yaml",
+        "category": "mission_assets"
+      },
+      {
+        "path": "home/.kittify/missions/plan/actions/review/index.yaml",
+        "category": "mission_assets"
+      },
+      {
+        "path": "home/.kittify/missions/plan/actions/specify/index.yaml",
+        "category": "mission_assets"
+      },
+      {
+        "path": "home/.kittify/missions/plan/expected-artifacts.yaml",
+        "category": "mission_assets"
+      },
+      {
+        "path": "home/.kittify/missions/plan/governance-profile.yaml",
+        "category": "mission_assets"
+      },
+      {
+        "path": "home/.kittify/missions/plan/mission-runtime.yaml",
+        "category": "mission_assets"
+      },
+      {
+        "path": "home/.kittify/missions/plan/mission.yaml",
+        "category": "mission_assets"
+      },
+      {
+        "path": "home/.kittify/missions/plan/templates/.gitkeep",
+        "category": "mission_assets"
+      },
+      {
+        "path": "home/.kittify/missions/plan/templates/README.md",
+        "category": "mission_assets"
+      },
+      {
+        "path": "home/.kittify/missions/plan/templates/plan-plan-skeleton.md",
+        "category": "mission_assets"
+      },
+      {
+        "path": "home/.kittify/missions/plan/templates/plan-spec-skeleton.md",
+        "category": "mission_assets"
+      },
+      {
+        "path": "home/.kittify/missions/research/README.md",
+        "category": "mission_assets"
+      },
+      {
+        "path": "home/.kittify/missions/research/actions/gathering/index.yaml",
+        "category": "mission_assets"
+      },
+      {
+        "path": "home/.kittify/missions/research/actions/methodology/index.yaml",
+        "category": "mission_assets"
+      },
+      {
+        "path": "home/.kittify/missions/research/actions/output/index.yaml",
+        "category": "mission_assets"
+      },
+      {
+        "path": "home/.kittify/missions/research/actions/retrospect/index.yaml",
+        "category": "mission_assets"
+      },
+      {
+        "path": "home/.kittify/missions/research/actions/scoping/index.yaml",
+        "category": "mission_assets"
+      },
+      {
+        "path": "home/.kittify/missions/research/actions/synthesis/index.yaml",
+        "category": "mission_assets"
+      },
+      {
+        "path": "home/.kittify/missions/research/expected-artifacts.yaml",
+        "category": "mission_assets"
+      },
+      {
+        "path": "home/.kittify/missions/research/governance-profile.yaml",
+        "category": "mission_assets"
+      },
+      {
+        "path": "home/.kittify/missions/research/mission-runtime.yaml",
+        "category": "mission_assets"
+      },
+      {
+        "path": "home/.kittify/missions/research/mission.yaml",
+        "category": "mission_assets"
+      },
+      {
+        "path": "home/.kittify/missions/research/templates/README.md",
+        "category": "mission_assets"
+      },
+      {
+        "path": "home/.kittify/missions/research/templates/data-model-template.md",
+        "category": "mission_assets"
+      },
+      {
+        "path": "home/.kittify/missions/research/templates/research-plan-template.md",
+        "category": "mission_assets"
+      },
+      {
+        "path": "home/.kittify/missions/research/templates/research-spec-template.md",
+        "category": "mission_assets"
+      },
+      {
+        "path": "home/.kittify/missions/research/templates/research-template.md",
+        "category": "mission_assets"
+      },
+      {
+        "path": "home/.kittify/missions/research/templates/research/README.md",
+        "category": "mission_assets"
+      },
+      {
+        "path": "home/.kittify/missions/research/templates/research/evidence-log.csv",
+        "category": "mission_assets"
+      },
+      {
+        "path": "home/.kittify/missions/research/templates/research/source-register.csv",
+        "category": "mission_assets"
+      },
+      {
+        "path": "home/.kittify/missions/research/templates/task-prompt-template.md",
+        "category": "mission_assets"
+      },
+      {
+        "path": "home/.kittify/missions/research/templates/tasks-template.md",
+        "category": "mission_assets"
+      },
+      {
+        "path": "home/.kittify/missions/software-dev/README.md",
+        "category": "mission_assets"
+      },
+      {
+        "path": "home/.kittify/missions/software-dev/actions/implement/index.yaml",
+        "category": "mission_assets"
+      },
+      {
+        "path": "home/.kittify/missions/software-dev/actions/plan/index.yaml",
+        "category": "mission_assets"
+      },
+      {
+        "path": "home/.kittify/missions/software-dev/actions/retrospect/index.yaml",
+        "category": "mission_assets"
+      },
+      {
+        "path": "home/.kittify/missions/software-dev/actions/review/index.yaml",
+        "category": "mission_assets"
+      },
+      {
+        "path": "home/.kittify/missions/software-dev/actions/specify/index.yaml",
+        "category": "mission_assets"
+      },
+      {
+        "path": "home/.kittify/missions/software-dev/actions/tasks/index.yaml",
+        "category": "mission_assets"
+      },
+      {
+        "path": "home/.kittify/missions/software-dev/expected-artifacts.yaml",
+        "category": "mission_assets"
+      },
+      {
+        "path": "home/.kittify/missions/software-dev/governance-profile.yaml",
+        "category": "mission_assets"
+      },
+      {
+        "path": "home/.kittify/missions/software-dev/mission-runtime.yaml",
+        "category": "mission_assets"
+      },
+      {
+        "path": "home/.kittify/missions/software-dev/mission.yaml",
+        "category": "mission_assets"
+      },
+      {
+        "path": "home/.kittify/missions/software-dev/templates/README.md",
+        "category": "mission_assets"
+      },
+      {
+        "path": "home/.kittify/missions/software-dev/templates/plan-template.md",
+        "category": "mission_assets"
+      },
+      {
+        "path": "home/.kittify/missions/software-dev/templates/spec-template.md",
+        "category": "mission_assets"
+      },
+      {
+        "path": "home/.kittify/missions/software-dev/templates/task-prompt-template.md",
+        "category": "mission_assets"
+      },
+      {
+        "path": "home/.kittify/missions/software-dev/templates/tasks-template.md",
+        "category": "mission_assets"
+      },
+      {
+        "path": "project/.agents/skills/adversarial-squad/SKILL.md",
+        "category": "skill"
+      },
+      {
+        "path": "project/.agents/skills/spec-kitty-accept/SKILL.md",
+        "category": "command_skill"
+      },
+      {
+        "path": "project/.agents/skills/spec-kitty-analyze/SKILL.md",
+        "category": "command_skill"
+      },
+      {
+        "path": "project/.agents/skills/spec-kitty-charter/SKILL.md",
+        "category": "command_skill"
+      },
+      {
+        "path": "project/.agents/skills/spec-kitty-consolidate/SKILL.md",
+        "category": "command_skill"
+      },
+      {
+        "path": "project/.agents/skills/spec-kitty-git-workflow/SKILL.md",
+        "category": "skill"
+      },
+      {
+        "path": "project/.agents/skills/spec-kitty-git-workflow/references/git-operations-matrix.md",
+        "category": "skill"
+      },
+      {
+        "path": "project/.agents/skills/spec-kitty-implement-review/SKILL.md",
+        "category": "skill"
+      },
+      {
+        "path": "project/.agents/skills/spec-kitty-implement-review/references/agent-dispatch-matrix.md",
+        "category": "skill"
+      },
+      {
+        "path": "project/.agents/skills/spec-kitty-implement-review/references/rejection-loop-checklist.md",
+        "category": "skill"
+      },
+      {
+        "path": "project/.agents/skills/spec-kitty-implement/SKILL.md",
+        "category": "command_skill"
+      },
+      {
+        "path": "project/.agents/skills/spec-kitty-mission-review/SKILL.md",
+        "category": "skill"
+      },
+      {
+        "path": "project/.agents/skills/spec-kitty-mission-review/references/mission-review-fr-trace-guide.md",
+        "category": "skill"
+      },
+      {
+        "path": "project/.agents/skills/spec-kitty-mission-system/SKILL.md",
+        "category": "skill"
+      },
+      {
+        "path": "project/.agents/skills/spec-kitty-mission-system/references/mission-comparison-matrix.md",
+        "category": "skill"
+      },
+      {
+        "path": "project/.agents/skills/spec-kitty-orchestrator-api-operator/SKILL.md",
+        "category": "skill"
+      },
+      {
+        "path": "project/.agents/skills/spec-kitty-orchestrator-api-operator/references/host-boundary-rules.md",
+        "category": "skill"
+      },
+      {
+        "path": "project/.agents/skills/spec-kitty-orchestrator-api-operator/references/orchestrator-api-contract.md",
+        "category": "skill"
+      },
+      {
+        "path": "project/.agents/skills/spec-kitty-plan/SKILL.md",
+        "category": "command_skill"
+      },
+      {
+        "path": "project/.agents/skills/spec-kitty-program-orchestrate/SKILL.md",
+        "category": "skill"
+      },
+      {
+        "path": "project/.agents/skills/spec-kitty-research/SKILL.md",
+        "category": "command_skill"
+      },
+      {
+        "path": "project/.agents/skills/spec-kitty-review/SKILL.md",
+        "category": "command_skill"
+      },
+      {
+        "path": "project/.agents/skills/spec-kitty-runtime-next/SKILL.md",
+        "category": "skill"
+      },
+      {
+        "path": "project/.agents/skills/spec-kitty-runtime-next/references/blocked-state-recovery.md",
+        "category": "skill"
+      },
+      {
+        "path": "project/.agents/skills/spec-kitty-runtime-next/references/runtime-result-taxonomy.md",
+        "category": "skill"
+      },
+      {
+        "path": "project/.agents/skills/spec-kitty-runtime-review/SKILL.md",
+        "category": "skill"
+      },
+      {
+        "path": "project/.agents/skills/spec-kitty-runtime-review/references/review-checklist.md",
+        "category": "skill"
+      },
+      {
+        "path": "project/.agents/skills/spec-kitty-setup-doctor/SKILL.md",
+        "category": "skill"
+      },
+      {
+        "path": "project/.agents/skills/spec-kitty-setup-doctor/references/agent-path-matrix.md",
+        "category": "skill"
+      },
+      {
+        "path": "project/.agents/skills/spec-kitty-setup-doctor/references/common-failure-signatures.md",
+        "category": "skill"
+      },
+      {
+        "path": "project/.agents/skills/spec-kitty-specify/SKILL.md",
+        "category": "command_skill"
+      },
+      {
+        "path": "project/.agents/skills/spec-kitty-status/SKILL.md",
+        "category": "command_skill"
+      },
+      {
+        "path": "project/.agents/skills/spec-kitty-tasks-finalize/SKILL.md",
+        "category": "command_skill"
+      },
+      {
+        "path": "project/.agents/skills/spec-kitty-tasks-outline/SKILL.md",
+        "category": "command_skill"
+      },
+      {
+        "path": "project/.agents/skills/spec-kitty-tasks-packages/SKILL.md",
+        "category": "command_skill"
+      },
+      {
+        "path": "project/.agents/skills/spec-kitty-tasks/SKILL.md",
+        "category": "command_skill"
+      },
+      {
+        "path": "project/.agents/skills/spec-kitty/SKILL.md",
+        "category": "skill"
+      },
+      {
+        "path": "project/.agents/skills/spk-admin-agent-config/SKILL.md",
+        "category": "skill"
+      },
+      {
+        "path": "project/.agents/skills/spk-admin-git-workflow/SKILL.md",
+        "category": "skill"
+      },
+      {
+        "path": "project/.agents/skills/spk-admin-setup-doctor/SKILL.md",
+        "category": "skill"
+      },
+      {
+        "path": "project/.agents/skills/spk-admin-upgrade/SKILL.md",
+        "category": "skill"
+      },
+      {
+        "path": "project/.agents/skills/spk-charter-glossary/SKILL.md",
+        "category": "skill"
+      },
+      {
+        "path": "project/.agents/skills/spk-charter-glossary/references/glossary-field-guide.md",
+        "category": "skill"
+      },
+      {
+        "path": "project/.agents/skills/spk-charter-glossary/references/glossary-workflow.md",
+        "category": "skill"
+      },
+      {
+        "path": "project/.agents/skills/spk-charter-glossary/references/semantic-drift-examples.md",
+        "category": "skill"
+      },
+      {
+        "path": "project/.agents/skills/spk-charter-governance/SKILL.md",
+        "category": "skill"
+      },
+      {
+        "path": "project/.agents/skills/spk-charter-governance/references/charter-artifact-structure.md",
+        "category": "skill"
+      },
+      {
+        "path": "project/.agents/skills/spk-charter-governance/references/charter-command-map.md",
+        "category": "skill"
+      },
+      {
+        "path": "project/.agents/skills/spk-charter-governance/references/charter-governance-workflow.md",
+        "category": "skill"
+      },
+      {
+        "path": "project/.agents/skills/spk-charter-profile-load/SKILL.md",
+        "category": "skill"
+      },
+      {
+        "path": "project/.agents/skills/spk-charter-profile-load/references/profile-load-mechanics.md",
+        "category": "skill"
+      },
+      {
+        "path": "project/.agents/skills/spk-charter-spdd-reasons/SKILL.md",
+        "category": "skill"
+      },
+      {
+        "path": "project/.agents/skills/spk-charter-spdd-reasons/references/reasons-canvas-workflow.md",
+        "category": "skill"
+      },
+      {
+        "path": "project/.agents/skills/spk-gate-accept/SKILL.md",
+        "category": "skill"
+      },
+      {
+        "path": "project/.agents/skills/spk-gate-consolidate/SKILL.md",
+        "category": "skill"
+      },
+      {
+        "path": "project/.agents/skills/spk-gate-mission-review/SKILL.md",
+        "category": "skill"
+      },
+      {
+        "path": "project/.agents/skills/spk-gate-retrospective/SKILL.md",
+        "category": "skill"
+      },
+      {
+        "path": "project/.agents/skills/spk-integrate-orchestrator-api/SKILL.md",
+        "category": "skill"
+      },
+      {
+        "path": "project/.agents/skills/spk-meta-skill-authoring/SKILL.md",
+        "category": "skill"
+      },
+      {
+        "path": "project/.agents/skills/spk-meta-skill-map/SKILL.md",
+        "category": "skill"
+      },
+      {
+        "path": "project/.agents/skills/spk-meta-skill-map/references/spk-skill-map.md",
+        "category": "skill"
+      },
+      {
+        "path": "project/.agents/skills/spk-mission-documentation/SKILL.md",
+        "category": "skill"
+      },
+      {
+        "path": "project/.agents/skills/spk-mission-plan/SKILL.md",
+        "category": "skill"
+      },
+      {
+        "path": "project/.agents/skills/spk-mission-research/SKILL.md",
+        "category": "skill"
+      },
+      {
+        "path": "project/.agents/skills/spk-mission-specify/SKILL.md",
+        "category": "skill"
+      },
+      {
+        "path": "project/.agents/skills/spk-mission-tasks/SKILL.md",
+        "category": "skill"
+      },
+      {
+        "path": "project/.agents/skills/spk-mission-types/SKILL.md",
+        "category": "skill"
+      },
+      {
+        "path": "project/.agents/skills/spk-practice-bulk-edit/SKILL.md",
+        "category": "skill"
+      },
+      {
+        "path": "project/.agents/skills/spk-practice-bulk-edit/references/bulk-edit-workflow.md",
+        "category": "skill"
+      },
+      {
+        "path": "project/.agents/skills/spk-practice-semantic-compression/SKILL.md",
+        "category": "skill"
+      },
+      {
+        "path": "project/.agents/skills/spk-practice-show-me/SKILL.md",
+        "category": "skill"
+      },
+      {
+        "path": "project/.agents/skills/spk-practice-show-me/assets/MERMAID_DIAGRAMMING.md",
+        "category": "skill"
+      },
+      {
+        "path": "project/.agents/skills/spk-practice-show-me/assets/PLANTUML_DIAGRAMMING.md",
+        "category": "skill"
+      },
+      {
+        "path": "project/.agents/skills/spk-practice-show-me/assets/mermaid-theme-bluegray-conversation-template.md",
+        "category": "skill"
+      },
+      {
+        "path": "project/.agents/skills/spk-practice-show-me/assets/mermaid-theme-common-template.md",
+        "category": "skill"
+      },
+      {
+        "path": "project/.agents/skills/spk-practice-show-me/references/humanlayer-origin-and-license.md",
+        "category": "skill"
+      },
+      {
+        "path": "project/.agents/skills/spk-practice-show-me/references/spec-kitty-diagram-sources.md",
+        "category": "skill"
+      },
+      {
+        "path": "project/.agents/skills/spk-run-blocked-recovery/SKILL.md",
+        "category": "skill"
+      },
+      {
+        "path": "project/.agents/skills/spk-run-implement-review/SKILL.md",
+        "category": "skill"
+      },
+      {
+        "path": "project/.agents/skills/spk-run-next/SKILL.md",
+        "category": "skill"
+      },
+      {
+        "path": "project/.agents/skills/spk-run-program-orchestrate/SKILL.md",
+        "category": "skill"
+      },
+      {
+        "path": "project/.agents/skills/spk-run-review-wp/SKILL.md",
+        "category": "skill"
+      },
+      {
+        "path": "project/.agents/skills/spk-run-verdict-capture/SKILL.md",
+        "category": "skill"
+      },
+      {
+        "path": "project/.agents/skills/spk-start-agent-surface/SKILL.md",
+        "category": "skill"
+      },
+      {
+        "path": "project/.agents/skills/spk-start-command-map/SKILL.md",
+        "category": "skill"
+      },
+      {
+        "path": "project/.agents/skills/spk-start-command-map/references/command-map.md",
+        "category": "skill"
+      },
+      {
+        "path": "project/.agents/skills/spk-start-first-mission/SKILL.md",
+        "category": "skill"
+      },
+      {
+        "path": "project/.agents/skills/spk-start-here/SKILL.md",
+        "category": "skill"
+      },
+      {
+        "path": "project/.codex/agents/analyst-annie.toml",
+        "category": "agent_profile"
+      },
+      {
+        "path": "project/.codex/agents/architect-alphonso.toml",
+        "category": "agent_profile"
+      },
+      {
+        "path": "project/.codex/agents/comms-cleo.toml",
+        "category": "agent_profile"
+      },
+      {
+        "path": "project/.codex/agents/curator-carla.toml",
+        "category": "agent_profile"
+      },
+      {
+        "path": "project/.codex/agents/debugger-debbie.toml",
+        "category": "agent_profile"
+      },
+      {
+        "path": "project/.codex/agents/designer-dagmar.toml",
+        "category": "agent_profile"
+      },
+      {
+        "path": "project/.codex/agents/diagram-daisy.toml",
+        "category": "agent_profile"
+      },
+      {
+        "path": "project/.codex/agents/doctrine-daphne.toml",
+        "category": "agent_profile"
+      },
+      {
+        "path": "project/.codex/agents/drupal-dries.toml",
+        "category": "agent_profile"
+      },
+      {
+        "path": "project/.codex/agents/frontend-freddy.toml",
+        "category": "agent_profile"
+      },
+      {
+        "path": "project/.codex/agents/generic-agent.toml",
+        "category": "agent_profile"
+      },
+      {
+        "path": "project/.codex/agents/implementer-ivan.toml",
+        "category": "agent_profile"
+      },
+      {
+        "path": "project/.codex/agents/java-jenny.toml",
+        "category": "agent_profile"
+      },
+      {
+        "path": "project/.codex/agents/lexical-larry.toml",
+        "category": "agent_profile"
+      },
+      {
+        "path": "project/.codex/agents/minutes-mahad.toml",
+        "category": "agent_profile"
+      },
+      {
+        "path": "project/.codex/agents/node-norris.toml",
+        "category": "agent_profile"
+      },
+      {
+        "path": "project/.codex/agents/paula-patterns.toml",
+        "category": "agent_profile"
+      },
+      {
+        "path": "project/.codex/agents/planner-priti.toml",
+        "category": "agent_profile"
+      },
+      {
+        "path": "project/.codex/agents/python-pedro.toml",
+        "category": "agent_profile"
+      },
+      {
+        "path": "project/.codex/agents/randy-reducer.toml",
+        "category": "agent_profile"
+      },
+      {
+        "path": "project/.codex/agents/researcher-robbie.toml",
+        "category": "agent_profile"
+      },
+      {
+        "path": "project/.codex/agents/retrospective-facilitator.toml",
+        "category": "agent_profile"
+      },
+      {
+        "path": "project/.codex/agents/reviewer-renata.toml",
+        "category": "agent_profile"
+      },
+      {
+        "path": "project/.codex/agents/scribe-sally.toml",
+        "category": "agent_profile"
+      },
+      {
+        "path": "project/.codex/agents/synthesizer-sam.toml",
+        "category": "agent_profile"
+      },
+      {
+        "path": "project/.gitattributes",
+        "category": "scaffold"
+      },
+      {
+        "path": "project/.gitignore",
+        "category": "scaffold"
+      },
+      {
+        "path": "project/.kittify/AGENTS.md",
+        "category": "scaffold"
+      },
+      {
+        "path": "project/.kittify/agent_profiles_manifest.json",
+        "category": "state"
+      },
+      {
+        "path": "project/.kittify/canonical-events.jsonl",
+        "category": "state"
+      },
+      {
+        "path": "project/.kittify/charter/activation.yaml",
+        "category": "scaffold"
+      },
+      {
+        "path": "project/.kittify/command-skills-manifest.json",
+        "category": "state"
+      },
+      {
+        "path": "project/.kittify/config.yaml",
+        "category": "state"
+      },
+      {
+        "path": "project/.kittify/memory/058-architectural-review.md",
+        "category": "scaffold"
+      },
+      {
+        "path": "project/.kittify/memory/README.md",
+        "category": "scaffold"
+      },
+      {
+        "path": "project/.kittify/memory/available_tooling.md",
+        "category": "scaffold"
+      },
+      {
+        "path": "project/.kittify/memory/lane-base-vs-moving-upstream.md",
+        "category": "scaffold"
+      },
+      {
+        "path": "project/.kittify/memory/no-recursionerror-is-not-no-cycle.md",
+        "category": "scaffold"
+      },
+      {
+        "path": "project/.kittify/memory/sync-identity-form-split.md",
+        "category": "scaffold"
+      },
+      {
+        "path": "project/.kittify/memory/templates/POWERSHELL_SYNTAX.md",
+        "category": "scaffold"
+      },
+      {
+        "path": "project/.kittify/metadata.yaml",
+        "category": "state"
+      },
+      {
+        "path": "project/.kittify/migration-ledger.jsonl",
+        "category": "state"
+      },
+      {
+        "path": "project/.kittify/missions/README.md",
+        "category": "mission_assets"
+      },
+      {
+        "path": "project/.kittify/missions/built_in_step_contracts/__init__.py",
+        "category": "mission_assets"
+      },
+      {
+        "path": "project/.kittify/missions/built_in_step_contracts/documentation-accept.step-contract.yaml",
+        "category": "mission_assets"
+      },
+      {
+        "path": "project/.kittify/missions/built_in_step_contracts/documentation-audit.step-contract.yaml",
+        "category": "mission_assets"
+      },
+      {
+        "path": "project/.kittify/missions/built_in_step_contracts/documentation-design.step-contract.yaml",
+        "category": "mission_assets"
+      },
+      {
+        "path": "project/.kittify/missions/built_in_step_contracts/documentation-discover.step-contract.yaml",
+        "category": "mission_assets"
+      },
+      {
+        "path": "project/.kittify/missions/built_in_step_contracts/documentation-generate.step-contract.yaml",
+        "category": "mission_assets"
+      },
+      {
+        "path": "project/.kittify/missions/built_in_step_contracts/documentation-publish.step-contract.yaml",
+        "category": "mission_assets"
+      },
+      {
+        "path": "project/.kittify/missions/built_in_step_contracts/documentation-validate.step-contract.yaml",
+        "category": "mission_assets"
+      },
+      {
+        "path": "project/.kittify/missions/built_in_step_contracts/implement.step-contract.yaml",
+        "category": "mission_assets"
+      },
+      {
+        "path": "project/.kittify/missions/built_in_step_contracts/plan-plan.step-contract.yaml",
+        "category": "mission_assets"
+      },
+      {
+        "path": "project/.kittify/missions/built_in_step_contracts/plan-research.step-contract.yaml",
+        "category": "mission_assets"
+      },
+      {
+        "path": "project/.kittify/missions/built_in_step_contracts/plan-review.step-contract.yaml",
+        "category": "mission_assets"
+      },
+      {
+        "path": "project/.kittify/missions/built_in_step_contracts/plan-specify.step-contract.yaml",
+        "category": "mission_assets"
+      },
+      {
+        "path": "project/.kittify/missions/built_in_step_contracts/plan.step-contract.yaml",
+        "category": "mission_assets"
+      },
+      {
+        "path": "project/.kittify/missions/built_in_step_contracts/research-gathering.step-contract.yaml",
+        "category": "mission_assets"
+      },
+      {
+        "path": "project/.kittify/missions/built_in_step_contracts/research-methodology.step-contract.yaml",
+        "category": "mission_assets"
+      },
+      {
+        "path": "project/.kittify/missions/built_in_step_contracts/research-output.step-contract.yaml",
+        "category": "mission_assets"
+      },
+      {
+        "path": "project/.kittify/missions/built_in_step_contracts/research-scoping.step-contract.yaml",
+        "category": "mission_assets"
+      },
+      {
+        "path": "project/.kittify/missions/built_in_step_contracts/research-synthesis.step-contract.yaml",
+        "category": "mission_assets"
+      },
+      {
+        "path": "project/.kittify/missions/built_in_step_contracts/review.step-contract.yaml",
+        "category": "mission_assets"
+      },
+      {
+        "path": "project/.kittify/missions/built_in_step_contracts/specify.step-contract.yaml",
+        "category": "mission_assets"
+      },
+      {
+        "path": "project/.kittify/missions/built_in_step_contracts/tasks.step-contract.yaml",
+        "category": "mission_assets"
+      },
+      {
+        "path": "project/.kittify/missions/documentation/README.md",
+        "category": "mission_assets"
+      },
+      {
+        "path": "project/.kittify/missions/documentation/actions/accept/index.yaml",
+        "category": "mission_assets"
+      },
+      {
+        "path": "project/.kittify/missions/documentation/actions/audit/index.yaml",
+        "category": "mission_assets"
+      },
+      {
+        "path": "project/.kittify/missions/documentation/actions/design/index.yaml",
+        "category": "mission_assets"
+      },
+      {
+        "path": "project/.kittify/missions/documentation/actions/discover/index.yaml",
+        "category": "mission_assets"
+      },
+      {
+        "path": "project/.kittify/missions/documentation/actions/generate/index.yaml",
+        "category": "mission_assets"
+      },
+      {
+        "path": "project/.kittify/missions/documentation/actions/publish/index.yaml",
+        "category": "mission_assets"
+      },
+      {
+        "path": "project/.kittify/missions/documentation/actions/retrospect/index.yaml",
+        "category": "mission_assets"
+      },
+      {
+        "path": "project/.kittify/missions/documentation/actions/validate/index.yaml",
+        "category": "mission_assets"
+      },
+      {
+        "path": "project/.kittify/missions/documentation/expected-artifacts.yaml",
+        "category": "mission_assets"
+      },
+      {
+        "path": "project/.kittify/missions/documentation/governance-profile.yaml",
+        "category": "mission_assets"
+      },
+      {
+        "path": "project/.kittify/missions/documentation/mission-runtime.yaml",
+        "category": "mission_assets"
+      },
+      {
+        "path": "project/.kittify/missions/documentation/mission.yaml",
+        "category": "mission_assets"
+      },
+      {
+        "path": "project/.kittify/missions/documentation/templates/README.md",
+        "category": "mission_assets"
+      },
+      {
+        "path": "project/.kittify/missions/documentation/templates/divio/README.md",
+        "category": "mission_assets"
+      },
+      {
+        "path": "project/.kittify/missions/documentation/templates/divio/explanation-template.md",
+        "category": "mission_assets"
+      },
+      {
+        "path": "project/.kittify/missions/documentation/templates/divio/howto-template.md",
+        "category": "mission_assets"
+      },
+      {
+        "path": "project/.kittify/missions/documentation/templates/divio/reference-template.md",
+        "category": "mission_assets"
+      },
+      {
+        "path": "project/.kittify/missions/documentation/templates/divio/tutorial-template.md",
+        "category": "mission_assets"
+      },
+      {
+        "path": "project/.kittify/missions/documentation/templates/documentation-plan-template.md",
+        "category": "mission_assets"
+      },
+      {
+        "path": "project/.kittify/missions/documentation/templates/documentation-spec-template.md",
+        "category": "mission_assets"
+      },
+      {
+        "path": "project/.kittify/missions/documentation/templates/generators/README.md",
+        "category": "mission_assets"
+      },
+      {
+        "path": "project/.kittify/missions/documentation/templates/generators/jsdoc.json.template",
+        "category": "mission_assets"
+      },
+      {
+        "path": "project/.kittify/missions/documentation/templates/generators/sphinx-conf.py.template",
+        "category": "mission_assets"
+      },
+      {
+        "path": "project/.kittify/missions/documentation/templates/release-template.md",
+        "category": "mission_assets"
+      },
+      {
+        "path": "project/.kittify/missions/documentation/templates/task-prompt-template.md",
+        "category": "mission_assets"
+      },
+      {
+        "path": "project/.kittify/missions/documentation/templates/tasks-template.md",
+        "category": "mission_assets"
+      },
+      {
+        "path": "project/.kittify/missions/mission-steps/documentation/accept/guidelines.md",
+        "category": "mission_assets"
+      },
+      {
+        "path": "project/.kittify/missions/mission-steps/documentation/accept/prompt.md",
+        "category": "mission_assets"
+      },
+      {
+        "path": "project/.kittify/missions/mission-steps/documentation/accept/step.yaml",
+        "category": "mission_assets"
+      },
+      {
+        "path": "project/.kittify/missions/mission-steps/documentation/audit/guidelines.md",
+        "category": "mission_assets"
+      },
+      {
+        "path": "project/.kittify/missions/mission-steps/documentation/audit/prompt.md",
+        "category": "mission_assets"
+      },
+      {
+        "path": "project/.kittify/missions/mission-steps/documentation/audit/step.yaml",
+        "category": "mission_assets"
+      },
+      {
+        "path": "project/.kittify/missions/mission-steps/documentation/design/guidelines.md",
+        "category": "mission_assets"
+      },
+      {
+        "path": "project/.kittify/missions/mission-steps/documentation/design/prompt.md",
+        "category": "mission_assets"
+      },
+      {
+        "path": "project/.kittify/missions/mission-steps/documentation/design/step.yaml",
+        "category": "mission_assets"
+      },
+      {
+        "path": "project/.kittify/missions/mission-steps/documentation/discover/guidelines.md",
+        "category": "mission_assets"
+      },
+      {
+        "path": "project/.kittify/missions/mission-steps/documentation/discover/prompt.md",
+        "category": "mission_assets"
+      },
+      {
+        "path": "project/.kittify/missions/mission-steps/documentation/discover/step.yaml",
+        "category": "mission_assets"
+      },
+      {
+        "path": "project/.kittify/missions/mission-steps/documentation/generate/guidelines.md",
+        "category": "mission_assets"
+      },
+      {
+        "path": "project/.kittify/missions/mission-steps/documentation/generate/prompt.md",
+        "category": "mission_assets"
+      },
+      {
+        "path": "project/.kittify/missions/mission-steps/documentation/generate/step.yaml",
+        "category": "mission_assets"
+      },
+      {
+        "path": "project/.kittify/missions/mission-steps/documentation/publish/guidelines.md",
+        "category": "mission_assets"
+      },
+      {
+        "path": "project/.kittify/missions/mission-steps/documentation/publish/prompt.md",
+        "category": "mission_assets"
+      },
+      {
+        "path": "project/.kittify/missions/mission-steps/documentation/publish/step.yaml",
+        "category": "mission_assets"
+      },
+      {
+        "path": "project/.kittify/missions/mission-steps/documentation/retrospect/prompt.md",
+        "category": "mission_assets"
+      },
+      {
+        "path": "project/.kittify/missions/mission-steps/documentation/retrospect/step.yaml",
+        "category": "mission_assets"
+      },
+      {
+        "path": "project/.kittify/missions/mission-steps/documentation/validate/guidelines.md",
+        "category": "mission_assets"
+      },
+      {
+        "path": "project/.kittify/missions/mission-steps/documentation/validate/prompt.md",
+        "category": "mission_assets"
+      },
+      {
+        "path": "project/.kittify/missions/mission-steps/documentation/validate/step.yaml",
+        "category": "mission_assets"
+      },
+      {
+        "path": "project/.kittify/missions/mission-steps/plan/plan/prompt.md",
+        "category": "mission_assets"
+      },
+      {
+        "path": "project/.kittify/missions/mission-steps/plan/plan/step.yaml",
+        "category": "mission_assets"
+      },
+      {
+        "path": "project/.kittify/missions/mission-steps/plan/research/prompt.md",
+        "category": "mission_assets"
+      },
+      {
+        "path": "project/.kittify/missions/mission-steps/plan/research/step.yaml",
+        "category": "mission_assets"
+      },
+      {
+        "path": "project/.kittify/missions/mission-steps/plan/review/prompt.md",
+        "category": "mission_assets"
+      },
+      {
+        "path": "project/.kittify/missions/mission-steps/plan/review/step.yaml",
+        "category": "mission_assets"
+      },
+      {
+        "path": "project/.kittify/missions/mission-steps/plan/specify/prompt.md",
+        "category": "mission_assets"
+      },
+      {
+        "path": "project/.kittify/missions/mission-steps/plan/specify/step.yaml",
+        "category": "mission_assets"
+      },
+      {
+        "path": "project/.kittify/missions/mission-steps/research/gathering/guidelines.md",
+        "category": "mission_assets"
+      },
+      {
+        "path": "project/.kittify/missions/mission-steps/research/gathering/prompt.md",
+        "category": "mission_assets"
+      },
+      {
+        "path": "project/.kittify/missions/mission-steps/research/gathering/step.yaml",
+        "category": "mission_assets"
+      },
+      {
+        "path": "project/.kittify/missions/mission-steps/research/methodology/guidelines.md",
+        "category": "mission_assets"
+      },
+      {
+        "path": "project/.kittify/missions/mission-steps/research/methodology/prompt.md",
+        "category": "mission_assets"
+      },
+      {
+        "path": "project/.kittify/missions/mission-steps/research/methodology/step.yaml",
+        "category": "mission_assets"
+      },
+      {
+        "path": "project/.kittify/missions/mission-steps/research/output/guidelines.md",
+        "category": "mission_assets"
+      },
+      {
+        "path": "project/.kittify/missions/mission-steps/research/output/prompt.md",
+        "category": "mission_assets"
+      },
+      {
+        "path": "project/.kittify/missions/mission-steps/research/output/step.yaml",
+        "category": "mission_assets"
+      },
+      {
+        "path": "project/.kittify/missions/mission-steps/research/retrospect/prompt.md",
+        "category": "mission_assets"
+      },
+      {
+        "path": "project/.kittify/missions/mission-steps/research/retrospect/step.yaml",
+        "category": "mission_assets"
+      },
+      {
+        "path": "project/.kittify/missions/mission-steps/research/scoping/guidelines.md",
+        "category": "mission_assets"
+      },
+      {
+        "path": "project/.kittify/missions/mission-steps/research/scoping/prompt.md",
+        "category": "mission_assets"
+      },
+      {
+        "path": "project/.kittify/missions/mission-steps/research/scoping/step.yaml",
+        "category": "mission_assets"
+      },
+      {
+        "path": "project/.kittify/missions/mission-steps/research/synthesis/guidelines.md",
+        "category": "mission_assets"
+      },
+      {
+        "path": "project/.kittify/missions/mission-steps/research/synthesis/prompt.md",
+        "category": "mission_assets"
+      },
+      {
+        "path": "project/.kittify/missions/mission-steps/research/synthesis/step.yaml",
+        "category": "mission_assets"
+      },
+      {
+        "path": "project/.kittify/missions/mission-steps/software-dev/accept/prompt.md",
+        "category": "mission_assets"
+      },
+      {
+        "path": "project/.kittify/missions/mission-steps/software-dev/accept/step.yaml",
+        "category": "mission_assets"
+      },
+      {
+        "path": "project/.kittify/missions/mission-steps/software-dev/analyze/prompt.md",
+        "category": "mission_assets"
+      },
+      {
+        "path": "project/.kittify/missions/mission-steps/software-dev/analyze/step.yaml",
+        "category": "mission_assets"
+      },
+      {
+        "path": "project/.kittify/missions/mission-steps/software-dev/charter/prompt.md",
+        "category": "mission_assets"
+      },
+      {
+        "path": "project/.kittify/missions/mission-steps/software-dev/charter/step.yaml",
+        "category": "mission_assets"
+      },
+      {
+        "path": "project/.kittify/missions/mission-steps/software-dev/implement/guidelines.md",
+        "category": "mission_assets"
+      },
+      {
+        "path": "project/.kittify/missions/mission-steps/software-dev/implement/prompt.md",
+        "category": "mission_assets"
+      },
+      {
+        "path": "project/.kittify/missions/mission-steps/software-dev/implement/step.yaml",
+        "category": "mission_assets"
+      },
+      {
+        "path": "project/.kittify/missions/mission-steps/software-dev/plan/guidelines.md",
+        "category": "mission_assets"
+      },
+      {
+        "path": "project/.kittify/missions/mission-steps/software-dev/plan/prompt.md",
+        "category": "mission_assets"
+      },
+      {
+        "path": "project/.kittify/missions/mission-steps/software-dev/plan/step.yaml",
+        "category": "mission_assets"
+      },
+      {
+        "path": "project/.kittify/missions/mission-steps/software-dev/research/prompt.md",
+        "category": "mission_assets"
+      },
+      {
+        "path": "project/.kittify/missions/mission-steps/software-dev/research/step.yaml",
+        "category": "mission_assets"
+      },
+      {
+        "path": "project/.kittify/missions/mission-steps/software-dev/review/guidelines.md",
+        "category": "mission_assets"
+      },
+      {
+        "path": "project/.kittify/missions/mission-steps/software-dev/review/prompt.md",
+        "category": "mission_assets"
+      },
+      {
+        "path": "project/.kittify/missions/mission-steps/software-dev/review/step.yaml",
+        "category": "mission_assets"
+      },
+      {
+        "path": "project/.kittify/missions/mission-steps/software-dev/specify/guidelines.md",
+        "category": "mission_assets"
+      },
+      {
+        "path": "project/.kittify/missions/mission-steps/software-dev/specify/prompt.md",
+        "category": "mission_assets"
+      },
+      {
+        "path": "project/.kittify/missions/mission-steps/software-dev/specify/step.yaml",
+        "category": "mission_assets"
+      },
+      {
+        "path": "project/.kittify/missions/mission-steps/software-dev/tasks-finalize/prompt.md",
+        "category": "mission_assets"
+      },
+      {
+        "path": "project/.kittify/missions/mission-steps/software-dev/tasks-finalize/step.yaml",
+        "category": "mission_assets"
+      },
+      {
+        "path": "project/.kittify/missions/mission-steps/software-dev/tasks-outline/prompt.md",
+        "category": "mission_assets"
+      },
+      {
+        "path": "project/.kittify/missions/mission-steps/software-dev/tasks-outline/step.yaml",
+        "category": "mission_assets"
+      },
+      {
+        "path": "project/.kittify/missions/mission-steps/software-dev/tasks-packages/prompt.md",
+        "category": "mission_assets"
+      },
+      {
+        "path": "project/.kittify/missions/mission-steps/software-dev/tasks-packages/step.yaml",
+        "category": "mission_assets"
+      },
+      {
+        "path": "project/.kittify/missions/mission-steps/software-dev/tasks/guidelines.md",
+        "category": "mission_assets"
+      },
+      {
+        "path": "project/.kittify/missions/mission-steps/software-dev/tasks/prompt.md",
+        "category": "mission_assets"
+      },
+      {
+        "path": "project/.kittify/missions/mission-steps/software-dev/tasks/step.yaml",
+        "category": "mission_assets"
+      },
+      {
+        "path": "project/.kittify/missions/mission_types/documentation.yaml",
+        "category": "mission_assets"
+      },
+      {
+        "path": "project/.kittify/missions/mission_types/plan.yaml",
+        "category": "mission_assets"
+      },
+      {
+        "path": "project/.kittify/missions/mission_types/research.yaml",
+        "category": "mission_assets"
+      },
+      {
+        "path": "project/.kittify/missions/mission_types/software-dev.yaml",
+        "category": "mission_assets"
+      },
+      {
+        "path": "project/.kittify/missions/plan/README.md",
+        "category": "mission_assets"
+      },
+      {
+        "path": "project/.kittify/missions/plan/actions/plan/index.yaml",
+        "category": "mission_assets"
+      },
+      {
+        "path": "project/.kittify/missions/plan/actions/research/index.yaml",
+        "category": "mission_assets"
+      },
+      {
+        "path": "project/.kittify/missions/plan/actions/review/index.yaml",
+        "category": "mission_assets"
+      },
+      {
+        "path": "project/.kittify/missions/plan/actions/specify/index.yaml",
+        "category": "mission_assets"
+      },
+      {
+        "path": "project/.kittify/missions/plan/expected-artifacts.yaml",
+        "category": "mission_assets"
+      },
+      {
+        "path": "project/.kittify/missions/plan/governance-profile.yaml",
+        "category": "mission_assets"
+      },
+      {
+        "path": "project/.kittify/missions/plan/mission-runtime.yaml",
+        "category": "mission_assets"
+      },
+      {
+        "path": "project/.kittify/missions/plan/mission.yaml",
+        "category": "mission_assets"
+      },
+      {
+        "path": "project/.kittify/missions/plan/templates/.gitkeep",
+        "category": "mission_assets"
+      },
+      {
+        "path": "project/.kittify/missions/plan/templates/README.md",
+        "category": "mission_assets"
+      },
+      {
+        "path": "project/.kittify/missions/plan/templates/plan-plan-skeleton.md",
+        "category": "mission_assets"
+      },
+      {
+        "path": "project/.kittify/missions/plan/templates/plan-spec-skeleton.md",
+        "category": "mission_assets"
+      },
+      {
+        "path": "project/.kittify/missions/research/README.md",
+        "category": "mission_assets"
+      },
+      {
+        "path": "project/.kittify/missions/research/actions/gathering/index.yaml",
+        "category": "mission_assets"
+      },
+      {
+        "path": "project/.kittify/missions/research/actions/methodology/index.yaml",
+        "category": "mission_assets"
+      },
+      {
+        "path": "project/.kittify/missions/research/actions/output/index.yaml",
+        "category": "mission_assets"
+      },
+      {
+        "path": "project/.kittify/missions/research/actions/retrospect/index.yaml",
+        "category": "mission_assets"
+      },
+      {
+        "path": "project/.kittify/missions/research/actions/scoping/index.yaml",
+        "category": "mission_assets"
+      },
+      {
+        "path": "project/.kittify/missions/research/actions/synthesis/index.yaml",
+        "category": "mission_assets"
+      },
+      {
+        "path": "project/.kittify/missions/research/expected-artifacts.yaml",
+        "category": "mission_assets"
+      },
+      {
+        "path": "project/.kittify/missions/research/governance-profile.yaml",
+        "category": "mission_assets"
+      },
+      {
+        "path": "project/.kittify/missions/research/mission-runtime.yaml",
+        "category": "mission_assets"
+      },
+      {
+        "path": "project/.kittify/missions/research/mission.yaml",
+        "category": "mission_assets"
+      },
+      {
+        "path": "project/.kittify/missions/research/templates/README.md",
+        "category": "mission_assets"
+      },
+      {
+        "path": "project/.kittify/missions/research/templates/data-model-template.md",
+        "category": "mission_assets"
+      },
+      {
+        "path": "project/.kittify/missions/research/templates/research-plan-template.md",
+        "category": "mission_assets"
+      },
+      {
+        "path": "project/.kittify/missions/research/templates/research-spec-template.md",
+        "category": "mission_assets"
+      },
+      {
+        "path": "project/.kittify/missions/research/templates/research-template.md",
+        "category": "mission_assets"
+      },
+      {
+        "path": "project/.kittify/missions/research/templates/research/README.md",
+        "category": "mission_assets"
+      },
+      {
+        "path": "project/.kittify/missions/research/templates/research/evidence-log.csv",
+        "category": "mission_assets"
+      },
+      {
+        "path": "project/.kittify/missions/research/templates/research/source-register.csv",
+        "category": "mission_assets"
+      },
+      {
+        "path": "project/.kittify/missions/research/templates/task-prompt-template.md",
+        "category": "mission_assets"
+      },
+      {
+        "path": "project/.kittify/missions/research/templates/tasks-template.md",
+        "category": "mission_assets"
+      },
+      {
+        "path": "project/.kittify/missions/software-dev/README.md",
+        "category": "mission_assets"
+      },
+      {
+        "path": "project/.kittify/missions/software-dev/actions/implement/index.yaml",
+        "category": "mission_assets"
+      },
+      {
+        "path": "project/.kittify/missions/software-dev/actions/plan/index.yaml",
+        "category": "mission_assets"
+      },
+      {
+        "path": "project/.kittify/missions/software-dev/actions/retrospect/index.yaml",
+        "category": "mission_assets"
+      },
+      {
+        "path": "project/.kittify/missions/software-dev/actions/review/index.yaml",
+        "category": "mission_assets"
+      },
+      {
+        "path": "project/.kittify/missions/software-dev/actions/specify/index.yaml",
+        "category": "mission_assets"
+      },
+      {
+        "path": "project/.kittify/missions/software-dev/actions/tasks/index.yaml",
+        "category": "mission_assets"
+      },
+      {
+        "path": "project/.kittify/missions/software-dev/expected-artifacts.yaml",
+        "category": "mission_assets"
+      },
+      {
+        "path": "project/.kittify/missions/software-dev/governance-profile.yaml",
+        "category": "mission_assets"
+      },
+      {
+        "path": "project/.kittify/missions/software-dev/mission-runtime.yaml",
+        "category": "mission_assets"
+      },
+      {
+        "path": "project/.kittify/missions/software-dev/mission.yaml",
+        "category": "mission_assets"
+      },
+      {
+        "path": "project/.kittify/missions/software-dev/templates/README.md",
+        "category": "mission_assets"
+      },
+      {
+        "path": "project/.kittify/missions/software-dev/templates/plan-template.md",
+        "category": "mission_assets"
+      },
+      {
+        "path": "project/.kittify/missions/software-dev/templates/spec-template.md",
+        "category": "mission_assets"
+      },
+      {
+        "path": "project/.kittify/missions/software-dev/templates/task-prompt-template.md",
+        "category": "mission_assets"
+      },
+      {
+        "path": "project/.kittify/missions/software-dev/templates/tasks-template.md",
+        "category": "mission_assets"
+      },
+      {
+        "path": "project/.kittify/skills-manifest.json",
+        "category": "state"
+      },
+      {
+        "path": "project/AGENTS.md",
+        "category": "scaffold"
+      }
+    ],
+    "opencode": [
+      {
+        "path": "home/.agents/skills/adversarial-squad/SKILL.md",
+        "category": "skill"
+      },
+      {
+        "path": "home/.agents/skills/spec-kitty-git-workflow/SKILL.md",
+        "category": "skill"
+      },
+      {
+        "path": "home/.agents/skills/spec-kitty-git-workflow/references/git-operations-matrix.md",
+        "category": "skill"
+      },
+      {
+        "path": "home/.agents/skills/spec-kitty-implement-review/SKILL.md",
+        "category": "skill"
+      },
+      {
+        "path": "home/.agents/skills/spec-kitty-implement-review/references/agent-dispatch-matrix.md",
+        "category": "skill"
+      },
+      {
+        "path": "home/.agents/skills/spec-kitty-implement-review/references/rejection-loop-checklist.md",
+        "category": "skill"
+      },
+      {
+        "path": "home/.agents/skills/spec-kitty-mission-review/SKILL.md",
+        "category": "skill"
+      },
+      {
+        "path": "home/.agents/skills/spec-kitty-mission-review/references/mission-review-fr-trace-guide.md",
+        "category": "skill"
+      },
+      {
+        "path": "home/.agents/skills/spec-kitty-mission-system/SKILL.md",
+        "category": "skill"
+      },
+      {
+        "path": "home/.agents/skills/spec-kitty-mission-system/references/mission-comparison-matrix.md",
+        "category": "skill"
+      },
+      {
+        "path": "home/.agents/skills/spec-kitty-orchestrator-api-operator/SKILL.md",
+        "category": "skill"
+      },
+      {
+        "path": "home/.agents/skills/spec-kitty-orchestrator-api-operator/references/host-boundary-rules.md",
+        "category": "skill"
+      },
+      {
+        "path": "home/.agents/skills/spec-kitty-orchestrator-api-operator/references/orchestrator-api-contract.md",
+        "category": "skill"
+      },
+      {
+        "path": "home/.agents/skills/spec-kitty-program-orchestrate/SKILL.md",
+        "category": "skill"
+      },
+      {
+        "path": "home/.agents/skills/spec-kitty-runtime-next/SKILL.md",
+        "category": "skill"
+      },
+      {
+        "path": "home/.agents/skills/spec-kitty-runtime-next/references/blocked-state-recovery.md",
+        "category": "skill"
+      },
+      {
+        "path": "home/.agents/skills/spec-kitty-runtime-next/references/runtime-result-taxonomy.md",
+        "category": "skill"
+      },
+      {
+        "path": "home/.agents/skills/spec-kitty-runtime-review/SKILL.md",
+        "category": "skill"
+      },
+      {
+        "path": "home/.agents/skills/spec-kitty-runtime-review/references/review-checklist.md",
+        "category": "skill"
+      },
+      {
+        "path": "home/.agents/skills/spec-kitty-setup-doctor/SKILL.md",
+        "category": "skill"
+      },
+      {
+        "path": "home/.agents/skills/spec-kitty-setup-doctor/references/agent-path-matrix.md",
+        "category": "skill"
+      },
+      {
+        "path": "home/.agents/skills/spec-kitty-setup-doctor/references/common-failure-signatures.md",
+        "category": "skill"
+      },
+      {
+        "path": "home/.agents/skills/spec-kitty-setup-doctor/scripts/.gitkeep",
+        "category": "skill"
+      },
+      {
+        "path": "home/.agents/skills/spec-kitty/SKILL.md",
+        "category": "skill"
+      },
+      {
+        "path": "home/.agents/skills/spk-admin-agent-config/SKILL.md",
+        "category": "skill"
+      },
+      {
+        "path": "home/.agents/skills/spk-admin-git-workflow/SKILL.md",
+        "category": "skill"
+      },
+      {
+        "path": "home/.agents/skills/spk-admin-setup-doctor/SKILL.md",
+        "category": "skill"
+      },
+      {
+        "path": "home/.agents/skills/spk-admin-upgrade/SKILL.md",
+        "category": "skill"
+      },
+      {
+        "path": "home/.agents/skills/spk-charter-glossary/SKILL.md",
+        "category": "skill"
+      },
+      {
+        "path": "home/.agents/skills/spk-charter-glossary/references/glossary-field-guide.md",
+        "category": "skill"
+      },
+      {
+        "path": "home/.agents/skills/spk-charter-glossary/references/glossary-workflow.md",
+        "category": "skill"
+      },
+      {
+        "path": "home/.agents/skills/spk-charter-glossary/references/semantic-drift-examples.md",
+        "category": "skill"
+      },
+      {
+        "path": "home/.agents/skills/spk-charter-governance/SKILL.md",
+        "category": "skill"
+      },
+      {
+        "path": "home/.agents/skills/spk-charter-governance/references/charter-artifact-structure.md",
+        "category": "skill"
+      },
+      {
+        "path": "home/.agents/skills/spk-charter-governance/references/charter-command-map.md",
+        "category": "skill"
+      },
+      {
+        "path": "home/.agents/skills/spk-charter-governance/references/charter-governance-workflow.md",
+        "category": "skill"
+      },
+      {
+        "path": "home/.agents/skills/spk-charter-profile-load/SKILL.md",
+        "category": "skill"
+      },
+      {
+        "path": "home/.agents/skills/spk-charter-profile-load/references/profile-load-mechanics.md",
+        "category": "skill"
+      },
+      {
+        "path": "home/.agents/skills/spk-charter-spdd-reasons/SKILL.md",
+        "category": "skill"
+      },
+      {
+        "path": "home/.agents/skills/spk-charter-spdd-reasons/references/reasons-canvas-workflow.md",
+        "category": "skill"
+      },
+      {
+        "path": "home/.agents/skills/spk-gate-accept/SKILL.md",
+        "category": "skill"
+      },
+      {
+        "path": "home/.agents/skills/spk-gate-consolidate/SKILL.md",
+        "category": "skill"
+      },
+      {
+        "path": "home/.agents/skills/spk-gate-mission-review/SKILL.md",
+        "category": "skill"
+      },
+      {
+        "path": "home/.agents/skills/spk-gate-retrospective/SKILL.md",
+        "category": "skill"
+      },
+      {
+        "path": "home/.agents/skills/spk-integrate-orchestrator-api/SKILL.md",
+        "category": "skill"
+      },
+      {
+        "path": "home/.agents/skills/spk-meta-skill-authoring/SKILL.md",
+        "category": "skill"
+      },
+      {
+        "path": "home/.agents/skills/spk-meta-skill-map/SKILL.md",
+        "category": "skill"
+      },
+      {
+        "path": "home/.agents/skills/spk-meta-skill-map/references/spk-skill-map.md",
+        "category": "skill"
+      },
+      {
+        "path": "home/.agents/skills/spk-mission-documentation/SKILL.md",
+        "category": "skill"
+      },
+      {
+        "path": "home/.agents/skills/spk-mission-plan/SKILL.md",
+        "category": "skill"
+      },
+      {
+        "path": "home/.agents/skills/spk-mission-research/SKILL.md",
+        "category": "skill"
+      },
+      {
+        "path": "home/.agents/skills/spk-mission-specify/SKILL.md",
+        "category": "skill"
+      },
+      {
+        "path": "home/.agents/skills/spk-mission-tasks/SKILL.md",
+        "category": "skill"
+      },
+      {
+        "path": "home/.agents/skills/spk-mission-types/SKILL.md",
+        "category": "skill"
+      },
+      {
+        "path": "home/.agents/skills/spk-practice-bulk-edit/SKILL.md",
+        "category": "skill"
+      },
+      {
+        "path": "home/.agents/skills/spk-practice-bulk-edit/references/bulk-edit-workflow.md",
+        "category": "skill"
+      },
+      {
+        "path": "home/.agents/skills/spk-practice-semantic-compression/SKILL.md",
+        "category": "skill"
+      },
+      {
+        "path": "home/.agents/skills/spk-practice-show-me/SKILL.md",
+        "category": "skill"
+      },
+      {
+        "path": "home/.agents/skills/spk-practice-show-me/assets/MERMAID_DIAGRAMMING.md",
+        "category": "skill"
+      },
+      {
+        "path": "home/.agents/skills/spk-practice-show-me/assets/PLANTUML_DIAGRAMMING.md",
+        "category": "skill"
+      },
+      {
+        "path": "home/.agents/skills/spk-practice-show-me/assets/mermaid-theme-bluegray-conversation-template.md",
+        "category": "skill"
+      },
+      {
+        "path": "home/.agents/skills/spk-practice-show-me/assets/mermaid-theme-common-template.md",
+        "category": "skill"
+      },
+      {
+        "path": "home/.agents/skills/spk-practice-show-me/references/humanlayer-origin-and-license.md",
+        "category": "skill"
+      },
+      {
+        "path": "home/.agents/skills/spk-practice-show-me/references/spec-kitty-diagram-sources.md",
+        "category": "skill"
+      },
+      {
+        "path": "home/.agents/skills/spk-run-blocked-recovery/SKILL.md",
+        "category": "skill"
+      },
+      {
+        "path": "home/.agents/skills/spk-run-implement-review/SKILL.md",
+        "category": "skill"
+      },
+      {
+        "path": "home/.agents/skills/spk-run-next/SKILL.md",
+        "category": "skill"
+      },
+      {
+        "path": "home/.agents/skills/spk-run-program-orchestrate/SKILL.md",
+        "category": "skill"
+      },
+      {
+        "path": "home/.agents/skills/spk-run-review-wp/SKILL.md",
+        "category": "skill"
+      },
+      {
+        "path": "home/.agents/skills/spk-run-verdict-capture/SKILL.md",
+        "category": "skill"
+      },
+      {
+        "path": "home/.agents/skills/spk-start-agent-surface/SKILL.md",
+        "category": "skill"
+      },
+      {
+        "path": "home/.agents/skills/spk-start-command-map/SKILL.md",
+        "category": "skill"
+      },
+      {
+        "path": "home/.agents/skills/spk-start-command-map/references/command-map.md",
+        "category": "skill"
+      },
+      {
+        "path": "home/.agents/skills/spk-start-first-mission/SKILL.md",
+        "category": "skill"
+      },
+      {
+        "path": "home/.agents/skills/spk-start-here/SKILL.md",
+        "category": "skill"
+      },
+      {
+        "path": "home/.config/opencode/commands/spec-kitty.accept.md",
+        "category": "command_file"
+      },
+      {
+        "path": "home/.config/opencode/commands/spec-kitty.analyze.md",
+        "category": "command_file"
+      },
+      {
+        "path": "home/.config/opencode/commands/spec-kitty.charter.md",
+        "category": "command_file"
+      },
+      {
+        "path": "home/.config/opencode/commands/spec-kitty.consolidate.md",
+        "category": "command_file"
+      },
+      {
+        "path": "home/.config/opencode/commands/spec-kitty.implement.md",
+        "category": "command_file"
+      },
+      {
+        "path": "home/.config/opencode/commands/spec-kitty.plan.md",
+        "category": "command_file"
+      },
+      {
+        "path": "home/.config/opencode/commands/spec-kitty.research.md",
+        "category": "command_file"
+      },
+      {
+        "path": "home/.config/opencode/commands/spec-kitty.review.md",
+        "category": "command_file"
+      },
+      {
+        "path": "home/.config/opencode/commands/spec-kitty.specify.md",
+        "category": "command_file"
+      },
+      {
+        "path": "home/.config/opencode/commands/spec-kitty.status.md",
+        "category": "command_file"
+      },
+      {
+        "path": "home/.config/opencode/commands/spec-kitty.tasks-finalize.md",
+        "category": "command_file"
+      },
+      {
+        "path": "home/.config/opencode/commands/spec-kitty.tasks-outline.md",
+        "category": "command_file"
+      },
+      {
+        "path": "home/.config/opencode/commands/spec-kitty.tasks-packages.md",
+        "category": "command_file"
+      },
+      {
+        "path": "home/.config/opencode/commands/spec-kitty.tasks.md",
+        "category": "command_file"
+      },
+      {
+        "path": "home/.kittify/missions/documentation/README.md",
+        "category": "mission_assets"
+      },
+      {
+        "path": "home/.kittify/missions/documentation/actions/accept/index.yaml",
+        "category": "mission_assets"
+      },
+      {
+        "path": "home/.kittify/missions/documentation/actions/audit/index.yaml",
+        "category": "mission_assets"
+      },
+      {
+        "path": "home/.kittify/missions/documentation/actions/design/index.yaml",
+        "category": "mission_assets"
+      },
+      {
+        "path": "home/.kittify/missions/documentation/actions/discover/index.yaml",
+        "category": "mission_assets"
+      },
+      {
+        "path": "home/.kittify/missions/documentation/actions/generate/index.yaml",
+        "category": "mission_assets"
+      },
+      {
+        "path": "home/.kittify/missions/documentation/actions/publish/index.yaml",
+        "category": "mission_assets"
+      },
+      {
+        "path": "home/.kittify/missions/documentation/actions/retrospect/index.yaml",
+        "category": "mission_assets"
+      },
+      {
+        "path": "home/.kittify/missions/documentation/actions/validate/index.yaml",
+        "category": "mission_assets"
+      },
+      {
+        "path": "home/.kittify/missions/documentation/expected-artifacts.yaml",
+        "category": "mission_assets"
+      },
+      {
+        "path": "home/.kittify/missions/documentation/governance-profile.yaml",
+        "category": "mission_assets"
+      },
+      {
+        "path": "home/.kittify/missions/documentation/mission-runtime.yaml",
+        "category": "mission_assets"
+      },
+      {
+        "path": "home/.kittify/missions/documentation/mission.yaml",
+        "category": "mission_assets"
+      },
+      {
+        "path": "home/.kittify/missions/documentation/templates/README.md",
+        "category": "mission_assets"
+      },
+      {
+        "path": "home/.kittify/missions/documentation/templates/divio/README.md",
+        "category": "mission_assets"
+      },
+      {
+        "path": "home/.kittify/missions/documentation/templates/divio/explanation-template.md",
+        "category": "mission_assets"
+      },
+      {
+        "path": "home/.kittify/missions/documentation/templates/divio/howto-template.md",
+        "category": "mission_assets"
+      },
+      {
+        "path": "home/.kittify/missions/documentation/templates/divio/reference-template.md",
+        "category": "mission_assets"
+      },
+      {
+        "path": "home/.kittify/missions/documentation/templates/divio/tutorial-template.md",
+        "category": "mission_assets"
+      },
+      {
+        "path": "home/.kittify/missions/documentation/templates/documentation-plan-template.md",
+        "category": "mission_assets"
+      },
+      {
+        "path": "home/.kittify/missions/documentation/templates/documentation-spec-template.md",
+        "category": "mission_assets"
+      },
+      {
+        "path": "home/.kittify/missions/documentation/templates/generators/README.md",
+        "category": "mission_assets"
+      },
+      {
+        "path": "home/.kittify/missions/documentation/templates/generators/jsdoc.json.template",
+        "category": "mission_assets"
+      },
+      {
+        "path": "home/.kittify/missions/documentation/templates/generators/sphinx-conf.py.template",
+        "category": "mission_assets"
+      },
+      {
+        "path": "home/.kittify/missions/documentation/templates/release-template.md",
+        "category": "mission_assets"
+      },
+      {
+        "path": "home/.kittify/missions/documentation/templates/task-prompt-template.md",
+        "category": "mission_assets"
+      },
+      {
+        "path": "home/.kittify/missions/documentation/templates/tasks-template.md",
+        "category": "mission_assets"
+      },
+      {
+        "path": "home/.kittify/missions/plan/README.md",
+        "category": "mission_assets"
+      },
+      {
+        "path": "home/.kittify/missions/plan/actions/plan/index.yaml",
+        "category": "mission_assets"
+      },
+      {
+        "path": "home/.kittify/missions/plan/actions/research/index.yaml",
+        "category": "mission_assets"
+      },
+      {
+        "path": "home/.kittify/missions/plan/actions/review/index.yaml",
+        "category": "mission_assets"
+      },
+      {
+        "path": "home/.kittify/missions/plan/actions/specify/index.yaml",
+        "category": "mission_assets"
+      },
+      {
+        "path": "home/.kittify/missions/plan/expected-artifacts.yaml",
+        "category": "mission_assets"
+      },
+      {
+        "path": "home/.kittify/missions/plan/governance-profile.yaml",
+        "category": "mission_assets"
+      },
+      {
+        "path": "home/.kittify/missions/plan/mission-runtime.yaml",
+        "category": "mission_assets"
+      },
+      {
+        "path": "home/.kittify/missions/plan/mission.yaml",
+        "category": "mission_assets"
+      },
+      {
+        "path": "home/.kittify/missions/plan/templates/.gitkeep",
+        "category": "mission_assets"
+      },
+      {
+        "path": "home/.kittify/missions/plan/templates/README.md",
+        "category": "mission_assets"
+      },
+      {
+        "path": "home/.kittify/missions/plan/templates/plan-plan-skeleton.md",
+        "category": "mission_assets"
+      },
+      {
+        "path": "home/.kittify/missions/plan/templates/plan-spec-skeleton.md",
+        "category": "mission_assets"
+      },
+      {
+        "path": "home/.kittify/missions/research/README.md",
+        "category": "mission_assets"
+      },
+      {
+        "path": "home/.kittify/missions/research/actions/gathering/index.yaml",
+        "category": "mission_assets"
+      },
+      {
+        "path": "home/.kittify/missions/research/actions/methodology/index.yaml",
+        "category": "mission_assets"
+      },
+      {
+        "path": "home/.kittify/missions/research/actions/output/index.yaml",
+        "category": "mission_assets"
+      },
+      {
+        "path": "home/.kittify/missions/research/actions/retrospect/index.yaml",
+        "category": "mission_assets"
+      },
+      {
+        "path": "home/.kittify/missions/research/actions/scoping/index.yaml",
+        "category": "mission_assets"
+      },
+      {
+        "path": "home/.kittify/missions/research/actions/synthesis/index.yaml",
+        "category": "mission_assets"
+      },
+      {
+        "path": "home/.kittify/missions/research/expected-artifacts.yaml",
+        "category": "mission_assets"
+      },
+      {
+        "path": "home/.kittify/missions/research/governance-profile.yaml",
+        "category": "mission_assets"
+      },
+      {
+        "path": "home/.kittify/missions/research/mission-runtime.yaml",
+        "category": "mission_assets"
+      },
+      {
+        "path": "home/.kittify/missions/research/mission.yaml",
+        "category": "mission_assets"
+      },
+      {
+        "path": "home/.kittify/missions/research/templates/README.md",
+        "category": "mission_assets"
+      },
+      {
+        "path": "home/.kittify/missions/research/templates/data-model-template.md",
+        "category": "mission_assets"
+      },
+      {
+        "path": "home/.kittify/missions/research/templates/research-plan-template.md",
+        "category": "mission_assets"
+      },
+      {
+        "path": "home/.kittify/missions/research/templates/research-spec-template.md",
+        "category": "mission_assets"
+      },
+      {
+        "path": "home/.kittify/missions/research/templates/research-template.md",
+        "category": "mission_assets"
+      },
+      {
+        "path": "home/.kittify/missions/research/templates/research/README.md",
+        "category": "mission_assets"
+      },
+      {
+        "path": "home/.kittify/missions/research/templates/research/evidence-log.csv",
+        "category": "mission_assets"
+      },
+      {
+        "path": "home/.kittify/missions/research/templates/research/source-register.csv",
+        "category": "mission_assets"
+      },
+      {
+        "path": "home/.kittify/missions/research/templates/task-prompt-template.md",
+        "category": "mission_assets"
+      },
+      {
+        "path": "home/.kittify/missions/research/templates/tasks-template.md",
+        "category": "mission_assets"
+      },
+      {
+        "path": "home/.kittify/missions/software-dev/README.md",
+        "category": "mission_assets"
+      },
+      {
+        "path": "home/.kittify/missions/software-dev/actions/implement/index.yaml",
+        "category": "mission_assets"
+      },
+      {
+        "path": "home/.kittify/missions/software-dev/actions/plan/index.yaml",
+        "category": "mission_assets"
+      },
+      {
+        "path": "home/.kittify/missions/software-dev/actions/retrospect/index.yaml",
+        "category": "mission_assets"
+      },
+      {
+        "path": "home/.kittify/missions/software-dev/actions/review/index.yaml",
+        "category": "mission_assets"
+      },
+      {
+        "path": "home/.kittify/missions/software-dev/actions/specify/index.yaml",
+        "category": "mission_assets"
+      },
+      {
+        "path": "home/.kittify/missions/software-dev/actions/tasks/index.yaml",
+        "category": "mission_assets"
+      },
+      {
+        "path": "home/.kittify/missions/software-dev/expected-artifacts.yaml",
+        "category": "mission_assets"
+      },
+      {
+        "path": "home/.kittify/missions/software-dev/governance-profile.yaml",
+        "category": "mission_assets"
+      },
+      {
+        "path": "home/.kittify/missions/software-dev/mission-runtime.yaml",
+        "category": "mission_assets"
+      },
+      {
+        "path": "home/.kittify/missions/software-dev/mission.yaml",
+        "category": "mission_assets"
+      },
+      {
+        "path": "home/.kittify/missions/software-dev/templates/README.md",
+        "category": "mission_assets"
+      },
+      {
+        "path": "home/.kittify/missions/software-dev/templates/plan-template.md",
+        "category": "mission_assets"
+      },
+      {
+        "path": "home/.kittify/missions/software-dev/templates/spec-template.md",
+        "category": "mission_assets"
+      },
+      {
+        "path": "home/.kittify/missions/software-dev/templates/task-prompt-template.md",
+        "category": "mission_assets"
+      },
+      {
+        "path": "home/.kittify/missions/software-dev/templates/tasks-template.md",
+        "category": "mission_assets"
+      },
+      {
+        "path": "project/.agents/skills/adversarial-squad/SKILL.md",
+        "category": "skill"
+      },
+      {
+        "path": "project/.agents/skills/spec-kitty-git-workflow/SKILL.md",
+        "category": "skill"
+      },
+      {
+        "path": "project/.agents/skills/spec-kitty-git-workflow/references/git-operations-matrix.md",
+        "category": "skill"
+      },
+      {
+        "path": "project/.agents/skills/spec-kitty-implement-review/SKILL.md",
+        "category": "skill"
+      },
+      {
+        "path": "project/.agents/skills/spec-kitty-implement-review/references/agent-dispatch-matrix.md",
+        "category": "skill"
+      },
+      {
+        "path": "project/.agents/skills/spec-kitty-implement-review/references/rejection-loop-checklist.md",
+        "category": "skill"
+      },
+      {
+        "path": "project/.agents/skills/spec-kitty-mission-review/SKILL.md",
+        "category": "skill"
+      },
+      {
+        "path": "project/.agents/skills/spec-kitty-mission-review/references/mission-review-fr-trace-guide.md",
+        "category": "skill"
+      },
+      {
+        "path": "project/.agents/skills/spec-kitty-mission-system/SKILL.md",
+        "category": "skill"
+      },
+      {
+        "path": "project/.agents/skills/spec-kitty-mission-system/references/mission-comparison-matrix.md",
+        "category": "skill"
+      },
+      {
+        "path": "project/.agents/skills/spec-kitty-orchestrator-api-operator/SKILL.md",
+        "category": "skill"
+      },
+      {
+        "path": "project/.agents/skills/spec-kitty-orchestrator-api-operator/references/host-boundary-rules.md",
+        "category": "skill"
+      },
+      {
+        "path": "project/.agents/skills/spec-kitty-orchestrator-api-operator/references/orchestrator-api-contract.md",
+        "category": "skill"
+      },
+      {
+        "path": "project/.agents/skills/spec-kitty-program-orchestrate/SKILL.md",
+        "category": "skill"
+      },
+      {
+        "path": "project/.agents/skills/spec-kitty-runtime-next/SKILL.md",
+        "category": "skill"
+      },
+      {
+        "path": "project/.agents/skills/spec-kitty-runtime-next/references/blocked-state-recovery.md",
+        "category": "skill"
+      },
+      {
+        "path": "project/.agents/skills/spec-kitty-runtime-next/references/runtime-result-taxonomy.md",
+        "category": "skill"
+      },
+      {
+        "path": "project/.agents/skills/spec-kitty-runtime-review/SKILL.md",
+        "category": "skill"
+      },
+      {
+        "path": "project/.agents/skills/spec-kitty-runtime-review/references/review-checklist.md",
+        "category": "skill"
+      },
+      {
+        "path": "project/.agents/skills/spec-kitty-setup-doctor/SKILL.md",
+        "category": "skill"
+      },
+      {
+        "path": "project/.agents/skills/spec-kitty-setup-doctor/references/agent-path-matrix.md",
+        "category": "skill"
+      },
+      {
+        "path": "project/.agents/skills/spec-kitty-setup-doctor/references/common-failure-signatures.md",
+        "category": "skill"
+      },
+      {
+        "path": "project/.agents/skills/spec-kitty/SKILL.md",
+        "category": "skill"
+      },
+      {
+        "path": "project/.agents/skills/spk-admin-agent-config/SKILL.md",
+        "category": "skill"
+      },
+      {
+        "path": "project/.agents/skills/spk-admin-git-workflow/SKILL.md",
+        "category": "skill"
+      },
+      {
+        "path": "project/.agents/skills/spk-admin-setup-doctor/SKILL.md",
+        "category": "skill"
+      },
+      {
+        "path": "project/.agents/skills/spk-admin-upgrade/SKILL.md",
+        "category": "skill"
+      },
+      {
+        "path": "project/.agents/skills/spk-charter-glossary/SKILL.md",
+        "category": "skill"
+      },
+      {
+        "path": "project/.agents/skills/spk-charter-glossary/references/glossary-field-guide.md",
+        "category": "skill"
+      },
+      {
+        "path": "project/.agents/skills/spk-charter-glossary/references/glossary-workflow.md",
+        "category": "skill"
+      },
+      {
+        "path": "project/.agents/skills/spk-charter-glossary/references/semantic-drift-examples.md",
+        "category": "skill"
+      },
+      {
+        "path": "project/.agents/skills/spk-charter-governance/SKILL.md",
+        "category": "skill"
+      },
+      {
+        "path": "project/.agents/skills/spk-charter-governance/references/charter-artifact-structure.md",
+        "category": "skill"
+      },
+      {
+        "path": "project/.agents/skills/spk-charter-governance/references/charter-command-map.md",
+        "category": "skill"
+      },
+      {
+        "path": "project/.agents/skills/spk-charter-governance/references/charter-governance-workflow.md",
+        "category": "skill"
+      },
+      {
+        "path": "project/.agents/skills/spk-charter-profile-load/SKILL.md",
+        "category": "skill"
+      },
+      {
+        "path": "project/.agents/skills/spk-charter-profile-load/references/profile-load-mechanics.md",
+        "category": "skill"
+      },
+      {
+        "path": "project/.agents/skills/spk-charter-spdd-reasons/SKILL.md",
+        "category": "skill"
+      },
+      {
+        "path": "project/.agents/skills/spk-charter-spdd-reasons/references/reasons-canvas-workflow.md",
+        "category": "skill"
+      },
+      {
+        "path": "project/.agents/skills/spk-gate-accept/SKILL.md",
+        "category": "skill"
+      },
+      {
+        "path": "project/.agents/skills/spk-gate-consolidate/SKILL.md",
+        "category": "skill"
+      },
+      {
+        "path": "project/.agents/skills/spk-gate-mission-review/SKILL.md",
+        "category": "skill"
+      },
+      {
+        "path": "project/.agents/skills/spk-gate-retrospective/SKILL.md",
+        "category": "skill"
+      },
+      {
+        "path": "project/.agents/skills/spk-integrate-orchestrator-api/SKILL.md",
+        "category": "skill"
+      },
+      {
+        "path": "project/.agents/skills/spk-meta-skill-authoring/SKILL.md",
+        "category": "skill"
+      },
+      {
+        "path": "project/.agents/skills/spk-meta-skill-map/SKILL.md",
+        "category": "skill"
+      },
+      {
+        "path": "project/.agents/skills/spk-meta-skill-map/references/spk-skill-map.md",
+        "category": "skill"
+      },
+      {
+        "path": "project/.agents/skills/spk-mission-documentation/SKILL.md",
+        "category": "skill"
+      },
+      {
+        "path": "project/.agents/skills/spk-mission-plan/SKILL.md",
+        "category": "skill"
+      },
+      {
+        "path": "project/.agents/skills/spk-mission-research/SKILL.md",
+        "category": "skill"
+      },
+      {
+        "path": "project/.agents/skills/spk-mission-specify/SKILL.md",
+        "category": "skill"
+      },
+      {
+        "path": "project/.agents/skills/spk-mission-tasks/SKILL.md",
+        "category": "skill"
+      },
+      {
+        "path": "project/.agents/skills/spk-mission-types/SKILL.md",
+        "category": "skill"
+      },
+      {
+        "path": "project/.agents/skills/spk-practice-bulk-edit/SKILL.md",
+        "category": "skill"
+      },
+      {
+        "path": "project/.agents/skills/spk-practice-bulk-edit/references/bulk-edit-workflow.md",
+        "category": "skill"
+      },
+      {
+        "path": "project/.agents/skills/spk-practice-semantic-compression/SKILL.md",
+        "category": "skill"
+      },
+      {
+        "path": "project/.agents/skills/spk-practice-show-me/SKILL.md",
+        "category": "skill"
+      },
+      {
+        "path": "project/.agents/skills/spk-practice-show-me/assets/MERMAID_DIAGRAMMING.md",
+        "category": "skill"
+      },
+      {
+        "path": "project/.agents/skills/spk-practice-show-me/assets/PLANTUML_DIAGRAMMING.md",
+        "category": "skill"
+      },
+      {
+        "path": "project/.agents/skills/spk-practice-show-me/assets/mermaid-theme-bluegray-conversation-template.md",
+        "category": "skill"
+      },
+      {
+        "path": "project/.agents/skills/spk-practice-show-me/assets/mermaid-theme-common-template.md",
+        "category": "skill"
+      },
+      {
+        "path": "project/.agents/skills/spk-practice-show-me/references/humanlayer-origin-and-license.md",
+        "category": "skill"
+      },
+      {
+        "path": "project/.agents/skills/spk-practice-show-me/references/spec-kitty-diagram-sources.md",
+        "category": "skill"
+      },
+      {
+        "path": "project/.agents/skills/spk-run-blocked-recovery/SKILL.md",
+        "category": "skill"
+      },
+      {
+        "path": "project/.agents/skills/spk-run-implement-review/SKILL.md",
+        "category": "skill"
+      },
+      {
+        "path": "project/.agents/skills/spk-run-next/SKILL.md",
+        "category": "skill"
+      },
+      {
+        "path": "project/.agents/skills/spk-run-program-orchestrate/SKILL.md",
+        "category": "skill"
+      },
+      {
+        "path": "project/.agents/skills/spk-run-review-wp/SKILL.md",
+        "category": "skill"
+      },
+      {
+        "path": "project/.agents/skills/spk-run-verdict-capture/SKILL.md",
+        "category": "skill"
+      },
+      {
+        "path": "project/.agents/skills/spk-start-agent-surface/SKILL.md",
+        "category": "skill"
+      },
+      {
+        "path": "project/.agents/skills/spk-start-command-map/SKILL.md",
+        "category": "skill"
+      },
+      {
+        "path": "project/.agents/skills/spk-start-command-map/references/command-map.md",
+        "category": "skill"
+      },
+      {
+        "path": "project/.agents/skills/spk-start-first-mission/SKILL.md",
+        "category": "skill"
+      },
+      {
+        "path": "project/.agents/skills/spk-start-here/SKILL.md",
+        "category": "skill"
+      },
+      {
+        "path": "project/.gitattributes",
+        "category": "scaffold"
+      },
+      {
+        "path": "project/.gitignore",
+        "category": "scaffold"
+      },
+      {
+        "path": "project/.kittify/AGENTS.md",
+        "category": "scaffold"
+      },
+      {
+        "path": "project/.kittify/canonical-events.jsonl",
+        "category": "state"
+      },
+      {
+        "path": "project/.kittify/charter/activation.yaml",
+        "category": "scaffold"
+      },
+      {
+        "path": "project/.kittify/config.yaml",
+        "category": "state"
+      },
+      {
+        "path": "project/.kittify/memory/058-architectural-review.md",
+        "category": "scaffold"
+      },
+      {
+        "path": "project/.kittify/memory/README.md",
+        "category": "scaffold"
+      },
+      {
+        "path": "project/.kittify/memory/available_tooling.md",
+        "category": "scaffold"
+      },
+      {
+        "path": "project/.kittify/memory/lane-base-vs-moving-upstream.md",
+        "category": "scaffold"
+      },
+      {
+        "path": "project/.kittify/memory/no-recursionerror-is-not-no-cycle.md",
+        "category": "scaffold"
+      },
+      {
+        "path": "project/.kittify/memory/sync-identity-form-split.md",
+        "category": "scaffold"
+      },
+      {
+        "path": "project/.kittify/memory/templates/POWERSHELL_SYNTAX.md",
+        "category": "scaffold"
+      },
+      {
+        "path": "project/.kittify/metadata.yaml",
+        "category": "state"
+      },
+      {
+        "path": "project/.kittify/migration-ledger.jsonl",
+        "category": "state"
+      },
+      {
+        "path": "project/.kittify/missions/README.md",
+        "category": "mission_assets"
+      },
+      {
+        "path": "project/.kittify/missions/built_in_step_contracts/__init__.py",
+        "category": "mission_assets"
+      },
+      {
+        "path": "project/.kittify/missions/built_in_step_contracts/documentation-accept.step-contract.yaml",
+        "category": "mission_assets"
+      },
+      {
+        "path": "project/.kittify/missions/built_in_step_contracts/documentation-audit.step-contract.yaml",
+        "category": "mission_assets"
+      },
+      {
+        "path": "project/.kittify/missions/built_in_step_contracts/documentation-design.step-contract.yaml",
+        "category": "mission_assets"
+      },
+      {
+        "path": "project/.kittify/missions/built_in_step_contracts/documentation-discover.step-contract.yaml",
+        "category": "mission_assets"
+      },
+      {
+        "path": "project/.kittify/missions/built_in_step_contracts/documentation-generate.step-contract.yaml",
+        "category": "mission_assets"
+      },
+      {
+        "path": "project/.kittify/missions/built_in_step_contracts/documentation-publish.step-contract.yaml",
+        "category": "mission_assets"
+      },
+      {
+        "path": "project/.kittify/missions/built_in_step_contracts/documentation-validate.step-contract.yaml",
+        "category": "mission_assets"
+      },
+      {
+        "path": "project/.kittify/missions/built_in_step_contracts/implement.step-contract.yaml",
+        "category": "mission_assets"
+      },
+      {
+        "path": "project/.kittify/missions/built_in_step_contracts/plan-plan.step-contract.yaml",
+        "category": "mission_assets"
+      },
+      {
+        "path": "project/.kittify/missions/built_in_step_contracts/plan-research.step-contract.yaml",
+        "category": "mission_assets"
+      },
+      {
+        "path": "project/.kittify/missions/built_in_step_contracts/plan-review.step-contract.yaml",
+        "category": "mission_assets"
+      },
+      {
+        "path": "project/.kittify/missions/built_in_step_contracts/plan-specify.step-contract.yaml",
+        "category": "mission_assets"
+      },
+      {
+        "path": "project/.kittify/missions/built_in_step_contracts/plan.step-contract.yaml",
+        "category": "mission_assets"
+      },
+      {
+        "path": "project/.kittify/missions/built_in_step_contracts/research-gathering.step-contract.yaml",
+        "category": "mission_assets"
+      },
+      {
+        "path": "project/.kittify/missions/built_in_step_contracts/research-methodology.step-contract.yaml",
+        "category": "mission_assets"
+      },
+      {
+        "path": "project/.kittify/missions/built_in_step_contracts/research-output.step-contract.yaml",
+        "category": "mission_assets"
+      },
+      {
+        "path": "project/.kittify/missions/built_in_step_contracts/research-scoping.step-contract.yaml",
+        "category": "mission_assets"
+      },
+      {
+        "path": "project/.kittify/missions/built_in_step_contracts/research-synthesis.step-contract.yaml",
+        "category": "mission_assets"
+      },
+      {
+        "path": "project/.kittify/missions/built_in_step_contracts/review.step-contract.yaml",
+        "category": "mission_assets"
+      },
+      {
+        "path": "project/.kittify/missions/built_in_step_contracts/specify.step-contract.yaml",
+        "category": "mission_assets"
+      },
+      {
+        "path": "project/.kittify/missions/built_in_step_contracts/tasks.step-contract.yaml",
+        "category": "mission_assets"
+      },
+      {
+        "path": "project/.kittify/missions/documentation/README.md",
+        "category": "mission_assets"
+      },
+      {
+        "path": "project/.kittify/missions/documentation/actions/accept/index.yaml",
+        "category": "mission_assets"
+      },
+      {
+        "path": "project/.kittify/missions/documentation/actions/audit/index.yaml",
+        "category": "mission_assets"
+      },
+      {
+        "path": "project/.kittify/missions/documentation/actions/design/index.yaml",
+        "category": "mission_assets"
+      },
+      {
+        "path": "project/.kittify/missions/documentation/actions/discover/index.yaml",
+        "category": "mission_assets"
+      },
+      {
+        "path": "project/.kittify/missions/documentation/actions/generate/index.yaml",
+        "category": "mission_assets"
+      },
+      {
+        "path": "project/.kittify/missions/documentation/actions/publish/index.yaml",
+        "category": "mission_assets"
+      },
+      {
+        "path": "project/.kittify/missions/documentation/actions/retrospect/index.yaml",
+        "category": "mission_assets"
+      },
+      {
+        "path": "project/.kittify/missions/documentation/actions/validate/index.yaml",
+        "category": "mission_assets"
+      },
+      {
+        "path": "project/.kittify/missions/documentation/expected-artifacts.yaml",
+        "category": "mission_assets"
+      },
+      {
+        "path": "project/.kittify/missions/documentation/governance-profile.yaml",
+        "category": "mission_assets"
+      },
+      {
+        "path": "project/.kittify/missions/documentation/mission-runtime.yaml",
+        "category": "mission_assets"
+      },
+      {
+        "path": "project/.kittify/missions/documentation/mission.yaml",
+        "category": "mission_assets"
+      },
+      {
+        "path": "project/.kittify/missions/documentation/templates/README.md",
+        "category": "mission_assets"
+      },
+      {
+        "path": "project/.kittify/missions/documentation/templates/divio/README.md",
+        "category": "mission_assets"
+      },
+      {
+        "path": "project/.kittify/missions/documentation/templates/divio/explanation-template.md",
+        "category": "mission_assets"
+      },
+      {
+        "path": "project/.kittify/missions/documentation/templates/divio/howto-template.md",
+        "category": "mission_assets"
+      },
+      {
+        "path": "project/.kittify/missions/documentation/templates/divio/reference-template.md",
+        "category": "mission_assets"
+      },
+      {
+        "path": "project/.kittify/missions/documentation/templates/divio/tutorial-template.md",
+        "category": "mission_assets"
+      },
+      {
+        "path": "project/.kittify/missions/documentation/templates/documentation-plan-template.md",
+        "category": "mission_assets"
+      },
+      {
+        "path": "project/.kittify/missions/documentation/templates/documentation-spec-template.md",
+        "category": "mission_assets"
+      },
+      {
+        "path": "project/.kittify/missions/documentation/templates/generators/README.md",
+        "category": "mission_assets"
+      },
+      {
+        "path": "project/.kittify/missions/documentation/templates/generators/jsdoc.json.template",
+        "category": "mission_assets"
+      },
+      {
+        "path": "project/.kittify/missions/documentation/templates/generators/sphinx-conf.py.template",
+        "category": "mission_assets"
+      },
+      {
+        "path": "project/.kittify/missions/documentation/templates/release-template.md",
+        "category": "mission_assets"
+      },
+      {
+        "path": "project/.kittify/missions/documentation/templates/task-prompt-template.md",
+        "category": "mission_assets"
+      },
+      {
+        "path": "project/.kittify/missions/documentation/templates/tasks-template.md",
+        "category": "mission_assets"
+      },
+      {
+        "path": "project/.kittify/missions/mission-steps/documentation/accept/guidelines.md",
+        "category": "mission_assets"
+      },
+      {
+        "path": "project/.kittify/missions/mission-steps/documentation/accept/prompt.md",
+        "category": "mission_assets"
+      },
+      {
+        "path": "project/.kittify/missions/mission-steps/documentation/accept/step.yaml",
+        "category": "mission_assets"
+      },
+      {
+        "path": "project/.kittify/missions/mission-steps/documentation/audit/guidelines.md",
+        "category": "mission_assets"
+      },
+      {
+        "path": "project/.kittify/missions/mission-steps/documentation/audit/prompt.md",
+        "category": "mission_assets"
+      },
+      {
+        "path": "project/.kittify/missions/mission-steps/documentation/audit/step.yaml",
+        "category": "mission_assets"
+      },
+      {
+        "path": "project/.kittify/missions/mission-steps/documentation/design/guidelines.md",
+        "category": "mission_assets"
+      },
+      {
+        "path": "project/.kittify/missions/mission-steps/documentation/design/prompt.md",
+        "category": "mission_assets"
+      },
+      {
+        "path": "project/.kittify/missions/mission-steps/documentation/design/step.yaml",
+        "category": "mission_assets"
+      },
+      {
+        "path": "project/.kittify/missions/mission-steps/documentation/discover/guidelines.md",
+        "category": "mission_assets"
+      },
+      {
+        "path": "project/.kittify/missions/mission-steps/documentation/discover/prompt.md",
+        "category": "mission_assets"
+      },
+      {
+        "path": "project/.kittify/missions/mission-steps/documentation/discover/step.yaml",
+        "category": "mission_assets"
+      },
+      {
+        "path": "project/.kittify/missions/mission-steps/documentation/generate/guidelines.md",
+        "category": "mission_assets"
+      },
+      {
+        "path": "project/.kittify/missions/mission-steps/documentation/generate/prompt.md",
+        "category": "mission_assets"
+      },
+      {
+        "path": "project/.kittify/missions/mission-steps/documentation/generate/step.yaml",
+        "category": "mission_assets"
+      },
+      {
+        "path": "project/.kittify/missions/mission-steps/documentation/publish/guidelines.md",
+        "category": "mission_assets"
+      },
+      {
+        "path": "project/.kittify/missions/mission-steps/documentation/publish/prompt.md",
+        "category": "mission_assets"
+      },
+      {
+        "path": "project/.kittify/missions/mission-steps/documentation/publish/step.yaml",
+        "category": "mission_assets"
+      },
+      {
+        "path": "project/.kittify/missions/mission-steps/documentation/retrospect/prompt.md",
+        "category": "mission_assets"
+      },
+      {
+        "path": "project/.kittify/missions/mission-steps/documentation/retrospect/step.yaml",
+        "category": "mission_assets"
+      },
+      {
+        "path": "project/.kittify/missions/mission-steps/documentation/validate/guidelines.md",
+        "category": "mission_assets"
+      },
+      {
+        "path": "project/.kittify/missions/mission-steps/documentation/validate/prompt.md",
+        "category": "mission_assets"
+      },
+      {
+        "path": "project/.kittify/missions/mission-steps/documentation/validate/step.yaml",
+        "category": "mission_assets"
+      },
+      {
+        "path": "project/.kittify/missions/mission-steps/plan/plan/prompt.md",
+        "category": "mission_assets"
+      },
+      {
+        "path": "project/.kittify/missions/mission-steps/plan/plan/step.yaml",
+        "category": "mission_assets"
+      },
+      {
+        "path": "project/.kittify/missions/mission-steps/plan/research/prompt.md",
+        "category": "mission_assets"
+      },
+      {
+        "path": "project/.kittify/missions/mission-steps/plan/research/step.yaml",
+        "category": "mission_assets"
+      },
+      {
+        "path": "project/.kittify/missions/mission-steps/plan/review/prompt.md",
+        "category": "mission_assets"
+      },
+      {
+        "path": "project/.kittify/missions/mission-steps/plan/review/step.yaml",
+        "category": "mission_assets"
+      },
+      {
+        "path": "project/.kittify/missions/mission-steps/plan/specify/prompt.md",
+        "category": "mission_assets"
+      },
+      {
+        "path": "project/.kittify/missions/mission-steps/plan/specify/step.yaml",
+        "category": "mission_assets"
+      },
+      {
+        "path": "project/.kittify/missions/mission-steps/research/gathering/guidelines.md",
+        "category": "mission_assets"
+      },
+      {
+        "path": "project/.kittify/missions/mission-steps/research/gathering/prompt.md",
+        "category": "mission_assets"
+      },
+      {
+        "path": "project/.kittify/missions/mission-steps/research/gathering/step.yaml",
+        "category": "mission_assets"
+      },
+      {
+        "path": "project/.kittify/missions/mission-steps/research/methodology/guidelines.md",
+        "category": "mission_assets"
+      },
+      {
+        "path": "project/.kittify/missions/mission-steps/research/methodology/prompt.md",
+        "category": "mission_assets"
+      },
+      {
+        "path": "project/.kittify/missions/mission-steps/research/methodology/step.yaml",
+        "category": "mission_assets"
+      },
+      {
+        "path": "project/.kittify/missions/mission-steps/research/output/guidelines.md",
+        "category": "mission_assets"
+      },
+      {
+        "path": "project/.kittify/missions/mission-steps/research/output/prompt.md",
+        "category": "mission_assets"
+      },
+      {
+        "path": "project/.kittify/missions/mission-steps/research/output/step.yaml",
+        "category": "mission_assets"
+      },
+      {
+        "path": "project/.kittify/missions/mission-steps/research/retrospect/prompt.md",
+        "category": "mission_assets"
+      },
+      {
+        "path": "project/.kittify/missions/mission-steps/research/retrospect/step.yaml",
+        "category": "mission_assets"
+      },
+      {
+        "path": "project/.kittify/missions/mission-steps/research/scoping/guidelines.md",
+        "category": "mission_assets"
+      },
+      {
+        "path": "project/.kittify/missions/mission-steps/research/scoping/prompt.md",
+        "category": "mission_assets"
+      },
+      {
+        "path": "project/.kittify/missions/mission-steps/research/scoping/step.yaml",
+        "category": "mission_assets"
+      },
+      {
+        "path": "project/.kittify/missions/mission-steps/research/synthesis/guidelines.md",
+        "category": "mission_assets"
+      },
+      {
+        "path": "project/.kittify/missions/mission-steps/research/synthesis/prompt.md",
+        "category": "mission_assets"
+      },
+      {
+        "path": "project/.kittify/missions/mission-steps/research/synthesis/step.yaml",
+        "category": "mission_assets"
+      },
+      {
+        "path": "project/.kittify/missions/mission-steps/software-dev/accept/prompt.md",
+        "category": "mission_assets"
+      },
+      {
+        "path": "project/.kittify/missions/mission-steps/software-dev/accept/step.yaml",
+        "category": "mission_assets"
+      },
+      {
+        "path": "project/.kittify/missions/mission-steps/software-dev/analyze/prompt.md",
+        "category": "mission_assets"
+      },
+      {
+        "path": "project/.kittify/missions/mission-steps/software-dev/analyze/step.yaml",
+        "category": "mission_assets"
+      },
+      {
+        "path": "project/.kittify/missions/mission-steps/software-dev/charter/prompt.md",
+        "category": "mission_assets"
+      },
+      {
+        "path": "project/.kittify/missions/mission-steps/software-dev/charter/step.yaml",
+        "category": "mission_assets"
+      },
+      {
+        "path": "project/.kittify/missions/mission-steps/software-dev/implement/guidelines.md",
+        "category": "mission_assets"
+      },
+      {
+        "path": "project/.kittify/missions/mission-steps/software-dev/implement/prompt.md",
+        "category": "mission_assets"
+      },
+      {
+        "path": "project/.kittify/missions/mission-steps/software-dev/implement/step.yaml",
+        "category": "mission_assets"
+      },
+      {
+        "path": "project/.kittify/missions/mission-steps/software-dev/plan/guidelines.md",
+        "category": "mission_assets"
+      },
+      {
+        "path": "project/.kittify/missions/mission-steps/software-dev/plan/prompt.md",
+        "category": "mission_assets"
+      },
+      {
+        "path": "project/.kittify/missions/mission-steps/software-dev/plan/step.yaml",
+        "category": "mission_assets"
+      },
+      {
+        "path": "project/.kittify/missions/mission-steps/software-dev/research/prompt.md",
+        "category": "mission_assets"
+      },
+      {
+        "path": "project/.kittify/missions/mission-steps/software-dev/research/step.yaml",
+        "category": "mission_assets"
+      },
+      {
+        "path": "project/.kittify/missions/mission-steps/software-dev/review/guidelines.md",
+        "category": "mission_assets"
+      },
+      {
+        "path": "project/.kittify/missions/mission-steps/software-dev/review/prompt.md",
+        "category": "mission_assets"
+      },
+      {
+        "path": "project/.kittify/missions/mission-steps/software-dev/review/step.yaml",
+        "category": "mission_assets"
+      },
+      {
+        "path": "project/.kittify/missions/mission-steps/software-dev/specify/guidelines.md",
+        "category": "mission_assets"
+      },
+      {
+        "path": "project/.kittify/missions/mission-steps/software-dev/specify/prompt.md",
+        "category": "mission_assets"
+      },
+      {
+        "path": "project/.kittify/missions/mission-steps/software-dev/specify/step.yaml",
+        "category": "mission_assets"
+      },
+      {
+        "path": "project/.kittify/missions/mission-steps/software-dev/tasks-finalize/prompt.md",
+        "category": "mission_assets"
+      },
+      {
+        "path": "project/.kittify/missions/mission-steps/software-dev/tasks-finalize/step.yaml",
+        "category": "mission_assets"
+      },
+      {
+        "path": "project/.kittify/missions/mission-steps/software-dev/tasks-outline/prompt.md",
+        "category": "mission_assets"
+      },
+      {
+        "path": "project/.kittify/missions/mission-steps/software-dev/tasks-outline/step.yaml",
+        "category": "mission_assets"
+      },
+      {
+        "path": "project/.kittify/missions/mission-steps/software-dev/tasks-packages/prompt.md",
+        "category": "mission_assets"
+      },
+      {
+        "path": "project/.kittify/missions/mission-steps/software-dev/tasks-packages/step.yaml",
+        "category": "mission_assets"
+      },
+      {
+        "path": "project/.kittify/missions/mission-steps/software-dev/tasks/guidelines.md",
+        "category": "mission_assets"
+      },
+      {
+        "path": "project/.kittify/missions/mission-steps/software-dev/tasks/prompt.md",
+        "category": "mission_assets"
+      },
+      {
+        "path": "project/.kittify/missions/mission-steps/software-dev/tasks/step.yaml",
+        "category": "mission_assets"
+      },
+      {
+        "path": "project/.kittify/missions/mission_types/documentation.yaml",
+        "category": "mission_assets"
+      },
+      {
+        "path": "project/.kittify/missions/mission_types/plan.yaml",
+        "category": "mission_assets"
+      },
+      {
+        "path": "project/.kittify/missions/mission_types/research.yaml",
+        "category": "mission_assets"
+      },
+      {
+        "path": "project/.kittify/missions/mission_types/software-dev.yaml",
+        "category": "mission_assets"
+      },
+      {
+        "path": "project/.kittify/missions/plan/README.md",
+        "category": "mission_assets"
+      },
+      {
+        "path": "project/.kittify/missions/plan/actions/plan/index.yaml",
+        "category": "mission_assets"
+      },
+      {
+        "path": "project/.kittify/missions/plan/actions/research/index.yaml",
+        "category": "mission_assets"
+      },
+      {
+        "path": "project/.kittify/missions/plan/actions/review/index.yaml",
+        "category": "mission_assets"
+      },
+      {
+        "path": "project/.kittify/missions/plan/actions/specify/index.yaml",
+        "category": "mission_assets"
+      },
+      {
+        "path": "project/.kittify/missions/plan/expected-artifacts.yaml",
+        "category": "mission_assets"
+      },
+      {
+        "path": "project/.kittify/missions/plan/governance-profile.yaml",
+        "category": "mission_assets"
+      },
+      {
+        "path": "project/.kittify/missions/plan/mission-runtime.yaml",
+        "category": "mission_assets"
+      },
+      {
+        "path": "project/.kittify/missions/plan/mission.yaml",
+        "category": "mission_assets"
+      },
+      {
+        "path": "project/.kittify/missions/plan/templates/.gitkeep",
+        "category": "mission_assets"
+      },
+      {
+        "path": "project/.kittify/missions/plan/templates/README.md",
+        "category": "mission_assets"
+      },
+      {
+        "path": "project/.kittify/missions/plan/templates/plan-plan-skeleton.md",
+        "category": "mission_assets"
+      },
+      {
+        "path": "project/.kittify/missions/plan/templates/plan-spec-skeleton.md",
+        "category": "mission_assets"
+      },
+      {
+        "path": "project/.kittify/missions/research/README.md",
+        "category": "mission_assets"
+      },
+      {
+        "path": "project/.kittify/missions/research/actions/gathering/index.yaml",
+        "category": "mission_assets"
+      },
+      {
+        "path": "project/.kittify/missions/research/actions/methodology/index.yaml",
+        "category": "mission_assets"
+      },
+      {
+        "path": "project/.kittify/missions/research/actions/output/index.yaml",
+        "category": "mission_assets"
+      },
+      {
+        "path": "project/.kittify/missions/research/actions/retrospect/index.yaml",
+        "category": "mission_assets"
+      },
+      {
+        "path": "project/.kittify/missions/research/actions/scoping/index.yaml",
+        "category": "mission_assets"
+      },
+      {
+        "path": "project/.kittify/missions/research/actions/synthesis/index.yaml",
+        "category": "mission_assets"
+      },
+      {
+        "path": "project/.kittify/missions/research/expected-artifacts.yaml",
+        "category": "mission_assets"
+      },
+      {
+        "path": "project/.kittify/missions/research/governance-profile.yaml",
+        "category": "mission_assets"
+      },
+      {
+        "path": "project/.kittify/missions/research/mission-runtime.yaml",
+        "category": "mission_assets"
+      },
+      {
+        "path": "project/.kittify/missions/research/mission.yaml",
+        "category": "mission_assets"
+      },
+      {
+        "path": "project/.kittify/missions/research/templates/README.md",
+        "category": "mission_assets"
+      },
+      {
+        "path": "project/.kittify/missions/research/templates/data-model-template.md",
+        "category": "mission_assets"
+      },
+      {
+        "path": "project/.kittify/missions/research/templates/research-plan-template.md",
+        "category": "mission_assets"
+      },
+      {
+        "path": "project/.kittify/missions/research/templates/research-spec-template.md",
+        "category": "mission_assets"
+      },
+      {
+        "path": "project/.kittify/missions/research/templates/research-template.md",
+        "category": "mission_assets"
+      },
+      {
+        "path": "project/.kittify/missions/research/templates/research/README.md",
+        "category": "mission_assets"
+      },
+      {
+        "path": "project/.kittify/missions/research/templates/research/evidence-log.csv",
+        "category": "mission_assets"
+      },
+      {
+        "path": "project/.kittify/missions/research/templates/research/source-register.csv",
+        "category": "mission_assets"
+      },
+      {
+        "path": "project/.kittify/missions/research/templates/task-prompt-template.md",
+        "category": "mission_assets"
+      },
+      {
+        "path": "project/.kittify/missions/research/templates/tasks-template.md",
+        "category": "mission_assets"
+      },
+      {
+        "path": "project/.kittify/missions/software-dev/README.md",
+        "category": "mission_assets"
+      },
+      {
+        "path": "project/.kittify/missions/software-dev/actions/implement/index.yaml",
+        "category": "mission_assets"
+      },
+      {
+        "path": "project/.kittify/missions/software-dev/actions/plan/index.yaml",
+        "category": "mission_assets"
+      },
+      {
+        "path": "project/.kittify/missions/software-dev/actions/retrospect/index.yaml",
+        "category": "mission_assets"
+      },
+      {
+        "path": "project/.kittify/missions/software-dev/actions/review/index.yaml",
+        "category": "mission_assets"
+      },
+      {
+        "path": "project/.kittify/missions/software-dev/actions/specify/index.yaml",
+        "category": "mission_assets"
+      },
+      {
+        "path": "project/.kittify/missions/software-dev/actions/tasks/index.yaml",
+        "category": "mission_assets"
+      },
+      {
+        "path": "project/.kittify/missions/software-dev/expected-artifacts.yaml",
+        "category": "mission_assets"
+      },
+      {
+        "path": "project/.kittify/missions/software-dev/governance-profile.yaml",
+        "category": "mission_assets"
+      },
+      {
+        "path": "project/.kittify/missions/software-dev/mission-runtime.yaml",
+        "category": "mission_assets"
+      },
+      {
+        "path": "project/.kittify/missions/software-dev/mission.yaml",
+        "category": "mission_assets"
+      },
+      {
+        "path": "project/.kittify/missions/software-dev/templates/README.md",
+        "category": "mission_assets"
+      },
+      {
+        "path": "project/.kittify/missions/software-dev/templates/plan-template.md",
+        "category": "mission_assets"
+      },
+      {
+        "path": "project/.kittify/missions/software-dev/templates/spec-template.md",
+        "category": "mission_assets"
+      },
+      {
+        "path": "project/.kittify/missions/software-dev/templates/task-prompt-template.md",
+        "category": "mission_assets"
+      },
+      {
+        "path": "project/.kittify/missions/software-dev/templates/tasks-template.md",
+        "category": "mission_assets"
+      },
+      {
+        "path": "project/.kittify/skills-manifest.json",
+        "category": "state"
+      },
+      {
+        "path": "project/AGENTS.md",
+        "category": "scaffold"
+      }
+    ]
+  }
+}

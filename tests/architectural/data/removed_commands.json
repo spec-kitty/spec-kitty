@@ -1,0 +1,239 @@
+{
+  "mission": "core-consumes-only-01MA3P9W",
+  "base_sha": "37ebc75699db60089e3cde51c4ca004a28c05609",
+  "command": "python tests/_support/base_capture.py --at 37ebc75699db60089e3cde51c4ca004a28c05609",
+  "what": "commands the Mission removes; pinned once, never regenerated (additions go to added_commands.json)",
+  "source": "kitty-specs/core-consumes-only-01MA3P9W/contracts/cli-surface.md, Removed",
+  "commands": [
+    {
+      "path": "agent profile",
+      "reason": "agent profiles are resolved only by the deleted profile repository (charter.profiles); no profile is resolved without a provider (FR-015, R-7)",
+      "backend_module": null
+    },
+    {
+      "path": "agent profile get",
+      "reason": "agent profiles are resolved only by the deleted profile repository (charter.profiles); no profile is resolved without a provider (FR-015, R-7)",
+      "backend_module": "specify_cli.cli.commands.profiles_cmd"
+    },
+    {
+      "path": "agent profile list",
+      "reason": "agent profiles are resolved only by the deleted profile repository (charter.profiles); no profile is resolved without a provider (FR-015, R-7)",
+      "backend_module": "specify_cli.cli.commands.profiles_cmd"
+    },
+    {
+      "path": "agent profile show",
+      "reason": "agent profiles are resolved only by the deleted profile repository (charter.profiles); no profile is resolved without a provider (FR-015, R-7)",
+      "backend_module": "specify_cli.cli.commands.profiles_cmd"
+    },
+    {
+      "path": "agent retrospect synthesize",
+      "reason": "applies retrospective proposals to project governance; its only backend, specify_cli.charter_pack_synthesizer, is deleted",
+      "backend_module": "specify_cli.cli.commands.agent_retrospect"
+    },
+    {
+      "path": "charter activate",
+      "reason": "`charter` subcommand other than `context`: its backend, the deleted governance package, is removed (contracts/cli-surface.md, Removed)",
+      "backend_module": "specify_cli.cli.commands.charter.activate"
+    },
+    {
+      "path": "charter bundle",
+      "reason": "`charter` subcommand other than `context`: its backend, the deleted governance package, is removed (contracts/cli-surface.md, Removed)",
+      "backend_module": "specify_cli.cli.commands.charter_bundle"
+    },
+    {
+      "path": "charter bundle validate",
+      "reason": "`charter` subcommand other than `context`: its backend, the deleted governance package, is removed (contracts/cli-surface.md, Removed)",
+      "backend_module": "specify_cli.cli.commands.charter_bundle"
+    },
+    {
+      "path": "charter consistency-check",
+      "reason": "`charter` subcommand other than `context`: its backend, the deleted governance package, is removed (contracts/cli-surface.md, Removed)",
+      "backend_module": "specify_cli.cli.commands.charter.consistency_check"
+    },
+    {
+      "path": "charter deactivate",
+      "reason": "`charter` subcommand other than `context`: its backend, the deleted governance package, is removed (contracts/cli-surface.md, Removed)",
+      "backend_module": "specify_cli.cli.commands.charter.deactivate"
+    },
+    {
+      "path": "charter fetch",
+      "reason": "`charter` subcommand other than `context`: its backend, the deleted governance package, is removed (contracts/cli-surface.md, Removed)",
+      "backend_module": "specify_cli.cli.commands.charter.authoring"
+    },
+    {
+      "path": "charter generate",
+      "reason": "`charter` subcommand other than `context`: its backend, the deleted governance package, is removed (contracts/cli-surface.md, Removed)",
+      "backend_module": "specify_cli.cli.commands.charter.generate"
+    },
+    {
+      "path": "charter interview",
+      "reason": "`charter` subcommand other than `context`: its backend, the deleted governance package, is removed (contracts/cli-surface.md, Removed)",
+      "backend_module": "specify_cli.cli.commands.charter.interview"
+    },
+    {
+      "path": "charter lint",
+      "reason": "`charter` subcommand other than `context`: its backend, the deleted governance package, is removed (contracts/cli-surface.md, Removed)",
+      "backend_module": "specify_cli.cli.commands.charter.lint"
+    },
+    {
+      "path": "charter list",
+      "reason": "`charter` subcommand other than `context`: its backend, the deleted governance package, is removed (contracts/cli-surface.md, Removed)",
+      "backend_module": "specify_cli.cli.commands.charter.list_cmd"
+    },
+    {
+      "path": "charter mission-type",
+      "reason": "`charter` subcommand other than `context`: its backend, the deleted governance package, is removed (contracts/cli-surface.md, Removed)",
+      "backend_module": null
+    },
+    {
+      "path": "charter mission-type list",
+      "reason": "`charter` subcommand other than `context`: its backend, the deleted governance package, is removed (contracts/cli-surface.md, Removed)",
+      "backend_module": "specify_cli.cli.commands.charter.mission_type"
+    },
+    {
+      "path": "charter new",
+      "reason": "`charter` subcommand other than `context`: its backend, the deleted governance package, is removed (contracts/cli-surface.md, Removed)",
+      "backend_module": "specify_cli.cli.commands.charter.authoring"
+    },
+    {
+      "path": "charter org",
+      "reason": "`charter` subcommand other than `context`: its backend, the deleted governance package, is removed (contracts/cli-surface.md, Removed)",
+      "backend_module": null
+    },
+    {
+      "path": "charter org add",
+      "reason": "`charter` subcommand other than `context`: its backend, the deleted governance package, is removed (contracts/cli-surface.md, Removed)",
+      "backend_module": "specify_cli.cli.commands.charter.org"
+    },
+    {
+      "path": "charter org init",
+      "reason": "`charter` subcommand other than `context`: its backend, the deleted governance package, is removed (contracts/cli-surface.md, Removed)",
+      "backend_module": "specify_cli.cli.commands.charter.org"
+    },
+    {
+      "path": "charter org remove",
+      "reason": "`charter` subcommand other than `context`: its backend, the deleted governance package, is removed (contracts/cli-surface.md, Removed)",
+      "backend_module": "specify_cli.cli.commands.charter.org"
+    },
+    {
+      "path": "charter org validate",
+      "reason": "`charter` subcommand other than `context`: its backend, the deleted governance package, is removed (contracts/cli-surface.md, Removed)",
+      "backend_module": "specify_cli.cli.commands.charter.org"
+    },
+    {
+      "path": "charter pack",
+      "reason": "`charter` subcommand other than `context`: its backend, the deleted governance package, is removed (contracts/cli-surface.md, Removed)",
+      "backend_module": null
+    },
+    {
+      "path": "charter pack assemble",
+      "reason": "`charter` subcommand other than `context`: its backend, the deleted governance package, is removed (contracts/cli-surface.md, Removed)",
+      "backend_module": "specify_cli.cli.commands.charter.pack_tooling"
+    },
+    {
+      "path": "charter pack asset",
+      "reason": "`charter` subcommand other than `context`: its backend, the deleted governance package, is removed (contracts/cli-surface.md, Removed)",
+      "backend_module": null
+    },
+    {
+      "path": "charter pack asset list",
+      "reason": "`charter` subcommand other than `context`: its backend, the deleted governance package, is removed (contracts/cli-surface.md, Removed)",
+      "backend_module": "specify_cli.cli.commands.charter.pack_asset"
+    },
+    {
+      "path": "charter pack asset path",
+      "reason": "`charter` subcommand other than `context`: its backend, the deleted governance package, is removed (contracts/cli-surface.md, Removed)",
+      "backend_module": "specify_cli.cli.commands.charter.pack_asset"
+    },
+    {
+      "path": "charter pack list",
+      "reason": "`charter` subcommand other than `context`: its backend, the deleted governance package, is removed (contracts/cli-surface.md, Removed)",
+      "backend_module": "specify_cli.cli.commands.charter.pack"
+    },
+    {
+      "path": "charter pack path",
+      "reason": "`charter` subcommand other than `context`: its backend, the deleted governance package, is removed (contracts/cli-surface.md, Removed)",
+      "backend_module": "specify_cli.cli.commands.charter.pack"
+    },
+    {
+      "path": "charter pack regenerate-graph",
+      "reason": "`charter` subcommand other than `context`: its backend, the deleted governance package, is removed (contracts/cli-surface.md, Removed)",
+      "backend_module": "specify_cli.cli.commands.charter.pack_tooling"
+    },
+    {
+      "path": "charter pack validate",
+      "reason": "`charter` subcommand other than `context`: its backend, the deleted governance package, is removed (contracts/cli-surface.md, Removed)",
+      "backend_module": "specify_cli.cli.commands.charter.pack_tooling"
+    },
+    {
+      "path": "charter pack vendor",
+      "reason": "`charter` subcommand other than `context`: its backend, the deleted governance package, is removed (contracts/cli-surface.md, Removed)",
+      "backend_module": "specify_cli.cli.commands.charter.pack_vendor"
+    },
+    {
+      "path": "charter preflight",
+      "reason": "`charter` subcommand other than `context`: its backend, the deleted governance package, is removed (contracts/cli-surface.md, Removed)",
+      "backend_module": "specify_cli.charter_runtime.preflight.cli"
+    },
+    {
+      "path": "charter resynthesize",
+      "reason": "`charter` subcommand other than `context`: its backend, the deleted governance package, is removed (contracts/cli-surface.md, Removed)",
+      "backend_module": "specify_cli.cli.commands.charter.resynthesize"
+    },
+    {
+      "path": "charter status",
+      "reason": "`charter` subcommand other than `context`: its backend, the deleted governance package, is removed (contracts/cli-surface.md, Removed)",
+      "backend_module": "specify_cli.cli.commands.charter.status"
+    },
+    {
+      "path": "charter synthesize",
+      "reason": "`charter` subcommand other than `context`: its backend, the deleted governance package, is removed (contracts/cli-surface.md, Removed)",
+      "backend_module": "specify_cli.cli.commands.charter.synthesize"
+    },
+    {
+      "path": "charter validate",
+      "reason": "`charter` subcommand other than `context`: its backend, the deleted governance package, is removed (contracts/cli-surface.md, Removed)",
+      "backend_module": "specify_cli.cli.commands.charter.authoring"
+    },
+    {
+      "path": "doctor charter-packs",
+      "reason": "charter-pack and profile-health checks; their only backend is the deleted governance package",
+      "backend_module": "specify_cli.cli.commands.doctor"
+    },
+    {
+      "path": "migrate activation-ledger",
+      "reason": "moves activation keys into the activation ledger, which is deleted (kernel.activation_ledger_store, charter.activation)",
+      "backend_module": "specify_cli.cli.commands.migrate_cmd"
+    },
+    {
+      "path": "migrate charter-encoding",
+      "reason": "normalises incumbent charter content through charter.activation._io; incumbent governance paths are never read or rewritten after the cut (FR-008)",
+      "backend_module": "specify_cli.cli.commands.migrate_cmd"
+    },
+    {
+      "path": "migrate rewrite-opposed-by",
+      "reason": "rewrites pack graph YAML through charter.drg; pack authoring belongs to Open Packs",
+      "backend_module": "specify_cli.cli.commands.migrate_cmd"
+    },
+    {
+      "path": "profiles",
+      "reason": "agent profiles are resolved only by the deleted profile repository (charter.profiles); no profile is resolved without a provider (FR-015, R-7)",
+      "backend_module": null
+    },
+    {
+      "path": "profiles get",
+      "reason": "agent profiles are resolved only by the deleted profile repository (charter.profiles); no profile is resolved without a provider (FR-015, R-7)",
+      "backend_module": "specify_cli.cli.commands.profiles_cmd"
+    },
+    {
+      "path": "profiles list",
+      "reason": "agent profiles are resolved only by the deleted profile repository (charter.profiles); no profile is resolved without a provider (FR-015, R-7)",
+      "backend_module": "specify_cli.cli.commands.profiles_cmd"
+    },
+    {
+      "path": "profiles show",
+      "reason": "agent profiles are resolved only by the deleted profile repository (charter.profiles); no profile is resolved without a provider (FR-015, R-7)",
+      "backend_module": "specify_cli.cli.commands.profiles_cmd"
+    }
+  ]
+}

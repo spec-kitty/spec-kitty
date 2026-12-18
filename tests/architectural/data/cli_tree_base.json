@@ -1,0 +1,1718 @@
+{
+  "mission": "core-consumes-only-01MA3P9W",
+  "base_sha": "37ebc75699db60089e3cde51c4ca004a28c05609",
+  "command": "python tests/_support/base_capture.py --at 37ebc75699db60089e3cde51c4ca004a28c05609",
+  "what": "every command and group path of the CLI",
+  "commands": [
+    {
+      "path": "__force_multi_command_mode__",
+      "kind": "command",
+      "hidden": true,
+      "backend_module": "specify_cli.cli.commands.init"
+    },
+    {
+      "path": "accept",
+      "kind": "command",
+      "hidden": false,
+      "backend_module": "specify_cli.cli.commands.accept"
+    },
+    {
+      "path": "agent",
+      "kind": "group",
+      "hidden": false,
+      "backend_module": null
+    },
+    {
+      "path": "agent acceptance-verdict",
+      "kind": "command",
+      "hidden": false,
+      "backend_module": "specify_cli.cli.commands.agent.acceptance_verdict"
+    },
+    {
+      "path": "agent action",
+      "kind": "group",
+      "hidden": false,
+      "backend_module": null
+    },
+    {
+      "path": "agent action implement",
+      "kind": "command",
+      "hidden": false,
+      "backend_module": "specify_cli.cli.commands.agent.workflow"
+    },
+    {
+      "path": "agent action review",
+      "kind": "command",
+      "hidden": false,
+      "backend_module": "specify_cli.cli.commands.agent.workflow"
+    },
+    {
+      "path": "agent check-prerequisites",
+      "kind": "command",
+      "hidden": true,
+      "backend_module": "specify_cli.cli.commands.agent"
+    },
+    {
+      "path": "agent config",
+      "kind": "group",
+      "hidden": false,
+      "backend_module": null
+    },
+    {
+      "path": "agent config add",
+      "kind": "command",
+      "hidden": false,
+      "backend_module": "specify_cli.cli.commands.agent.config"
+    },
+    {
+      "path": "agent config list",
+      "kind": "command",
+      "hidden": false,
+      "backend_module": "specify_cli.cli.commands.agent.config"
+    },
+    {
+      "path": "agent config remove",
+      "kind": "command",
+      "hidden": false,
+      "backend_module": "specify_cli.cli.commands.agent.config"
+    },
+    {
+      "path": "agent config set",
+      "kind": "command",
+      "hidden": false,
+      "backend_module": "specify_cli.cli.commands.agent.config"
+    },
+    {
+      "path": "agent config status",
+      "kind": "command",
+      "hidden": false,
+      "backend_module": "specify_cli.cli.commands.agent.config"
+    },
+    {
+      "path": "agent config sync",
+      "kind": "command",
+      "hidden": false,
+      "backend_module": "specify_cli.cli.commands.agent.config"
+    },
+    {
+      "path": "agent context",
+      "kind": "group",
+      "hidden": false,
+      "backend_module": null
+    },
+    {
+      "path": "agent context resolve",
+      "kind": "command",
+      "hidden": false,
+      "backend_module": "specify_cli.cli.commands.agent.context"
+    },
+    {
+      "path": "agent decision",
+      "kind": "group",
+      "hidden": false,
+      "backend_module": null
+    },
+    {
+      "path": "agent decision cancel",
+      "kind": "command",
+      "hidden": false,
+      "backend_module": "specify_cli.cli.commands.decision"
+    },
+    {
+      "path": "agent decision defer",
+      "kind": "command",
+      "hidden": false,
+      "backend_module": "specify_cli.cli.commands.decision"
+    },
+    {
+      "path": "agent decision list",
+      "kind": "command",
+      "hidden": false,
+      "backend_module": "specify_cli.cli.commands.decision"
+    },
+    {
+      "path": "agent decision open",
+      "kind": "command",
+      "hidden": false,
+      "backend_module": "specify_cli.cli.commands.decision"
+    },
+    {
+      "path": "agent decision repair-runtime-lock",
+      "kind": "command",
+      "hidden": false,
+      "backend_module": "specify_cli.cli.commands.decision"
+    },
+    {
+      "path": "agent decision resolve",
+      "kind": "command",
+      "hidden": false,
+      "backend_module": "specify_cli.cli.commands.decision"
+    },
+    {
+      "path": "agent decision verify",
+      "kind": "command",
+      "hidden": false,
+      "backend_module": "specify_cli.cli.commands.decision"
+    },
+    {
+      "path": "agent issue-verdict",
+      "kind": "command",
+      "hidden": false,
+      "backend_module": "specify_cli.cli.commands.agent.issue_verdict"
+    },
+    {
+      "path": "agent mission",
+      "kind": "group",
+      "hidden": false,
+      "backend_module": null
+    },
+    {
+      "path": "agent mission accept",
+      "kind": "command",
+      "hidden": false,
+      "backend_module": "specify_cli.cli.commands.agent.mission_accept_merge"
+    },
+    {
+      "path": "agent mission acceptance-verdict",
+      "kind": "command",
+      "hidden": false,
+      "backend_module": "specify_cli.cli.commands.agent.acceptance_verdict"
+    },
+    {
+      "path": "agent mission branch-context",
+      "kind": "command",
+      "hidden": false,
+      "backend_module": "specify_cli.cli.commands.agent.mission_branch_context"
+    },
+    {
+      "path": "agent mission check-prerequisites",
+      "kind": "command",
+      "hidden": false,
+      "backend_module": "specify_cli.cli.commands.agent.mission_check_prerequisites"
+    },
+    {
+      "path": "agent mission consolidate",
+      "kind": "command",
+      "hidden": false,
+      "backend_module": "specify_cli.cli.commands.agent.mission_accept_merge"
+    },
+    {
+      "path": "agent mission create",
+      "kind": "command",
+      "hidden": false,
+      "backend_module": "specify_cli.cli.commands.agent.mission_create"
+    },
+    {
+      "path": "agent mission finalize-tasks",
+      "kind": "command",
+      "hidden": false,
+      "backend_module": "specify_cli.cli.commands.agent.mission_finalize"
+    },
+    {
+      "path": "agent mission record-analysis",
+      "kind": "command",
+      "hidden": false,
+      "backend_module": "specify_cli.cli.commands.agent.mission_record_analysis"
+    },
+    {
+      "path": "agent mission repair",
+      "kind": "command",
+      "hidden": false,
+      "backend_module": "specify_cli.cli.commands.agent.mission_repair"
+    },
+    {
+      "path": "agent mission setup-plan",
+      "kind": "command",
+      "hidden": false,
+      "backend_module": "specify_cli.cli.commands.agent.mission_setup_plan"
+    },
+    {
+      "path": "agent profile",
+      "kind": "group",
+      "hidden": true,
+      "backend_module": null
+    },
+    {
+      "path": "agent profile get",
+      "kind": "command",
+      "hidden": true,
+      "backend_module": "specify_cli.cli.commands.profiles_cmd"
+    },
+    {
+      "path": "agent profile list",
+      "kind": "command",
+      "hidden": false,
+      "backend_module": "specify_cli.cli.commands.profiles_cmd"
+    },
+    {
+      "path": "agent profile show",
+      "kind": "command",
+      "hidden": false,
+      "backend_module": "specify_cli.cli.commands.profiles_cmd"
+    },
+    {
+      "path": "agent release",
+      "kind": "group",
+      "hidden": false,
+      "backend_module": null
+    },
+    {
+      "path": "agent release prep",
+      "kind": "command",
+      "hidden": false,
+      "backend_module": "specify_cli.cli.commands.agent.release"
+    },
+    {
+      "path": "agent retrospect",
+      "kind": "group",
+      "hidden": false,
+      "backend_module": null
+    },
+    {
+      "path": "agent retrospect summary",
+      "kind": "command",
+      "hidden": false,
+      "backend_module": "specify_cli.cli.commands.agent_retrospect"
+    },
+    {
+      "path": "agent retrospect synthesize",
+      "kind": "command",
+      "hidden": false,
+      "backend_module": "specify_cli.cli.commands.agent_retrospect"
+    },
+    {
+      "path": "agent status",
+      "kind": "group",
+      "hidden": false,
+      "backend_module": null
+    },
+    {
+      "path": "agent status doctor",
+      "kind": "command",
+      "hidden": false,
+      "backend_module": "specify_cli.cli.commands.agent.status"
+    },
+    {
+      "path": "agent status emit",
+      "kind": "command",
+      "hidden": false,
+      "backend_module": "specify_cli.cli.commands.agent.status"
+    },
+    {
+      "path": "agent status lifecycle",
+      "kind": "command",
+      "hidden": false,
+      "backend_module": "specify_cli.cli.commands.agent.status"
+    },
+    {
+      "path": "agent status materialize",
+      "kind": "command",
+      "hidden": false,
+      "backend_module": "specify_cli.cli.commands.agent.status"
+    },
+    {
+      "path": "agent status migrate",
+      "kind": "command",
+      "hidden": false,
+      "backend_module": "specify_cli.cli.commands.agent.status"
+    },
+    {
+      "path": "agent status reconcile",
+      "kind": "command",
+      "hidden": false,
+      "backend_module": "specify_cli.cli.commands.agent.status"
+    },
+    {
+      "path": "agent status validate",
+      "kind": "command",
+      "hidden": false,
+      "backend_module": "specify_cli.cli.commands.agent.status"
+    },
+    {
+      "path": "agent tasks",
+      "kind": "group",
+      "hidden": false,
+      "backend_module": null
+    },
+    {
+      "path": "agent tasks add-history",
+      "kind": "command",
+      "hidden": false,
+      "backend_module": "specify_cli.cli.commands.agent.tasks"
+    },
+    {
+      "path": "agent tasks check-terminability",
+      "kind": "command",
+      "hidden": false,
+      "backend_module": "specify_cli.cli.commands.agent.tasks"
+    },
+    {
+      "path": "agent tasks finalize-tasks",
+      "kind": "command",
+      "hidden": false,
+      "backend_module": "specify_cli.cli.commands.agent.tasks"
+    },
+    {
+      "path": "agent tasks list-dependents",
+      "kind": "command",
+      "hidden": false,
+      "backend_module": "specify_cli.cli.commands.agent.tasks"
+    },
+    {
+      "path": "agent tasks list-tasks",
+      "kind": "command",
+      "hidden": false,
+      "backend_module": "specify_cli.cli.commands.agent.tasks"
+    },
+    {
+      "path": "agent tasks map-requirements",
+      "kind": "command",
+      "hidden": false,
+      "backend_module": "specify_cli.cli.commands.agent.tasks"
+    },
+    {
+      "path": "agent tasks mark-status",
+      "kind": "command",
+      "hidden": false,
+      "backend_module": "specify_cli.cli.commands.agent.tasks"
+    },
+    {
+      "path": "agent tasks move-task",
+      "kind": "command",
+      "hidden": false,
+      "backend_module": "specify_cli.cli.commands.agent.tasks"
+    },
+    {
+      "path": "agent tasks status",
+      "kind": "command",
+      "hidden": false,
+      "backend_module": "specify_cli.cli.commands.agent.tasks"
+    },
+    {
+      "path": "agent tasks validate-workflow",
+      "kind": "command",
+      "hidden": false,
+      "backend_module": "specify_cli.cli.commands.agent.tasks"
+    },
+    {
+      "path": "agent tests",
+      "kind": "group",
+      "hidden": false,
+      "backend_module": null
+    },
+    {
+      "path": "agent tests stale-check",
+      "kind": "command",
+      "hidden": false,
+      "backend_module": "specify_cli.cli.commands.agent.tests"
+    },
+    {
+      "path": "agent tracer-append",
+      "kind": "command",
+      "hidden": false,
+      "backend_module": "specify_cli.cli.commands.agent.tracer_append"
+    },
+    {
+      "path": "archive",
+      "kind": "group",
+      "hidden": false,
+      "backend_module": null
+    },
+    {
+      "path": "archive create",
+      "kind": "command",
+      "hidden": false,
+      "backend_module": "specify_cli.cli.commands.archive"
+    },
+    {
+      "path": "archive list",
+      "kind": "command",
+      "hidden": false,
+      "backend_module": "specify_cli.cli.commands.archive"
+    },
+    {
+      "path": "archive reclaim",
+      "kind": "command",
+      "hidden": false,
+      "backend_module": "specify_cli.cli.commands.archive"
+    },
+    {
+      "path": "charter",
+      "kind": "group",
+      "hidden": false,
+      "backend_module": null
+    },
+    {
+      "path": "charter activate",
+      "kind": "command",
+      "hidden": false,
+      "backend_module": "specify_cli.cli.commands.charter.activate"
+    },
+    {
+      "path": "charter bundle",
+      "kind": "group",
+      "hidden": false,
+      "backend_module": "specify_cli.cli.commands.charter_bundle"
+    },
+    {
+      "path": "charter bundle validate",
+      "kind": "command",
+      "hidden": false,
+      "backend_module": "specify_cli.cli.commands.charter_bundle"
+    },
+    {
+      "path": "charter consistency-check",
+      "kind": "command",
+      "hidden": false,
+      "backend_module": "specify_cli.cli.commands.charter.consistency_check"
+    },
+    {
+      "path": "charter context",
+      "kind": "command",
+      "hidden": false,
+      "backend_module": "specify_cli.cli.commands.charter.context"
+    },
+    {
+      "path": "charter deactivate",
+      "kind": "command",
+      "hidden": false,
+      "backend_module": "specify_cli.cli.commands.charter.deactivate"
+    },
+    {
+      "path": "charter fetch",
+      "kind": "command",
+      "hidden": false,
+      "backend_module": "specify_cli.cli.commands.charter.authoring"
+    },
+    {
+      "path": "charter generate",
+      "kind": "command",
+      "hidden": false,
+      "backend_module": "specify_cli.cli.commands.charter.generate"
+    },
+    {
+      "path": "charter interview",
+      "kind": "command",
+      "hidden": false,
+      "backend_module": "specify_cli.cli.commands.charter.interview"
+    },
+    {
+      "path": "charter lint",
+      "kind": "command",
+      "hidden": false,
+      "backend_module": "specify_cli.cli.commands.charter.lint"
+    },
+    {
+      "path": "charter list",
+      "kind": "group",
+      "hidden": false,
+      "backend_module": "specify_cli.cli.commands.charter.list_cmd"
+    },
+    {
+      "path": "charter mission-type",
+      "kind": "group",
+      "hidden": false,
+      "backend_module": null
+    },
+    {
+      "path": "charter mission-type list",
+      "kind": "command",
+      "hidden": false,
+      "backend_module": "specify_cli.cli.commands.charter.mission_type"
+    },
+    {
+      "path": "charter new",
+      "kind": "command",
+      "hidden": false,
+      "backend_module": "specify_cli.cli.commands.charter.authoring"
+    },
+    {
+      "path": "charter org",
+      "kind": "group",
+      "hidden": false,
+      "backend_module": null
+    },
+    {
+      "path": "charter org add",
+      "kind": "command",
+      "hidden": false,
+      "backend_module": "specify_cli.cli.commands.charter.org"
+    },
+    {
+      "path": "charter org init",
+      "kind": "command",
+      "hidden": false,
+      "backend_module": "specify_cli.cli.commands.charter.org"
+    },
+    {
+      "path": "charter org remove",
+      "kind": "command",
+      "hidden": false,
+      "backend_module": "specify_cli.cli.commands.charter.org"
+    },
+    {
+      "path": "charter org validate",
+      "kind": "command",
+      "hidden": false,
+      "backend_module": "specify_cli.cli.commands.charter.org"
+    },
+    {
+      "path": "charter pack",
+      "kind": "group",
+      "hidden": false,
+      "backend_module": null
+    },
+    {
+      "path": "charter pack assemble",
+      "kind": "command",
+      "hidden": false,
+      "backend_module": "specify_cli.cli.commands.charter.pack_tooling"
+    },
+    {
+      "path": "charter pack asset",
+      "kind": "group",
+      "hidden": false,
+      "backend_module": null
+    },
+    {
+      "path": "charter pack asset list",
+      "kind": "command",
+      "hidden": false,
+      "backend_module": "specify_cli.cli.commands.charter.pack_asset"
+    },
+    {
+      "path": "charter pack asset path",
+      "kind": "command",
+      "hidden": false,
+      "backend_module": "specify_cli.cli.commands.charter.pack_asset"
+    },
+    {
+      "path": "charter pack list",
+      "kind": "command",
+      "hidden": false,
+      "backend_module": "specify_cli.cli.commands.charter.pack"
+    },
+    {
+      "path": "charter pack path",
+      "kind": "command",
+      "hidden": false,
+      "backend_module": "specify_cli.cli.commands.charter.pack"
+    },
+    {
+      "path": "charter pack regenerate-graph",
+      "kind": "command",
+      "hidden": false,
+      "backend_module": "specify_cli.cli.commands.charter.pack_tooling"
+    },
+    {
+      "path": "charter pack validate",
+      "kind": "command",
+      "hidden": false,
+      "backend_module": "specify_cli.cli.commands.charter.pack_tooling"
+    },
+    {
+      "path": "charter pack vendor",
+      "kind": "command",
+      "hidden": false,
+      "backend_module": "specify_cli.cli.commands.charter.pack_vendor"
+    },
+    {
+      "path": "charter preflight",
+      "kind": "command",
+      "hidden": false,
+      "backend_module": "specify_cli.charter_runtime.preflight.cli"
+    },
+    {
+      "path": "charter resynthesize",
+      "kind": "command",
+      "hidden": false,
+      "backend_module": "specify_cli.cli.commands.charter.resynthesize"
+    },
+    {
+      "path": "charter status",
+      "kind": "command",
+      "hidden": false,
+      "backend_module": "specify_cli.cli.commands.charter.status"
+    },
+    {
+      "path": "charter synthesize",
+      "kind": "command",
+      "hidden": false,
+      "backend_module": "specify_cli.cli.commands.charter.synthesize"
+    },
+    {
+      "path": "charter validate",
+      "kind": "command",
+      "hidden": false,
+      "backend_module": "specify_cli.cli.commands.charter.authoring"
+    },
+    {
+      "path": "commit-guard-hook",
+      "kind": "command",
+      "hidden": true,
+      "backend_module": "specify_cli.cli.commands.commit_guard_hook_cmd"
+    },
+    {
+      "path": "config",
+      "kind": "command",
+      "hidden": false,
+      "backend_module": "specify_cli.cli.commands.config_cmd"
+    },
+    {
+      "path": "consolidate",
+      "kind": "command",
+      "hidden": false,
+      "backend_module": "specify_cli.cli.commands.consolidate"
+    },
+    {
+      "path": "context",
+      "kind": "group",
+      "hidden": false,
+      "backend_module": "specify_cli.cli.commands.context"
+    },
+    {
+      "path": "context cleanup",
+      "kind": "command",
+      "hidden": false,
+      "backend_module": "specify_cli.cli.commands.context"
+    },
+    {
+      "path": "context info",
+      "kind": "command",
+      "hidden": false,
+      "backend_module": "specify_cli.cli.commands.context"
+    },
+    {
+      "path": "context list",
+      "kind": "command",
+      "hidden": false,
+      "backend_module": "specify_cli.cli.commands.context"
+    },
+    {
+      "path": "context mission-resolve",
+      "kind": "command",
+      "hidden": false,
+      "backend_module": "specify_cli.cli.commands.context"
+    },
+    {
+      "path": "context mission-show",
+      "kind": "command",
+      "hidden": false,
+      "backend_module": "specify_cli.cli.commands.context"
+    },
+    {
+      "path": "cutover-guard",
+      "kind": "command",
+      "hidden": false,
+      "backend_module": "specify_cli.cli.commands.cutover_guard"
+    },
+    {
+      "path": "dispatch",
+      "kind": "command",
+      "hidden": false,
+      "backend_module": "specify_cli.cli.commands.dispatch"
+    },
+    {
+      "path": "docs",
+      "kind": "group",
+      "hidden": false,
+      "backend_module": null
+    },
+    {
+      "path": "docs query",
+      "kind": "command",
+      "hidden": false,
+      "backend_module": "specify_cli.cli.commands.docs"
+    },
+    {
+      "path": "doctor",
+      "kind": "group",
+      "hidden": false,
+      "backend_module": "specify_cli.cli.commands.doctor"
+    },
+    {
+      "path": "doctor bytecode",
+      "kind": "command",
+      "hidden": false,
+      "backend_module": "specify_cli.cli.commands._bytecode_doctor"
+    },
+    {
+      "path": "doctor channel",
+      "kind": "command",
+      "hidden": false,
+      "backend_module": "specify_cli.cli.commands._channel_doctor"
+    },
+    {
+      "path": "doctor charter-packs",
+      "kind": "command",
+      "hidden": false,
+      "backend_module": "specify_cli.cli.commands.doctor"
+    },
+    {
+      "path": "doctor command-files",
+      "kind": "command",
+      "hidden": false,
+      "backend_module": "specify_cli.cli.commands.doctor"
+    },
+    {
+      "path": "doctor contracts",
+      "kind": "command",
+      "hidden": false,
+      "backend_module": "specify_cli.cli.commands.doctor"
+    },
+    {
+      "path": "doctor coordination",
+      "kind": "command",
+      "hidden": false,
+      "backend_module": "specify_cli.cli.commands.doctor"
+    },
+    {
+      "path": "doctor cutover",
+      "kind": "command",
+      "hidden": false,
+      "backend_module": "specify_cli.cli.commands.doctor"
+    },
+    {
+      "path": "doctor decisions",
+      "kind": "command",
+      "hidden": false,
+      "backend_module": "specify_cli.cli.commands.doctor"
+    },
+    {
+      "path": "doctor env-file",
+      "kind": "command",
+      "hidden": false,
+      "backend_module": "specify_cli.cli.commands._env_file_doctor"
+    },
+    {
+      "path": "doctor event-logs",
+      "kind": "command",
+      "hidden": false,
+      "backend_module": "specify_cli.cli.commands._event_logs_doctor"
+    },
+    {
+      "path": "doctor identity",
+      "kind": "command",
+      "hidden": false,
+      "backend_module": "specify_cli.cli.commands.doctor"
+    },
+    {
+      "path": "doctor invocation-pairing",
+      "kind": "command",
+      "hidden": false,
+      "backend_module": "specify_cli.cli.commands.doctor"
+    },
+    {
+      "path": "doctor mission-state",
+      "kind": "command",
+      "hidden": false,
+      "backend_module": "specify_cli.cli.commands.doctor"
+    },
+    {
+      "path": "doctor mission-type",
+      "kind": "command",
+      "hidden": false,
+      "backend_module": "specify_cli.cli.commands.doctor"
+    },
+    {
+      "path": "doctor ops",
+      "kind": "command",
+      "hidden": false,
+      "backend_module": "specify_cli.cli.commands.doctor"
+    },
+    {
+      "path": "doctor provenance",
+      "kind": "command",
+      "hidden": false,
+      "backend_module": "specify_cli.cli.commands._provenance_doctor"
+    },
+    {
+      "path": "doctor review-cycle-reconcile",
+      "kind": "command",
+      "hidden": false,
+      "backend_module": "specify_cli.cli.commands.doctor"
+    },
+    {
+      "path": "doctor run-index",
+      "kind": "command",
+      "hidden": false,
+      "backend_module": "specify_cli.cli.commands._run_index_doctor"
+    },
+    {
+      "path": "doctor skills",
+      "kind": "command",
+      "hidden": false,
+      "backend_module": "specify_cli.cli.commands.doctor"
+    },
+    {
+      "path": "doctor sparse-checkout",
+      "kind": "command",
+      "hidden": false,
+      "backend_module": "specify_cli.cli.commands.doctor"
+    },
+    {
+      "path": "doctor state-roots",
+      "kind": "command",
+      "hidden": false,
+      "backend_module": "specify_cli.cli.commands.doctor"
+    },
+    {
+      "path": "doctor tool-surfaces",
+      "kind": "command",
+      "hidden": false,
+      "backend_module": "specify_cli.cli.commands.doctor"
+    },
+    {
+      "path": "doctor topology",
+      "kind": "command",
+      "hidden": false,
+      "backend_module": "specify_cli.cli.commands.doctor"
+    },
+    {
+      "path": "doctor workspaces",
+      "kind": "command",
+      "hidden": false,
+      "backend_module": "specify_cli.cli.commands.doctor"
+    },
+    {
+      "path": "events",
+      "kind": "group",
+      "hidden": false,
+      "backend_module": null
+    },
+    {
+      "path": "events tail",
+      "kind": "command",
+      "hidden": false,
+      "backend_module": "specify_cli.cli.commands.events"
+    },
+    {
+      "path": "glossary",
+      "kind": "group",
+      "hidden": false,
+      "backend_module": null
+    },
+    {
+      "path": "glossary conflicts",
+      "kind": "command",
+      "hidden": false,
+      "backend_module": "specify_cli.cli.commands.glossary"
+    },
+    {
+      "path": "glossary list",
+      "kind": "command",
+      "hidden": false,
+      "backend_module": "specify_cli.cli.commands.glossary"
+    },
+    {
+      "path": "glossary resolve",
+      "kind": "command",
+      "hidden": false,
+      "backend_module": "specify_cli.cli.commands.glossary"
+    },
+    {
+      "path": "glossary show",
+      "kind": "command",
+      "hidden": false,
+      "backend_module": "specify_cli.cli.commands.glossary"
+    },
+    {
+      "path": "glossary validate",
+      "kind": "command",
+      "hidden": false,
+      "backend_module": "specify_cli.cli.commands.glossary"
+    },
+    {
+      "path": "implement",
+      "kind": "command",
+      "hidden": false,
+      "backend_module": "specify_cli.cli.commands.implement"
+    },
+    {
+      "path": "init",
+      "kind": "command",
+      "hidden": false,
+      "backend_module": "specify_cli.cli.commands.init"
+    },
+    {
+      "path": "intake",
+      "kind": "command",
+      "hidden": false,
+      "backend_module": "specify_cli.cli.commands.intake"
+    },
+    {
+      "path": "invocations",
+      "kind": "group",
+      "hidden": false,
+      "backend_module": null
+    },
+    {
+      "path": "invocations list",
+      "kind": "command",
+      "hidden": false,
+      "backend_module": "specify_cli.cli.commands.invocations_cmd"
+    },
+    {
+      "path": "issue-matrix",
+      "kind": "group",
+      "hidden": false,
+      "backend_module": null
+    },
+    {
+      "path": "issue-matrix migrate",
+      "kind": "command",
+      "hidden": false,
+      "backend_module": "specify_cli.tasks.issue_matrix_migration"
+    },
+    {
+      "path": "lint",
+      "kind": "command",
+      "hidden": false,
+      "backend_module": "specify_cli.cli.commands.lint"
+    },
+    {
+      "path": "materialize",
+      "kind": "command",
+      "hidden": false,
+      "backend_module": "specify_cli.cli.commands.materialize"
+    },
+    {
+      "path": "merge-driver-acceptance-matrix",
+      "kind": "command",
+      "hidden": true,
+      "backend_module": "specify_cli.cli.commands.merge_driver"
+    },
+    {
+      "path": "merge-driver-decision-index",
+      "kind": "command",
+      "hidden": true,
+      "backend_module": "specify_cli.cli.commands.merge_driver"
+    },
+    {
+      "path": "merge-driver-event-log",
+      "kind": "command",
+      "hidden": true,
+      "backend_module": "specify_cli.cli.commands.merge_driver"
+    },
+    {
+      "path": "merge-driver-issue-matrix",
+      "kind": "command",
+      "hidden": true,
+      "backend_module": "specify_cli.cli.commands.merge_driver"
+    },
+    {
+      "path": "merge-driver-meta",
+      "kind": "command",
+      "hidden": true,
+      "backend_module": "specify_cli.cli.commands.merge_driver"
+    },
+    {
+      "path": "merge-driver-review-cycle",
+      "kind": "command",
+      "hidden": true,
+      "backend_module": "specify_cli.cli.commands.merge_driver"
+    },
+    {
+      "path": "merge-driver-traces",
+      "kind": "command",
+      "hidden": true,
+      "backend_module": "specify_cli.cli.commands.merge_driver"
+    },
+    {
+      "path": "migrate",
+      "kind": "group",
+      "hidden": false,
+      "backend_module": "specify_cli.cli.commands.migrate_cmd"
+    },
+    {
+      "path": "migrate activation-ledger",
+      "kind": "command",
+      "hidden": false,
+      "backend_module": "specify_cli.cli.commands.migrate_cmd"
+    },
+    {
+      "path": "migrate backfill-identity",
+      "kind": "command",
+      "hidden": false,
+      "backend_module": "specify_cli.cli.commands.migrate_cmd"
+    },
+    {
+      "path": "migrate backfill-merge-commit",
+      "kind": "command",
+      "hidden": false,
+      "backend_module": "specify_cli.cli.commands.migrate_cmd"
+    },
+    {
+      "path": "migrate backfill-mission-type",
+      "kind": "command",
+      "hidden": false,
+      "backend_module": "specify_cli.cli.commands.migrate_cmd"
+    },
+    {
+      "path": "migrate backfill-provenance",
+      "kind": "command",
+      "hidden": false,
+      "backend_module": "specify_cli.cli.commands.migrate_cmd"
+    },
+    {
+      "path": "migrate backfill-runtime-state",
+      "kind": "command",
+      "hidden": false,
+      "backend_module": "specify_cli.cli.commands.migrate_cmd"
+    },
+    {
+      "path": "migrate backfill-topology",
+      "kind": "command",
+      "hidden": false,
+      "backend_module": "specify_cli.cli.commands.migrate_cmd"
+    },
+    {
+      "path": "migrate backfill-verdict-provenance",
+      "kind": "command",
+      "hidden": false,
+      "backend_module": "specify_cli.cli.commands.migrate_cmd"
+    },
+    {
+      "path": "migrate backfill-wp-status",
+      "kind": "command",
+      "hidden": false,
+      "backend_module": "specify_cli.cli.commands.migrate_cmd"
+    },
+    {
+      "path": "migrate charter-encoding",
+      "kind": "command",
+      "hidden": false,
+      "backend_module": "specify_cli.cli.commands.migrate_cmd"
+    },
+    {
+      "path": "migrate ledger",
+      "kind": "command",
+      "hidden": false,
+      "backend_module": "specify_cli.cli.commands.migrate_cmd"
+    },
+    {
+      "path": "migrate normalize-lifecycle",
+      "kind": "command",
+      "hidden": false,
+      "backend_module": "specify_cli.cli.commands.migrate_cmd"
+    },
+    {
+      "path": "migrate rebaseline-dossier-hashes",
+      "kind": "command",
+      "hidden": false,
+      "backend_module": "specify_cli.cli.commands.migrate_cmd"
+    },
+    {
+      "path": "migrate repin-hooks",
+      "kind": "command",
+      "hidden": false,
+      "backend_module": "specify_cli.cli.commands.migrate_cmd"
+    },
+    {
+      "path": "migrate rewrite-opposed-by",
+      "kind": "command",
+      "hidden": false,
+      "backend_module": "specify_cli.cli.commands.migrate_cmd"
+    },
+    {
+      "path": "mission",
+      "kind": "group",
+      "hidden": false,
+      "backend_module": null
+    },
+    {
+      "path": "mission close",
+      "kind": "command",
+      "hidden": false,
+      "backend_module": "specify_cli.cli.commands.mission_type"
+    },
+    {
+      "path": "mission current",
+      "kind": "command",
+      "hidden": false,
+      "backend_module": "specify_cli.cli.commands.mission_type"
+    },
+    {
+      "path": "mission follow-up",
+      "kind": "command",
+      "hidden": false,
+      "backend_module": "specify_cli.cli.commands.mission_type"
+    },
+    {
+      "path": "mission info",
+      "kind": "command",
+      "hidden": false,
+      "backend_module": "specify_cli.cli.commands.mission_type"
+    },
+    {
+      "path": "mission list",
+      "kind": "command",
+      "hidden": false,
+      "backend_module": "specify_cli.cli.commands.mission_type"
+    },
+    {
+      "path": "mission reopen",
+      "kind": "command",
+      "hidden": false,
+      "backend_module": "specify_cli.cli.commands.mission_type"
+    },
+    {
+      "path": "mission run",
+      "kind": "command",
+      "hidden": false,
+      "backend_module": "specify_cli.cli.commands.mission_type"
+    },
+    {
+      "path": "mission show",
+      "kind": "command",
+      "hidden": false,
+      "backend_module": "specify_cli.cli.commands.mission_type"
+    },
+    {
+      "path": "mission switch",
+      "kind": "command",
+      "hidden": false,
+      "backend_module": "specify_cli.cli.commands.mission_type"
+    },
+    {
+      "path": "mission-type",
+      "kind": "group",
+      "hidden": false,
+      "backend_module": null
+    },
+    {
+      "path": "mission-type close",
+      "kind": "command",
+      "hidden": false,
+      "backend_module": "specify_cli.cli.commands.mission_type"
+    },
+    {
+      "path": "mission-type current",
+      "kind": "command",
+      "hidden": false,
+      "backend_module": "specify_cli.cli.commands.mission_type"
+    },
+    {
+      "path": "mission-type follow-up",
+      "kind": "command",
+      "hidden": false,
+      "backend_module": "specify_cli.cli.commands.mission_type"
+    },
+    {
+      "path": "mission-type info",
+      "kind": "command",
+      "hidden": false,
+      "backend_module": "specify_cli.cli.commands.mission_type"
+    },
+    {
+      "path": "mission-type list",
+      "kind": "command",
+      "hidden": false,
+      "backend_module": "specify_cli.cli.commands.mission_type"
+    },
+    {
+      "path": "mission-type reopen",
+      "kind": "command",
+      "hidden": false,
+      "backend_module": "specify_cli.cli.commands.mission_type"
+    },
+    {
+      "path": "mission-type run",
+      "kind": "command",
+      "hidden": false,
+      "backend_module": "specify_cli.cli.commands.mission_type"
+    },
+    {
+      "path": "mission-type show",
+      "kind": "command",
+      "hidden": false,
+      "backend_module": "specify_cli.cli.commands.mission_type"
+    },
+    {
+      "path": "mission-type switch",
+      "kind": "command",
+      "hidden": false,
+      "backend_module": "specify_cli.cli.commands.mission_type"
+    },
+    {
+      "path": "next",
+      "kind": "command",
+      "hidden": false,
+      "backend_module": "specify_cli.cli.commands.next_cmd"
+    },
+    {
+      "path": "ops",
+      "kind": "group",
+      "hidden": false,
+      "backend_module": null
+    },
+    {
+      "path": "ops log",
+      "kind": "command",
+      "hidden": false,
+      "backend_module": "specify_cli.cli.commands.ops"
+    },
+    {
+      "path": "ops undo",
+      "kind": "command",
+      "hidden": false,
+      "backend_module": "specify_cli.cli.commands.ops"
+    },
+    {
+      "path": "orchestrator-api",
+      "kind": "group",
+      "hidden": false,
+      "backend_module": null
+    },
+    {
+      "path": "orchestrator-api accept-mission",
+      "kind": "command",
+      "hidden": false,
+      "backend_module": "specify_cli.orchestrator_api.consolidation"
+    },
+    {
+      "path": "orchestrator-api answer-decision",
+      "kind": "command",
+      "hidden": false,
+      "backend_module": "specify_cli.orchestrator_api.decision_verbs"
+    },
+    {
+      "path": "orchestrator-api append-history",
+      "kind": "command",
+      "hidden": false,
+      "backend_module": "specify_cli.orchestrator_api.wp_lifecycle"
+    },
+    {
+      "path": "orchestrator-api artifact-read",
+      "kind": "command",
+      "hidden": false,
+      "backend_module": "specify_cli.orchestrator_api.design_authoring"
+    },
+    {
+      "path": "orchestrator-api artifact-submit",
+      "kind": "command",
+      "hidden": false,
+      "backend_module": "specify_cli.orchestrator_api.design_authoring"
+    },
+    {
+      "path": "orchestrator-api cancel-decision",
+      "kind": "command",
+      "hidden": false,
+      "backend_module": "specify_cli.orchestrator_api.decision_verbs"
+    },
+    {
+      "path": "orchestrator-api check-prerequisites",
+      "kind": "command",
+      "hidden": false,
+      "backend_module": "specify_cli.orchestrator_api.design_phase"
+    },
+    {
+      "path": "orchestrator-api consolidate-mission",
+      "kind": "command",
+      "hidden": false,
+      "backend_module": "specify_cli.orchestrator_api.consolidation"
+    },
+    {
+      "path": "orchestrator-api contract-version",
+      "kind": "command",
+      "hidden": false,
+      "backend_module": "specify_cli.orchestrator_api.commands"
+    },
+    {
+      "path": "orchestrator-api defer-decision",
+      "kind": "command",
+      "hidden": false,
+      "backend_module": "specify_cli.orchestrator_api.decision_verbs"
+    },
+    {
+      "path": "orchestrator-api design-context",
+      "kind": "command",
+      "hidden": false,
+      "backend_module": "specify_cli.orchestrator_api.design_context"
+    },
+    {
+      "path": "orchestrator-api design-status",
+      "kind": "command",
+      "hidden": false,
+      "backend_module": "specify_cli.orchestrator_api.design_status"
+    },
+    {
+      "path": "orchestrator-api design-validate",
+      "kind": "command",
+      "hidden": false,
+      "backend_module": "specify_cli.orchestrator_api.design_authoring"
+    },
+    {
+      "path": "orchestrator-api interview-record",
+      "kind": "command",
+      "hidden": false,
+      "backend_module": "specify_cli.orchestrator_api.design_context"
+    },
+    {
+      "path": "orchestrator-api list-ready",
+      "kind": "command",
+      "hidden": false,
+      "backend_module": "specify_cli.orchestrator_api.commands"
+    },
+    {
+      "path": "orchestrator-api mission-state",
+      "kind": "command",
+      "hidden": false,
+      "backend_module": "specify_cli.orchestrator_api.commands"
+    },
+    {
+      "path": "orchestrator-api next",
+      "kind": "command",
+      "hidden": false,
+      "backend_module": "specify_cli.orchestrator_api.runtime_next"
+    },
+    {
+      "path": "orchestrator-api open-decision",
+      "kind": "command",
+      "hidden": false,
+      "backend_module": "specify_cli.orchestrator_api.decision_verbs"
+    },
+    {
+      "path": "orchestrator-api plan",
+      "kind": "command",
+      "hidden": false,
+      "backend_module": "specify_cli.orchestrator_api.design_phase"
+    },
+    {
+      "path": "orchestrator-api record-analysis",
+      "kind": "command",
+      "hidden": false,
+      "backend_module": "specify_cli.orchestrator_api.design_phase"
+    },
+    {
+      "path": "orchestrator-api resolve-decision",
+      "kind": "command",
+      "hidden": false,
+      "backend_module": "specify_cli.orchestrator_api.decision_verbs"
+    },
+    {
+      "path": "orchestrator-api resolve-workspace",
+      "kind": "command",
+      "hidden": false,
+      "backend_module": "specify_cli.orchestrator_api.wp_lifecycle"
+    },
+    {
+      "path": "orchestrator-api specify",
+      "kind": "command",
+      "hidden": false,
+      "backend_module": "specify_cli.orchestrator_api.design_phase"
+    },
+    {
+      "path": "orchestrator-api start-implementation",
+      "kind": "command",
+      "hidden": false,
+      "backend_module": "specify_cli.orchestrator_api.wp_lifecycle"
+    },
+    {
+      "path": "orchestrator-api start-review",
+      "kind": "command",
+      "hidden": false,
+      "backend_module": "specify_cli.orchestrator_api.wp_lifecycle"
+    },
+    {
+      "path": "orchestrator-api tasks",
+      "kind": "command",
+      "hidden": false,
+      "backend_module": "specify_cli.orchestrator_api.design_phase"
+    },
+    {
+      "path": "orchestrator-api transition",
+      "kind": "command",
+      "hidden": false,
+      "backend_module": "specify_cli.orchestrator_api.wp_lifecycle"
+    },
+    {
+      "path": "plan",
+      "kind": "command",
+      "hidden": false,
+      "backend_module": "specify_cli.cli.commands.lifecycle"
+    },
+    {
+      "path": "plugin",
+      "kind": "group",
+      "hidden": false,
+      "backend_module": null
+    },
+    {
+      "path": "plugin build",
+      "kind": "command",
+      "hidden": false,
+      "backend_module": "specify_cli.cli.commands.plugin"
+    },
+    {
+      "path": "profile-invocation",
+      "kind": "group",
+      "hidden": false,
+      "backend_module": null
+    },
+    {
+      "path": "profile-invocation complete",
+      "kind": "command",
+      "hidden": false,
+      "backend_module": "specify_cli.cli.commands.profile_invocation"
+    },
+    {
+      "path": "profiles",
+      "kind": "group",
+      "hidden": false,
+      "backend_module": null
+    },
+    {
+      "path": "profiles get",
+      "kind": "command",
+      "hidden": true,
+      "backend_module": "specify_cli.cli.commands.profiles_cmd"
+    },
+    {
+      "path": "profiles list",
+      "kind": "command",
+      "hidden": false,
+      "backend_module": "specify_cli.cli.commands.profiles_cmd"
+    },
+    {
+      "path": "profiles show",
+      "kind": "command",
+      "hidden": false,
+      "backend_module": "specify_cli.cli.commands.profiles_cmd"
+    },
+    {
+      "path": "reconcile",
+      "kind": "command",
+      "hidden": false,
+      "backend_module": "specify_cli.cli.commands.reconcile"
+    },
+    {
+      "path": "regen",
+      "kind": "command",
+      "hidden": false,
+      "backend_module": "specify_cli.cli.commands.regen"
+    },
+    {
+      "path": "research",
+      "kind": "command",
+      "hidden": false,
+      "backend_module": "specify_cli.cli.commands.research"
+    },
+    {
+      "path": "retrospect",
+      "kind": "group",
+      "hidden": false,
+      "backend_module": null
+    },
+    {
+      "path": "retrospect backfill",
+      "kind": "command",
+      "hidden": false,
+      "backend_module": "specify_cli.cli.commands.retrospect"
+    },
+    {
+      "path": "retrospect create",
+      "kind": "command",
+      "hidden": false,
+      "backend_module": "specify_cli.cli.commands.retrospect"
+    },
+    {
+      "path": "retrospect summary",
+      "kind": "command",
+      "hidden": false,
+      "backend_module": "specify_cli.cli.commands.retrospect"
+    },
+    {
+      "path": "review",
+      "kind": "command",
+      "hidden": false,
+      "backend_module": "specify_cli.cli.commands.review"
+    },
+    {
+      "path": "safe-commit",
+      "kind": "command",
+      "hidden": false,
+      "backend_module": "specify_cli.cli.commands.safe_commit_cmd"
+    },
+    {
+      "path": "service",
+      "kind": "group",
+      "hidden": false,
+      "backend_module": null
+    },
+    {
+      "path": "service fetch",
+      "kind": "command",
+      "hidden": false,
+      "backend_module": "specify_cli.cli.commands.service"
+    },
+    {
+      "path": "service status",
+      "kind": "command",
+      "hidden": false,
+      "backend_module": "specify_cli.cli.commands.service"
+    },
+    {
+      "path": "service stop",
+      "kind": "command",
+      "hidden": false,
+      "backend_module": "specify_cli.cli.commands.service"
+    },
+    {
+      "path": "service vendor",
+      "kind": "command",
+      "hidden": false,
+      "backend_module": "specify_cli.cli.commands.service"
+    },
+    {
+      "path": "session-start",
+      "kind": "command",
+      "hidden": false,
+      "backend_module": "specify_cli.cli.commands.session_start"
+    },
+    {
+      "path": "session-stop",
+      "kind": "command",
+      "hidden": false,
+      "backend_module": "specify_cli.cli.commands.session_stop"
+    },
+    {
+      "path": "spec-commit",
+      "kind": "command",
+      "hidden": false,
+      "backend_module": "specify_cli.cli.commands.spec_commit_cmd"
+    },
+    {
+      "path": "specify",
+      "kind": "command",
+      "hidden": false,
+      "backend_module": "specify_cli.cli.commands.lifecycle"
+    },
+    {
+      "path": "tasks",
+      "kind": "command",
+      "hidden": false,
+      "backend_module": "specify_cli.cli.commands.lifecycle"
+    },
+    {
+      "path": "tracker",
+      "kind": "group",
+      "hidden": false,
+      "backend_module": null
+    },
+    {
+      "path": "tracker bind",
+      "kind": "command",
+      "hidden": false,
+      "backend_module": "specify_cli.cli.commands.tracker"
+    },
+    {
+      "path": "tracker map",
+      "kind": "group",
+      "hidden": false,
+      "backend_module": null
+    },
+    {
+      "path": "tracker map add",
+      "kind": "command",
+      "hidden": false,
+      "backend_module": "specify_cli.cli.commands.tracker"
+    },
+    {
+      "path": "tracker map list",
+      "kind": "command",
+      "hidden": false,
+      "backend_module": "specify_cli.cli.commands.tracker"
+    },
+    {
+      "path": "tracker providers",
+      "kind": "command",
+      "hidden": false,
+      "backend_module": "specify_cli.cli.commands.tracker"
+    },
+    {
+      "path": "tracker status",
+      "kind": "command",
+      "hidden": false,
+      "backend_module": "specify_cli.cli.commands.tracker"
+    },
+    {
+      "path": "tracker sync",
+      "kind": "group",
+      "hidden": false,
+      "backend_module": null
+    },
+    {
+      "path": "tracker sync pull",
+      "kind": "command",
+      "hidden": false,
+      "backend_module": "specify_cli.cli.commands.tracker"
+    },
+    {
+      "path": "tracker sync push",
+      "kind": "command",
+      "hidden": false,
+      "backend_module": "specify_cli.cli.commands.tracker"
+    },
+    {
+      "path": "tracker sync run",
+      "kind": "command",
+      "hidden": false,
+      "backend_module": "specify_cli.cli.commands.tracker"
+    },
+    {
+      "path": "tracker unbind",
+      "kind": "command",
+      "hidden": false,
+      "backend_module": "specify_cli.cli.commands.tracker"
+    },
+    {
+      "path": "upgrade",
+      "kind": "command",
+      "hidden": false,
+      "backend_module": "specify_cli.cli.commands.upgrade"
+    },
+    {
+      "path": "validate-encoding",
+      "kind": "command",
+      "hidden": false,
+      "backend_module": "specify_cli.cli.commands.validate_encoding"
+    },
+    {
+      "path": "validate-tasks",
+      "kind": "command",
+      "hidden": false,
+      "backend_module": "specify_cli.cli.commands.validate_tasks"
+    },
+    {
+      "path": "verify-setup",
+      "kind": "command",
+      "hidden": false,
+      "backend_module": "specify_cli.cli.commands.verify"
+    },
+    {
+      "path": "workflow",
+      "kind": "group",
+      "hidden": false,
+      "backend_module": null
+    },
+    {
+      "path": "workflow export",
+      "kind": "command",
+      "hidden": false,
+      "backend_module": "specify_cli.cli.commands.workflow"
+    },
+    {
+      "path": "workflow import",
+      "kind": "command",
+      "hidden": false,
+      "backend_module": "specify_cli.cli.commands.workflow"
+    },
+    {
+      "path": "workflow list",
+      "kind": "command",
+      "hidden": false,
+      "backend_module": "specify_cli.cli.commands.workflow"
+    }
+  ]
+}
