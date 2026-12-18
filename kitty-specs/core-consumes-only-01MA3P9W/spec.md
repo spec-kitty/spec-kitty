@@ -104,7 +104,7 @@ A maintainer upgrades a project last upgraded by any release from 3.2.7 up to th
 - **The 7 retired migrations.** The shipped migrations that transformed incumbent governance state are retired. One consolidated migration takes the project from its incumbent governance state to the post-retirement state.
 - **The audit trail.** The migration ledger keeps the history of the retired migrations, which are listed as retired rather than dropped.
 - **Unchanged migrations.** Migrations that do not depend on the deleted package run as before.
-- **The floor.** The upgrade floor stays at 3.2.7 (Captain, 2026-12-18), unless decision D-A below changes the version sequence.
+- **The floor.** The upgrade floor stays at 3.2.7 (Captain, 2026-12-18). The consolidated migration targets 4.0.0 (Captain, second round).
 
 **Why this priority**: an upgrade path is a consumer guarantee, and the deletion breaks 7 migrations outright.
 
@@ -237,7 +237,7 @@ A pack author writes a definition with a field the executor does not act on. Exa
 | FR-003 | Recorded definition is the only executor input | As an operator, I want every Mission to run only from its recorded definition, with no other path, so that nothing is resolved locally (US1, ADR-0007 I-1). | High | Open | [build] | no — the incumbent path must be unreachable, proven by the US1 journey with no pack present |
 | FR-004 | Explicit supply of a definition | As an operator, I want to name a definition directory or archive at `init`, or later, and have it copied and validated into the project's definitions directory, with no bundled default and no fetching, so that an ungoverned project can run a Mission (US1, D-1a). | High | Open | [build] | no — creation with nothing supplied refuses (control) |
 | FR-005 | Duplicate supply is refused | As an operator, I want supplying an id that is already present to refuse rather than overwrite, so that no definition silently replaces another (US1, I-3). | Medium | Open | [build] | no — a first supply of the same id succeeds |
-| FR-006 | One consolidated migration from 3.2.7 | As a maintainer, I want the 7 migrations that depend on the deleted package replaced by one consolidated migration, so that every project from 3.2.7 onward upgrades (US3). | High | Open | [build] | no — fixtures at 3.2.7, rc8 and rc9 must reach the post-retirement state |
+| FR-006 | One consolidated migration from 3.2.7 | As a maintainer, I want the 7 migrations that depend on the deleted package replaced by one consolidated migration targeting 4.0.0, with the project version set to the 4.0.0 line, so that every project from 3.2.7 onward upgrades (US3). | High | Open | [build] | no — fixtures at 3.2.7, rc8 and rc9 must reach the post-retirement state |
 | FR-007 | Retired migrations stay in the audit trail | As a maintainer, I want `migrate ledger` to list the retired migrations' recorded history as retired, so that what ran stays auditable (US3). | Medium | Open | [ratchet] | yes — existing `retired_records` behaviour; the control is a ledger holding the 7 ids |
 | FR-008 | Authored incumbent governance refuses | As a maintainer, I want a project holding authored incumbent governance and no pointer to be refused, with a stable code naming the files and recommending cleanup and re-initialisation, so that governance is never silently dropped (US4). | High | Open | [build] | no — the same fixture without the authored files runs |
 | FR-009 | Upgrade stops on in-flight Missions until the operator chooses | As a maintainer, I want `upgrade` to name in-flight Missions and change nothing until I choose to wait or to upgrade and salvage, so that work in progress is never stranded silently (US5). | High | Open | [build] | no — a project with no in-flight Mission upgrades without asking |
@@ -309,6 +309,11 @@ A pack author writes a definition with a field the executor does not act on. Exa
   - In-flight Missions: warn, and do not proceed until the operator decides (FR-009, FR-010).
   - Authored incumbent governance: refuse, name the error, recommend cleanup and re-initialisation (FR-008).
   - Mission Types: Charter's side provisions the foundation pack by default; the CLI is not responsible (C-007; the squad's qualifications are in the research record).
+
+- **Captain, 2026-12-18 (second round)**:
+  - **Version:** "Commit to rc9 → 4.0.0". The next release is 4.0.0, the project version is set accordingly, and the consolidated migration (FR-006) targets 4.0.0. This replaces the line about the floor in US3 that depended on this decision.
+  - **Installer:** "I am leaning on charter loads foundation pack by default, as an empty service is rather useless". Placement belongs to Charter and product composition, not Core (C-007). If the service itself seeds the pack, Wayfinder's Decided product composition needs the Architect's amendment.
+  - **Governed 4.0.0:** "Wait for Charter". 4.0.0 is not released until a Charter release lets a governed project run end to end. This Mission still delivers the seam against a contract double (FR-017); that double is the Mission's acceptance, not the release's.
 
 ## Revision history
 
