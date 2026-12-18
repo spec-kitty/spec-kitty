@@ -1,1 +1,4 @@
 {"event": "started", "invocation_id": "01MA4H5N8KJ8X732HXKA94VZ4X", "profile_id": "architect-alphonso", "action": "audit", "request_text": "Amend Core ADR 2026-10-22-1 D-5 to cite Wayfinder ADR-0010 (proposed) instead of asserting native first", "actor": "claude", "mode_of_work": "task_execution", "governance_context_hash": "4aa360e82899903a", "governance_context_available": true, "started_at": "2026-12-18T12:14:06.218614+00:00"}
+{"event": "completed", "invocation_id": "01MA4H5N8KJ8X732HXKA94VZ4X", "completed_at": "2026-12-18T12:16:12.748246+00:00", "outcome": "done", "closed_by": "agent"}
+{"event": "artifact_link", "invocation_id": "01MA4H5N8KJ8X732HXKA94VZ4X", "at": "2026-12-18T12:16:12.752835+00:00", "kind": "artifact", "ref": "docs/adr/4.x/2026-10-22-1-the-java-write-service-is-the-canonical-event-writer.md"}
+{"event": "commit_link", "invocation_id": "01MA4H5N8KJ8X732HXKA94VZ4X", "at": "2026-12-18T12:16:12.753676+00:00", "sha": "bc53bf8935"}
