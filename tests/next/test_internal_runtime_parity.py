@@ -34,7 +34,7 @@ _RUNTIME_PACKAGE = Path(__file__).resolve().parents[2] / "src" / "runtime" / "ne
 # A deliberate shrink of the package is a one-line edit here.
 # 2026-09-30 dead-code sweep: 16 -> 12 (emitter/lifecycle/models/contracts deleted).
 # 2026-12-11: 12 -> 10 (retrospective_hook/retrospective_terminus deleted, nothing called them).
-_RUNTIME_PACKAGE_FILE_FLOOR = 10
+_RUNTIME_PACKAGE_FILE_FLOOR = 9  # discovery.py was deleted with template discovery (FR-003)
 _FORBIDDEN_IMPORT_ROOTS = frozenset({"rich", "typer"})
 
 

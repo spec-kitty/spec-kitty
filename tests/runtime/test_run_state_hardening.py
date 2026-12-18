@@ -97,7 +97,7 @@ class _FakeEngine:
         self.repo_root = repo_root
         self.started: list[str] = []
 
-    def __call__(self, **kwargs: Any) -> MissionRunRef:
+    def __call__(self, *args: Any, **kwargs: Any) -> MissionRunRef:
         run_id = f"fresh-run-{len(self.started) + 1}"
         self.started.append(run_id)
         run_dir = _make_run_dir(self.repo_root, run_id)
@@ -106,11 +106,10 @@ class _FakeEngine:
 
 @pytest.fixture
 def fake_engine(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> _FakeEngine:
-    """Stub template discovery + engine start so ``get_or_start_run`` exercises only the store."""
+    """Stub the recorded-definition read + engine start so ``get_or_start_run`` exercises only the store."""
     engine = _FakeEngine(tmp_path)
     monkeypatch.setattr(io_seam, "start_mission_run", engine)
-    monkeypatch.setattr(io_seam, "_runtime_template_key", lambda mission_type, repo_root: mission_type)
-    monkeypatch.setattr(io_seam, "_workflow_runtime_template", lambda *a, **k: (None, None))
+    monkeypatch.setattr(io_seam, "_recorded_run_template", lambda *a, **k: (None, "template.yaml"))
     return engine
 
 

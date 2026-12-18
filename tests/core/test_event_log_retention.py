@@ -19,6 +19,7 @@ from pathlib import Path
 
 import pytest
 
+from tests._support.mission_definition import record_mission_type
 from kernel.clock import UTC, datetime, now_epoch, timedelta
 from kernel.event_log_append import event_log_lock_path
 from kernel.locks import LockNotAcquired, machine_file_lock
@@ -93,6 +94,7 @@ def _mission(repo: Path, slug: str, mission_id: str, *, merged: bool) -> Path:
         meta["merged_at"] = "2026-09-01T00:00:00+00:00"
     feature_dir = repo / "kitty-specs" / slug
     _write(feature_dir / "meta.json", json.dumps(meta, indent=2))
+    record_mission_type(feature_dir)
     return feature_dir
 
 

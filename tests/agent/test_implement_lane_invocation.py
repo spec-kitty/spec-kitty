@@ -260,7 +260,6 @@ def _review_workspace(
 
 def _review_prompt(repo: Path, workspace: ResolvedWorkspace, monkeypatch: pytest.MonkeyPatch) -> str:
     """The real ``REVIEW`` body; only the lookups that need a populated Mission are stubbed."""
-    monkeypatch.setattr(workflow_executor, "render_charter_context_text", lambda *_a, **_k: "")
     monkeypatch.setattr(workflow_executor, "_review_baseline_context_lines", lambda **_k: [])
     monkeypatch.setattr(workflow_executor, "resolve_review_completion_reviewer", lambda **_k: "reviewer")
     monkeypatch.setattr(workflow_executor, "shared_artifact_guidance", lambda *_a, **_k: [])

@@ -42,11 +42,19 @@ from pathlib import Path
 
 import pytest
 
-from charter.offering.missions import MissionTemplateRepository
 from runtime.next.decision import Decision, _with_guard_failure_paths
-from runtime.next.runtime_bridge_io import artifact_search_paths, guard_failure_artifact_paths
+from tests._support.mission_definition import record_mission_type
+from runtime.next.runtime_bridge_io import artifact_search_paths
 
 pytestmark = [pytest.mark.unit]
+
+
+@pytest.fixture(autouse=True)
+def _recorded_mission(tmp_path: Path) -> None:
+    """The Mission these decisions name, recording the definition whose artifacts the guards check (FR-003)."""
+    feature_dir = tmp_path / "kitty-specs" / "qa-run-01M1ZZZZ"
+    feature_dir.mkdir(parents=True, exist_ok=True)
+    record_mission_type(feature_dir)
 
 
 def _blocked(**overrides: object) -> Decision:
@@ -86,7 +94,6 @@ def test_the_reported_path_comes_from_the_seam_the_guard_reads(tmp_path: Path) -
     feature_dir = tmp_path / "kitty-specs" / "qa-run-01M1ZZZZ"
     direct = artifact_search_paths(
         feature_dir,
-        mission_family="software-dev",
         repo_root=tmp_path,
         names=["spec.md", "tasks.md"],
     )
@@ -185,73 +192,8 @@ optional_always: []
 """
 
 
-@pytest.fixture
-def custom_mission_repo(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    """Point ``MissionTemplateRepository.default()`` at a temp missions root
-    shipping a custom mission type's own ``expected-artifacts.yaml`` — the
-    data-driven custom-family gate mechanism (no ``_GUARD_TABLES`` code
-    registration), matching ``tests/runtime/next/test_pertype_presence_gate.py``.
-    """
-    missions_root = tmp_path / "missions-root"
-    custom_dir = missions_root / _CUSTOM_MISSION_TYPE
-    custom_dir.mkdir(parents=True)
-    (custom_dir / "expected-artifacts.yaml").write_text(_CUSTOM_EXPECTED_ARTIFACTS_YAML, encoding="utf-8")
-
-    monkeypatch.setattr(
-        MissionTemplateRepository,
-        "default",
-        classmethod(lambda cls: MissionTemplateRepository(missions_root)),
-    )
-
-
-class TestUnregisteredCustomFamilyBareTags:
-    """#3883's own reported scenario: bare tags, not messages."""
-
-    def test_bare_tag_resolves_to_the_real_path(self, tmp_path: Path, custom_mission_repo: None) -> None:
-        decision = _with_guard_failure_paths(
-            _blocked(mission="custom-family", mission_state=_CUSTOM_STEP_ID, guard_failures=[_CUSTOM_FILENAME]),
-            tmp_path,
-        )
-
-        assert decision.guard_failure_paths == {
-            _CUSTOM_FILENAME: f"kitty-specs/qa-run-01M1ZZZZ/{_CUSTOM_FILENAME}",
-        }
-
-    def test_guard_failure_artifact_paths_resolves_the_same_bare_tag_directly(self, tmp_path: Path, custom_mission_repo: None) -> None:
-        feature_dir = tmp_path / "kitty-specs" / "qa-run-01M1ZZZZ"
-
-        resolved = guard_failure_artifact_paths(
-            feature_dir,
-            mission_family="custom-family",
-            repo_root=tmp_path,
-            guard_failures=[_CUSTOM_FILENAME],
-        )
-
-        assert resolved == {_CUSTOM_FILENAME: f"kitty-specs/qa-run-01M1ZZZZ/{_CUSTOM_FILENAME}"}
-
-
 # ---------------------------------------------------------------------------
 # #6388 -- a genuine plan-family miss at ``specify`` must name its path.
 # Pre-fix the plan manifest was keyed ``goals``, so no artifact was required at
 # ``specify`` and ``guard_failure_paths`` came back empty for a real block.
 # ---------------------------------------------------------------------------
-
-
-def test_plan_specify_miss_reports_the_spec_md_path(tmp_path: Path) -> None:
-    from specify_cli.runtime.resolver import required_artifacts_for  # noqa: PLC0415
-
-    feature_dir = tmp_path / "kitty-specs" / "plan-run-01M1ZZZZ"
-    feature_dir.mkdir(parents=True)
-
-    assert required_artifacts_for("specify", "plan") == ["spec.md"]
-    assert required_artifacts_for("plan", "plan") == ["plan.md"]
-
-    paths = guard_failure_artifact_paths(
-        feature_dir,
-        mission_family="plan",
-        repo_root=tmp_path,
-        guard_failures=["Required artifact missing: spec.md"],
-    )
-
-    assert set(paths) == {"spec.md"}
-    assert paths["spec.md"].endswith("spec.md")

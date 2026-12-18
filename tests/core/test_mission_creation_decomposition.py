@@ -29,7 +29,8 @@ from specify_cli.core.mission_creation import (
 from specify_cli.missions._read_path_resolver import CoordState, probe_coord_state
 
 from tests._factories import provision_test_charter
-from tests._factories.activation_ledger import seed_activation_ledger
+from tests._support.mission_definition import write_definition
+from runtime.next.mission_definition import MissionDefinitionNotFoundError
 from tests._factories.coord_mission import COORD_TOPOLOGIES, make_coord_mission
 
 pytestmark = [pytest.mark.integration, pytest.mark.git_repo]
@@ -203,16 +204,6 @@ def test_invalid_purpose_summary_raises(repo: Path) -> None:
         create_mission_core(repo, "bad-purpose", friendly_name="Bad Purpose", purpose_tldr="", purpose_context="")
 
 
-def test_empty_activation_set_raises_and_leaves_no_scaffold(repo: Path) -> None:
-    from charter.activation.pack_context import ActiveCharterConfigError
-
-    # Activation lives in the activation ledger: an explicit empty mission-type set there.
-    seed_activation_ledger(repo, mission_type_activations=[])
-    with pytest.raises(ActiveCharterConfigError):
-        create_mission_core(repo, "no-activation", **_summary("no-activation"))
-    assert not (repo / "kitty-specs" / "no-activation").exists()
-
-
 # ---------------------------------------------------------------------------
 # Successful create: result + meta shape
 # ---------------------------------------------------------------------------
@@ -282,6 +273,8 @@ def test_single_branch_topology_never_writes_coordination_branch(repo: Path) -> 
 
 
 def test_documentation_mission_writes_documentation_state(repo: Path) -> None:
+    # The pinned Open Packs revision carries no documentation definition; the project supplies one.
+    write_definition(repo / ".kittify" / "mission-types" / "documentation", "documentation", ("discover", "audit", "publish"))
     result = create_mission_core(
         repo,
         "doc-mission",
@@ -378,16 +371,10 @@ def test_single_branch_scaffold_commit_keeps_the_status_log(repo: Path) -> None:
 # ---------------------------------------------------------------------------
 
 
-def test_template_resolution_precedes_any_mission_state(repo: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    class _TemplateProbe(Exception):
-        pass
-
-    def _raise(*_args: object, **_kwargs: object) -> None:
-        raise _TemplateProbe
-
-    monkeypatch.setattr("specify_cli.runtime.resolver.resolve_configured_template", _raise)
-    with pytest.raises(_TemplateProbe):
-        create_mission_core(repo, "template-order", **_summary("template-order"))
+def test_definition_resolution_precedes_any_mission_state(repo: Path) -> None:
+    """A Mission Type the project does not supply is refused before anything is written (FR-003)."""
+    with pytest.raises(MissionDefinitionNotFoundError, match="Nothing was written"):
+        create_mission_core(repo, "template-order", mission="not-supplied", **_summary("template-order"))
     assert not (repo / "kitty-specs" / "template-order").exists()
     assert not list((repo / "kitty-specs").glob("template-order-*"))
 

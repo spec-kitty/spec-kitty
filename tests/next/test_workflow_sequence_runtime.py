@@ -35,48 +35,10 @@ def fixture_mission_with_workflow_id(tmp_path: Path) -> Path:
     return mission_dir
 
 
-def test_non_default_workflow_id_produces_extra_design_review_step(
-    fixture_mission_with_workflow_id: Path,
-) -> None:
-    """Scenario 3: resolve_next_workflow_action returns commands per the new sequence."""
-    from runtime.next._internal_runtime.planner import resolve_next_workflow_action
-
-    # Assume the mission is at action=plan; expected next=design-review
-    result = resolve_next_workflow_action(
-        mission_dir=fixture_mission_with_workflow_id,
-        current_action="plan",
-    )
-    assert result.next_action == "design-review"
 
 
-def test_fixture_mission_with_workflow_id_produces_documented_step_diff(
-    fixture_mission_with_workflow_id: Path,
-) -> None:
-    """AC-4: documented step diff from default."""
-    from runtime.next._internal_runtime.planner import resolve_next_workflow_action
-
-    # default would be tasks; with our-team-design-first, plan -> design-review -> tasks
-    result_with_id = resolve_next_workflow_action(
-        mission_dir=fixture_mission_with_workflow_id, current_action="plan",
-    )
-    assert result_with_id.next_action == "design-review", (
-        "Expected non-default workflow to insert design-review between plan and tasks"
-    )
 
 
-def test_mission_without_workflow_id_uses_software_dev_default(tmp_path: Path) -> None:
-    """NEW-2 permanent default: pre-Slice-F missions work unchanged."""
-    mission_dir = tmp_path / "kitty-specs" / "legacy-mission-01XXXXXX"
-    mission_dir.mkdir(parents=True)
-    (mission_dir / "meta.json").write_text(json.dumps({
-        "mission_id": "01XXXXXX000000000000000000",
-        "mission_slug": "legacy",
-        "mission_number": None,
-    }))  # no workflow_id
-    from runtime.next._internal_runtime.planner import resolve_next_workflow_action
-
-    result = resolve_next_workflow_action(mission_dir=mission_dir, current_action="plan")
-    assert result.next_action == "tasks"  # byte-stable default
 
 
 def test_unknown_workflow_id_in_meta_json_hard_fails(tmp_path: Path) -> None:

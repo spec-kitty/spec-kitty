@@ -1,8 +1,9 @@
 """Phase-split unit tests for ``decide_next_via_runtime`` (#2531 WP09, T033, FR-010).
 
-``decide_next_via_runtime`` is rewritten as a linear four-phase early-return
-chain over the frozen ``DecideNextContext`` dataclass: bootstrap ->
-dependency-gate -> composition-dispatch -> decision-materialize. This module
+``decide_next_via_runtime`` is a linear early-return chain over the frozen
+``DecideNextContext`` dataclass: bootstrap -> finalized-board override ->
+dependency-gate -> decision-materialize (the composition-dispatch phase is gone
+with the composition path, Mission core-consumes-only-01MA3P9W). This module
 exercises each phase function directly, against stubbed collaborators
 (FR-006), plus a structural complexity guard proving the residual and every
 phase helper stay <=15 (the WP09 headline: the module's last ``# noqa:
@@ -29,7 +30,6 @@ import ast
 import pytest
 
 from runtime.next import runtime_bridge as rb
-from runtime.next import runtime_bridge_composition as _composition_seam
 from runtime.next import runtime_bridge_cores as _cores
 from runtime.next import runtime_bridge_engine as _engine_adapter
 from runtime.next import runtime_bridge_io as _io_seam
@@ -59,8 +59,6 @@ _DN_SYMBOLS = (
     "decide_next_via_runtime",
     "_dn_bootstrap",
     "_dn_dependency_gate",
-    "_dn_composition_blocked_decision",
-    "_dn_composition_dispatch",
     "_retrospective_gate_refused_decision",
     "_dn_decision_materialize",
 )
@@ -131,22 +129,6 @@ def _sentinel_decision(reason: str) -> Decision:
     )
 
 
-def _stub_composition_plan(monkeypatch: pytest.MonkeyPatch) -> list[tuple[Any, ...]]:
-    """The composition advance plans (pure; the engine's ``plan_advance``)
-    before it commits; these unit tests run on a synthetic run dir, so the plan
-    is stubbed to a terminal (non-WP) decision -- nothing to resolve before
-    persisting. Returns the recorded ``(run_ref, agent, result)`` calls so a
-    test can assert the stub ran."""
-    calls: list[tuple[Any, ...]] = []
-
-    def _plan(run_ref: Any, agent: Any, result: Any, *, expected_issued_step: Any = None) -> SimpleNamespace:
-        calls.append((run_ref, agent, result))
-        return SimpleNamespace(decision=NextDecision(kind="terminal", run_id="run-042", mission_key="042-mission"))
-
-    monkeypatch.setattr(_engine_adapter, "plan_advance", _plan)
-    return calls
-
-
 def _engine_returning(decision: NextDecision) -> Any:
     """Fake ``runtime_next_step``: like the engine, it calls the abort-only
     ``before_run_completed`` guard on the transition into terminal."""
@@ -200,7 +182,6 @@ def test_decide_next_via_runtime_returns_bootstrap_early_decision_without_runnin
     early = _sentinel_decision("bootstrap-early")
     monkeypatch.setattr(rb, "_dn_bootstrap", lambda agent, slug, result, repo_root, **_kw: (None, early))
     monkeypatch.setattr(rb, "_dn_dependency_gate", _raising)
-    monkeypatch.setattr(rb, "_dn_composition_dispatch", _raising)
     monkeypatch.setattr(rb, "_dn_decision_materialize", _raising)
 
     result = rb.decide_next_via_runtime("agent-x", "042-mission", "success", tmp_path)
@@ -213,32 +194,31 @@ def test_decide_next_via_runtime_short_circuits_at_first_non_none_phase(tmp_path
     monkeypatch.setattr(rb, "_dn_bootstrap", lambda agent, slug, result, repo_root, **_kw: (ctx, None))
 
     call_order: list[str] = []
+    sentinel = _sentinel_decision("dependency-gate-sentinel")
+
+    def _board(c: rb.DecideNextContext) -> Decision | None:
+        call_order.append("finalized_board_override")
+        return None
 
     def _dep_gate(c: rb.DecideNextContext) -> Decision | None:
         call_order.append("dependency_gate")
-        return None
-
-    sentinel = _sentinel_decision("composition-sentinel")
-
-    def _composition(c: rb.DecideNextContext) -> Decision | None:
-        call_order.append("composition_dispatch")
         return sentinel
 
+    monkeypatch.setattr(rb, "_dn_finalized_board_override", _board)
     monkeypatch.setattr(rb, "_dn_dependency_gate", _dep_gate)
-    monkeypatch.setattr(rb, "_dn_composition_dispatch", _composition)
     monkeypatch.setattr(rb, "_dn_decision_materialize", _raising)
 
     result = rb.decide_next_via_runtime("agent-x", "042-mission", "success", tmp_path)
 
     assert result is sentinel
-    assert call_order == ["dependency_gate", "composition_dispatch"]
+    assert call_order == ["finalized_board_override", "dependency_gate"]
 
 
 def test_decide_next_via_runtime_runs_decision_materialize_when_earlier_phases_pass(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     ctx = _make_ctx(tmp_path)
     monkeypatch.setattr(rb, "_dn_bootstrap", lambda agent, slug, result, repo_root, **_kw: (ctx, None))
+    monkeypatch.setattr(rb, "_dn_finalized_board_override", lambda c: None)
     monkeypatch.setattr(rb, "_dn_dependency_gate", lambda c: None)
-    monkeypatch.setattr(rb, "_dn_composition_dispatch", lambda c: None)
 
     sentinel = _sentinel_decision("materialized")
     monkeypatch.setattr(rb, "_dn_decision_materialize", lambda c: sentinel)
@@ -400,11 +380,6 @@ def test_bootstrap_builds_full_context_on_happy_path(tmp_path: Path, monkeypatch
     monkeypatch.setattr(_engine_adapter, "_read_snapshot", lambda rd: SimpleNamespace(issued_step_id="implement"))
     monkeypatch.setattr(_io_seam, "_build_operational_context_for_decision", lambda **_kw: OperationalContext())
 
-    def _raise_not_found(mission_type: str, repo_root: Path) -> Any:
-        raise FileNotFoundError(f"no mission template for {mission_type}")
-
-    monkeypatch.setattr("specify_cli.runtime.resolver.resolve_mission", _raise_not_found)
-
     ctx, decision = rb._dn_bootstrap("agent-x", "042-mission", "success", tmp_path)
 
     assert decision is None
@@ -467,10 +442,6 @@ def test_bootstrap_preserves_phase_and_guards_when_optional_seed_unavailable(
 
     monkeypatch.setattr(_io_seam, "_build_operational_context_for_decision", context)
 
-    def no_template(*args: Any) -> Any:
-        raise FileNotFoundError()
-
-    monkeypatch.setattr("specify_cli.runtime.resolver.resolve_mission", no_template)
     ctx, decision = rb._dn_bootstrap("agent-x", "042-mission", "success", tmp_path)
     assert wrap_calls, "the decision-log wrapper fake (runtime_bridge_decision_log) must be the one the bridge called"
     assert decision is None
@@ -618,7 +589,7 @@ def test_dependency_gate_returns_step_decision_for_non_wp_guard_failure(tmp_path
     ctx = _make_ctx(tmp_path, current_step_id="specify")
     monkeypatch.setattr(decision_mapping, "_is_wp_iteration_step", lambda step: False)
     monkeypatch.setattr(rb, "_check_cli_guards", lambda step, fd, **kw: ["spec incomplete"])
-    monkeypatch.setattr(rb, "_state_to_action", lambda step, slug, fd, root, mission, **_kw: ("specify", None, None))
+    monkeypatch.setattr(rb, "_state_to_action", lambda step, slug, fd, root, **_kw: ("specify", None, None))
     prompt_path = tmp_path / "prompt.md"
     prompt_path.write_text("hello")
     monkeypatch.setattr(
@@ -641,7 +612,7 @@ def test_dependency_gate_uses_ctx_mission_type_when_feature_dir_has_no_meta(tmp_
     ctx = dataclasses.replace(_make_ctx(tmp_path, current_step_id="specify"), feature_dir=feature_dir)
     assert rb.get_mission_type(ctx.feature_dir) == ""
     monkeypatch.setattr(decision_mapping, "_is_wp_iteration_step", lambda step: False)
-    monkeypatch.setattr(rb, "_state_to_action", lambda step, slug, fd, root, mission, **_kw: ("specify", None, None))
+    monkeypatch.setattr(rb, "_state_to_action", lambda step, slug, fd, root, **_kw: ("specify", None, None))
     prompt_path = tmp_path / "prompt.md"
     prompt_path.write_text("hello", encoding="utf-8")
     monkeypatch.setattr(
@@ -675,187 +646,6 @@ def test_dependency_gate_falls_back_to_blocked_when_no_action_mapped(tmp_path: P
 # ---------------------------------------------------------------------------
 # 5. _dn_composition_blocked_decision / _dn_composition_dispatch
 # ---------------------------------------------------------------------------
-
-
-def test_composition_blocked_decision_builds_reason_and_prompt(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    ctx = _make_ctx(tmp_path, current_step_id="tasks_outline")
-    monkeypatch.setattr(rb, "_state_to_action", lambda step, slug, fd, root, mission, **_kw: ("tasks_outline", "WP01", "/work/x"))
-    prompt_path = tmp_path / "prompt.md"
-    prompt_path.write_text("hello")
-    monkeypatch.setattr(rb, "_build_prompt_safe", lambda action, fd, slug, wp_id, agent, root, mission, **_kw: str(prompt_path))
-
-    decision = rb._dn_composition_blocked_decision(ctx, "tasks_outline", ["guard failed"])
-
-    assert decision.kind == DecisionKind.blocked
-    assert decision.reason == "guard failed"
-    assert decision.guard_failures == ["guard failed"]
-    assert decision.action == "tasks_outline"
-    assert decision.wp_id == "WP01"
-    assert decision.workspace_path == "/work/x"
-    assert decision.prompt_file == str(prompt_path)
-
-
-def test_composition_blocked_decision_skips_prompt_build_when_action_unmapped(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    ctx = _make_ctx(tmp_path)
-    monkeypatch.setattr(rb, "_state_to_action", lambda *a, **kw: (None, None, None))
-    monkeypatch.setattr(rb, "_build_prompt_safe", _raising)
-
-    decision = rb._dn_composition_blocked_decision(ctx, "implement", ["guard failed"])
-
-    assert decision.prompt_file is None
-    assert decision.action is None
-
-
-def test_composition_dispatch_returns_none_when_not_applicable(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    ctx = _make_ctx(tmp_path)
-    monkeypatch.setattr(_composition_seam, "_should_dispatch_via_composition", lambda *a, **kw: False)
-    monkeypatch.setattr(_composition_seam, "_dispatch_via_composition", _raising)
-
-    assert rb._dn_composition_dispatch(ctx) is None
-
-
-def test_composition_dispatch_skips_selection_seam_when_result_not_success(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    ctx = _make_ctx(tmp_path, result="failed")
-    monkeypatch.setattr(_composition_seam, "_should_dispatch_via_composition", _raising)
-
-    assert rb._dn_composition_dispatch(ctx) is None
-
-
-def test_composition_dispatch_returns_none_when_no_current_step(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    ctx = _make_ctx(tmp_path, current_step_id=None)
-    monkeypatch.setattr(_composition_seam, "_should_dispatch_via_composition", _raising)
-
-    assert rb._dn_composition_dispatch(ctx) is None
-
-
-def test_composition_dispatch_returns_blocked_decision_on_guard_failure(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    ctx = _make_ctx(tmp_path, current_step_id="tasks_outline")
-    monkeypatch.setattr(_composition_seam, "_should_dispatch_via_composition", lambda *a, **kw: True)
-    monkeypatch.setattr(_composition_seam, "_normalize_action_for_composition", lambda step: "tasks-outline")
-    monkeypatch.setattr(_composition_seam, "_composition_dispatch_inputs", lambda **kw: (None, {"contract": True}))
-    monkeypatch.setattr(_composition_seam, "_dispatch_via_composition", lambda **kw: ["composition guard failed"])
-    monkeypatch.setattr(rb, "_state_to_action", lambda *a, **kw: (None, None, None))
-    monkeypatch.setattr(_engine_adapter, "advance_run_state_after_composition", _raising)
-
-    decision = rb._dn_composition_dispatch(ctx)
-
-    assert decision is not None
-    assert decision.kind == DecisionKind.blocked
-    assert decision.reason == "composition guard failed"
-    assert decision.guard_failures == ["composition guard failed"]
-
-
-def test_composition_dispatch_advances_run_state_on_success(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    ctx = _make_ctx(tmp_path, current_step_id="tasks_outline")
-    monkeypatch.setattr(_composition_seam, "_should_dispatch_via_composition", lambda *a, **kw: True)
-    monkeypatch.setattr(_composition_seam, "_normalize_action_for_composition", lambda step: "tasks-outline")
-    monkeypatch.setattr(_composition_seam, "_composition_dispatch_inputs", lambda **kw: (None, {"contract": True}))
-    monkeypatch.setattr(_composition_seam, "_dispatch_via_composition", lambda **kw: [])
-    planned = _stub_composition_plan(monkeypatch)
-
-    sentinel = _sentinel_decision("advanced")
-    captured_kwargs: dict[str, Any] = {}
-
-    def _fake_advance(**kw: Any) -> Decision:
-        captured_kwargs.update(kw)
-        return sentinel
-
-    monkeypatch.setattr(_engine_adapter, "advance_run_state_after_composition", _fake_advance)
-
-    decision = rb._dn_composition_dispatch(ctx)
-
-    assert decision is sentinel
-    assert planned == [(ctx.run_ref, ctx.agent, "success")], "the composition advance must plan with the engine's plan_advance"
-    assert captured_kwargs["run_ref"] == ctx.run_ref
-    # WP02 (ADR 2026-09-06-2 (c)): composition dispatch must emit through the decision-log wrap.
-    assert captured_kwargs["sync_emitter"] is ctx.emitter_for_engine
-
-
-def test_composition_dispatch_returns_blocked_decision_when_advance_raises(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    ctx = _make_ctx(tmp_path, current_step_id="tasks_outline")
-    monkeypatch.setattr(_composition_seam, "_should_dispatch_via_composition", lambda *a, **kw: True)
-    monkeypatch.setattr(_composition_seam, "_normalize_action_for_composition", lambda step: "tasks-outline")
-    monkeypatch.setattr(_composition_seam, "_composition_dispatch_inputs", lambda **kw: (None, {"contract": True}))
-    monkeypatch.setattr(_composition_seam, "_dispatch_via_composition", lambda **kw: [])
-    planned = _stub_composition_plan(monkeypatch)
-
-    def _raise_advance(**_kw: Any) -> Decision:
-        raise RuntimeError("advance boom")
-
-    monkeypatch.setattr(_engine_adapter, "advance_run_state_after_composition", _raise_advance)
-
-    decision = rb._dn_composition_dispatch(ctx)
-
-    assert planned == [(ctx.run_ref, ctx.agent, "success")], "the plan_advance stub never ran"
-    assert decision is not None
-    assert decision.kind == DecisionKind.blocked
-    assert "advance boom" in (decision.reason or "")
-    assert "tasks-outline" in (decision.reason or "")
-
-
-def test_composition_dispatch_blocks_on_an_unresolvable_significance_configuration(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    """EDGE-003 (#2562): the composition advance now plans with the engine, so
-    a significance configuration the engine cannot evaluate (here a malformed
-    ``significance_band_cutoffs`` policy) fails the plan the way it fails the
-    engine path: a ``blocked`` Decision, nothing written, and the legacy
-    ``runtime_next_step`` is never entered."""
-    import yaml
-
-    from runtime.next._internal_runtime.schema import MissionPolicySnapshot, MissionRunSnapshot
-
-    run_dir = tmp_path / "run"
-    run_dir.mkdir()
-    snapshot = MissionRunSnapshot(
-        run_id="run-042",
-        mission_key="042-mission",
-        template_path="",
-        template_hash="h",
-        issued_step_id="plan",
-        policy_snapshot=MissionPolicySnapshot(extras={"significance_band_cutoffs": "not-a-mapping"}),
-    )
-    (run_dir / "state.json").write_text(json.dumps(snapshot.model_dump(mode="json")), encoding="utf-8")
-    template = {
-        "mission": {"key": "042-mission", "name": "Test", "version": "1.0.0"},
-        "steps": [{"id": "plan", "title": "Plan"}],
-        "audit_steps": [
-            {
-                "id": "gate",
-                "title": "Gate",
-                "depends_on": ["plan"],
-                "audit": {"trigger_mode": "manual", "enforcement": "blocking"},
-                "significance": {
-                    "dimensions": dict.fromkeys(
-                        (
-                            "user_customer_impact",
-                            "architectural_system_impact",
-                            "data_security_compliance_impact",
-                            "operational_reliability_impact",
-                            "financial_commercial_impact",
-                            "cross_team_blast_radius",
-                        ),
-                        1,
-                    )
-                },
-            }
-        ],
-    }
-    (run_dir / "mission_template_frozen.yaml").write_text(yaml.safe_dump(template), encoding="utf-8")
-    state_before = (run_dir / "state.json").read_bytes()
-    ctx = _make_ctx(tmp_path, current_step_id="plan", run_dir=run_dir)
-    monkeypatch.setattr(_composition_seam, "_should_dispatch_via_composition", lambda *a, **kw: True)
-    monkeypatch.setattr(_composition_seam, "_normalize_action_for_composition", lambda step: step)
-    monkeypatch.setattr(_composition_seam, "_composition_dispatch_inputs", lambda **kw: (None, None))
-    monkeypatch.setattr(_composition_seam, "_dispatch_via_composition", lambda **kw: [])
-    monkeypatch.setattr(rb, "runtime_next_step", _raising)
-    monkeypatch.setattr(_engine_adapter, "advance_run_state_after_composition", _raising)
-
-    decision = rb._dn_composition_dispatch(ctx)
-
-    assert decision is not None
-    assert decision.kind == DecisionKind.blocked
-    assert "significance_band_cutoffs" in (decision.reason or "")
-    assert (run_dir / "state.json").read_bytes() == state_before
-    assert not (run_dir / "run.events.jsonl").exists()
 
 
 # ---------------------------------------------------------------------------
@@ -976,26 +766,3 @@ def test_decision_materialize_skips_retrospective_for_non_terminal_decision(tmp_
 # the eight ``emit_*`` methods; ``seed_from_snapshot`` is optional on the
 # factory's product, so the adapter must tolerate its absence like the bridge).
 # ---------------------------------------------------------------------------
-
-
-def test_seed_emitter_seeds_when_the_seam_exposes_seeding() -> None:
-    seeded: list[Any] = []
-    emitter = SimpleNamespace(seed_from_snapshot=seeded.append)
-    snapshot = object()
-
-    _engine_adapter._seed_emitter(cast(Any, emitter), snapshot)
-
-    assert seeded == [snapshot]
-
-
-def test_seed_emitter_tolerates_a_protocol_only_seam() -> None:
-    """A product that satisfies exactly ``RuntimeEventEmitter`` (no seeding
-    member) advances without raising ``AttributeError``."""
-    from unittest.mock import MagicMock
-
-    from runtime.next._internal_runtime.events import RuntimeEventEmitter
-
-    emitter = MagicMock(spec=RuntimeEventEmitter)
-    assert not hasattr(emitter, "seed_from_snapshot")
-
-    _engine_adapter._seed_emitter(emitter, object())

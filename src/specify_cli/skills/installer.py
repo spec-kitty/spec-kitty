@@ -1015,7 +1015,6 @@ def assess_skill_installation(
     registry: SkillRegistry,
     agent_keys: tuple[str, ...],
     *,
-    runtime: bool = False,
     commands: bool = False,
     command_agent_keys: list[str] | None = None,
     retire: bool = True,
@@ -1023,7 +1022,7 @@ def assess_skill_installation(
 ) -> SkillInstallationAssessment:
     """Gather caller selection before one coordinated global assessment.
 
-    Upgrade composition can include runtime/commands in this SAME call. Dispatch
+    Upgrade composition can include commands in this SAME call. Dispatch
     the returned global_assets once, never alongside another cold global batch.
     Project preparation uses canonical retained sources, not staged global files.
     """
@@ -1036,7 +1035,7 @@ def assess_skill_installation(
     # Pack skills are project-root only (ADR 2026-09-27-1): never user-global.
     selection = GlobalSkillSelection(skills=tuple(skill for skill in skills if skill.origin == ORIGIN_BUILTIN), agent_keys=agents)
     project = assess_project_skills(inputs, captured, agents, retire=retire, persist_manifest=persist_manifest)
-    global_assets = assess_global_assets(runtime=runtime, commands=commands, agent_keys=command_agent_keys, skill_selection=selection, consent=inputs.consent)
+    global_assets = assess_global_assets(commands=commands, agent_keys=command_agent_keys, skill_selection=selection, consent=inputs.consent)
     return SkillInstallationAssessment(global_assets, project, agents)
 
 

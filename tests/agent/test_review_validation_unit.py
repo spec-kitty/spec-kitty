@@ -11,6 +11,7 @@ import subprocess
 from pathlib import Path
 from unittest.mock import Mock, patch
 
+from tests._support.mission_definition import record_mission_type
 from tests.lane_test_utils import lane_branch_name, lane_worktree_path, write_single_lane_manifest
 
 
@@ -62,6 +63,7 @@ def _real_lane_mission(tmp_path: Path, mission_slug: str) -> tuple[Path, Path]:
     feature_dir = repo / "kitty-specs" / mission_slug
     feature_dir.mkdir(parents=True)
     write_single_lane_manifest(feature_dir, wp_ids=("WP01",), predicted_surfaces=("review",))
+    record_mission_type(feature_dir)  # recorded at create; it declares the Mission code-producing
     _git(repo, "add", ".")
     _git(repo, "commit", "-qm", "init")
     worktree = lane_worktree_path(repo, mission_slug)

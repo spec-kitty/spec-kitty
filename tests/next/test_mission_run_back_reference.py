@@ -16,11 +16,11 @@ from __future__ import annotations
 
 import json
 from pathlib import Path
-from unittest.mock import patch
 
 import pytest
 import yaml
 
+from runtime.next._internal_runtime.schema import load_mission_template_file
 from runtime.next._internal_runtime import (
     MissionPolicySnapshot,
     NullEmitter,
@@ -131,7 +131,8 @@ def test_start_mission_run_plumbs_mission_slug_and_id(tmp_path: Path):
     run_store = tmp_path / "runs"
 
     ref = start_mission_run(
-        template_key=str(mission_dir),
+        template=load_mission_template_file(mission_dir / "mission.yaml"),
+        template_path=str(mission_dir),
         inputs=None,
         policy_snapshot=MissionPolicySnapshot(),
         run_store=run_store,
@@ -146,13 +147,13 @@ def test_start_mission_run_plumbs_mission_slug_and_id(tmp_path: Path):
 
 def test_start_mission_run_writes_mission_slug_to_snapshot(tmp_path: Path):
     """start_mission_run writes mission_slug/mission_id into the persisted state.json."""
-    import json
 
     mission_dir = _make_mission_yaml(tmp_path)
     run_store = tmp_path / "runs"
 
     ref = start_mission_run(
-        template_key=str(mission_dir),
+        template=load_mission_template_file(mission_dir / "mission.yaml"),
+        template_path=str(mission_dir),
         inputs=None,
         policy_snapshot=MissionPolicySnapshot(),
         run_store=run_store,
@@ -169,13 +170,13 @@ def test_start_mission_run_writes_mission_slug_to_snapshot(tmp_path: Path):
 
 def test_start_mission_run_defaults_mission_fields_to_none(tmp_path: Path):
     """When mission_slug/mission_id are not provided, they default to None."""
-    import json
 
     mission_dir = _make_mission_yaml(tmp_path)
     run_store = tmp_path / "runs"
 
     ref = start_mission_run(
-        template_key=str(mission_dir),
+        template=load_mission_template_file(mission_dir / "mission.yaml"),
+        template_path=str(mission_dir),
         inputs=None,
         policy_snapshot=MissionPolicySnapshot(),
         run_store=run_store,
@@ -249,181 +250,5 @@ class _NullSyncEmitter:
         return None
 
 
-def test_advance_run_state_preserves_identity_through_autocomplete_reconstruction(
-    tmp_path: Path,
-) -> None:
-    """Regression for #1663: the auto-complete snapshot reconstruction (site 1)
-    in advance_run_state_after_composition must carry mission_id/mission_slug.
-
-    Before the fix, ``issued_step_id is not None`` triggered a MissionRunSnapshot(...)
-    that omitted both identity fields, resetting them to None.  This test asserts
-    they survive through the Step 1 reconstruction and are persisted to disk.
-    """
-    from runtime.next._internal_runtime.engine import _read_snapshot
-    from runtime.next._internal_runtime.schema import NextDecision
-    from runtime.next.runtime_bridge_engine import advance_run_state_after_composition, plan_advance
-
-    run_dir = tmp_path / "run"
-    run_dir.mkdir()
-    # Provide the frozen template with the exact name _load_frozen_template expects.
-    # At least one step is required by load_mission_template_file validation.
-    (run_dir / "mission_template_frozen.yaml").write_text(
-        "mission:\n  key: software-dev\n  name: Test\n  version: 1.0.0\n"
-        "steps:\n  - id: specify\n    title: Specify\n",
-        encoding="utf-8",
-    )
-
-    _make_snapshot_with_identity(
-        run_dir,
-        mission_id="01REGR001TEST000000000000",
-        mission_slug="regression-test-1663",
-        issued_step_id="specify",  # non-null → triggers site-1 reconstruction
-    )
-
-    run_ref = MissionRunRef(
-        run_id="test-run-id-001",
-        run_dir=str(run_dir),
-        mission_key="software-dev",
-        mission_id="01REGR001TEST000000000000",
-        mission_slug="regression-test-1663",
-    )
-    feature_dir = tmp_path / "kitty-specs" / "regression-test-1663"
-    feature_dir.mkdir(parents=True)
-
-    with (
-        patch(
-            # plan_advance calls the plan_next name bound in engine.py.
-            "runtime.next._internal_runtime.engine.plan_next",
-            return_value=NextDecision(
-                kind="step",
-                run_id="test-run-id-001",
-                mission_key="software-dev",
-                step_id="plan",
-            ),
-        ) as fake_plan_next,
-        patch(
-            "runtime.next.runtime_bridge_retrospective._resolve_retrospective_policy_for_runtime",
-            return_value=(None, {}, None),
-        ),
-        patch(
-            "runtime.next.runtime_bridge_decision_mapping._map_runtime_decision",
-            return_value=None,
-        ),
-    ):
-        advance_run_state_after_composition(
-            run_ref=run_ref,
-            agent="test-agent",
-            mission_slug="regression-test-1663",
-            mission_type="software-dev",
-            repo_root=tmp_path,
-            feature_dir=feature_dir,
-            timestamp="2026-06-08T00:00:00+00:00",
-            progress={},
-            origin={},
-            sync_emitter=_NullSyncEmitter(),  # type: ignore[arg-type]
-            plan=plan_advance(run_ref, "test-agent", "success"),
-        )
-    assert fake_plan_next.called, "the plan_next stub never ran"
-
-    persisted = _read_snapshot(run_dir)
-    assert persisted.mission_id == "01REGR001TEST000000000000", (
-        f"Expected mission_id='01REGR001TEST000000000000' but got {persisted.mission_id!r}; "
-        "site-1 reconstruction dropped identity (#1663)"
-    )
-    assert persisted.mission_slug == "regression-test-1663", (
-        f"Expected mission_slug='regression-test-1663' but got {persisted.mission_slug!r}; "
-        "site-1 reconstruction dropped identity (#1663)"
-    )
-
-    # Also confirm in the raw JSON (state.json round-trip)
-    state = json.loads((run_dir / "state.json").read_text())
-    assert state["mission_id"] == "01REGR001TEST000000000000"
-    assert state["mission_slug"] == "regression-test-1663"
 
 
-def test_advance_run_state_preserves_identity_through_final_persist_reconstruction(
-    tmp_path: Path,
-) -> None:
-    """Regression for #1663: the final-persist snapshot reconstruction (site 2)
-    in advance_run_state_after_composition must carry mission_id/mission_slug.
-
-    This covers the Step 4 reconstruction that happens whether or not there was
-    an issued_step_id.  Before the fix, both fields were reset to None in the
-    persisted state.json.
-    """
-    from runtime.next._internal_runtime.engine import _read_snapshot
-    from runtime.next._internal_runtime.schema import NextDecision
-    from runtime.next.runtime_bridge_engine import advance_run_state_after_composition, plan_advance
-
-    run_dir = tmp_path / "run2"
-    run_dir.mkdir()
-    # Provide the frozen template with the exact name _load_frozen_template expects.
-    # At least one step is required by load_mission_template_file validation.
-    (run_dir / "mission_template_frozen.yaml").write_text(
-        "mission:\n  key: software-dev\n  name: Test\n  version: 1.0.0\n"
-        "steps:\n  - id: specify\n    title: Specify\n",
-        encoding="utf-8",
-    )
-
-    # No issued_step_id — skips site-1, exercises site-2 directly.
-    _make_snapshot_with_identity(
-        run_dir,
-        mission_id="01REGR002TEST000000000000",
-        mission_slug="regression-test-1663-site2",
-        issued_step_id=None,
-    )
-
-    run_ref = MissionRunRef(
-        run_id="test-run-id-001",
-        run_dir=str(run_dir),
-        mission_key="software-dev",
-        mission_id="01REGR002TEST000000000000",
-        mission_slug="regression-test-1663-site2",
-    )
-    feature_dir = tmp_path / "kitty-specs" / "regression-test-1663-site2"
-    feature_dir.mkdir(parents=True)
-
-    with (
-        patch(
-            # plan_advance calls the plan_next name bound in engine.py.
-            "runtime.next._internal_runtime.engine.plan_next",
-            return_value=NextDecision(
-                kind="step",
-                run_id="test-run-id-001",
-                mission_key="software-dev",
-                step_id="specify",
-            ),
-        ) as fake_plan_next,
-        patch(
-            "runtime.next.runtime_bridge_retrospective._resolve_retrospective_policy_for_runtime",
-            return_value=(None, {}, None),
-        ),
-        patch(
-            "runtime.next.runtime_bridge_decision_mapping._map_runtime_decision",
-            return_value=None,
-        ),
-    ):
-        advance_run_state_after_composition(
-            run_ref=run_ref,
-            agent="test-agent",
-            mission_slug="regression-test-1663-site2",
-            mission_type="software-dev",
-            repo_root=tmp_path,
-            feature_dir=feature_dir,
-            timestamp="2026-06-08T00:00:00+00:00",
-            progress={},
-            origin={},
-            sync_emitter=_NullSyncEmitter(),  # type: ignore[arg-type]
-            plan=plan_advance(run_ref, "test-agent", "success"),
-        )
-    assert fake_plan_next.called, "the plan_next stub never ran"
-
-    persisted = _read_snapshot(run_dir)
-    assert persisted.mission_id == "01REGR002TEST000000000000", (
-        f"Expected mission_id='01REGR002TEST000000000000' but got {persisted.mission_id!r}; "
-        "site-2 final-persist reconstruction dropped identity (#1663)"
-    )
-    assert persisted.mission_slug == "regression-test-1663-site2", (
-        f"Expected mission_slug='regression-test-1663-site2' but got {persisted.mission_slug!r}; "
-        "site-2 final-persist reconstruction dropped identity (#1663)"
-    )

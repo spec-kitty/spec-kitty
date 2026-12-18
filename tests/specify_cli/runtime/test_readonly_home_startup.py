@@ -52,7 +52,7 @@ _ENTRY_POINTS: dict[str, Callable[[], None]] = {
 _ASSESSMENTS: dict[str, Callable[[], OwnerAssessment]] = {
     "runtime": bootstrap.assess_runtime,
     "commands": lambda: agent_commands.assess_global_agent_commands(agent_keys=["claude"]),
-    "skills": lambda: asset_preparation.assess_global_assets(runtime=False, commands=False),
+    "skills": lambda: asset_preparation.assess_global_assets(commands=False),
 }
 
 

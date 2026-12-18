@@ -95,7 +95,6 @@ def _capture_next_query_root(monkeypatch: pytest.MonkeyPatch, primary: Path) -> 
     captured: list[Path] = []
     monkeypatch.setattr(next_cmd, "locate_project_root", lambda: primary)
     monkeypatch.setattr(next_cmd, "_maybe_emit_runtime_notice", lambda *_: None)
-    monkeypatch.setattr(next_cmd, "_run_charter_preflight_for_next", lambda *_a, **_k: None)
     monkeypatch.setattr(
         next_cmd,
         "_resolve_mission_slug",

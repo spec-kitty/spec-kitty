@@ -60,40 +60,6 @@ def _scaffold_at_implement(tmp_path: Path) -> tuple[Any, str, Path]:
     return rb, slug, repo
 
 
-def test_composition_window_peer_advance_refuses_blocked(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    """#5682: a peer advance that lands after dispatch but before this call's
-    plan is committed makes the composition path refuse (``blocked``) and never
-    double-completes the stolen ``implement`` step."""
-    from runtime.next import runtime_bridge_composition as composition
-    from runtime.next.runtime_bridge import get_or_start_run
-
-    rb, slug, repo = _scaffold_at_implement(tmp_path)
-    run_ref = get_or_start_run(slug, repo, "software-dev")
-    run_dir = Path(run_ref.run_dir)
-    assert _issued(run_dir) == "implement"
-
-    real_dispatch = composition._dispatch_via_composition
-    peer_done: list[int] = []
-
-    def _dispatch_then_peer(*args: Any, **kwargs: Any) -> Any:
-        failures = real_dispatch(*args, **kwargs)
-        if not failures and not peer_done:
-            peer_done.append(1)
-            peer_ref = get_or_start_run(slug, repo, "software-dev")
-            _engine.next_step(peer_ref, agent_id="peer", result="success", emitter=NullEmitter())
-        return failures
-
-    monkeypatch.setattr(composition, "_dispatch_via_composition", _dispatch_then_peer)
-
-    decision = rb.decide_next_via_runtime("claude", slug, "success", repo)
-
-    assert peer_done == [1], "the peer advance must have run in the window"
-    assert decision.kind == DecisionKind.blocked
-    # The peer advanced implement -> review exactly once; this stale call must
-    # have added nothing on top (the cursor still sits at the peer's step).
-    assert _issued(run_dir) == "review", "the peer's issued step must stand; the stale advance wrote nothing"
-
-
 def test_engine_path_peer_advance_refuses_blocked_and_never_replans(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     """#5854: driven through the engine path (``_dn_decision_materialize``
     directly), a peer advance in the commit window makes the call refuse with

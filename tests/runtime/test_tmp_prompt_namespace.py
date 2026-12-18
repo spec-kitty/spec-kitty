@@ -18,8 +18,6 @@ from __future__ import annotations
 
 import inspect
 from pathlib import Path
-from types import SimpleNamespace
-from unittest.mock import patch
 
 import pytest
 
@@ -27,6 +25,7 @@ from runtime.next._tmp_namespace import SPEC_KITTY_PROMPT_NAMESPACE, prompt_tmp_
 from runtime.next.decision import _build_prompt_or_error
 from runtime.next.prompt_builder import _write_to_temp, build_decision_prompt
 from specify_cli.cli.commands.agent.workflow_executor import write_prompt_to_file as _write_prompt_to_file
+from tests._support.mission_definition import record_mission_type
 
 pytestmark = [pytest.mark.unit, pytest.mark.fast]
 
@@ -113,19 +112,16 @@ class TestPromptBuilderNamespaced:
 
 class TestDecisionComposedPromptsNamespaced:
     def test_composed_prompt_is_namespaced(self, tmp_path: Path) -> None:
-        with patch(
-            "charter.activation.mission_type_profiles.resolve_mission_type_context",
-            return_value=SimpleNamespace(action_sequence=["specify", "plan"]),
-        ):
-            path_str, error, _error_code = _build_prompt_or_error(
-                action="specify",
-                feature_dir=tmp_path,
-                mission_slug="042-feat",
-                wp_id=None,
-                agent="claude",
-                repo_root=tmp_path,
-                mission_type="software-dev",
-            )
+        record_mission_type(tmp_path)  # the prompt is the recorded definition's
+        path_str, error, _error_code = _build_prompt_or_error(
+            action="specify",
+            feature_dir=tmp_path,
+            mission_slug="042-feat",
+            wp_id=None,
+            agent="claude",
+            repo_root=tmp_path,
+            mission_type="software-dev",
+        )
         assert error is None
         assert path_str is not None
         path = Path(path_str)

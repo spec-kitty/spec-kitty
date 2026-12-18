@@ -41,9 +41,8 @@ from runtime.next import runtime_bridge_retrospective as _retrospective_seam
 from runtime.next._internal_runtime.engine import MissionRunRef
 from runtime.next._internal_runtime.events import NullEmitter
 from runtime.next._internal_runtime.schema import NextDecision
-from runtime.next.decision import Decision, DecisionKind
+from runtime.next.decision import DecisionKind
 from specify_cli.events.decision_log import DecisionGitLog
-from runtime.next import runtime_bridge_decision_mapping as decision_mapping
 from runtime.next.runtime_bridge_io import STATE_FILE
 
 pytestmark = [pytest.mark.regression, pytest.mark.unit, pytest.mark.fast]
@@ -254,57 +253,6 @@ def test_strict_policy_decision_required_reaches_decision_log(monkeypatch: pytes
 # ---------------------------------------------------------------------------
 
 
-def test_composition_dispatch_decision_required_reaches_decision_log(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
-    """F2: ``_dn_composition_dispatch`` must hand the decision-log wrap to
-    ``advance_run_state_after_composition`` regardless of policy. The spy
-    mirrors the real helper's first two emitter calls (seed, then the
-    decision request the engine commit raises)."""
-    h = _Harness(tmp_path)
-    monkeypatch.setattr(rb._composition, "_should_dispatch_via_composition", lambda *args, **kwargs: True)
-    monkeypatch.setattr(rb._composition, "_normalize_action_for_composition", lambda step_id: step_id)
-    monkeypatch.setattr(rb._composition, "_composition_dispatch_inputs", lambda **kwargs: (None, None))
-    monkeypatch.setattr(rb._composition, "_dispatch_via_composition", lambda **kwargs: [])
-    planned: list[tuple[Any, ...]] = []
-
-    def _plan(run_ref: Any, agent: Any, result: Any, *, expected_issued_step: Any = None) -> SimpleNamespace:
-        planned.append((run_ref, agent, result))
-        return SimpleNamespace(decision=SimpleNamespace(kind="terminal", step_id=None))
-
-    monkeypatch.setattr(rb._engine_adapter, "plan_advance", _plan)
-
-    expected = Decision(
-        kind=DecisionKind.decision_required,
-        agent="tester",
-        mission_slug=SLUG,
-        mission=MISSION_TYPE,
-        mission_state="review",
-        timestamp=NOW,
-        decision_id=DECISION_ID,
-        # FR-010: the prompt matches the fixture's request payload (_requested_payload).
-        question="Proceed?",
-        options=["yes", "no"],
-    )
-    seen: dict[str, Any] = {}
-
-    def spy_advance(**kwargs: Any) -> Decision:
-        emitter = kwargs["sync_emitter"]
-        seen["emitter"] = emitter
-        emitter.seed_from_snapshot(SimpleNamespace(run_id=RUN_ID))
-        emitter.emit_decision_input_requested(_requested_payload())
-        return expected
-
-    monkeypatch.setattr(rb._engine_adapter, "advance_run_state_after_composition", spy_advance)
-
-    decision = rb._dn_composition_dispatch(h.ctx)
-
-    assert planned == [(h.ctx.run_ref, "tester", "success")], "the plan_advance stub never ran"
-    assert seen["emitter"] is h.ctx.emitter_for_engine, "composition dispatch must emit through the decision-log wrap"
-    assert h.request_count() == 1
-    assert decision is expected, f"advancement helper must not be short-circuited into a blocked decision: {decision.reason!r}"
-    assert h.inner.calls == ["emit_decision_input_requested"]
-    assert h.plain.calls == []
-
-
 # ---------------------------------------------------------------------------
 # T012 — F3: refused terminal gate writes nothing; F4: no duplicate entry
 # ---------------------------------------------------------------------------
@@ -352,89 +300,3 @@ def test_gated_flush_does_not_duplicate(monkeypatch: pytest.MonkeyPatch, tmp_pat
 
     assert h.request_count() == 1
     assert h.inner.calls == ["emit_next_step_auto_completed", "emit_decision_input_requested"]
-
-
-@pytest.mark.parametrize("seed_mode", ["missing", "raises", "lookup_raises"])
-def test_real_composition_advances_and_logs_despite_optional_seed_failure(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, seed_mode: str, caplog: pytest.LogCaptureFixture
-) -> None:
-    from runtime.next._internal_runtime import engine as internal_engine
-    from runtime.next._internal_runtime.schema import MissionRunSnapshot
-
-    h = _Harness(tmp_path)
-
-    class Producer:
-        def __getattr__(self, name: str) -> Any:
-            if name == "seed_from_snapshot":
-                if seed_mode == "lookup_raises":
-                    raise RuntimeError("seed lookup failed")
-                if seed_mode == "raises":
-
-                    def fail(snapshot: Any) -> None:
-                        raise RuntimeError("seed failed")
-
-                    return fail
-                raise AttributeError(name)
-            return getattr(h.inner, name)
-
-    h.log._inner = Producer()
-    monkeypatch.setattr(rb._composition, "_should_dispatch_via_composition", lambda *args, **kwargs: True)
-    monkeypatch.setattr(rb._composition, "_normalize_action_for_composition", lambda step_id: step_id)
-    monkeypatch.setattr(rb._composition, "_composition_dispatch_inputs", lambda **kwargs: (None, None))
-    monkeypatch.setattr(rb._composition, "_dispatch_via_composition", lambda **kwargs: [])
-    # A real run on disk: the engine's plan_advance/commit_advance read the
-    # snapshot and the frozen template themselves (#2562 re-seam).
-    snapshot = MissionRunSnapshot(run_id=RUN_ID, mission_key=MISSION_TYPE, template_path="", template_hash="h", issued_step_id="plan")
-    (h.run_dir / STATE_FILE).write_text(json.dumps(snapshot.model_dump(mode="json")), encoding="utf-8")
-    (h.run_dir / "mission_template_frozen.yaml").write_text(_MINIMAL_FROZEN_TEMPLATE, encoding="utf-8")
-    planned: list[Any] = []
-
-    def _plan_next(*args: Any, **kwargs: Any) -> NextDecision:
-        planned.append(args)
-        return NextDecision(
-            kind=DecisionKind.decision_required,
-            run_id=RUN_ID,
-            mission_key=MISSION_TYPE,
-            step_id="review",
-            decision_id=DECISION_ID,
-            question="Proceed?",
-            options=["yes", "no"],
-        )
-
-    # plan_advance calls the plan_next name bound in the engine module.
-    monkeypatch.setattr(internal_engine, "plan_next", _plan_next)
-    persisted: list[Any] = []
-    real_write_snapshot = internal_engine._write_snapshot
-
-    def _spy_write_snapshot(run_dir: Path, value: Any) -> None:
-        persisted.append(value)
-        real_write_snapshot(run_dir, value)
-
-    monkeypatch.setattr(internal_engine, "_write_snapshot", _spy_write_snapshot)
-    monkeypatch.setattr(
-        decision_mapping,
-        "_map_runtime_decision",
-        lambda decision, *args, **kwargs: Decision(
-            kind=decision.kind,
-            agent="tester",
-            mission_slug=SLUG,
-            mission=MISSION_TYPE,
-            mission_state="review",
-            timestamp=NOW,
-            decision_id=DECISION_ID,
-            # FR-010: thread the planned decision's prompt, as the real mapping does.
-            question=decision.question,
-            options=decision.options,
-            input_key=decision.input_key,
-        ),
-    )
-    decision = rb._dn_composition_dispatch(h.ctx)
-    assert planned, "the plan_next stub never ran"
-    assert decision is not None
-    assert decision.kind == DecisionKind.decision_required
-    assert h.request_count() == 1, "real composition must durably record its decision request once"
-    assert h.inner.calls == ["emit_next_step_auto_completed", "emit_decision_input_requested"]
-    assert persisted[0].completed_steps == ["plan"]
-    assert DECISION_ID in persisted[0].pending_decisions
-    if seed_mode != "missing":
-        assert "seed" in caplog.text

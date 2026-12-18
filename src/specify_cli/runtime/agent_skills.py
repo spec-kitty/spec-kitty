@@ -375,7 +375,7 @@ def ensure_global_agent_skills(*, agent_keys: Sequence[str] | None = None) -> No
     if agent_keys is None:
 
         def _rebuild() -> OwnerAssessment:
-            return assess_global_assets(runtime=False, commands=False)
+            return assess_global_assets(commands=False)
 
     else:
         keys = tuple(agent_keys)

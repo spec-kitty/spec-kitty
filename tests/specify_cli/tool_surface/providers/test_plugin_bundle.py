@@ -677,7 +677,6 @@ def _selected_skill_preparation(
         AssessmentInputs(root, projected=descriptor, consent=consent),
         SkillRegistry.from_package(),
         ("codex",),
-        runtime=True,
         commands=True,
         command_agent_keys=[key for key in ("codex",) if key in AGENT_COMMAND_CONFIG],
     )

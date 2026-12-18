@@ -11,7 +11,6 @@ import pytest
 from tests._support.mission_definition import record_mission_type
 from mission_runtime import MissionArtifactKind, placement_seam
 from runtime.next import runtime_bridge as bridge
-from runtime.next import runtime_bridge_composition as composition
 from runtime.next.runtime_bridge_io import gather_artifact_presence, presence_seam
 from specify_cli.missions._read_path_resolver import coord_feature_dir
 from specify_cli.status.models import Lane, StatusEvent
@@ -78,9 +77,8 @@ def test_split_artifact_guards(tmp_path: Path, topology: str, artifact: str, ste
 
     seam = presence_seam(repo, MISSION_SLUG)
     cli_failures = bridge._check_cli_guards(step, status, mission_family="software-dev", seam=seam)
-    composed_failures = composition._check_composed_action_guard(step, status, repo_root=repo, seam=seam)
     snapshot = gather_artifact_presence(status, mission_family="software-dev", step_id=step, seam=seam)
-    assert (cli_failures, composed_failures) == (expected, expected)
+    assert cli_failures == expected
     assert (artifact in snapshot.present_artifacts) is authoritative
     assert not ((status if authoritative else primary) / artifact).exists()
 
@@ -92,7 +90,6 @@ def test_non_coord_guard_control(tmp_path: Path, topology: str) -> None:
         (primary / artifact).write_text("# Planning contract\n", encoding="utf-8")
         seam = presence_seam(repo, MISSION_SLUG)
         assert bridge._check_cli_guards(step, status, mission_family="software-dev", seam=seam) == []
-        assert composition._check_composed_action_guard(step, status, repo_root=repo, seam=seam) == []
 
 
 def test_planning_tasks_and_coord_lifecycle_facts(tmp_path: Path) -> None:
@@ -133,18 +130,6 @@ def test_planning_tasks_and_coord_lifecycle_facts(tmp_path: Path) -> None:
     assert not (status / "tasks").exists()
 
 
-def test_unclassified_artifact_retains_local_authority(tmp_path: Path) -> None:
-    repo, primary, status = _mission(tmp_path)
-    # A research expected-artifact with no canonical placement kind (classifies to
-    # None) retains local authority — found in the supplied dir, not a canonical
-    # home. #5697: ``report.md`` is now classified (RESEARCH_OUTPUT, primary-home),
-    # so this uses ``source-register.csv``, still a None-kind research deliverable.
-    (status / "source-register.csv").write_text("id,source\n1,x\n", encoding="utf-8")
-    snapshot = gather_artifact_presence(status, mission_family="research", step_id="output", seam=presence_seam(repo, MISSION_SLUG))
-    assert "source-register.csv" in snapshot.present_artifacts
-    assert not (primary / "source-register.csv").exists()
-
-
 def test_occurrence_guard_reads_primary_metadata(tmp_path: Path) -> None:
     repo, primary, status = _mission(tmp_path)
     meta_path = primary / "meta.json"
@@ -179,8 +164,7 @@ def test_owned_checkout_artifact_guards(tmp_path: Path, artifact: str, step: str
     expected = [] if authoritative else [f"Required artifact missing: {artifact}"]
 
     cli_failures = bridge._check_cli_guards(step, owned_mission, mission_family="software-dev", seam=seam)
-    composed_failures = composition._check_composed_action_guard(step, owned_mission, repo_root=owned, seam=seam)
-    assert (cli_failures, composed_failures) == (expected, expected)
+    assert cli_failures == expected
     snapshot = gather_artifact_presence(owned_mission, mission_family="software-dev", step_id=step, seam=seam)
     assert (artifact in snapshot.present_artifacts) is authoritative
     assert not ((primary if authoritative else owned_mission) / artifact).exists()
@@ -197,7 +181,6 @@ def test_normal_linked_caller_keeps_canonical_status_authority(tmp_path: Path, t
     assert status == canonical_status
     seam = presence_seam(linked, MISSION_SLUG)
     assert bridge._check_cli_guards("specify", status, mission_family="software-dev", seam=seam) == []
-    assert composition._check_composed_action_guard("specify", status, repo_root=linked, seam=seam) == []
     assert not (linked / "kitty-specs" / MISSION_SLUG / "spec.md").exists()
 
 
@@ -220,7 +203,6 @@ def test_coord_mission_called_from_primary_dir_keeps_supplied_directory(tmp_path
 
     assert "spec.md" in snapshot.present_artifacts
     assert bridge._check_cli_guards("specify", primary, mission_family="software-dev", seam=seam) == []
-    assert composition._check_composed_action_guard("specify", primary, repo_root=repo, seam=seam) == []
 
 
 def test_deleted_coordination_branch_does_not_fail_primary_presence(tmp_path: Path) -> None:

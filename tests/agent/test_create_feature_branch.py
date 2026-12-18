@@ -7,6 +7,7 @@ from pathlib import Path
 
 import pytest
 
+from tests._support.mission_definition import supply_mission_types
 from specify_cli.core.git_ops import run_command
 
 pytestmark = pytest.mark.git_repo
@@ -41,6 +42,7 @@ def _setup_kittify(repo: Path) -> None:
         encoding="utf-8",
     )
     (kittify / "charter.md").write_text("# Charter\n", encoding="utf-8")
+    supply_mission_types(repo)  # a Mission is created only from a supplied definition (FR-003)
     # Create kitty-specs dir
     (repo / "kitty-specs").mkdir(exist_ok=True)
 

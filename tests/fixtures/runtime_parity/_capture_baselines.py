@@ -85,14 +85,20 @@ def _resolve_runtime(target: str) -> dict[str, Callable[..., Any] | type]:
         from spec_kitty_runtime.schema import ActorIdentity  # type: ignore[import-not-found]
     elif target == "internal":
         from runtime.next._internal_runtime import (
-            DiscoveryContext,
             MissionPolicySnapshot,
             NullEmitter,
             next_step,
             provide_decision_answer,
-            start_mission_run,
+            start_mission_run as _start_from_template,
         )
-        from runtime.next._internal_runtime.schema import ActorIdentity
+        from runtime.next._internal_runtime.schema import ActorIdentity, load_mission_template_file
+
+        def start_mission_run(*, template_key: str, context: Any = None, **kwargs: Any) -> Any:
+            # Core resolves no template: the run starts from the template it is given (FR-003).
+            del context
+            return _start_from_template(load_mission_template_file(Path(template_key)), template_key, **kwargs)
+
+        DiscoveryContext = None
     else:  # pragma: no cover
         raise ValueError(f"Unknown target: {target}")
 
@@ -121,10 +127,8 @@ def capture(target: str, out_dir: Path) -> dict[str, dict[str, Any]]:
 
     with tempfile.TemporaryDirectory(prefix="parity-baseline-") as tmp:
         run_store = Path(tmp) / "runs"
-        context = runtime["DiscoveryContext"](
-            project_dir=REFERENCE_MISSION_DIR,
-            builtin_roots=[REFERENCE_MISSION_DIR],
-        )
+        discovery = runtime["DiscoveryContext"]
+        context = discovery(project_dir=REFERENCE_MISSION_DIR, builtin_roots=[REFERENCE_MISSION_DIR]) if discovery else None
 
         run_ref = runtime["start_mission_run"](
             template_key=str(REFERENCE_MISSION_DIR / "mission.yaml"),

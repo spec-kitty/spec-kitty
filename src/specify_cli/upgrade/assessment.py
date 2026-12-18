@@ -131,7 +131,6 @@ def prepare_upgrade_repairs(project_path: Path, *, consent: ApplyConsent) -> Pre
         AssessmentInputs(root, projected=provisioning, consent=consent),
         resolve_project_skill_catalog(root.path),
         agents,
-        runtime=True,
         commands=True,
         command_agent_keys=slash_command_agents,
     )

@@ -25,17 +25,15 @@ Four independent concerns:
 from __future__ import annotations
 
 import json
-import logging
 from pathlib import Path
 from types import SimpleNamespace
 from typing import Any, cast
-from unittest.mock import patch
 
 import pytest
 
+from tests._support.mission_definition import record_mission_type
 from runtime.next._internal_runtime import MissionRunRef
 from runtime.next import runtime_bridge_io as io_seam
-from specify_cli.core.constants import MISSION_TYPE_SOFTWARE_DEV
 from runtime.next import runtime_bridge_guards as bridge_guards
 
 # Module name the WP06 (FR-010/FR-011) diagnostics log under -- matches
@@ -54,13 +52,9 @@ _SEAM_OWNED_NAMES = frozenset(
     {
         "_build_run_ref",
         "_mission_key_for_run_ref",
-        "build_discovery_context",
-        "_resolve_runtime_template_in_root",
-        "_runtime_template_key",
         "_existing_run_ref",
         "_start_ephemeral_query_run",
         "_resolve_run_dir_for_mission",
-        "_resolve_tech_stack_for_profile",
         "_build_operational_context_for_decision",
         "get_or_start_run",
         "build_operational_context_for_claim",
@@ -186,116 +180,24 @@ def test_mission_key_for_run_ref_prefers_mission_key_then_default() -> None:
 # ---------------------------------------------------------------------------
 
 
-def test_candidate_templates_for_root_dedupes_and_orders(tmp_path: Path) -> None:
-    root = tmp_path / "missions"
-    root.mkdir()
-    candidates = io_seam._candidate_templates_for_root(root, "software-dev")
-    # De-duplicated (no repeats) and non-empty for a directory root.
-    assert len(candidates) == len({str(c) for c in candidates})
-    assert candidates  # at least one candidate composed for a dir root
 
 
-def test_candidate_templates_for_root_single_file(tmp_path: Path) -> None:
-    mission_yaml = tmp_path / "mission.yaml"
-    mission_yaml.write_text("mission:\n  key: software-dev\n", encoding="utf-8")
-    assert io_seam._candidate_templates_for_root(mission_yaml, "software-dev") == [mission_yaml]
 
 
-def test_candidate_templates_for_root_rejects_unrelated_file(tmp_path: Path) -> None:
-    other = tmp_path / "notes.txt"
-    other.write_text("hello", encoding="utf-8")
-    assert io_seam._candidate_templates_for_root(other, "software-dev") == []
 
 
-def test_template_key_for_file_returns_none_on_load_failure(
-    tmp_path: Path, caplog: pytest.LogCaptureFixture
-) -> None:
-    """T032 (FR-010): the return-value contract is unchanged (still `None`
-    on a load failure -- callers that depend on `None` meaning "skip this
-    candidate" keep working exactly as before), but the failure is no
-    longer swallowed in total silence -- a named warning identifying the
-    offending path is now also recorded. Before this WP, calling
-    ``_template_key_for_file`` directly on a malformed file produced zero
-    diagnostics anywhere; this asserts both halves of that change."""
-    bogus = tmp_path / "mission.yaml"
-    bogus.write_text("not: valid: yaml: at: all:", encoding="utf-8")
-
-    with caplog.at_level(logging.WARNING, logger=_IO_SEAM_LOGGER_NAME):
-        result = io_seam._template_key_for_file(bogus)
-
-    assert result is None
-    assert any(str(bogus) in record.getMessage() for record in caplog.records), (
-        f"expected a named warning identifying {bogus}, found none in "
-        f"{caplog.records!r}"
-    )
 
 
-def test_split_env_paths_blank_is_empty() -> None:
-    assert io_seam._split_env_paths("   ") == []
 
 
-def test_split_env_paths_splits_on_os_pathsep(tmp_path: Path) -> None:
-    import os
-
-    joined = os.pathsep.join([str(tmp_path / "a"), str(tmp_path / "b")])
-    assert io_seam._split_env_paths(joined) == [tmp_path / "a", tmp_path / "b"]
 
 
-def test_project_config_pack_paths_missing_config_is_empty(tmp_path: Path) -> None:
-    assert io_seam._project_config_pack_paths(tmp_path) == []
 
 
-def test_project_config_pack_paths_reads_mission_packs(tmp_path: Path) -> None:
-    kittify = tmp_path / ".kittify"
-    kittify.mkdir()
-    (kittify / "config.yaml").write_text(
-        "mission_packs:\n  - packs/one\n  - packs/two\n", encoding="utf-8"
-    )
-    assert io_seam._project_config_pack_paths(tmp_path) == [
-        tmp_path / "packs/one",
-        tmp_path / "packs/two",
-    ]
 
 
-def test_mission_loader_builds_its_context_through_this_seam(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    """`mission run <key>` obtains its context from THIS seam (#6745, finding S7).
-
-    One construction site, patchable in one place: the loader used to keep a
-    byte-identical copy of the builder because this helper was module-private, and
-    mission `up-org-template-fsm-01M06F9K` then had to wire the org tier into both
-    copies by hand. A copy that returns would shadow the seam and fail here -- the
-    sentinel could not reach validation.
-    """
-    from runtime.next._internal_runtime.discovery import DiscoveryContext
-    from specify_cli.mission_loader import command as command_module
-
-    sentinel = DiscoveryContext(project_dir=tmp_path / "from-the-seam")
-    observed: list[Path] = []
-
-    def _fake_builder(repo_root: Path) -> DiscoveryContext:
-        observed.append(repo_root)
-        return sentinel
-
-    monkeypatch.setattr(io_seam, "build_discovery_context", _fake_builder)
-
-    result = command_module.run_custom_mission("no-such-key", "no-such-mission", tmp_path)
-
-    # The seam ran with the caller's repo root, and its context reached validation
-    # (a missing mission is a validation error, not an exception).
-    assert observed == [tmp_path]
-    assert result.exit_code == 2
-    assert result.envelope["result"] == "error"
-    # ...and the loader keeps no constructor of its own to shadow it.
-    assert not hasattr(command_module, "_build_discovery_context")
 
 
-def test_build_discovery_context_anchors_on_repo_root(tmp_path: Path) -> None:
-    context = io_seam.build_discovery_context(tmp_path)
-    assert context.project_dir == tmp_path
-    assert len(context.builtin_roots) == 1
-    assert context.builtin_roots[0].name == "missions"
 
 
 # ---------------------------------------------------------------------------
@@ -337,218 +239,22 @@ def _write_runtime_mission_yaml(path: Path, *, key: str) -> None:
     )
 
 
-def test_build_discovery_context_populates_org_roots_from_configured_pack(
-    tmp_path: Path,
-) -> None:
-    """FR-008 (DEC-006 site 1 -- the construction site that feeds Walk A for
-    both `spec-kitty next` and query-mode runs): org_roots is populated via
-    `charter.drg.resolve_org_roots(repo_root)` for a configured org pack."""
-    repo_root = tmp_path / "repo"
-    repo_root.mkdir()
-    org_root = tmp_path / "org-pack"
-    org_root.mkdir()
-    _write_org_pack_config(repo_root, pack_name="acme", local_path=org_root)
-
-    context = io_seam.build_discovery_context(repo_root)
-
-    assert context.org_roots == [org_root]
 
 
-def test_build_discovery_context_org_roots_empty_when_unconfigured(tmp_path: Path) -> None:
-    """NFR-005/SC-007: with no `doctrine.org.packs` entries (no
-    `.kittify/config.yaml` at all -- the overwhelmingly common case),
-    `org_roots` is empty and every other field stays exactly what it was
-    before this WP -- a verified no-op."""
-    repo_root = tmp_path / "repo"
-    repo_root.mkdir()
-
-    context = io_seam.build_discovery_context(repo_root)
-
-    assert context.org_roots == []
-    assert context.project_dir == repo_root
-    assert [r.name for r in context.builtin_roots] == ["missions"]
 
 
-def test_build_discovery_context_propagates_org_pack_subdir_escape_error(
-    tmp_path: Path,
-) -> None:
-    """DEC-005/NFR-001: `OrgPackSubdirEscapeError` is not swallowed by
-    `build_discovery_context` -- it propagates exactly as it does out of
-    `resolve_org_roots()` itself. No `try/except` wraps the call."""
-    from charter.offering.drg.org_pack_config import OrgPackSubdirEscapeError
-
-    repo_root = tmp_path / "repo"
-    pack_root = tmp_path / "org-pack"
-    pack_root.mkdir(parents=True)
-    outside_dir = tmp_path / "outside"
-    outside_dir.mkdir()
-    (pack_root / "escape").symlink_to(outside_dir)
-
-    config_dir = repo_root / ".kittify"
-    config_dir.mkdir(parents=True)
-    (config_dir / "config.yaml").write_text(
-        "charter_packs:\n"
-        "  org:\n"
-        "    packs:\n"
-        "      - name: acme\n"
-        f"        local_path: {pack_root}\n"
-        "        subdir: escape\n",
-        encoding="utf-8",
-    )
-
-    with pytest.raises(OrgPackSubdirEscapeError):
-        io_seam.build_discovery_context(repo_root)
 
 
-def test_build_discovery_context_malformed_config_still_resolves_with_zero_org_roots(
-    tmp_path: Path,
-) -> None:
-    """NFR-001(b)/DEC-005 (Walk A regression, mirrors WP03's T017): a
-    malformed `.kittify/config.yaml` does not raise -- `load_pack_registry`'s
-    pre-existing fail-soft absorbs it, so `build_discovery_context` still
-    returns a usable context with zero org roots contributed.
-
-    Regression guard (pre-merge lens, mission
-    ``up-org-template-fsm-01M06F9K``): resolution is a hot path that may run
-    many times per invocation. A project with no readable org-pack intent
-    (this config can't even be parsed) must see ZERO new warning output --
-    NFR-005/SC-007 requires byte-identical behaviour, explicitly including
-    "same log output, no new warnings", for a project with no org pack
-    configured. Before the fix this asserted the opposite
-    (``pytest.warns(UserWarning)``), codifying the regression as expected."""
-    import warnings
-
-    repo_root = tmp_path / "repo"
-    config_dir = repo_root / ".kittify"
-    config_dir.mkdir(parents=True)
-    (config_dir / "config.yaml").write_text(
-        "not: [valid, doctrine.org.packs shape\n", encoding="utf-8"
-    )
-
-    with warnings.catch_warnings(record=True) as caught:
-        warnings.simplefilter("always")
-        context = io_seam.build_discovery_context(repo_root)
-
-    assert caught == []
-    assert context.org_roots == []
-    assert context.project_dir == repo_root
 
 
-def test_runtime_template_key_malformed_config_still_resolves_project_legacy(
-    tmp_path: Path,
-) -> None:
-    """NFR-001(b)/DEC-005 (Walk B regression, mirrors WP03's T017): a
-    malformed `.kittify/config.yaml` does not prevent `_runtime_template_key`
-    from still resolving the project-legacy mission -- the pre-existing
-    fail-soft in `load_pack_registry` absorbs it, contributing zero org
-    roots rather than raising.
-
-    Regression guard (pre-merge lens, mission
-    ``up-org-template-fsm-01M06F9K``): same NFR-005/SC-007 zero-new-warnings
-    requirement as the Walk A test above -- see its docstring."""
-    import warnings
-
-    repo_root = tmp_path / "repo"
-    config_dir = repo_root / ".kittify"
-    config_dir.mkdir(parents=True)
-    (config_dir / "config.yaml").write_text(
-        "not: [valid, doctrine.org.packs shape\n", encoding="utf-8"
-    )
-    legacy_mission = repo_root / ".kittify" / "missions" / "software-dev" / "mission.yaml"
-    _write_runtime_mission_yaml(legacy_mission, key="software-dev")
-
-    with warnings.catch_warnings(record=True) as caught:
-        warnings.simplefilter("always")
-        resolved = io_seam._runtime_template_key("software-dev", repo_root)
-
-    assert caught == []
-    assert resolved == str(legacy_mission.resolve())
 
 
-def test_build_discovery_context_declared_but_broken_org_pack_still_warns(
-    tmp_path: Path,
-) -> None:
-    """Positive case for the two fixes above: a config that DOES declare
-    ``doctrine.org.packs`` but fails schema validation (two packs sharing
-    the same ``name``) is a genuinely misconfigured org pack -- the operator
-    demonstrably opted in and deserves to know it's broken. Unlike the
-    unparseable-file case, that signal must remain a loud ``UserWarning``
-    through this same resolution hot path (Walk A: ``build_discovery_context``)."""
-    import warnings
-
-    repo_root = tmp_path / "repo"
-    config_dir = repo_root / ".kittify"
-    config_dir.mkdir(parents=True)
-    acme_one = tmp_path / "acme-one"
-    acme_two = tmp_path / "acme-two"
-    (config_dir / "config.yaml").write_text(
-        "charter_packs:\n"
-        "  org:\n"
-        "    packs:\n"
-        "      - name: acme\n"
-        f"        local_path: {acme_one}\n"
-        "      - name: acme\n"
-        f"        local_path: {acme_two}\n",
-        encoding="utf-8",
-    )
-
-    with warnings.catch_warnings(record=True) as caught:
-        warnings.simplefilter("always")
-        context = io_seam.build_discovery_context(repo_root)
-
-    assert len(caught) == 1
-    assert "Invalid org-pack config" in str(caught[0].message)
-    # Fails soft to zero org roots -- resolution still proceeds.
-    assert context.org_roots == []
 
 
-def test_runtime_template_key_resolves_org_tier_mission(tmp_path: Path) -> None:
-    """User Story 3, Acceptance Scenario 2 (SC-003 part 2): an org-pack
-    `mission.yaml` resolves over the built-in `mission-runtime.yaml` for a
-    mission type the org pack also ships."""
-    repo_root = tmp_path / "repo"
-    repo_root.mkdir()
-    org_root = tmp_path / "org-pack"
-    org_mission = org_root / "missions" / "software-dev" / "mission.yaml"
-    _write_runtime_mission_yaml(org_mission, key="software-dev")
-    _write_org_pack_config(repo_root, pack_name="acme", local_path=org_root)
-
-    resolved = io_seam._runtime_template_key("software-dev", repo_root)
-
-    assert resolved == str(org_mission.resolve())
 
 
-def test_runtime_template_key_project_legacy_wins_over_org(tmp_path: Path) -> None:
-    """User Story 3, Acceptance Scenario 3 (Walk B half): a project-legacy
-    mission.yaml wins over the org-pack file for the same mission type --
-    position parity with Walk A (T024)."""
-    repo_root = tmp_path / "repo"
-    repo_root.mkdir()
-    org_root = tmp_path / "org-pack"
-    org_mission = org_root / "missions" / "software-dev" / "mission.yaml"
-    _write_runtime_mission_yaml(org_mission, key="software-dev")
-    _write_org_pack_config(repo_root, pack_name="acme", local_path=org_root)
-
-    legacy_mission = repo_root / ".kittify" / "missions" / "software-dev" / "mission.yaml"
-    _write_runtime_mission_yaml(legacy_mission, key="software-dev")
-
-    resolved = io_seam._runtime_template_key("software-dev", repo_root)
-
-    assert resolved == str(legacy_mission.resolve())
 
 
-def test_runtime_template_key_no_org_roots_configured_is_a_noop(tmp_path: Path) -> None:
-    """NFR-005/SC-007: with no org pack configured, `_runtime_template_key`
-    resolves exactly as it did before this WP -- the project-legacy file,
-    with the org tier contributing nothing."""
-    repo_root = tmp_path / "repo"
-    repo_root.mkdir()
-    legacy_mission = repo_root / ".kittify" / "missions" / "software-dev" / "mission.yaml"
-    _write_runtime_mission_yaml(legacy_mission, key="software-dev")
-
-    resolved = io_seam._runtime_template_key("software-dev", repo_root)
-
-    assert resolved == str(legacy_mission.resolve())
 
 
 # ---------------------------------------------------------------------------
@@ -566,91 +272,8 @@ def test_runtime_template_key_no_org_roots_configured_is_a_noop(tmp_path: Path) 
 # ---------------------------------------------------------------------------
 
 
-def test_org_tier_position_parity_project_legacy_wins_across_four_sites(
-    tmp_path: Path,
-) -> None:
-    """Given project-legacy AND org fixtures for the same mission key, all
-    four sites select project-legacy -- org sits BELOW project-legacy
-    everywhere, not just in one walk."""
-    import charter.offering.resolver as doctrine_resolver
-    import specify_cli.runtime.resolver as specify_resolver
-    from runtime.next._internal_runtime.discovery import DiscoveryContext as FSMContext
-    from runtime.next._internal_runtime.discovery import discover_missions
-
-    mission = "wp04-parity-legacy-wins"
-    project = tmp_path / "project"
-    project.mkdir()
-    org_root = tmp_path / "org-pack"
-
-    legacy_mission_yaml = project / ".kittify" / "missions" / mission / "mission.yaml"
-    _write_runtime_mission_yaml(legacy_mission_yaml, key=mission)
-    org_mission_yaml = org_root / "missions" / mission / "mission.yaml"
-    _write_runtime_mission_yaml(org_mission_yaml, key=mission)
-
-    _write_org_pack_config(project, pack_name="acme", local_path=org_root)
-
-    # Site 1: doctrine/resolver.py
-    doctrine_result = doctrine_resolver.resolve_mission(mission, project)
-    assert doctrine_result.tier.name == "LEGACY"
-    assert doctrine_result.path == legacy_mission_yaml
-
-    # Site 2: specify_cli/runtime/resolver.py
-    specify_result = specify_resolver.resolve_mission(mission, project)
-    assert specify_result.tier.name == "LEGACY"
-    assert specify_result.path == legacy_mission_yaml
-
-    # Site 3: FSM Walk A
-    walk_a_ctx = FSMContext(project_dir=project, org_roots=[org_root], user_home=tmp_path / "home")
-    walk_a_by_tier = {d.precedence_tier: d for d in discover_missions(walk_a_ctx) if d.key == mission}
-    assert walk_a_by_tier["project_legacy"].selected is True
-    assert walk_a_by_tier["org"].selected is False
-
-    # Site 4: FSM Walk B
-    walk_b_resolved = io_seam._runtime_template_key(mission, project)
-    assert walk_b_resolved == str(legacy_mission_yaml.resolve())
 
 
-def test_org_tier_position_parity_org_wins_over_global_across_four_sites(
-    tmp_path: Path,
-) -> None:
-    """Given ONLY an org fixture (no project-legacy) for the same mission
-    key, all four sites select org -- org sits ABOVE machine-global
-    everywhere, not just in one walk."""
-    import charter.offering.resolver as doctrine_resolver
-    import specify_cli.runtime.resolver as specify_resolver
-    from runtime.next._internal_runtime.discovery import DiscoveryContext as FSMContext
-    from runtime.next._internal_runtime.discovery import discover_missions
-
-    mission = "wp04-parity-org-wins"
-    project = tmp_path / "project"
-    project.mkdir()
-    org_root = tmp_path / "org-pack"
-
-    org_mission_yaml = org_root / "missions" / mission / "mission.yaml"
-    _write_runtime_mission_yaml(org_mission_yaml, key=mission)
-
-    _write_org_pack_config(project, pack_name="acme", local_path=org_root)
-
-    # Sites 1-2: resolvers. Point the global tier at an empty, isolated
-    # directory so a miss there cannot masquerade as a false org "win".
-    empty_home = tmp_path / "no-home"
-    with patch("charter.offering.resolver.get_kittify_home", return_value=empty_home):
-        doctrine_result = doctrine_resolver.resolve_mission(mission, project)
-    with patch("specify_cli.runtime.resolver.get_kittify_home", return_value=empty_home):
-        specify_result = specify_resolver.resolve_mission(mission, project)
-    assert doctrine_result.tier.name == "ORG"
-    assert doctrine_result.path == org_mission_yaml
-    assert specify_result.tier.name == "ORG"
-    assert specify_result.path == org_mission_yaml
-
-    # Site 3: FSM Walk A
-    walk_a_ctx = FSMContext(project_dir=project, org_roots=[org_root], user_home=tmp_path / "home")
-    walk_a_by_tier = {d.precedence_tier: d for d in discover_missions(walk_a_ctx) if d.key == mission}
-    assert walk_a_by_tier["org"].selected is True
-
-    # Site 4: FSM Walk B
-    walk_b_resolved = io_seam._runtime_template_key(mission, project)
-    assert walk_b_resolved == str(org_mission_yaml.resolve())
 
 
 # ---------------------------------------------------------------------------
@@ -661,147 +284,12 @@ def test_org_tier_position_parity_org_wins_over_global_across_four_sites(
 # ---------------------------------------------------------------------------
 
 
-def test_runtime_template_key_org_tier_malformed_mission_yaml_warns(
-    tmp_path: Path, caplog: pytest.LogCaptureFixture
-) -> None:
-    """FR-010, User Story 4 Acceptance Scenario 1 / SC-005: a malformed
-    ``mission.yaml`` at the org tier produces a named warning identifying
-    the offending path and tier (not silence). Before this WP,
-    ``_runtime_template_key`` fell through to the bare ``mission_type``
-    string with ZERO warnings recorded anywhere for this exact fixture --
-    the fallback-to-``mission_type``-string return contract stays
-    unchanged; only the diagnostic is new."""
-    repo_root = tmp_path / "repo"
-    repo_root.mkdir()
-    org_root = tmp_path / "org-pack"
-    # A mission type no built-in/global tier can also satisfy, so resolution
-    # genuinely falls through to the bare string after the org tier's
-    # malformed file is tried and warned about -- not masked by a real
-    # built-in match at a later tier.
-    mission_type = "wp06-malformed-org-mission"
-    malformed = org_root / "missions" / mission_type / "mission.yaml"
-    malformed.parent.mkdir(parents=True)
-    malformed.write_text("not: valid: yaml: at: all:", encoding="utf-8")
-    _write_org_pack_config(repo_root, pack_name="acme", local_path=org_root)
-
-    with caplog.at_level(logging.WARNING, logger=_IO_SEAM_LOGGER_NAME):
-        resolved = io_seam._runtime_template_key(mission_type, repo_root)
-
-    assert resolved == mission_type
-    matches = [record for record in caplog.records if str(malformed) in record.getMessage()]
-    assert matches, (
-        f"expected a named warning identifying the malformed org-tier file "
-        f"{malformed}, found none in {caplog.records!r}"
-    )
-    assert str(org_root) in matches[0].getMessage(), (
-        "expected the warning to also identify the offending tier/root, "
-        f"got: {matches[0].getMessage()!r}"
-    )
 
 
-def test_non_builtin_tier_sidecar_pair_warns(
-    tmp_path: Path, caplog: pytest.LogCaptureFixture
-) -> None:
-    """FR-011, User Story 4 Acceptance Scenario 2 (positive half, T033/T034):
-    a non-built-in tier (here, an org pack) shipping both ``mission.yaml``
-    and ``mission-runtime.yaml`` for the same mission key produces a named
-    diagnostic. C-005: the pre-existing ``mission-runtime.yaml``-wins
-    preference is unchanged -- only the missing diagnostic is added; no
-    error is raised and resolution still succeeds."""
-    repo_root = tmp_path / "repo"
-    repo_root.mkdir()
-    org_root = tmp_path / "org-pack"
-    mission_type = "wp06-sidecar-pair-mission"
-    mission_dir = org_root / "missions" / mission_type
-    _write_runtime_mission_yaml(mission_dir / "mission.yaml", key=mission_type)
-    _write_runtime_mission_yaml(mission_dir / "mission-runtime.yaml", key=mission_type)
-    _write_org_pack_config(repo_root, pack_name="acme", local_path=org_root)
-
-    with caplog.at_level(logging.WARNING, logger=_IO_SEAM_LOGGER_NAME):
-        resolved = io_seam._runtime_template_key(mission_type, repo_root)
-
-    # C-005: sidecar preference is unchanged -- mission-runtime.yaml wins.
-    assert resolved == str((mission_dir / "mission-runtime.yaml").resolve())
-    matches = [record for record in caplog.records if str(mission_dir) in record.getMessage()]
-    assert matches, (
-        f"expected a named diagnostic for the non-built-in sidecar pair at "
-        f"{mission_dir}, found none in {caplog.records!r}"
-    )
 
 
-@pytest.mark.parametrize(
-    "mission_type", ["plan", "research", "documentation", MISSION_TYPE_SOFTWARE_DEV]
-)
-def test_builtin_sidecar_pairs_stay_silent(
-    mission_type: str,
-    tmp_path: Path,
-    caplog: pytest.LogCaptureFixture,
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    """FR-011, User Story 4 Acceptance Scenario 2 (negative half, T035 --
-    the main correctness risk per plan.md's IC-06 risk note): all four
-    built-in mission directories already legitimately ship both
-    ``mission.yaml`` and ``mission-runtime.yaml``. The new sidecar
-    diagnostic MUST NOT fire for any of them -- exercised individually for
-    all four, not just one representative.
-
-    ``_runtime_template_key``'s global tier is ``DiscoveryContext.user_home``
-    (``runtime/next/_internal_runtime/discovery.py``), which defaults to the
-    *ambient* ``Path.home()`` -- not the ``SPEC_KITTY_HOME``-scoped override
-    the bootstrap tests use. The per-worker isolated HOME the root conftest
-    sets up (``tests/conftest.py``'s ``_isolated_worker_home``) is stable for
-    the lifetime of the worker process, not reset between tests, so a stray
-    ``~/.kittify/missions/<mission>/`` tier left by *any* other test that ran
-    earlier in the same process is still visible here and would make this
-    test observe a real (if accidental) non-built-in tier -- exactly the
-    condition the diagnostic exists to report, just not the one this test
-    means to exercise. Give the test its own definitely-empty HOME so the
-    global tier is guaranteed absent, matching the pattern already used by
-    ``tests/sync/test_*`` (``monkeypatch.setenv("HOME", ...)`` /
-    ``"USERPROFILE"`` for Windows) rather than relying on process-wide
-    isolation to also mean per-test isolation."""
-    isolated_home = tmp_path / "isolated-home"
-    isolated_home.mkdir()
-    monkeypatch.setenv("HOME", str(isolated_home))
-    monkeypatch.setenv("USERPROFILE", str(isolated_home))
-
-    repo_root = tmp_path / "repo"
-    repo_root.mkdir()
-
-    with caplog.at_level(logging.WARNING, logger=_IO_SEAM_LOGGER_NAME):
-        io_seam._runtime_template_key(mission_type, repo_root)
-
-    sidecar_diagnostics = [
-        record for record in caplog.records if "ships both" in record.getMessage()
-    ]
-    assert sidecar_diagnostics == [], (
-        f"built-in mission {mission_type!r} must not trigger the "
-        f"non-built-in sidecar diagnostic; got {sidecar_diagnostics!r}"
-    )
 
 
-def test_runtime_template_key_no_org_pack_configured_emits_no_new_warnings(
-    tmp_path: Path, caplog: pytest.LogCaptureFixture
-) -> None:
-    """NFR-005/SC-007 regression safety: a project with no org pack
-    configured (the overwhelmingly common case) resolves the project-legacy
-    mission byte-identically to before this WP, including emitting NO new
-    warnings -- an unconditional/miscalibrated warn would be its own
-    defect. This is the mandatory negative case for both FR-010 and
-    FR-011's diagnostics in the same pass."""
-    repo_root = tmp_path / "repo"
-    repo_root.mkdir()
-    legacy_mission = repo_root / ".kittify" / "missions" / "software-dev" / "mission.yaml"
-    _write_runtime_mission_yaml(legacy_mission, key="software-dev")
-
-    with caplog.at_level(logging.WARNING, logger=_IO_SEAM_LOGGER_NAME):
-        resolved = io_seam._runtime_template_key("software-dev", repo_root)
-
-    assert resolved == str(legacy_mission.resolve())
-    assert caplog.records == [], (
-        "no org pack configured -- expected zero warnings on the common "
-        f"path, got {caplog.records!r}"
-    )
 
 
 # ---------------------------------------------------------------------------
@@ -892,86 +380,14 @@ def test_resolve_run_dir_for_mission_returns_recorded_path(tmp_path: Path, monke
     assert io_seam._resolve_run_dir_for_mission(tmp_path, "042-mission") == tmp_path / "runs" / "r1"
 
 
-def test_resolve_tech_stack_for_profile_empty_when_no_profile_id(tmp_path: Path) -> None:
-    assert io_seam._resolve_tech_stack_for_profile(tmp_path, None) == frozenset()
 
 
-def test_resolve_tech_stack_for_profile_empty_on_resolution_failure(tmp_path: Path) -> None:
-    # No doctrine directory at all -> AgentProfileRepository resolution fails
-    # -> best-effort empty frozenset (never raises), matching NFR-004.
-    assert io_seam._resolve_tech_stack_for_profile(tmp_path, "nonexistent-profile") == frozenset()
 
 
-def test_resolve_tech_stack_for_profile_bare_repo_resolves_python_pedro(tmp_path: Path) -> None:
-    """Regression (charter-sole-door-bypass-closure-01KZ3WAA landing-fold fix).
-
-    ``tmp_path`` here has NO ``.kittify`` directory at all -- no compiled
-    charter, no interview transcript -- the same bare-project shape as
-    ``test_resolve_tech_stack_for_profile_empty_on_resolution_failure`` above,
-    but with a REAL built-in profile id (``python-pedro``) instead of a
-    nonexistent one.
-
-    Confirmed red against the pre-fix code: ``build_active_charter_service(
-    tmp_path)`` computed ``active_languages=[]`` (explicitly empty,
-    not ``None``) for this bare fixture, which drops ``python-pedro`` (a
-    language-scoped built-in) from ``agent_profile_repository``, so
-    ``resolve_profile("python-pedro")`` raised ``KeyError`` -- silently
-    swallowed by this function's best-effort ``except Exception`` -- and the
-    resolved tech stack came back empty instead of ``{"python"}``. That
-    silent emptiness fed straight into
-    :class:`~charter.activation.invocation_context.OperationalContext` (see
-    ``test_build_operational_context_for_claim_resolves_profile_from_run_dir``
-    above), so this is a real end-to-end regression, not just an internal
-    resolution detail.
-    """
-    result = io_seam._resolve_tech_stack_for_profile(tmp_path, "python-pedro")
-    assert result == frozenset({"python"})
 
 
-def test_build_operational_context_for_claim_resolves_profile_from_run_dir(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    from runtime.next import runtime_bridge_composition as composition_seam
-
-    monkeypatch.setattr(io_seam, "_resolve_run_dir_for_mission", lambda repo_root, mission_slug: tmp_path)
-    monkeypatch.setattr(composition_seam, "_resolve_step_agent_profile", lambda run_dir, activity: "python-pedro")
-    monkeypatch.setattr(io_seam, "_resolve_tech_stack_for_profile", lambda repo_root, profile_id: frozenset({"python"}))
-
-    oc = io_seam.build_operational_context_for_claim(
-        repo_root=tmp_path,
-        feature_dir=tmp_path,
-        mission_slug="042-mission",
-        wp_id="WP01",
-        actor="claude",
-        active_model="sonnet",
-        active_role=None,
-        current_activity="implement",
-    )
-    assert oc.active_profile == "python-pedro"
-    assert oc.tech_stack == frozenset({"python"})
-    assert oc.active_role == "claude"
 
 
-def test_build_operational_context_for_claim_explicit_profile_skips_resolution(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    def _should_not_resolve(*_a: Any, **_k: Any) -> Any:
-        raise AssertionError("must not resolve run_dir when active_profile is explicit")
-
-    monkeypatch.setattr(io_seam, "_resolve_run_dir_for_mission", _should_not_resolve)
-    monkeypatch.setattr(io_seam, "_resolve_tech_stack_for_profile", lambda repo_root, profile_id: frozenset())
-
-    oc = io_seam.build_operational_context_for_claim(
-        repo_root=tmp_path,
-        feature_dir=tmp_path,
-        mission_slug="042-mission",
-        wp_id="WP01",
-        actor="claude",
-        active_model="sonnet",
-        active_role=None,
-        active_profile="explicit-profile",
-    )
-    assert oc.active_profile == "explicit-profile"
 
 
 # ---------------------------------------------------------------------------
@@ -1012,18 +428,19 @@ def _stub_guard_helpers(
 
 def test_gather_artifact_presence_reads_file_presence(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     _stub_guard_helpers(monkeypatch)
+    record_mission_type(tmp_path)  # the presence vocabulary is the recorded definition's
     (tmp_path / "spec.md").write_text("# Spec\n", encoding="utf-8")
     (tmp_path / "plan.md").write_text("# Plan\n", encoding="utf-8")
     (tmp_path / "wps.yaml").write_text("work_packages: []\n", encoding="utf-8")
 
     snapshot = io_seam.gather_artifact_presence(
-        tmp_path, mission_family="software-dev", step_id="tasks_outline"
+        tmp_path, mission_family="software-dev", step_id="tasks-outline"
 
     )
     assert snapshot.present_artifacts == {"spec.md", "plan.md", "wps.yaml"}
     assert snapshot.blocking_artifact_names == {"wps.yaml"}
     assert snapshot.mission_family == "software-dev"
-    assert snapshot.step_id == "tasks_outline"
+    assert snapshot.step_id == "tasks-outline"
     assert snapshot.legacy_step_id is None
     assert snapshot.status_facts["tasks_dir_is_dir"] is False
     assert snapshot.status_facts["wp_ids"] == ()
@@ -1033,13 +450,13 @@ def test_gather_artifact_presence_reads_file_presence(tmp_path: Path, monkeypatc
     # anyway, or the guard reports a file that is on disk as missing (#2642).
     monkeypatch.setattr(io_seam, "_presence_filenames_for", lambda *_a, **_k: frozenset({"spec.md", "plan.md"}))
     overridden = io_seam.gather_artifact_presence(
-        tmp_path, mission_family="software-dev", step_id="tasks_outline"
+        tmp_path, mission_family="software-dev", step_id="tasks-outline"
 
     )
     assert "wps.yaml" in overridden.present_artifacts
     # ...and the same holds for the finalize side's generated tasks.md.
     (tmp_path / "tasks.md").write_text("# Tasks\n", encoding="utf-8")
-    finalize = io_seam.gather_artifact_presence(tmp_path, mission_family="software-dev", step_id="tasks_finalize")
+    finalize = io_seam.gather_artifact_presence(tmp_path, mission_family="software-dev", step_id="tasks-finalize")
     assert {"wps.yaml", "tasks.md"} <= finalize.present_artifacts
 
 
@@ -1053,6 +470,7 @@ def test_gather_artifact_presence_reads_research_md_presence(
     exists on disk, but ``_PRESENCE_FILE_TAGS`` does not include
     "research.md" yet, so ``present_artifacts`` comes back empty."""
     _stub_guard_helpers(monkeypatch)
+    record_mission_type(tmp_path, "plan")  # the presence vocabulary is the recorded definition's
     (tmp_path / "research.md").write_text("# Research\n", encoding="utf-8")
 
     snapshot = io_seam.gather_artifact_presence(tmp_path, mission_family="plan", step_id="research")
@@ -1119,45 +537,8 @@ def test_gather_artifact_presence_never_decides_only_gathers(tmp_path: Path, mon
 # ---------------------------------------------------------------------------
 
 
-def test_runtime_template_key_observes_a_patch_on_build_discovery_context(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    """``build_discovery_context`` is patched in production tests and reached
-    only via intra-seam callers: ``_runtime_template_key`` calls it as a module
-    global, so one patch on ``runtime_bridge_io`` intercepts it."""
-    calls: list[Path] = []
-    sentinel_context = io_seam.build_discovery_context(tmp_path)
-
-    def _spy(repo_root: Path) -> Any:
-        calls.append(repo_root)
-        return sentinel_context
-
-    monkeypatch.setattr(io_seam, "build_discovery_context", _spy)
-    monkeypatch.setattr(io_seam, "_resolve_runtime_template_in_root", lambda root, mission_type: None)
-
-    io_seam._runtime_template_key("software-dev", tmp_path)
-
-    assert calls == [tmp_path]
 
 
-def test_runtime_template_key_observes_a_patch_on_resolve_runtime_template_in_root(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    """Same patch point for ``_resolve_runtime_template_in_root``, called by
-    ``_runtime_template_key`` in this same module."""
-    resolved = tmp_path / "mission.yaml"
-    calls: list[str] = []
-
-    def _spy(root: Path, mission_type: str) -> Path | None:
-        calls.append(mission_type)
-        return resolved
-
-    monkeypatch.setattr(io_seam, "_resolve_runtime_template_in_root", _spy)
-
-    result = io_seam._runtime_template_key("software-dev", tmp_path)
-
-    assert calls, "the patched runtime_bridge_io._resolve_runtime_template_in_root was never invoked"
-    assert result == str(resolved)
 
 
 def test_existing_run_ref_observes_a_patch_on_load_feature_runs_and_build_run_ref(
@@ -1191,65 +572,8 @@ def test_existing_run_ref_observes_a_patch_on_load_feature_runs_and_build_run_re
     assert ref is not None
 
 
-def test_get_or_start_run_resolves_mission_ulid_on_the_identity_seam(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    """``get_or_start_run`` reads the mission ULID off the identity seam
-    (``runtime_bridge_identity._resolve_mission_ulid``), the one patch point."""
-    monkeypatch.setattr(io_seam, "load_feature_runs", lambda path: {})
-    monkeypatch.setattr(io_seam, "_runtime_template_key", lambda mission_type, repo_root: "software-dev")
-    monkeypatch.setattr(io_seam, "_workflow_runtime_template", lambda *a, **k: (None, None))
-
-    class _FakeRunRef:
-        run_id = "new-run"
-        run_dir = str(tmp_path / "runs" / "new-run")
-        mission_key = "software-dev"
-        mission_type = "software-dev"
-
-    monkeypatch.setattr(io_seam, "start_mission_run", lambda **_kw: _FakeRunRef())
-
-    calls: list[str] = []
-
-    def _spy_resolve_mission_ulid(mission_slug: str, repo_root: Path) -> str | None:
-        calls.append(mission_slug)
-        return "01HULIDXXXXXXXXXXXXXXXXXXX"
-
-    monkeypatch.setattr(io_seam._identity, "_resolve_mission_ulid", _spy_resolve_mission_ulid)
-
-    io_seam.get_or_start_run("042-mission", tmp_path, "software-dev")
-
-    assert calls == ["042-mission"]
 
 
-def test_build_operational_context_for_claim_observes_a_patch_on_resolve_tech_stack(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    """``build_operational_context_for_claim`` and
-    ``_resolve_tech_stack_for_profile`` live in this seam module, so a patch on
-    ``runtime_bridge_io`` is the one patch point."""
-    monkeypatch.setattr(io_seam, "_resolve_run_dir_for_mission", lambda repo_root, mission_slug: None)
-
-    calls: list[str | None] = []
-
-    def _spy(repo_root: Path, profile_id: str | None) -> frozenset[str]:
-        calls.append(profile_id)
-        return frozenset({"python"})
-
-    monkeypatch.setattr(io_seam, "_resolve_tech_stack_for_profile", _spy)
-
-    oc = io_seam.build_operational_context_for_claim(
-        repo_root=tmp_path,
-        feature_dir=tmp_path,
-        mission_slug="042-mission",
-        wp_id="WP01",
-        actor="claude",
-        active_model="sonnet",
-        active_role=None,
-        active_profile="explicit-profile",
-    )
-
-    assert calls == ["explicit-profile"]
-    assert oc.tech_stack == frozenset({"python"})
 
 
 # ---------------------------------------------------------------------------
@@ -1257,22 +581,5 @@ def test_build_operational_context_for_claim_observes_a_patch_on_resolve_tech_st
 # ---------------------------------------------------------------------------
 
 
-def test_builtin_tier_is_the_pack_missions_root(tmp_path: Path) -> None:
-    from charter.activation.mission_type_profile_repository import builtin_missions_root
-
-    context = io_seam.build_discovery_context(tmp_path)
-    assert context.builtin_roots == [builtin_missions_root().resolve()]
-    assert io_seam._builtin_missions_root() == builtin_missions_root().resolve()
 
 
-def test_missing_pack_root_fails_closed_with_a_named_error(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    from charter.pack_paths import PackRootNotFound
-
-    def _no_pack_root() -> Path:
-        raise PackRootNotFound("built-in")
-
-    monkeypatch.setattr(io_seam, "builtin_missions_root", _no_pack_root)
-    with pytest.raises(io_seam.BuiltinMissionsRootUnavailable) as excinfo:
-        io_seam._runtime_template_key(MISSION_TYPE_SOFTWARE_DEV, tmp_path)
-    assert excinfo.value.error_code == "BUILTIN_MISSIONS_ROOT_UNAVAILABLE"
-    assert "SPEC_KITTY_PACKS_ROOT" in str(excinfo.value)

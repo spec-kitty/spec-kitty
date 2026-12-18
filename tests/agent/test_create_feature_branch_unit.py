@@ -13,6 +13,7 @@ import pytest
 from typer.testing import CliRunner
 from click.testing import Result
 
+from tests._support.mission_definition import supply_mission_types
 from specify_cli.cli.commands.agent.mission import app
 
 pytestmark = pytest.mark.fast
@@ -31,6 +32,7 @@ def _setup_kittify(repo: Path) -> None:
         encoding="utf-8",
     )
     (kittify / "charter.md").write_text("# Charter\n", encoding="utf-8")
+    supply_mission_types(repo)  # a Mission is created only from a supplied definition (FR-003)
     (repo / "kitty-specs").mkdir(exist_ok=True)
 
 

@@ -36,11 +36,7 @@ from typing import TYPE_CHECKING
 
 import pytest
 
-import specify_cli.runtime.agent_commands as agent_commands
 import specify_cli.runtime.agent_skills as agent_skills
-import specify_cli.runtime.asset_preparation as asset_preparation
-from specify_cli.runtime.agent_commands import ensure_global_agent_commands
-from specify_cli.runtime.agent_skills import ensure_global_agent_skills
 from specify_cli.skills.registry import SkillRegistry
 
 if TYPE_CHECKING:
@@ -120,178 +116,6 @@ def fake_skill_registry(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Skil
 # ---------------------------------------------------------------------------
 
 
-class TestNonRuntimeOwnerConcurrentColdHomeInterleave:
-    """The exact deterministic loser/winner interleave from
-    ``test_ensure_runtime_concurrency.py``'s
-    ``TestEnsureRuntimeConcurrentColdHomeInterleave``, replayed against BOTH
-    non-runtime global owners. Each owner's own ``ensure_*`` re-assesses
-    under its own held lock (``agent_skills.py:296``,
-    ``agent_commands.py:388``), mirroring ``bootstrap.ensure_runtime()``'s
-    fix exactly -- these tests prove that mirror actually converges rather
-    than merely reading as though it should.
-    """
-
-    def test_agent_skills_loser_reassess_against_materialized_home_converges(
-        self,
-        fake_home: Path,
-        fake_skill_registry: SkillRegistry,
-        monkeypatch: pytest.MonkeyPatch,
-        caplog: pytest.LogCaptureFixture,
-    ) -> None:
-        assert not fake_home.exists(), "fixture must start genuinely cold"
-        real_assess_global_assets = asset_preparation.assess_global_assets
-
-        # --- Arrange: the loser observes the shared home while cold. ---
-        # agent_skills.ensure_global_agent_skills() dispatches through
-        # asset_preparation.assess_global_assets(runtime=False, commands=False)
-        # (agent_skills.py:281/297), never bootstrap.assess_runtime -- this is
-        # a genuinely NON-runtime owner's own assess entry point.
-        loser_stale_assessment = real_assess_global_assets(runtime=False, commands=False)
-        assert loser_stale_assessment.complete
-        assert loser_stale_assessment.effects, (
-            "a cold home must produce a non-empty create-plan; an empty-effects plan would take the warm fast-path and could never observe the race"
-        )
-
-        # --- Act (winner): materialize the home for real. ---
-        ensure_global_agent_skills()
-        assert fake_home.is_dir(), "winner must have materialized the shared home"
-
-        # --- Act (loser): force the deterministic interleave -- the SAME
-        # mechanism as test_ensure_runtime_concurrency.py, just intercepting
-        # asset_preparation.assess_global_assets (the seam this non-runtime
-        # owner's ensure_* calls) instead of bootstrap.assess_runtime.
-        calls = {"n": 0}
-
-        def _fake_assess_global_assets(**kwargs: object) -> object:
-            calls["n"] += 1
-            if calls["n"] == 1:
-                return loser_stale_assessment
-            return real_assess_global_assets(**kwargs)
-
-        monkeypatch.setattr(asset_preparation, "assess_global_assets", _fake_assess_global_assets)
-
-        with caplog.at_level("INFO", logger=agent_skills.logger.name):
-            ensure_global_agent_skills()  # must NOT raise
-
-        assert calls["n"] >= 2, "the fix must re-assess under the held lock, not just once up front"
-        joined = "\n".join(caplog.messages)
-        assert GLOBAL_ASSET_INPUT_CHANGED_SIGNAL not in joined
-        assert GLOBAL_ASSET_WRITE_FAILED_SIGNAL not in joined
-        assert TORN_READ_SIGNAL not in joined
-        assert CONCURRENT_PEER_NO_OP_SIGNAL in joined, f"expected the OPERATOR_SIGNAL_CONTRACT sentence on the converged-no-op path, got: {caplog.messages!r}"
-
-    def test_agent_commands_loser_reassess_against_materialized_home_converges(
-        self,
-        fake_home: Path,
-        monkeypatch: pytest.MonkeyPatch,
-        caplog: pytest.LogCaptureFixture,
-    ) -> None:
-        assert not fake_home.exists(), "fixture must start genuinely cold"
-        real_assess = agent_commands.assess_global_agent_commands
-
-        # --- Arrange: the loser observes the shared home while cold. This
-        # owner's ensure_* re-assesses through its OWN module-level
-        # assess_global_agent_commands() (agent_commands.py:412-415), not
-        # asset_preparation.assess_global_assets -- a different seam from the
-        # agent_skills case above, deliberately, to prove the fix is generic
-        # rather than accidentally reusing one working code path twice.
-        # WP06 (#6470) re-pin: the no-argument ensure_global_agent_commands()
-        # is now scoped to the project at the working directory, so this
-        # test names one agent explicitly on both sides; the convergence it
-        # pins does not depend on the agent set.
-        loser_stale_assessment = real_assess(agent_keys=["claude"])
-        assert loser_stale_assessment.complete
-        assert loser_stale_assessment.effects, (
-            "a cold home must produce a non-empty create-plan; an empty-effects plan would take the warm fast-path and could never observe the race"
-        )
-
-        # --- Act (winner): materialize the home for real. ---
-        ensure_global_agent_commands(agent_keys=["claude"])
-        assert fake_home.is_dir(), "winner must have materialized the shared home"
-
-        # --- Act (loser): force the deterministic interleave. ---
-        calls = {"n": 0}
-
-        def _fake_assess(**kwargs: object) -> object:
-            calls["n"] += 1
-            if calls["n"] == 1:
-                return loser_stale_assessment
-            return real_assess(**kwargs)
-
-        monkeypatch.setattr(agent_commands, "assess_global_agent_commands", _fake_assess)
-
-        with caplog.at_level("INFO", logger=agent_commands.logger.name):
-            ensure_global_agent_commands(agent_keys=["claude"])  # must NOT raise
-
-        assert calls["n"] >= 2, "the fix must re-assess under the held lock, not just once up front"
-        joined = "\n".join(caplog.messages)
-        assert GLOBAL_ASSET_INPUT_CHANGED_SIGNAL not in joined
-        assert GLOBAL_ASSET_WRITE_FAILED_SIGNAL not in joined
-        assert TORN_READ_SIGNAL not in joined
-        assert CONCURRENT_PEER_NO_OP_SIGNAL in joined, f"expected the OPERATOR_SIGNAL_CONTRACT sentence on the converged-no-op path, got: {caplog.messages!r}"
-
-
-class TestMergePyNestingReachabilityFromTheBatch:
-    """T012's second clause: is "the merge.py:94 recheck nesting"
-    (``runtime/merge.py``'s ``_merge_prepared_assets``, entered from
-    ``asset_preparation.apply_assets`` when ``owner_key == "runtime_bootstrap"``)
-    reachable from the ``assess_global_assets()`` BATCH path (the thing this
-    module's other tests, and #4017's "generic -- all owners" framing, are
-    about)?
-
-    Empirically: no. ``_GlobalAssetPreparation.finish()``
-    (``asset_preparation.py:517``) unconditionally stamps
-    ``owner_key="global_assets"`` on EVERY assessment produced through
-    ``assess_global_assets()``, including a runtime-only batch of one family
-    -- ``apply_assets()``'s ``if assessment.owner_key == "runtime_bootstrap"``
-    gate (``asset_preparation.py:711``) can therefore never fire for a batch
-    assessment. It only fires for the STANDALONE
-    ``bootstrap.assess_runtime()`` object ``ensure_runtime()`` builds and
-    applies directly (never wrapped in a batch) -- a path already driven
-    concurrently by ``test_ensure_runtime_concurrency.py`` (WP01/WP03). This
-    class proves the negative directly (real objects, not source-text
-    matching) so the absence is evidenced, not assumed.
-    """
-
-    def test_batch_owner_key_is_never_runtime_bootstrap(
-        self,
-        fake_home: Path,
-        fake_package_assets: Path,
-        fake_skill_registry: SkillRegistry,
-    ) -> None:
-        assessment = asset_preparation.assess_global_assets(runtime=True, commands=False, skills=True)
-        assert assessment.complete, assessment.diagnostics
-        assert assessment.owner_key == "global_assets"
-        assert assessment.owner_key != "runtime_bootstrap"
-
-    def test_apply_assets_never_dispatches_to_merge_py_for_a_batch_assessment(
-        self,
-        fake_home: Path,
-        fake_package_assets: Path,
-        fake_skill_registry: SkillRegistry,
-        monkeypatch: pytest.MonkeyPatch,
-    ) -> None:
-        """Directly applying a real, cold, runtime-including BATCH assessment
-        must complete via the ordinary retained-asset writer
-        (``_apply_retained_assets``), never touching
-        ``bootstrap.populate_from_package`` / ``runtime.merge`` at all.
-        """
-        import specify_cli.runtime.bootstrap as bootstrap
-        from specify_cli.tool_surface.operations import ApplyConsent
-
-        def _poisoned(*_args: object, **_kwargs: object) -> None:
-            raise AssertionError("populate_from_package/merge.py must not be reached from a batch assessment")
-
-        monkeypatch.setattr(bootstrap, "populate_from_package", _poisoned)
-
-        assessment = asset_preparation.assess_global_assets(runtime=True, commands=False, skills=True)
-        assert assessment.complete and assessment.effects
-
-        result = asset_preparation.apply_assets(assessment, ApplyConsent(automatic=True))
-
-        assert result.outcome == "applied", result.diagnostics
-
-
 # ---------------------------------------------------------------------------
 # T013 -- _recheck_command_completion concurrent-peer verdict (FR-004)
 # ---------------------------------------------------------------------------
@@ -331,7 +155,6 @@ def _assess_cold_managed_skills_composition(
         AssessmentInputs(root, projected=provisioning, consent=consent),
         registry,
         ("codex",),
-        runtime=True,
         commands=True,
         command_agent_keys=[],
     )

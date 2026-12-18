@@ -113,7 +113,7 @@ def test_board_authority_preempts_state_to_action_fallback_for_walled_board(tmp_
 
     from runtime.next.runtime_bridge_decision_mapping import _wp_iteration_action_and_state
 
-    action, wp_id, _workspace, blocked_reason, _state = _wp_iteration_action_and_state("implement", mission_slug, "software-dev", feature_dir, repo)
+    action, wp_id, _workspace, blocked_reason, _state = _wp_iteration_action_and_state("implement", mission_slug, feature_dir, repo)
 
     assert action is None
     assert wp_id is None

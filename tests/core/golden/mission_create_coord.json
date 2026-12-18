@@ -1,168 +1,30 @@
 {
-  "base_commit": "6a7bf5ccf25ad3d4dfef7efea414f03068b341ef",
+  "base_commit": "0c7d2366085722abb37bda8a019dd9f566cd4a02",
   "cells": {
     "coord/documentation": {
       "outcome": {
-        "result": {
-          "canonical_repo_root": "<TMP>/repo",
-          "coordination_branch": "kitty/mission-coord-coord-documentation-<MID8#1>",
-          "coordination_branch_created": true,
-          "created_files": [
-            "<TMP>/repo/kitty-specs/coord-coord-documentation-<MID8#1>/spec.md",
-            "<TMP>/repo/kitty-specs/coord-coord-documentation-<MID8#1>/meta.json",
-            "<TMP>/repo/kitty-specs/coord-coord-documentation-<MID8#1>/tasks/README.md",
-            "<TMP>/repo/.worktrees/coord-coord-documentation-<MID8#1>-coord/kitty-specs/coord-coord-documentation-<MID8#1>/status.events.jsonl"
-          ],
-          "current_branch": "topic",
-          "feature_dir": "<TMP>/repo/kitty-specs/coord-coord-documentation-<MID8#1>",
-          "meta": {
-            "coordination_branch": "kitty/mission-coord-coord-documentation-<MID8#1>",
-            "created_at": "<TS>",
-            "flattened": false,
-            "friendly_name": "coord coord documentation",
-            "mid8": "<MID8#1>",
-            "mission_base_sha": "<MISSION_BASE_SHA>",
-            "mission_id": "<ULID#1>",
-            "mission_number": null,
-            "mission_slug": "coord-coord-documentation-<MID8#1>",
-            "mission_type": "documentation",
-            "purpose_context": "This mission advances coord coord documentation on topic so stakeholders can track the work from mission creation onward.",
-            "purpose_tldr": "coord coord documentation",
-            "slug": "coord-coord-documentation-<MID8#1>",
-            "target_branch": "topic",
-            "topology": "coord"
-          },
-          "mission_number": null,
-          "mission_slug": "coord-coord-documentation-<MID8#1>",
-          "origin_binding_attempted": false,
-          "origin_binding_error": null,
-          "origin_binding_succeeded": false,
-          "owned_checkout": null,
-          "target_branch": "topic",
-          "target_replacement": null,
-          "uncommitted_files": [
-            "<TMP>/repo/kitty-specs/coord-coord-documentation-<MID8#1>/spec.md"
-          ]
-        }
+        "error_code": "MISSION_DEFINITION_NOT_FOUND",
+        "exc_type": "MissionDefinitionNotFoundError",
+        "message": "No definition of Mission Type 'documentation' is supplied: .kittify/mission-types/documentation/ is absent. Supply the definition explicitly; no Mission Type is defined by default. Nothing was written."
       },
       "post": {
         "branches": [
-          "kitty/mission-coord-coord-documentation-<MID8#1>",
           "main",
           "topic"
         ],
         "head": {
-          "repo": "topic",
-          "repo/.worktrees/coord-coord-documentation-<MID8#1>-coord": "kitty/mission-coord-coord-documentation-<MID8#1>"
+          "repo": "topic"
         },
-        "missions": {
-          "repo/.worktrees/coord-coord-documentation-<MID8#1>-coord/kitty-specs/coord-coord-documentation-<MID8#1>": {
-            "tree": [
-              "status.events.jsonl"
-            ]
-          },
-          "repo/kitty-specs/coord-coord-documentation-<MID8#1>": {
-            "meta": {
-              "coordination_branch": "kitty/mission-coord-coord-documentation-<MID8#1>",
-              "created_at": "<TS>",
-              "documentation_state": {
-                "coverage_percentage": 0.0,
-                "divio_types_selected": [],
-                "generators_configured": [],
-                "iteration_mode": "initial",
-                "last_audit_date": null,
-                "target_audience": "developers"
-              },
-              "flattened": false,
-              "friendly_name": "coord coord documentation",
-              "mid8": "<MID8#1>",
-              "mission_base_sha": "<MISSION_BASE_SHA>",
-              "mission_id": "<ULID#1>",
-              "mission_number": null,
-              "mission_slug": "coord-coord-documentation-<MID8#1>",
-              "mission_type": "documentation",
-              "purpose_context": "This mission advances coord coord documentation on topic so stakeholders can track the work from mission creation onward.",
-              "purpose_tldr": "coord coord documentation",
-              "slug": "coord-coord-documentation-<MID8#1>",
-              "target_branch": "topic",
-              "topology": "coord"
-            },
-            "meta_key_order": [
-              "coordination_branch",
-              "created_at",
-              "documentation_state",
-              "flattened",
-              "friendly_name",
-              "mid8",
-              "mission_base_sha",
-              "mission_id",
-              "mission_number",
-              "mission_slug",
-              "mission_type",
-              "purpose_context",
-              "purpose_tldr",
-              "slug",
-              "target_branch",
-              "topology"
-            ],
-            "tree": [
-              "checklists/",
-              "meta.json",
-              "research/",
-              "spec.md",
-              "tasks/",
-              "tasks/.gitkeep",
-              "tasks/README.md"
-            ]
-          }
-        },
-        "new_commits": {
-          "kitty/mission-coord-coord-documentation-<MID8#1>": [
-            {
-              "message": [
-                "chore(coord-coord-documentation-<MID8#1>): record mission creation",
-                "",
-                "Spec-Kitty-Coordination-Seed: <ULID#1>"
-              ],
-              "paths": [
-                "kitty-specs/coord-coord-documentation-<MID8#1>/status.events.jsonl"
-              ]
-            }
-          ],
-          "topic": [
-            {
-              "message": [
-                "Add scaffold for mission coord-coord-documentation-<MID8#1>"
-              ],
-              "paths": [
-                "kitty-specs/coord-coord-documentation-<MID8#1>/meta.json",
-                "kitty-specs/coord-coord-documentation-<MID8#1>/tasks/.gitkeep",
-                "kitty-specs/coord-coord-documentation-<MID8#1>/tasks/README.md"
-              ]
-            }
-          ]
-        },
+        "missions": {},
+        "new_commits": {},
         "porcelain": {
-          "repo": [
-            "?? .worktrees/coord-coord-documentation-<MID8#1>-coord/",
-            "?? kitty-specs/coord-coord-documentation-<MID8#1>/spec.md"
-          ],
-          "repo/.worktrees/coord-coord-documentation-<MID8#1>-coord": []
+          "repo": []
         },
-        "status_log": {
-          "repo/.worktrees/coord-coord-documentation-<MID8#1>-coord/kitty-specs/coord-coord-documentation-<MID8#1>/status.events.jsonl": [
-            "MissionCreated",
-            "SpecifyStarted"
-          ]
-        },
+        "status_log": {},
         "worktrees": [
           {
             "branch": "topic",
             "path": "repo"
-          },
-          {
-            "branch": "kitty/mission-coord-coord-documentation-<MID8#1>",
-            "path": "repo/.worktrees/coord-coord-documentation-<MID8#1>-coord"
           }
         ]
       },
@@ -286,6 +148,30 @@
             "tree": [
               "checklists/",
               "meta.json",
+              "mission-type/",
+              "mission-type/software-dev.mission-type.yaml",
+              "mission-type/steps/",
+              "mission-type/steps/accept.prompt.md",
+              "mission-type/steps/analyze.prompt.md",
+              "mission-type/steps/charter.prompt.md",
+              "mission-type/steps/discovery.prompt.md",
+              "mission-type/steps/implement.guidelines.md",
+              "mission-type/steps/implement.prompt.md",
+              "mission-type/steps/plan.guidelines.md",
+              "mission-type/steps/plan.prompt.md",
+              "mission-type/steps/retrospect.prompt.md",
+              "mission-type/steps/review.guidelines.md",
+              "mission-type/steps/review.prompt.md",
+              "mission-type/steps/specify.guidelines.md",
+              "mission-type/steps/specify.prompt.md",
+              "mission-type/steps/tasks-finalize.prompt.md",
+              "mission-type/steps/tasks-outline.prompt.md",
+              "mission-type/steps/tasks-packages.prompt.md",
+              "mission-type/steps/tasks.guidelines.md",
+              "mission-type/steps/tasks.prompt.md",
+              "mission-type/templates/",
+              "mission-type/templates/plan-template.md",
+              "mission-type/templates/spec-template.md",
               "research/",
               "spec.md",
               "tasks/",
@@ -314,6 +200,27 @@
               ],
               "paths": [
                 "kitty-specs/coord-force-recreate-<MID8#1>/meta.json",
+                "kitty-specs/coord-force-recreate-<MID8#1>/mission-type/software-dev.mission-type.yaml",
+                "kitty-specs/coord-force-recreate-<MID8#1>/mission-type/steps/accept.prompt.md",
+                "kitty-specs/coord-force-recreate-<MID8#1>/mission-type/steps/analyze.prompt.md",
+                "kitty-specs/coord-force-recreate-<MID8#1>/mission-type/steps/charter.prompt.md",
+                "kitty-specs/coord-force-recreate-<MID8#1>/mission-type/steps/discovery.prompt.md",
+                "kitty-specs/coord-force-recreate-<MID8#1>/mission-type/steps/implement.guidelines.md",
+                "kitty-specs/coord-force-recreate-<MID8#1>/mission-type/steps/implement.prompt.md",
+                "kitty-specs/coord-force-recreate-<MID8#1>/mission-type/steps/plan.guidelines.md",
+                "kitty-specs/coord-force-recreate-<MID8#1>/mission-type/steps/plan.prompt.md",
+                "kitty-specs/coord-force-recreate-<MID8#1>/mission-type/steps/retrospect.prompt.md",
+                "kitty-specs/coord-force-recreate-<MID8#1>/mission-type/steps/review.guidelines.md",
+                "kitty-specs/coord-force-recreate-<MID8#1>/mission-type/steps/review.prompt.md",
+                "kitty-specs/coord-force-recreate-<MID8#1>/mission-type/steps/specify.guidelines.md",
+                "kitty-specs/coord-force-recreate-<MID8#1>/mission-type/steps/specify.prompt.md",
+                "kitty-specs/coord-force-recreate-<MID8#1>/mission-type/steps/tasks-finalize.prompt.md",
+                "kitty-specs/coord-force-recreate-<MID8#1>/mission-type/steps/tasks-outline.prompt.md",
+                "kitty-specs/coord-force-recreate-<MID8#1>/mission-type/steps/tasks-packages.prompt.md",
+                "kitty-specs/coord-force-recreate-<MID8#1>/mission-type/steps/tasks.guidelines.md",
+                "kitty-specs/coord-force-recreate-<MID8#1>/mission-type/steps/tasks.prompt.md",
+                "kitty-specs/coord-force-recreate-<MID8#1>/mission-type/templates/plan-template.md",
+                "kitty-specs/coord-force-recreate-<MID8#1>/mission-type/templates/spec-template.md",
                 "kitty-specs/coord-force-recreate-<MID8#1>/tasks/.gitkeep",
                 "kitty-specs/coord-force-recreate-<MID8#1>/tasks/README.md"
               ]
@@ -464,6 +371,30 @@
             "tree": [
               "checklists/",
               "meta.json",
+              "mission-type/",
+              "mission-type/software-dev.mission-type.yaml",
+              "mission-type/steps/",
+              "mission-type/steps/accept.prompt.md",
+              "mission-type/steps/analyze.prompt.md",
+              "mission-type/steps/charter.prompt.md",
+              "mission-type/steps/discovery.prompt.md",
+              "mission-type/steps/implement.guidelines.md",
+              "mission-type/steps/implement.prompt.md",
+              "mission-type/steps/plan.guidelines.md",
+              "mission-type/steps/plan.prompt.md",
+              "mission-type/steps/retrospect.prompt.md",
+              "mission-type/steps/review.guidelines.md",
+              "mission-type/steps/review.prompt.md",
+              "mission-type/steps/specify.guidelines.md",
+              "mission-type/steps/specify.prompt.md",
+              "mission-type/steps/tasks-finalize.prompt.md",
+              "mission-type/steps/tasks-outline.prompt.md",
+              "mission-type/steps/tasks-packages.prompt.md",
+              "mission-type/steps/tasks.guidelines.md",
+              "mission-type/steps/tasks.prompt.md",
+              "mission-type/templates/",
+              "mission-type/templates/plan-template.md",
+              "mission-type/templates/spec-template.md",
               "research/",
               "spec.md",
               "tasks/",
@@ -492,6 +423,27 @@
               ],
               "paths": [
                 "kitty-specs/coord-coord-plain-<MID8#1>/meta.json",
+                "kitty-specs/coord-coord-plain-<MID8#1>/mission-type/software-dev.mission-type.yaml",
+                "kitty-specs/coord-coord-plain-<MID8#1>/mission-type/steps/accept.prompt.md",
+                "kitty-specs/coord-coord-plain-<MID8#1>/mission-type/steps/analyze.prompt.md",
+                "kitty-specs/coord-coord-plain-<MID8#1>/mission-type/steps/charter.prompt.md",
+                "kitty-specs/coord-coord-plain-<MID8#1>/mission-type/steps/discovery.prompt.md",
+                "kitty-specs/coord-coord-plain-<MID8#1>/mission-type/steps/implement.guidelines.md",
+                "kitty-specs/coord-coord-plain-<MID8#1>/mission-type/steps/implement.prompt.md",
+                "kitty-specs/coord-coord-plain-<MID8#1>/mission-type/steps/plan.guidelines.md",
+                "kitty-specs/coord-coord-plain-<MID8#1>/mission-type/steps/plan.prompt.md",
+                "kitty-specs/coord-coord-plain-<MID8#1>/mission-type/steps/retrospect.prompt.md",
+                "kitty-specs/coord-coord-plain-<MID8#1>/mission-type/steps/review.guidelines.md",
+                "kitty-specs/coord-coord-plain-<MID8#1>/mission-type/steps/review.prompt.md",
+                "kitty-specs/coord-coord-plain-<MID8#1>/mission-type/steps/specify.guidelines.md",
+                "kitty-specs/coord-coord-plain-<MID8#1>/mission-type/steps/specify.prompt.md",
+                "kitty-specs/coord-coord-plain-<MID8#1>/mission-type/steps/tasks-finalize.prompt.md",
+                "kitty-specs/coord-coord-plain-<MID8#1>/mission-type/steps/tasks-outline.prompt.md",
+                "kitty-specs/coord-coord-plain-<MID8#1>/mission-type/steps/tasks-packages.prompt.md",
+                "kitty-specs/coord-coord-plain-<MID8#1>/mission-type/steps/tasks.guidelines.md",
+                "kitty-specs/coord-coord-plain-<MID8#1>/mission-type/steps/tasks.prompt.md",
+                "kitty-specs/coord-coord-plain-<MID8#1>/mission-type/templates/plan-template.md",
+                "kitty-specs/coord-coord-plain-<MID8#1>/mission-type/templates/spec-template.md",
                 "kitty-specs/coord-coord-plain-<MID8#1>/tasks/.gitkeep",
                 "kitty-specs/coord-coord-plain-<MID8#1>/tasks/README.md"
               ]
@@ -645,6 +597,30 @@
             "tree": [
               "checklists/",
               "meta.json",
+              "mission-type/",
+              "mission-type/software-dev.mission-type.yaml",
+              "mission-type/steps/",
+              "mission-type/steps/accept.prompt.md",
+              "mission-type/steps/analyze.prompt.md",
+              "mission-type/steps/charter.prompt.md",
+              "mission-type/steps/discovery.prompt.md",
+              "mission-type/steps/implement.guidelines.md",
+              "mission-type/steps/implement.prompt.md",
+              "mission-type/steps/plan.guidelines.md",
+              "mission-type/steps/plan.prompt.md",
+              "mission-type/steps/retrospect.prompt.md",
+              "mission-type/steps/review.guidelines.md",
+              "mission-type/steps/review.prompt.md",
+              "mission-type/steps/specify.guidelines.md",
+              "mission-type/steps/specify.prompt.md",
+              "mission-type/steps/tasks-finalize.prompt.md",
+              "mission-type/steps/tasks-outline.prompt.md",
+              "mission-type/steps/tasks-packages.prompt.md",
+              "mission-type/steps/tasks.guidelines.md",
+              "mission-type/steps/tasks.prompt.md",
+              "mission-type/templates/",
+              "mission-type/templates/plan-template.md",
+              "mission-type/templates/spec-template.md",
               "research/",
               "spec.md",
               "tasks/",
@@ -673,6 +649,27 @@
               ],
               "paths": [
                 "kitty-specs/coord-coord-pr-bound-<MID8#1>/meta.json",
+                "kitty-specs/coord-coord-pr-bound-<MID8#1>/mission-type/software-dev.mission-type.yaml",
+                "kitty-specs/coord-coord-pr-bound-<MID8#1>/mission-type/steps/accept.prompt.md",
+                "kitty-specs/coord-coord-pr-bound-<MID8#1>/mission-type/steps/analyze.prompt.md",
+                "kitty-specs/coord-coord-pr-bound-<MID8#1>/mission-type/steps/charter.prompt.md",
+                "kitty-specs/coord-coord-pr-bound-<MID8#1>/mission-type/steps/discovery.prompt.md",
+                "kitty-specs/coord-coord-pr-bound-<MID8#1>/mission-type/steps/implement.guidelines.md",
+                "kitty-specs/coord-coord-pr-bound-<MID8#1>/mission-type/steps/implement.prompt.md",
+                "kitty-specs/coord-coord-pr-bound-<MID8#1>/mission-type/steps/plan.guidelines.md",
+                "kitty-specs/coord-coord-pr-bound-<MID8#1>/mission-type/steps/plan.prompt.md",
+                "kitty-specs/coord-coord-pr-bound-<MID8#1>/mission-type/steps/retrospect.prompt.md",
+                "kitty-specs/coord-coord-pr-bound-<MID8#1>/mission-type/steps/review.guidelines.md",
+                "kitty-specs/coord-coord-pr-bound-<MID8#1>/mission-type/steps/review.prompt.md",
+                "kitty-specs/coord-coord-pr-bound-<MID8#1>/mission-type/steps/specify.guidelines.md",
+                "kitty-specs/coord-coord-pr-bound-<MID8#1>/mission-type/steps/specify.prompt.md",
+                "kitty-specs/coord-coord-pr-bound-<MID8#1>/mission-type/steps/tasks-finalize.prompt.md",
+                "kitty-specs/coord-coord-pr-bound-<MID8#1>/mission-type/steps/tasks-outline.prompt.md",
+                "kitty-specs/coord-coord-pr-bound-<MID8#1>/mission-type/steps/tasks-packages.prompt.md",
+                "kitty-specs/coord-coord-pr-bound-<MID8#1>/mission-type/steps/tasks.guidelines.md",
+                "kitty-specs/coord-coord-pr-bound-<MID8#1>/mission-type/steps/tasks.prompt.md",
+                "kitty-specs/coord-coord-pr-bound-<MID8#1>/mission-type/templates/plan-template.md",
+                "kitty-specs/coord-coord-pr-bound-<MID8#1>/mission-type/templates/spec-template.md",
                 "kitty-specs/coord-coord-pr-bound-<MID8#1>/tasks/.gitkeep",
                 "kitty-specs/coord-coord-pr-bound-<MID8#1>/tasks/README.md"
               ]
@@ -829,6 +826,30 @@
             "tree": [
               "checklists/",
               "meta.json",
+              "mission-type/",
+              "mission-type/software-dev.mission-type.yaml",
+              "mission-type/steps/",
+              "mission-type/steps/accept.prompt.md",
+              "mission-type/steps/analyze.prompt.md",
+              "mission-type/steps/charter.prompt.md",
+              "mission-type/steps/discovery.prompt.md",
+              "mission-type/steps/implement.guidelines.md",
+              "mission-type/steps/implement.prompt.md",
+              "mission-type/steps/plan.guidelines.md",
+              "mission-type/steps/plan.prompt.md",
+              "mission-type/steps/retrospect.prompt.md",
+              "mission-type/steps/review.guidelines.md",
+              "mission-type/steps/review.prompt.md",
+              "mission-type/steps/specify.guidelines.md",
+              "mission-type/steps/specify.prompt.md",
+              "mission-type/steps/tasks-finalize.prompt.md",
+              "mission-type/steps/tasks-outline.prompt.md",
+              "mission-type/steps/tasks-packages.prompt.md",
+              "mission-type/steps/tasks.guidelines.md",
+              "mission-type/steps/tasks.prompt.md",
+              "mission-type/templates/",
+              "mission-type/templates/plan-template.md",
+              "mission-type/templates/spec-template.md",
               "research/",
               "spec.md",
               "tasks/",
@@ -857,6 +878,27 @@
               ],
               "paths": [
                 "kitty-specs/coord-coord-retention-<MID8#1>/meta.json",
+                "kitty-specs/coord-coord-retention-<MID8#1>/mission-type/software-dev.mission-type.yaml",
+                "kitty-specs/coord-coord-retention-<MID8#1>/mission-type/steps/accept.prompt.md",
+                "kitty-specs/coord-coord-retention-<MID8#1>/mission-type/steps/analyze.prompt.md",
+                "kitty-specs/coord-coord-retention-<MID8#1>/mission-type/steps/charter.prompt.md",
+                "kitty-specs/coord-coord-retention-<MID8#1>/mission-type/steps/discovery.prompt.md",
+                "kitty-specs/coord-coord-retention-<MID8#1>/mission-type/steps/implement.guidelines.md",
+                "kitty-specs/coord-coord-retention-<MID8#1>/mission-type/steps/implement.prompt.md",
+                "kitty-specs/coord-coord-retention-<MID8#1>/mission-type/steps/plan.guidelines.md",
+                "kitty-specs/coord-coord-retention-<MID8#1>/mission-type/steps/plan.prompt.md",
+                "kitty-specs/coord-coord-retention-<MID8#1>/mission-type/steps/retrospect.prompt.md",
+                "kitty-specs/coord-coord-retention-<MID8#1>/mission-type/steps/review.guidelines.md",
+                "kitty-specs/coord-coord-retention-<MID8#1>/mission-type/steps/review.prompt.md",
+                "kitty-specs/coord-coord-retention-<MID8#1>/mission-type/steps/specify.guidelines.md",
+                "kitty-specs/coord-coord-retention-<MID8#1>/mission-type/steps/specify.prompt.md",
+                "kitty-specs/coord-coord-retention-<MID8#1>/mission-type/steps/tasks-finalize.prompt.md",
+                "kitty-specs/coord-coord-retention-<MID8#1>/mission-type/steps/tasks-outline.prompt.md",
+                "kitty-specs/coord-coord-retention-<MID8#1>/mission-type/steps/tasks-packages.prompt.md",
+                "kitty-specs/coord-coord-retention-<MID8#1>/mission-type/steps/tasks.guidelines.md",
+                "kitty-specs/coord-coord-retention-<MID8#1>/mission-type/steps/tasks.prompt.md",
+                "kitty-specs/coord-coord-retention-<MID8#1>/mission-type/templates/plan-template.md",
+                "kitty-specs/coord-coord-retention-<MID8#1>/mission-type/templates/spec-template.md",
                 "kitty-specs/coord-coord-retention-<MID8#1>/tasks/.gitkeep",
                 "kitty-specs/coord-coord-retention-<MID8#1>/tasks/README.md"
               ]
@@ -1007,6 +1049,30 @@
             "tree": [
               "checklists/",
               "meta.json",
+              "mission-type/",
+              "mission-type/software-dev.mission-type.yaml",
+              "mission-type/steps/",
+              "mission-type/steps/accept.prompt.md",
+              "mission-type/steps/analyze.prompt.md",
+              "mission-type/steps/charter.prompt.md",
+              "mission-type/steps/discovery.prompt.md",
+              "mission-type/steps/implement.guidelines.md",
+              "mission-type/steps/implement.prompt.md",
+              "mission-type/steps/plan.guidelines.md",
+              "mission-type/steps/plan.prompt.md",
+              "mission-type/steps/retrospect.prompt.md",
+              "mission-type/steps/review.guidelines.md",
+              "mission-type/steps/review.prompt.md",
+              "mission-type/steps/specify.guidelines.md",
+              "mission-type/steps/specify.prompt.md",
+              "mission-type/steps/tasks-finalize.prompt.md",
+              "mission-type/steps/tasks-outline.prompt.md",
+              "mission-type/steps/tasks-packages.prompt.md",
+              "mission-type/steps/tasks.guidelines.md",
+              "mission-type/steps/tasks.prompt.md",
+              "mission-type/templates/",
+              "mission-type/templates/plan-template.md",
+              "mission-type/templates/spec-template.md",
               "research/",
               "spec.md",
               "tasks/",
@@ -1035,6 +1101,27 @@
               ],
               "paths": [
                 "kitty-specs/coord-coord-summary-<MID8#1>/meta.json",
+                "kitty-specs/coord-coord-summary-<MID8#1>/mission-type/software-dev.mission-type.yaml",
+                "kitty-specs/coord-coord-summary-<MID8#1>/mission-type/steps/accept.prompt.md",
+                "kitty-specs/coord-coord-summary-<MID8#1>/mission-type/steps/analyze.prompt.md",
+                "kitty-specs/coord-coord-summary-<MID8#1>/mission-type/steps/charter.prompt.md",
+                "kitty-specs/coord-coord-summary-<MID8#1>/mission-type/steps/discovery.prompt.md",
+                "kitty-specs/coord-coord-summary-<MID8#1>/mission-type/steps/implement.guidelines.md",
+                "kitty-specs/coord-coord-summary-<MID8#1>/mission-type/steps/implement.prompt.md",
+                "kitty-specs/coord-coord-summary-<MID8#1>/mission-type/steps/plan.guidelines.md",
+                "kitty-specs/coord-coord-summary-<MID8#1>/mission-type/steps/plan.prompt.md",
+                "kitty-specs/coord-coord-summary-<MID8#1>/mission-type/steps/retrospect.prompt.md",
+                "kitty-specs/coord-coord-summary-<MID8#1>/mission-type/steps/review.guidelines.md",
+                "kitty-specs/coord-coord-summary-<MID8#1>/mission-type/steps/review.prompt.md",
+                "kitty-specs/coord-coord-summary-<MID8#1>/mission-type/steps/specify.guidelines.md",
+                "kitty-specs/coord-coord-summary-<MID8#1>/mission-type/steps/specify.prompt.md",
+                "kitty-specs/coord-coord-summary-<MID8#1>/mission-type/steps/tasks-finalize.prompt.md",
+                "kitty-specs/coord-coord-summary-<MID8#1>/mission-type/steps/tasks-outline.prompt.md",
+                "kitty-specs/coord-coord-summary-<MID8#1>/mission-type/steps/tasks-packages.prompt.md",
+                "kitty-specs/coord-coord-summary-<MID8#1>/mission-type/steps/tasks.guidelines.md",
+                "kitty-specs/coord-coord-summary-<MID8#1>/mission-type/steps/tasks.prompt.md",
+                "kitty-specs/coord-coord-summary-<MID8#1>/mission-type/templates/plan-template.md",
+                "kitty-specs/coord-coord-summary-<MID8#1>/mission-type/templates/spec-template.md",
                 "kitty-specs/coord-coord-summary-<MID8#1>/tasks/.gitkeep",
                 "kitty-specs/coord-coord-summary-<MID8#1>/tasks/README.md"
               ]
@@ -1089,166 +1176,28 @@
     },
     "lanes_with_coord/documentation": {
       "outcome": {
-        "result": {
-          "canonical_repo_root": "<TMP>/repo",
-          "coordination_branch": "kitty/mission-coord-lanes-with-coord-documentation-<MID8#1>",
-          "coordination_branch_created": true,
-          "created_files": [
-            "<TMP>/repo/kitty-specs/coord-lanes-with-coord-documentation-<MID8#1>/spec.md",
-            "<TMP>/repo/kitty-specs/coord-lanes-with-coord-documentation-<MID8#1>/meta.json",
-            "<TMP>/repo/kitty-specs/coord-lanes-with-coord-documentation-<MID8#1>/tasks/README.md",
-            "<TMP>/repo/.worktrees/coord-lanes-with-coord-documentation-<MID8#1>-coord/kitty-specs/coord-lanes-with-coord-documentation-<MID8#1>/status.events.jsonl"
-          ],
-          "current_branch": "topic",
-          "feature_dir": "<TMP>/repo/kitty-specs/coord-lanes-with-coord-documentation-<MID8#1>",
-          "meta": {
-            "coordination_branch": "kitty/mission-coord-lanes-with-coord-documentation-<MID8#1>",
-            "created_at": "<TS>",
-            "flattened": false,
-            "friendly_name": "coord lanes with coord documentation",
-            "mid8": "<MID8#1>",
-            "mission_base_sha": "<MISSION_BASE_SHA>",
-            "mission_id": "<ULID#1>",
-            "mission_number": null,
-            "mission_slug": "coord-lanes-with-coord-documentation-<MID8#1>",
-            "mission_type": "documentation",
-            "purpose_context": "This mission advances coord lanes with coord documentation on topic so stakeholders can track the work from mission creation onward.",
-            "purpose_tldr": "coord lanes with coord documentation",
-            "slug": "coord-lanes-with-coord-documentation-<MID8#1>",
-            "target_branch": "topic",
-            "topology": "lanes_with_coord"
-          },
-          "mission_number": null,
-          "mission_slug": "coord-lanes-with-coord-documentation-<MID8#1>",
-          "origin_binding_attempted": false,
-          "origin_binding_error": null,
-          "origin_binding_succeeded": false,
-          "owned_checkout": null,
-          "target_branch": "topic",
-          "target_replacement": null,
-          "uncommitted_files": [
-            "<TMP>/repo/kitty-specs/coord-lanes-with-coord-documentation-<MID8#1>/spec.md"
-          ]
-        }
+        "error_code": "MISSION_DEFINITION_NOT_FOUND",
+        "exc_type": "MissionDefinitionNotFoundError",
+        "message": "No definition of Mission Type 'documentation' is supplied: .kittify/mission-types/documentation/ is absent. Supply the definition explicitly; no Mission Type is defined by default. Nothing was written."
       },
       "post": {
         "branches": [
-          "kitty/mission-coord-lanes-with-coord-documentation-<MID8#1>",
           "main",
           "topic"
         ],
         "head": {
-          "repo": "topic",
-          "repo/.worktrees/coord-lanes-with-coord-documentation-<MID8#1>-coord": "kitty/mission-coord-lanes-with-coord-documentation-<MID8#1>"
+          "repo": "topic"
         },
-        "missions": {
-          "repo/.worktrees/coord-lanes-with-coord-documentation-<MID8#1>-coord/kitty-specs/coord-lanes-with-coord-documentation-<MID8#1>": {
-            "tree": [
-              "status.events.jsonl"
-            ]
-          },
-          "repo/kitty-specs/coord-lanes-with-coord-documentation-<MID8#1>": {
-            "meta": {
-              "coordination_branch": "kitty/mission-coord-lanes-with-coord-documentation-<MID8#1>",
-              "created_at": "<TS>",
-              "documentation_state": {
-                "coverage_percentage": 0.0,
-                "divio_types_selected": [],
-                "generators_configured": [],
-                "iteration_mode": "initial",
-                "last_audit_date": null,
-                "target_audience": "developers"
-              },
-              "flattened": false,
-              "friendly_name": "coord lanes with coord documentation",
-              "mid8": "<MID8#1>",
-              "mission_base_sha": "<MISSION_BASE_SHA>",
-              "mission_id": "<ULID#1>",
-              "mission_number": null,
-              "mission_slug": "coord-lanes-with-coord-documentation-<MID8#1>",
-              "mission_type": "documentation",
-              "purpose_context": "This mission advances coord lanes with coord documentation on topic so stakeholders can track the work from mission creation onward.",
-              "purpose_tldr": "coord lanes with coord documentation",
-              "slug": "coord-lanes-with-coord-documentation-<MID8#1>",
-              "target_branch": "topic",
-              "topology": "lanes_with_coord"
-            },
-            "meta_key_order": [
-              "coordination_branch",
-              "created_at",
-              "documentation_state",
-              "flattened",
-              "friendly_name",
-              "mid8",
-              "mission_base_sha",
-              "mission_id",
-              "mission_number",
-              "mission_slug",
-              "mission_type",
-              "purpose_context",
-              "purpose_tldr",
-              "slug",
-              "target_branch",
-              "topology"
-            ],
-            "tree": [
-              "checklists/",
-              "meta.json",
-              "research/",
-              "spec.md",
-              "tasks/",
-              "tasks/.gitkeep",
-              "tasks/README.md"
-            ]
-          }
-        },
-        "new_commits": {
-          "kitty/mission-coord-lanes-with-coord-documentation-<MID8#1>": [
-            {
-              "message": [
-                "chore(coord-lanes-with-coord-documentation-<MID8#1>): record mission creation",
-                "",
-                "Spec-Kitty-Coordination-Seed: <ULID#1>"
-              ],
-              "paths": [
-                "kitty-specs/coord-lanes-with-coord-documentation-<MID8#1>/status.events.jsonl"
-              ]
-            }
-          ],
-          "topic": [
-            {
-              "message": [
-                "Add scaffold for mission coord-lanes-with-coord-documentation-<MID8#1>"
-              ],
-              "paths": [
-                "kitty-specs/coord-lanes-with-coord-documentation-<MID8#1>/meta.json",
-                "kitty-specs/coord-lanes-with-coord-documentation-<MID8#1>/tasks/.gitkeep",
-                "kitty-specs/coord-lanes-with-coord-documentation-<MID8#1>/tasks/README.md"
-              ]
-            }
-          ]
-        },
+        "missions": {},
+        "new_commits": {},
         "porcelain": {
-          "repo": [
-            "?? .worktrees/coord-lanes-with-coord-documentation-<MID8#1>-coord/",
-            "?? kitty-specs/coord-lanes-with-coord-documentation-<MID8#1>/spec.md"
-          ],
-          "repo/.worktrees/coord-lanes-with-coord-documentation-<MID8#1>-coord": []
+          "repo": []
         },
-        "status_log": {
-          "repo/.worktrees/coord-lanes-with-coord-documentation-<MID8#1>-coord/kitty-specs/coord-lanes-with-coord-documentation-<MID8#1>/status.events.jsonl": [
-            "MissionCreated",
-            "SpecifyStarted"
-          ]
-        },
+        "status_log": {},
         "worktrees": [
           {
             "branch": "topic",
             "path": "repo"
-          },
-          {
-            "branch": "kitty/mission-coord-lanes-with-coord-documentation-<MID8#1>",
-            "path": "repo/.worktrees/coord-lanes-with-coord-documentation-<MID8#1>-coord"
           }
         ]
       },
@@ -1372,6 +1321,30 @@
             "tree": [
               "checklists/",
               "meta.json",
+              "mission-type/",
+              "mission-type/software-dev.mission-type.yaml",
+              "mission-type/steps/",
+              "mission-type/steps/accept.prompt.md",
+              "mission-type/steps/analyze.prompt.md",
+              "mission-type/steps/charter.prompt.md",
+              "mission-type/steps/discovery.prompt.md",
+              "mission-type/steps/implement.guidelines.md",
+              "mission-type/steps/implement.prompt.md",
+              "mission-type/steps/plan.guidelines.md",
+              "mission-type/steps/plan.prompt.md",
+              "mission-type/steps/retrospect.prompt.md",
+              "mission-type/steps/review.guidelines.md",
+              "mission-type/steps/review.prompt.md",
+              "mission-type/steps/specify.guidelines.md",
+              "mission-type/steps/specify.prompt.md",
+              "mission-type/steps/tasks-finalize.prompt.md",
+              "mission-type/steps/tasks-outline.prompt.md",
+              "mission-type/steps/tasks-packages.prompt.md",
+              "mission-type/steps/tasks.guidelines.md",
+              "mission-type/steps/tasks.prompt.md",
+              "mission-type/templates/",
+              "mission-type/templates/plan-template.md",
+              "mission-type/templates/spec-template.md",
               "research/",
               "spec.md",
               "tasks/",
@@ -1400,6 +1373,27 @@
               ],
               "paths": [
                 "kitty-specs/coord-lanes-with-coord-plain-<MID8#1>/meta.json",
+                "kitty-specs/coord-lanes-with-coord-plain-<MID8#1>/mission-type/software-dev.mission-type.yaml",
+                "kitty-specs/coord-lanes-with-coord-plain-<MID8#1>/mission-type/steps/accept.prompt.md",
+                "kitty-specs/coord-lanes-with-coord-plain-<MID8#1>/mission-type/steps/analyze.prompt.md",
+                "kitty-specs/coord-lanes-with-coord-plain-<MID8#1>/mission-type/steps/charter.prompt.md",
+                "kitty-specs/coord-lanes-with-coord-plain-<MID8#1>/mission-type/steps/discovery.prompt.md",
+                "kitty-specs/coord-lanes-with-coord-plain-<MID8#1>/mission-type/steps/implement.guidelines.md",
+                "kitty-specs/coord-lanes-with-coord-plain-<MID8#1>/mission-type/steps/implement.prompt.md",
+                "kitty-specs/coord-lanes-with-coord-plain-<MID8#1>/mission-type/steps/plan.guidelines.md",
+                "kitty-specs/coord-lanes-with-coord-plain-<MID8#1>/mission-type/steps/plan.prompt.md",
+                "kitty-specs/coord-lanes-with-coord-plain-<MID8#1>/mission-type/steps/retrospect.prompt.md",
+                "kitty-specs/coord-lanes-with-coord-plain-<MID8#1>/mission-type/steps/review.guidelines.md",
+                "kitty-specs/coord-lanes-with-coord-plain-<MID8#1>/mission-type/steps/review.prompt.md",
+                "kitty-specs/coord-lanes-with-coord-plain-<MID8#1>/mission-type/steps/specify.guidelines.md",
+                "kitty-specs/coord-lanes-with-coord-plain-<MID8#1>/mission-type/steps/specify.prompt.md",
+                "kitty-specs/coord-lanes-with-coord-plain-<MID8#1>/mission-type/steps/tasks-finalize.prompt.md",
+                "kitty-specs/coord-lanes-with-coord-plain-<MID8#1>/mission-type/steps/tasks-outline.prompt.md",
+                "kitty-specs/coord-lanes-with-coord-plain-<MID8#1>/mission-type/steps/tasks-packages.prompt.md",
+                "kitty-specs/coord-lanes-with-coord-plain-<MID8#1>/mission-type/steps/tasks.guidelines.md",
+                "kitty-specs/coord-lanes-with-coord-plain-<MID8#1>/mission-type/steps/tasks.prompt.md",
+                "kitty-specs/coord-lanes-with-coord-plain-<MID8#1>/mission-type/templates/plan-template.md",
+                "kitty-specs/coord-lanes-with-coord-plain-<MID8#1>/mission-type/templates/spec-template.md",
                 "kitty-specs/coord-lanes-with-coord-plain-<MID8#1>/tasks/.gitkeep",
                 "kitty-specs/coord-lanes-with-coord-plain-<MID8#1>/tasks/README.md"
               ]
@@ -1553,6 +1547,30 @@
             "tree": [
               "checklists/",
               "meta.json",
+              "mission-type/",
+              "mission-type/software-dev.mission-type.yaml",
+              "mission-type/steps/",
+              "mission-type/steps/accept.prompt.md",
+              "mission-type/steps/analyze.prompt.md",
+              "mission-type/steps/charter.prompt.md",
+              "mission-type/steps/discovery.prompt.md",
+              "mission-type/steps/implement.guidelines.md",
+              "mission-type/steps/implement.prompt.md",
+              "mission-type/steps/plan.guidelines.md",
+              "mission-type/steps/plan.prompt.md",
+              "mission-type/steps/retrospect.prompt.md",
+              "mission-type/steps/review.guidelines.md",
+              "mission-type/steps/review.prompt.md",
+              "mission-type/steps/specify.guidelines.md",
+              "mission-type/steps/specify.prompt.md",
+              "mission-type/steps/tasks-finalize.prompt.md",
+              "mission-type/steps/tasks-outline.prompt.md",
+              "mission-type/steps/tasks-packages.prompt.md",
+              "mission-type/steps/tasks.guidelines.md",
+              "mission-type/steps/tasks.prompt.md",
+              "mission-type/templates/",
+              "mission-type/templates/plan-template.md",
+              "mission-type/templates/spec-template.md",
               "research/",
               "spec.md",
               "tasks/",
@@ -1581,6 +1599,27 @@
               ],
               "paths": [
                 "kitty-specs/coord-lanes-with-coord-pr-bound-<MID8#1>/meta.json",
+                "kitty-specs/coord-lanes-with-coord-pr-bound-<MID8#1>/mission-type/software-dev.mission-type.yaml",
+                "kitty-specs/coord-lanes-with-coord-pr-bound-<MID8#1>/mission-type/steps/accept.prompt.md",
+                "kitty-specs/coord-lanes-with-coord-pr-bound-<MID8#1>/mission-type/steps/analyze.prompt.md",
+                "kitty-specs/coord-lanes-with-coord-pr-bound-<MID8#1>/mission-type/steps/charter.prompt.md",
+                "kitty-specs/coord-lanes-with-coord-pr-bound-<MID8#1>/mission-type/steps/discovery.prompt.md",
+                "kitty-specs/coord-lanes-with-coord-pr-bound-<MID8#1>/mission-type/steps/implement.guidelines.md",
+                "kitty-specs/coord-lanes-with-coord-pr-bound-<MID8#1>/mission-type/steps/implement.prompt.md",
+                "kitty-specs/coord-lanes-with-coord-pr-bound-<MID8#1>/mission-type/steps/plan.guidelines.md",
+                "kitty-specs/coord-lanes-with-coord-pr-bound-<MID8#1>/mission-type/steps/plan.prompt.md",
+                "kitty-specs/coord-lanes-with-coord-pr-bound-<MID8#1>/mission-type/steps/retrospect.prompt.md",
+                "kitty-specs/coord-lanes-with-coord-pr-bound-<MID8#1>/mission-type/steps/review.guidelines.md",
+                "kitty-specs/coord-lanes-with-coord-pr-bound-<MID8#1>/mission-type/steps/review.prompt.md",
+                "kitty-specs/coord-lanes-with-coord-pr-bound-<MID8#1>/mission-type/steps/specify.guidelines.md",
+                "kitty-specs/coord-lanes-with-coord-pr-bound-<MID8#1>/mission-type/steps/specify.prompt.md",
+                "kitty-specs/coord-lanes-with-coord-pr-bound-<MID8#1>/mission-type/steps/tasks-finalize.prompt.md",
+                "kitty-specs/coord-lanes-with-coord-pr-bound-<MID8#1>/mission-type/steps/tasks-outline.prompt.md",
+                "kitty-specs/coord-lanes-with-coord-pr-bound-<MID8#1>/mission-type/steps/tasks-packages.prompt.md",
+                "kitty-specs/coord-lanes-with-coord-pr-bound-<MID8#1>/mission-type/steps/tasks.guidelines.md",
+                "kitty-specs/coord-lanes-with-coord-pr-bound-<MID8#1>/mission-type/steps/tasks.prompt.md",
+                "kitty-specs/coord-lanes-with-coord-pr-bound-<MID8#1>/mission-type/templates/plan-template.md",
+                "kitty-specs/coord-lanes-with-coord-pr-bound-<MID8#1>/mission-type/templates/spec-template.md",
                 "kitty-specs/coord-lanes-with-coord-pr-bound-<MID8#1>/tasks/.gitkeep",
                 "kitty-specs/coord-lanes-with-coord-pr-bound-<MID8#1>/tasks/README.md"
               ]
@@ -1737,6 +1776,30 @@
             "tree": [
               "checklists/",
               "meta.json",
+              "mission-type/",
+              "mission-type/software-dev.mission-type.yaml",
+              "mission-type/steps/",
+              "mission-type/steps/accept.prompt.md",
+              "mission-type/steps/analyze.prompt.md",
+              "mission-type/steps/charter.prompt.md",
+              "mission-type/steps/discovery.prompt.md",
+              "mission-type/steps/implement.guidelines.md",
+              "mission-type/steps/implement.prompt.md",
+              "mission-type/steps/plan.guidelines.md",
+              "mission-type/steps/plan.prompt.md",
+              "mission-type/steps/retrospect.prompt.md",
+              "mission-type/steps/review.guidelines.md",
+              "mission-type/steps/review.prompt.md",
+              "mission-type/steps/specify.guidelines.md",
+              "mission-type/steps/specify.prompt.md",
+              "mission-type/steps/tasks-finalize.prompt.md",
+              "mission-type/steps/tasks-outline.prompt.md",
+              "mission-type/steps/tasks-packages.prompt.md",
+              "mission-type/steps/tasks.guidelines.md",
+              "mission-type/steps/tasks.prompt.md",
+              "mission-type/templates/",
+              "mission-type/templates/plan-template.md",
+              "mission-type/templates/spec-template.md",
               "research/",
               "spec.md",
               "tasks/",
@@ -1765,6 +1828,27 @@
               ],
               "paths": [
                 "kitty-specs/coord-lanes-with-coord-retention-<MID8#1>/meta.json",
+                "kitty-specs/coord-lanes-with-coord-retention-<MID8#1>/mission-type/software-dev.mission-type.yaml",
+                "kitty-specs/coord-lanes-with-coord-retention-<MID8#1>/mission-type/steps/accept.prompt.md",
+                "kitty-specs/coord-lanes-with-coord-retention-<MID8#1>/mission-type/steps/analyze.prompt.md",
+                "kitty-specs/coord-lanes-with-coord-retention-<MID8#1>/mission-type/steps/charter.prompt.md",
+                "kitty-specs/coord-lanes-with-coord-retention-<MID8#1>/mission-type/steps/discovery.prompt.md",
+                "kitty-specs/coord-lanes-with-coord-retention-<MID8#1>/mission-type/steps/implement.guidelines.md",
+                "kitty-specs/coord-lanes-with-coord-retention-<MID8#1>/mission-type/steps/implement.prompt.md",
+                "kitty-specs/coord-lanes-with-coord-retention-<MID8#1>/mission-type/steps/plan.guidelines.md",
+                "kitty-specs/coord-lanes-with-coord-retention-<MID8#1>/mission-type/steps/plan.prompt.md",
+                "kitty-specs/coord-lanes-with-coord-retention-<MID8#1>/mission-type/steps/retrospect.prompt.md",
+                "kitty-specs/coord-lanes-with-coord-retention-<MID8#1>/mission-type/steps/review.guidelines.md",
+                "kitty-specs/coord-lanes-with-coord-retention-<MID8#1>/mission-type/steps/review.prompt.md",
+                "kitty-specs/coord-lanes-with-coord-retention-<MID8#1>/mission-type/steps/specify.guidelines.md",
+                "kitty-specs/coord-lanes-with-coord-retention-<MID8#1>/mission-type/steps/specify.prompt.md",
+                "kitty-specs/coord-lanes-with-coord-retention-<MID8#1>/mission-type/steps/tasks-finalize.prompt.md",
+                "kitty-specs/coord-lanes-with-coord-retention-<MID8#1>/mission-type/steps/tasks-outline.prompt.md",
+                "kitty-specs/coord-lanes-with-coord-retention-<MID8#1>/mission-type/steps/tasks-packages.prompt.md",
+                "kitty-specs/coord-lanes-with-coord-retention-<MID8#1>/mission-type/steps/tasks.guidelines.md",
+                "kitty-specs/coord-lanes-with-coord-retention-<MID8#1>/mission-type/steps/tasks.prompt.md",
+                "kitty-specs/coord-lanes-with-coord-retention-<MID8#1>/mission-type/templates/plan-template.md",
+                "kitty-specs/coord-lanes-with-coord-retention-<MID8#1>/mission-type/templates/spec-template.md",
                 "kitty-specs/coord-lanes-with-coord-retention-<MID8#1>/tasks/.gitkeep",
                 "kitty-specs/coord-lanes-with-coord-retention-<MID8#1>/tasks/README.md"
               ]
@@ -1915,6 +1999,30 @@
             "tree": [
               "checklists/",
               "meta.json",
+              "mission-type/",
+              "mission-type/software-dev.mission-type.yaml",
+              "mission-type/steps/",
+              "mission-type/steps/accept.prompt.md",
+              "mission-type/steps/analyze.prompt.md",
+              "mission-type/steps/charter.prompt.md",
+              "mission-type/steps/discovery.prompt.md",
+              "mission-type/steps/implement.guidelines.md",
+              "mission-type/steps/implement.prompt.md",
+              "mission-type/steps/plan.guidelines.md",
+              "mission-type/steps/plan.prompt.md",
+              "mission-type/steps/retrospect.prompt.md",
+              "mission-type/steps/review.guidelines.md",
+              "mission-type/steps/review.prompt.md",
+              "mission-type/steps/specify.guidelines.md",
+              "mission-type/steps/specify.prompt.md",
+              "mission-type/steps/tasks-finalize.prompt.md",
+              "mission-type/steps/tasks-outline.prompt.md",
+              "mission-type/steps/tasks-packages.prompt.md",
+              "mission-type/steps/tasks.guidelines.md",
+              "mission-type/steps/tasks.prompt.md",
+              "mission-type/templates/",
+              "mission-type/templates/plan-template.md",
+              "mission-type/templates/spec-template.md",
               "research/",
               "spec.md",
               "tasks/",
@@ -1943,6 +2051,27 @@
               ],
               "paths": [
                 "kitty-specs/coord-lanes-with-coord-summary-<MID8#1>/meta.json",
+                "kitty-specs/coord-lanes-with-coord-summary-<MID8#1>/mission-type/software-dev.mission-type.yaml",
+                "kitty-specs/coord-lanes-with-coord-summary-<MID8#1>/mission-type/steps/accept.prompt.md",
+                "kitty-specs/coord-lanes-with-coord-summary-<MID8#1>/mission-type/steps/analyze.prompt.md",
+                "kitty-specs/coord-lanes-with-coord-summary-<MID8#1>/mission-type/steps/charter.prompt.md",
+                "kitty-specs/coord-lanes-with-coord-summary-<MID8#1>/mission-type/steps/discovery.prompt.md",
+                "kitty-specs/coord-lanes-with-coord-summary-<MID8#1>/mission-type/steps/implement.guidelines.md",
+                "kitty-specs/coord-lanes-with-coord-summary-<MID8#1>/mission-type/steps/implement.prompt.md",
+                "kitty-specs/coord-lanes-with-coord-summary-<MID8#1>/mission-type/steps/plan.guidelines.md",
+                "kitty-specs/coord-lanes-with-coord-summary-<MID8#1>/mission-type/steps/plan.prompt.md",
+                "kitty-specs/coord-lanes-with-coord-summary-<MID8#1>/mission-type/steps/retrospect.prompt.md",
+                "kitty-specs/coord-lanes-with-coord-summary-<MID8#1>/mission-type/steps/review.guidelines.md",
+                "kitty-specs/coord-lanes-with-coord-summary-<MID8#1>/mission-type/steps/review.prompt.md",
+                "kitty-specs/coord-lanes-with-coord-summary-<MID8#1>/mission-type/steps/specify.guidelines.md",
+                "kitty-specs/coord-lanes-with-coord-summary-<MID8#1>/mission-type/steps/specify.prompt.md",
+                "kitty-specs/coord-lanes-with-coord-summary-<MID8#1>/mission-type/steps/tasks-finalize.prompt.md",
+                "kitty-specs/coord-lanes-with-coord-summary-<MID8#1>/mission-type/steps/tasks-outline.prompt.md",
+                "kitty-specs/coord-lanes-with-coord-summary-<MID8#1>/mission-type/steps/tasks-packages.prompt.md",
+                "kitty-specs/coord-lanes-with-coord-summary-<MID8#1>/mission-type/steps/tasks.guidelines.md",
+                "kitty-specs/coord-lanes-with-coord-summary-<MID8#1>/mission-type/steps/tasks.prompt.md",
+                "kitty-specs/coord-lanes-with-coord-summary-<MID8#1>/mission-type/templates/plan-template.md",
+                "kitty-specs/coord-lanes-with-coord-summary-<MID8#1>/mission-type/templates/spec-template.md",
                 "kitty-specs/coord-lanes-with-coord-summary-<MID8#1>/tasks/.gitkeep",
                 "kitty-specs/coord-lanes-with-coord-summary-<MID8#1>/tasks/README.md"
               ]

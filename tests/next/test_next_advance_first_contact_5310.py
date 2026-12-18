@@ -18,7 +18,7 @@ import pytest
 from runtime.next.decision import Decision, DecisionKind
 from specify_cli.status.models import Lane
 from tests.next.test_finalized_task_routing import _scaffold
-from tests.runtime._next_mission_scaffold import analysis_is_current, provision_mission_type_activations
+from tests.runtime._next_mission_scaffold import analysis_is_current
 
 pytestmark = [pytest.mark.git_repo, pytest.mark.regression]
 
@@ -32,10 +32,9 @@ def _finalized_board(
     *,
     dependencies: dict[str, list[str]] | None = None,
 ) -> tuple[Path, str]:
-    """Finalized board with the mission type activated (prompt resolution is real)."""
+    """Finalized board whose Mission recorded its definition (prompt resolution is real)."""
     repo.mkdir()
     feature_dir, mission_slug = _scaffold(repo, wps, dependencies=dependencies)
-    provision_mission_type_activations(repo, "software-dev")
     return feature_dir, mission_slug
 
 

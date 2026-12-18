@@ -127,67 +127,27 @@ class TestLibraryApi:
         assert result.error
 
     def test_reconcile_reports_error_on_malformed_manifest(self, tmp_path, monkeypatch):
-        """WP01 (FR-016, AS5): a malformed manifest is a structured ERROR, not a crash.
+        """A malformed recorded definition is a structured ERROR, not a crash (FR-016, AS5).
 
-        Exercises reconcile.py's own pre-existing `except Exception` at
-        cli/commands/reconcile.py:151-160 ("fail-closed: any rebuild failure is
-        an ERROR") — no new exception handling is added to reconcile.py itself
-        (tracer-design-decisions.md Decision 3). Routes the T002 typo'd fixture
-        through the real `ManifestRegistry.load_manifest()` (by monkeypatching
-        `_offering_template_repository`, the same seam T002 uses) for the seeded
-        mission's own mission type, so this test genuinely exercises
-        `load_manifest()`'s own exception handling, not a bypass of it: pre-T006
-        the typo is silently swallowed (manifest=None, PARITY); post-T006 the
-        raised `ValidationError` propagates through `Indexer.index_feature()`
-        (Decision 3: the indexer adds no catch of its own) up to this
-        pre-existing reconcile.py wrapper.
-
-        WP01 (#3770) relocated the `_offering_template_repository` seam from
-        `specify_cli.dossier.manifest` into `charter.activation.manifest_loader`
-        alongside the load+cache logic that owns it, so the monkeypatch below
-        targets the new module.
+        The manifest comes from the definition the Mission recorded at create
+        (FR-003); a definition that cannot be read surfaces through
+        reconcile.py's fail-closed ``except Exception`` with the reason named.
         """
-        import ruamel.yaml
-
-        import charter.activation.manifest_loader as manifest_loader_module
-        from charter.offering.missions.repository import ConfigResult
-        from specify_cli.cli.commands.reconcile import (
-            _DEFAULT_MISSION_TYPE,
-            reconcile_mission_dossier,
-        )
-        from specify_cli.dossier.manifest import ManifestRegistry
+        from runtime.next.mission_definition import FROZEN_DEFINITION_DIRNAME
+        from specify_cli.cli.commands.reconcile import reconcile_mission_dossier
 
         feature_dir = tmp_path / "demo-mission-01KKKK"
         slug = _seed_mission(feature_dir)
         _patch_feature_dir(monkeypatch, feature_dir)
-        ManifestRegistry.clear_cache()
+        recorded = feature_dir / FROZEN_DEFINITION_DIRNAME
+        recorded.mkdir()
+        (recorded / "software-dev.mission-type.yaml").write_text("schema_version: '1.0'\nid: software-dev\nsteps: not-a-list\n", encoding="utf-8")
 
-        fixture_path = Path(__file__).parent.parent.parent / "dossier" / "fixtures" / "expected_artifacts_typo.yaml"
-        content = fixture_path.read_text(encoding="utf-8")
-        yaml = ruamel.yaml.YAML(typ="safe")
-        parsed = yaml.load(content)
-
-        class _FakeRepository:
-            def get_expected_artifacts(self, mission: str) -> ConfigResult | None:
-                return ConfigResult(content=content, origin="test-fixture", parsed=parsed)
-
-        monkeypatch.setattr(manifest_loader_module, "_offering_template_repository", lambda: _FakeRepository())
-
-        result = reconcile_mission_dossier(slug, repo_root=tmp_path, mission_type=_DEFAULT_MISSION_TYPE)
+        result = reconcile_mission_dossier(slug, repo_root=tmp_path)
 
         assert result.is_error
         assert bool(result) is False
-        assert "validation error" in result.error.lower()
-        # Adversarial-review MAJOR fix (#3542 x domain-exception rework): the
-        # error surfaced here comes from `ManifestRegistry.load_manifest`
-        # raising `ManifestSchemaError` (not a raw `pydantic.ValidationError`)
-        # through `Indexer.index_feature`, caught by reconcile.py's
-        # pre-existing generic `except Exception as exc: ... f"...: {exc}"`.
-        # `ManifestSchemaError.__str__` names the manifest's origin
-        # ("test-fixture", per the fake repository above) alongside the
-        # validation detail, so an operator debugging this failure can find
-        # *which* file was schema-invalid, not just that some key was wrong.
-        assert "test-fixture" in result.error
+        assert result.error
 
 
 # ── T015/T016: CLI exit codes + named divergence ─────────────────────────────

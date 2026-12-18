@@ -301,7 +301,7 @@ def test_managed_provisioning_package_three_families_retains_bytes(
     consent = original.project_skills.consent
     installation = assess_skill_installation(
         AssessmentInputs(original.project_skills.root, projected=provisioning, consent=consent), registry, ("codex",),
-        runtime=True, commands=True, command_agent_keys=["claude"],
+        commands=True, command_agent_keys=["claude"],
     )
     assert installation.global_assets.complete and installation.project_skills.complete
     def forbidden(*args: object, **kwargs: object) -> None:
@@ -1205,7 +1205,6 @@ def _shared_parent_case(
         AssessmentInputs(root, projected=provisioning, consent=consent),
         registry,
         ("codex",),
-        runtime=True,
         commands=True,
         command_agent_keys=slash_agents,
     )
@@ -1343,7 +1342,7 @@ def test_shared_parent_composition_cold_real_owners(
     from specify_cli.tool_surface.operations import AssessmentInputs
 
     ordinary = AssessmentInputs(commands.root, consent=consent)
-    next_pair = assess_skill_installation(ordinary, SkillRegistry.from_package(), ("codex",), runtime=True, commands=True, command_agent_keys=[])
+    next_pair = assess_skill_installation(ordinary, SkillRegistry.from_package(), ("codex",), commands=True, command_agent_keys=[])
     next_commands = prepare_commands(ordinary, ("codex",), prune=True)
     repeat = provider.compose_installation(next_pair, next_commands)
     assert not repeat.effects

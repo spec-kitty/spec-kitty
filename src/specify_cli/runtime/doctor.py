@@ -25,56 +25,6 @@ class DoctorCheck:
     severity: str  # "error", "warning", "info"
 
 
-def check_global_runtime_exists() -> DoctorCheck:
-    """Check if ~/.kittify/ exists (1A-11)."""
-    home = get_kittify_home()
-    if home.is_dir():
-        return DoctorCheck("global_runtime_exists", True, f"{home} exists", "info")
-    return DoctorCheck(
-        "global_runtime_exists",
-        False,
-        f"Missing global runtime: {home}",
-        "error",
-    )
-
-
-def check_version_lock() -> DoctorCheck:
-    """Check if version.lock matches CLI version (1A-12)."""
-    home = get_kittify_home()
-    version_file = home / "cache" / "version.lock"
-    if not version_file.exists():
-        return DoctorCheck(
-            "version_lock",
-            False,
-            "version.lock missing (incomplete update?)",
-            "warning",
-        )
-    from specify_cli import __version__
-
-    try:
-        stored = version_file.read_text(encoding="utf-8").strip()
-    except (OSError, UnicodeDecodeError) as exc:
-        return DoctorCheck(
-            "version_lock",
-            False,
-            f"Cannot read version lock {version_file}: {exc}",
-            "warning",
-        )
-    if stored == __version__:
-        return DoctorCheck(
-            "version_lock",
-            True,
-            f"Version lock: {stored} (matches CLI)",
-            "info",
-        )
-    return DoctorCheck(
-        "version_lock",
-        False,
-        f"Version mismatch: lock={stored}, CLI={__version__}",
-        "warning",
-    )
-
-
 def check_stale_legacy_assets(project_dir: Path) -> DoctorCheck:
     """Count legacy shared assets in project .kittify/ (1A-10)."""
     kittify = project_dir / ".kittify"
@@ -278,10 +228,9 @@ def run_global_checks(
     Returns:
         List of DoctorCheck results.
     """
-    checks = [
-        check_global_runtime_exists(),
-        check_version_lock(),
-    ]
+    # The global runtime-asset bootstrap is gone (ADR-0007 I-2): ``~/.kittify`` holds no
+    # mission assets and no ``cache/version.lock``, so there is no global runtime to check.
+    checks: list[DoctorCheck] = []
     if project_dir:
         checks.append(check_stale_legacy_assets(project_dir))
     return checks

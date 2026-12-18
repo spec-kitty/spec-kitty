@@ -70,18 +70,3 @@ def test_planner_resolve_workflow_raises_typed(tmp_path: Path, meta_text: str) -
     mission_dir = _seed(tmp_path, meta_text)
     with pytest.raises(MissionMetaReadError, match="fail-closed"):
         _resolve_workflow_for_mission(mission_dir)
-
-
-@pytest.mark.parametrize("meta_text", _CASES, ids=_CASE_IDS)
-def test_runtime_bridge_workflow_template_raises_typed(tmp_path: Path, meta_text: str) -> None:
-    """``runtime_bridge_io._workflow_runtime_template`` raises MissionMetaReadError.
-
-    The corrupt meta is hit either at this module's own routed read or at the
-    read-side seam it resolves through (``read_primary_meta``, routed in the
-    same pass) — both raise the same typed error, never a raw ``ValueError``.
-    """
-    from runtime.next.runtime_bridge_io import _workflow_runtime_template
-
-    _seed(tmp_path, meta_text)
-    with pytest.raises(MissionMetaReadError, match="fail-closed"):
-        _workflow_runtime_template(_SLUG, "software-dev", tmp_path, "software-dev")

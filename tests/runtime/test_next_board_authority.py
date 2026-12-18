@@ -78,8 +78,6 @@ _GUARD_TESTS: frozenset[str] = frozenset(
 # cannot be masked by the guard tests themselves.
 _EXPECTED_BOARD_AUTHORITY_TESTS: frozenset[str] = frozenset(
     {
-        "test_research_fail_closed_default_direct_call",
-        "test_documentation_fail_closed_default_direct_call",
         "test_review_reject_redispatches_implement_single_branch",
         "test_coord_implement_dispatch_reaches_wp01",
         "test_review_reject_redispatches_implement_coord_family",
@@ -100,7 +98,7 @@ _EXPECTED_BOARD_AUTHORITY_TESTS: frozenset[str] = frozenset(
 # parametrized x2, giving 17 collected nodes. (#5166 added
 # ``test_deleted_coord_branch_surfaces_flatten_blocked_reason``, re-homed here
 # from the retired ``test_bridge_parity`` location #5104 split.)
-_EXPECTED_BOARD_AUTHORITY_NODES = 17
+_EXPECTED_BOARD_AUTHORITY_NODES = 15  # the 2 fail-closed composition cases went with the composition path
 
 
 def _is_oracle_module(module: str) -> bool:
@@ -241,24 +239,6 @@ def test_board_authority_tests_never_set_up_the_oracle_fixture() -> None:
 # tests/integration/test_research_runtime_walk.py::
 # test_unknown_research_action_fails_closed.
 # ---------------------------------------------------------------------------
-
-
-def test_research_fail_closed_default_direct_call(tmp_path: Path) -> None:
-    from runtime.next.runtime_bridge_composition import _check_composed_action_guard
-
-    feature_dir = tmp_path / "kitty-specs" / "research-fail-closed"
-    feature_dir.mkdir(parents=True)
-    failures = _check_composed_action_guard("totally-unknown-action", feature_dir, mission="research")
-    assert failures == ["No guard registered for research action: totally-unknown-action"]
-
-
-def test_documentation_fail_closed_default_direct_call(tmp_path: Path) -> None:
-    from runtime.next.runtime_bridge_composition import _check_composed_action_guard
-
-    feature_dir = tmp_path / "kitty-specs" / "documentation-fail-closed"
-    feature_dir.mkdir(parents=True)
-    failures = _check_composed_action_guard("totally-unknown-action", feature_dir, mission="documentation")
-    assert failures == ["No guard registered for documentation action: totally-unknown-action"]
 
 
 # ===========================================================================

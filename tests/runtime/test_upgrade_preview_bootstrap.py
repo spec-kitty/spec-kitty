@@ -16,7 +16,7 @@ from typing import Any, cast
 import pytest
 from typer.main import get_command
 
-from specify_cli.runtime import agent_commands, agent_skills, bootstrap
+from specify_cli.runtime import agent_commands, agent_skills
 from specify_cli.runtime.asset_preparation import apply_assets, recheck_assets
 from specify_cli.skills.registry import SkillRegistry
 from specify_cli.tool_surface.operations import ApplyConsent, OwnerAssessment
@@ -122,24 +122,6 @@ def skill_source(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     return source
 
 
-def test_existing_runtime_repairs_current_marker_missing_content(
-    owner_home: Path,
-    tmp_path: Path,
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    source = tmp_path / "package/missions"
-    (source / "software-dev").mkdir(parents=True)
-    (source / "software-dev/templates").mkdir()
-    (source / "software-dev/templates/spec.md").write_text("# Specification\n")
-    (source / "software-dev/mission.yaml").write_text("mission: software-dev\n")
-    monkeypatch.setenv("SPEC_KITTY_TEMPLATE_ROOT", str(source))
-    cache = owner_home / ".kittify/cache"
-    cache.mkdir(parents=True)
-    (cache / "version.lock").write_text(bootstrap._get_cli_version())
-    bootstrap.ensure_runtime()
-    assert (owner_home / ".kittify/missions/software-dev/mission.yaml").is_file()
-
-
 def test_existing_skills_repair_current_marker_missing_content(
     owner_home: Path,
     skill_source: Path,
@@ -149,21 +131,6 @@ def test_existing_skills_repair_current_marker_missing_content(
     missing.unlink()
     agent_skills.ensure_global_agent_skills()
     assert missing.is_file(), "Current stamp must not conceal missing required content"
-
-
-def test_existing_skills_writer_keeps_coordinated_scope_skills_only(owner_home: Path, skill_source: Path) -> None:
-    agent_skills.ensure_global_agent_skills()
-    assert (owner_home / ".agents/skills/spec-kitty/SKILL.md").is_file()
-    cache = owner_home / ".kittify/cache"
-    assert (cache / "global_skills-assets.json").is_file()
-    assert not (owner_home / ".kittify/missions").exists()
-    assert not (cache / "version.lock").exists()
-    assert not (cache / "runtime_bootstrap-assets.json").exists()
-    assert not (cache / "slash_commands-assets.json").exists()
-    assert not agent_commands.get_global_command_dir("claude").exists()
-    before = snapshot({"home": owner_home})
-    agent_skills.ensure_global_agent_skills()
-    assert_unchanged(before, snapshot({"home": owner_home}))
 
 
 def test_existing_commands_preserve_unknown_prefixed_link(owner_home: Path) -> None:
@@ -284,31 +251,6 @@ def _apply_exact(assessment: OwnerAssessment) -> None:
     assert expected == observed
     omitted = next(iter(expected))
     assert expected - {omitted} != observed, "The oracle must reject an omitted physical effect"
-
-
-@pytest.mark.parametrize("owner", ["runtime", "commands", "skills"])
-def test_owner_assessment_is_pure_exact_and_repeat_no_churn(
-    owner: str,
-    owner_home: Path,
-    skill_source: Path,
-) -> None:
-    assessors: dict[str, Callable[[], OwnerAssessment]] = {
-        "runtime": bootstrap.assess_runtime,
-        "commands": lambda: agent_commands.assess_global_agent_commands(agent_keys=["claude"]),
-        "skills": agent_skills.assess_global_agent_skills,
-    }
-    before = snapshot({"home": owner_home})
-    assessment = assessors[owner]()
-    assert_unchanged(before, snapshot({"home": owner_home}))
-    _apply_exact(assessment)
-    before = snapshot({"home": owner_home})
-    second = assessors[owner]()
-    assert second.complete and not second.effects
-    with recheck_assets(second) as diagnostics:
-        assert not diagnostics
-        result = apply_assets(second, ApplyConsent(automatic=True))
-    assert result.outcome == "skipped"
-    assert_unchanged(before, snapshot({"home": owner_home}))
 
 
 @pytest.mark.parametrize("change", ["source", "destination", "parent", "environment"])
@@ -458,29 +400,6 @@ def _wp01_owner_observer(log: Path) -> Iterator[None]:
         finally:
             sys.dont_write_bytecode = previous_dont_write
             active = False
-
-
-def test_wp01_write_observer_denies_controls_and_all_owner_preparations(
-    owner_home: Path,
-    skill_source: Path,
-    tmp_path: Path,
-) -> None:
-    control = tmp_path / "denied-control.log"
-    with _wp01_owner_observer(control), pytest.raises(PermissionError, match="Observed write attempt"):
-        (owner_home / "forbidden").write_text("write-delete must be observed")
-    assert json.loads(control.read_text())["event"] == "open"
-    assert not (owner_home / "forbidden").exists()
-    log = tmp_path / "assessment-observer.log"
-    before = snapshot({"home": owner_home})
-    with _wp01_owner_observer(log):
-        assessments = (
-            bootstrap.assess_runtime(),
-            agent_commands.assess_global_agent_commands(agent_keys=["claude"]),
-            agent_skills.assess_global_agent_skills(),
-        )
-    assert all(a.complete and a.effects for a in assessments)
-    assert log.read_bytes() == b""
-    assert_unchanged(before, snapshot({"home": owner_home}))
 
 
 def test_actual_slash_dispatch_retains_empty_selection_and_caller_root(owner_home: Path, tmp_path: Path) -> None:
@@ -738,7 +657,7 @@ def _caller_skill_assessment(registry: SkillRegistry, agents: list[str]) -> Owne
     from specify_cli.runtime.asset_preparation import assess_global_assets
 
     selection = agent_skills.GlobalSkillSelection(skills=registry.discover_skills(), agent_keys=agents)
-    return assess_global_assets(runtime=False, commands=False, skill_selection=selection)
+    return assess_global_assets(commands=False, skill_selection=selection)
 
 
 def test_caller_local_registry_selection_reaches_real_global_dispatch(owner_home: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -842,7 +761,7 @@ def test_skill_selection_subset_and_shared_agent_dispatch(owner_home: Path, tmp_
     log = tmp_path / "subset-observer.log"
     with _wp01_owner_observer(log):
         selection = agent_skills.GlobalSkillSelection(skills=selected, agent_keys=agents)
-        assessment = assess_global_assets(runtime=False, commands=False, skill_selection=selection)
+        assessment = assess_global_assets(commands=False, skill_selection=selection)
     assert assessment.complete, assessment.diagnostics
     assert log.read_bytes() == b""
     assert_unchanged(before, snapshot({"home": owner_home}))
@@ -876,33 +795,10 @@ def test_skill_selection_snapshots_mutable_caller_inputs(owner_home: Path, tmp_p
         with pytest.raises(FrozenInstanceError):
             setattr(selection, field.name, ())
     assert hash(selection) == original_hash
-    assessment = assess_global_assets(runtime=False, commands=False, skill_selection=selection)
+    assessment = assess_global_assets(commands=False, skill_selection=selection)
     assert assessment.complete and assessment.effects
     assert all(set(effect.logical_owners) == {"claude"} for effect in assessment.effects)
     assert all("unselected-local" not in effect.path for effect in assessment.effects)
-
-
-def test_skill_selection_full_global_dispatch_retains_every_family(owner_home: Path, tmp_path: Path) -> None:
-    from specify_cli.runtime.asset_preparation import assess_global_assets
-
-    selection = agent_skills.GlobalSkillSelection(skills=_selection_catalog(tmp_path).discover_skills()[:1], agent_keys=["claude"])
-    before = snapshot({"home": owner_home})
-    log = tmp_path / "all-families-observer.log"
-    with _wp01_owner_observer(log):
-        assessment = assess_global_assets(agent_keys=["claude"], skill_selection=selection)
-    assert assessment.complete and assessment.effects
-    assert log.read_bytes() == b""
-    assert_unchanged(before, snapshot({"home": owner_home}))
-    assert {effect.root.root_id for effect in assessment.effects} == {"runtime_bootstrap", "slash_commands", "global_skills"}
-    assert all(result.outcome == "applied" for result in _global_dispatch((assessment,)))
-    expected = {(str(e.destination.relative_to(owner_home)), e.action, e.after.kind, e.after.sha256, e.after.mode) for e in assessment.effects}
-    actual = {(e.path, e.action, e.after.kind, e.after.sha256, e.after.mode) for e in net_delta(before, snapshot({"home": owner_home}))}
-    assert expected == actual
-    after = snapshot({"home": owner_home})
-    repeat = assess_global_assets(agent_keys=["claude"], skill_selection=selection)
-    assert repeat.complete and not repeat.effects
-    assert all(result.outcome == "skipped" for result in _global_dispatch((repeat,)))
-    assert_unchanged(after, snapshot({"home": owner_home}))
 
 
 @pytest.mark.parametrize("empty", ["skills", "agents", "wrapper-agent"])
@@ -913,7 +809,7 @@ def test_skill_selection_explicit_empty_never_discovers_package(owner_home: Path
     agents = [] if empty == "agents" else ["q"] if empty == "wrapper-agent" else ["claude"]
     before = snapshot({"home": owner_home})
     selection = agent_skills.GlobalSkillSelection(skills=skills, agent_keys=agents)
-    assessment = assess_global_assets(runtime=False, commands=False, skill_selection=selection)
+    assessment = assess_global_assets(commands=False, skill_selection=selection)
     assert assessment.complete and not assessment.effects
     assert all(result.outcome == "skipped" for result in _global_dispatch((assessment,)))
     assert_unchanged(before, snapshot({"home": owner_home}))
@@ -961,7 +857,7 @@ def test_skill_selection_stale_sources_are_incomplete_without_fallback(owner_hom
     before = snapshot({"home": owner_home, "source": tmp_path / "caller-catalog"})
     log = tmp_path / "stale-observer.log"
     with _wp01_owner_observer(log):
-        assessment = assess_global_assets(runtime=False, commands=False, skill_selection=selection)
+        assessment = assess_global_assets(commands=False, skill_selection=selection)
     assert not assessment.complete and assessment.diagnostics and not assessment.effects
     assert log.read_bytes() == b""
     assert_unchanged(before, snapshot({"home": owner_home, "source": tmp_path / "caller-catalog"}))
@@ -1018,12 +914,12 @@ def test_skill_selection_preserves_unselected_owned_retired_tree(owner_home: Pat
     retired = sorted(RETIRED_CANONICAL_SKILL_NAMES)[0]
     skills[1] = replace(skills[1], name=retired)
     selection = agent_skills.GlobalSkillSelection(skills=skills, agent_keys=["claude"])
-    assessment = assess_global_assets(runtime=False, commands=False, skill_selection=selection)
+    assessment = assess_global_assets(commands=False, skill_selection=selection)
     assert all(result.outcome == "applied" for result in _global_dispatch((assessment,)))
     preserved = owner_home / ".claude/skills" / retired
     before = snapshot({"unselected": preserved})
     subset = agent_skills.GlobalSkillSelection(skills=skills[:1], agent_keys=["claude"])
-    reduced = assess_global_assets(runtime=False, commands=False, skill_selection=subset)
+    reduced = assess_global_assets(commands=False, skill_selection=subset)
     assert reduced.complete and not reduced.effects
     assert_unchanged(before, snapshot({"unselected": preserved}))
 
@@ -1031,8 +927,8 @@ def test_skill_selection_preserves_unselected_owned_retired_tree(owner_home: Pat
 def test_skill_selection_none_keeps_real_default_package_policy(owner_home: Path) -> None:
     from specify_cli.runtime.asset_preparation import assess_global_assets
 
-    default = assess_global_assets(runtime=False, commands=False)
-    explicit_none = assess_global_assets(runtime=False, commands=False, skill_selection=None)
+    default = assess_global_assets(commands=False)
+    explicit_none = assess_global_assets(commands=False, skill_selection=None)
     assert default.complete and explicit_none.complete
     assert default.effects == explicit_none.effects
     assert len({owner for effect in default.effects for owner in effect.logical_owners}) > 1
@@ -1098,37 +994,6 @@ def test_coordinated_global_rechecks_every_family_before_writes(
     assert_unchanged(before, snapshot({"home": owner_home}))
 
 
-def test_coordinated_global_retains_shared_ownership_and_duplicate_dispatch(owner_home: Path, skill_source: Path) -> None:
-    from specify_cli.runtime.asset_preparation import PreparedAssets, assess_global_assets
-
-    assessment = assess_global_assets(agent_keys=["claude"])
-    assert assessment.complete
-    prepared = assessment.prepared
-    assert isinstance(prepared, PreparedAssets)
-    assert len(prepared.lock_paths) == 3
-    assert len({e.destination for e in assessment.effects}) == len(assessment.effects)
-    assert {e.owner for e in assessment.effects} == {"global_assets"}
-    common = next(e for e in assessment.effects if e.destination == owner_home / ".kittify/cache")
-    assert {proof.reference.split(":")[0] for proof in common.ownership} == {"runtime_bootstrap", "slash_commands", "global_skills"}
-    assert {"runtime_bootstrap", "claude"} <= set(common.logical_owners)
-    assert {write.effect for write in prepared.writes} == set(assessment.effects)
-    results = _global_dispatch((assessment, assessment))
-    assert len(results) == 1 and results[0].outcome == "applied"
-    assert set(results[0].succeeded) == {e.id for e in assessment.effects}
-
-
-def test_separate_cold_global_batches_still_refuse(owner_home: Path, skill_source: Path) -> None:
-    batches = (bootstrap.assess_runtime(), agent_commands.assess_global_agent_commands(agent_keys=["claude"]), agent_skills.assess_global_agent_skills())
-    before = snapshot({"home": owner_home})
-    results = _global_dispatch(batches)
-    assert all(r.outcome == "failed" and r.diagnostics for r in results)
-    assert_unchanged(before, snapshot({"home": owner_home}))
-    assert apply_assets(batches[0], ApplyConsent(automatic=True)).outcome == "applied"
-    before = snapshot({"home": owner_home})
-    assert all(apply_assets(a, ApplyConsent(automatic=True)).outcome == "precondition_changed" for a in batches[1:])
-    assert_unchanged(before, snapshot({"home": owner_home}))
-
-
 def test_coordinated_global_source_failure_blocks_other_families(owner_home: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     from specify_cli.runtime.asset_preparation import assess_global_assets
 
@@ -1168,34 +1033,11 @@ def test_coordinated_global_partial_failure_does_not_certify_any_family(
 def test_coordinated_global_selection_is_explicit(owner_home: Path, skill_source: Path) -> None:
     from specify_cli.runtime.asset_preparation import assess_global_assets
 
-    selected = assess_global_assets(runtime=False, commands=True, skills=False, agent_keys=["claude"])
+    selected = assess_global_assets(commands=True, skills=False, agent_keys=["claude"])
     assert selected.complete and selected.effects
     assert all(proof.reference.startswith("slash_commands") for e in selected.effects for proof in e.ownership)
     assert all(e.destination != owner_home / ".kittify/cache/agent-commands.lock" for e in selected.effects)
-    assert not assess_global_assets(runtime=False, commands=False, skills=False).complete
-
-
-def test_managed_tree_uses_portable_directory_mode(owner_home: Path, tmp_path: Path) -> None:
-    from specify_cli.runtime.asset_preparation import AssetPreparation, global_asset_root
-
-    source = tmp_path / "readonly-package-tree"
-    source.mkdir()
-    (source / "asset.txt").write_text("asset")
-    source.chmod(0o555)
-    destination = owner_home / "missions/software-dev"
-    prepared = AssetPreparation(
-        "runtime_bootstrap",
-        global_asset_root("runtime_bootstrap", (owner_home,)),
-        owner_home / "cache",
-        ".update.lock",
-        ApplyConsent(),
-    )
-
-    prepared.tree(source, destination, managed_tree=True)
-
-    write = prepared.writes[destination]
-    assert write.effect.before.kind == "absent"
-    assert write.effect.after.mode == 0o755
+    assert not assess_global_assets(commands=False, skills=False).complete
 
 
 def test_skill_tree_uses_portable_directory_mode(owner_home: Path, tmp_path: Path) -> None:
@@ -1220,34 +1062,6 @@ def test_skill_tree_uses_portable_directory_mode(owner_home: Path, tmp_path: Pat
     write = prepared.writes[destination]
     assert write.effect.before.kind == "absent"
     assert write.effect.after.mode == 0o755
-
-
-@pytest.mark.parametrize("conflict", ["bytes", "state", "membership", "environment"])
-def test_global_builder_refuses_contradictory_family_inputs(owner_home: Path, monkeypatch: pytest.MonkeyPatch, conflict: str) -> None:
-    from specify_cli.runtime.asset_preparation import AssetPreparation, _GlobalAssetPreparation, global_asset_root
-
-    consent = ApplyConsent()
-    batch = _GlobalAssetPreparation(consent)
-    root = global_asset_root("runtime_bootstrap", (owner_home,))
-    first = AssetPreparation("runtime_bootstrap", root, owner_home / "cache", ".update.lock", consent)
-    first.observe(owner_home, members=True)
-    first.asset(owner_home / "shared", b"first", 0o444)
-    assessment = first.finish(None, "unused")
-    batch.include(first, assessment.effects)
-    if conflict == "environment":
-        monkeypatch.setenv("OPENCODE_CONFIG_DIR", str(owner_home / "changed"))
-    elif conflict == "state":
-        (owner_home / "shared").write_text("occupant")
-    elif conflict == "membership":
-        (owner_home / "unrelated").mkdir()
-    second = AssetPreparation("global_skills", root, owner_home / "cache", ".agent-skills.lock", consent)
-    second.observe(owner_home, members=True)
-    second.asset(owner_home / "shared", b"second" if conflict == "bytes" else b"first", 0o444)
-    assessment = second.finish(None, "unused")
-    before = snapshot({"home": owner_home})
-    with pytest.raises(ValueError, match="Global"):
-        batch.include(second, assessment.effects)
-    assert_unchanged(before, snapshot({"home": owner_home}))
 
 
 def test_coordinated_global_observes_healthy_family_locks(owner_home: Path, skill_source: Path) -> None:

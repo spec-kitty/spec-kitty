@@ -12,6 +12,7 @@ import pytest
 from typer.testing import CliRunner
 
 
+from tests._support.mission_definition import record_mission_type, supply_mission_types, write_definition
 from specify_cli.cli.commands.agent.mission import CommitToBranchResult, app
 from specify_cli.coordination.commit_router import CommitRouterResult
 from specify_cli.core.checkout_identity import CheckoutIdentity
@@ -77,6 +78,7 @@ def _init_owned_checkout_pair(tmp_path: Path) -> tuple[Path, Path]:
     )
     (primary / "kitty-specs").mkdir()
     (primary / "kitty-specs" / ".gitkeep").touch()
+    supply_mission_types(primary)  # a Mission is created only from a supplied definition (FR-003)
     subprocess.run(
         ["git", "init", "--initial-branch=main"],
         cwd=primary,
@@ -331,9 +333,7 @@ class TestCreateFeatureCommand:
         # Create necessary directories
         (tmp_path / ".kittify" / "templates").mkdir(parents=True)
         (tmp_path / ".kittify" / "templates" / "spec-template.md").write_text("# Spec Template")
-        (tmp_path / ".kittify" / "config.yaml").write_text(
-            "mission_type_activations:\n  - software-dev\n", encoding="utf-8"
-        )
+        supply_mission_types(tmp_path)  # a Mission is created only from a supplied definition
         (tmp_path / "kitty-specs").mkdir(exist_ok=True)
 
         # Execute
@@ -406,9 +406,7 @@ class TestCreateFeatureCommand:
         # Create necessary directories
         (tmp_path / ".kittify" / "templates").mkdir(parents=True)
         (tmp_path / ".kittify" / "templates" / "spec-template.md").write_text("# Spec Template")
-        (tmp_path / ".kittify" / "config.yaml").write_text(
-            "mission_type_activations:\n  - software-dev\n", encoding="utf-8"
-        )
+        supply_mission_types(tmp_path)  # a Mission is created only from a supplied definition
         (tmp_path / "kitty-specs").mkdir(exist_ok=True)
 
         # Execute
@@ -543,9 +541,7 @@ class TestCreateFeatureCommand:
         # Create necessary directories
         (tmp_path / ".kittify" / "templates").mkdir(parents=True)
         (tmp_path / ".kittify" / "templates" / "spec-template.md").write_text("# Spec Template")
-        (tmp_path / ".kittify" / "config.yaml").write_text(
-            "mission_type_activations:\n  - software-dev\n", encoding="utf-8"
-        )
+        supply_mission_types(tmp_path)  # a Mission is created only from a supplied definition
         (tmp_path / "kitty-specs").mkdir(exist_ok=True)
 
         # Execute
@@ -574,9 +570,7 @@ class TestCreateFeatureCommand:
         # Create necessary directories
         (tmp_path / ".kittify" / "templates").mkdir(parents=True)
         (tmp_path / ".kittify" / "templates" / "spec-template.md").write_text("# Spec Template")
-        (tmp_path / ".kittify" / "config.yaml").write_text(
-            "mission_type_activations:\n  - software-dev\n", encoding="utf-8"
-        )
+        supply_mission_types(tmp_path)  # a Mission is created only from a supplied definition
         (tmp_path / "kitty-specs").mkdir(exist_ok=True)
 
         # Execute
@@ -1348,6 +1342,18 @@ requirement_refs:
         assert 'merge_target_branch: main' in updated
         assert 'branch_strategy: Planning artifacts for this mission were generated on main.' in updated
 
+
+def _record_plan_template(feature_dir: Path, text: str) -> None:
+    """Record the software-dev definition in ``feature_dir`` with ``text`` as its plan template."""
+    from runtime.next.mission_definition import frozen_definition
+
+    record_mission_type(feature_dir)
+    definition = frozen_definition(feature_dir)
+    assert definition is not None
+    template = definition.output_template("plan.md")
+    assert template is not None
+    template.write_text(text, encoding="utf-8")
+
 class TestSetupPlanCommand:
     """Tests for setup-plan command."""
 
@@ -1429,11 +1435,8 @@ class TestSetupPlanCommand:
         _write_committed_substantive_spec(tmp_path, feature_dir)
         mock_find.return_value = feature_dir
 
-        # Create template
-        template_dir = tmp_path / ".kittify" / "templates"
-        template_dir.mkdir(parents=True)
-        plan_template = template_dir / "plan-template.md"
-        plan_template.write_text(SUBSTANTIVE_PLAN_TEMPLATE, encoding="utf-8")
+        # The plan template is the one the Mission's recorded definition names.
+        _record_plan_template(feature_dir, SUBSTANTIVE_PLAN_TEMPLATE)
 
         # Execute
         result = runner.invoke(app, ["setup-plan", "--json"])
@@ -1475,12 +1478,13 @@ class TestSetupPlanCommand:
         mock_locate: Mock,
         tmp_path: Path,
     ):
-        """Default setup-plan template comes from the mission-specific resolver."""
+        """The plan template is the one the recorded software-dev definition names."""
         mock_locate.return_value = tmp_path
         mock_show_branch.return_value = (tmp_path, "main")
         feature_dir = tmp_path / "kitty-specs" / "001-test"
         feature_dir.mkdir(parents=True)
         _write_committed_substantive_spec(tmp_path, feature_dir)
+        record_mission_type(feature_dir)
         mock_find.return_value = feature_dir
 
         result = runner.invoke(app, ["setup-plan", "--json"])
@@ -1512,11 +1516,8 @@ class TestSetupPlanCommand:
         _write_committed_substantive_spec(tmp_path, feature_dir)
         mock_find.return_value = feature_dir
 
-        # Create template
-        template_dir = tmp_path / ".kittify" / "templates"
-        template_dir.mkdir(parents=True)
-        plan_template = template_dir / "plan-template.md"
-        plan_template.write_text(SUBSTANTIVE_PLAN_TEMPLATE, encoding="utf-8")
+        # The plan template is the one the Mission's recorded definition names.
+        _record_plan_template(feature_dir, SUBSTANTIVE_PLAN_TEMPLATE)
 
         # Execute
         result = runner.invoke(app, ["setup-plan"])
@@ -1528,34 +1529,28 @@ class TestSetupPlanCommand:
     @patch("specify_cli.cli.commands.agent.mission.locate_project_root")
     @patch("specify_cli.cli.commands.agent.mission._find_feature_directory")
     @patch("specify_cli.cli.commands.agent.mission._show_branch_context", return_value=(None, "main"))
-    @patch("specify_cli.cli.commands.agent.mission.resolve_configured_template")
-    def test_errors_when_template_not_found(
+    def test_scaffolds_nothing_when_the_recorded_definition_names_no_plan_template(
         self,
-        mock_resolve_template: Mock,
         mock_show_branch: Mock,
         mock_find: Mock,
         mock_locate: Mock,
         tmp_path: Path,
     ):
-        """Should return error when plan template not found."""
-        # Setup
+        """No plan template is looked up anywhere but the recorded definition (FR-003)."""
         mock_locate.return_value = tmp_path
         mock_show_branch.return_value = (tmp_path, "main")
         feature_dir = tmp_path / "kitty-specs" / "001-test"
         feature_dir.mkdir(parents=True)
         _write_committed_substantive_spec(tmp_path, feature_dir)
+        record_mission_type(feature_dir, source=write_definition(tmp_path / "def", "software-dev", ["plan"]))
+        # A project-local template is not a source of the plan scaffold.
+        (tmp_path / ".kittify" / "templates").mkdir(parents=True)
+        (tmp_path / ".kittify" / "templates" / "plan-template.md").write_text(SUBSTANTIVE_PLAN_TEMPLATE, encoding="utf-8")
         mock_find.return_value = feature_dir
 
-        mock_resolve_template.side_effect = FileNotFoundError("missing")
-
-        # Execute
         result = runner.invoke(app, ["setup-plan", "--json"])
 
-        # Verify
-        assert result.exit_code == 1
-        output = json.loads(result.stdout)
-        assert "error" in output
-        assert "Plan template not found" in output["error"]
+        assert not (feature_dir / "plan.md").exists(), result.output
 
     @patch("specify_cli.cli.commands.agent.mission.locate_project_root")
     @patch("specify_cli.cli.commands.agent.mission._find_feature_directory")

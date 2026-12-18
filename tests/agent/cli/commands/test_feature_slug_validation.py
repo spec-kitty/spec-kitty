@@ -4,6 +4,7 @@ import subprocess
 import pytest
 from typer.testing import CliRunner
 from specify_cli.cli.commands.agent.mission import app
+from tests._support.mission_definition import supply_mission_types
 
 pytestmark = pytest.mark.git_repo
 
@@ -79,8 +80,9 @@ def _init_protected_main_repo(root):
     kittify_dir = root / ".kittify"
     kittify_dir.mkdir()
     (kittify_dir / "config.yaml").write_text(
-        "agents:\n  available: []\nmission_type_activations:\n  - software-dev\n"
+        "agents:\n  available: []\n"
     )
+    supply_mission_types(root)  # a Mission is created only from a supplied definition
     (kittify_dir / "metadata.yaml").write_text("project_name: test\n")
     (root / "kitty-specs").mkdir()
     subprocess.run(["git", "add", "."], cwd=root, check=True, capture_output=True)

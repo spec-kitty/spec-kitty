@@ -61,11 +61,10 @@ def _workspace(repo: Path) -> ResolvedWorkspace:
 def _render_prompt(repo: Path, monkeypatch: pytest.MonkeyPatch) -> str:
     """Render the real ``REVIEW: <WP>`` prompt body.
 
-    Only the environment lookups that need a populated Mission (charter context, baseline-test cache,
+    Only the environment lookups that need a populated Mission (baseline-test cache,
     reviewer identity) are stubbed: the assertions below are about the prompt's wording, which is the
     production renderer's own output.
     """
-    monkeypatch.setattr(workflow_executor, "render_charter_context_text", lambda *_a, **_k: "")
     monkeypatch.setattr(workflow_executor, "_review_baseline_context_lines", lambda **_k: [])
     monkeypatch.setattr(workflow_executor, "resolve_review_completion_reviewer", lambda **_k: "reviewer")
     monkeypatch.setattr(workflow_executor, "shared_artifact_guidance", lambda *_a, **_k: [])

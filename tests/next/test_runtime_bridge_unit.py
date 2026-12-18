@@ -22,9 +22,8 @@ from runtime.next import runtime_bridge_decision_log as decision_log
 from runtime.next import runtime_bridge_decision_mapping as decision_mapping
 from runtime.next import runtime_bridge_guards as bridge_guards
 from runtime.next import runtime_bridge_query
-from runtime.next._internal_runtime import DiscoveryContext
 from runtime.next.decision import DecisionKind
-from tests._factories import provision_test_charter
+from tests._support.mission_definition import record_mission_type
 from tests._perf_helpers import assert_timing_budget
 from tests.lane_test_utils import write_single_lane_manifest
 from tests.runtime._next_mission_scaffold import analysis_is_current
@@ -58,11 +57,6 @@ def _scaffold_project(
 
     kittify = repo_root / ".kittify"
     kittify.mkdir()
-    # WP04 fail-closed: mission-type resolution requires a provisioned
-    # charter (activated mission types). Seed the default activation set
-    # via the production provisioner, same shared helper used across the
-    # mission-creation test harness.
-    provision_test_charter(repo_root)
 
     feature_dir = repo_root / "kitty-specs" / mission_slug
     feature_dir.mkdir(parents=True)
@@ -70,6 +64,8 @@ def _scaffold_project(
         json.dumps({"mission_type": mission_type}),
         encoding="utf-8",
     )
+    # A Mission runs from the definition recorded in it at create (FR-003).
+    record_mission_type(feature_dir, mission_type)
 
     return repo_root
 
@@ -152,233 +148,9 @@ def _add_wp_files(feature_dir: Path, wps: dict[str, str]) -> None:
 class TestRuntimeTemplateKey:
     pytestmark = pytest.mark.git_repo
 
-    def test_project_override_takes_precedence(self, tmp_path: Path) -> None:
-        """Project-level mission-runtime.yaml shadows the built-in."""
-        repo_root = _scaffold_project(tmp_path)
-
-        from runtime.next.runtime_bridge_io import _runtime_template_key
-
-        # Create a project-level override at the canonical override tier
-        project_dir = repo_root / ".kittify" / "overrides" / "missions" / "software-dev"
-        project_dir.mkdir(parents=True)
-        project_yaml = project_dir / "mission-runtime.yaml"
-        project_yaml.write_text(
-            "mission:\n  key: software-dev\n  name: software-dev\n  version: '9.9.9'\nsteps:\n  - id: x\n    title: x\n",
-            encoding="utf-8",
-        )
-
-        result = _runtime_template_key("software-dev", repo_root)
-        assert result == str(project_yaml), f"Project override must take precedence, got: {result}"
-
-    def test_env_takes_precedence_over_project_override(
-        self,
-        tmp_path: Path,
-        monkeypatch: pytest.MonkeyPatch,
-    ) -> None:
-        """SPEC_KITTY_MISSION_PATHS outranks project override for runtime templates."""
-        repo_root = _scaffold_project(tmp_path)
-        from runtime.next.runtime_bridge_io import _runtime_template_key
-
-        # Project override exists
-        override_dir = repo_root / ".kittify" / "overrides" / "missions" / "software-dev"
-        override_dir.mkdir(parents=True)
-        (override_dir / "mission-runtime.yaml").write_text(
-            "mission:\n  key: software-dev\n  name: override\n  version: '1.0.0'\nsteps:\n  - id: o\n    title: o\n",
-            encoding="utf-8",
-        )
-
-        # Env mission path should win
-        env_root = tmp_path / "env-missions"
-        env_mission = env_root / "software-dev"
-        env_mission.mkdir(parents=True)
-        env_runtime = env_mission / "mission-runtime.yaml"
-        env_runtime.write_text(
-            "mission:\n  key: software-dev\n  name: env\n  version: '2.0.0'\nsteps:\n  - id: e\n    title: e\n",
-            encoding="utf-8",
-        )
-        monkeypatch.setenv("SPEC_KITTY_MISSION_PATHS", str(env_root))
-
-        result = _runtime_template_key("software-dev", repo_root)
-        assert result == str(env_runtime.resolve())
-
-    def test_falls_back_to_builtin(self, tmp_path: Path, monkeypatch) -> None:
-        """Without a project override, the built-in template is used."""
-        repo_root = _scaffold_project(tmp_path)
-
-        import runtime.next.runtime_bridge_io as runtime_bridge_io
-        from charter.activation.mission_type_profile_repository import builtin_missions_root
-
-        builtin_root = builtin_missions_root().resolve()
-
-        # Force deterministic discovery context for this test so user-global
-        # ~/.kittify content cannot shadow the builtin fallback tier.
-        monkeypatch.setattr(
-            runtime_bridge_io,
-            "build_discovery_context",
-            lambda root: DiscoveryContext(
-                project_dir=root,
-                builtin_roots=[builtin_root],
-                user_home=tmp_path,
-            ),
-        )
-
-        result = runtime_bridge_io._runtime_template_key("software-dev", repo_root)
-        assert result == str((builtin_root / "software-dev" / "mission-runtime.yaml").resolve())
-
 
 class TestWorkflowRuntimeTemplate:
     pytestmark = pytest.mark.git_repo
-
-    def test_workflow_id_composes_frozen_runtime_template(self, tmp_path: Path) -> None:
-        """meta.json::workflow_id affects the canonical run template used by `next`."""
-        repo_root = _scaffold_project(tmp_path)
-        mission_dir = repo_root / "kitty-specs" / "042-test-feature"
-        (mission_dir / "meta.json").write_text(
-            json.dumps(
-                {
-                    "mission_type": "software-dev",
-                    "workflow_id": "our-team-design-first",
-                }
-            ),
-            encoding="utf-8",
-        )
-
-        from runtime.next._internal_runtime.engine import _load_frozen_template
-        from runtime.next.runtime_bridge import get_or_start_run
-
-        run_ref = get_or_start_run("042-test-feature", repo_root, "software-dev")
-        template = _load_frozen_template(Path(run_ref.run_dir))
-        step_ids = [step.id for step in template.steps]
-
-        assert step_ids == [
-            "discovery",
-            "specify",
-            "plan",
-            "design-review",
-            "tasks",
-            "implement",
-            "review",
-            "merge",
-        ]
-
-    def test_workflow_inserted_step_resolves_prompt_file(
-        self,
-        tmp_path: Path,
-        monkeypatch: pytest.MonkeyPatch,
-    ) -> None:
-        """A workflow-inserted step must not block on missing prompt resolution."""
-        repo_root = _scaffold_project(tmp_path)
-        mission_dir = repo_root / "kitty-specs" / "042-test-feature"
-        (mission_dir / "meta.json").write_text(
-            json.dumps(
-                {
-                    "mission_type": "software-dev",
-                    "workflow_id": "our-team-design-first",
-                }
-            ),
-            encoding="utf-8",
-        )
-
-        from runtime.next import runtime_bridge
-        from runtime.next._internal_runtime.events import NullEmitter
-        from runtime.next.decision import DecisionKind
-
-        monkeypatch.setattr(
-            runtime_bridge,
-            "runtime_emitter_for_mission",
-            lambda **_: NullEmitter(),
-        )
-
-        runtime_bridge.decide_next_via_runtime(
-            "agent",
-            "042-test-feature",
-            "success",
-            repo_root,
-        )
-        specify = runtime_bridge.decide_next_via_runtime(
-            "agent",
-            "042-test-feature",
-            "success",
-            repo_root,
-        )
-        assert specify.step_id == "specify"
-        (mission_dir / "spec.md").write_text("# Spec\n", encoding="utf-8")
-
-        plan = runtime_bridge.decide_next_via_runtime(
-            "agent",
-            "042-test-feature",
-            "success",
-            repo_root,
-        )
-        assert plan.step_id == "plan"
-        (mission_dir / "plan.md").write_text("# Plan\n", encoding="utf-8")
-
-        design_review = runtime_bridge.decide_next_via_runtime(
-            "agent",
-            "042-test-feature",
-            "success",
-            repo_root,
-        )
-
-        assert design_review.kind == DecisionKind.step
-        assert design_review.step_id == "design-review"
-        assert design_review.action == "design-review"
-        assert design_review.prompt_file is not None
-        assert Path(design_review.prompt_file).is_file()
-
-    def test_software_dev_builtin_outranks_stale_user_global(
-        self,
-        tmp_path: Path,
-        monkeypatch: pytest.MonkeyPatch,
-    ) -> None:
-        """A stale user-global software-dev runtime must not revive legacy tasks_*."""
-        repo_root = _scaffold_project(tmp_path)
-
-        import runtime.next.runtime_bridge_io as runtime_bridge_io
-        from charter.activation.mission_type_profile_repository import builtin_missions_root
-
-        builtin_root = builtin_missions_root().resolve()
-        user_home = tmp_path / "home"
-        global_runtime = user_home / ".kittify" / "missions" / "software-dev" / "mission-runtime.yaml"
-        global_runtime.parent.mkdir(parents=True)
-        global_runtime.write_text(
-            "mission:\n  key: software-dev\n  name: stale\n  version: '2.1.0'\n"
-            "steps:\n"
-            "  - id: tasks_outline\n    title: outline\n"
-            "  - id: tasks_packages\n    title: packages\n    depends_on: [tasks_outline]\n"
-            "  - id: tasks_finalize\n    title: finalize\n    depends_on: [tasks_packages]\n",
-            encoding="utf-8",
-        )
-
-        monkeypatch.setattr(
-            runtime_bridge_io,
-            "build_discovery_context",
-            lambda root: DiscoveryContext(
-                project_dir=root,
-                builtin_roots=[builtin_root],
-                user_home=user_home,
-            ),
-        )
-
-        result = runtime_bridge_io._runtime_template_key("software-dev", repo_root)
-        assert result != str(global_runtime.resolve())
-        assert result == str((builtin_root / "software-dev" / "mission-runtime.yaml").resolve())
-
-    def test_project_legacy_used_when_override_absent(self, tmp_path: Path) -> None:
-        """Legacy .kittify/missions path remains supported after override tier."""
-        repo_root = _scaffold_project(tmp_path)
-        from runtime.next.runtime_bridge_io import _runtime_template_key
-
-        legacy_dir = repo_root / ".kittify" / "missions" / "software-dev"
-        legacy_dir.mkdir(parents=True)
-        legacy_runtime = legacy_dir / "mission-runtime.yaml"
-        legacy_runtime.write_text(
-            "mission:\n  key: software-dev\n  name: legacy\n  version: '3.0.0'\nsteps:\n  - id: l\n    title: l\n",
-            encoding="utf-8",
-        )
-
-        result = _runtime_template_key("software-dev", repo_root)
-        assert result == str(legacy_runtime.resolve())
 
 
 # ---------------------------------------------------------------------------
@@ -417,6 +189,7 @@ class TestGetOrStartRun:
         feature_dir2 = repo_root / "kitty-specs" / "043-other-feature"
         feature_dir2.mkdir(parents=True)
         (feature_dir2 / "meta.json").write_text('{"mission_type": "software-dev"}', encoding="utf-8")
+        record_mission_type(feature_dir2)
 
         from runtime.next.runtime_bridge import get_or_start_run
 
@@ -1189,38 +962,6 @@ class TestAtomicTaskSteps:
         assert "unmapped FRs: FR-002" in failures[0]
         assert "map-requirements" in failures[0]
 
-    @pytest.mark.git_repo
-    def test_composed_tasks_packages_guard_blocks_unmapped_functional_requirements(self, tmp_path: Path) -> None:
-        repo_root = _scaffold_project(tmp_path)
-        feature_dir = repo_root / "kitty-specs" / "042-test-feature"
-        (feature_dir / "spec.md").write_text(
-            "# Spec\n\n"
-            "## Functional Requirements\n\n"
-            "| ID | Requirement | Acceptance Criteria | Status |\n"
-            "| --- | --- | --- | --- |\n"
-            "| FR-001 | First | Covered by WP01. | proposed |\n"
-            "| FR-002 | Second | Must be mapped before finalization. | proposed |\n",
-            encoding="utf-8",
-        )
-        (feature_dir / "tasks.md").write_text("# Tasks\n", encoding="utf-8")
-        tasks_dir = feature_dir / "tasks"
-        tasks_dir.mkdir(exist_ok=True)
-        (tasks_dir / "WP01.md").write_text(
-            "---\nwork_package_id: WP01\ntitle: WP01\nrequirement_refs: [FR-001]\n---\n# WP01\n",
-            encoding="utf-8",
-        )
-
-        from runtime.next.runtime_bridge_composition import _check_composed_action_guard
-
-        failures = _check_composed_action_guard(
-            "tasks",
-            feature_dir,
-            legacy_step_id="tasks_packages",
-        )
-        assert len(failures) == 1
-        assert "Requirement mapping incomplete" in failures[0]
-        assert "unmapped FRs: FR-002" in failures[0]
-
     # -----------------------------------------------------------------
     # #3396 Story 3 — the bare-prose signal actually reaches spec-kitty
     # next's advance-vs-stay decision, in BOTH Story 3 configurations
@@ -1259,37 +1000,6 @@ class TestAtomicTaskSteps:
         failures = _check_cli_guards("tasks_packages", feature_dir)
         assert any("FR-001" in f and "FR-002" in f for f in failures), failures
         assert any("WP*.md" in f for f in failures), failures
-
-    @pytest.mark.git_repo
-    def test_composed_tasks_finalize_guard_blocks_bare_prose_requirements_with_unrelated_wp_files(self, tmp_path: Path) -> None:
-        """Story 3 config (b): >=1 WP file exists, referencing only the
-        correctly-declared NFR-001 -- NOT the bare-prose FR-001/FR-002 (those
-        ids were never offered by map-requirements, since they are
-        undeclared). The pre-existing missing/unknown/unmapped
-        requirement-mapping check is clean here by construction
-        (`functional_requirement_ids` is empty since no FR is declared in a
-        recognized shape), proving this is not merely that pre-existing check
-        incidentally catching the same case (spec.md Story 3 AC2)."""
-        repo_root = _scaffold_project(tmp_path)
-        feature_dir = repo_root / "kitty-specs" / "042-test-feature"
-        (feature_dir / "spec.md").write_text(self._BARE_PROSE_REPRO_SPEC, encoding="utf-8")
-        (feature_dir / "tasks.md").write_text("# Tasks\n", encoding="utf-8")
-        tasks_dir = feature_dir / "tasks"
-        tasks_dir.mkdir(exist_ok=True)
-        (tasks_dir / "WP01.md").write_text(
-            "---\nwork_package_id: WP01\ntitle: WP01\ndependencies: []\nrequirement_refs: [NFR-001]\n---\n# WP01\n",
-            encoding="utf-8",
-        )
-
-        from runtime.next.runtime_bridge_composition import _check_composed_action_guard
-        from runtime.next.runtime_bridge_guards import _check_requirement_mapping_ready
-
-        # Sanity: the pre-existing requirement-mapping check is clean here --
-        # the assertion below is not incidentally passing because of it.
-        assert _check_requirement_mapping_ready(feature_dir) == []
-
-        failures = _check_composed_action_guard("tasks", feature_dir, legacy_step_id="tasks_finalize")
-        assert any("FR-001" in f and "FR-002" in f for f in failures), failures
 
     @pytest.mark.git_repo
     def test_tasks_packages_guard_passes_when_functional_requirements_are_mapped(self, tmp_path: Path) -> None:

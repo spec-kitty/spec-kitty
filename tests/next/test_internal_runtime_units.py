@@ -19,8 +19,8 @@ from pydantic import ValidationError
 from spec_kitty_events import RaciRoleBinding, ResolvedRaciSnapshot
 
 from kernel.clock import now_utc, now_utc_iso
+from runtime.next._internal_runtime.schema import load_mission_template_file
 from runtime.next._internal_runtime import (
-    DiscoveryContext,
     MissionPolicySnapshot,
     MissionRunRef,
     NullEmitter,
@@ -28,19 +28,11 @@ from runtime.next._internal_runtime import (
     provide_decision_answer,
     start_mission_run,
 )
-from runtime.next._internal_runtime import discovery as discovery_mod
 from runtime.next._internal_runtime import engine as engine_mod
 from runtime.next._internal_runtime import events as events_mod
 from runtime.next._internal_runtime import planner as planner_mod
 from runtime.next._internal_runtime import raci as raci_mod
 from runtime.next._internal_runtime import significance as sig_mod
-from runtime.next._internal_runtime.discovery import (
-    DiscoveryResult,
-    DiscoveryWarning,
-    discover_missions,
-    discover_missions_with_warnings,
-    load_mission_template,
-)
 from runtime.next._internal_runtime.engine import (
     validate_binding,
 )
@@ -66,7 +58,6 @@ from runtime.next._internal_runtime.schema import (
     RACIAssignment,
     RACIRoleSpec,
     StepContextContract,
-    load_mission_template_file,
 )
 from runtime.next._internal_runtime.significance import (
     DEFAULT_BANDS,
@@ -445,169 +436,42 @@ def test_null_emitter_for_mission_not_on_protocol() -> None:
 # ---------------------------------------------------------------------------
 
 
-def test_discovery_split_env_paths_handles_empty_string() -> None:
-    assert discovery_mod._split_env_paths("") == []
-    assert discovery_mod._split_env_paths("   ") == []
 
 
-def test_discovery_split_env_paths_handles_pathsep_split(monkeypatch: Any) -> None:
-    import os
-
-    raw = f"{os.sep}foo{os.pathsep}{os.sep}bar"
-    parts = discovery_mod._split_env_paths(raw)
-    assert len(parts) == 2
-    assert all(isinstance(p, Path) for p in parts)
 
 
-def test_discovery_scan_root_returns_empty_for_missing_directory(tmp_path: Path) -> None:
-    assert discovery_mod._scan_root(tmp_path / "does-not-exist") == []
 
 
-def test_discovery_scan_root_returns_single_yaml_when_pointed_at_file(
-    tmp_path: Path,
-) -> None:
-    yaml_path = _write_simple_mission(tmp_path)
-    found = discovery_mod._scan_root(yaml_path)
-    assert found == [yaml_path]
 
 
-def test_discovery_scan_root_dedupes_canonical_pack_layout(tmp_path: Path) -> None:
-    pack_root = tmp_path / "pack"
-    missions_dir = pack_root / "missions"
-    missions_dir.mkdir(parents=True)
-    # Place a mission both as <root>/<key>/mission.yaml AND under missions/
-    _write_simple_mission(pack_root, key="alpha")
-    _write_simple_mission(missions_dir, key="beta")
-    found = discovery_mod._scan_root(pack_root)
-    keys = {p.parent.name for p in found}
-    assert "alpha" in keys
-    assert "beta" in keys
 
 
-def test_discovery_collect_from_manifest_missing_returns_empty(tmp_path: Path) -> None:
-    assert discovery_mod._collect_from_manifest(tmp_path) == []
 
 
-def test_discovery_collect_from_manifest_rejects_non_mapping(tmp_path: Path) -> None:
-    bad = tmp_path / "mission-pack.yaml"
-    bad.write_text("- not\n- a mapping\n", encoding="utf-8")
-    with pytest.raises(MissionRuntimeError):
-        discovery_mod._collect_from_manifest(tmp_path)
 
 
-def test_discovery_collect_from_manifest_rejects_missing_pack_key(
-    tmp_path: Path,
-) -> None:
-    bad = tmp_path / "mission-pack.yaml"
-    bad.write_text("missions: []\n", encoding="utf-8")
-    with pytest.raises(MissionRuntimeError, match="missing required 'pack'"):
-        discovery_mod._collect_from_manifest(tmp_path)
 
 
-def test_discovery_collect_from_manifest_resolves_paths(tmp_path: Path) -> None:
-    _write_simple_mission(tmp_path / "missions", key="m1")
-    manifest = tmp_path / "mission-pack.yaml"
-    manifest.write_text(
-        yaml.safe_dump(
-            {
-                "pack": {"name": "my-pack", "version": "1.0.0"},
-                "missions": [{"key": "m1", "path": "missions/m1/mission.yaml"}],
-            },
-            sort_keys=True,
-        ),
-        encoding="utf-8",
-    )
-    found = discovery_mod._collect_from_manifest(tmp_path)
-    assert len(found) == 1
-    assert found[0].name == "mission.yaml"
 
 
-def test_discover_missions_returns_empty_for_empty_context(tmp_path: Path) -> None:
-    ctx = DiscoveryContext(user_home=tmp_path / "home")
-    assert discover_missions(ctx) == []
 
 
-def test_discover_missions_with_warnings_collects_load_failures(tmp_path: Path) -> None:
-    bad_mission = tmp_path / "bad" / "mission.yaml"
-    bad_mission.parent.mkdir(parents=True)
-    bad_mission.write_text("not: yaml: but {valid}? [\n", encoding="utf-8")
-    ctx = DiscoveryContext(
-        explicit_paths=[bad_mission], user_home=tmp_path / "home"
-    )
-    result = discover_missions_with_warnings(ctx)
-    assert isinstance(result, DiscoveryResult)
-    assert result.warnings, "Expected at least one DiscoveryWarning"
-    assert all(isinstance(w, DiscoveryWarning) for w in result.warnings)
 
 
-def test_discover_missions_marks_shadowed_entries(tmp_path: Path) -> None:
-    a = tmp_path / "tier_a"
-    b = tmp_path / "tier_b"
-    _write_simple_mission(a, key="dup")
-    _write_simple_mission(b, key="dup")
-    ctx = DiscoveryContext(
-        explicit_paths=[a / "dup" / "mission.yaml"],
-        builtin_roots=[b / "dup" / "mission.yaml"],
-        user_home=tmp_path / "home",
-    )
-    discovered = discover_missions(ctx)
-    selected = [d for d in discovered if d.selected]
-    shadowed = [d for d in discovered if not d.selected]
-    assert len(selected) == 1
-    assert len(shadowed) >= 1
 
 
-def test_discovery_load_mission_template_by_path(tmp_path: Path) -> None:
-    yaml_path = _write_simple_mission(tmp_path)
-    template = load_mission_template(str(yaml_path))
-    assert isinstance(template, MissionTemplate)
-    assert template.mission.key == "cov-mission"
 
 
-def test_discovery_load_mission_template_by_dir_path(tmp_path: Path) -> None:
-    yaml_path = _write_simple_mission(tmp_path)
-    template = load_mission_template(str(yaml_path.parent))
-    assert template.mission.key == "cov-mission"
 
 
-def test_discovery_load_mission_template_by_key(tmp_path: Path) -> None:
-    _write_simple_mission(tmp_path, key="by-key")
-    ctx = DiscoveryContext(
-        explicit_paths=[tmp_path / "by-key" / "mission.yaml"],
-        user_home=tmp_path / "home",
-    )
-    template = load_mission_template("by-key", context=ctx)
-    assert template.mission.key == "by-key"
 
 
-def test_discovery_load_mission_template_missing_raises(tmp_path: Path) -> None:
-    ctx = DiscoveryContext(user_home=tmp_path / "home")
-    with pytest.raises(MissionRuntimeError, match="not found"):
-        load_mission_template("ghost-mission", context=ctx)
 
 
-def test_discovery_project_config_pack_paths_handles_missing(tmp_path: Path) -> None:
-    # No .kittify/config.yaml in tmp_path => empty list
-    assert discovery_mod._project_config_pack_paths(tmp_path) == []
 
 
-def test_discovery_project_config_pack_paths_reads_config(tmp_path: Path) -> None:
-    cfg = tmp_path / ".kittify" / "config.yaml"
-    cfg.parent.mkdir(parents=True)
-    cfg.write_text(
-        yaml.safe_dump({"mission_packs": ["packs/a", "packs/b"]}, sort_keys=True),
-        encoding="utf-8",
-    )
-    paths = discovery_mod._project_config_pack_paths(tmp_path)
-    assert len(paths) == 2
-    assert paths[0] == tmp_path / "packs/a"
 
 
-def test_discovery_project_config_pack_paths_skips_non_list(tmp_path: Path) -> None:
-    cfg = tmp_path / ".kittify" / "config.yaml"
-    cfg.parent.mkdir(parents=True)
-    cfg.write_text(yaml.safe_dump({"mission_packs": "not-a-list"}), encoding="utf-8")
-    assert discovery_mod._project_config_pack_paths(tmp_path) == []
 
 
 # ---------------------------------------------------------------------------
@@ -620,99 +484,16 @@ def test_discovery_project_config_pack_paths_skips_non_list(tmp_path: Path) -> N
 # ---------------------------------------------------------------------------
 
 
-def test_discovery_context_org_roots_defaults_to_empty_list() -> None:
-    """FR-007: DiscoveryContext gets an org_roots field, empty by default so
-    a project with no org pack configured sees no behavior change (NFR-005)."""
-    assert DiscoveryContext().org_roots == []
 
 
-def test_build_tiers_inserts_org_tier_after_project_legacy_before_user_global(
-    tmp_path: Path,
-) -> None:
-    """FR-007: _build_tiers inserts an ("org", ..., context.org_roots) tier
-    immediately after project_legacy and before user_global."""
-    org_root = tmp_path / "org-pack"
-    ctx = DiscoveryContext(
-        project_dir=tmp_path / "project",
-        org_roots=[org_root],
-        user_home=tmp_path / "home",
-    )
-    tiers = discovery_mod._build_tiers(ctx)
-    names = [t[0] for t in tiers]
-    assert names == [
-        "explicit",
-        "env",
-        "project_override",
-        "project_legacy",
-        "org",
-        "user_global",
-        "project_config",
-        "built-in",
-    ]
-    org_tier = next(t for t in tiers if t[0] == "org")
-    assert org_tier[2] == [org_root]
 
 
-def test_build_tiers_org_tier_present_even_without_project_dir(tmp_path: Path) -> None:
-    """The org tier is always present in the tiers list -- even when
-    project_dir is unset -- so the tier shape stays uniform (engine.py:176's
-    bare DiscoveryContext() fallback stays out of scope per DEC-006, but the
-    tier itself is harmless there since org_roots is empty by construction)."""
-    ctx = DiscoveryContext(user_home=tmp_path / "home")
-    names = [t[0] for t in discovery_mod._build_tiers(ctx)]
-    assert names == ["explicit", "env", "org", "user_global", "built-in"]
 
 
-def test_discover_missions_with_warnings_selects_org_tier_mission(tmp_path: Path) -> None:
-    """User Story 3, Acceptance Scenario 1: an org-pack mission with no
-    project override/legacy present is discovered at tier "org",
-    selected=True."""
-    org_root = tmp_path / "org-pack"
-    _write_simple_mission(org_root, key="org-only-mission")
-    ctx = DiscoveryContext(
-        project_dir=tmp_path / "project",
-        org_roots=[org_root],
-        user_home=tmp_path / "home",
-    )
-    discovered = discover_missions(ctx)
-    matches = [d for d in discovered if d.key == "org-only-mission"]
-    assert len(matches) == 1
-    assert matches[0].precedence_tier == "org"
-    assert matches[0].selected is True
 
 
-def test_discover_missions_project_legacy_wins_over_org(tmp_path: Path) -> None:
-    """User Story 3, Acceptance Scenario 3 (Walk A half): a project-legacy
-    mission.yaml wins over the org-pack file for the same key -- position
-    parity, not just tier existence."""
-    project_dir = tmp_path / "project"
-    org_root = tmp_path / "org-pack"
-    _write_simple_mission(project_dir / ".kittify" / "missions", key="dup-mission")
-    _write_simple_mission(org_root, key="dup-mission")
-    ctx = DiscoveryContext(
-        project_dir=project_dir,
-        org_roots=[org_root],
-        user_home=tmp_path / "home",
-    )
-    discovered = discover_missions(ctx)
-    matches = {d.precedence_tier: d for d in discovered if d.key == "dup-mission"}
-    assert matches["project_legacy"].selected is True
-    assert matches["org"].selected is False
 
 
-def test_discover_missions_no_org_roots_configured_is_a_noop(tmp_path: Path) -> None:
-    """NFR-005/SC-007: with org_roots unset (the default -- no org packs
-    configured, the overwhelmingly common case), discovery is unaffected:
-    no "org" tier entries appear, and the pre-existing project_legacy
-    mission is still discovered and selected exactly as before this WP."""
-    project_dir = tmp_path / "project"
-    _write_simple_mission(project_dir / ".kittify" / "missions", key="solo-mission")
-    ctx = DiscoveryContext(project_dir=project_dir, user_home=tmp_path / "home")
-    discovered = discover_missions(ctx)
-    assert [d.key for d in discovered] == ["solo-mission"]
-    assert discovered[0].precedence_tier == "project_legacy"
-    assert discovered[0].selected is True
-    assert all(d.precedence_tier != "org" for d in discovered)
 
 
 # ---------------------------------------------------------------------------
@@ -1418,16 +1199,11 @@ def test_start_mission_run_then_next_step_full_flow(tmp_path: Path) -> None:
     """
     yaml_path = _write_simple_mission(tmp_path / "missions")
     run_store = tmp_path / "runs"
-    ctx = DiscoveryContext(
-        explicit_paths=[yaml_path],
-        builtin_roots=[yaml_path],
-        user_home=tmp_path / "home",
-    )
     run_ref = start_mission_run(
-        template_key=str(yaml_path),
+        template=load_mission_template_file(yaml_path),
+        template_path=str(yaml_path),
         inputs={},
         policy_snapshot=MissionPolicySnapshot(),
-        context=ctx,
         run_store=run_store,
         emitter=NullEmitter(),
     )
@@ -1463,16 +1239,11 @@ def test_start_mission_run_then_next_step_full_flow(tmp_path: Path) -> None:
 def test_provide_decision_answer_without_pending_raises(tmp_path: Path) -> None:
     yaml_path = _write_simple_mission(tmp_path / "missions")
     run_store = tmp_path / "runs"
-    ctx = DiscoveryContext(
-        explicit_paths=[yaml_path],
-        builtin_roots=[yaml_path],
-        user_home=tmp_path / "home",
-    )
     run_ref = start_mission_run(
-        template_key=str(yaml_path),
+        template=load_mission_template_file(yaml_path),
+        template_path=str(yaml_path),
         inputs={"topic": "preset"},
         policy_snapshot=MissionPolicySnapshot(),
-        context=ctx,
         run_store=run_store,
         emitter=NullEmitter(),
     )
@@ -1496,14 +1267,11 @@ def test_provide_decision_answer_without_pending_raises(tmp_path: Path) -> None:
 def test_next_step_failed_result_blocks_run(tmp_path: Path) -> None:
     yaml_path = _write_simple_mission(tmp_path / "missions")
     run_store = tmp_path / "runs"
-    ctx = DiscoveryContext(
-        explicit_paths=[yaml_path], builtin_roots=[yaml_path], user_home=tmp_path / "home"
-    )
     run_ref = start_mission_run(
-        template_key=str(yaml_path),
+        template=load_mission_template_file(yaml_path),
+        template_path=str(yaml_path),
         inputs={"topic": "x"},
         policy_snapshot=MissionPolicySnapshot(),
-        context=ctx,
         run_store=run_store,
         emitter=NullEmitter(),
     )
@@ -1520,14 +1288,11 @@ def test_next_step_failed_result_blocks_run(tmp_path: Path) -> None:
 def test_next_step_blocked_result_blocks_run(tmp_path: Path) -> None:
     yaml_path = _write_simple_mission(tmp_path / "missions")
     run_store = tmp_path / "runs"
-    ctx = DiscoveryContext(
-        explicit_paths=[yaml_path], builtin_roots=[yaml_path], user_home=tmp_path / "home"
-    )
     run_ref = start_mission_run(
-        template_key=str(yaml_path),
+        template=load_mission_template_file(yaml_path),
+        template_path=str(yaml_path),
         inputs={"topic": "x"},
         policy_snapshot=MissionPolicySnapshot(),
-        context=ctx,
         run_store=run_store,
         emitter=NullEmitter(),
     )

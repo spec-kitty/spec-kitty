@@ -22,8 +22,7 @@ from pathlib import Path
 import pytest
 
 import specify_cli
-from specify_cli.mission import Mission, get_mission_by_name
-from specify_cli.runtime.home import get_package_asset_root
+from specify_cli.mission import Mission
 from specify_cli.runtime.resolver import resolve_template
 from specify_cli.upgrade.migrations.m_4_0_0rc8_retire_stale_mission_template_forks import KNOWN_FORK_SHA256
 from specify_cli.upgrade.migrations.m_4_0_0rc8_retire_stale_mission_template_forks import _fingerprint as fork_fingerprint
@@ -114,40 +113,9 @@ def test_runtime_resolution_never_serves_a_frozen_template(
     assert not resolved.path.resolve().is_relative_to(FROZEN_ROOT), resolved
 
 
-@pytest.mark.parametrize("mission_type", ["documentation", "plan", "research", "software-dev"])
-def test_packaged_mission_reads_templates_from_the_packs_copy(mission_type: str, tmp_path: Path) -> None:
-    """Every packaged mission type redirects, so each must have a packs ``templates/`` dir."""
-    pack_templates = get_package_asset_root() / mission_type / "templates"
-    sample = next(p.name for p in sorted(pack_templates.iterdir()) if p.is_file())
-
-    assert Mission(FROZEN_ROOT / mission_type).templates_dir == pack_templates
-    mission = get_mission_by_name(mission_type, tmp_path / ".kittify")
-    assert mission.templates_dir == pack_templates
-    assert mission.get_template(sample) == pack_templates / sample
-
-
 def test_project_mission_keeps_its_own_templates_dir(tmp_path: Path) -> None:
     project_mission = tmp_path / ".kittify" / "missions" / "research"
     project_mission.mkdir(parents=True)
     (project_mission / "mission.yaml").write_bytes((FROZEN_ROOT / "research" / "mission.yaml").read_bytes())
 
     assert Mission(project_mission).templates_dir == project_mission / "templates"
-
-
-def test_init_fallback_never_seeds_the_frozen_tree(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    """When the packs root is missing, ``init`` must not fall back to the frozen fork."""
-    from charter.missions import MissionsRootNotFound, MissionTemplateRepository
-
-    from specify_cli.template.manager import copy_specify_base_from_package
-
-    def _missing() -> Path:
-        raise MissionsRootNotFound("packs missing")
-
-    monkeypatch.setattr(MissionTemplateRepository, "default_missions_root", staticmethod(_missing))
-    project = tmp_path / "project"
-    project.mkdir()
-
-    copy_specify_base_from_package(project)
-
-    assert not (project / ".kittify" / "missions" / "research" / "templates").exists()
-    assert not (project / ".kittify" / "missions" / "documentation" / "templates").exists()

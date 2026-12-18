@@ -999,7 +999,6 @@ class _GlobalAssetPreparation:
 
 def assess_global_assets(
     *,
-    runtime: bool = True,
     commands: bool = True,
     skills: bool = True,
     agent_keys: list[str] | None = None,
@@ -1014,14 +1013,12 @@ def assess_global_assets(
     caller-resolved skills/agents; None retains package/all-agent skill policy.
     No existing preparation is accepted, combined opaquely or reassessed on apply.
     """
-    from specify_cli.runtime import bootstrap, agent_commands, agent_skills
+    from specify_cli.runtime import agent_commands, agent_skills
 
     if skill_selection is not None and not skills:
         raise ValueError("skill_selection requires skills=True")
     batch = _GlobalAssetPreparation(consent)
     families = []
-    if runtime:
-        families.append(bootstrap.assess_runtime(consent=consent, _batch=batch))
     if commands:
         families.append(agent_commands.assess_global_agent_commands(agent_keys=agent_keys, consent=consent, _batch=batch))
     if skills:

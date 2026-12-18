@@ -4855,6 +4855,627 @@
       "subject": "retrospective policy override from .kittify/config.yaml",
       "reason": "retrospective policy is the Core default with no override (research R-11); a config block is no longer read, so it cannot be malformed",
       "work_package": "WP02"
+    },
+    {
+      "file": "tests/runtime/test_bootstrap_unit.py",
+      "kind": "retired",
+      "subject": "global runtime-asset bootstrap (ensure_runtime, its lock and version files)",
+      "reason": "copied package mission assets, which no longer exist (ADR-0007 I-2); the bootstrap is deleted, so its locking, convergence and version-file behaviour has no subject",
+      "work_package": "WP02"
+    },
+    {
+      "file": "tests/runtime/test_bootstrap_lock_migration.py",
+      "kind": "retired",
+      "subject": "global runtime-asset bootstrap (ensure_runtime, its lock and version files)",
+      "reason": "copied package mission assets, which no longer exist (ADR-0007 I-2); the bootstrap is deleted, so its locking, convergence and version-file behaviour has no subject",
+      "work_package": "WP02"
+    },
+    {
+      "file": "tests/runtime/test_asset_preparation_lock_migration.py",
+      "kind": "retired",
+      "subject": "global runtime-asset bootstrap (ensure_runtime, its lock and version files)",
+      "reason": "copied package mission assets, which no longer exist (ADR-0007 I-2); the bootstrap is deleted, so its locking, convergence and version-file behaviour has no subject",
+      "work_package": "WP02"
+    },
+    {
+      "file": "tests/runtime/test_cold_install_sentinel_relocation.py",
+      "kind": "retired",
+      "subject": "global runtime-asset bootstrap (ensure_runtime, its lock and version files)",
+      "reason": "copied package mission assets, which no longer exist (ADR-0007 I-2); the bootstrap is deleted, so its locking, convergence and version-file behaviour has no subject",
+      "work_package": "WP02"
+    },
+    {
+      "file": "tests/runtime/test_ensure_runtime_concurrency.py",
+      "kind": "retired",
+      "subject": "global runtime-asset bootstrap (ensure_runtime, its lock and version files)",
+      "reason": "copied package mission assets, which no longer exist (ADR-0007 I-2); the bootstrap is deleted, so its locking, convergence and version-file behaviour has no subject",
+      "work_package": "WP02"
+    },
+    {
+      "file": "tests/runtime/test_global_runtime_convergence_unit.py",
+      "kind": "retired",
+      "subject": "global runtime-asset bootstrap (ensure_runtime, its lock and version files)",
+      "reason": "copied package mission assets, which no longer exist (ADR-0007 I-2); the bootstrap is deleted, so its locking, convergence and version-file behaviour has no subject",
+      "work_package": "WP02"
+    },
+    {
+      "file": "tests/runtime/test_recheck_mid_write_convergence.py",
+      "kind": "retired",
+      "subject": "global runtime-asset bootstrap (ensure_runtime, its lock and version files)",
+      "reason": "copied package mission assets, which no longer exist (ADR-0007 I-2); the bootstrap is deleted, so its locking, convergence and version-file behaviour has no subject",
+      "work_package": "WP02"
+    },
+    {
+      "file": "tests/concurrency/test_ensure_runtime_concurrent.py",
+      "kind": "retired",
+      "subject": "global runtime-asset bootstrap (ensure_runtime, its lock and version files)",
+      "reason": "copied package mission assets, which no longer exist (ADR-0007 I-2); the bootstrap is deleted, so its locking, convergence and version-file behaviour has no subject",
+      "work_package": "WP02"
+    },
+    {
+      "file": "tests/runtime/test_reassess_under_lock.py",
+      "kind": "retired",
+      "subject": "global runtime-asset bootstrap (ensure_runtime, its lock and version files)",
+      "reason": "copied package mission assets, which no longer exist (ADR-0007 I-2); the bootstrap is deleted, so its locking, convergence and version-file behaviour has no subject",
+      "work_package": "WP02"
+    },
+    {
+      "file": "tests/runtime/test_windows_self_held_lock_read.py",
+      "kind": "retired",
+      "subject": "global runtime-asset bootstrap (ensure_runtime, its lock and version files)",
+      "reason": "copied package mission assets, which no longer exist (ADR-0007 I-2); the bootstrap is deleted, so its locking, convergence and version-file behaviour has no subject",
+      "work_package": "WP02"
+    },
+    {
+      "file": "tests/runtime/test_cli_boundary_version_file.py",
+      "kind": "retired",
+      "subject": "global runtime-asset bootstrap (ensure_runtime, its lock and version files)",
+      "reason": "copied package mission assets, which no longer exist (ADR-0007 I-2); the bootstrap is deleted, so its locking, convergence and version-file behaviour has no subject",
+      "work_package": "WP02"
+    },
+    {
+      "file": "tests/runtime/test_startup_torn_read_escalation.py",
+      "kind": "retired",
+      "subject": "global runtime-asset bootstrap (ensure_runtime, its lock and version files)",
+      "reason": "copied package mission assets, which no longer exist (ADR-0007 I-2); the bootstrap is deleted, so its locking, convergence and version-file behaviour has no subject",
+      "work_package": "WP02"
+    },
+    {
+      "file": "tests/runtime/test_template_source_consolidation.py",
+      "kind": "retired",
+      "subject": "tiered template resolution (override, legacy, global, pack tiers) and show-origin over those tiers",
+      "reason": "templates resolve only from the recorded definition and project-local files (FR-003, C-003); the governance and pack tiers are cut, and config --show-origin reports per template the recorded definition path or the project-local file (tests/runtime/test_template_origins.py)",
+      "work_package": "WP02"
+    },
+    {
+      "file": "tests/runtime/test_resolver_unit.py",
+      "kind": "retired",
+      "subject": "tiered template resolution (override, legacy, global, pack tiers) and show-origin over those tiers",
+      "reason": "templates resolve only from the recorded definition and project-local files (FR-003, C-003); the governance and pack tiers are cut, and config --show-origin reports per template the recorded definition path or the project-local file (tests/runtime/test_template_origins.py)",
+      "work_package": "WP02"
+    },
+    {
+      "file": "tests/runtime/test_resolve_by_urn.py",
+      "kind": "retired",
+      "subject": "tiered template resolution (override, legacy, global, pack tiers) and show-origin over those tiers",
+      "reason": "templates resolve only from the recorded definition and project-local files (FR-003, C-003); the governance and pack tiers are cut, and config --show-origin reports per template the recorded definition path or the project-local file (tests/runtime/test_template_origins.py)",
+      "work_package": "WP02"
+    },
+    {
+      "file": "tests/runtime/test_show_origin_unit.py",
+      "kind": "retired",
+      "subject": "tiered template resolution (override, legacy, global, pack tiers) and show-origin over those tiers",
+      "reason": "templates resolve only from the recorded definition and project-local files (FR-003, C-003); the governance and pack tiers are cut, and config --show-origin reports per template the recorded definition path or the project-local file (tests/runtime/test_template_origins.py)",
+      "work_package": "WP02"
+    },
+    {
+      "file": "tests/runtime/test_config_show_origin_integration.py",
+      "kind": "retired",
+      "subject": "tiered template resolution (override, legacy, global, pack tiers) and show-origin over those tiers",
+      "reason": "templates resolve only from the recorded definition and project-local files (FR-003, C-003); the governance and pack tiers are cut, and config --show-origin reports per template the recorded definition path or the project-local file (tests/runtime/test_template_origins.py)",
+      "work_package": "WP02"
+    },
+    {
+      "file": "tests/runtime/test_e2e_runtime_integration.py",
+      "kind": "retired",
+      "subject": "tiered template resolution (override, legacy, global, pack tiers) and show-origin over those tiers",
+      "reason": "templates resolve only from the recorded definition and project-local files (FR-003, C-003); the governance and pack tiers are cut, and config --show-origin reports per template the recorded definition path or the project-local file (tests/runtime/test_template_origins.py)",
+      "work_package": "WP02"
+    },
+    {
+      "file": "tests/unit/mission_loader/test_command.py",
+      "kind": "retired",
+      "subject": "discovery-based custom mission loader (validator, registry, contract synthesis, retrospective marker)",
+      "reason": "mission run starts only from the definition the Mission recorded at create (FR-003); discovery by key across tiers, its validator, registry and contract synthesis are deleted (tests/unit/mission_loader/test_command.py covers the new command)",
+      "work_package": "WP02"
+    },
+    {
+      "file": "tests/unit/mission_loader/test_contract_synthesis.py",
+      "kind": "retired",
+      "subject": "discovery-based custom mission loader (validator, registry, contract synthesis, retrospective marker)",
+      "reason": "mission run starts only from the definition the Mission recorded at create (FR-003); discovery by key across tiers, its validator, registry and contract synthesis are deleted (tests/unit/mission_loader/test_command.py covers the new command)",
+      "work_package": "WP02"
+    },
+    {
+      "file": "tests/unit/mission_loader/test_loader_facade.py",
+      "kind": "retired",
+      "subject": "discovery-based custom mission loader (validator, registry, contract synthesis, retrospective marker)",
+      "reason": "mission run starts only from the definition the Mission recorded at create (FR-003); discovery by key across tiers, its validator, registry and contract synthesis are deleted (tests/unit/mission_loader/test_command.py covers the new command)",
+      "work_package": "WP02"
+    },
+    {
+      "file": "tests/unit/mission_loader/test_post_merge_custom_mission_loader.py",
+      "kind": "retired",
+      "subject": "discovery-based custom mission loader (validator, registry, contract synthesis, retrospective marker)",
+      "reason": "mission run starts only from the definition the Mission recorded at create (FR-003); discovery by key across tiers, its validator, registry and contract synthesis are deleted (tests/unit/mission_loader/test_command.py covers the new command)",
+      "work_package": "WP02"
+    },
+    {
+      "file": "tests/unit/mission_loader/test_registry.py",
+      "kind": "retired",
+      "subject": "discovery-based custom mission loader (validator, registry, contract synthesis, retrospective marker)",
+      "reason": "mission run starts only from the definition the Mission recorded at create (FR-003); discovery by key across tiers, its validator, registry and contract synthesis are deleted (tests/unit/mission_loader/test_command.py covers the new command)",
+      "work_package": "WP02"
+    },
+    {
+      "file": "tests/unit/mission_loader/test_retrospective_marker.py",
+      "kind": "retired",
+      "subject": "discovery-based custom mission loader (validator, registry, contract synthesis, retrospective marker)",
+      "reason": "mission run starts only from the definition the Mission recorded at create (FR-003); discovery by key across tiers, its validator, registry and contract synthesis are deleted (tests/unit/mission_loader/test_command.py covers the new command)",
+      "work_package": "WP02"
+    },
+    {
+      "file": "tests/unit/mission_loader/test_validator_errors.py",
+      "kind": "retired",
+      "subject": "discovery-based custom mission loader (validator, registry, contract synthesis, retrospective marker)",
+      "reason": "mission run starts only from the definition the Mission recorded at create (FR-003); discovery by key across tiers, its validator, registry and contract synthesis are deleted (tests/unit/mission_loader/test_command.py covers the new command)",
+      "work_package": "WP02"
+    },
+    {
+      "file": "tests/integration/test_mission_run_command.py",
+      "kind": "retired",
+      "subject": "discovery-based custom mission loader (validator, registry, contract synthesis, retrospective marker)",
+      "reason": "mission run starts only from the definition the Mission recorded at create (FR-003); discovery by key across tiers, its validator, registry and contract synthesis are deleted (tests/unit/mission_loader/test_command.py covers the new command)",
+      "work_package": "WP02"
+    },
+    {
+      "file": "tests/integration/test_custom_mission_runtime_walk.py",
+      "kind": "retired",
+      "subject": "discovery-based custom mission loader (validator, registry, contract synthesis, retrospective marker)",
+      "reason": "mission run starts only from the definition the Mission recorded at create (FR-003); discovery by key across tiers, its validator, registry and contract synthesis are deleted (tests/unit/mission_loader/test_command.py covers the new command)",
+      "work_package": "WP02"
+    },
+    {
+      "file": "tests/perf/test_loader_perf.py",
+      "kind": "retired",
+      "subject": "discovery-based custom mission loader (validator, registry, contract synthesis, retrospective marker)",
+      "reason": "mission run starts only from the definition the Mission recorded at create (FR-003); discovery by key across tiers, its validator, registry and contract synthesis are deleted (tests/unit/mission_loader/test_command.py covers the new command)",
+      "work_package": "WP02"
+    },
+    {
+      "file": "tests/dossier/test_manifest.py",
+      "kind": "retired",
+      "subject": "dossier manifest loaded from charter expected-artifacts files",
+      "reason": "the dossier manifest is projected from the recorded definition's expected outputs (tests/dossier/test_manifest_from_definition.py); the charter manifest loader is gone",
+      "work_package": "WP02"
+    },
+    {
+      "file": "tests/dossier/test_manifest_guard_parity.py",
+      "kind": "retired",
+      "subject": "dossier manifest loaded from charter expected-artifacts files",
+      "reason": "the dossier manifest is projected from the recorded definition's expected outputs (tests/dossier/test_manifest_from_definition.py); the charter manifest loader is gone",
+      "work_package": "WP02"
+    },
+    {
+      "file": "tests/runtime/test_wp_driven_parity.py",
+      "kind": "retired",
+      "subject": "parity of the WP-driven guard against the charter composed-action guard",
+      "reason": "the composed-action guard is deleted, so there is no second guard to compare against",
+      "work_package": "WP02"
+    },
+    {
+      "file": "tests/next/test_discovery_step_contract.py",
+      "kind": "retired",
+      "subject": "pack step-contract prompt content for discovery",
+      "reason": "pinned built-in pack prompt text; a Mission's prompts are its recorded definition's, which Core does not author",
+      "work_package": "WP02"
+    },
+    {
+      "file": "tests/core/test_mission_create_activation_gate.py",
+      "kind": "retired",
+      "subject": "charter mission-type activation gate and owned-checkout charter at create",
+      "reason": "a Mission is created from the supplied definition only (FR-003); charter activation no longer gates create and no charter is read at create",
+      "work_package": "WP02"
+    },
+    {
+      "file": "tests/core/test_mission_creation_owned_charter.py",
+      "kind": "retired",
+      "subject": "charter mission-type activation gate and owned-checkout charter at create",
+      "reason": "a Mission is created from the supplied definition only (FR-003); charter activation no longer gates create and no charter is read at create",
+      "work_package": "WP02"
+    },
+    {
+      "file": "tests/_support/charter_warning.py",
+      "kind": "retired",
+      "subject": "test helper silencing the charter fallback warning",
+      "reason": "the warning's source (the charter template fallback) is deleted; no test used the helper afterwards",
+      "work_package": "WP02"
+    },
+    {
+      "file": "tests/runtime/test_build_serialized.py",
+      "kind": "retired",
+      "subject": "global runtime-asset bootstrap cases in shared asset tests",
+      "reason": "copied package mission assets, which no longer exist (ADR-0007 I-2)",
+      "work_package": "WP02",
+      "test": "TestSerializationPointIdentity,TestWindowsLockReadSafety,TestSplitAnchorNeverNests,TestStartupAssetErrorConstruction,TestWarmPathBuildCounts,TestFR002BatchIncludeCalledOnce"
+    },
+    {
+      "file": "tests/runtime/test_generic_asset_scope.py",
+      "kind": "retired",
+      "subject": "global runtime-asset bootstrap cases in shared asset tests",
+      "reason": "copied package mission assets, which no longer exist (ADR-0007 I-2)",
+      "work_package": "WP02",
+      "test": "TestNonRuntimeOwnerConcurrentColdHomeInterleave,TestMergePyNestingReachabilityFromTheBatch"
+    },
+    {
+      "file": "tests/runtime/test_reassess_under_lock.py",
+      "kind": "retired",
+      "subject": "global runtime-asset bootstrap cases in shared asset tests",
+      "reason": "copied package mission assets, which no longer exist (ADR-0007 I-2)",
+      "work_package": "WP02",
+      "test": "TestSourceDriftStillCaught,TestManagedSkillsCompositionRegressionFR007ClauseB,TestWarmPathUnaffectedByReassess,TestUpgradeDryRunPreviewInsulatedFromReassess"
+    },
+    {
+      "file": "tests/runtime/test_upgrade_preview_bootstrap.py",
+      "kind": "retired",
+      "subject": "global runtime-asset bootstrap cases in shared asset tests",
+      "reason": "copied package mission assets, which no longer exist (ADR-0007 I-2)",
+      "work_package": "WP02",
+      "test": "test_existing_runtime_repairs_current_marker_missing_content,test_existing_skills_writer_keeps_coordinated_scope_skills_only,test_owner_assessment_is_pure_exact_and_repeat_no_churn,test_wp01_write_observer_denies_controls_and_all_owner_preparations,test_skill_selection_full_global_dispatch_retains_every_family,test_coordinated_global_retains_shared_ownership_and_duplicate_dispatch,test_separate_cold_global_batches_still_refuse,test_managed_tree_uses_portable_directory_mode,test_global_builder_refuses_contradictory_family_inputs"
+    },
+    {
+      "file": "tests/runtime/test_windows_self_held_lock_read.py",
+      "kind": "retired",
+      "subject": "global runtime-asset bootstrap cases in shared asset tests",
+      "reason": "copied package mission assets, which no longer exist (ADR-0007 I-2)",
+      "work_package": "WP02",
+      "test": "_warm_home_with_pending_effects,TestSelfHeldLockRead,TestSourceDriftStillCaught,TestReadFailureDiagnosticNamesPath,TestIncludeDoesNotReadOwnerLockUnderHold,TestRecheckLocksViaWritableHandle,TestColdInstallSerializationOnWindows"
+    },
+    {
+      "file": "tests/runtime/test_check_assets_membership_tolerance.py",
+      "kind": "retired",
+      "subject": "global runtime-asset bootstrap cases in shared asset tests",
+      "reason": "copied package mission assets, which no longer exist (ADR-0007 I-2)",
+      "work_package": "WP02",
+      "test": "(fixture/helper edits only; no case dropped)"
+    },
+    {
+      "file": "tests/runtime/test_doctor_command_file_health.py",
+      "kind": "retired",
+      "subject": "global runtime-asset bootstrap cases in shared asset tests",
+      "reason": "copied package mission assets, which no longer exist (ADR-0007 I-2)",
+      "work_package": "WP02",
+      "test": "(fixture/helper edits only; no case dropped)"
+    },
+    {
+      "file": "tests/core/test_mission_creation_identity.py",
+      "kind": "retired",
+      "subject": "charter pack-context population at create",
+      "reason": "create reads no charter or pack context; a Mission records the supplied definition (FR-003)",
+      "work_package": "WP02",
+      "test": "test_obl1_primary_site_forced_interleave_distinct_keys,test_obl1_second_site_forced_interleave_distinct_pack_contexts,test_obl2_primary_site_redundant_population_count,test_obl2_second_site_redundant_population_count,test_obl3_primary_site_fault_propagates_never_degrades,test_obl3_second_site_fault_propagates_never_degrades,test_obl5_primary_site_cache_clear_mid_population_no_deadlock,test_obl5_second_site_cache_clear_mid_population_no_deadlock"
+    },
+    {
+      "file": "tests/core/test_mission_creation_decomposition.py",
+      "kind": "retired",
+      "subject": "charter pack-context population at create",
+      "reason": "create reads no charter or pack context; a Mission records the supplied definition (FR-003)",
+      "work_package": "WP02",
+      "test": "test_empty_activation_set_raises_and_leaves_no_scaffold"
+    },
+    {
+      "file": "tests/runtime/test_bridge_io.py",
+      "kind": "retired",
+      "subject": "runtime internals deleted by WP02: tiered template discovery, org/pack tiers, composition dispatch, profile tech-stack resolution, workflow ids",
+      "reason": "the run starts from the recorded definition only (FR-003, C-003); these cases drove deleted internals, and the recorded-definition paths are covered in the repaired tests of the same files",
+      "work_package": "WP02",
+      "test": "test_candidate_templates_for_root_dedupes_and_orders,test_candidate_templates_for_root_single_file,test_candidate_templates_for_root_rejects_unrelated_file,test_split_env_paths_blank_is_empty,test_split_env_paths_splits_on_os_pathsep,test_project_config_pack_paths_missing_config_is_empty,test_project_config_pack_paths_reads_mission_packs,test_mission_loader_builds_its_context_through_this_seam,test_build_discovery_context_anchors_on_repo_root,test_build_discovery_context_populates_org_roots_from_configured_pack,test_build_discovery_context_org_roots_empty_when_unconfigured,test_build_discovery_context_propagates_org_pack_subdir_escape_error,test_build_discovery_context_malformed_config_still_resolves_with_zero_org_roots,test_runtime_template_key_malformed_config_still_resolves_project_legacy,test_build_discovery_context_declared_but_broken_org_pack_still_warns,test_runtime_template_key_resolves_org_tier_mission,test_runtime_template_key_project_legacy_wins_over_org,test_runtime_template_key_no_org_roots_configured_is_a_noop,test_org_tier_position_parity_project_legacy_wins_across_four_sites,test_org_tier_position_parity_org_wins_over_global_across_four_sites,test_runtime_template_key_org_tier_malformed_mission_yaml_warns,test_non_builtin_tier_sidecar_pair_warns,test_builtin_sidecar_pairs_stay_silent,test_runtime_template_key_no_org_pack_configured_emits_no_new_warnings,test_resolve_tech_stack_for_profile_empty_when_no_profile_id,test_resolve_tech_stack_for_profile_empty_on_resolution_failure,test_resolve_tech_stack_for_profile_bare_repo_resolves_python_pedro,test_build_operational_context_for_claim_resolves_profile_from_run_dir,test_build_operational_context_for_claim_explicit_profile_skips_resolution,test_runtime_template_key_observes_a_patch_on_build_discovery_context,test_runtime_template_key_observes_a_patch_on_resolve_runtime_template_in_root,test_get_or_start_run_resolves_mission_ulid_on_the_identity_seam,test_build_operational_context_for_claim_observes_a_patch_on_resolve_tech_stack,test_builtin_tier_is_the_pack_missions_root,test_missing_pack_root_fails_closed_with_a_named_error"
+    },
+    {
+      "file": "tests/runtime/test_bridge_decide_next.py",
+      "kind": "retired",
+      "subject": "runtime internals deleted by WP02: tiered template discovery, org/pack tiers, composition dispatch, profile tech-stack resolution, workflow ids",
+      "reason": "the run starts from the recorded definition only (FR-003, C-003); these cases drove deleted internals, and the recorded-definition paths are covered in the repaired tests of the same files",
+      "work_package": "WP02",
+      "test": "test_composition_dispatch_returns_none_when_not_applicable,test_composition_dispatch_skips_selection_seam_when_result_not_success,test_composition_dispatch_returns_none_when_no_current_step,test_composition_dispatch_returns_blocked_decision_on_guard_failure,test_composition_dispatch_advances_run_state_on_success,test_composition_dispatch_returns_blocked_decision_when_advance_raises,test_composition_dispatch_blocks_on_an_unresolvable_significance_configuration,test_seed_emitter_seeds_when_the_seam_exposes_seeding,test_seed_emitter_tolerates_a_protocol_only_seam"
+    },
+    {
+      "file": "tests/runtime/test_bridge_engine.py",
+      "kind": "retired",
+      "subject": "runtime internals deleted by WP02: tiered template discovery, org/pack tiers, composition dispatch, profile tech-stack resolution, workflow ids",
+      "reason": "the run starts from the recorded definition only (FR-003, C-003); these cases drove deleted internals, and the recorded-definition paths are covered in the repaired tests of the same files",
+      "work_package": "WP02",
+      "test": "(fixture/helper edits only; no case dropped)"
+    },
+    {
+      "file": "tests/runtime/test_bridge_cores.py",
+      "kind": "retired",
+      "subject": "runtime internals deleted by WP02: tiered template discovery, org/pack tiers, composition dispatch, profile tech-stack resolution, workflow ids",
+      "reason": "the run starts from the recorded definition only (FR-003, C-003); these cases drove deleted internals, and the recorded-definition paths are covered in the repaired tests of the same files",
+      "work_package": "WP02",
+      "test": "test_evaluate_guards_tolerant_wrapper_degrades_for_unregistered_mission_family"
+    },
+    {
+      "file": "tests/runtime/test_bridge_decision_log_flush.py",
+      "kind": "retired",
+      "subject": "runtime internals deleted by WP02: tiered template discovery, org/pack tiers, composition dispatch, profile tech-stack resolution, workflow ids",
+      "reason": "the run starts from the recorded definition only (FR-003, C-003); these cases drove deleted internals, and the recorded-definition paths are covered in the repaired tests of the same files",
+      "work_package": "WP02",
+      "test": "test_composition_dispatch_decision_required_reaches_decision_log,test_real_composition_advances_and_logs_despite_optional_seed_failure"
+    },
+    {
+      "file": "tests/runtime/test_artifact_presence_placement.py",
+      "kind": "retired",
+      "subject": "runtime internals deleted by WP02: tiered template discovery, org/pack tiers, composition dispatch, profile tech-stack resolution, workflow ids",
+      "reason": "the run starts from the recorded definition only (FR-003, C-003); these cases drove deleted internals, and the recorded-definition paths are covered in the repaired tests of the same files",
+      "work_package": "WP02",
+      "test": "test_split_artifact_guards,test_non_coord_guard_control,test_owned_checkout_artifact_guards,test_normal_linked_caller_keeps_canonical_status_authority,test_coord_mission_called_from_primary_dir_keeps_supplied_directory"
+    },
+    {
+      "file": "tests/runtime/test_wp_driven_guard.py",
+      "kind": "retired",
+      "subject": "runtime internals deleted by WP02: tiered template discovery, org/pack tiers, composition dispatch, profile tech-stack resolution, workflow ids",
+      "reason": "the run starts from the recorded definition only (FR-003, C-003); these cases drove deleted internals, and the recorded-definition paths are covered in the repaired tests of the same files",
+      "work_package": "WP02",
+      "test": "test_composed_guard_reads_the_threaded_run_when_the_dir_name_is_not_a_handle,test_dispatch_via_composition_forwards_the_run_dir"
+    },
+    {
+      "file": "tests/runtime/test_wp_driven_parity.py",
+      "kind": "retired",
+      "subject": "runtime internals deleted by WP02: tiered template discovery, org/pack tiers, composition dispatch, profile tech-stack resolution, workflow ids",
+      "reason": "the run starts from the recorded definition only (FR-003, C-003); these cases drove deleted internals, and the recorded-definition paths are covered in the repaired tests of the same files",
+      "work_package": "WP02",
+      "test": "(fixture/helper edits only; no case dropped)"
+    },
+    {
+      "file": "tests/runtime/test_analyze_step.py",
+      "kind": "retired",
+      "subject": "runtime internals deleted by WP02: tiered template discovery, org/pack tiers, composition dispatch, profile tech-stack resolution, workflow ids",
+      "reason": "the run starts from the recorded definition only (FR-003, C-003); these cases drove deleted internals, and the recorded-definition paths are covered in the repaired tests of the same files",
+      "work_package": "WP02",
+      "test": "TestAnalyzeStepGuard"
+    },
+    {
+      "file": "tests/runtime/test_next_board_authority.py",
+      "kind": "retired",
+      "subject": "runtime internals deleted by WP02: tiered template discovery, org/pack tiers, composition dispatch, profile tech-stack resolution, workflow ids",
+      "reason": "the run starts from the recorded definition only (FR-003, C-003); these cases drove deleted internals, and the recorded-definition paths are covered in the repaired tests of the same files",
+      "work_package": "WP02",
+      "test": "test_research_fail_closed_default_direct_call,test_documentation_fail_closed_default_direct_call"
+    },
+    {
+      "file": "tests/runtime/test_meta_fail_closed_pending_batch_a.py",
+      "kind": "retired",
+      "subject": "runtime internals deleted by WP02: tiered template discovery, org/pack tiers, composition dispatch, profile tech-stack resolution, workflow ids",
+      "reason": "the run starts from the recorded definition only (FR-003, C-003); these cases drove deleted internals, and the recorded-definition paths are covered in the repaired tests of the same files",
+      "work_package": "WP02",
+      "test": "test_runtime_bridge_workflow_template_raises_typed"
+    },
+    {
+      "file": "tests/runtime/test_run_state_hardening.py",
+      "kind": "retired",
+      "subject": "runtime internals deleted by WP02: tiered template discovery, org/pack tiers, composition dispatch, profile tech-stack resolution, workflow ids",
+      "reason": "the run starts from the recorded definition only (FR-003, C-003); these cases drove deleted internals, and the recorded-definition paths are covered in the repaired tests of the same files",
+      "work_package": "WP02",
+      "test": "(fixture/helper edits only; no case dropped)"
+    },
+    {
+      "file": "tests/runtime/test_runtime_bridge_query_seam_layout.py",
+      "kind": "retired",
+      "subject": "runtime internals deleted by WP02: tiered template discovery, org/pack tiers, composition dispatch, profile tech-stack resolution, workflow ids",
+      "reason": "the run starts from the recorded definition only (FR-003, C-003); these cases drove deleted internals, and the recorded-definition paths are covered in the repaired tests of the same files",
+      "work_package": "WP02",
+      "test": "(fixture/helper edits only; no case dropped)"
+    },
+    {
+      "file": "tests/runtime/test_runtime_bridge_read_path_branches.py",
+      "kind": "retired",
+      "subject": "runtime internals deleted by WP02: tiered template discovery, org/pack tiers, composition dispatch, profile tech-stack resolution, workflow ids",
+      "reason": "the run starts from the recorded definition only (FR-003, C-003); these cases drove deleted internals, and the recorded-definition paths are covered in the repaired tests of the same files",
+      "work_package": "WP02",
+      "test": "(fixture/helper edits only; no case dropped)"
+    },
+    {
+      "file": "tests/runtime/test_decision_git_log_write_dir.py",
+      "kind": "retired",
+      "subject": "runtime internals deleted by WP02: tiered template discovery, org/pack tiers, composition dispatch, profile tech-stack resolution, workflow ids",
+      "reason": "the run starts from the recorded definition only (FR-003, C-003); these cases drove deleted internals, and the recorded-definition paths are covered in the repaired tests of the same files",
+      "work_package": "WP02",
+      "test": "(fixture/helper edits only; no case dropped)"
+    },
+    {
+      "file": "tests/runtime/next/test_advance_guard_coord_reachability.py",
+      "kind": "retired",
+      "subject": "runtime internals deleted by WP02: tiered template discovery, org/pack tiers, composition dispatch, profile tech-stack resolution, workflow ids",
+      "reason": "the run starts from the recorded definition only (FR-003, C-003); these cases drove deleted internals, and the recorded-definition paths are covered in the repaired tests of the same files",
+      "work_package": "WP02",
+      "test": "TestCompositionPhaseNeverSeesPendingWp"
+    },
+    {
+      "file": "tests/runtime/next/test_artifact_presence_seam_param.py",
+      "kind": "retired",
+      "subject": "runtime internals deleted by WP02: tiered template discovery, org/pack tiers, composition dispatch, profile tech-stack resolution, workflow ids",
+      "reason": "the run starts from the recorded definition only (FR-003, C-003); these cases drove deleted internals, and the recorded-definition paths are covered in the repaired tests of the same files",
+      "work_package": "WP02",
+      "test": "(fixture/helper edits only; no case dropped)"
+    },
+    {
+      "file": "tests/runtime/test_tmp_prompt_namespace.py",
+      "kind": "retired",
+      "subject": "runtime internals deleted by WP02: tiered template discovery, org/pack tiers, composition dispatch, profile tech-stack resolution, workflow ids",
+      "reason": "the run starts from the recorded definition only (FR-003, C-003); these cases drove deleted internals, and the recorded-definition paths are covered in the repaired tests of the same files",
+      "work_package": "WP02",
+      "test": "(fixture/helper edits only; no case dropped)"
+    },
+    {
+      "file": "tests/next/test_occurrence_gate_next_loop.py",
+      "kind": "retired",
+      "subject": "runtime internals deleted by WP02: tiered template discovery, org/pack tiers, composition dispatch, profile tech-stack resolution, workflow ids",
+      "reason": "the run starts from the recorded definition only (FR-003, C-003); these cases drove deleted internals, and the recorded-definition paths are covered in the repaired tests of the same files",
+      "work_package": "WP02",
+      "test": "TestCheckComposedActionGuardOccurrenceGate,TestOccurrenceGateParityAcrossDispatchPaths"
+    },
+    {
+      "file": "tests/next/test_mission_run_back_reference.py",
+      "kind": "retired",
+      "subject": "runtime internals deleted by WP02: tiered template discovery, org/pack tiers, composition dispatch, profile tech-stack resolution, workflow ids",
+      "reason": "the run starts from the recorded definition only (FR-003, C-003); these cases drove deleted internals, and the recorded-definition paths are covered in the repaired tests of the same files",
+      "work_package": "WP02",
+      "test": "test_start_mission_run_plumbs_mission_slug_and_id,test_start_mission_run_writes_mission_slug_to_snapshot,test_start_mission_run_defaults_mission_fields_to_none,test_advance_run_state_preserves_identity_through_autocomplete_reconstruction,test_advance_run_state_preserves_identity_through_final_persist_reconstruction"
+    },
+    {
+      "file": "tests/next/test_next_concurrency.py",
+      "kind": "retired",
+      "subject": "runtime internals deleted by WP02: tiered template discovery, org/pack tiers, composition dispatch, profile tech-stack resolution, workflow ids",
+      "reason": "the run starts from the recorded definition only (FR-003, C-003); these cases drove deleted internals, and the recorded-definition paths are covered in the repaired tests of the same files",
+      "work_package": "WP02",
+      "test": "test_composition_window_peer_advance_refuses_blocked"
+    },
+    {
+      "file": "tests/next/test_query_mode_unit.py",
+      "kind": "retired",
+      "subject": "runtime internals deleted by WP02: tiered template discovery, org/pack tiers, composition dispatch, profile tech-stack resolution, workflow ids",
+      "reason": "the run starts from the recorded definition only (FR-003, C-003); these cases drove deleted internals, and the recorded-definition paths are covered in the repaired tests of the same files",
+      "work_package": "WP02",
+      "test": "TestQueryCurrentStateErrorPaths"
+    },
+    {
+      "file": "tests/next/test_runtime_bridge_unit.py",
+      "kind": "retired",
+      "subject": "runtime internals deleted by WP02: tiered template discovery, org/pack tiers, composition dispatch, profile tech-stack resolution, workflow ids",
+      "reason": "the run starts from the recorded definition only (FR-003, C-003); these cases drove deleted internals, and the recorded-definition paths are covered in the repaired tests of the same files",
+      "work_package": "WP02",
+      "test": "TestRuntimeTemplateKey,TestWorkflowRuntimeTemplate,TestAtomicTaskSteps"
+    },
+    {
+      "file": "tests/next/test_workflow_sequence_runtime.py",
+      "kind": "retired",
+      "subject": "runtime internals deleted by WP02: tiered template discovery, org/pack tiers, composition dispatch, profile tech-stack resolution, workflow ids",
+      "reason": "the run starts from the recorded definition only (FR-003, C-003); these cases drove deleted internals, and the recorded-definition paths are covered in the repaired tests of the same files",
+      "work_package": "WP02",
+      "test": "(fixture/helper edits only; no case dropped)"
+    },
+    {
+      "file": "tests/next/test_internal_runtime_parity.py",
+      "kind": "retired",
+      "subject": "runtime internals deleted by WP02: tiered template discovery, org/pack tiers, composition dispatch, profile tech-stack resolution, workflow ids",
+      "reason": "the run starts from the recorded definition only (FR-003, C-003); these cases drove deleted internals, and the recorded-definition paths are covered in the repaired tests of the same files",
+      "work_package": "WP02",
+      "test": "(fixture/helper edits only; no case dropped)"
+    },
+    {
+      "file": "tests/runtime/test_artifact_presence_placement.py",
+      "kind": "retired",
+      "subject": "runtime internals deleted by WP02: composition dispatch, composed guards, runtime template keys, shipped workflows, custom-family guards",
+      "reason": "as above: the composed-action guard, template-key tiers and shipped workflow composition are deleted; the run follows the recorded definition's steps",
+      "work_package": "WP02",
+      "test": "test_unclassified_artifact_retains_local_authority"
+    },
+    {
+      "file": "tests/runtime/test_analyze_step.py",
+      "kind": "retired",
+      "subject": "runtime internals deleted by WP02: composition dispatch, composed guards, runtime template keys, shipped workflows, custom-family guards",
+      "reason": "as above: the composed-action guard, template-key tiers and shipped workflow composition are deleted; the run follows the recorded definition's steps",
+      "work_package": "WP02",
+      "test": "TestAnalyzeStepGuard::test_composed_tasks_advance_cannot_skip_analyze"
+    },
+    {
+      "file": "tests/next/test_runtime_bridge_unit.py",
+      "kind": "retired",
+      "subject": "runtime internals deleted by WP02: composition dispatch, composed guards, runtime template keys, shipped workflows, custom-family guards",
+      "reason": "as above: the composed-action guard, template-key tiers and shipped workflow composition are deleted; the run follows the recorded definition's steps",
+      "work_package": "WP02",
+      "test": "TestRuntimeTemplateKey::test_project_override_takes_precedence,TestRuntimeTemplateKey::test_env_takes_precedence_over_project_override,TestRuntimeTemplateKey::test_falls_back_to_builtin,TestWorkflowRuntimeTemplate::test_software_dev_builtin_outranks_stale_user_global,TestWorkflowRuntimeTemplate::test_project_legacy_used_when_override_absent,TestAtomicTaskSteps::test_composed_tasks_packages_guard_blocks_unmapped_functional_requirements,TestAtomicTaskSteps::test_composed_tasks_finalize_guard_blocks_bare_prose_requirements_with_unrelated_wp_files"
+    },
+    {
+      "file": "tests/runtime/test_bridge_engine.py",
+      "kind": "retired",
+      "subject": "runtime internals deleted by WP02: composition dispatch, composed guards, runtime template keys, shipped workflows, custom-family guards",
+      "reason": "as above: the composed-action guard, template-key tiers and shipped workflow composition are deleted; the run follows the recorded definition's steps",
+      "work_package": "WP02",
+      "test": "test_advance_run_state_step_decision_no_prior_step,test_advance_run_state_marks_prior_step_complete_then_decision_required,test_advance_run_state_decision_required_dedups_on_repoll,test_advance_run_state_terminal_runs_retrospective_gate,test_advance_run_state_terminal_skipped_when_no_step_completed,test_adapter_never_resolves_a_wp_workspace_itself_and_refuses_before_writing,test_composition_commit_seeds_the_emitter_before_the_first_emit,test_raising_strict_capture_aborts_before_run_completed_and_state_write,test_retrospective_policy_root_is_the_owned_root_when_owned,test_low_band_replan_to_terminal_runs_the_retrospective_path,test_adapter_shape_gate_reports_a_planted_violation"
+    },
+    {
+      "file": "tests/runtime/test_bridge_decide_next.py",
+      "kind": "retired",
+      "subject": "runtime internals deleted by WP02: composition dispatch, composed guards, runtime template keys, shipped workflows, custom-family guards",
+      "reason": "as above: the composed-action guard, template-key tiers and shipped workflow composition are deleted; the run follows the recorded definition's steps",
+      "work_package": "WP02",
+      "test": "test_composition_blocked_decision_builds_reason_and_prompt,test_composition_blocked_decision_skips_prompt_build_when_action_unmapped,test_composition_dispatch_returns_none_when_not_applicable,test_composition_dispatch_skips_selection_seam_when_result_not_success,test_composition_dispatch_returns_none_when_no_current_step,test_composition_dispatch_returns_blocked_decision_on_guard_failure,test_composition_dispatch_advances_run_state_on_success,test_composition_dispatch_returns_blocked_decision_when_advance_raises,test_composition_dispatch_blocks_on_an_unresolvable_significance_configuration"
+    },
+    {
+      "file": "tests/runtime/test_bridge_decide_next.py",
+      "kind": "retired",
+      "subject": "runtime internals deleted by WP02: composition dispatch, composed guards, runtime template keys, shipped workflows, custom-family guards",
+      "reason": "as above: the composed-action guard, template-key tiers and shipped workflow composition are deleted; the run follows the recorded definition's steps",
+      "work_package": "WP02",
+      "test": "test_seed_emitter_seeds_when_the_seam_exposes_seeding,test_seed_emitter_tolerates_a_protocol_only_seam"
+    },
+    {
+      "file": "tests/next/test_runtime_bridge_unit.py",
+      "kind": "retired",
+      "subject": "runtime internals deleted by WP02: composition dispatch, composed guards, runtime template keys, shipped workflows, custom-family guards",
+      "reason": "as above: the composed-action guard, template-key tiers and shipped workflow composition are deleted; the run follows the recorded definition's steps",
+      "work_package": "WP02",
+      "test": "TestWorkflowRuntimeTemplate::test_workflow_id_composes_frozen_runtime_template,TestWorkflowRuntimeTemplate::test_workflow_inserted_step_resolves_prompt_file"
+    },
+    {
+      "file": "tests/runtime/test_bridge_io.py",
+      "kind": "retired",
+      "subject": "runtime internals deleted by WP02: composition dispatch, composed guards, runtime template keys, shipped workflows, custom-family guards",
+      "reason": "as above: the composed-action guard, template-key tiers and shipped workflow composition are deleted; the run follows the recorded definition's steps",
+      "work_package": "WP02",
+      "test": "test_template_key_for_file_returns_none_on_load_failure"
+    },
+    {
+      "file": "tests/runtime/test_wp_driven_guard.py",
+      "kind": "retired",
+      "subject": "runtime internals deleted by WP02: composition dispatch, composed guards, runtime template keys, shipped workflows, custom-family guards",
+      "reason": "as above: the composed-action guard, template-key tiers and shipped workflow composition are deleted; the run follows the recorded definition's steps",
+      "work_package": "WP02",
+      "test": "test_wp_driven_custom_family_holds_at_implement_with_a_pending_wp,test_software_dev_still_holds_at_implement_with_a_pending_wp,test_non_wp_driven_family_is_unaffected"
+    },
+    {
+      "file": "tests/next/test_guard_failure_paths_3883.py",
+      "kind": "retired",
+      "subject": "runtime internals deleted by WP02: composition dispatch, composed guards, runtime template keys, shipped workflows, custom-family guards",
+      "reason": "as above: the composed-action guard, template-key tiers and shipped workflow composition are deleted; the run follows the recorded definition's steps",
+      "work_package": "WP02",
+      "test": "TestUnregisteredCustomFamilyBareTags"
+    },
+    {
+      "file": "tests/next/test_guard_failure_paths_3883.py",
+      "kind": "retired",
+      "subject": "runtime internals deleted by WP02: composition dispatch, composed guards, runtime template keys, shipped workflows, custom-family guards",
+      "reason": "as above: the composed-action guard, template-key tiers and shipped workflow composition are deleted; the run follows the recorded definition's steps",
+      "work_package": "WP02",
+      "test": "test_plan_specify_miss_reports_the_spec_md_path"
+    },
+    {
+      "file": "tests/next/test_workflow_sequence_runtime.py",
+      "test": "test_fixture_mission_with_workflow_id_produces_documented_step_diff,test_mission_without_workflow_id_uses_software_dev_default,test_non_default_workflow_id_produces_extra_design_review_step",
+      "kind": "retired",
+      "subject": "shipped workflow composition by workflow_id",
+      "reason": "Core ships no workflows; a Mission runs the steps its recorded definition declares",
+      "work_package": "WP02"
+    },
+    {
+      "file": "tests/next/test_internal_runtime_units.py",
+      "test": "test_discovery_split_env_paths_handles_empty_string,test_discovery_split_env_paths_handles_pathsep_split,test_discovery_scan_root_returns_empty_for_missing_directory,test_discovery_scan_root_returns_single_yaml_when_pointed_at_file,test_discovery_scan_root_dedupes_canonical_pack_layout,test_discovery_collect_from_manifest_missing_returns_empty,test_discovery_collect_from_manifest_rejects_non_mapping,test_discovery_collect_from_manifest_rejects_missing_pack_key,test_discovery_collect_from_manifest_resolves_paths,test_discover_missions_returns_empty_for_empty_context,test_discover_missions_with_warnings_collects_load_failures,test_discover_missions_marks_shadowed_entries,test_discovery_load_mission_template_by_path,test_discovery_load_mission_template_by_dir_path,test_discovery_load_mission_template_by_key,test_discovery_load_mission_template_missing_raises,test_discovery_project_config_pack_paths_handles_missing,test_discovery_project_config_pack_paths_reads_config,test_discovery_project_config_pack_paths_skips_non_list,test_discovery_context_org_roots_defaults_to_empty_list,test_build_tiers_inserts_org_tier_after_project_legacy_before_user_global,test_build_tiers_org_tier_present_even_without_project_dir,test_discover_missions_with_warnings_selects_org_tier_mission,test_discover_missions_project_legacy_wins_over_org,test_discover_missions_no_org_roots_configured_is_a_noop",
+      "kind": "retired",
+      "subject": "mission template discovery (scan roots, manifests, tiers, org tier)",
+      "reason": "discovery is deleted; the engine loads only the recorded definition (FR-003, C-003)",
+      "work_package": "WP02"
     }
   ]
 }
