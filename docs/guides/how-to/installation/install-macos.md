@@ -3,7 +3,7 @@ title: Install Spec Kitty on macOS
 description: Install the Spec Kitty 3.2 CLI on macOS with pipx, uv, or a virtual environment and verify the command works.
 doc_status: active
 kind: How-To
-updated: '2026-06-03T00:00:00Z'
+updated: '2026-12-18T00:00:00Z'
 related:
 - guides/how-to/installation/install-linux
 - guides/how-to/installation/install-windows
@@ -38,6 +38,8 @@ Install the `spec-kitty` CLI on macOS using your preferred Python tooling. Three
   Or use [pyenv](https://github.com/pyenv/pyenv) / the [official installer](https://www.python.org/downloads/macos/).
 
 - Optional but recommended: **Homebrew** for installing `pipx` or `uv`.
+
+> **Installing 4.0.0rc9?** The uv and pipx commands on this page do not install it today. Use the [verified RC9 route](install-spec-kitty.md#install-the-rc9-release).
 
 ## Method 1: pipx (recommended for global tool install)
 

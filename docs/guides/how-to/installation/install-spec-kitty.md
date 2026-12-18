@@ -3,7 +3,7 @@ title: Install Spec Kitty — macOS, Linux, and Windows Installation Guide
 description: Step-by-step guide to install Spec Kitty on macOS, Linux, and Windows. Set up the CLI, initialize your project, and configure AI coding agents.
 doc_status: active
 kind: How-To
-updated: '2026-08-11T00:00:00Z'
+updated: '2026-12-18T00:00:00Z'
 audience:
 - profile: external/project-owner
   guidance_text: Written for the Project Owner reader.
@@ -46,6 +46,8 @@ _Stylized splash — decorative only. Platform install paths and CLI steps are i
 
 > **Where Spec Kitty is published.** Spec Kitty is released on [GitHub Releases](https://github.com/open-kitty/spec-kitty/releases) and installed through the release index `https://open-kitty.github.io/spec-kitty/simple/`, not PyPI: versions after 4.0.0rc8 are not published to PyPI. Every install command passes that index (`--index` for uv, `--extra-index-url` for pip and pipx); the CLI's own dependencies still come from PyPI.
 
+> **Installing 4.0.0rc9?** The uv and pipx commands below do not install it today. Use the [verified RC9 route](#install-the-rc9-release).
+
 > **4.x is in release candidate.** Until 4.0.0 is released, a plain install gets the latest stable 3.x release, which has no `consolidate` command. The pre-release flag in each install command on this page (`--pip-args=--pre` for pipx, `--prerelease=allow` for uv, `--pre` for pip) installs the latest 4.x release candidate.
 
 **Using pipx (preferred):**
@@ -85,6 +87,105 @@ python -m pip install --pre --extra-index-url https://open-kitty.github.io/spec-
 Use `pip` when you are already inside a project-specific virtual environment,
 CI image, or other Python environment you intentionally manage. Avoid direct
 system-wide `pip install spec-kitty-cli` on distro-managed Python installs.
+
+#### Install the RC9 release
+
+The commands above are the intended route: the CLI from GitHub Releases, through
+the release index ([ADR `2026-12-15-1`](../../../adr/4.x/2026-12-15-1-distribution-moves-from-pypi-to-github-releases.md)).
+For 4.0.0rc9 they do not work today, so use this route instead.
+
+**Install it.** Pin the version, and let pip resolve it:
+
+```bash
+# pipx: name the pip backend explicitly
+pipx install --backend pip --pip-args="--pre --extra-index-url https://open-kitty.github.io/spec-kitty/simple/" "spec-kitty-cli==4.0.0rc9"
+
+# or pip, inside a virtual environment you manage
+python -m pip install --pre --extra-index-url https://open-kitty.github.io/spec-kitty/simple/ "spec-kitty-cli==4.0.0rc9"
+```
+
+Then check the result:
+
+```bash
+spec-kitty --version   # spec-kitty-cli version 4.0.0rc9
+```
+
+`--backend pip` needs a pipx with backend selection (1.21.8 has it). An older
+pipx installs with pip anyway, so leave the flag out there.
+
+**Why the usual commands fail for RC9.** RC9 declares
+`spec-kitty-events>=11.5.0,<12` and `spec-kitty-tracker>=0.5.2,<0.6`. Since
+2026-12-17 (#8328), the release index also serves `spec-kitty-events`, and it
+carries 12.0.0 only. The 11.x builds and every `spec-kitty-tracker` build are
+on PyPI only. Every earlier 4.0 release candidate also requires an events
+version below 12, so pinning an older one does not help.
+
+- **uv** (`uv tool install --index ...`) takes all versions of a package from
+  the first index that lists it, so it sees events 12.0.0 only. RC9 is then
+  unsatisfiable. Without a pin, uv looks for an older CLI on the index that
+  it can resolve. By the dependency metadata, the newest such version is
+  0.14.2, which declares no events dependency. So check
+  `spec-kitty --version` after any install.
+- **pipx** 1.21.8 uses uv as its backend whenever `uv` is on `PATH`, and then
+  fails the same way. `--backend pip` avoids that.
+- **pip** with `--extra-index-url` compares versions across both indexes, so
+  it takes `spec-kitty-cli` 4.0.0rc9 from the release index, and events
+  11.5.0 and tracker 0.5.2 from PyPI.
+
+**Where each Spec Kitty package comes from on this route** (observed with
+pip 26.2.2 on 2026-12-18):
+
+| Package | Version | Source |
+|---------|---------|--------|
+| `spec-kitty-cli` | 4.0.0rc9 | GitHub Releases, through the release index |
+| `spec-kitty-events` | 11.5.0 | PyPI |
+| `spec-kitty-tracker` | 0.5.2 | PyPI |
+
+Every other dependency comes from PyPI on every route.
+
+**This is an RC9 exception, not the intended arrangement.** The operator has
+accepted it as an interim risk for RC9 only: RC9 is not a long-term release,
+and the enduring distribution arrangement is 4.0's work. With
+`--extra-index-url`, pip treats PyPI and the release index as equals. A
+package of the same name on PyPI with a higher version would win, including
+`spec-kitty-cli`. That is the dependency-confusion exposure the built-in
+`python-supply-chain` toolguide warns about. Pinning `==4.0.0rc9` narrows it
+for the CLI itself, but not for its dependencies.
+
+The intended arrangement stays GitHub Releases with the release index. How 4.0
+lines up the index with the events versions each release needs is not decided
+yet; per-line indexes are one candidate, not a decision.
+
+**uv, if you accept what it gives up.** uv installs RC9 when told to compare
+versions across indexes:
+
+```bash
+uv tool install --prerelease=allow --index https://open-kitty.github.io/spec-kitty/simple/ --index-strategy unsafe-best-match "spec-kitty-cli==4.0.0rc9"
+```
+
+`--index-strategy unsafe-best-match` gives up uv's first-index protection for
+every package in the install: like pip with `--extra-index-url`, it takes
+the best version from any index. That is the same exposure, so it is no safer
+than the pip route.
+
+**What was verified, and what was not.** This was checked on 2026-12-18 on
+Linux with Python 3.13.18, each in a fresh environment:
+
+- **Verified against the live release index:** pip, pinned and unpinned,
+  installs 4.0.0rc9; pipx 1.21.8 with `--backend pip`, pinned, installs
+  4.0.0rc9. In each case `spec-kitty --version` printed
+  `spec-kitty-cli version 4.0.0rc9`, with the sources in the table above.
+- **Verified against a local copy of the index's files:** uv 0.11.32 and
+  pipx's uv backend could not resolve pinned RC9, and uv with
+  `--index-strategy unsafe-best-match` installed it with events 11.5.0 and
+  tracker 0.5.2. The copy held the index's RC9 wheel and events 12.0.0 wheel.
+  The uv routes could not be run against the live index from the
+  verification environment, whose network proxy refused uv's release-asset
+  download.
+- **Not verified:** macOS and Windows; other pip, pipx and uv versions; an
+  unpinned uv install run end to end. The 0.14.2 outcome comes from the
+  dependency metadata of every CLI version on the index, and a pip dry run
+  held to events 12.0.0.
 
 #### From GitHub (Latest Development)
 

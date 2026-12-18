@@ -19,11 +19,13 @@ Use it to build a governed software factory around Claude Code, Codex, Cursor, G
 
 ## Latest release candidate: 4.0.0rc9
 
-`main` carries the 4.x release-candidate line. To try the latest candidate, install it through the release index:
+`main` carries the 4.x release-candidate line. To try the latest candidate, install it through the release index with pipx or pip, pinned:
 
 ```bash
-uv tool install --prerelease=allow --index https://open-kitty.github.io/spec-kitty/simple/ spec-kitty-cli
+pipx install --backend pip --pip-args="--pre --extra-index-url https://open-kitty.github.io/spec-kitty/simple/" "spec-kitty-cli==4.0.0rc9"
 ```
+
+The uv command further down does not install 4.0.0rc9 today: RC9 needs `spec-kitty-events` and `spec-kitty-tracker` builds that only PyPI carries. This route takes those two from PyPI, an RC9-only exception accepted as an interim risk. Why, and how it was verified: [Install the RC9 release](docs/guides/how-to/installation/install-spec-kitty.md#install-the-rc9-release).
 
 Then run `spec-kitty upgrade` in each project and commit the result. What changed and what to do is in the [4.0.0rc9 release notes](https://github.com/open-kitty/spec-kitty/releases/tag/v4.0.0rc9).
 
@@ -96,6 +98,8 @@ pipx install --pip-args="--pre --extra-index-url https://open-kitty.github.io/sp
 `pipx` is the preferred installer for the CLI because it keeps Spec Kitty in its
 own virtual environment and avoids the `externally-managed-environment` errors
 common on modern Linux distributions.
+
+> **Installing 4.0.0rc9?** The commands in this section do not install it today. Use the [verified RC9 route](docs/guides/how-to/installation/install-spec-kitty.md#install-the-rc9-release).
 
 > **4.x is in release candidate.** Until 4.0.0 is released, a plain install gets the latest stable 3.x release, which has no `consolidate` command. The pre-release flag in each install command on this page (`--pip-args=--pre` for pipx, `--prerelease=allow` for uv, `--pre` for pip) installs the latest 4.x release candidate.
 

@@ -3,7 +3,7 @@ title: How to Install and Upgrade Spec Kitty
 description: 'How to install and upgrade spec kitty with Spec Kitty 3.2: Spec Kitty has two distinct upgrade concepts:.'
 doc_status: active
 kind: How-To
-updated: '2026-08-16T00:00:00Z'
+updated: '2026-12-18T00:00:00Z'
 audience:
 - profile: external/project-owner
   guidance_text: Written for the Project Owner reader.
@@ -29,6 +29,8 @@ Spec Kitty never silently upgrades itself and never touches projects you are not
 ---
 
 ## Install the CLI
+
+> **Installing 4.0.0rc9?** The uv and pipx commands on this page do not install it today. Use the [verified RC9 route](install-spec-kitty.md#install-the-rc9-release).
 
 For new installations, prefer `pipx`:
 
@@ -61,6 +63,8 @@ Do not use `--break-system-packages` as a normal Spec Kitty install path.
 ---
 
 ## Upgrade the CLI
+
+> **Installing 4.0.0rc9?** The uv and pipx commands on this page do not install or upgrade to it today. Use the [verified RC9 route](install-spec-kitty.md#install-the-rc9-release).
 
 Run from anywhere:
 

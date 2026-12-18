@@ -3,7 +3,7 @@ title: Install Spec Kitty on Windows
 description: Install the Spec Kitty 3.2 CLI on Windows 10 or 11 with PowerShell, pipx, uv, or a virtual environment.
 doc_status: active
 kind: How-To
-updated: '2026-10-03T00:00:00Z'
+updated: '2026-12-18T00:00:00Z'
 related:
 - guides/how-to/installation/install-linux
 - guides/how-to/installation/install-macos
@@ -68,6 +68,8 @@ Get-AppxPackage *Python* | Select-Object Name, PackageFamilyName
 | *(no Python rows)* | python.org per-version installer, or no Python at all | Run `py -0p`. Paths under `%LOCALAPPDATA%\Programs\Python\` or `%ProgramFiles%\Python…` are python.org installs. |
 
 If `where.exe python` lists only `%LOCALAPPDATA%\Microsoft\WindowsApps\python.exe` and `py` is not found, you have the Windows **App execution alias** stub, not a real Python. Running it opens the Microsoft Store. Turn the stub off (see [Troubleshooting](#troubleshooting)) and install from python.org.
+
+> **Installing 4.0.0rc9?** The uv and pipx commands on this page do not install it today. Use the [verified RC9 route](install-spec-kitty.md#install-the-rc9-release).
 
 ## Method 1: pipx (recommended for global tool install)
 
