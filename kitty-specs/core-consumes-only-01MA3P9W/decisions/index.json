@@ -1,0 +1,81 @@
+{
+  "entries": [
+    {
+      "created_at": "2026-12-18T04:24:42.294546Z",
+      "decision_id": "01MA3PA91P230N09PFHHTCMRZM",
+      "final_answer": "Project carries it: Core reads only .kittify/mission-types/<id>/; while the incumbent source still exists, an id present in both is refused with a named code (operator, 2026-12-18: answers as recommended)",
+      "input_key": "ungoverned_mission_type_source",
+      "mission_id": "01MA3P9WBX76V126GXP3PZ0XTM",
+      "mission_slug": "core-consumes-only-01MA3P9W",
+      "opened_by": "cli",
+      "options": [
+        "Project carries it; Core reads only .kittify/mission-types; duplicate refused",
+        "Also read a co-installed pack",
+        "Precedence during transition",
+        "Other"
+      ],
+      "origin_flow": "specify",
+      "other_answer": false,
+      "question": "R-2: Where does an ungoverned project's Mission Type come from once the built-in pack is retired, and what happens to a duplicate id meanwhile?",
+      "rationale": null,
+      "resolved_at": "2026-12-18T04:24:44.570649Z",
+      "resolved_by": null,
+      "slot_key": "specify.source.ungoverned-mission-type",
+      "status": "resolved",
+      "step_id": null,
+      "summary_json": null
+    },
+    {
+      "created_at": "2026-12-18T04:24:46.662791Z",
+      "decision_id": "01MA3PADA66Q4QY0RWETMJ5AXF",
+      "final_answer": "Now: refuse only operations that need a provider input (create); report the gap elsewhere. Target: per-operation obligations declared by the provider. The pointer key belongs to the pointer schema owner, not Core (operator, 2026-12-18: answers as recommended)",
+      "input_key": "on_unavailable_policy",
+      "mission_id": "01MA3P9WBX76V126GXP3PZ0XTM",
+      "mission_slug": "core-consumes-only-01MA3P9W",
+      "opened_by": "cli",
+      "options": [
+        "Per project in the pointer",
+        "Per operation from the provider answer",
+        "Refuse only hand-offs needing provider input now; per-operation as target",
+        "Other"
+      ],
+      "origin_flow": "specify",
+      "other_answer": false,
+      "question": "R-3: When the provider cannot be asked, is continue-or-refuse stated per project or per operation, and who owns the key?",
+      "rationale": null,
+      "resolved_at": "2026-12-18T04:24:48.790772Z",
+      "resolved_by": null,
+      "slot_key": "specify.provider.on-unavailable",
+      "status": "resolved",
+      "step_id": null,
+      "summary_json": null
+    },
+    {
+      "created_at": "2026-12-18T04:24:50.986098Z",
+      "decision_id": "01MA3PAHHAT4H8Q4N50TCV6F53",
+      "final_answer": "Both: an import-free tombstone (id, partition, recorded content_hash) for ledger-era migrations, and a version floor below the ledger (operator, 2026-12-18: answers as recommended)",
+      "input_key": "migration_retirement",
+      "mission_id": "01MA3P9WBX76V126GXP3PZ0XTM",
+      "mission_slug": "core-consumes-only-01MA3P9W",
+      "opened_by": "cli",
+      "options": [
+        "Import-free tombstone",
+        "Version floor",
+        "Both: tombstone for ledger-era, floor below the ledger",
+        "Other"
+      ],
+      "origin_flow": "specify",
+      "other_answer": false,
+      "question": "R-4: How do shipped migrations that import charter retire?",
+      "rationale": null,
+      "resolved_at": "2026-12-18T04:24:53.247813Z",
+      "resolved_by": null,
+      "slot_key": "specify.migrations.retirement",
+      "status": "resolved",
+      "step_id": null,
+      "summary_json": null
+    }
+  ],
+  "mission_id": "01MA3P9WBX76V126GXP3PZ0XTM",
+  "version": 1
+}
