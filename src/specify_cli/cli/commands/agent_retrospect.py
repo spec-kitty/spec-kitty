@@ -20,6 +20,11 @@ app = typer.Typer(
 )
 
 
+@app.callback()
+def _retrospect_group() -> None:
+    """Keep ``agent retrospect`` a group: with one subcommand Typer would otherwise collapse it."""
+
+
 # ---------------------------------------------------------------------------
 # summary subcommand — back-compat alias for `spec-kitty agent retrospect summary`
 # T027: delegates to the canonical implementation in retrospect.py which

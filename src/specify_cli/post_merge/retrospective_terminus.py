@@ -441,7 +441,7 @@ def _emit_capture_failed(
             failure_category=_classify,
             failure_message=f"post-merge retrospective capture: {exc!s}",
             remediation_hint=(
-                "Run `spec-kitty agent retrospect synthesize --mission <slug>` "
+                "Run `spec-kitty retrospect create --mission <slug>` "
                 "to retry retrospective capture after merge."
             ),
             policy_source={"source": "merge_postcondition"},

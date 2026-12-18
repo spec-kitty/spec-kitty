@@ -1022,9 +1022,7 @@ def _run_real_merge(
     console.print(
         "[cyan]Then, while context is fresh, review the retrospective that was"
         " captured at terminus:[/cyan]\n"
-        "  [bold]spec-kitty retrospect summary[/bold] — cross-mission view\n"
-        f"  [bold]spec-kitty agent retrospect synthesize --mission {resolved_mission}[/bold]"
-        " — apply staged proposals (dry-run; add --apply to mutate)"
+        "  [bold]spec-kitty retrospect summary[/bold] — cross-mission view"
     )
 
 

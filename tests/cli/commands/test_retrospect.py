@@ -570,100 +570,9 @@ class TestSummaryReadOnlyInvariant:
 # ---------------------------------------------------------------------------
 
 
-class TestSynthesizeTighteningDefault:
-    """Tests for the tightened synthesize default-path (T028)."""
-
-    def test_synthesize_missing_record_errors(self, tmp_path: Path) -> None:
-        """Default path: missing record → RETROSPECTIVE_RECORD_MISSING exit 1."""
-        repo_root, missions_dir, kitty_specs_dir = _setup_project(tmp_path)
-
-        feature_dir = kitty_specs_dir / MISSION_SLUG_COMPLETED
-        _write_kitty_meta(feature_dir, MISSION_ID_COMPLETED, MISSION_SLUG_COMPLETED)
-
-        resolved = _build_resolved_mission(MISSION_ID_COMPLETED, MISSION_SLUG_COMPLETED, feature_dir)
-
-        # No retrospective.yaml on disk
-        retro_path = missions_dir / MISSION_ID_COMPLETED / "retrospective.yaml"
-        assert not retro_path.exists()
-
-        with (
-            patch("specify_cli.cli.commands.agent_retrospect.locate_project_root", return_value=repo_root),
-            patch("specify_cli.cli.commands.agent_retrospect.resolve_mission_handle", return_value=resolved),
-        ):
-            result = RUNNER.invoke(
-                agent_retrospect_app,
-                ["synthesize", "--mission", MISSION_SLUG_COMPLETED, "--json"],
-            )
-
-        assert result.exit_code == 1
-        data = json.loads(result.output)
-        assert data["code"] == "RETROSPECTIVE_RECORD_MISSING"
-        assert data["result"] == "blocked"
-        assert data["mission_id"] == MISSION_ID_COMPLETED
-        assert data["mission_slug"] == MISSION_SLUG_COMPLETED
-        assert "blocked_reason" in data
-        assert "spec-kitty retrospect create" in data["blocked_reason"]
-        assert data["exit_code"] == 1
-
-    def test_synthesize_missing_record_non_json_output(self, tmp_path: Path) -> None:
-        """Missing record without --json produces human-readable error."""
-        repo_root, missions_dir, kitty_specs_dir = _setup_project(tmp_path)
-
-        feature_dir = kitty_specs_dir / MISSION_SLUG_COMPLETED
-        _write_kitty_meta(feature_dir, MISSION_ID_COMPLETED, MISSION_SLUG_COMPLETED)
-
-        resolved = _build_resolved_mission(MISSION_ID_COMPLETED, MISSION_SLUG_COMPLETED, feature_dir)
-
-        with (
-            patch("specify_cli.cli.commands.agent_retrospect.locate_project_root", return_value=repo_root),
-            patch("specify_cli.cli.commands.agent_retrospect.resolve_mission_handle", return_value=resolved),
-        ):
-            result = RUNNER.invoke(
-                agent_retrospect_app,
-                ["synthesize", "--mission", MISSION_SLUG_COMPLETED],
-            )
-
-        assert result.exit_code == 1
-        assert "RETROSPECTIVE_RECORD_MISSING" in result.output or "spec-kitty retrospect create" in result.output
-
-
 # ---------------------------------------------------------------------------
 # TestSynthesizeFabricateEmpty
 # ---------------------------------------------------------------------------
-
-
-class TestSynthesizeFabricateEmpty:
-    """Tests for the --fabricate-empty legacy flag."""
-
-    def test_fabricate_empty_not_set_still_errors_on_missing(self, tmp_path: Path) -> None:
-        """Without --fabricate-empty, missing record still errors exit 1."""
-        repo_root, missions_dir, kitty_specs_dir = _setup_project(tmp_path)
-
-        feature_dir = kitty_specs_dir / MISSION_SLUG_COMPLETED
-        _write_kitty_meta(feature_dir, MISSION_ID_COMPLETED, MISSION_SLUG_COMPLETED)
-
-        resolved = _build_resolved_mission(MISSION_ID_COMPLETED, MISSION_SLUG_COMPLETED, feature_dir)
-
-        with (
-            patch("specify_cli.cli.commands.agent_retrospect.locate_project_root", return_value=repo_root),
-            patch("specify_cli.cli.commands.agent_retrospect.resolve_mission_handle", return_value=resolved),
-        ):
-            result = RUNNER.invoke(
-                agent_retrospect_app,
-                ["synthesize", "--mission", MISSION_SLUG_COMPLETED, "--json"],
-            )
-
-        assert result.exit_code == 1
-        data = json.loads(result.output)
-        assert data["code"] == "RETROSPECTIVE_RECORD_MISSING"
-
-    def test_help_shows_fabricate_empty_flag(self) -> None:
-        """--fabricate-empty flag appears in help text."""
-        result = RUNNER.invoke(agent_retrospect_app, ["synthesize", "--help"])
-        assert result.exit_code == 0
-        # Strip ANSI: under CI, Rich force-enables terminal styling so the
-        # captured help carries colour codes that break a raw substring check.
-        assert "--fabricate-empty" in strip_ansi(result.output)
 
 
 # ---------------------------------------------------------------------------
@@ -2034,158 +1943,6 @@ class TestSummaryCmdExtended:
 # ---------------------------------------------------------------------------
 
 
-class TestSynthesizeFabricateProvenance:
-    """End-to-end tests that the written record has synthesize_fabricate provenance.
-
-    These tests do NOT patch _create_empty_retrospective_record — they exercise
-    the real function and assert that the YAML on disk contains provenance.kind =
-    "synthesize_fabricate" and findings_status = "ran_no_findings".
-    """
-
-    def _make_feature_dir(self, kitty_specs_dir: Path) -> Path:
-        """Set up a feature dir with all required artifacts."""
-        feature_dir = kitty_specs_dir / MISSION_SLUG_COMPLETED
-        _write_kitty_meta(feature_dir, MISSION_ID_COMPLETED, MISSION_SLUG_COMPLETED)
-        _write_status_events_all_done(feature_dir, MISSION_SLUG_COMPLETED)
-        (feature_dir / "spec.md").write_text("# Spec\n", encoding="utf-8")
-        (feature_dir / "plan.md").write_text("# Plan\n", encoding="utf-8")
-        (feature_dir / "tasks.md").write_text("# Tasks\n", encoding="utf-8")
-        tasks_dir = feature_dir / "tasks"
-        tasks_dir.mkdir(exist_ok=True)
-        (tasks_dir / "WP01.md").write_text("# WP01\n", encoding="utf-8")
-        return feature_dir
-
-    def test_fabricate_empty_writes_synthesize_fabricate_provenance_to_disk(self, tmp_path: Path) -> None:
-        """--fabricate-empty: real writer path writes provenance.kind=synthesize_fabricate on disk.
-
-        This test was MISSING before cycle-2 fix: the old test patched
-        _create_empty_retrospective_record so the actual write was never exercised.
-        Now we call the real function and assert the YAML on disk.
-        """
-        import yaml as _yaml
-        from specify_cli.charter_pack_synthesizer import SynthesisResult
-
-        repo_root, missions_dir, kitty_specs_dir = _setup_project(tmp_path)
-        feature_dir = self._make_feature_dir(kitty_specs_dir)
-
-        resolved = _build_resolved_mission(MISSION_ID_COMPLETED, MISSION_SLUG_COMPLETED, feature_dir)
-
-        empty_synthesis = SynthesisResult(dry_run=True, planned=[], applied=[], conflicts=[], rejected=[], events_emitted=[])
-
-        # Do NOT patch _create_empty_retrospective_record — exercise the real code path.
-        with (
-            patch("specify_cli.cli.commands.agent_retrospect.locate_project_root", return_value=repo_root),
-            patch("specify_cli.cli.commands.agent_retrospect.resolve_mission_handle", return_value=resolved),
-            patch("specify_cli.cli.commands.agent_retrospect.apply_proposals", return_value=empty_synthesis),
-        ):
-            result = RUNNER.invoke(
-                agent_retrospect_app,
-                ["synthesize", "--mission", MISSION_SLUG_COMPLETED, "--fabricate-empty", "--json"],
-            )
-
-        # The command should succeed (exit 0)
-        assert result.exit_code == 0, result.output
-
-        # FR-006 (#1771): the record lands in the tracked feature_dir, not the
-        # gitignored .kittify/missions/ tree.
-        retro_path = feature_dir / "retrospective.yaml"
-        assert retro_path.exists(), "retrospective.yaml must be written to disk by --fabricate-empty"
-        assert not (missions_dir / MISSION_ID_COMPLETED / "retrospective.yaml").exists(), "record must NOT be written to the gitignored .kittify/missions/ tree"
-
-        # Read back the YAML and verify provenance.kind
-        raw = _yaml.safe_load(retro_path.read_text(encoding="utf-8"))
-        assert isinstance(raw, dict), "retrospective.yaml must be a YAML mapping"
-        provenance = raw.get("provenance", {})
-        assert provenance.get("kind") == "synthesize_fabricate", f"provenance.kind MUST be 'synthesize_fabricate', got {provenance.get('kind')!r}"
-        assert raw.get("findings_status") == "ran_no_findings", f"findings_status MUST be 'ran_no_findings', got {raw.get('findings_status')!r}"
-
-    def test_fabricate_empty_emits_captured_event_with_explicit_create_provenance_kind(self, tmp_path: Path) -> None:
-        """The RetrospectiveCaptured event emitted has provenance_kind='explicit_create'.
-
-        The event's provenance_kind is distinct from the record's provenance.kind per contract.
-        """
-        import json as _json
-        from specify_cli.charter_pack_synthesizer import SynthesisResult
-
-        repo_root, missions_dir, kitty_specs_dir = _setup_project(tmp_path)
-        feature_dir = self._make_feature_dir(kitty_specs_dir)
-
-        resolved = _build_resolved_mission(MISSION_ID_COMPLETED, MISSION_SLUG_COMPLETED, feature_dir)
-        empty_synthesis = SynthesisResult(dry_run=True, planned=[], applied=[], conflicts=[], rejected=[], events_emitted=[])
-
-        with (
-            patch("specify_cli.cli.commands.agent_retrospect.locate_project_root", return_value=repo_root),
-            patch("specify_cli.cli.commands.agent_retrospect.resolve_mission_handle", return_value=resolved),
-            patch("specify_cli.cli.commands.agent_retrospect.apply_proposals", return_value=empty_synthesis),
-        ):
-            result = RUNNER.invoke(
-                agent_retrospect_app,
-                ["synthesize", "--mission", MISSION_SLUG_COMPLETED, "--fabricate-empty"],
-            )
-
-        assert result.exit_code == 0, result.output
-
-        # The lifecycle event must have provenance_kind="explicit_create"
-        events_path = feature_dir / "status.events.jsonl"
-        if events_path.exists():
-            raw_lines = [line.strip() for line in events_path.read_text(encoding="utf-8").splitlines() if line.strip()]
-            all_events = []
-            for raw_line in raw_lines:
-                try:
-                    all_events.append(_json.loads(raw_line))
-                except _json.JSONDecodeError:
-                    continue
-            captured_events = [e for e in all_events if e.get("type") == "RetrospectiveCaptured"]
-            if captured_events:
-                for evt in captured_events:
-                    assert evt.get("provenance_kind") == "explicit_create", f"Event provenance_kind MUST be 'explicit_create', got {evt.get('provenance_kind')!r}"
-
-    def test_writer_rejects_synthesize_fabricate_with_has_findings(self) -> None:
-        """T028 DoD: write_gen_record rejects synthesize_fabricate + has_findings.
-
-        This invariant is enforced at the schema level (validate_record) and at the
-        writer level as a defense-in-depth guard. This test exercises the writer path.
-        """
-        import pathlib
-        import tempfile
-        from specify_cli.retrospective.schema import (
-            GenActor,
-            GenFinding,
-            GenProvenance,
-            GenRetrospectiveRecord,
-            RecordValidationError,
-        )
-        from specify_cli.retrospective.writer import write_gen_record
-
-        now = now_utc_iso()
-        actor = GenActor(kind="runtime", id="test")
-
-        # Build a record with synthesize_fabricate provenance AND has_findings — must be rejected
-        bad_record = GenRetrospectiveRecord(
-            schema_version=1,
-            mission_id=MISSION_ID_COMPLETED,
-            mission_slug=MISSION_SLUG_COMPLETED,
-            created_at=now,
-            created_by=actor,
-            provenance=GenProvenance(
-                kind="synthesize_fabricate",
-                invoked_at=now,
-            ),
-            findings_status="has_findings",  # violates the invariant
-            helped=[
-                GenFinding(
-                    id="h-001",
-                    category="process",
-                    summary="Some finding",
-                    evidence_refs=[],
-                )
-            ],
-        )
-        # write_gen_record calls validate_record which must raise
-        with tempfile.TemporaryDirectory() as td, pytest.raises(RecordValidationError, match="synthesize_fabricate"):
-            write_gen_record(bad_record, mode="error", repo_root=pathlib.Path(td))
-
-
 # ---------------------------------------------------------------------------
 # TestBackfillEmitSkipped (Cycle-2 Blocker 2)
 # ---------------------------------------------------------------------------
@@ -2480,13 +2237,7 @@ class TestCreateHarness:
             "counts": {"helped": 0, "not_helpful": 0, "gaps": 1, "proposals": 0, "evidence_refs": 6},
             "provenance_kind": "explicit_create",
             "policy_source": {"enabled": "<default>", "timing": "<default>", "failure_policy": "<default>"},
-            "next_step": (
-                "This record carries findings but no proposals, so "
-                f"`spec-kitty agent retrospect synthesize --mission {MISSION_SLUG_COMPLETED}` has "
-                "nothing to plan from it yet: `retrospect create` does not generate proposals "
-                "(tracked in #3947). Add a proposal carrying a `payload` block (see #6385) to have "
-                "synthesize plan or apply it."
-            ),
+            "next_step": "This record carries findings and no proposals: `retrospect create` does not generate proposals (tracked in #3947).",
         }
         record = project.record()
         assert record["mission_id"] == MISSION_ID_COMPLETED
@@ -2592,28 +2343,6 @@ class TestCreateHarness:
         (captured,) = project.rows("RetrospectiveCaptured")
         assert captured["findings_status"] == "has_findings"
 
-    @pytest.mark.parametrize("json_flag", [["--json"], []], ids=["json", "rich"])
-    def test_create_blocks_on_a_malformed_retrospective_policy(self, retrospect_project: RetrospectProject, json_flag: list[str]) -> None:
-        project = retrospect_project
-        (project.repo / ".kittify" / "config.yaml").write_text("auto_commit: true\nretrospective:\n  timing: sometimes\n", encoding="utf-8")
-        head_before = project.head()
-
-        result = _create(*json_flag)
-
-        assert result.exit_code == 1, result.output
-        if json_flag:
-            payload = json.loads(result.stdout)
-            assert payload["code"] == "POLICY_RESOLUTION_ERROR"
-            assert payload["result"] == "blocked"
-            assert "timing: got 'sometimes'" in payload["blocked_reason"]
-        else:
-            error = " ".join(strip_ansi(result.stderr).split())
-            assert error.startswith("Error POLICY_RESOLUTION_ERROR:")
-            assert "timing: got 'sometimes'" in error
-        assert not project.record_path.exists()
-        assert project.rows("RetrospectiveCaptured") == []
-        assert project.head() == head_before
-
     @pytest.mark.parametrize(
         ("fault", "expected_error"),
         [
@@ -2651,125 +2380,19 @@ class TestCreateHarness:
         assert project.rows("RetrospectiveCaptured") == []
         assert project.head() == head_before
 
-    def test_synthesize_reads_the_created_record_and_reports_its_outcome(self, retrospect_project: RetrospectProject) -> None:
-        """Folded from test_agent_retrospect_missing_record.py: the envelope of a real, generator-shaped record."""
-        assert _create("--json").exit_code == 0
-
-        result = RUNNER.invoke(agent_retrospect_app, ["synthesize", "--mission", MISSION_ID_COMPLETED[:8], "--json"])
-
-        assert result.exit_code == 0, result.output
-        envelope = json.loads(result.stdout)
-        assert envelope["status"] == "ok"
-        assert envelope["outcome"] == "retrospective_synthesized"
-        assert envelope["mission_id"] == MISSION_ID_COMPLETED
-        assert envelope["mission_slug"] == MISSION_SLUG_COMPLETED
-        assert envelope["dry_run"] is True
-        assert envelope["retrospective_path"] == str(retrospect_project.record_path)
-
-    @pytest.mark.parametrize("apply_flag", [["--apply"], []], ids=["apply", "dry-run"])
-    def test_synthesize_refuses_proposal_ids_on_the_created_generator_record(self, retrospect_project: RetrospectProject, apply_flag: list[str]) -> None:
-        """A `retrospect create` record carries no proposals, so every id is refused as unknown (#6385).
-
-        The refusal stays actionable: it names the generator shape, the remedy (a `payload` block)
-        and the owner of the generation half (#3947), instead of claiming nothing is supported.
-        """
-        project = retrospect_project
-        assert _create("--json").exit_code == 0
-        before = project.record_path.read_bytes()
-        head_before = project.head()
-
-        result = RUNNER.invoke(
-            agent_retrospect_app,
-            [
-                "synthesize",
-                "--mission",
-                MISSION_SLUG_COMPLETED,
-                *apply_flag,
-                "--json",
-                *("--proposal-id", "p-001", "--proposal-id", "p-002", "--proposal-id", "p-001"),
-            ],
-        )
-
-        assert result.exit_code == 1, result.output
-        assert result.stdout == ""
-        payload = json.loads(result.stderr)
-        assert payload["error"] == "proposal_not_selectable"
-        assert payload["proposal_ids"] == ["p-001", "p-002"]
-        assert payload["statuses"] == {"p-001": "unknown", "p-002": "unknown"}
-        assert "generator-shaped record" in payload["detail"]
-        assert "p-001 (unknown)" in payload["detail"]
-        assert "#3947" in payload["detail"]
-        assert payload["detail"].endswith("Nothing was applied.")
-        assert project.record_path.read_bytes() == before
-        assert project.head() == head_before
-
-    def test_synthesize_proposal_id_on_a_generator_record_rich_error(self, retrospect_project: RetrospectProject) -> None:
-        assert _create("--json").exit_code == 0
-
-        result = RUNNER.invoke(agent_retrospect_app, ["synthesize", "--mission", MISSION_SLUG_COMPLETED, "--proposal-id", "p-001"])
-
-        assert result.exit_code == 1, result.output
-        error = " ".join(strip_ansi(result.stderr).split())
-        assert error.startswith("Error: --proposal-id can only select a translatable proposal")
-        assert "p-001 (unknown)" in error
-        assert "#3947" in error
-        assert error.endswith("Nothing was applied.")
-
-    def test_fabricate_empty_with_proposal_id_says_the_record_was_written(self, retrospect_project: RetrospectProject) -> None:
-        """`--fabricate-empty` writes the record, then refuses the id: the message does not claim nothing happened."""
-        project = retrospect_project
-
-        result = RUNNER.invoke(
-            agent_retrospect_app,
-            ["synthesize", "--mission", MISSION_SLUG_COMPLETED, "--fabricate-empty", "--apply", "--proposal-id", "p-001", "--json"],
-        )
-
-        assert result.exit_code == 1, result.output
-        payload = json.loads(result.stderr)
-        assert payload["error"] == "proposal_not_selectable"
-        assert "p-001 (unknown)" in payload["detail"]
-        assert payload["detail"].endswith("The empty retrospective record was written, but no proposal was applied.")
-        assert project.record()["provenance"]["kind"] == "synthesize_fabricate"
-
-    def test_create_then_synthesize_is_never_a_silent_empty_batch(self, retrospect_project: RetrospectProject) -> None:
-        """Round-trip conformance (#6385, SC-005): create -> synthesize is diagnosed, not silent.
-
-        This is the loop the issue reports as a no-op. The run may plan nothing (generation is
-        #3947), but it must say so, still exit 0 as the documented dry-run contract requires, and
-        never surface the nested reader's schema wall for a record `create` itself wrote (#1239 /
-        #3533 class).
-        """
-        project = retrospect_project
-        assert _create("--json").exit_code == 0
-
-        result = RUNNER.invoke(
-            agent_retrospect_app,
-            ["synthesize", "--mission", MISSION_SLUG_COMPLETED, "--json"],
-        )
-
-        assert result.exit_code == 0, result.output
-        envelope = json.loads(result.stdout)
-        diagnostics = envelope["diagnostics"]
-        assert diagnostics["record_schema"] == "generator"
-        assert diagnostics["findings"]["gaps"] >= 1
-        assert diagnostics["proposals_translated"] == 0
-        assert diagnostics["proposals_planned"] == 0
-        assert "#3947" in diagnostics["next_action"]
-        assert "record_malformed" not in result.stdout
-        assert project.record_path.is_file()
-
     def test_create_keeps_the_ordinary_next_step_when_the_record_has_proposals(self) -> None:
-        """The honest prompt is conditional: a proposal-bearing record keeps the ordinary text."""
+        """A proposal-bearing record says Core applies none (no command applies proposals, R-11)."""
         from specify_cli.cli.commands.retrospect import _create_next_step
 
         counts = {"helped": 1, "not_helpful": 0, "gaps": 0, "proposals": 2, "evidence_refs": 3}
 
         step = _create_next_step(MISSION_SLUG_COMPLETED, counts)
 
-        assert step.startswith(f"Run `spec-kitty agent retrospect synthesize --mission {MISSION_SLUG_COMPLETED}` to review proposals")
+        assert "2 proposal(s)" in step and "Core applies none" in step
+        assert "synthesize" not in step
         assert "#3947" not in step
 
-    def test_create_next_step_for_an_empty_record_says_there_is_nothing_to_synthesize(self) -> None:
+    def test_create_next_step_for_an_empty_record_says_there_is_nothing_in_it(self) -> None:
         from specify_cli.cli.commands.retrospect import _create_next_step
 
         counts = {"helped": 0, "not_helpful": 0, "gaps": 0, "proposals": 0, "evidence_refs": 0}
@@ -2777,22 +2400,6 @@ class TestCreateHarness:
         step = _create_next_step(MISSION_SLUG_COMPLETED, counts)
 
         assert "no findings and no proposals" in step
-
-    def test_fabricate_empty_writes_and_reports_an_empty_record(self, retrospect_project: RetrospectProject) -> None:
-        project = retrospect_project
-
-        result = RUNNER.invoke(agent_retrospect_app, ["synthesize", "--mission", MISSION_SLUG_COMPLETED, "--fabricate-empty", "--json"])
-
-        assert result.exit_code == 0, result.output
-        envelope = json.loads(result.stdout)
-        assert envelope["status"] == "ok"
-        assert envelope["retrospective_path"] == str(project.record_path)
-        assert envelope["result"]["planned"] == []
-        record = project.record()
-        assert record["provenance"]["kind"] == "synthesize_fabricate"
-        assert record["findings_status"] == "ran_no_findings"
-        (captured,) = project.rows("RetrospectiveCaptured")
-        assert captured["findings_status"] == "ran_no_findings"
 
 
 class TestBackfillHarness:

@@ -344,18 +344,13 @@ def _create_next_step(mission_slug: str, counts: dict[str, int]) -> str:
     Returns:
         The one-line next step rendered in the panel and in the JSON ``next_step`` field.
     """
-    synthesize_cmd = f"spec-kitty agent retrospect synthesize --mission {mission_slug}"
+    del mission_slug  # the prompt names no per-mission command: Core applies no proposal
     if counts["proposals"]:
-        return f"Run `{synthesize_cmd}` to review proposals (dry-run by default; add --apply to mutate)."
+        return f"The record carries {counts['proposals']} proposal(s). Core applies none: changing project governance is the governance provider's job."
     finding_count = counts["helped"] + counts["not_helpful"] + counts["gaps"]
     if finding_count:
-        return (
-            "This record carries findings but no proposals, so "
-            f"`{synthesize_cmd}` has nothing to plan from it yet: `retrospect create` does not "
-            "generate proposals (tracked in #3947). Add a proposal carrying a `payload` block "
-            "(see #6385) to have synthesize plan or apply it."
-        )
-    return "This record carries no findings and no proposals: nothing to synthesize."
+        return "This record carries findings and no proposals: `retrospect create` does not generate proposals (tracked in #3947)."
+    return "This record carries no findings and no proposals."
 
 
 def _auto_commit_failure_detail(exc: Exception) -> str:
@@ -1192,9 +1187,7 @@ def backfill_cmd(  # noqa: C901
     # Compute next actions
     next_actions: list[str] = []
     if created and not dry_run:
-        next_actions.append(
-            "Run `spec-kitty agent retrospect synthesize --mission <handle>` on newly authored records (dry-run by default; add --apply to mutate)."
-        )
+        next_actions.append("Review newly authored records with `spec-kitty retrospect summary`.")
     if failed:
         next_actions.append(f"Inspect the {len(failed)} failed mission(s) listed above.")
 

@@ -4839,6 +4839,22 @@
       "subject": "runtime.next.decision._STATE_ALIASES",
       "reason": "pinned the incumbent underscore-to-hyphen state alias table; a run's state names are now the recorded definition's step ids",
       "work_package": "WP02"
+    },
+    {
+      "file": "tests/cli/commands/test_retrospect.py",
+      "test": "TestCreateHarness::test_create_then_synthesize_is_never_a_silent_empty_batch, TestCreateHarness::test_fabricate_empty_with_proposal_id_says_the_record_was_written, TestCreateHarness::test_fabricate_empty_writes_and_reports_an_empty_record, TestCreateHarness::test_synthesize_proposal_id_on_a_generator_record_rich_error, TestCreateHarness::test_synthesize_reads_the_created_record_and_reports_its_outcome, TestCreateHarness::test_synthesize_refuses_proposal_ids_on_the_created_generator_record, TestSynthesizeFabricateEmpty, TestSynthesizeFabricateProvenance, TestSynthesizeTighteningDefault",
+      "kind": "retired",
+      "subject": "agent retrospect synthesize (and its --fabricate-empty mode)",
+      "reason": "the command is removed with its only backend, the deleted pack synthesizer (removed_commands.json)",
+      "work_package": "WP02"
+    },
+    {
+      "file": "tests/cli/commands/test_retrospect.py",
+      "test": "TestCreateHarness::test_create_blocks_on_a_malformed_retrospective_policy",
+      "kind": "retired",
+      "subject": "retrospective policy override from .kittify/config.yaml",
+      "reason": "retrospective policy is the Core default with no override (research R-11); a config block is no longer read, so it cannot be malformed",
+      "work_package": "WP02"
     }
   ]
 }
