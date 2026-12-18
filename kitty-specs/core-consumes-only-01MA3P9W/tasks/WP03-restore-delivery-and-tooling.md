@@ -111,7 +111,7 @@ Sources: `analysis-report.md` and `research/post-spec-squad.md` §6. These bind;
 - **FR-016 test:** a failing and a passing pre-review gate on one code-producing fixture, and a research Mission that is not gated.
 - **Tests to run:** the FR-015/FR-016 tests, `tests/review/`, `tests/invocation/`, `tests/glossary/`, `tests/specify_cli/skills/`, plus the test files of every module you touch.
 
-- **Dead code left by WP02 (Operator ruling 2026-12-18, round 5: the HiC marker is dropped as a stated loss).** Remove `_get_hic_marker`, `SentinelMap` and the shipped-workflow registry that now has no caller.
+- **Dead code left by WP02 (Operator ruling 2026-12-18, round 5: the HiC marker is dropped as a stated loss).** Remove `_get_hic_marker` and `SentinelMap` (in `cli/commands/agent/tasks.py` and `tasks_status_cmd.py`) and the shipped-workflow registry that now has no caller (find it with `grep -rn shipped_workflow src/specify_cli`), with the tests that only cover them (retired in `removed_tests.json`).
 
 ## Definition of Done
 

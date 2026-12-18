@@ -121,6 +121,8 @@ Sources: `analysis-report.md` and `research/post-spec-squad.md` §6. These bind;
 - **Tests to run:** `tests/next/test_mission_definition.py`, `tests/review/test_interim_gate_binding.py`, `tests/next/`, `tests/review/`, and the test files of every module touched.
 - **NFR-003:** `MISSION_DEFINITION_UNSUPPORTED_FIELD` and the duplicate code are added to the definition error family and shown in `--json`.
 
+- **Missing definition is not "not code-producing" (Operator ruling, round 5).** When deriving `code_producing` (FR-014, FR-016), a Mission with no recorded definition refuses `MISSION_DEFINITION_NOT_FOUND` (as WP02's review readiness does); FR-016's interim gate stays fail-open only for the gate's own failure to run.
+
 ## Definition of Done
 
 - [ ] FR-013, FR-014, FR-016 tests pass with controls.

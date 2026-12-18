@@ -9,6 +9,7 @@ requirement_refs:
 - NFR-002
 - NFR-003
 - SC-004
+- FR-020
 planning_base_branch: feat/core-consumes-only
 merge_target_branch: feat/core-consumes-only
 branch_strategy: Planning artifacts for this mission were generated on feat/core-consumes-only. During /spec-kitty.implement this WP may branch from a dependency-specific base, but completed changes must merge back into feat/core-consumes-only unless the human explicitly redirects the landing branch.
@@ -16,6 +17,8 @@ subtasks:
 - T032
 - T033
 - T043
+- T045
+- T046
 phase: Phase 2 - Replacement
 history:
 - at: '2026-12-18T05:46:43Z'
@@ -129,6 +132,15 @@ Tests:
 - With a double that answers the project question but refuses the step question, `next` refuses before advancing, and the run state is unchanged.
 - `implement` and `review` consult once (the counting double).
 
+### Subtask T045 – `agent profile show` through the provider (FR-020)
+
+Add `spec-kitty agent profile show <id>` (human and `--json`). Governed: read the profile in force in the pointer's activation through the provider seam (Charter `GET /api/v1/activations/{activation}/artifacts/agent_profile/{id}`); add that one read to `core/governance_provider.py` beside `consult`, keeping existing public functions stable (C-002). No provider: "no provider established" with the same stable code `charter context` uses (FR-012, NFR-003), non-zero exit. Unavailable: the `CHARTER_*` code, refuse (on_unavailable ruling). No local store, list or browse. Append both `agent profile` (group) and `agent profile show` to `tests/architectural/data/added_commands.json` (create it if WP06 has not; WP05's rule is `tree == base − removed + added`, and `removed_commands.json` holds both). Tests with the contract double: answers, absent, unavailable; an ungoverned fixture with a stale local profile and a sentinel never shows the sentinel.
+
+### Subtask T046 – `analyze` without a provider; Charter launch residue
+
+- `analyze` gets governance only through T043's consultation. When no provider is established, the analyze step's rendered guidance carries the line "No provider established: no governance alignment checked." (the same render path `render(NotEstablished)` uses), so the report can say so. Test: ungoverned `next` at the analyze step shows the line; governed shows the provider's answer instead. Core holds no alignment or severity rule.
+- Remove the never-enabled `CHARTER_SERVICE` launch policy and `_charter_service_args` from `src/specify_cli/services/policies.py`, and any test pinning it; write and read service policies unchanged.
+
 ## Implementation Guidance
 
 Keep `governance_provider.py`'s public functions stable for #8334 (C-002).
@@ -154,6 +166,8 @@ Sources: `analysis-report.md`, `research/post-spec-squad.md` §6–§7. These bi
 - [ ] FR-012, FR-017, NFR-002 tests pass with controls, through the CLI.
 - [ ] No incumbent-governance detection, seeds or refusal code exist in Core.
 - [ ] T043's base-revision run is recorded with the behavioural failure reason.
+- [ ] T045: `agent profile show` tests pass with the double (answers, absent, unavailable, sentinel control); both paths in `added_commands.json`.
+- [ ] T046: ungoverned analyze guidance carries the no-alignment line (test); `CHARTER_SERVICE` gone.
 
 ## Risks
 

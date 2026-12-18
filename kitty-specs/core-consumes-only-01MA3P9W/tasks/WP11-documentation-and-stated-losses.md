@@ -105,7 +105,7 @@ Name the senses of 'charter' explicitly.
 
 Sources: `analysis-report.md` and `research/post-spec-squad.md` §6. These bind; where they differ from the subtasks above, they win.
 
-- **Stated losses:** the seven retired skills (Operator ruling: retire all seven; Open Packs may re-author), the interim period without mission-step commands (closed by WP09), every entry in `removed_commands.json`, and incumbent governance no longer being read: re-author via Open Packs (reusable) or a project-local pack, established by Charter. No refusal is documented: FR-008's refusal was retired.
+- **Stated losses:** the seven retired skills (Operator ruling: retire all seven; Open Packs may re-author), the interim period without mission-step commands (closed by WP09), every entry in `removed_commands.json` (except `agent profile show`, re-added by FR-020), and incumbent governance no longer being read: re-author via Open Packs (reusable) or a project-local pack, established by Charter. No refusal is documented: FR-008's refusal was retired.
 - **Tests to run:** `tests/architectural/test_no_legacy_terminology.py`; check the how-to's commands against the CLI tree.
 - **Requirement refs:** this WP serves the documentation of US2/US6 losses, not C-003; the frontmatter ref stays only as the constraint the docs must not contradict.
 
