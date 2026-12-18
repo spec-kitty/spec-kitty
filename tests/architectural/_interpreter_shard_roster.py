@@ -309,7 +309,6 @@ INTERPRETER_SHARDS: tuple[InterpreterShard, ...] = (
             "tests/task_utils",
             "tests/test_template",
             "tests/test_worker_home_isolation.py",
-            "tests/tracker",
         ),
         suite_key="interpreter-3.13-shard-4",
     ),
