@@ -213,6 +213,10 @@ def build_upgrade_hint(
         # MANUAL_GUIDANCE or CHK028 violation — fall back to static table so
         # note strings remain byte-for-byte identical to the pre-migration values.
         command, note = _HINT_TABLE[install_method]
+        if cmd.intent == RemediationIntent.MANUAL_GUIDANCE and note is None and cmd.note is not None:
+            # A method that normally gets a command (uv tool with an extra index)
+            # was refused one by the planner: show its note, not the table's command.
+            return UpgradeHint(install_method=install_method, command=None, note=cmd.note)
         return UpgradeHint(install_method=install_method, command=command, note=note)
 
     return UpgradeHint(install_method=install_method, command=rendered, note=None)

@@ -52,7 +52,6 @@ class TestCommandHints:
         "method,expected_fragment",
         [
             (InstallMethod.PIPX, "pipx upgrade"),
-            (InstallMethod.UV_TOOL, "uv tool install --force"),
             (InstallMethod.PIP_USER, "pip install --user --upgrade"),
             (InstallMethod.PIP_SYSTEM, "pip install --upgrade"),
             (InstallMethod.BREW, "brew upgrade"),
@@ -68,7 +67,6 @@ class TestCommandHints:
         "method",
         [
             InstallMethod.PIPX,
-            InstallMethod.UV_TOOL,
             InstallMethod.PIP_USER,
             InstallMethod.PIP_SYSTEM,
             InstallMethod.BREW,
@@ -214,19 +212,18 @@ class TestBuildUpgradeHintPackageArg:
         hint = build_upgrade_hint(InstallMethod.PIPX, package="spec-kitty-cli")
         assert hint.install_method == InstallMethod.PIPX
 
-    def test_uv_tool_target_version_overrides_receipt_pin(self) -> None:
-        hint = build_upgrade_hint(InstallMethod.UV_TOOL, target_version="3.2.2")
-        assert hint.command == (
-            "uv tool install --force --index-strategy unsafe-best-match "
-            "--extra-index-url https://open-kitty.github.io/spec-kitty/simple/ spec-kitty-cli==3.2.2"
-        )
+    @pytest.mark.parametrize("target_version", ["3.2.2", "3.2.2;rm", None])
+    def test_uv_tool_with_the_release_index_gets_the_pip_route_note(self, target_version: str | None) -> None:
+        """uv cannot resolve across the release index and PyPI; no uv command is printed."""
+        hint = build_upgrade_hint(InstallMethod.UV_TOOL, target_version=target_version)
+        assert hint.command is None
+        assert hint.note is not None
+        assert "pipx --backend pip" in hint.note
+        assert "install-spec-kitty" in hint.note
 
-    def test_uv_tool_invalid_target_version_falls_back_to_unpinned(self) -> None:
-        hint = build_upgrade_hint(InstallMethod.UV_TOOL, target_version="3.2.2;rm")
-        assert hint.command == (
-            "uv tool install --force --index-strategy unsafe-best-match --prerelease=allow "
-            "--extra-index-url https://open-kitty.github.io/spec-kitty/simple/ spec-kitty-cli"
-        )
+    def test_uv_tool_without_an_extra_index_keeps_its_command(self) -> None:
+        hint = build_upgrade_hint(InstallMethod.UV_TOOL, package="spec-kitty-cli", target_version="3.2.2")
+        assert hint.command == "uv tool install --force spec-kitty-cli==3.2.2"
 
     def test_pipx_passes_the_index_through_pip_args(self) -> None:
         """pipx has no --extra-index-url option; the index must reach pip via --pip-args."""

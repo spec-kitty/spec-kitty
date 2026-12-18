@@ -267,12 +267,13 @@ class TestPlanChannelAwareEndToEnd:
 
 
 class TestPinnedRcInstallCommand:
-    def test_uv_tool_pins_the_rc_target_version(self) -> None:
-        hint = build_upgrade_hint(InstallMethod.UV_TOOL, target_version="1.2.3rc1")
+    @pytest.mark.parametrize("method", [InstallMethod.PIPX, InstallMethod.PIP_USER, InstallMethod.PIP_SYSTEM])
+    def test_pins_the_rc_target_version(self, method: InstallMethod) -> None:
+        hint = build_upgrade_hint(method, target_version="1.2.3rc1")
         assert hint.command is not None
         assert "spec-kitty-cli==1.2.3rc1" in hint.command
 
     def test_pinned_command_never_contains_pre_flag(self) -> None:
-        hint = build_upgrade_hint(InstallMethod.UV_TOOL, target_version="1.2.3rc1")
+        hint = build_upgrade_hint(InstallMethod.PIPX, target_version="1.2.3rc1")
         assert hint.command is not None
         assert "--pre" not in hint.command

@@ -21,7 +21,7 @@ from dataclasses import dataclass
 from enum import StrEnum
 from typing import TYPE_CHECKING, Literal
 
-from kernel.site_urls import INSTALL_AND_UPGRADE_URL
+from kernel.site_urls import INSTALL_AND_UPGRADE_URL, docs_url
 
 if TYPE_CHECKING:
     from specify_cli.compat._detect.runtime import InstalledCliRuntime, UvRequirement
@@ -49,13 +49,21 @@ _PYTEST_NAME = "pytest"
 # ``spec-kitty-tracker`` are on PyPI only, while the release index carries
 # events 12.0.0). The verified route (docs/guides/how-to/installation/
 # install-spec-kitty.md, "Install the RC9 release") pins the version and lets
-# the resolver compare versions across both indexes: pip (``--backend pip``
-# for pipx) or uv with ``--index-strategy unsafe-best-match``. Both accept the
-# same dependency-confusion exposure as pip with ``--extra-index-url``; the
-# operator accepted it as an RC9 interim risk (2026-12-17).
-_UV_CROSS_INDEX_FLAGS: tuple[str, ...] = ("--index-strategy", "unsafe-best-match")
-_UV_UNPINNED_PRERELEASE_FLAG = "--prerelease=allow"
+# pip compare versions across both indexes: pip itself, or pipx told to use
+# its pip backend. It accepts the dependency-confusion exposure of pip with
+# ``--extra-index-url``, which the operator accepted as an RC9 interim risk
+# (2026-12-17). No uv command is printed in that case: uv's only cross-index
+# mode (``--index-strategy unsafe-best-match``) was ruled out (operator,
+# 2026-12-18), so a uv-tool install gets a note naming the pip route instead.
 _PIPX_PIP_BACKEND_FLAGS: tuple[str, ...] = ("--backend", "pip")
+# Kept inside the human renderer's safe-value class (messages._SAFE_VALUE_RE:
+# no commas, no "#", at most 256 characters).
+_UV_EXTRA_INDEX_UPGRADE_NOTE = (
+    "uv cannot resolve this release across the release index and PyPI. "
+    "Reinstall it with pip or with pipx --backend pip as the installation guide "
+    "describes: "
+    + docs_url("guides/how-to/installation/install-spec-kitty")
+)
 
 # Shown when a uv-tool reinstall cannot be reconstructed from the receipt
 # without risking a clobber of the user's real source (unsupported/unknown
@@ -306,18 +314,23 @@ def _plan_uv_tool_upgrade(
     target_version: str | None,
     packaging: _RemediationPackaging,
 ) -> RemediationCommand:
-    """UPGRADE intent: pin to the published release (provenance not preserved)."""
+    """UPGRADE intent: pin to the published release (provenance not preserved).
+
+    With an extra index there is no uv command that resolves reliably (see
+    ``_UV_EXTRA_INDEX_UPGRADE_NOTE``), so manual guidance is returned instead.
+    """
+    if packaging.extra_index_url:
+        return RemediationCommand(
+            intent=RemediationIntent.MANUAL_GUIDANCE,
+            argv=None,
+            env={},
+            note=_UV_EXTRA_INDEX_UPGRADE_NOTE,
+        )
     pkg = _pypi_package_arg(target_version, packaging.package_name)
 
     base: tuple[str, ...] = ("uv", "tool", "install", "--force")
     if runtime.python is not None:
         base = base + ("--python", runtime.python)
-    if packaging.extra_index_url:
-        base = base + _UV_CROSS_INDEX_FLAGS
-        if pkg == packaging.package_name:
-            # Unpinned: without this, the cross-index best match is the newest
-            # stable release, which can be older than an installed candidate.
-            base = base + (_UV_UNPINNED_PRERELEASE_FLAG,)
     base = base + (pkg,)
     base = _with_index_before_package(base, packaging)
 
