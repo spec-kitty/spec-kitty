@@ -297,10 +297,10 @@ def test_agent_check_uv_tool_command_targets_latest_version(tmp_path: Path, monk
 
     assert result.exit_code == 0
     payload = json.loads(result.output)
-    assert payload["action"] == "prompt"
-    assert payload["upgrade_command"] == (
-        "uv tool install --force --index-strategy unsafe-best-match --extra-index-url https://open-kitty.github.io/spec-kitty/simple/ spec-kitty-cli==999.0.0"
-    )
+    # uv cannot resolve across the release index and PyPI: guidance, not a uv command.
+    assert payload["action"] == "guidance"
+    assert payload["upgrade_command"] is None
+    assert "pipx --backend pip" in payload["upgrade_note"]
 
 
 def test_agent_choice_not_now_records_snooze(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:

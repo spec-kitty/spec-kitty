@@ -171,26 +171,26 @@ def _upgrade_argv(method: InstallMethod, target: str | None, extra_index: str | 
     return cmd.argv
 
 
-@pytest.mark.parametrize(
-    "method",
-    [InstallMethod.UV_TOOL, InstallMethod.PIPX, InstallMethod.PIP_USER, InstallMethod.PIP_SYSTEM],
-)
+@pytest.mark.parametrize("method", [InstallMethod.PIPX, InstallMethod.PIP_USER, InstallMethod.PIP_SYSTEM])
 def test_upgrade_with_extra_index_pins_the_target(method: InstallMethod) -> None:
     argv = _upgrade_argv(method, _RC, _RELEASE_INDEX)
     assert f"spec-kitty-cli=={_RC}" in argv
 
 
-def test_uv_upgrade_with_extra_index_compares_versions_across_indexes() -> None:
-    argv = _upgrade_argv(InstallMethod.UV_TOOL, _RC, _RELEASE_INDEX)
-    assert _flag_value(argv, "--extra-index-url") == _RELEASE_INDEX
-    assert _flag_value(argv, "--index-strategy") == "unsafe-best-match"
-
-
-def test_uv_unpinned_upgrade_with_extra_index_allows_prereleases() -> None:
-    """Unpinned, the cross-index best match must not fall back to an older stable release."""
-    argv = _upgrade_argv(InstallMethod.UV_TOOL, None, _RELEASE_INDEX)
-    assert _flag_value(argv, "--index-strategy") == "unsafe-best-match"
-    assert _flag_value(argv, "--prerelease") == "allow"
+@pytest.mark.parametrize("target", [_RC, None])
+def test_uv_upgrade_with_extra_index_prints_no_uv_command(target: str | None) -> None:
+    """uv's only cross-index mode was ruled out; the note names the pip route instead."""
+    cmd = plan_remediation(
+        _runtime(InstallMethod.UV_TOOL),
+        RemediationIntent.UPGRADE,
+        target,
+        package_name="spec-kitty-cli",
+        extra_index_url=_RELEASE_INDEX,
+    )
+    assert cmd.intent == RemediationIntent.MANUAL_GUIDANCE
+    assert cmd.argv is None
+    assert cmd.note is not None
+    assert "pipx --backend pip" in cmd.note
 
 
 def test_pipx_upgrade_with_extra_index_uses_the_pip_backend_and_reinstalls_the_pin() -> None:
@@ -201,8 +201,8 @@ def test_pipx_upgrade_with_extra_index_uses_the_pip_backend_and_reinstalls_the_p
 
 
 @pytest.mark.parametrize("method", [InstallMethod.UV_TOOL, InstallMethod.PIPX])
-def test_without_an_extra_index_first_index_protection_is_kept(method: InstallMethod) -> None:
-    """Cross-index resolution is only asked for when a second index is in play."""
+def test_without_an_extra_index_the_command_is_unchanged(method: InstallMethod) -> None:
+    """The pip backend and the uv refusal apply only when a second index is in play."""
     argv = _upgrade_argv(method, _RC, None)
     assert _flag_value(argv, "--index-strategy") is None
     assert _flag_value(argv, "--backend") is None
