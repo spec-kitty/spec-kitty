@@ -56,7 +56,7 @@ task_type: implement
 tracker_refs: []
 ---
 
-# Work Package Prompt: WP10 – In-flight Missions: upgrade stop, salvage, consolidated migration
+# Work Package Prompt: WP10 – In-flight Missions, the upgrade notice and the consolidated migration
 
 ## ⚡ Do This First: Load Agent Profile
 

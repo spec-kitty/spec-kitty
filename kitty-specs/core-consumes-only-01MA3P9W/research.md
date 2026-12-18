@@ -34,7 +34,7 @@ The evidence behind the spec is in Wayfinder PR #74, proposal §9, and in the sq
 - **Observed at `508cf25`**:
   - 7 modules import the package directly;
   - at least 5 more reach it or the retired pack through `_retired_activation`, `skills.command_installer`, `kernel.charter_pack_paths`, `pack_tiers` and `get_package_asset_root()`.
-- **Effects**: the consolidated migration targets 4.0.0 and carries only effects post-retirement Core needs. The candidate today is removing pack-rendered command copies of removed commands (FR-011). It never touches authored governance.
+- **Effects**: the consolidated migration targets 4.0.0 and carries only effects post-retirement Core needs. The candidate today is removing pack-rendered command copies of removed commands (FR-011). It never touches incumbent governance paths.
 - **Rationale**: the guarantee is an upgrade path and an audit trail, not the incumbent's transforms (squad §4 rows 3, 5, 6).
 - **Alternatives**:
   - *Raise the floor to rc9*: superseded by the Captain's answer.
@@ -114,5 +114,5 @@ Retrospective policy, currently read from `charter.yaml`, becomes Core's default
 ## Open questions (not blocking)
 
 - **Installer placement** (aggregator or Charter service): with the Captain through the dispatcher. It is outside Core (C-007).
-- **Ownership of the pointer key `on_unavailable`**: FR-017 reads it as R-3 answers. Ownership moving to the pointer schema's owner is recorded in Wayfinder #74 §4.7.
+- **Ownership of the pointer key `on_unavailable`**: FR-017 reads it as R-3 answers. Ownership moving to the pointer schema's owner is open as open-kitty/wayfinder#83 (Captain ruling 2026-12-18: absent equals refuse for operations needing the input; Core adds no policy keys).
 - **`agent profile show/list`**: with no provider they report "no provider established". Whether Open Packs keeps naming them is Open Packs'.

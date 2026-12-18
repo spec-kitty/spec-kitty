@@ -185,7 +185,7 @@ T034 Author the shells (WP09)
 T035 Render shells for every harness (WP09)
 T036 Prove it (WP09)
 
-## WP10 – In-flight Missions: upgrade stop, salvage, consolidated migration
+## WP10 – In-flight Missions, the upgrade notice and the consolidated migration
 
 **Phase**: Phase 2 - Replacement · **Prompt**: [tasks/WP10-in-flight-missions-and-consolidated-migration.md](tasks/WP10-in-flight-missions-and-consolidated-migration.md)
 

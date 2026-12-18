@@ -14,7 +14,7 @@
   "mission_type": "software-dev",
   "pr_bound": true,
   "purpose_context": "Phase A of the retirement proposal in open-kitty/wayfinder#74 under Wayfinder ADR-0007. Core work that needs no Charter release. Operator answered R-2, R-3, R-4 as recommended on 2026-12-18.",
-  "purpose_tldr": "Make Core a consumer of governance only: close the governed leaks, refuse incumbent governance without a provider, retire migrations without importing charter, and detach Core's own operating surface from governance machinery.",
+  "purpose_tldr": "Make Core a consumer of governance only: delete the in-tree governance package, run Missions from recorded definitions, report incumbent governance paths at upgrade for re-authoring as pack material, retire the migrations the deletion breaks, and give Core its own command shells.",
   "slug": "core-consumes-only-01MA3P9W",
   "source_description": "Phase A of open-kitty/wayfinder#74 (governance responsibility transfer, ADR-0007); operator instruction 2026-12-18",
   "target_branch": "feat/core-consumes-only",

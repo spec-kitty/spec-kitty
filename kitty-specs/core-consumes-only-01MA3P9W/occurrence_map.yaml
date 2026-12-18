@@ -24,7 +24,7 @@ categories:
   # src/charter/** paths are deleted; moved assets get new paths (see moves).
   filesystem_paths:     { action: manual_review }
   # Serialized keys in user projects (.kittify/charter/*, activation.yaml keys, ledger ids)
-  # are never rewritten: authored governance is detected and refused (FR-008), ledger
+  # are never rewritten: incumbent governance paths are only reported by `upgrade`, by existence (FR-008), ledger
   # history is kept (FR-007).
   serialized_keys:      { action: do_not_change }
   # `spec-kitty charter context` stays; other `charter` subcommands are removed (contract).

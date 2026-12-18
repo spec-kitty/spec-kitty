@@ -39,6 +39,8 @@
 - **In-flight** means unfinished with no recorded definition.
 
 ### Incumbent governance paths (existence only; Core never reads contents)
+
+The fixed list (spec Domain Language): `.kittify/charter/charter.md`, `.kittify/charter/charter.yaml`, `.kittify/charter/graph.yml`, `.kittify/charter/interview/`, `.kittify/charter/provenance/`, `.kittify/charter/synthesis-manifest.yaml`, `.kittify/charter/activation.yaml`, `.kittify/charter-packs/`. Existence only.
 - **The fixed list**:
   - `.kittify/charter/charter.md`;
   - `.kittify/charter/interview/`;
