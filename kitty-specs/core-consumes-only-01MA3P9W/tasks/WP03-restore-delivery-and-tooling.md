@@ -102,11 +102,21 @@ Purpose: US2. `tests/specify_cli/skills/**`, `tool_surface/**`, `invocation/**`,
 
 Delete routing and projection; do not replace them with local lookups.
 
+## Pre-implement squad remediations (2026-12-18)
+
+Sources: `analysis-report.md` and `research/post-spec-squad.md` §6. These bind; where they differ from the subtasks above, they win.
+
+- **Mission-step slash commands are not rendered until WP09** (decision, ADR-0007 I-2): `command_installer` installs no `mission-steps` commands; do not copy step prompts into `assets/`. The loss is already declared by WP01 in `declared_diffs.json`. Keep `command_installer`'s exported names stable for kept migrations.
+- **FR-015 test:** `dispatch` then `profile-invocation complete` with the deleted package's import blocked; the record carries `profile_verified: false`; the same test fails on the base revision.
+- **FR-016 test:** a failing and a passing pre-review gate on one code-producing fixture, and a research Mission that is not gated.
+- **Tests to run:** the FR-015/FR-016 tests, `tests/review/`, `tests/invocation/`, `tests/glossary/`, `tests/specify_cli/skills/`, plus the test files of every module you touch.
+
 ## Definition of Done
 
 - [ ] `spec-kitty <cmd> --help` for every command in the expected tree starts with the package absent.
 - [ ] Kept-migration imports from `command_installer` resolve.
 - [ ] Triage recorded.
+- [ ] FR-015 and FR-016 tests pass, each with its control.
 
 ## Risks
 

@@ -98,6 +98,13 @@ Purpose: SC-005 (reviewer MED). `tests/specify_cli/skills/test_core_shells.py`: 
 
 Shells are delivery assets; keep them short.
 
+## Pre-implement squad remediations (2026-12-18)
+
+Sources: `analysis-report.md` and `research/post-spec-squad.md` §6. These bind; where they differ from the subtasks above, they win.
+
+- **Restores the mission-step commands** WP03 stopped rendering; remove that entry from `declared_diffs.json` (an out-of-map edit; give the one-line rationale) once the shells install.
+- **Removed-command scan** covers shells and `assets/skills/`.
+
 ## Definition of Done
 
 - [ ] SC-005 tests pass.

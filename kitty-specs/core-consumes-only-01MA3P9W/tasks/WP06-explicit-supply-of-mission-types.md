@@ -7,6 +7,7 @@ requirement_refs:
 - FR-004
 - FR-005
 - SC-002
+- NFR-003
 planning_base_branch: feat/core-consumes-only
 merge_target_branch: feat/core-consumes-only
 branch_strategy: Planning artifacts for this mission were generated on feat/core-consumes-only. During /spec-kitty.implement this WP may branch from a dependency-specific base, but completed changes must merge back into feat/core-consumes-only unless the human explicitly redirects the landing branch.
@@ -22,6 +23,7 @@ history:
 agent_profile: python-pedro
 authoritative_surface: src/specify_cli/cli/commands/mission_type.py
 create_intent:
+- tests/architectural/data/added_commands.json
 - tests/integration/test_explicit_supply_journey.py
 - tests/specify_cli/cli/commands/test_mission_type_supply.py
 execution_mode: code_change
@@ -32,6 +34,7 @@ owned_files:
 - src/specify_cli/cli/commands/init.py
 - tests/integration/test_explicit_supply_journey.py
 - tests/specify_cli/cli/commands/test_mission_type_supply.py
+- tests/architectural/data/added_commands.json
 role: implementer
 tags: []
 task_type: implement
@@ -101,9 +104,17 @@ Purpose: SC-002. `tests/integration/test_explicit_supply_journey.py`: `init --mi
 
 Keep `mission_definition.py` the single home of the definition contract; WP07 also edits it — WP07 depends on WP06.
 
+## Pre-implement squad remediations (2026-12-18)
+
+Sources: `analysis-report.md` and `research/post-spec-squad.md` §6. These bind; where they differ from the subtasks above, they win.
+
+- **Edge case:** a supplied definition whose id does not match its directory is refused with a stable code (NFR-003), shown in human and `--json` output.
+- **Append** the new commands (`mission-type add`, `init --mission-type`) to `tests/architectural/data/added_commands.json`.
+
 ## Definition of Done
 
 - [ ] FR-004/FR-005 tests and the SC-002 journey pass with their controls.
+- [ ] Id/directory mismatch refused with a stable code; added commands recorded.
 
 ## Risks
 

@@ -117,11 +117,21 @@ Purpose: SC-003 (reviewer MED). `tests/specify_cli/upgrade/test_retirement_upgra
 
 Retire by removal; keep history in the ledger.
 
+## Pre-implement squad remediations (2026-12-18)
+
+Sources: `analysis-report.md` and `research/post-spec-squad.md` §6. These bind; where they differ from the subtasks above, they win.
+
+- **Repair before census (T015).** `upgrade/migrations/base.py` imports `kernel.activation_ledger_store` at module top; repair it and every shared helper (`_retired_activation`, `charter_pack_paths`, `pack_tiers` users; 15 upgrade files reach the deletion set) **before** classifying, or the census retires everything.
+- **FR-019 negative case:** the order-manifest gate fails when a retired id is left in the manifest.
+- **FR-007 control** is a ledger holding the census's retired ids (not "the 7").
+- **Tests to run:** `tests/architectural/test_migration_order_manifest.py`, `tests/specify_cli/upgrade/`, `tests/upgrade/`, `tests/migrate/`.
+
 ## Definition of Done
 
 - [ ] Registry imports with the package absent; order-manifest gate passes.
 - [ ] T019 fixtures pass, including byte-identical authored governance.
 - [ ] ADR amendment lists the census.
+- [ ] Census run after `base.py` and shared helpers import; FR-019 negative case passes.
 
 ## Risks
 

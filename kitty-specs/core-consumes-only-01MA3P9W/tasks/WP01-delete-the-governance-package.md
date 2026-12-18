@@ -24,6 +24,7 @@ history:
 agent_profile: implementer-ivan
 authoritative_surface: src/charter/
 create_intent:
+- tests/_support/base_capture.py
 - src/specify_cli/assets/__init__.py
 - src/kernel/hasher.py
 - src/runtime/invocation_context.py
@@ -55,6 +56,9 @@ owned_files:
 - tests/charter_pack_synthesizer/**
 - tests/architectural/data/**
 - tests/specify_cli/assets/**
+- .gitattributes
+- tests/_support/base_capture.py
+- tests/specify_cli/assets/golden/**
 role: implementer
 tags: []
 task_type: implement
@@ -145,11 +149,29 @@ Purpose: US2. Delete `tests/charter/**`, `tests/charter_offering/**`, `tests/cha
 
 Do not repair importers here beyond what T002's moves require; that is WP02–WP04. Do not start until the Captain has approved this breakdown (dispatcher, 2026-12-18): this WP deletes about 99k lines.
 
+## Pre-implement squad remediations (2026-12-18)
+
+Sources: `analysis-report.md` and `research/post-spec-squad.md` §6. These bind; where they differ from the subtasks above, they win.
+
+- **Capture is reproducible (T001).** Commit the extractor as `tests/_support/base_capture.py`; WP05 reuses it on the cut tree. Every pinned JSON records `base_sha` and the exact command that produced it. Run `make sync-packs` first: the base capture needs the pinned pack tree. `removed_commands.json` entries are `{path, reason, backend_module}` and are **never regenerated after T001**; phase-2 additions go in `added_commands.json` (WP06, WP10 append). `make sync-packs` is not a CLI command: record it in `deletion_set.json` as build evidence (FR-002), not in `removed_commands.json`.
+- **Delivered surface (T001).** Also pin `delivered_surface_base.json`: every file `init` installs for claude, codex and opencode (command files, command skills, skills). From WP01 until WP09 the mission-step slash commands have no source (the pack is retired and `mission-steps` is **not** copied into `assets/`, ADR-0007 I-2). Declare that interim loss here; WP09 restores Core shells.
+- **Golden hashes (T002).** Hash only installed content files; exclude or normalise version- and time-bearing files (`.kittify/config.yaml`, manifests, ledger) and say which in a header of the golden file. Declared differences are a pinned file, `tests/specify_cli/assets/golden/declared_diffs.json`, never prose.
+- **Retired skills (Captain ruling 2026-12-18: retire all seven).** Do not move `spk-charter-profile-load`, `spk-charter-governance`, `spec-kitty`, `spec-kitty-runtime-next`, `spk-admin-agent-config`, `spec-kitty-mission-system`, `spk-practice-semantic-compression`; delete them with the package and list each in `declared_diffs.json` with reason "names a removed command; re-authoring belongs to Open Packs". WP11 records the loss.
+- **Keep `kernel` importable (T003).** `src/kernel/paths.py` imports `kernel.pack_tiers.BUILT_IN` at module top and `get_package_asset_root` uses the deleted pack paths. In this WP drop the import and make `get_package_asset_root` raise a named error; WP02 repoints its callers. Without this nothing imports after WP01.
+- **Leftovers (T002, T004).** Move the `.gitattributes` rule `src/charter/offering/skills/** text eol=lf` to `src/specify_cli/assets/skills/**` (#4998). Remove `sync-packs` from the Makefile's `dev-setup`.
+- **Test deletions (T005).** Deleted-subject directories include `tests/specify_cli/{charter_runtime,charter_packs,mission_step_contracts,charter_lint,charter_preflight,charter}`. `removed_tests.json` entries are `{file, kind: subject_deleted|retired, subject, reason}`; WP01 writes only `subject_deleted`. A test that only imports `charter.hasher` is repointed, not deleted.
+- **No stale tree in the lane.** `packs/built-in/` and `src/charter/__pycache__` are untracked: in the lane run `rm -rf packs/built-in packs/internal` and `git clean -fdX src/charter` after the deletion, or `import charter` and the pack resolver keep passing falsely.
+- **Tests to run.** None (the tree is red by design). Evidence for review: `git log --reverse` (pins before deletion), `git diff --stat -M` (renames), and `python tests/_support/base_capture.py --at <base_sha>` reproducing the pins.
+- **ATDD (operator ruling 2026-12-18).** Exception granted for WP01–WP04; see spec "Decisions recorded".
+
 ## Definition of Done
 
 - [ ] Pinned data committed before the deletion commit (check commit order).
 - [ ] Deletion set removed; moves done with `git mv`; build hook, pin and sync script gone.
 - [ ] Removed-test map lists every deleted test file with its subject.
+- [ ] `kernel` imports with the package absent (`python -c 'import kernel.paths'`).
+- [ ] Extractor committed; each pin carries `base_sha`; re-running it at `base_sha` reproduces the pins.
+- [ ] Seven retired skills absent and listed in `declared_diffs.json`; lane has no untracked `packs/built-in` or `src/charter` leftovers.
 
 ## Risks
 

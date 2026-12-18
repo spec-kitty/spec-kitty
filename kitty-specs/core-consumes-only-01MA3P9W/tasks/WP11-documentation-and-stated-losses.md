@@ -101,6 +101,13 @@ Purpose: US1, US3, US5. `docs/how-to/core-consumes-only.md`: supplying Mission T
 
 Name the senses of 'charter' explicitly.
 
+## Pre-implement squad remediations (2026-12-18)
+
+Sources: `analysis-report.md` and `research/post-spec-squad.md` §6. These bind; where they differ from the subtasks above, they win.
+
+- **Stated losses:** the seven retired skills (Captain ruling: retire all seven; Open Packs may re-author), the interim period without mission-step commands (closed by WP09), and every entry in `removed_commands.json`.
+- **Requirement refs:** this WP serves the documentation of US2/US6 losses, not C-003; the frontmatter ref stays only as the constraint the docs must not contradict.
+
 ## Definition of Done
 
 - [ ] Fragments, guidance and how-to present and consistent with the tree.

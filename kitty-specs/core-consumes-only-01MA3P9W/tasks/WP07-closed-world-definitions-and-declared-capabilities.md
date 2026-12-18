@@ -7,6 +7,7 @@ requirement_refs:
 - FR-013
 - FR-014
 - FR-016
+- NFR-003
 planning_base_branch: feat/core-consumes-only
 merge_target_branch: feat/core-consumes-only
 branch_strategy: Planning artifacts for this mission were generated on feat/core-consumes-only. During /spec-kitty.implement this WP may branch from a dependency-specific base, but completed changes must merge back into feat/core-consumes-only unless the human explicitly redirects the landing branch.
@@ -30,6 +31,11 @@ owned_files:
 - tests/next/test_mission_definition.py
 - tests/review/test_interim_gate_binding.py
 - tests/_support/fixtures/open_packs/**
+- src/specify_cli/**/runtime_bridge_cores.py
+- src/specify_cli/**/mission_setup_plan.py
+- src/specify_cli/**/tasks_parsing_validation.py
+- src/specify_cli/**/mission_check_prerequisites.py
+- src/specify_cli/**/mission_creation_scaffold.py
 role: implementer
 tags: []
 task_type: implement
@@ -99,9 +105,17 @@ Purpose: FR-016. Switch `review/gate_bindings.py`'s predicate from today's softw
 
 Edits `mission_definition.py` after WP06 (out of this WP's map by design: WP06 owns the file; record it).
 
+## Pre-implement squad remediations (2026-12-18)
+
+Sources: `analysis-report.md` and `research/post-spec-squad.md` §6. These bind; where they differ from the subtasks above, they win.
+
+- **Capability readers:** the files that read `requires_substantive_spec` and the implementation-commit prerequisite are in scope: `runtime_bridge_cores.py`, `mission_setup_plan.py`, `tasks_parsing_validation.py`, `mission_check_prerequisites.py`, `mission_creation_scaffold.py`, `mission.py` (find them with `grep -rln requires_substantive_spec src`).
+- **NFR-003:** `MISSION_DEFINITION_UNSUPPORTED_FIELD` and the duplicate code are added to the definition error family and shown in `--json`.
+
 ## Definition of Done
 
 - [ ] FR-013, FR-014, FR-016 tests pass with controls.
+- [ ] New codes shown in human and `--json` output.
 
 ## Risks
 

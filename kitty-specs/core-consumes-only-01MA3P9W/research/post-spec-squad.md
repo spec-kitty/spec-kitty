@@ -149,3 +149,46 @@ The briefs were reference-directed. All four found the first breakdown not ready
 | 21 | SC-004's governed-create "answered" case needs #8334's definition | Reviewer | **accepted** as scope. WP08 T032: governed create refuses until #8334 supplies one |
 | 22 | FR-019's gate clause is a ratchet; T029 floor has no DoD line | Reviewer | **accepted**. WP04 T017/T019 cover the floor; the ADR text is review-checked |
 | 23 | `on_unavailable` ownership | Dispatcher | **routed** to the First Contact session as a question (2026-12-18); not decided here |
+
+## §6 Pre-implement squads (2026-12-18)
+
+Analyze gate (21 findings: 1 critical, 1 high) plus phase-1 lenses: feasibility (implementer-ivan), opposed, verification (reviewer-renata). Then two decision squads the Captain commissioned.
+
+| # | Finding | Source | Disposition |
+|---|---|---|---|
+| 1 | `kernel/paths.py` imports deleted `pack_tiers`; nothing imports after WP01 | feasibility, blocker | changed: WP01 keeps `kernel` importable |
+| 2 | Mission-step slash commands have no source after WP01 | feasibility, opposed | changed: not rendered until WP09; declared in `declared_diffs.json`; no copy into assets (ADR-0007 I-2) |
+| 3 | Migration census vacuous while `base.py` cannot import | feasibility | changed: WP04 repairs before census |
+| 4 | `init` ledger seeding fails silently until WP04 | feasibility | changed: WP02 notes it; WP05 asserts it |
+| 5 | ~166 test files importing the deletion set unassigned | feasibility | changed: WP01 T005 names dirs; WP05 catch-all |
+| 6 | `invocation_context` drags `pack_context` | feasibility | changed: WP02 strips it |
+| 7 | Unnamed importers (`report_transaction.py`, `mission_type.py`) | feasibility | changed: WP02 |
+| 8 | Ownership overlaps (`tests/_support`, `pyproject.toml`) | feasibility | changed: phase-1 is codebase-wide; noted in WP05 |
+| 9 | Base capture needs `make sync-packs` | feasibility | changed: WP01 |
+| 10 | Stale untracked `packs/built-in`, `src/charter/__pycache__` in lane give false greens | opposed | changed: WP01 cleans lane; WP05 qualifies from a fresh clone |
+| 11 | Seven moved skills name removed commands | opposed | escalated → Captain: retire all seven |
+| 12 | `.gitattributes` eol rule, Makefile `dev-setup` | opposed | changed: WP01 |
+| 13 | FR-008 refusal reads as blanket gate | opposed | escalated → decision squad → Captain: reconsider premise (below) |
+| 14 | Instrument (RC9 on PATH) independent of the checkout | opposed | accepted as is |
+| 15 | No per-WP test commands | verification | changed: "Tests to run" per WP |
+| 16 | T001 pins under-defined (schema, base_sha, generator) | verification | changed: extractor committed, `base_sha` recorded, schema |
+| 17 | T022(b) breaks when phase 2 adds commands | verification | changed: `base − removed + added` |
+| 18 | FR-015, FR-016, FR-019, NFR-004 unverified | verification | changed: WP03, WP04, WP05 |
+| 19 | NFR-001 coverage claims | verification | changed: WP05 states scope; residual reported |
+| 20 | Diff-cover ≥90% risk | verification | changed: WP05 local diff-cover run |
+| A-CH1 | ATDD-First exception unrecorded | analyze, critical | escalated → Captain: waiver (below) |
+| A-F1 | Migration targets 4.0.0 but version is rc10 | analyze, high | escalated → Captain: bump to 4.0.0 (WP10) |
+| A-U1..U4, E1, CH3, F2..F7, E2, A1, T1, CH2, CH4..CH6 | ownership, edge cases, NFR-003, ownership proof, wording | analyze | changed in WP06, WP07, WP10, WP11 and here; WP08 items deferred with FR-008; CH2: tracer files seeded under `research/` |
+
+### ATDD-First decision squad
+
+- **Intent lens:** strict red→green is performative for WP01–WP04 (the only test that fails on base is "package absent"; WP02's T010 passes on base since #8316); the guarantee moves to WP01's pinned base data and WP05's T022, which fail on base. Recommended waiving WP01–WP04 only; keep C-011 for WP06–WP10 with base = the WP05-qualified tree. Stated what stays unverified: no journey runs WP01–WP04; the cut is not bisectable per WP.
+- **Opposed lens:** red-on-base is weak for new commands (red by ImportError, not behaviour); the positive control carries the weight. A waiver is acceptable only with eight retained evidence checks: FR-001/SC-001/NFR-001 sentinel seen on the pre-WP01 base; goldens provably from base; FR-014 inverse case red on base; FR-017 consult-before-advance red on base for the behavioural reason; NFR-002 bound in `src/`; FR-008 seeds from released `init`; upgrade fixtures from released versions; FR-007/FR-016 detection shown by removal. "Base" must be named, since `planning_base_branch` moves.
+- **Ruling (Captain, verbatim):** "Architect-approved waiver of strict ATDD-first for this Mission. This is a waiver of a prescribed development technique, not of the required assurance obligations. For WP01–WP04, use the recorded baseline and the WP05 qualification checks rather than manufacturing red-green sequences during destructive disentanglement. For WP06–WP10, retain discretion to use test-first development where it provides meaningful design feedback or stronger behavioural evidence. Do not prohibit it, and do not require it merely for procedural compliance. Retain the named evidence checks where they establish consequential behavioural distinctions, including FR-017. Demonstrate the relevant failure reason rather than incidental absence of implementation. The Mission remains accountable for preserving required guarantees and qualifying newly introduced behaviour. Record both reviewers' reasoning and this contextual disposition. Neither the general directive nor its applicability to unrelated undertakings is amended by this waiver."
+
+### Authored-governance decision squad
+
+- **Architecture-intent lens:** a stop is justified (silent "ungoverned" would be ADR-0007's forbidden silent fallback), but refusing six work commands is the wrong place and size; it keeps a census of the deleted format alive in Core (C-003); detection belongs to `upgrade`; adoption belongs to Charter; contradiction between FR-001 and FR-008.
+- **Consumer-journey lens:** refusal right in principle; announced too late (after upgrade); "re-initialise" misdirects; byte-equality may falsely refuse rc8-migrated projects; adopt cannot yet carry the team's own material.
+- **Ruling (Captain, verbatim):** "Reconsider the premise of the authored-governance migration problem. We have a successor ecosystem specifically designed to author, distribute, establish and consume governance material. Why are we treating incumbent governance as runtime state requiring technical salvage rather than intellectual material that can be re-authored as native pack artefacts? Reusable material can be authored in Open Packs. Project-specific material can be authored in project-local packs. Charter can subsequently establish the appropriate governance. Investigate that route before introducing additional migration, detection or runtime refusal machinery. Preserve intellectual material and meaningful obligations, not their incumbent representation. We are undertaking a fundamental capability replacement, not attempting to make 4.0 impersonate RC9. If the successor ecosystem cannot yet support this straightforward transition, identify the missing capability in the responsible domain rather than compensating for it inside Core."
+- **Disposition:** deferred_with_rationale: FR-008 and WP08 T030/T031 on hold; a re-authoring-route squad is investigating. Phase 1 proceeds.

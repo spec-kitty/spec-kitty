@@ -114,10 +114,28 @@ Purpose: reviewer HIGH 6. On the cut tree: build the wheel, install it into a fr
 
 Rewrite gates that still guard something; retire those whose only subject is gone, with reasons. Do not disable a gate to get green.
 
+## Pre-implement squad remediations (2026-12-18)
+
+Sources: `analysis-report.md` and `research/post-spec-squad.md` §6. These bind; where they differ from the subtasks above, they win.
+
+- **Command-tree rule (T022b):** `tree == base − removed + added`, reading `removed_commands.json` (never regenerated) and `added_commands.json` (phase 2 appends).
+- **Capability evidence scope (T022):** state which part of NFR-001 each check covers; extend (c) to `charter context` and `agent action implement` output; (a) is a name tripwire and is not counted as FR-001 evidence. Report the residual (a capability reintroduced under a new name that touches no prompt) in the PR.
+- **Skills scan:** the removed-command scan covers `src/specify_cli/assets/skills/` as well as shells.
+- **Catch-all census (T020):** every remaining importer of the deletion set (about 166 test files were unassigned) is repaired or retired with a `removed_tests.json` entry of kind `retired`.
+- **`pyproject.toml`:** WP01 owns it, but WP05 may adjust `requests`/`charset-normalizer` justification and `test_pyproject_shape.py` (phase 1 is codebase-wide).
+- **`init` seeding** of the migration ledger works (WP04 repaired the registry).
+- **NFR-004:** grep the added lines for `noqa` / `type: ignore`; `ruff check --select C901` over touched files.
+- **Diff coverage:** run diff-cover locally against the merge-base with `main` using the module tests' coverage; list uncovered changed lines and changed files with no measurement; cover with behaviour tests or escalate. No coverage-only tests.
+- **Fresh clone:** run T023 from a fresh clone of the lane branch, not the lane checkout.
+- **Review gate:** the pre-review gate only warns (`fail_on_pre_review_regression` unset); reviewers of WP01–WP04 saw no test evidence by design.
+- **Tests to run:** `tests/architectural/test_layer_rules.py`, `test_pyproject_shape.py`, `tests/cross_cutting/packaging/test_packaging_safety.py`, the governance-absent gate, `make test-fast`; never `tests/architectural/` as a whole.
+
 ## Definition of Done
 
 - [ ] T022 (a)–(c) pass, and (a)/(b) and (c)'s control fail on the base revision.
 - [ ] T023 run recorded with counts; CI workflows reference no deleted path.
+- [ ] Command-tree rule uses removed and added lists; skills scan included.
+- [ ] NFR-004 check and local diff-cover run recorded in the WP history.
 
 ## Risks
 

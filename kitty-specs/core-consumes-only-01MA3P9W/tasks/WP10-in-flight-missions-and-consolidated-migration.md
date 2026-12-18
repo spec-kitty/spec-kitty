@@ -9,6 +9,8 @@ requirement_refs:
 - FR-009
 - FR-010
 - SC-006
+- NFR-003
+- FR-011
 planning_base_branch: feat/core-consumes-only
 merge_target_branch: feat/core-consumes-only
 branch_strategy: Planning artifacts for this mission were generated on feat/core-consumes-only. During /spec-kitty.implement this WP may branch from a dependency-specific base, but completed changes must merge back into feat/core-consumes-only unless the human explicitly redirects the landing branch.
@@ -37,6 +39,9 @@ owned_files:
 - src/specify_cli/cli/commands/mission_type_record.py
 - tests/specify_cli/upgrade/test_in_flight.py
 - tests/specify_cli/upgrade/test_consolidated_migration.py
+- pyproject.toml
+- src/specify_cli/cli/commands/upgrade.py
+- src/specify_cli/upgrade/migrations/order_manifest.txt
 role: implementer
 tags: []
 task_type: implement
@@ -106,9 +111,21 @@ Purpose: FR-006, FR-011. Only if a needed effect remains: remove pack-rendered c
 
 Register the new command and the manifest entry with one-line out-of-map edits (recorded).
 
+## Pre-implement squad remediations (2026-12-18)
+
+Sources: `analysis-report.md` and `research/post-spec-squad.md` §6. These bind; where they differ from the subtasks above, they win.
+
+- **Version (Captain ruling 2026-12-18, overriding the charter's no-version-numbers rule for this Mission):** set `pyproject.toml` to `4.0.0`; the consolidated migration targets `4.0.0` (the registry treats the installed version as an upper bound, so `4.0.0rc10` would never select it). Add the order-manifest entry.
+- **`upgrade --in-flight`** edits `cli/commands/upgrade.py` (WP04's file; WP04 is done before this WP); append it to `added_commands.json` (out-of-map edit of WP06's file; one-line rationale).
+- **Ownership proof (charter, User Customization Preservation):** T039 removes a generated command copy only when the command-skills manifest proves Core generated it; a user-authored command in the same directory is kept, with a control fixture.
+- **Ordering edge case:** a project with authored governance and in-flight Missions: `upgrade` reports both; FR-008 exempts `upgrade`, so the in-flight stop applies first.
+- **NFR-003:** `UPGRADE_IN_FLIGHT_MISSIONS`, `SALVAGE_STEP_NOT_IN_DEFINITION`, `MISSION_ALREADY_RECORDED` live in the upgrade module and show in `--json`.
+
 ## Definition of Done
 
 - [ ] FR-009, FR-010, FR-006 (consolidated) tests pass with controls.
+- [ ] `pyproject.toml` at 4.0.0 and the migration selected on an rc9 fixture.
+- [ ] User-authored command kept beside removed generated copies.
 
 ## Risks
 

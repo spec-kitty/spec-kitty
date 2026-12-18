@@ -109,11 +109,23 @@ Purpose: FR-003 acceptance. `tests/next/test_recorded_definition_only.py` throug
 
 Answer "none" where the incumbent answered something; do not rebuild it. Codebase-wide: you may touch any file on the execution path; leave delivery/tooling files to WP03 and upgrade files to WP04 where you can.
 
+## Pre-implement squad remediations (2026-12-18)
+
+Sources: `analysis-report.md` and `research/post-spec-squad.md` §6. These bind; where they differ from the subtasks above, they win.
+
+- **Repoint `get_package_asset_root`** (about 60 call sites in 20 files) to `specify_cli.assets`; WP01 left it raising.
+- **Strip `pack_context`** from the moved `runtime/invocation_context.py` (it imports `charter.activation.pack_context`); keep `OperationalContext` for `runtime_bridge_io` (C-003).
+- **Unnamed importers:** repair `src/specify_cli/git/report_transaction.py` and `src/specify_cli/cli/commands/mission_type.py` here.
+- **`init` seeding:** `init` seeds the migration ledger through `MigrationRegistry` inside a try/except; it fails until WP04. State that in the WP's history; WP05 asserts it works.
+- **T010 is a regression guard for FR-003**, not proof that no incumbent path exists (it also passes on the base revision since #8316). FR-003's non-vacuity comes from WP05's capability evidence.
+- **Tests to run:** `tests/next/test_recorded_definition_only.py`, `tests/integration/test_recorded_mission_definition_journey.py`, `tests/runtime/`, `tests/next/`, plus the test files of every module you touch.
+
 ## Definition of Done
 
 - [ ] `spec-kitty --help` and the listed commands' `--help` start with the package absent (WP03 may still be needed for other commands).
 - [ ] `tests/integration/test_recorded_mission_definition_journey.py` and the T010 test pass.
 - [ ] Triage recorded in `removed_tests.json`.
+- [ ] `get_package_asset_root` callers repointed; `report_transaction.py` and `mission_type.py` import with the package absent.
 
 ## Risks
 
