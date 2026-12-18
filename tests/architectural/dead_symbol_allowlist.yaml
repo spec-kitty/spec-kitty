@@ -80,18 +80,6 @@ categories:
       ``validate_mission_paths(..., strict=True)``; the sole runtime caller invokes it non-strict. Deliberate
       public API. Tracked under #1928 (FR-303).'
     requires_issue: false
-  category_c_operator_config_public_api:
-    rationale: 'C. operator-config public API (mission operator-config-ergonomics). Three symbols authored
-      by the operator-config-ergonomics mission (landed via #3506) that are deliberate, contract-declared
-      public API but have no static src/ importer yet -- the same "public-but-unwired" shape as #1928
-      above: * ``UnresolvedEnvTokenError`` -- raised only on the ``inject_defaults=False`` expansion policy
-      (env-expander.md C-EXP-2/4); no current caller uses that policy, so nothing in src/ catches it yet.
-      * ``OperatorEnvFileUnreadableError`` -- fail-loud error raised by the pre-import env-file loader;
-      it propagates to CLI startup and is caught nowhere by design (fail-loud, C-LDR-3). * ``RedactedVar``
-      -- public return-element type of ``redact()``; callers iterate the returned list without importing
-      the class name. Manufacturing a fake src/ importer is the anti-pattern this gate warns against,
-      so they are allow-listed. Wire-or-prune tracked under #3508 (FR-303).'
-    requires_issue: false
   category_c_mission_type_uncaught_propagation_surface:
     rationale: 'C. mission-type uncaught propagation surface (mission cli-boundary-robustness). ``MissionTypeEmptyActionSequenceError``
       (WP06, FR-004) is raised twice intra-module (``resolve_mission_type_context`` / the layered-roster
@@ -889,15 +877,6 @@ entries:
 - module: specify_cli.validators.paths
   name: PathValidationError
   category: category_c_quality_debt_1928
-- module: kernel.env_expand
-  name: UnresolvedEnvTokenError
-  category: category_c_operator_config_public_api
-- module: specify_cli.bootstrap.env_file
-  name: OperatorEnvFileUnreadableError
-  category: category_c_operator_config_public_api
-- module: specify_cli.core.secret_redaction
-  name: RedactedVar
-  category: category_c_operator_config_public_api
 - module: charter.activation.mission_type_profiles
   name: MissionTypeEmptyActionSequenceError
   category: category_c_mission_type_uncaught_propagation_surface

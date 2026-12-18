@@ -28,9 +28,18 @@ Usage:
 # tests/architectural/test_bootstrap_import_purity.py) -- it does not import
 # specify_cli.core, which would force that package's heavy __init__ to run
 # before this loader has even finished (see that module's docstring).
-from specify_cli.bootstrap.env_file import load_operator_env_file  # noqa: E402
+from specify_cli.bootstrap.env_file import (  # noqa: E402
+    OperatorEnvFileUnreadableError,
+    load_operator_env_file,
+)
 
-load_operator_env_file()
+try:
+    load_operator_env_file()
+except OperatorEnvFileUnreadableError as exc:
+    import sys
+
+    print(f"Error: {exc}", file=sys.stderr)
+    raise SystemExit(1) from None
 
 import logging  # noqa: E402
 import os  # noqa: E402

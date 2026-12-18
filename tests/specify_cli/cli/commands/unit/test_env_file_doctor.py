@@ -273,3 +273,20 @@ class TestGovernedVarRedaction:
         assert entry["present"] is False
         assert entry["tier"] == "unset"
         assert entry["value"] is None
+
+    def test_unresolved_env_file_pointer_reports_issue_cleanly(
+        self, tmp_path: Path, isolated_home: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """An unresolved token in config.yaml's env_file pointer is reported as an issue, not an unhandled crash."""
+        kittify = tmp_path / ".kittify"
+        kittify.mkdir()
+        (kittify / "config.yaml").write_text("env_file: ${UNSET_DOCTOR_TEST_VAR}/.kitty.env\n", encoding="utf-8")
+        monkeypatch.delenv("UNSET_DOCTOR_TEST_VAR", raising=False)
+        monkeypatch.setattr(_env_file_doctor, "locate_project_root", lambda *a, **k: tmp_path)
+
+        result = runner.invoke(doctor_module.app, ["env-file", "--json"])
+        assert result.exit_code == 1
+        payload = json.loads(result.output)
+        assert payload["home_env_file"]["path"] == "<unresolved>"
+        assert payload["home_env_file"]["exists"] is False
+        assert any("UNSET_DOCTOR_TEST_VAR" in issue for issue in payload["issues"])

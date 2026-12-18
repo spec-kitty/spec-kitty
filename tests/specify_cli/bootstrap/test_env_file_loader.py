@@ -718,3 +718,24 @@ class TestStartupOverheadBudget:
             f"loader overhead delta {delta_ms:.1f} ms exceeds the 150 ms noise-floor "
             f"budget (baseline={baseline_median * 1000:.1f} ms, with_file={with_file_median * 1000:.1f} ms)"
         )
+
+    def test_unreadable_env_file_at_cli_startup_exits_cleanly_without_traceback(
+        self, tmp_path: Path
+    ) -> None:
+        """OperatorEnvFileUnreadableError during import specify_cli prints a clean error and exits 1."""
+        repo = tmp_path / "unreadable_repo"
+        (repo / ".kittify" / ".kitty.env").mkdir(parents=True)
+        env = _subprocess_env(tmp_path)
+
+        result = subprocess.run(
+            [sys.executable, "-c", "import specify_cli"],
+            cwd=repo,
+            env=env,
+            text=True,
+            capture_output=True,
+            timeout=60,
+        )
+
+        assert result.returncode == 1
+        assert "Error: Cannot read operator env file" in result.stderr
+        assert "Traceback" not in result.stderr
