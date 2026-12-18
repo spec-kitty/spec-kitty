@@ -337,6 +337,11 @@ A pack author writes a definition with a field the executor does not act on. Exa
 - **Operator rulings relayed by the dispatcher, 2026-12-18 (about 08:05 UTC):**
   - **`on_unavailable`:** "distinguish operational failure handling from governance exemptions. Core may own the former, not the latter. For the current integration, absence and explicit `refuse` should have equivalent semantics for operations requiring the unavailable input. Unrelated inspection and recovery remain usable. Refer any governance-policy semantics to Charter/First Contact and reconcile with Wayfinder." Tracked as open-kitty/wayfinder#83 (interim reading: absent equals refuse for operations needing the provider's input; Core adds no policy keys; any "report"-style continuation of governed work is for Charter/First Contact). Applied to FR-017, US8 and WP08 T032; the rest is referred.
   - **Installer:** "Charter should provide an independently useful installation arrangement that provisions and registers the foundation pack. Product aggregation may compose this arrangement but must not be required for independent Charter utility. Registration does not imply establishment. Route the architectural amendment to K4." Core does not provision or register the foundation pack; no WP of this Mission provisions packs (WP06 supplies one explicitly named definition; WP10 copies none).
+- **Round 5 rulings, 2026-12-18 (Operator):**
+  - `analyze` reads governance only through the step-scoped consultation (WP08 T043); ungoverned, it states that no governance alignment was checked; Core holds no alignment or severity rule of its own.
+  - A thin `agent profile show <id>` asks the provider for the profile (WP08); no local store, no list. The other removed profile commands stay removed.
+  - Review readiness refuses a Mission with no recorded definition (`MISSION_DEFINITION_NOT_FOUND`), like the runtime; nothing fails open (WP02).
+  - The status 👤 marker for sentinel profiles is dropped and stated as a loss (WP03 removes its dead code; WP11 documents it).
 
 ## Revision history
 
