@@ -37,8 +37,6 @@ Subtask rows are reference rows; completion is recorded with `spec-kitty agent t
 | T027 | Closed-world reader | WP07 | |
 | T028 | Declared capabilities | WP07 | |
 | T029 | Gate binding on the declared capability | WP07 | |
-| T030 | Authored incumbent governance predicate | WP08 | |
-| T031 | Refusal on work commands through the CLI | WP08 | |
 | T032 | R-3 and the provider states | WP08 | |
 | T043 | One step-scoped consultation, before the advance | WP08 | |
 | T033 | Thin `charter context` and the bound | WP08 | |
@@ -48,6 +46,7 @@ Subtask rows are reference rows; completion is recorded with `spec-kitty agent t
 | T037 | In-flight detection and the upgrade stop | WP10 | |
 | T038 | `mission-type record` (salvage) | WP10 | |
 | T039 | Consolidated 4.0.0 migration | WP10 | |
+| T044 | Incumbent governance paths notice in `upgrade` | WP10 | |
 | T040 | Changelog fragments | WP11 | |
 | T041 | Core's own guidance | WP11 | |
 | T042 | User how-to | WP11 | |
@@ -158,18 +157,16 @@ T027 Closed-world reader (WP07)
 T028 Declared capabilities (WP07)
 T029 Gate binding on the declared capability (WP07)
 
-## WP08 – Governed seam, authored-governance refusal and the thin guidance command
+## WP08 – Governed seam and the thin guidance command
 
 **Phase**: Phase 2 - Replacement · **Prompt**: [tasks/WP08-governed-seam-and-incumbent-governance-refusal.md](tasks/WP08-governed-seam-and-incumbent-governance-refusal.md)
 
-**Goal**: D-3 holds against a contract double with R-3 applied; authored incumbent governance refuses work commands and leaves cleanup open; `charter context` answers nothing locally.
+**Goal**: D-3 holds against a contract double: operations needing the provider's input refuse while it is unavailable (absent `on_unavailable` == `refuse`), inspection stays usable, one consultation before the advance; `charter context` answers nothing locally. FR-008's refusal is retired (round 4).
 
 Dependencies: WP05
 
 Included subtasks:
 
-T030 Authored incumbent governance predicate (WP08)
-T031 Refusal on work commands through the CLI (WP08)
 T032 R-3 and the provider states (WP08)
 T033 Thin `charter context` and the bound (WP08)
 T043 One step-scoped consultation, before the advance (WP08)
@@ -201,6 +198,7 @@ Included subtasks:
 T037 In-flight detection and the upgrade stop (WP10)
 T038 `mission-type record` (salvage) (WP10)
 T039 Consolidated 4.0.0 migration (WP10)
+T044 Incumbent governance paths notice in `upgrade` (WP10)
 
 ## WP11 – Documentation, release notes and stated losses
 

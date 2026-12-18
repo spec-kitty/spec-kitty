@@ -1,10 +1,9 @@
 ---
 work_package_id: WP08
-title: Governed seam, authored-governance refusal and the thin guidance command
+title: Governed seam and the thin guidance command
 dependencies:
 - WP05
 requirement_refs:
-- FR-008
 - FR-012
 - FR-017
 - NFR-002
@@ -14,8 +13,6 @@ planning_base_branch: feat/core-consumes-only
 merge_target_branch: feat/core-consumes-only
 branch_strategy: Planning artifacts for this mission were generated on feat/core-consumes-only. During /spec-kitty.implement this WP may branch from a dependency-specific base, but completed changes must merge back into feat/core-consumes-only unless the human explicitly redirects the landing branch.
 subtasks:
-- T030
-- T031
 - T032
 - T033
 - T043
@@ -29,30 +26,29 @@ authoritative_surface: src/specify_cli/core/governance_provider.py
 create_intent:
 - tests/core/provider_double.py
 - tests/integration/test_governed_seam.py
-- tests/integration/test_incumbent_governance_refusal.py
 execution_mode: code_change
 model: ''
 owned_files:
 - src/specify_cli/core/governance_provider.py
+- src/specify_cli/core/mission_creation.py
 - src/specify_cli/cli/commands/charter/**
 - src/specify_cli/cli/commands/next_cmd.py
 - src/specify_cli/cli/commands/agent/workflow.py
 - src/specify_cli/cli/commands/agent/workflow_executor.py
-- src/specify_cli/cli/commands/accept.py
-- src/specify_cli/cli/commands/consolidate.py
 - src/specify_cli/cli/commands/agent/mission_create.py
+- src/runtime/next/prompt_builder.py
+- src/runtime/next/runtime_bridge.py
+- src/runtime/next/runtime_bridge_engine.py
 - tests/core/test_governance_provider.py
 - tests/core/provider_double.py
-- tests/core/fixtures/init_seeds/**
 - tests/integration/test_governed_seam.py
-- tests/integration/test_incumbent_governance_refusal.py
 role: implementer
 tags: []
 task_type: implement
 tracker_refs: []
 ---
 
-# Work Package Prompt: WP08 – Governed seam, authored-governance refusal and the thin guidance command
+# Work Package Prompt: WP08 – Governed seam and the thin guidance command
 
 ## ⚡ Do This First: Load Agent Profile
 
@@ -75,7 +71,8 @@ Then load the action context yourself: `spec-kitty charter context --action impl
 
 ## Objectives & Success Criteria
 
-- D-3 holds against a contract double with R-3 applied; authored incumbent governance refuses work commands and leaves cleanup open; `charter context` answers nothing locally.
+- D-3 holds against a contract double: operations requiring the provider's input refuse while it is unavailable (absent `on_unavailable` == `refuse`), inspection and recovery stay usable, one step-scoped consultation happens before the advance, and `charter context` answers nothing locally.
+- FR-008's refusal is retired (Captain, round 4): incumbent governance paths are only reported by `upgrade` (WP10). This WP builds no incumbent detection, predicate, seeds or refusal code.
 
 ## Context & Constraints
 
@@ -99,21 +96,15 @@ Then load the action context yourself: `spec-kitty charter context --action impl
 
 ## Subtasks & Detailed Guidance
 
-### Subtask T030 – Authored incumbent governance predicate
+### Subtask T032 – The provider states (R-3 as refined by the `on_unavailable` ruling)
 
-Purpose: FR-008. `NotEstablished.incumbent` by presence: `.kittify/charter/charter.md`, `interview/`, `synthesis-manifest.yaml`, `.kittify/charter-packs/`, an org pack in `.kittify/config.yaml`, or an `activation.yaml` that differs from every released `init` seed. Commit golden seeds produced by released 3.2.7, rc8 and rc9 `init` with their provenance (reviewer HIGH 4); test the predicate against each and against one fixture per marker.
+Purpose: FR-017. Captain's ruling (dispatcher, 2026-12-18; spec Decisions recorded; open-kitty/wayfinder#83): "distinguish operational failure handling from governance exemptions. Core may own the former, not the latter. For the current integration, absence and explicit `refuse` should have equivalent semantics for operations requiring the unavailable input. Unrelated inspection and recovery remain usable."
 
-### Subtask T031 – Refusal on work commands through the CLI
-
-Purpose: FR-008. `INCUMBENT_GOVERNANCE_PRESENT` naming the files and recommending cleanup and re-initialisation, from create, next, implement, review, accept, consolidate — one CLI-level test per command, each with its no-marker control and asserting the named files appear; upgrade, doctor, migrate ledger, status run on the same fixture.
-
-### Subtask T032 – R-3 and the provider states
-
-Purpose: FR-017. Absent `on_unavailable` → next/implement/review proceed with the gap stated; explicit `refuse` honoured; explicit provider refusal refuses; unreadable pointer unavailable; creation needs the provider's definition (refuses until #8334 supplies one — confirm SC-004's create case is out of scope here). Facts from the First Contact session (2026-12-18):
-- `on_unavailable` is Core-originated (#8317). First Contact's pointer schema has only `{activation_id, revision, arrangement}`, and no owner has ratified the key.
-- SG-3 reportedly plans an adopt command that writes `refuse` explicitly. If it does, R-3's default reaches only hand-written pointers.
-
-Ownership and the absent-versus-explicit distinction are the dispatcher's and the Captain's to settle. Implement R-3 as specified, and follow their decision if it lands first.
+- Operations requiring the provider's input (create; next, implement, review) refuse while the provider is unavailable, whether `on_unavailable` is absent or `refuse`.
+- An explicit provider refusal refuses; an unreadable pointer is unavailable.
+- `status`, `doctor`, `upgrade`, `migrate ledger` and `charter context` (reporting the unavailability) stay usable on the same fixture.
+- Core adds no policy keys and no exemption semantics. Do not implement a `report`/"proceed with the gap" mode; record it as referred to Charter/First Contact (wayfinder#83).
+- Creation needs the provider's definition and refuses until #8334 supplies one; SC-004's create case is covered by that refusal (settled in squad §5 row 21).
 
 ### Subtask T033 – Thin `charter context` and the bound
 
@@ -126,7 +117,7 @@ Purpose: governed work never silently proceeds as ungoverned (input from SG-3 vi
 Steps:
 - Resolve the step first.
 - Ask the provider once, for that step, before the run advances.
-- Apply refusal or unavailability (R-3) to that one answer.
+- Apply refusal or unavailability (T032) to that one answer.
 - Then advance and render the same answer into the prompt.
 
 No second consultation (NFR-002: at most one per operation).
@@ -139,9 +130,22 @@ Tests:
 
 Keep `governance_provider.py`'s public functions stable for #8334 (C-002).
 
+## Pre-implement squad remediations (2026-12-18)
+
+Sources: `analysis-report.md`, `research/post-spec-squad.md` §6–§7. These bind.
+
+- **Base revision for retained evidence checks:** the WP05-approved tip of `feat/core-consumes-only` (the qualified tree), recorded by SHA in the WP history.
+- **FR-017 / T043 evidence (retained under the ATDD waiver):** show the "step refusal leaves run state unchanged" test failing on that base for the behavioural reason (the run advances, then asks), not by import error or missing code; record the run.
+- **T032 evidence:** the unavailable double with `on_unavailable` absent refuses exactly as with `refuse`; a control shows `status` and `doctor` run on the same fixture.
+- **NFR-002:** the 3 s bound is enforced in `src/`, measured through the CLI with a hanging double.
+- **Ownership:** `prompt_builder.py` and the advance path (`runtime_bridge.py`, `runtime_bridge_engine.py`) are this WP's; `runtime_bridge_cores.py` and `runtime_bridge_composition.py` are WP07's (out-of-map edit with rationale if needed).
+- **Tests to run:** `tests/core/test_governance_provider.py`, `tests/integration/test_governed_seam.py`, `tests/next/`, `tests/runtime/`, and the test files of every module touched.
+
 ## Definition of Done
 
-- [ ] FR-008, FR-012, FR-017, NFR-002 tests pass with controls, through the CLI.
+- [ ] FR-012, FR-017, NFR-002 tests pass with controls, through the CLI.
+- [ ] No incumbent-governance detection, seeds or refusal code exist in Core.
+- [ ] T043's base-revision run is recorded with the behavioural failure reason.
 
 ## Risks
 
@@ -149,7 +153,7 @@ Keep `governance_provider.py`'s public functions stable for #8334 (C-002).
 
 ## Reviewer Guidance
 
-Check the seed goldens come from released inits; check the timeout is enforced in production code.
+Check absent and explicit `refuse` behave the same; check the timeout is enforced in production code; check no `report` mode or incumbent detection was added.
 
 ## Activity Log
 

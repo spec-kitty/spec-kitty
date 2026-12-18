@@ -6,11 +6,12 @@ dependencies:
 - WP09
 requirement_refs:
 - FR-006
+- FR-008
 - FR-009
 - FR-010
-- SC-006
-- NFR-003
 - FR-011
+- NFR-003
+- SC-006
 planning_base_branch: feat/core-consumes-only
 merge_target_branch: feat/core-consumes-only
 branch_strategy: Planning artifacts for this mission were generated on feat/core-consumes-only. During /spec-kitty.implement this WP may branch from a dependency-specific base, but completed changes must merge back into feat/core-consumes-only unless the human explicitly redirects the landing branch.
@@ -18,6 +19,7 @@ subtasks:
 - T037
 - T038
 - T039
+- T044
 phase: Phase 2 - Replacement
 history:
 - at: '2026-12-18T05:46:43Z'
@@ -27,19 +29,25 @@ agent_profile: python-pedro
 authoritative_surface: src/specify_cli/upgrade/
 create_intent:
 - src/specify_cli/upgrade/in_flight.py
+- src/specify_cli/upgrade/incumbent_notice.py
 - src/specify_cli/upgrade/migrations/m_4_0_0_retire_incumbent_governance.py
 - tests/specify_cli/upgrade/test_consolidated_migration.py
 - src/specify_cli/cli/commands/mission_type_record.py
 - tests/specify_cli/upgrade/test_in_flight.py
+- tests/specify_cli/upgrade/test_incumbent_notice.py
 execution_mode: code_change
 model: ''
 owned_files:
 - src/specify_cli/upgrade/in_flight.py
+- src/specify_cli/upgrade/incumbent_notice.py
 - src/specify_cli/upgrade/migrations/m_4_0_0_retire_incumbent_governance.py
 - src/specify_cli/cli/commands/mission_type_record.py
 - tests/specify_cli/upgrade/test_in_flight.py
+- tests/specify_cli/upgrade/test_incumbent_notice.py
 - tests/specify_cli/upgrade/test_consolidated_migration.py
 - pyproject.toml
+- packages/spec-kitty-services/pyproject.toml
+- uv.lock
 - src/specify_cli/cli/commands/upgrade.py
 - src/specify_cli/upgrade/migrations/order_manifest.txt
 role: implementer
@@ -105,7 +113,15 @@ Purpose: FR-010. Records a supplied definition into an unfinished Mission with `
 
 ### Subtask T039 – Consolidated 4.0.0 migration
 
-Purpose: FR-006, FR-011. Only if a needed effect remains: remove pack-rendered copies of removed commands (rc9 fixture with such copies is left with none). Never touches authored governance. If no effect remains, record that in the ADR amendment instead.
+Purpose: FR-006, FR-011. Only if a needed effect remains: remove pack-rendered copies of removed commands (rc9 fixture with such copies is left with none). Never touches incumbent governance paths. If no effect remains, record that in the ADR amendment instead.
+
+### Subtask T044 – Incumbent governance paths notice in `upgrade`
+
+Purpose: FR-008 as rewritten (Captain, round 4). During `upgrade`, report which incumbent governance paths exist (the fixed list in `data-model.md`, by existence only), that they will no longer be consumed, and the re-authoring and Charter establishment route, pointing to `docs/how-to/core-consumes-only.md` (WP11), which distinguishes reusable Open Packs contributions from project-local packs. Human output and `--json` (`incumbent_governance_paths`).
+- Informational only: no stop, no prompt, no confirmation, no exit-code change, no persisted acknowledgement state.
+- No content inspection, no comparison with any `init` seed, no inference of applicability.
+- Files byte-identical after the upgrade.
+- Tests: a fixture with `.kittify/charter/charter.md` and `.kittify/charter-packs/` lists exactly those; the control without them lists nothing; a second run lists them again; every file is unchanged; the base revision prints no such notice.
 
 ## Implementation Guidance
 
@@ -115,10 +131,12 @@ Register the new command and the manifest entry with one-line out-of-map edits (
 
 Sources: `analysis-report.md` and `research/post-spec-squad.md` §6. These bind; where they differ from the subtasks above, they win.
 
-- **Version (Captain ruling 2026-12-18, overriding the charter's no-version-numbers rule for this Mission):** set `pyproject.toml` to `4.0.0`; the consolidated migration targets `4.0.0` (the registry treats the installed version as an upper bound, so `4.0.0rc10` would never select it). Add the order-manifest entry.
-- **`upgrade --in-flight`** edits `cli/commands/upgrade.py` (WP04's file; WP04 is done before this WP); append it to `added_commands.json` (out-of-map edit of WP06's file; one-line rationale).
+- **Version (Captain ruling 2026-12-18, overriding the charter's no-version-numbers rule for this Mission):** set `pyproject.toml` to `4.0.0`; the consolidated migration targets `4.0.0` (the registry treats the installed version as an upper bound, so `4.0.0rc10` would never select it). Add the order-manifest entry. The bump also covers the `spec-kitty-services` extra pin in `pyproject.toml`, `packages/spec-kitty-services/pyproject.toml` (`tests/cross_cutting/packaging/test_companion_version_lock.py`), `uv.lock` (CI runs `uv lock --check`; regenerate with `uv lock`), and `scripts/release/validate_release.py` if it checks the version (out-of-map edit with rationale if so). Run the companion-version-lock test.
+- **`upgrade --in-flight`** edits `cli/commands/upgrade.py` (WP04's file; WP04 is done before this WP). Append `{path: "upgrade", option: "--in-flight", wp: WP10}` and `{path: "mission-type record", wp: WP10}` to `added_commands.json` (out-of-map edit of WP06's file; one-line rationale), and re-run WP05's T022(b) check.
 - **Ownership proof (charter, User Customization Preservation):** T039 removes a generated command copy only when the command-skills manifest proves Core generated it; a user-authored command in the same directory is kept, with a control fixture.
-- **Ordering edge case:** a project with authored governance and in-flight Missions: `upgrade` reports both; FR-008 exempts `upgrade`, so the in-flight stop applies first.
+- **Ordering edge case:** a project with incumbent governance paths and in-flight Missions: `upgrade` prints the T044 notice and applies the in-flight stop (FR-009); the notice itself never stops anything.
+- **No provisioning:** the consolidated migration and `upgrade` provision and register no pack (Captain's installer ruling: Charter's).
+- **Tests to run:** `tests/specify_cli/upgrade/test_in_flight.py`, `test_incumbent_notice.py`, `test_consolidated_migration.py`, `tests/specify_cli/upgrade/`, `tests/architectural/test_migration_order_manifest.py`, the companion-version-lock test, and the test files of every module touched.
 - **NFR-003:** `UPGRADE_IN_FLIGHT_MISSIONS`, `SALVAGE_STEP_NOT_IN_DEFINITION`, `MISSION_ALREADY_RECORDED` live in the upgrade module and show in `--json`.
 
 ## Definition of Done
@@ -126,6 +144,8 @@ Sources: `analysis-report.md` and `research/post-spec-squad.md` §6. These bind;
 - [ ] FR-009, FR-010, FR-006 (consolidated) tests pass with controls.
 - [ ] `pyproject.toml` at 4.0.0 and the migration selected on an rc9 fixture.
 - [ ] User-authored command kept beside removed generated copies.
+- [ ] T044 notice lists exactly the existing paths in human and `--json` output, files unchanged, no stop and no stored state.
+- [ ] Services pin, companion `pyproject.toml` and `uv.lock` agree with 4.0.0.
 
 ## Risks
 

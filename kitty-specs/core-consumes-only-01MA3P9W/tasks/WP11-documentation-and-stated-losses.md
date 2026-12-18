@@ -87,7 +87,7 @@ Then load the action context yourself: `spec-kitty charter context --action impl
 
 ### Subtask T040 – Changelog fragments
 
-Purpose: research R-11. Removed commands (from `removed_commands.json`), ended capabilities, new paths, the incumbent-governance refusal and cleanup, RC9 for unfinished work.
+Purpose: research R-11. Removed commands (from `removed_commands.json`), ended capabilities, new paths, the incumbent-governance notice and the re-authoring route (incumbent governance is no longer read; nothing refuses on it), RC9 for unfinished work.
 
 ### Subtask T041 – Core's own guidance
 
@@ -95,7 +95,7 @@ Purpose: CLAUDE.md, AGENTS.md, README.md, `docs/development/how-to/sync-packs.md
 
 ### Subtask T042 – User how-to
 
-Purpose: US1, US3, US5. `docs/how-to/core-consumes-only.md`: supplying Mission Types, upgrading with in-flight Missions, cleaning up incumbent governance.
+Purpose: US1, US3, US4, US5. `docs/how-to/core-consumes-only.md`: supplying Mission Types, upgrading with in-flight Missions, and re-authoring incumbent governance. The re-authoring section distinguishes reusable material (contributed to Open Packs) from project-specific material (a project-local pack, `pack_level: project`), both established by Charter; it never advises deleting the old files (they stay as records; git keeps history), and names the adoption limitations that remain in other domains as reported by the dispatcher (no link to unpublished issues). `upgrade`'s notice (WP10 T044) points here.
 
 ## Implementation Guidance
 
@@ -105,7 +105,8 @@ Name the senses of 'charter' explicitly.
 
 Sources: `analysis-report.md` and `research/post-spec-squad.md` §6. These bind; where they differ from the subtasks above, they win.
 
-- **Stated losses:** the seven retired skills (Captain ruling: retire all seven; Open Packs may re-author), the interim period without mission-step commands (closed by WP09), and every entry in `removed_commands.json`.
+- **Stated losses:** the seven retired skills (Captain ruling: retire all seven; Open Packs may re-author), the interim period without mission-step commands (closed by WP09), every entry in `removed_commands.json`, and incumbent governance no longer being read: re-author via Open Packs (reusable) or a project-local pack, established by Charter. No refusal is documented: FR-008's refusal was retired.
+- **Tests to run:** `tests/architectural/test_no_legacy_terminology.py`; check the how-to's commands against the CLI tree.
 - **Requirement refs:** this WP serves the documentation of US2/US6 losses, not C-003; the frontmatter ref stays only as the constraint the docs must not contradict.
 
 ## Definition of Done

@@ -104,6 +104,8 @@ Sources: `analysis-report.md` and `research/post-spec-squad.md` §6. These bind;
 
 - **Restores the mission-step commands** WP03 stopped rendering; remove that entry from `declared_diffs.json` (an out-of-map edit; give the one-line rationale) once the shells install.
 - **Removed-command scan** covers shells and `assets/skills/`.
+- **Command tree:** re-run WP05's T022(b) check after this WP.
+- **Tests to run:** `tests/specify_cli/skills/test_core_shells.py`, `tests/specify_cli/skills/`, and the test files of every module touched; install for claude, codex and opencode at least.
 
 ## Definition of Done
 

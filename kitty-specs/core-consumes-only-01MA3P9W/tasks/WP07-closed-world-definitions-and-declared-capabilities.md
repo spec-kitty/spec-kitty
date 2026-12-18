@@ -31,11 +31,17 @@ owned_files:
 - tests/next/test_mission_definition.py
 - tests/review/test_interim_gate_binding.py
 - tests/_support/fixtures/open_packs/**
-- src/specify_cli/**/runtime_bridge_cores.py
-- src/specify_cli/**/mission_setup_plan.py
-- src/specify_cli/**/tasks_parsing_validation.py
-- src/specify_cli/**/mission_check_prerequisites.py
-- src/specify_cli/**/mission_creation_scaffold.py
+- src/runtime/next/runtime_bridge_cores.py
+- src/runtime/next/runtime_bridge_composition.py
+- src/specify_cli/mission.py
+- src/specify_cli/design/context.py
+- src/specify_cli/analysis_inputs.py
+- src/specify_cli/runtime/resolver.py
+- src/specify_cli/core/mission_creation_scaffold.py
+- src/specify_cli/core/commit_recipe.py
+- src/specify_cli/cli/commands/agent/mission_setup_plan.py
+- src/specify_cli/cli/commands/agent/tasks_parsing_validation.py
+- src/specify_cli/cli/commands/agent/mission_check_prerequisites.py
 role: implementer
 tags: []
 task_type: implement
@@ -109,7 +115,10 @@ Edits `mission_definition.py` after WP06 (out of this WP's map by design: WP06 o
 
 Sources: `analysis-report.md` and `research/post-spec-squad.md` §6. These bind; where they differ from the subtasks above, they win.
 
-- **Capability readers:** the files that read `requires_substantive_spec` and the implementation-commit prerequisite are in scope: `runtime_bridge_cores.py`, `mission_setup_plan.py`, `tasks_parsing_validation.py`, `mission_check_prerequisites.py`, `mission_creation_scaffold.py`, `mission.py` (find them with `grep -rln requires_substantive_spec src`).
+- **Capability readers (ownership corrected after analyze v2):** the readers of the capability fields outside the deleted package are owned here (see `owned_files`). Readers owned elsewhere: `runtime/next/mission_definition.py` and `cli/commands/mission_type.py` (WP06), `runtime/next/prompt_builder.py` and `cli/commands/agent/workflow_executor.py` (WP08); edit those only as an out-of-map edit with a one-line rationale. Re-check with `grep -rln "requires_substantive_spec\|implementation_commit\|code_producing" src`.
+- **FR-014 inverse case (retained evidence check):** a `software-dev` id whose work-package steps are removed is not code-producing; show this failing on the base revision (the WP05-approved tip of `feat/core-consumes-only`, recorded by SHA) for the behavioural reason: the base keys on the id.
+- **Command tree:** re-run WP05's T022(b) check after this WP.
+- **Tests to run:** `tests/next/test_mission_definition.py`, `tests/review/test_interim_gate_binding.py`, `tests/next/`, `tests/review/`, and the test files of every module touched.
 - **NFR-003:** `MISSION_DEFINITION_UNSUPPORTED_FIELD` and the duplicate code are added to the definition error family and shown in `--json`.
 
 ## Definition of Done
