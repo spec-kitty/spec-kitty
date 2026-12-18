@@ -53,7 +53,7 @@ The fixed list (spec Domain Language): `.kittify/charter/charter.md`, `.kittify/
 
 ### Provider pointer
 - **Where**: `.kittify/charter/charter-service.json` (First Contact's file).
-- **Read by Core**: presence, `activation_id`, `revision`. `on_unavailable` is not Core's policy key: for operations requiring the provider's input, absent and `refuse` mean the same (refuse); any `report`-style continuation is for Charter/First Contact to define (Captain's ruling, wayfinder#83).
+- **Read by Core**: presence, `activation_id`, `revision`. `on_unavailable` is not Core's policy key: for operations requiring the provider's input, absent and `refuse` mean the same (refuse); any `report`-style continuation is for Charter/First Contact to define (Operator's ruling, wayfinder#83).
 - **States** (D-3):
   - not established;
   - established and answering;
