@@ -1,0 +1,1 @@
+- The cloud environment how-to's network host table now matches the SpecKitty environment's live allowlist: it adds the Foojay, OSV, reference-documentation and own-domain hosts (including the two `*.` families), says where a host's purpose is not recorded, and marks `spec-kitty.github.io` as retired but still listed.
