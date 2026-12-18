@@ -1,7 +1,18 @@
 # Spec Kitty Charter
 
 > Created: 2026-01-27
-> Version: 1.15.0
+> Version: 1.16.0
+> Updated: 2026-12-18 — the tracker integration is retired (#8348, ADR
+> [`2026-12-17-1`](../../docs/adr/4.x/2026-12-17-1-the-tracker-integration-is-retired.md); the
+> Operator authorised the retirement and asked for this amendment on 2026-12-18).
+> `spec-kitty-tracker` is no longer a dependency of the CLI, so the charter stops naming it as an
+> external contract package. Amended in place: External Contract Packages (`spec-kitty-events` is
+> the one external contract package; the `spec-kitty-tracker` ownership paragraph is removed; the
+> read-service pin now reads `service-v0.1.0-rc.5`, re-vendored by #8319, #6986) and Internal
+> Runtime Boundary (the CLI may consume `spec-kitty-events` only). The shared-package rules
+> themselves are unchanged. Earlier notes stay as history. Version 1.16.0 (1.15.0 landed first,
+> #8324): a substantive governance change. Proposed amendment: the Operator accepts it by merging
+> this change.
 > Updated: 2026-12-18 — the retired agent fleet leaves the charter (Operation Ghost Fleet,
 > operator commission of 2026-12-17). Collaboration Strategy no longer links the fleet's page
 > or keeps `ready-for-squad` as a workflow label, and the PR process points at the in-repo PR
@@ -450,10 +461,10 @@ noted where they bind harder than advisory.
 
 ### External Contract Packages
 
-`spec-kitty-events` and `spec-kitty-tracker` are true external package dependencies for the Spec Kitty CLI. Treat them like normal third-party Python libraries with Spec Kitty-owned governance:
+`spec-kitty-events` is a true external package dependency of the Spec Kitty CLI (the tracker integration and its `spec-kitty-tracker` dependency were retired, ADR `2026-12-17-1`). Treat it like a normal third-party Python library with Spec Kitty-owned governance:
 
 - Consume released artifacts from the package's supported distribution channel through the normal dependency graph.
-- Do not vendor their source into the CLI package.
+- Do not vendor its source into the CLI package.
 - Do not commit path dependencies, editable installs, or moving branch refs for production or release builds.
 - Use SemVer-compatible dependency ranges in library/package metadata where compatibility allows; keep exact artifact resolution in lockfiles and release records.
 - Validate cross-repo behavior with consumer tests and compatibility fixtures rather than forcing every sibling package to release in lockstep.
@@ -470,8 +481,9 @@ consumes `spec-kitty-events` as two artifact kinds:
 - **the Python package**, a SemVer range plus `uv.lock`, unchanged;
 - **the pinned service build**, which core pins with one lockfile per service
   (`pins/<service>.source.yaml`: tag, commit and per-asset sha256), bumped only through
-  `spec-kitty service vendor`. The mechanism is built (#6590). The first pin is vendored:
-  `pins/read-service.source.yaml`, `spec-kitty-events` `service-v0.1.0-rc.1` (#6915).
+  `spec-kitty service vendor`. The mechanism is built (#6590). The read-service pin is vendored:
+  `pins/read-service.source.yaml`, first `service-v0.1.0-rc.1` (#6915), now
+  `open-kitty/spec-kitty-events` `service-v0.1.0-rc.5` (#6986, #8319).
 
 The `spec-kitty-cli` wheel stays pure: it ships the pins, never a service binary (the optional
 `spec-kitty-services` companion wheel carries the pinned bytes, which the CLI still verifies against
@@ -490,8 +502,6 @@ is done in `spec-kitty-events`. `docs/architecture/event-ledger-writers-and-read
 in core; corrections to it are made in `spec-kitty-events` (ADR `2026-10-29-1` D-1). Still pending: the write-service pin (it waits for a
 `spec-kitty-events` release carrying `command-cli`), the charter-service pin, and binding the
 EventBridge to the launcher (#6195).
-
-`spec-kitty-tracker` owns tracker provider abstractions, hosted discovery/sync primitives, normalized tracker models, and tracker authority policy behavior.
 
 **Charter (direction; successor-architecture work, not a Legacy 4.0.0 gate — see Release Versioning).** The charter is **not** a third
 external contract package, and nothing Python moves to `spec-kitty-charter`. The Python
@@ -516,7 +526,7 @@ rule or `pyproject.toml` package set changes for it.**
 Mission runtime behavior is CLI-owned implementation code, not an external shared dependency for the CLI release path.
 
 - Runtime code used by `spec-kitty next` and mission execution should live inside this repository.
-- CLI runtime code may consume `spec-kitty-events` and `spec-kitty-tracker` as external package contracts where needed.
+- CLI runtime code may consume `spec-kitty-events` as an external package contract where needed.
 - The CLI must not require the standalone `spec-kitty-runtime` PyPI package at runtime.
 - Do not add release gates that require publishing `spec-kitty-runtime` before the CLI can ship.
 - If SaaS needs analogous mission execution behavior, establish an explicit SaaS-owned boundary or a new shared contract through a reviewed issue before reintroducing a shared runtime package.
