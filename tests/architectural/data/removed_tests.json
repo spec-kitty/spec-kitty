@@ -5490,6 +5490,29 @@
       "subject": "agent retrospect synthesize",
       "reason": "the command is removed with its only backend, the deleted pack synthesizer (WP01); retrospective records are still created and summarised",
       "work_package": "WP02"
+    },
+    {
+      "file": "tests/specify_cli/runtime/test_configured_artifact_name.py",
+      "kind": "retired",
+      "subject": "configured artifact names resolved from charter expected-artifacts manifests (resolve_configured_artifact_name, required_artifacts_for)",
+      "reason": "the resolver functions are deleted with the tiered resolver; a Mission's artifact names are the ones its recorded definition declares (MissionDefinition.artifact_name, FR-003)",
+      "work_package": "WP02"
+    },
+    {
+      "file": "tests/specify_cli/runtime/test_readonly_home_startup.py",
+      "test": "the \"runtime\" owner cases of the parametrized entry-point and assessment tests",
+      "kind": "retired",
+      "subject": "global runtime-asset bootstrap",
+      "reason": "copied package mission assets, which no longer exist (ADR-0007 I-2); the skills and commands owners keep their cases",
+      "work_package": "WP02"
+    },
+    {
+      "file": "tests/specify_cli/cli/commands/test_session_start_exit_zero.py",
+      "test": "test_exit_zero_when_ensure_runtime_would_raise",
+      "kind": "retired",
+      "subject": "global runtime-asset bootstrap on the session-start fast path",
+      "reason": "copied package mission assets, which no longer exist (ADR-0007 I-2); there is no ensure_runtime left to skip",
+      "work_package": "WP02"
     }
   ]
 }

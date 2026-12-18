@@ -68,27 +68,6 @@ class TestSessionStartExitZeroThroughMainCallback:
         monkeypatch.chdir(tmp_path)
         return tmp_path
 
-    def test_exit_zero_when_ensure_runtime_would_raise(
-        self,
-        isolated: Path,
-        monkeypatch: pytest.MonkeyPatch,
-    ) -> None:
-        """If ``ensure_runtime`` (the #4703 crash) ran before dispatch it would
-        abort session-start with exit 1. The fast-path skips it — assert it is
-        never called and the command exits 0.
-        """
-        import specify_cli.runtime.bootstrap as bootstrap
-
-        def _boom() -> None:
-            raise RuntimeError("[Errno 13] Permission denied")
-
-        monkeypatch.setattr(bootstrap, "ensure_runtime", _boom)
-        monkeypatch.setattr(sys, "argv", ["spec-kitty", "session-start"])
-
-        app = specify_cli._build_app()
-        result = runner.invoke(app, ["session-start"])
-        assert result.exit_code == 0, result.output
-
     def test_exit_zero_when_startup_gate_would_system_exit(
         self,
         isolated: Path,

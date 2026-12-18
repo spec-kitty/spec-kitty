@@ -28,7 +28,7 @@ from typer.testing import CliRunner
 import specify_cli.runtime.agent_commands as ac
 from specify_cli.core import config as core_config
 from specify_cli.runtime.asset_preparation import AssetPreparation
-from specify_cli.runtime.bootstrap import _get_cli_version
+from specify_cli.runtime.cli_version import get_cli_version as _get_cli_version
 
 pytestmark = [pytest.mark.unit, pytest.mark.fast]
 

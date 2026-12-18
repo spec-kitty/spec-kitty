@@ -71,7 +71,7 @@ class TestLoadSlashCommandState:
             _VERSION_MARKER_PREFIX,
             _compute_output_filename,
         )
-        from specify_cli.runtime.bootstrap import _get_cli_version
+        from specify_cli.runtime.cli_version import get_cli_version as _get_cli_version
         from specify_cli.shims.registry import CLI_DRIVEN_COMMANDS, PROMPT_DRIVEN_COMMANDS
 
         cmd_dir = tmp_path / "claude"
@@ -350,10 +350,6 @@ class TestDoctorSkillsJson:
         monkeypatch.setattr(
             doctor,
             "locate_project_root",
-            lambda: None,
-        )
-        monkeypatch.setattr(
-            "specify_cli.runtime.bootstrap.ensure_runtime",
             lambda: None,
         )
         monkeypatch.setattr(
