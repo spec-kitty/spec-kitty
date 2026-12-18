@@ -2384,6 +2384,7 @@ pages:
     - {slug: "confirmation", text: "Confirmation", level: 3}
     - {slug: "amendment-2026-10-04-the-red-lives-in-the-nightly-never-in-a-pr", text: "Amendment 2026-10-04 — the red lives in the nightly, never in a PR", level: 2}
     - {slug: "amendment-2026-11-18-the-performance-verdict-is-weekly-7704", text: "Amendment 2026-11-18 — the performance verdict is weekly (#7704)", level: 2}
+    - {slug: "amendment-2026-12-16-a-canceled-run-is-not-a-verdict-8301", text: "Amendment 2026-12-16 — a canceled run is not a verdict (#8301)", level: 2}
   - path: "docs/adr/3.x/2026-07-18-1-charter-yaml-authoring-authority-and-extractor-retirement.md"
     title: "ADR: charter.yaml is the authoritative structured source; charter.md is a curated companion; retire the prose→triad extractor"
     divio_type: "none"
@@ -4381,6 +4382,16 @@ pages:
     - {slug: "amendment-2026-11-22-7759-a-bookkeeping-only-planning-range-is-withheld", text: "Amendment 2026-11-22 (#7759): a bookkeeping-only planning range is withheld", level: 2}
     - {slug: "amendment-2026-11-26-5604-the-review-range-lists-merge-resolutions", text: "Amendment 2026-11-26 (#5604): the review range lists merge resolutions", level: 2}
     - {slug: "references", text: "References", level: 2}
+  - path: "docs/adr/4.x/2026-12-15-1-distribution-moves-from-pypi-to-github-releases.md"
+    title: "ADR: distribution moves from PyPI to GitHub Releases and a Pages simple index"
+    divio_type: "none"
+    abstract: "Spec Kitty is published as GitHub Releases and installed through a PEP 503 simple index derived from them and served on the docs Pages site; nothing new is published to PyPI."
+    anchors:
+    - {slug: "context", text: "Context", level: 2}
+    - {slug: "decision", text: "Decision", level: 2}
+    - {slug: "consequences", text: "Consequences", level: 2}
+    - {slug: "amendment-2026-12-17-the-index-also-serves-spec-kitty-events", text: "Amendment 2026-12-17: the index also serves spec-kitty-events", level: 2}
+    - {slug: "amendment-2026-12-17-b-the-index-also-serves-the-charter-client", text: "Amendment 2026-12-17 (b): the index also serves the Charter client", level: 2}
   - path: "docs/adr/4.x/README.md"
     title: "4.x Architectural Decision Records"
     divio_type: "none"
@@ -5192,6 +5203,14 @@ pages:
     - {slug: "next", text: "next", level: 3}
     - {slug: "api-only-planning-sequence", text: "API-only planning sequence", level: 3}
     - {slug: "status-api-and-go-progress-mapping", text: "Status API and Go progress mapping", level: 3}
+  - path: "docs/api/privacy.md"
+    title: "Privacy and network use"
+    divio_type: "reference"
+    abstract: "What Spec Kitty sends over the network and to whom. It runs on your machine, sends no telemetry, and contacts only release hosts and the sources you configure."
+    anchors:
+    - {slug: "what-spec-kitty-contacts", text: "What Spec Kitty contacts", level: 2}
+    - {slug: "your-ai-agent", text: "Your AI agent", level: 2}
+    - {slug: "questions", text: "Questions", level: 2}
   - path: "docs/api/profile-invocation.md"
     title: "Profile Invocation Reference"
     divio_type: "reference"
@@ -10463,8 +10482,8 @@ pages:
     divio_type: "reference"
     abstract: "Canonical changelog for the Spec Kitty CLI and templates, following Keep a Changelog and Semantic Versioning, with added, breaking, and fixed entries per release."
     anchors:
-    - {slug: "unreleased", text: "[Unreleased]", level: 2}
-    - {slug: "4-0-0rc9-2026-12-15", text: "[4.0.0rc9] - 2026-12-15", level: 2}
+    - {slug: "unreleased-4-0-0rc10", text: "[Unreleased] - 4.0.0rc10", level: 2}
+    - {slug: "4-0-0rc9-2026-12-16", text: "[4.0.0rc9] - 2026-12-16", level: 2}
     - {slug: "breaking", text: "Breaking", level: 3}
     - {slug: "upgrade-notes", text: "Upgrade Notes", level: 3}
     - {slug: "supported-operating-envelope", text: "Supported Operating Envelope", level: 3}
@@ -12101,13 +12120,17 @@ pages:
   - path: "docs/development/how-to/cloud-environment-setup.md"
     title: "Set Up a Claude Code Cloud Environment for Spec Kitty"
     divio_type: "how-to"
-    abstract: "Configure the cloud environment that Claude Code cloud sessions run in for Spec Kitty work, covering network hosts, variables, the setup script, validation and the GitHub side."
+    abstract: "Configure the Claude Code cloud environment for Spec Kitty work, covering network hosts, variables, the setup script, the standing way of working, validation and GitHub."
     anchors:
     - {slug: "before-you-start", text: "Before you start", level: 2}
     - {slug: "step-1-set-the-network-access", text: "Step 1: Set the network access", level: 2}
+    - {slug: "allowlist-entries-to-review", text: "Allowlist entries to review", level: 3}
     - {slug: "step-2-set-the-environment-variables", text: "Step 2: Set the environment variables", level: 2}
     - {slug: "step-3-add-the-setup-script", text: "Step 3: Add the setup script", level: 2}
     - {slug: "what-each-part-does", text: "What each part does", level: 3}
+    - {slug: "the-instrument-and-the-product-under-test", text: "The instrument and the product under test", level: 3}
+    - {slug: "roll-forward-roll-back-repair", text: "Roll forward, roll back, repair", level: 3}
+    - {slug: "optional-a-maven-central-mirror-for-gradle", text: "Optional: a Maven Central mirror for Gradle", level: 3}
     - {slug: "step-4-check-a-change-with-a-fresh-session", text: "Step 4: Check a change with a fresh session", level: 2}
     - {slug: "step-5-connect-github", text: "Step 5: Connect GitHub", level: 2}
     - {slug: "known-limits", text: "Known limits", level: 2}
@@ -12208,16 +12231,10 @@ pages:
     - {slug: "the-skipped-required-check-footgun", text: "The skipped-required-check footgun", level: 3}
     - {slug: "local-verification-ci-equivalent-simulation", text: "Local verification (CI-equivalent simulation)", level: 2}
   - path: "docs/development/how-to/enable-the-internal-pack.md"
-    title: "How to enable the internal charter and skills"
+    title: "How to enable the internal charter and skills (retired)"
     divio_type: "how-to"
-    abstract: "Register the internal org pack in your clone, project the four kitty-* maintainer skills into each tool, verify them, and work around two known defects."
-    anchors:
-    - {slug: "step-1-register-the-pack", text: "Step 1: Register the pack", level: 2}
-    - {slug: "step-2-project-the-skills", text: "Step 2: Project the skills", level: 2}
-    - {slug: "step-3-verify", text: "Step 3: Verify", level: 2}
-    - {slug: "known-defects", text: "Known defects", level: 2}
-    - {slug: "after-pulling-the-change-that-untracked-the-command-skill-ledger", text: "After pulling the change that untracked the command-skill ledger", level: 2}
-    - {slug: "see-also", text: "See also", level: 2}
+    abstract: "Retired: Spec Kitty core no longer pins or loads the internal org pack, so it can no longer be enabled from this repository; this page remains so that old links resolve."
+    anchors: []
   - path: "docs/development/how-to/local-overrides.md"
     title: "Local Overrides for Cross-Package Development"
     divio_type: "how-to"
@@ -12348,11 +12365,11 @@ pages:
     - {slug: "run-a-local-build-of-a-service", text: "Run a local build of a service", level: 2}
     - {slug: "refusal-codes", text: "Refusal codes", level: 2}
   - path: "docs/development/how-to/sync-packs.md"
-    title: "How to sync and bump the built-in and internal packs"
+    title: "How to sync and bump the built-in pack"
     divio_type: "how-to"
-    abstract: "Fetch the pinned built-in and internal pack trees into a checkout, work offline from the cache, and bump a pin after changing pack content upstream."
+    abstract: "Fetch the pinned built-in pack tree into a checkout, work offline from the cache, and bump the pin after changing pack content upstream."
     anchors:
-    - {slug: "fetch-the-trees", text: "Fetch the trees", level: 2}
+    - {slug: "fetch-the-tree", text: "Fetch the tree", level: 2}
     - {slug: "work-offline", text: "Work offline", level: 2}
     - {slug: "change-pack-content", text: "Change pack content", level: 2}
     - {slug: "error-codes", text: "Error codes", level: 2}
