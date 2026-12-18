@@ -8,7 +8,7 @@ from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import Literal
 
-from specify_cli.runtime.bootstrap import _get_cli_version
+from specify_cli.runtime.cli_version import get_cli_version as _get_cli_version
 from specify_cli.runtime.asset_preparation import AssetPreparation, PredecessorProof, RetireProof, _GlobalAssetPreparation
 from specify_cli.runtime.home import get_kittify_home
 from specify_cli.core.config import AGENT_SKILL_CONFIG

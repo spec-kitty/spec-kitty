@@ -944,7 +944,11 @@ def _dn_bootstrap(
     remediation = _decision_log.materialization_remediation(emitter_for_engine)
 
     # Origin: the Mission runs from the definition recorded in it at create (FR-003);
-    # no mission-type tier is resolved.
+    # no mission-type tier is resolved. ``mission_tier`` therefore has two values only:
+    # ``"recorded"`` (the run's template is ``mission_path``, the Mission's own
+    # ``mission-type/`` copy) and ``"unknown"`` (no recorded copy at that path; the run
+    # itself then refuses with MISSION_DEFINITION_NOT_FOUND). The old tier names
+    # (project/user/pack/builtin) no longer occur.
     recorded = feature_dir / FROZEN_DEFINITION_DIRNAME
     origin: dict[str, Any] = {
         "mission_tier": "recorded" if recorded.is_dir() else "unknown",

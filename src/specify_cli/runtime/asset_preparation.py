@@ -1493,16 +1493,6 @@ def apply_assets(assessment: OwnerAssessment, consent: ApplyConsent) -> OwnerApp
     with recheck_assets(assessment) as diagnostics:
         if diagnostics:
             return OwnerApplyResult(assessment.owner_key, skipped=ids, outcome="precondition_changed", diagnostics=diagnostics)
-        if assessment.owner_key == "runtime_bootstrap":
-            from specify_cli.runtime.bootstrap import populate_from_package
-
-            prepared = assessment.prepared
-            if not isinstance(prepared, PreparedAssets):
-                raise TypeError("Expected retained package assets")
-            result = populate_from_package(prepared.lock_path.parent.parent, assessment=assessment, consent=consent)
-            if result is None:
-                raise TypeError("Runtime package writer omitted its apply result")
-            return result
         return _apply_retained_assets(assessment)
 
 

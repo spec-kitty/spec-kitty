@@ -23,9 +23,8 @@ from pathlib import Path
 from collections.abc import Iterator
 
 from kernel.clock import now_utc
-from charter.missions import ExpectedArtifactManifest, ExpectedArtifactSpec
 from specify_cli.dossier.hasher import hash_file_with_validation, hash_wp_static_projection
-from specify_cli.dossier.manifest import ManifestRegistry
+from specify_cli.dossier.manifest import ExpectedArtifactManifest, ExpectedArtifactSpec, ManifestRegistry
 from specify_cli.dossier.models import ArtifactRef, MissionDossier
 
 logger = logging.getLogger(__name__)
@@ -107,24 +106,22 @@ class Indexer:
         errors: List of errors encountered during scanning
     """
 
-    def __init__(self, manifest_registry: ManifestRegistry, repo_root: Path | None = None):
+    def __init__(self, manifest_registry: ManifestRegistry):
         """Initialize Indexer with manifest registry.
 
         Args:
-            manifest_registry: ManifestRegistry instance for loading manifests
-            repo_root: Project root, threaded through every
-                ``manifest_registry.load_manifest(mission_type, repo_root=...)``
-                call so a configured org-pack ``expected-artifacts.yaml``
-                override (#3525 Fold C) is honored by the dossier
-                completeness index, not just the governance gate. Optional
-                and defaults to ``None`` -- the pre-fold behavior (no org
-                lookup, built-in manifest tree only) for every caller that
-                does not supply it.
+            manifest_registry: Loads a Mission's manifest from its recorded definition.
         """
         self.manifest_registry = manifest_registry
-        self._repo_root = repo_root
+        self._manifests: dict[Path, ExpectedArtifactManifest | None] = {}
         self.artifacts: list[ArtifactRef] = []
         self.errors: list[dict] = []
+
+    def _manifest(self, feature_dir: Path) -> ExpectedArtifactManifest | None:
+        """The Mission's manifest from its recorded definition, read once per directory."""
+        if feature_dir not in self._manifests:
+            self._manifests[feature_dir] = self.manifest_registry.load_manifest(feature_dir)
+        return self._manifests[feature_dir]
 
     def index_feature(self, feature_dir: Path, mission_type: str, step_id: str | None = None) -> MissionDossier:
         """Scan feature directory and build MissionDossier.
@@ -145,12 +142,12 @@ class Indexer:
 
         # Recursively scan feature directory
         for file_path in self._scan_directory(feature_dir):
-            artifact = self._index_file(file_path, feature_dir, mission_type)
+            artifact = self._index_file(file_path, feature_dir)
             if artifact:
                 self.artifacts.append(artifact)
 
         # Load manifest
-        manifest = self.manifest_registry.load_manifest(mission_type, repo_root=self._repo_root)
+        manifest = self._manifest(feature_dir)
 
         # Build MissionDossier
         dossier = MissionDossier(
@@ -187,7 +184,7 @@ class Indexer:
             if item.is_file():
                 yield item
 
-    def _index_file(self, file_path: Path, feature_dir: Path, mission_type: str) -> ArtifactRef | None:
+    def _index_file(self, file_path: Path, feature_dir: Path) -> ArtifactRef | None:
         """Index single file, return ArtifactRef or None if unindexable.
 
         Handles errors gracefully: permission errors, UTF-8 validation failures,
@@ -196,14 +193,13 @@ class Indexer:
         Args:
             file_path: Path to file to index
             feature_dir: Path to feature directory (for relative_path)
-            mission_type: Mission type for manifest lookup
 
         Returns:
             ArtifactRef with all metadata, or None if unindexable
         """
         relative_path = str(file_path.relative_to(feature_dir))
-        artifact_key = self._derive_artifact_key(file_path, mission_type)
-        manifest = self.manifest_registry.load_manifest(mission_type, repo_root=self._repo_root)
+        artifact_key = self._derive_artifact_key(file_path, feature_dir)
+        manifest = self._manifest(feature_dir)
 
         # Try to classify (with fallback for unreadable files)
         try:
@@ -382,7 +378,7 @@ class Indexer:
             return []  # No manifest, can't detect missing
 
         # Load manifest to access ExpectedArtifactSpec objects
-        manifest = self.manifest_registry.load_manifest(dossier.mission_type, repo_root=self._repo_root)
+        manifest = self._manifest(Path(dossier.feature_dir))
         if not manifest:
             return []
 
@@ -420,21 +416,21 @@ class Indexer:
 
         return missing
 
-    def _derive_artifact_key(self, file_path: Path, mission_type: str) -> str:
-        """Derive stable artifact key from file path and mission type.
+    def _derive_artifact_key(self, file_path: Path, feature_dir: Path | None = None) -> str:
+        """Derive a stable artifact key from the file path and the Mission's recorded definition.
 
         Deterministic: same file always produces same key.
         Format: {artifact_class}.{stem}[.{number}] for duplicates
 
         Args:
             file_path: Path to file
-            mission_type: Mission type
+            feature_dir: The Mission directory whose recorded definition names the key
 
         Returns:
             Stable artifact key (e.g., 'input.spec.main')
         """
         # Load manifest to check if file matches any known spec
-        manifest = self.manifest_registry.load_manifest(mission_type, repo_root=self._repo_root)
+        manifest = self._manifest(feature_dir) if feature_dir is not None else None
 
         if manifest:
             for specs in _manifest_specs(manifest):

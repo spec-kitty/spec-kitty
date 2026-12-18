@@ -16,7 +16,6 @@ from __future__ import annotations
 
 import contextlib
 import json
-import warnings
 
 from kernel.git import GitCommandError, status_entries
 from specify_cli.core.constants import KITTY_SPECS_DIR
@@ -45,14 +44,7 @@ from specify_cli.cli.console import console
 from specify_cli.cli.experimental_notice import print_experimental_notice
 from specify_cli.cli.helpers import get_project_root_or_exit
 from specify_cli.cli.json_contract import json_error, json_output_guard
-from specify_cli.mission import (
-    Mission,
-    MissionError,
-    MissionNotFoundError,
-    get_mission_by_name,
-    get_mission_for_feature,
-    list_available_missions,
-)
+from runtime.next.mission_definition import MissionDefinition, MissionDefinitionError, frozen_definition, supplied_definition
 
 if TYPE_CHECKING:
     from specify_cli.retrospective.schema import ProvenanceKind
@@ -84,50 +76,27 @@ def _resolve_primary_repo_root(project_root: Path) -> Path:
     return base
 
 
-def _mission_details_lines(mission: Mission, include_description: bool = True) -> list[str]:
-    """Return formatted mission details."""
+def _definition_details_lines(definition: MissionDefinition, *, include_description: bool = True) -> list[str]:
+    """Format what a Mission Type definition declares: id, title, steps, expected outputs, path conventions."""
     details: list[str] = [
-        f"[cyan]Name:[/cyan] {mission.name}",
-        f"[cyan]Domain:[/cyan] {mission.domain}",
-        f"[cyan]Version:[/cyan] {mission.version}",
-        f"[cyan]Path:[/cyan] {mission.path}",
+        f"[cyan]Mission Type:[/cyan] {definition.id}",
+        f"[cyan]Title:[/cyan] {definition.title}",
+        f"[cyan]Schema:[/cyan] {definition.schema_version}",
+        f"[cyan]Path:[/cyan] {definition.root}",
     ]
-    if include_description and mission.description:
-        details.append(f"[cyan]Description:[/cyan] {mission.description}")
-    details.extend(["", "[cyan]Workflow Phases:[/cyan]"])
-    for phase in mission.config.workflow.phases:
-        details.append(f"  • {phase.name} – {phase.description}")
-
-    details.extend(["", "[cyan]Required Artifacts:[/cyan]"])
-    if mission.config.artifacts.required:
-        for artifact in mission.config.artifacts.required:
-            details.append(f"  • {artifact}")
-    else:
-        details.append("  • (none)")
-
-    if mission.config.artifacts.optional:
-        details.extend(["", "[cyan]Optional Artifacts:[/cyan]"])
-        for artifact in mission.config.artifacts.optional:
-            details.append(f"  • {artifact}")
-
-    details.extend(["", "[cyan]Validation Checks:[/cyan]"])
-    if mission.config.validation.checks:
-        for check in mission.config.validation.checks:
-            details.append(f"  • {check}")
-    else:
-        details.append("  • (none)")
-
-    if mission.config.paths:
+    if include_description and definition.description:
+        details.append(f"[cyan]Description:[/cyan] {definition.description.strip()}")
+    details.extend(["", "[cyan]Steps:[/cyan]"])
+    details.extend(f"  • {step.id} – {step.title}" for step in definition.steps)
+    if definition.on_demand_steps:
+        details.extend(["", "[cyan]On-demand Steps:[/cyan]"])
+        details.extend(f"  • {step.id} – {step.title}" for step in definition.on_demand_steps)
+    details.extend(["", "[cyan]Expected Artifacts:[/cyan]"])
+    patterns = sorted(definition.artifact_patterns())
+    details.extend(f"  • {pattern}" for pattern in patterns) if patterns else details.append("  • (none)")
+    if definition.path_conventions:
         details.extend(["", "[cyan]Path Conventions:[/cyan]"])
-        for key, value in mission.config.paths.items():
-            details.append(f"  • {key}: {value}")
-
-    if mission.config.mcp_tools:
-        details.extend(["", "[cyan]MCP Tools:[/cyan]"])
-        details.append(f"  • Required: {', '.join(mission.config.mcp_tools.required) or 'none'}")
-        details.append(f"  • Recommended: {', '.join(mission.config.mcp_tools.recommended) or 'none'}")
-        details.append(f"  • Optional: {', '.join(mission.config.mcp_tools.optional) or 'none'}")
-
+        details.extend(f"  • {key}: {value}" for key, value in sorted(definition.path_conventions.items()))
     return details
 
 
@@ -194,32 +163,18 @@ def current_cmd(
             console.print(f"[red]Mission not found:[/red] {mission_slug}")
             raise typer.Exit(1)
 
-        # FR-005/#3831 fold (7a9c35728): the former warn-and-substitute-to-
-        # software-dev fallback this loop used to special-case is retired --
-        # an unresolvable typed `mission_type` now raises
-        # `MissionNotFoundError` instead (handled by the sibling `except`
-        # below), so no warning is ever emitted for that case any more.
-        # `catch_warnings(record=True)` still captures EVERY warning raised
-        # inside `get_mission_for_feature` (mission.py); anything that
-        # surfaces here is genuinely unrelated, so it is re-emitted through
-        # the normal `warnings` machinery (so a caller's own filter/handler
-        # still sees it) rather than dropped on the floor.
-        with warnings.catch_warnings(record=True) as caught_warnings:
-            warnings.simplefilter("always")
-            loaded_mission = get_mission_for_feature(feature_dir, project_root)
-        for caught in caught_warnings:
-            warnings.warn_explicit(caught.message, caught.category, caught.filename, caught.lineno)
+        definition = frozen_definition(feature_dir)
+        if definition is None:
+            console.print(f"[red]Error:[/red] Mission {mission_slug!r} records no mission-type definition.")
+            raise typer.Exit(1)
         context = f"Mission: {mission_slug}"
 
-    except MissionNotFoundError as exc:
-        console.print(f"[red]Error:[/red] {exc}")
-        raise typer.Exit(1) from exc
-    except MissionError as exc:
-        console.print(f"[red]Failed to load active mission:[/red] {exc}")
+    except MissionDefinitionError as exc:
+        console.print(f"[red]Failed to read the Mission's recorded definition:[/red] {exc}")
         raise typer.Exit(1) from exc
 
     panel = Panel(
-        "\n".join(_mission_details_lines(loaded_mission)),
+        "\n".join(_definition_details_lines(definition)),
         title=f"Active Mission ({context})",
         border_style="cyan",
     )
@@ -232,29 +187,28 @@ def info_cmd(
 ) -> None:
     """Show details for a specific mission without switching."""
     project_root = get_project_root_or_exit()
-    kittify_dir = project_root / ".kittify"
-
     try:
-        mission = get_mission_by_name(mission_name, kittify_dir)
-    except MissionNotFoundError:
-        console.print(f"[red]Mission not found:[/red] {mission_name}")
-        available = list_available_missions(kittify_dir)
+        definition = supplied_definition(project_root, mission_name)
+    except MissionDefinitionError as exc:
+        console.print(f"[red]Error reading Mission Type '{mission_name}':[/red] {exc}")
+        raise typer.Exit(1) from exc
+    if definition is None:
+        console.print(f"[red]Mission Type not supplied:[/red] {mission_name} (no .kittify/mission-types/{mission_name}/ in this project)")
+        supplied_root = project_root / ".kittify" / "mission-types"
+        available = sorted(d.name for d in supplied_root.iterdir() if d.is_dir()) if supplied_root.is_dir() else []
         if available:
-            console.print("\n[yellow]Available missions:[/yellow]")
+            console.print("\n[yellow]Supplied Mission Types:[/yellow]")
             for name in available:
                 console.print(f"  • {name}")
-        raise typer.Exit(1) from None
-    except MissionError as exc:
-        console.print(f"[red]Error loading mission '{mission_name}':[/red] {exc}")
-        raise typer.Exit(1) from exc
+        raise typer.Exit(1)
 
     panel = Panel(
-        "\n".join(_mission_details_lines(mission, include_description=True)),
-        title=f"Mission Details · {mission.name}",
+        "\n".join(_definition_details_lines(definition, include_description=True)),
+        title=f"Mission Type · {definition.id}",
         border_style="cyan",
     )
     console.print(panel)
-    print_experimental_notice([mission_name, mission.path.name])
+    print_experimental_notice([mission_name])
 
 
 def _resolve_mission_slug(repo_root: Path, mission_slug: str) -> str:
@@ -305,7 +259,7 @@ def run_cmd(
         ),
     ] = False,
 ) -> None:
-    """Start (or attach to) a runtime for a project-authored custom mission definition."""
+    """Start (or attach to) a Mission's run from the definition recorded in it at create."""
     from specify_cli.mission_loader.command import run_custom_mission
 
     from specify_cli.missions._read_path_resolver import MissionSelectorAmbiguous
@@ -1802,8 +1756,8 @@ def switch_cmd(
 
 
 # ---------------------------------------------------------------------------
-# FR-016: spec-kitty mission-type list (alias for charter mission-type list)
-# FR-017: spec-kitty mission-type show <id>
+# spec-kitty mission-type list: the Mission Types this project supplies
+# spec-kitty mission-type show <id>: one supplied Mission Type
 # ---------------------------------------------------------------------------
 
 
@@ -1815,19 +1769,32 @@ def list_mission_types(
         help="Output as JSON.",
     ),
 ) -> None:
-    """List activated mission types for the current project (FR-016).
+    """List the Mission Types this project supplies (``.kittify/mission-types/<id>/``).
 
-    Alias for ``spec-kitty charter mission-type list``.
-
-    Returns only mission types that are explicitly activated in this
-    project's charter (activation-filtered).  For all doctrine-layer
-    types regardless of activation, use ``spec-kitty charter mission-type list --include-inactive``.
+    A Mission can be created only from a supplied definition (FR-003); this
+    lists every one that reads cleanly and names any that does not.
     """
-    from specify_cli.cli.commands.charter.mission_type import (  # noqa: PLC0415
-        charter_mission_type_list,
-    )
-
-    charter_mission_type_list(json_output=json_output, include_inactive=False)
+    project_root = get_project_root_or_exit()
+    supplied_root = project_root / ".kittify" / "mission-types"
+    rows: list[dict[str, Any]] = []
+    for directory in sorted(d for d in supplied_root.iterdir() if d.is_dir()) if supplied_root.is_dir() else []:
+        try:
+            definition = supplied_definition(project_root, directory.name)
+        except MissionDefinitionError as exc:
+            rows.append({"id": directory.name, "title": None, "error": str(exc)})
+            continue
+        if definition is not None:
+            rows.append({"id": definition.id, "title": definition.title, "error": None})
+    if json_output:
+        print(json.dumps({"mission_types": rows}, indent=2))
+        raise typer.Exit(0)
+    if not rows:
+        console.print("[yellow]This project supplies no Mission Type.[/yellow] Place a definition in .kittify/mission-types/<id>/.")
+        raise typer.Exit(0)
+    for row in rows:
+        suffix = f" [red](unreadable: {row['error']})[/red]" if row["error"] else f" – {row['title']}"
+        console.print(f"  • {row['id']}{suffix}")
+    raise typer.Exit(0)
 
 
 @app.command("show")
@@ -1839,107 +1806,33 @@ def show_mission_type(
         help="Output as JSON.",
     ),
 ) -> None:
-    """Show the fully resolved MissionType definition for this project (FR-017).
+    """Show a Mission Type this project supplies: its steps, expected artifacts and path conventions.
 
-    Displays all fields of the activated mission type:
-    id, display_name, action_sequence, template_set,
-    source_layer, extends.
-
-    Exits with code 1 and lists registered IDs when ``mission_type_id``
-    is not an activated type.
+    Exits with code 1 when ``mission_type_id`` is not supplied in
+    ``.kittify/mission-types/`` or its definition cannot be read.
     """
-    from charter.activation.mission_type_profiles import (  # noqa: PLC0415
-        UnknownMissionTypeError,
-        existing_mission_types,
-        resolve_mission_type_context,
-    )
-    from specify_cli.cli.commands.charter.mission_type import (  # noqa: PLC0415
-        mission_type_error_boundary,
-        resolve_layered_roster,
-        resolve_mission_type_source_layer,
-    )
-
-    repo_root = Path.cwd()
-    with mission_type_error_boundary(json_output):
-        activated_ids = existing_mission_types(repo_root)
-
-        if mission_type_id not in activated_ids:
-            err = UnknownMissionTypeError(mission_type_id, registered_ids=activated_ids)
-            raise err
-
-        mt = resolve_layered_roster(repo_root).get(mission_type_id)
-        if mt is None:
-            err = UnknownMissionTypeError(mission_type_id, registered_ids=activated_ids)
-            raise err
-
-        # FR-007 (sites 2/3): one real, resolved value shared by both the JSON
-        # and Panel branches below -- not two independently-hardcoded literals.
-        source_layer = resolve_mission_type_source_layer(mission_type_id, repo_root)
-
-        try:
-            resolved = resolve_mission_type_context(repo_root, mission_type=mission_type_id)
-            action_seq = resolved.action_sequence
-            # S-C cutover (mission-step-creatability-01KXQA6R WP01, FR-003): the
-            # retired `MissionType.template_set` field is replaced by the resolved
-            # context's `template_set` (still `ResolvedMissionType.template_set`
-            # per C-006 -- an immutable mapping, never the model field).
-            template_mapping = resolved.template_set
-        except UnknownMissionTypeError:
-            # Optional-narrowing (WP07 S-B cutover): `MissionType.action_sequence` is
-            # `list[str] | None` since WP01 (projection-sourced post-cutover, YAML no
-            # longer carries a literal fallback) — narrow before `list()` for mypy --strict.
-            action_seq = list(mt.action_sequence or [])
-            # Mirrors the resolver's own computation (FR-002): the retired model
-            # field has no fallback value to read, so this narrow branch computes
-            # the mapping straight from the step authority instead.
-            from charter.missions import (  # noqa: PLC0415
-                MissionStepRepository,
-                project_template_set,
-            )
-
-            fallback_steps = list(MissionStepRepository.default().resolve_all_for_mission_type(mission_type_id, pack_context=None).values())
-            template_mapping = project_template_set(fallback_steps)
-        # `dict()`-wrap: `ResolvedMissionType.template_set` is a `MappingProxyType`,
-        # which `json.dumps` cannot serialize directly (TypeError) -- and the panel
-        # branch below needs a concrete mapping to test truthiness/sort on.
-        template_set = dict(template_mapping) if template_mapping is not None else None
-
+    project_root = get_project_root_or_exit()
+    try:
+        definition = supplied_definition(project_root, mission_type_id)
+    except MissionDefinitionError as exc:
+        console.print(f"[red]Error reading Mission Type '{mission_type_id}':[/red] {exc}")
+        raise typer.Exit(1) from exc
+    if definition is None:
+        console.print(f"[red]Mission Type not supplied:[/red] {mission_type_id} (no .kittify/mission-types/{mission_type_id}/ in this project)")
+        raise typer.Exit(1)
     if json_output:
         data = {
-            "id": mt.id,
-            "display_name": mt.display_name,
-            "action_sequence": action_seq,
-            "template_set": template_set,
-            "source_layer": source_layer,
-            "extends": mt.extends,
+            "id": definition.id,
+            "title": definition.title,
+            "schema_version": definition.schema_version,
+            "steps": [step.id for step in definition.steps],
+            "on_demand_steps": [step.id for step in definition.on_demand_steps],
+            "expected_artifacts": sorted(definition.artifact_patterns()),
+            "path_conventions": dict(definition.path_conventions),
+            "path": str(definition.root),
         }
         print(json.dumps(data, indent=2))
         raise typer.Exit(0)
-
-    # Human-readable panel output.
-    from rich.panel import Panel as _Panel  # noqa: PLC0415
-
-    print_experimental_notice([mt.id])
-
-    lines: list[str] = [
-        f"[cyan]ID:[/cyan] {mt.id}",
-        f"[cyan]Display Name:[/cyan] {mt.display_name}",
-        f"[cyan]Source Layer:[/cyan] {source_layer}",
-    ]
-    if mt.extends:
-        lines.append(f"[cyan]Extends:[/cyan] {mt.extends}")
-    lines.append(f"[cyan]Action Sequence:[/cyan] {', '.join(action_seq)}")
-    if template_set:
-        tset_parts = [f"{k}={v}" for k, v in sorted(template_set.items())]
-        lines.append(f"[cyan]Template Set:[/cyan] {', '.join(tset_parts)}")
-    else:
-        lines.append("[cyan]Template Set:[/cyan] (none)")
-
-    console.print(
-        _Panel(
-            "\n".join(lines),
-            title=f"Mission Type · {mt.id}",
-            border_style="cyan",
-        )
-    )
+    print_experimental_notice([definition.id])
+    console.print(Panel("\n".join(_definition_details_lines(definition)), title=f"Mission Type · {definition.id}", border_style="cyan"))
     raise typer.Exit(0)

@@ -65,9 +65,8 @@ from specify_cli.cli.console import err_console
 from kernel.activation_ledger_store import ACTIVATION_LEDGER
 from kernel.paths import is_windows
 from specify_cli.core.paths import locate_project_root
-from specify_cli.paths import get_runtime_root, render_runtime_path
+from specify_cli.paths import render_runtime_path
 from specify_cli.paths.windows_migrate import MigrationOutcome
-from specify_cli.runtime.bootstrap import ensure_runtime
 from specify_cli.runtime.migrate import ConflictReason, MigrationReport, execute_migration
 
 if TYPE_CHECKING:
@@ -458,19 +457,8 @@ def migrate(  # noqa: C901
         if not confirmed:
             raise typer.Abort()
 
-    # Step 1: Ensure global runtime is installed and current.
-    # This is idempotent -- fast-path returns immediately if version matches.
-    if dry_run:
-        console.print("[bold]Step 1:[/bold] Global runtime check (no changes in dry-run)")
-    else:
-        runtime_root = get_runtime_root()
-        runtime_path_display = render_runtime_path(runtime_root.base)
-        console.print(f"[bold]Step 1:[/bold] Ensuring global runtime ({runtime_path_display}/) is up to date...")
-        ensure_runtime()
-        console.print("  [green]Global runtime is current.[/green]")
-
     # Step 2: Per-project migration.
-    console.print("[bold]Step 2:[/bold] Per-project .kittify/ cleanup...")
+    console.print("[bold]Per-project .kittify/ cleanup...[/bold]")
     report = execute_migration(project_dir, dry_run=dry_run, verbose=verbose)
 
     # Display results

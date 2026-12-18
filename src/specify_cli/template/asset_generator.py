@@ -128,11 +128,9 @@ def render_command_template(
 ) -> str:
     """Render a single command template for an agent.
 
-    The ``repo_root`` argument, when supplied, gates the SPDD/REASONS
-    conditional prompt fragment renderer (``apply_spdd_blocks_for_project``).
-    When omitted, callers are treated as inactive (block content stripped),
-    which preserves byte-for-byte parity with pre-WP04 output for any caller
-    that has not been updated to pass ``repo_root``.
+    SPDD block substitution has ended (research R-11): the template text is
+    rendered as authored, with no conditional fragment processing. ``repo_root``
+    is accepted for callers' compatibility and no longer read.
 
     ``version`` pins the ``spec-kitty-command-version`` marker to an explicit
     string instead of the live CLI version (mission #3447, FR-005). It lets the
@@ -140,10 +138,8 @@ def render_command_template(
     baselines from the shared pin without monkeypatching ``_get_cli_version``.
     When ``None`` the live CLI version is used, preserving existing behaviour.
     """
-    from charter.spdd_reasons import apply_spdd_blocks_for_project  # noqa: PLC0415
-
+    del repo_root  # SPDD block substitution ended (R-11); nothing reads the project here any more
     template_text = template_path.read_text(encoding="utf-8-sig").replace("\r", "")
-    template_text = apply_spdd_blocks_for_project(template_text, repo_root)
     requires_script = "{SCRIPT}" in template_text
 
     def build_variables(metadata: dict[str, object]) -> Mapping[str, str]:

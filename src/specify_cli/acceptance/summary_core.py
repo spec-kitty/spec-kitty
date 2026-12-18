@@ -293,6 +293,9 @@ def _joined_notice(*notices: str | None) -> str | None:
 #: Notices naming why path conventions were advisory (#7566), kept beside the
 #: misses so the decision stays auditable in the accept output.
 _RUN_WAIVER_NOTICE = "path conventions waived for this run (--waive-path-conventions): {reason}"
+#: Said instead of checking when there is nothing to check, so the check never vanishes silently.
+_NO_DEFINITION_NOTICE = "path conventions not checked: the Mission recorded no mission-type definition"
+_NO_CONVENTIONS_NOTICE = "path conventions not checked: the Mission's recorded definition declares none"
 _META_WAIVER_NOTICE = "path conventions waived by meta.json (path_conventions: waived): {rationale}"
 
 
@@ -337,8 +340,10 @@ def evaluate_path_conventions(
     top-level ``tests/``) can be accepted with ``accept --lenient`` rather than
     the empty-directory workaround (issue #1892). ``validate_mission_paths`` is
     invoked non-strict here so the caller owns the blocking decision rather
-    than catching a raise. When ``mission`` has no path conventions this is a
-    no-op: ``([], None, frozenset())``.
+    than catching a raise. ``mission`` is the Mission's recorded definition as
+    :func:`~specify_cli.acceptance.recorded_conventions.recorded_mission` reads
+    it. When there is none, or it declares no path conventions, nothing is
+    checked and the returned warning says so: ``([], <notice>, frozenset())``.
 
     #5298: a Mission may waive the ``contracts`` deliverable with a
     ``meta.json`` declaration (``"contracts": "none"`` + ``contracts_rationale``,
@@ -361,8 +366,10 @@ def evaluate_path_conventions(
     ``"path_conventions": "waived"`` with a rationale. The latter applies on every
     accept path, orchestrator-api included (operator ruling Q4).
     """
-    if not (mission and mission.config.paths):
-        return [], None, frozenset()
+    if mission is None:
+        return [], _NO_DEFINITION_NOTICE, frozenset()
+    if not mission.config.paths:
+        return [], _NO_CONVENTIONS_NOTICE, frozenset()
     waived_tokens, waiver_notice = _contracts_waiver_effect(mission, feature_dir, planning_read_dir)
     # The type is read from ``feature_dir``, the same meta.json ``get_mission_for_feature``
     # loaded ``mission`` from, so the per-type overrides always match the conventions being

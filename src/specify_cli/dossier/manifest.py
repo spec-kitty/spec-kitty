@@ -1,286 +1,147 @@
-"""Expected artifact manifest system for mission completeness validation.
+"""Expected-artifact manifests for dossier completeness, read from a Mission's recorded definition.
 
-This module defines the registry for declaring which artifacts are
-required/optional at each mission step. Manifests are YAML-based and
-step-aware, reading from mission.yaml state machines.
+A Mission's expected artifacts are what the definition recorded in it at create
+declares (``kitty-specs/<mission>/mission-type/``, FR-003): the mission-level
+``expected_output_artifacts`` and each step's ``expected_output_artifacts``.
+No manifest is looked up by Mission Type name, and no pack, org or package tier
+is consulted. A Mission that recorded no definition has no manifest, and the
+dossier reports its completeness as ``unknown``.
 
-**C-001 relocation (mission rc3-charter-gate-predicate-inversion-01M0GGT1,
-WP04 / #3599):** the manifest *schema* -- ``ArtifactClassEnum`` /
-``ExpectedArtifactSpec`` / ``ExpectedArtifactManifest`` -- moved to
-:mod:`charter.offering.missions.expected_artifact_manifest`; this module keeps only
-the registry (``ManifestRegistry``), which is genuinely ``specify_cli``-owned
-(dossier caching/org-tier policy). The three relocated names are still
-importable from here -- ``ExpectedArtifactManifest.model_validate`` is called
-at RUNTIME below, not just referenced in type hints, so a
-``TYPE_CHECKING``-only import would ``NameError``; instead the runtime call
-site uses a lazy, function-local import, and the module-level
-``__getattr__`` below (PEP 562) keeps
-``from specify_cli.dossier.manifest import ExpectedArtifactManifest`` (and
-its two siblings) resolving for existing importers -- see
-``tests/dossier/test_manifest.py``, which imports them from this module.
+Projection of a definition onto the manifest shape:
 
-**Loader-authority relocation (mission
-expected-artifacts-loader-unification-01M1C9VQ, WP01 / #3770):** the
-org-first / built-in-fallback / ``model_validate`` / error-wrapping *logic*
-of ``ManifestRegistry.load_manifest`` moved to
-:func:`charter.activation.manifest_loader.load_manifest` (the single cached
-authority both runtime and charter-tier callers reach); ``ManifestSchemaError``
-moved alongside it into that module. ``ManifestRegistry.load_manifest`` below
-is now a thin delegate to that authority -- ``ManifestRegistry`` itself stays
-here because it is a stateful class with sibling completeness methods
-(``get_required_artifacts``, ``get_blocking_artifacts``, ``get_optional_artifacts``,
-``validate_manifest``, ``clear_cache``) that are genuinely ``specify_cli``-owned
-and do not move. This module re-exports ``load_manifest``, ``ManifestSchemaError``,
-and ``MalformedManifestError`` at module level (object identity preserved --
-see ``tests/dossier/test_manifest.py``'s shim-reexport-surface tests) so no
-existing importer of any of the four names
-(``ManifestRegistry``/``load_manifest``/``ManifestSchemaError``/``MalformedManifestError``)
-from this path breaks.
-
-Key concepts:
-- ArtifactClassEnum: 6 artifact classes (input, workflow, output, evidence, policy, runtime)
-- ExpectedArtifactSpec: Single expected artifact definition
-- ExpectedArtifactManifest: Complete manifest for a mission (required_always, required_by_step, optional_always)
-- ManifestRegistry: Step-aware querying of manifests, delegating loading/caching to the charter authority
-
-See: kitty-specs/042-local-mission-dossier-authority-parity-export/data-model.md
-See: kitty-specs/expected-artifacts-loader-unification-01M1C9VQ/data-model.md
+- a blocking mission-level output is ``required_always``; a non-blocking one is
+  ``optional_always``;
+- a blocking step output is ``required_by_step[<step id>]``; a non-blocking step
+  output is ``optional_always``;
+- an artifact without a declared ``artifact_class`` is an ``output``.
 """
 
 from __future__ import annotations
 
+from dataclasses import asdict, dataclass, field
+from enum import Enum, StrEnum
 from pathlib import Path
-from typing import TYPE_CHECKING, Any
+from typing import Any
 
-from charter.activation.manifest_loader import (
-    ManifestSchemaError,
-    _cache as _charter_manifest_cache,
-    clear_cache as _clear_charter_manifest_cache,
-    load_manifest as load_manifest,  # explicit re-export (compat), see __all__ note
-)
+from runtime.next.mission_definition import ExpectedArtifact, MissionDefinition, frozen_definition
 
-# `MalformedManifestError` is defined in `charter.offering.missions.repository`
-# (offering layer, owned by WP03), but runtime must reach doctrine/offering
-# content only through a charter facade -- never a direct
-# `charter.offering.*` import (test_runtime_charter_doctrine_boundary.py) --
-# so this goes through the already-established `charter.missions` door
-# (object identity preserved; see
-# tests/architectural/test_charter_facades_reexport_offering.py).
-from charter.missions import MalformedManifestError as MalformedManifestError
-
-if TYPE_CHECKING:
-    from charter.offering.missions import ExpectedArtifactManifest, ExpectedArtifactSpec
-
-#: WP01 (#3770) shim re-exports (FR-002). All four relocated names remain
-#: importable from this module with object identity preserved (real module
-#: attributes, imported above via explicit ``as`` re-export idiom -- unlike
-#: the three ``_RELOCATED_NAMES`` below, which resolve dynamically via
-#: ``__getattr__`` (PEP 562)).
-#:
-#: ``__all__`` lists only the two names that internal ``src/`` callers still
-#: import *from this shim path* -- ``ManifestRegistry`` (the delegate class,
-#: imported by sync/indexer/reconcile/rebaseline) and ``ManifestSchemaError``
-#: (caught by sync/namespace + sync/dossier_pipeline). ``load_manifest`` and
-#: ``MalformedManifestError`` are deliberately NOT listed: internal callers
-#: reach them at their canonical charter origins (``charter.activation.
-#: manifest_loader`` / the ``charter.missions`` facade), so listing them in
-#: ``__all__`` here would trip the symbol-level dead-code gate
-#: (``tests/architectural/test_no_dead_symbols.py`` -- an ``__all__`` entry
-#: with no internal-from-this-module consumer). They stay importable for
-#: external/backward-compat callers; do NOT re-add them to ``__all__``.
 __all__ = [
+    "ArtifactClassEnum",
+    "ExpectedArtifactManifest",
+    "ExpectedArtifactSpec",
     "ManifestRegistry",
-    "ManifestSchemaError",
+    "manifest_from_definition",
 ]
 
-#: Names relocated to :mod:`charter.offering.missions.expected_artifact_manifest`
-#: (C-001) that this module still lazily re-exports for backward
-#: compatibility -- see the module docstring and ``__getattr__`` below.
-_RELOCATED_NAMES = frozenset({"ArtifactClassEnum", "ExpectedArtifactManifest", "ExpectedArtifactSpec"})
+
+class ArtifactClassEnum(StrEnum):
+    """The six artifact classes a dossier sorts artifacts into."""
+
+    INPUT = "input"
+    WORKFLOW = "workflow"
+    OUTPUT = "output"
+    EVIDENCE = "evidence"
+    POLICY = "policy"
+    RUNTIME = "runtime"
 
 
-def __getattr__(name: str) -> Any:
-    """PEP 562 lazy re-export for the classes relocated to ``charter.offering.missions``.
+@dataclass(frozen=True)
+class ExpectedArtifactSpec:
+    """One artifact a Mission's definition expects."""
 
-    Only fires for attribute access this module doesn't otherwise define
-    (regular imports/definitions above always win first) -- so
-    ``from specify_cli.dossier.manifest import ExpectedArtifactManifest``
-    (and ``ExpectedArtifactSpec`` / ``ArtifactClassEnum``) keeps resolving at
-    runtime for every existing importer, without this module carrying an
-    import-time dependency on ``doctrine`` (the lazy import below only runs
-    when one of the three names is actually requested).
-    """
-    if name in _RELOCATED_NAMES:
-        from charter import missions as _cm  # noqa: PLC0415 — through-charter re-export (runtime→charter→doctrine boundary)
+    artifact_key: str
+    artifact_class: ArtifactClassEnum
+    path_pattern: str
+    blocking: bool = False
 
-        return getattr(_cm, name)
-    raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
+
+@dataclass(frozen=True)
+class ExpectedArtifactManifest:
+    """The expected artifacts of one Mission, grouped for step-aware completeness checks."""
+
+    mission_type: str
+    required_always: list[ExpectedArtifactSpec] = field(default_factory=list)
+    required_by_step: dict[str, list[ExpectedArtifactSpec]] = field(default_factory=dict)
+    optional_always: list[ExpectedArtifactSpec] = field(default_factory=list)
+
+    def model_dump(self) -> dict[str, Any]:
+        """A plain-data copy (the dossier stores it as JSON)."""
+        data = asdict(self)
+        return _plain(data)
+
+
+def _plain(value: Any) -> Any:
+    if isinstance(value, Enum):
+        return value.value
+    if isinstance(value, dict):
+        return {key: _plain(item) for key, item in value.items()}
+    if isinstance(value, list):
+        return [_plain(item) for item in value]
+    return value
+
+
+def _artifact_class(raw: str | None) -> ArtifactClassEnum:
+    try:
+        return ArtifactClassEnum(raw) if raw else ArtifactClassEnum.OUTPUT
+    except ValueError:
+        return ArtifactClassEnum.OUTPUT
+
+
+def _spec(artifact: ExpectedArtifact) -> ExpectedArtifactSpec:
+    return ExpectedArtifactSpec(
+        artifact_key=artifact.artifact_key,
+        artifact_class=_artifact_class(artifact.artifact_class),
+        path_pattern=artifact.path_pattern,
+        blocking=artifact.blocking,
+    )
+
+
+def manifest_from_definition(definition: MissionDefinition) -> ExpectedArtifactManifest:
+    """Project a recorded definition's expected outputs onto the manifest shape (see the module docstring)."""
+    required_always: list[ExpectedArtifactSpec] = []
+    optional_always: list[ExpectedArtifactSpec] = []
+    required_by_step: dict[str, list[ExpectedArtifactSpec]] = {}
+    for artifact in definition.expected_outputs:
+        (required_always if artifact.blocking else optional_always).append(_spec(artifact))
+    for step in (*definition.steps, *definition.on_demand_steps):
+        for artifact in step.expected_outputs:
+            if artifact.blocking:
+                required_by_step.setdefault(step.id, []).append(_spec(artifact))
+            else:
+                optional_always.append(_spec(artifact))
+    return ExpectedArtifactManifest(
+        mission_type=definition.id,
+        required_always=required_always,
+        required_by_step=required_by_step,
+        optional_always=optional_always,
+    )
 
 
 class ManifestRegistry:
-    """Registry for loading and querying expected artifact manifests.
-
-    Singleton-like pattern with in-memory caching.
-    Provides step-aware querying of artifact requirements.
-
-    Example:
-        >>> manifest = ManifestRegistry.load_manifest("software-dev")
-        >>> if manifest:
-        ...     specs = ManifestRegistry.get_required_artifacts(manifest, "specify")
-        ...     print(f"Specify step requires {len(specs)} artifacts")
-    """
-
-    #: Cache key is ``(mission_type, org_roots_fingerprint)``, NOT bare
-    #: ``mission_type`` (FR-008 / WP05 cache-key fix). ``org_roots_fingerprint``
-    #: is a **declaration-ordered** tuple of existing org-root path strings —
-    #: NOT sorted. Per NFR-003 / C-4 ("last-EXISTING-match wins"), two
-    #: `repo_root`s that declare the SAME set of org roots in a DIFFERENT
-    #: order can resolve to different manifests; sorting the key would
-    #: collide those two cases onto one cache entry and silently hand the
-    #: second `repo_root` the first's (order-wrong) manifest. The tuple is
-    #: empty when ``repo_root`` is ``None`` (today's call shape, unchanged)
-    #: or when no configured org pack resolves to an existing path for that
-    #: ``repo_root``. Without order-preservation, the cache — process-global
-    #: and previously keyed on ``mission_type`` alone — would let the FIRST
-    #: resolution of a given mission type in a long-lived process (a daemon,
-    #: or a test session touching two projects with different org overrides)
-    #: permanently shadow every later ``repo_root``'s result for that same
-    #: mission type: project B's request would silently get project A's org
-    #: override (or lack thereof). See
-    #: ``tests/dossier/test_manifest.py::TestManifestRegistryOrgTier::test_cache_key_does_not_shadow_across_different_repo_roots``
-    #: and ``::test_cache_key_preserves_declaration_order_for_same_root_set``.
-    #:
-    #: **Relocation (WP01 / #3770):** this is the SAME dict object as
-    #: :data:`charter.activation.manifest_loader._cache` (aliased at class
-    #: -body evaluation time below, not copied) -- the actual load+cache
-    #: logic now lives entirely in that module; ``ManifestRegistry`` never
-    #: writes to this dict directly any more. The alias exists so
-    #: introspection against ``ManifestRegistry._cache`` (cache-key shape,
-    #: membership, length) keeps working unchanged for every pre-existing
-    #: test that reads it.
-    _cache = _charter_manifest_cache
+    """Load a Mission's manifest from its recorded definition, and query it step by step."""
 
     @staticmethod
-    def load_manifest(mission_type: str, repo_root: Path | None = None) -> ExpectedArtifactManifest | None:
-        """Load manifest for mission type from the canonical doctrine tree.
-
-        **Thin delegate (WP01 / #3770):** all resolution, precedence, and
-        caching logic lives in
-        :func:`charter.activation.manifest_loader.load_manifest` -- the one
-        cached authority reachable from both runtime and charter-tier
-        callers. This method exists only so existing callers of
-        ``ManifestRegistry.load_manifest(...)`` (the stateful-class call
-        shape, alongside the sibling completeness methods below) keep
-        working unchanged; see that function's docstring for the full
-        org/built-in precedence, cache-key, and error-taxonomy contract.
-
-        Args:
-            mission_type: Mission type (e.g., 'software-dev', 'research')
-            repo_root: Project root to resolve org-pack overrides for, or
-                ``None`` (default) for built-in-tree-only resolution.
-
-        Returns:
-            ExpectedArtifactManifest if found and valid, None if genuinely
-            absent on every consulted tier.
+    def load_manifest(feature_dir: Path) -> ExpectedArtifactManifest | None:
+        """The manifest of the Mission at ``feature_dir``, or ``None`` when it recorded no definition.
 
         Raises:
-            ManifestSchemaError: See
-                :func:`charter.activation.manifest_loader.load_manifest`.
-            MalformedManifestError: See
-                :func:`charter.activation.manifest_loader.load_manifest`
-                (built-in tier only, as of this WP).
+            runtime.next.mission_definition.MissionDefinitionError: the recorded
+                definition exists but cannot be read.
         """
-        return load_manifest(mission_type, repo_root=repo_root)
+        definition = frozen_definition(feature_dir)
+        return manifest_from_definition(definition) if definition is not None else None
 
     @staticmethod
-    def get_required_artifacts(
-        manifest: ExpectedArtifactManifest,
-        step_id: str,
-    ) -> list[ExpectedArtifactSpec]:
-        """Get required artifact specs for a mission step.
-
-        Combines required_always with required_by_step[step_id].
-        Returns empty list if step_id not in manifest (graceful degradation).
-
-        Args:
-            manifest: ExpectedArtifactManifest to query
-            step_id: Mission step ID (e.g., 'specify', 'planning')
-
-        Returns:
-            List of ExpectedArtifactSpec required at this step
-        """
-        base = manifest.required_always
-        step_specific = manifest.required_by_step.get(step_id, [])
-        return base + step_specific
+    def get_required_artifacts(manifest: ExpectedArtifactManifest, step_id: str) -> list[ExpectedArtifactSpec]:
+        """``required_always`` plus ``required_by_step[step_id]`` (empty for an unknown step)."""
+        return manifest.required_always + manifest.required_by_step.get(step_id, [])
 
     @staticmethod
-    def get_blocking_artifacts(
-        specs: list[ExpectedArtifactSpec],
-    ) -> list[ExpectedArtifactSpec]:
-        """Filter artifact specs to only blocking ones.
-
-        Args:
-            specs: List of ExpectedArtifactSpec
-
-        Returns:
-            List of specs where blocking=True
-        """
-        return [s for s in specs if s.blocking]
+    def get_blocking_artifacts(specs: list[ExpectedArtifactSpec]) -> list[ExpectedArtifactSpec]:
+        """The blocking specs of ``specs``."""
+        return [spec for spec in specs if spec.blocking]
 
     @staticmethod
     def get_optional_artifacts(manifest: ExpectedArtifactManifest) -> list[ExpectedArtifactSpec]:
-        """Get optional artifact specs for a mission.
-
-        Args:
-            manifest: ExpectedArtifactManifest to query
-
-        Returns:
-            List of optional artifact specs
-        """
+        """The optional specs of ``manifest``."""
         return manifest.optional_always
-
-    @staticmethod
-    def validate_manifest(
-        manifest: ExpectedArtifactManifest,
-        mission_dir: Path,  # noqa: ARG004
-    ) -> tuple[bool, list[str]]:
-        """Validate manifest against mission structure.
-
-        Checks:
-        - Step IDs in required_by_step exist in mission.yaml states
-        - Path patterns are relative (no leading /)
-        - Path patterns don't reference parent (..)
-
-        Args:
-            manifest: Manifest to validate
-            mission_dir: Path to mission directory
-
-        Returns:
-            Tuple of (is_valid, list of error messages)
-        """
-        errors = []
-
-        # Check path patterns
-        for specs_list in [
-            manifest.required_always,
-            manifest.optional_always,
-            *manifest.required_by_step.values(),
-        ]:
-            for spec in specs_list:
-                if spec.path_pattern.startswith("/"):
-                    errors.append(f"Path pattern must be relative: '{spec.path_pattern}' (artifact_key={spec.artifact_key})")
-                if ".." in spec.path_pattern:
-                    errors.append(f"Path pattern cannot reference parent directory: '{spec.path_pattern}' (artifact_key={spec.artifact_key})")
-
-        return len(errors) == 0, errors
-
-    @staticmethod
-    def clear_cache() -> None:
-        """Clear manifest cache (useful for testing).
-
-        Delegates to :func:`charter.activation.manifest_loader.clear_cache`,
-        which mutates (``.clear()``) the same dict object aliased at
-        :data:`ManifestRegistry._cache` above -- so this empties both names
-        at once (WP01 / #3770).
-        """
-        _clear_charter_manifest_cache()

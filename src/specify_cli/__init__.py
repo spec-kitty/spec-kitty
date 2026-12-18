@@ -193,7 +193,7 @@ def _startup_owners(argv: list[str]) -> list[tuple[str, Callable[[], None]]]:
 def _run_startup_project_gates(ctx: typer.Context) -> None:
     """Run project-local safety gates shared by normal and startup-fast paths."""
     from specify_cli.core._ownership_claim_scope import owned_claim_scope
-    from specify_cli.runtime.bootstrap import check_version_pin
+    from specify_cli.runtime.cli_version import check_version_pin
 
     ctx.with_resource(owned_claim_scope())
     # F-Pin-001 / 1A-16: Warn on runtime.pin_version for all project invocations.

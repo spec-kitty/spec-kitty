@@ -1,67 +1,38 @@
-"""Functional core for the ``spec-kitty mission run`` CLI subcommand.
+"""Functional core for ``spec-kitty mission run``: start (or attach to) a Mission's run.
 
-Validates a custom-mission definition, registers synthesized step
-contracts in the per-process runtime registry shadow, and starts (or
-attaches to) the runtime for the requested tracked mission slug.
+A Mission runs from the definition recorded in it at create
+(``kitty-specs/<mission>/mission-type/``, FR-003). ``mission run <key> --mission
+<slug>`` therefore starts the run of that recorded definition, after checking
+that the Mission was created with ``<key>``. It discovers no custom-mission file
+in any project, user or pack tier: those discovery tiers are gone, and a project
+supplies a Mission Type in ``.kittify/mission-types/<id>/`` before ``agent mission
+create`` records it.
 
-The functional core never raises on operator-fixable errors and never
-calls :func:`sys.exit` or :func:`typer.Exit`; the Typer wrapper in
-:mod:`specify_cli.cli.commands.mission_type` is responsible for
-translating :class:`RunCustomMissionResult` into a process exit code.
-
-Registry-shadow lifetime
-------------------------
-For v1 the registry is a process-singleton; this module enters the
-registration once per CLI invocation and never exits. Subsequent
-``spec-kitty next`` calls in the same process see the shadow. Future
-tranches may revisit the lifetime model; until then, callers (including
-tests) clear the registry manually when they need a clean slate.
-
-Note (F-3, mission ``local-custom-mission-loader-01KQ2VNJ`` review): the
-spec wording reads "registers in-process for the lifetime of the run."
-v1 widens that to "lifetime of the *process*" -- a strict superset that
-is operationally equivalent for the tested 1-shot CLI invocations
-because the only id-collision risk is two sequential runs of the same
-``mission_key`` in the same process, which v1 callers do not exercise.
-A future tranche may tighten the lifetime (e.g., enter/exit
-:func:`registered_runtime_contracts` per run) once a long-lived host
-process is in the picture.
+The core never raises on operator-fixable errors and never exits; the Typer
+wrapper in :mod:`specify_cli.cli.commands.mission_type` turns
+:class:`RunCustomMissionResult` into a process exit code.
 """
 
 from __future__ import annotations
 
-from kernel.mission_type_key import read_mission_type
-from kernel.charter_pack_paths import project_pack_root
-from mission_runtime import MissionArtifactKind, placement_seam
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
-from specify_cli.mission_loader.contract_synthesis import synthesize_contracts
-from specify_cli.mission_loader.errors import (
-    LoaderError,
-    LoaderErrorCode,
-    LoaderWarning,
-    ValidationReport,
-)
-from specify_cli.mission_loader.registry import get_runtime_contract_registry
-from specify_cli.mission_loader.validator import validate_custom_mission
-from specify_cli.status import mission_write_lock
-from specify_cli.mission_metadata import load_meta_or_empty, locked_update_meta, write_meta
+from kernel.mission_type_key import read_mission_type
+from mission_runtime import MissionArtifactKind, placement_seam
 from runtime.next import runtime_bridge
-from runtime.next import runtime_bridge_io
-from runtime.next._internal_runtime.discovery import DiscoveryContext
-from runtime.next._internal_runtime.schema import MissionTemplate
+from runtime.next.mission_definition import MissionDefinitionError, frozen_definition
+from specify_cli.mission_metadata import load_meta_or_empty
 
-# Infrastructure-level error code emitted by this CLI layer when
-# ``runtime_bridge.get_or_start_run`` raises. Not part of the validator's
-# closed enum (see contracts/validation-errors.md).
+__all__ = ["RunCustomMissionResult", "run_custom_mission"]
+
+#: ``get_or_start_run`` raised: an infrastructure failure, not an operator-fixable one.
 _RUN_START_FAILED_CODE = "RUN_START_FAILED"
-
-# Operator-fixable refusal (#4965): the ``--mission`` handle resolved onto an
-# existing mission whose recorded ``mission_type`` differs from the requested
-# custom key. Emitted before any registry, runtime or ``meta.json`` write.
+#: The Mission recorded a Mission Type other than the requested key (#4965).
 _MISSION_TYPE_CONFLICT_CODE = "MISSION_TYPE_CONFLICT"
+#: The Mission recorded no definition, or its recorded definition cannot be read.
+_DEFINITION_NOT_FOUND_CODE = "MISSION_DEFINITION_NOT_FOUND"
 
 
 @dataclass(frozen=True)
@@ -69,293 +40,67 @@ class RunCustomMissionResult:
     """Outcome of :func:`run_custom_mission`.
 
     Attributes:
-        exit_code: 0 success, 1 infrastructure failure, 2 validation error.
-        envelope: JSON-serializable dict matching
-            ``contracts/mission-run-cli.md`` for the corresponding
-            outcome (``result == "success"`` or ``result == "error"``).
+        exit_code: 0 success, 1 infrastructure failure, 2 operator-fixable refusal.
+        envelope: the JSON-serializable result (``result`` is ``success`` or ``error``).
     """
 
     exit_code: int
     envelope: dict[str, Any] = field(default_factory=dict)
 
 
-def run_custom_mission(
-    mission_key: str,
-    mission_slug: str,
-    repo_root: Path,
-    *,
-    discovery_context: DiscoveryContext | None = None,
-) -> RunCustomMissionResult:
-    """Validate, register synthesized contracts, start (or attach to) the runtime.
-
-    Args:
-        mission_key: Reusable custom-mission key (e.g. ``"erp-integration"``).
-        mission_slug: Tracked mission slug (e.g. ``"erp-q3-rollout-01KQ..."``)
-            used to key the run under ``kitty-specs/<slug>/`` and the
-            ``feature-runs.json`` index.
-        repo_root: Project repository root.
-        discovery_context: Optional override; defaults to the runtime's one
-            context builder, :func:`runtime.next.runtime_bridge_io.build_discovery_context`.
-
-    Returns:
-        :class:`RunCustomMissionResult` with the wire-stable envelope.
-    """
-    ctx = discovery_context or runtime_bridge_io.build_discovery_context(repo_root)
-    report = validate_custom_mission(mission_key, ctx)
-
-    if not report.ok:
-        return _validation_error_result(report)
-
-    assert report.template is not None  # narrowed by report.ok
-    assert report.discovered is not None  # narrowed by report.ok
-
-    # F-2 (mission local-custom-mission-loader-01KQ2VNJ): cross-module
-    # ``contract_ref`` resolution. The validator deliberately skips this
-    # check (it does not load the on-disk repository); it must happen
-    # at run-start before we register synthesized contracts so operators
-    # see the structured ``MISSION_CONTRACT_REF_UNRESOLVED`` envelope
-    # rather than the executor's "No step contract found ..." error
-    # later in the run.
-    unresolved = _resolve_contract_refs(
-        mission_key=mission_key,
-        template=report.template,
-        source_path=report.discovered.path,
-        repo_root=repo_root,
+def _refusal(code: str, message: str, details: dict[str, Any], exit_code: int = 2) -> RunCustomMissionResult:
+    return RunCustomMissionResult(
+        exit_code=exit_code,
+        envelope={"result": "error", "error_code": code, "message": message, "details": details, "warnings": []},
     )
-    if unresolved is not None:
-        return RunCustomMissionResult(
-            exit_code=2,
-            envelope={
-                "result": "error",
-                "error_code": str(unresolved.code),
-                "message": unresolved.message,
-                "details": dict(unresolved.details),
-                "warnings": [_warning_dict(w) for w in report.warnings],
-            },
-        )
 
-    # read-side-placement-seam-migration WP07: names PRIMARY_METADATA through
-    # the seam authority instead of the kind-blind
-    # ``candidate_feature_dir_for_mission`` — this feeds
-    # ``_ensure_feature_metadata``, a ``meta.json``-adjacent read.
-    # PRIMARY_METADATA is PRIMARY-partition, so resolution is behavior-
-    # identical to the prior resolver; no fail-loud arm is reachable here.
-    feature_dir = placement_seam(repo_root, mission_slug).read_dir(
-        MissionArtifactKind.PRIMARY_METADATA
-    )
-    conflict = _mission_type_conflict(feature_dir, mission_key, mission_slug)
-    if conflict is not None:
-        return RunCustomMissionResult(
-            exit_code=2,
-            envelope={
-                **conflict,
-                "warnings": [_warning_dict(w) for w in report.warnings],
-            },
-        )
 
-    # Register synthesized contracts in the process-singleton shadow. We
-    # intentionally do not enter the ``registered_runtime_contracts``
-    # context manager because v1 holds the shadow for the rest of the
-    # process; tests clear the registry directly between cases.
-    registry = get_runtime_contract_registry()
-    registry.register(synthesize_contracts(report.template))
+def run_custom_mission(mission_key: str, mission_slug: str, repo_root: Path) -> RunCustomMissionResult:
+    """Start (or attach to) the run of ``mission_slug``'s recorded definition, which must be ``mission_key``."""
+    feature_dir = placement_seam(repo_root, mission_slug).read_dir(MissionArtifactKind.PRIMARY_METADATA)
+    details: dict[str, Any] = {"mission_key": mission_key, "mission_slug": mission_slug, "feature_dir": str(feature_dir)}
+
+    existing = read_mission_type(load_meta_or_empty(feature_dir))
+    if existing is not None and existing != mission_key:
+        return _refusal(
+            _MISSION_TYPE_CONFLICT_CODE,
+            f"Mission {mission_slug!r} already has mission type {existing!r}; refusing to start a {mission_key!r} run on it. "
+            f"Create a separate Mission of type {mission_key!r} with `spec-kitty agent mission create`.",
+            {**details, "existing_mission_type": existing},
+        )
+    try:
+        definition = frozen_definition(feature_dir)
+    except MissionDefinitionError as exc:
+        return _refusal(_DEFINITION_NOT_FOUND_CODE, f"Mission {mission_slug!r} has an unreadable recorded definition: {exc}", details)
+    if definition is None:
+        return _refusal(
+            _DEFINITION_NOT_FOUND_CODE,
+            f"Mission {mission_slug!r} records no mission-type definition; it cannot be run. "
+            f"Supply {mission_key!r} in .kittify/mission-types/{mission_key}/ and create the Mission with `spec-kitty agent mission create`.",
+            details,
+        )
+    if definition.id != mission_key:
+        return _refusal(
+            _MISSION_TYPE_CONFLICT_CODE,
+            f"Mission {mission_slug!r} was created from {definition.id!r}, not {mission_key!r}.",
+            {**details, "existing_mission_type": definition.id},
+        )
 
     try:
-        run_ref = runtime_bridge.get_or_start_run(
-            mission_slug=mission_slug,
-            repo_root=repo_root,
-            mission_type=mission_key,
-        )
-    except Exception as exc:  # noqa: BLE001 -- infrastructure boundary
-        registry.clear()
-        return RunCustomMissionResult(
-            exit_code=1,
-            envelope={
-                "result": "error",
-                "error_code": _RUN_START_FAILED_CODE,
-                "message": str(exc),
-                "details": {
-                    "mission_key": mission_key,
-                    "mission_slug": mission_slug,
-                },
-                "warnings": [_warning_dict(w) for w in report.warnings],
-            },
-        )
+        run_ref = runtime_bridge.get_or_start_run(mission_slug=mission_slug, repo_root=repo_root, mission_type=mission_key)
+    except Exception as exc:  # noqa: BLE001 -- infrastructure boundary: reported as RUN_START_FAILED, exit 1
+        return _refusal(_RUN_START_FAILED_CODE, str(exc), {"mission_key": mission_key, "mission_slug": mission_slug}, exit_code=1)
 
-    _ensure_feature_metadata(feature_dir, mission_key)
-
+    mission_id = load_meta_or_empty(feature_dir).get("mission_id")
     return RunCustomMissionResult(
         exit_code=0,
         envelope={
             "result": "success",
             "mission_key": mission_key,
             "mission_slug": mission_slug,
-            "mission_id": _read_mission_id(feature_dir),
+            "mission_id": mission_id if isinstance(mission_id, str) and mission_id else None,
             "feature_dir": str(feature_dir),
             "run_dir": str(run_ref.run_dir),
-            "warnings": [_warning_dict(w) for w in report.warnings],
+            "warnings": [],
         },
     )
-
-
-# ---------------------------------------------------------------------------
-# Helpers
-# ---------------------------------------------------------------------------
-
-
-def _resolve_contract_refs(
-    *,
-    mission_key: str,
-    template: MissionTemplate,
-    source_path: str,
-    repo_root: Path,
-) -> LoaderError | None:
-    """Resolve every step's ``contract_ref`` against the on-disk repository.
-
-    Returns ``None`` if every ``contract_ref`` resolves (or no step sets
-    one). On the first unresolved reference, returns a
-    :class:`LoaderError` with code
-    :attr:`LoaderErrorCode.MISSION_CONTRACT_REF_UNRESOLVED` so the
-    caller can surface a structured exit-code-2 envelope per
-    ``contracts/validation-errors.md``.
-
-    The on-disk repository is loaded with the same ``project_dir``
-    layout the runtime executor uses
-    (``<repo_root>/.kittify/charter-packs/mission_step_contracts``); built-in
-    contracts come from the package data. This keeps loader semantics
-    aligned with the runtime so an id that resolves here will resolve
-    at runtime too.
-    """
-    # Local import to avoid load-time coupling on the charter offering.
-    from charter.drg import resolve_org_dirs
-    from charter.mission_steps import (
-        MissionStepContractRepository,
-    )
-
-    repository: MissionStepContractRepository | None = None
-    for step in template.steps:
-        if step.contract_ref is None:
-            continue
-        if repository is None:
-            repository = MissionStepContractRepository(
-                project_dir=project_pack_root(repo_root) / "mission_step_contracts",
-                org_dirs=resolve_org_dirs(repo_root, "mission_step_contracts"),
-            )
-        if repository.get(step.contract_ref) is None:
-            return LoaderError(
-                code=LoaderErrorCode.MISSION_CONTRACT_REF_UNRESOLVED,
-                message=(
-                    f"Step {step.id!r} references contract "
-                    f"{step.contract_ref!r}, which is not present in the "
-                    f"on-disk MissionStepContractRepository."
-                ),
-                details={
-                    "file": source_path,
-                    "mission_key": mission_key,
-                    "step_id": step.id,
-                    "contract_ref": step.contract_ref,
-                },
-            )
-    return None
-
-
-def _validation_error_result(report: ValidationReport) -> RunCustomMissionResult:
-    """Build the exit-code-2 envelope from the FIRST error in ``report``."""
-    err: LoaderError = report.errors[0]
-    return RunCustomMissionResult(
-        exit_code=2,
-        envelope={
-            "result": "error",
-            "error_code": str(err.code),
-            "message": err.message,
-            "details": dict(err.details),
-            "warnings": [_warning_dict(w) for w in report.warnings],
-        },
-    )
-
-
-def _warning_dict(warning: LoaderWarning) -> dict[str, Any]:
-    """Render a :class:`LoaderWarning` as a JSON-serializable dict."""
-    return {
-        "code": str(warning.code),
-        "message": warning.message,
-        "details": dict(warning.details),
-    }
-
-
-def _mission_type_conflict(
-    feature_dir: Path, mission_key: str, mission_slug: str
-) -> dict[str, Any] | None:
-    """Return a refusal envelope when ``feature_dir`` holds a mission of another type.
-
-    #4965: ``--mission`` handles (mid8, numeric prefix, reused slug) fold onto
-    an existing mission directory. ``mission run`` may start a fresh mission or
-    re-attach to one already recorded with ``mission_key``, and may type a
-    typeless mission; it must never rewrite a recorded ``mission_type`` to a
-    different key, which would silently switch the workflow ``next`` drives.
-    """
-    existing = read_mission_type(load_meta_or_empty(feature_dir))
-    if existing is None or existing == mission_key:
-        return None
-    return {
-        "result": "error",
-        "error_code": _MISSION_TYPE_CONFLICT_CODE,
-        "message": (
-            f"Mission {mission_slug!r} already has mission type {existing!r}; "
-            f"refusing to start a {mission_key!r} run on it. Pass a new "
-            f"--mission slug to create a separate {mission_key!r} mission."
-        ),
-        "details": {
-            "mission_key": mission_key,
-            "mission_slug": mission_slug,
-            "existing_mission_type": existing,
-            "feature_dir": str(feature_dir),
-        },
-    }
-
-
-def _ensure_feature_metadata(feature_dir: Path, mission_key: str) -> None:
-    """Persist the custom mission key so later ``spec-kitty next`` resolves it.
-
-    The runtime index under ``.kittify/runtime`` is not the only reader:
-    ``decide_next_via_runtime`` first asks ``kitty-specs/<slug>/meta.json`` for
-    the mission type. Without this handoff, a normal separate-process
-    ``mission run`` -> ``next`` flow falls back to ``software-dev``.
-    """
-    feature_dir.mkdir(parents=True, exist_ok=True)
-
-    def _stamp(data: dict[str, Any]) -> None:
-        data["mission_type"] = mission_key
-        data["mission_key"] = mission_key
-        data.setdefault("mission", mission_key)
-
-    if (feature_dir / "meta.json").exists():
-        locked_update_meta(feature_dir, _stamp, validate=False)
-        return
-    # No meta.json at the (unlocked) check above: the read and the first write
-    # share one Mission write-lock region, and ``load_meta_or_empty`` re-reads
-    # inside it, so a concurrent creator is never overwritten.
-    with mission_write_lock(feature_dir):
-        data: dict[str, Any] = load_meta_or_empty(feature_dir)
-        _stamp(data)
-        write_meta(feature_dir, data, validate=False)
-
-
-def _read_mission_id(feature_dir: Path) -> str | None:
-    """Read ``mission_id`` from ``<feature_dir>/meta.json`` if present.
-
-    Returns ``None`` when the file is missing or malformed; the success
-    envelope tolerates a null ``mission_id`` for runs whose tracked
-    mission has not yet been minted.
-    """
-    data = load_meta_or_empty(feature_dir)
-    value = data.get("mission_id")
-    if isinstance(value, str) and value:
-        return value
-    return None
-
-
-__all__ = [
-    "RunCustomMissionResult",
-    "run_custom_mission",
-]

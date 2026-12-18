@@ -233,7 +233,7 @@ class SlashCommandsProvider:
             _VERSION_MARKER_HEAD_LINES,
             _VERSION_MARKER_PREFIX,
         )
-        from specify_cli.runtime.bootstrap import _get_cli_version
+        from specify_cli.runtime.cli_version import get_cli_version as _get_cli_version
 
         try:
             head = "\n".join(path.read_text(encoding="utf-8", errors="replace").splitlines()[:_VERSION_MARKER_HEAD_LINES])

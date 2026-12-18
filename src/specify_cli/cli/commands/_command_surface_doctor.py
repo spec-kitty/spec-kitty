@@ -123,7 +123,7 @@ def _load_slash_command_state(
         _compute_output_filename,
         get_global_command_dir,
     )
-    from specify_cli.runtime.bootstrap import _get_cli_version
+    from specify_cli.runtime.cli_version import get_cli_version as _get_cli_version
     from specify_cli.shims.registry import CLI_DRIVEN_COMMANDS, PROMPT_DRIVEN_COMMANDS
 
     current_version = _get_cli_version()

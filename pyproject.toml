@@ -1830,6 +1830,7 @@ module = [
     "specify_cli.core.git_ops",                     # is_git_repo() -> bool (core.vcs.git, #5058)
     "specify_cli.core.vcs.git",                     # capture_branch_tip() -> str | None (consolidation target-tip captures, #5058)
     "specify_cli.core.errors",                      # error base classes subclassed by callers
+    "specify_cli.core.constants",                   # SPEC_FILENAME / PLAN_FILENAME / TASKS_FILENAME -> str (acceptance)
     "specify_cli.core.subtask_recipe",              # mark_status_recipe() -> str (workflow_executor, prompt_builder, #7108)
     "specify_cli.requirement_mapping.grammar",      # requirement-mapping grammar types
     "specify_cli.skills.paths",                     # get_primary_*_skill_root() (skills/installer.py, #4998)

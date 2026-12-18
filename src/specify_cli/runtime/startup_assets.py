@@ -1,9 +1,9 @@
 """Best-effort preparation of the global startup assets (#6473).
 
-The CLI root callback prepares three owners in the home folder before every
-command: the runtime assets (``bootstrap.ensure_runtime``), the agent skills
-(``agent_skills.refresh_installed_global_agent_skills``) and the agent commands
-(``agent_commands.ensure_global_agent_commands``). The requested command does
+The CLI root callback prepares its owners in the home folder before every
+command: the agent skills (``agent_skills.refresh_installed_global_agent_skills``)
+and the agent commands (``agent_commands.ensure_global_agent_commands``). There
+are no runtime mission assets to prepare any more (ADR-0007 I-2). The requested command does
 not need them, so a home folder this process may not write (a read-only mount,
 a sandbox that only allows writes to the workspace) must not stop it: the
 failure becomes one warning and the command runs.
@@ -97,10 +97,7 @@ def prepare_startup_assets(owners: Sequence[tuple[str, Callable[[], None]]]) -> 
             refused.append((label, f"{exc}; {UNWRITABLE_HOME_HINT}"))
     if refused:
         logger.warning(
-            (
-                "spec-kitty could not update its %s; the command continues, but the runtime mission templates "
-                "and the global agent commands and skills may be missing or out of date (%s)."
-            ),
+            ("spec-kitty could not update its %s; the command continues, but the global agent commands and skills may be missing or out of date (%s)."),
             _join_labels([label for label, _ in refused]),
             refused[0][1],
         )

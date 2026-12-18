@@ -950,39 +950,54 @@ STATE_SURFACES: tuple[StateSurface, ...] = (
         path_pattern="~/.kittify/cache/version.lock",
         root=StateRoot.GLOBAL_RUNTIME,
         format=StateFormat.TEXT,
-        authority=AuthorityClass.LOCAL_RUNTIME,
+        authority=AuthorityClass.DEPRECATED,
         git_class=GitClass.OUTSIDE_REPO,
-        owner_module="runtime/bootstrap",
-        creation_trigger="runtime bootstrap",
-        notes="Rewritten in place by runtime bootstrap, never deleted: its presence marks an initialised global runtime (charter.offering.resolver).",
-        cleanup_policy=CleanupPolicy(RetentionRule.NEVER),
+        owner_module="legacy",
+        creation_trigger="historical",
+        deprecated=True,
+        notes=(
+            "Historical residue: written by the global runtime-asset bootstrap, which copied "
+            "package mission assets into ~/.kittify and was deleted when Spec Kitty stopped "
+            "bundling them (Mission core-consumes-only-01MA3P9W, ADR-0007 I-2); not written "
+            "by current source."
+        ),
+        cleanup_policy=CleanupPolicy(RetentionRule.RETIRED),
     ),
     StateSurface(
         name="runtime_update_lock",
         path_pattern="~/.kittify/cache/.update.lock",
         root=StateRoot.GLOBAL_RUNTIME,
         format=StateFormat.LOCKFILE,
-        authority=AuthorityClass.LOCAL_RUNTIME,
+        authority=AuthorityClass.DEPRECATED,
         git_class=GitClass.OUTSIDE_REPO,
-        owner_module="runtime/bootstrap",
-        creation_trigger="runtime asset update",
-        cleanup_policy=CleanupPolicy(RetentionRule.NEVER),
+        owner_module="legacy",
+        creation_trigger="historical",
+        deprecated=True,
+        notes=(
+            "Historical residue: written by the global runtime-asset bootstrap, which copied "
+            "package mission assets into ~/.kittify and was deleted when Spec Kitty stopped "
+            "bundling them (Mission core-consumes-only-01MA3P9W, ADR-0007 I-2); not written "
+            "by current source."
+        ),
+        cleanup_policy=CleanupPolicy(RetentionRule.RETIRED),
     ),
     StateSurface(
         name="runtime_staging_dirs",
         path_pattern="~/.kittify_update_*",
         root=StateRoot.GLOBAL_RUNTIME,
         format=StateFormat.DIRECTORY,
-        authority=AuthorityClass.LOCAL_RUNTIME,
+        authority=AuthorityClass.DEPRECATED,
         git_class=GitClass.OUTSIDE_REPO,
-        owner_module="runtime/bootstrap",
-        creation_trigger="runtime asset update",
+        owner_module="legacy",
+        creation_trigger="historical",
+        deprecated=True,
         notes=(
-            "Transient staging area, removed after update completes. An orphan "
-            "left by an interrupted update is preserved by runtime bootstrap, "
-            "never deleted, so it is removed by hand."
+            "Historical residue: written by the global runtime-asset bootstrap, which copied "
+            "package mission assets into ~/.kittify and was deleted when Spec Kitty stopped "
+            "bundling them (Mission core-consumes-only-01MA3P9W, ADR-0007 I-2); not written "
+            "by current source."
         ),
-        cleanup_policy=CleanupPolicy(RetentionRule.MANUAL),
+        cleanup_policy=CleanupPolicy(RetentionRule.RETIRED),
     ),
     # -----------------------------------------------------------------------
     # Section G -- Legacy

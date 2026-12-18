@@ -16,8 +16,8 @@ Two shapes live side by side under ``project.path_conventions``:
   (:meth:`ProjectPathConventions.for_mission_type`).
 
 Fail-closed policy (FR-008): a malformed ``path_conventions`` *section* -- present but not a mapping, a
-non-string / null value, an unknown key, a per-type section keyed by an id outside the project's layered
-mission-type roster (built-in -> org -> project), or a roster that cannot be read while a per-type section
+non-string / null value, an unknown key, a per-type section keyed by an id the project does not supply
+(``.kittify/mission-types/<id>/``), or a roster that cannot be read while a per-type section
 exists -- raises :class:`PathConventionsConfigError`. This is scoped to the section shape only: an absent
 key, or a whole ``config.yaml`` that is missing/unreadable, returns an empty override (lenient), matching
 the co-resident section readers (e.g. ``charter_runtime/preflight/config.py``).
@@ -92,17 +92,16 @@ class ProjectPathConventions(dict[str, str]):
 
 
 def _layered_mission_type_ids(repo_root: Path) -> MissionTypeIds:
-    """The production roster: the layered mission-type roster (built-in -> org -> project).
+    """The roster a per-type section may name: the Mission Types this project supplies.
 
-    Reuses the one CLI seam (``resolve_layered_roster``) rather than re-deriving the
-    ``(mission_types_dirs, PackContext)`` construction (DIRECTIVE_044). Imported lazily: it is only
-    needed when a per-type section exists (NFR-001), and keeps this config module import-light.
+    A project supplies a Mission Type in ``.kittify/mission-types/<id>/`` before a Mission
+    is created from it (FR-003); there is no built-in, org or pack roster any more. Read
+    lazily: it is only needed when a per-type section exists (NFR-001).
     """
 
     def _ids() -> Collection[str]:
-        from specify_cli.cli.commands.charter.mission_type import resolve_layered_roster  # noqa: PLC0415
-
-        return frozenset(resolve_layered_roster(repo_root))
+        supplied = repo_root / ".kittify" / "mission-types"
+        return frozenset(d.name for d in supplied.iterdir() if d.is_dir()) if supplied.is_dir() else frozenset()
 
     return _ids
 

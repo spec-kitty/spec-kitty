@@ -36,7 +36,7 @@ from typing import TYPE_CHECKING
 from kernel.paths import MISSION_ASSETS_SIBLING_PATTERN, is_windows
 from kernel.sibling_paths import SiblingPathNotFound, resolve_installed_sibling
 from specify_cli.core.config import DEFAULT_MISSION_KEY
-from specify_cli.runtime.bootstrap import _get_cli_version
+from specify_cli.runtime.cli_version import get_cli_version as _get_cli_version
 from specify_cli.runtime.home import get_kittify_home
 from specify_cli.runtime.asset_preparation import _GlobalAssetPreparation
 from specify_cli.tool_surface.operations import ApplyConsent, Disposition, FileState, OperationRoot, OwnerAssessment, OwnershipProof

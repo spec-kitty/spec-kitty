@@ -393,7 +393,7 @@ def _current_command_renders(agent: str) -> dict[str, bytes]:
 
 def _command_proof(existing: bytes, desired: bytes) -> str | None:
     from specify_cli.runtime.agent_commands import _is_canonical_predecessor
-    from specify_cli.runtime.bootstrap import _get_cli_version
+    from specify_cli.runtime.cli_version import get_cli_version as _get_cli_version
 
     if existing == desired:
         return PROOF_CURRENT_RENDER

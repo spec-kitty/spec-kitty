@@ -19,7 +19,7 @@ from specify_cli.core.agent_config import get_auto_commit_default
 from specify_cli.core.paths import read_target_branch_from_meta
 from specify_cli.decisions.models import DecisionStatus
 from specify_cli.decisions.store import load_index
-from specify_cli.mission import Mission, MissionError, get_mission_for_feature
+from specify_cli.acceptance.recorded_conventions import RecordedMission, recorded_mission
 from specify_cli.mission_metadata import locked_update_meta, record_acceptance, resolve_mission_identity
 from specify_cli.status import CanonicalStatusNotFoundError
 from specify_cli.core.constants import PLAN_FILENAME, SPEC_FILENAME, TASKS_FILENAME
@@ -896,13 +896,13 @@ _FALLBACK_OPTIONAL_ARTIFACTS: tuple[str, ...] = (
 )
 
 
-def _optional_artifact_tokens(mission: Mission | None) -> list[str]:
+def _optional_artifact_tokens(mission: RecordedMission | None) -> list[str]:
     """Optional-artifact tokens for a mission (#3785, FR-006).
 
     Prefers the mission's declared ``artifacts.optional`` (via the null-safe
-    :meth:`Mission.get_optional_artifacts`) so the set stays the single source of
-    truth — including software-dev's ``checklists/``. Falls back to
-    :data:`_FALLBACK_OPTIONAL_ARTIFACTS` when there is no mission (``MissionError``)
+    :meth:`RecordedMission.get_optional_artifacts`, from the recorded definition) so
+    the set stays the single source of truth. Falls back to
+    :data:`_FALLBACK_OPTIONAL_ARTIFACTS` when the Mission recorded no definition
     OR the mission config has no ``artifacts`` attribute. The ``getattr`` guard is
     load-bearing (C-009): the #3783 regression injects an artifacts-less
     ``SimpleNamespace`` config, on which ``get_optional_artifacts()`` would raise
@@ -963,7 +963,7 @@ def _approved_lane_source_roots(
     return tuple(roots)
 
 
-def _missing_artifacts(feature_dir: Path, mission: Mission | None) -> tuple[list[str], list[str]]:
+def _missing_artifacts(feature_dir: Path, mission: RecordedMission | None) -> tuple[list[str], list[str]]:
     required = [feature_dir / _spec_file(), feature_dir / _plan_file(), feature_dir / _tasks_file()]
     # ``Path`` normalizes trailing slashes, so a ``contracts/`` token maps to the
     # same relative string ``contracts`` the ``normalize_path_token`` dedup expects
@@ -1634,10 +1634,9 @@ def collect_feature_summary(
         unchecked_tasks = []
         clarification_files = [planning_read_dir / name for name in non_wp.required_artifacts]
     needs_clarification = _check_needs_clarification(clarification_files)
-    try:
-        mission = get_mission_for_feature(feature_dir)
-    except MissionError:
-        mission = None
+    # The Mission's path conventions and declared artifacts come from its recorded
+    # definition (FR-003), read beside meta.json on the planning surface.
+    mission = recorded_mission(planning_read_dir)
 
     # #3785 T012: the mission is fetched BEFORE _missing_artifacts so the optional
     # set is derived from the mission's declared artifacts.optional (SSOT, FR-006)
