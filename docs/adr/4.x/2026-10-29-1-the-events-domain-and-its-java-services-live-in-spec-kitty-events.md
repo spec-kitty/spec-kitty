@@ -5,12 +5,12 @@ status: Accepted
 doc_status: active
 kind: ADR
 date: '2026-10-29'
-updated: '2026-10-29T00:00:00Z'
+updated: '2026-12-18T00:00:00Z'
 ---
 
 # The events domain and its Java services live in spec-kitty-events; core consumes a released, pinned service
 
-**Status:** Accepted (2026-10-29). The decision was made by the operator with the Spec Kitty CEO on 2026-10-29; the operator signed off this record, its *(derived)* clauses included, the same day.
+**Status:** Accepted (2026-10-29). The decision was made by the operator with the Spec Kitty CEO on 2026-10-29; the operator signed off this record, its *(derived)* clauses included, the same day. Amended 2026-10-30, 2026-10-31 and 2026-12-18; see the amendments at the end. The 2026-12-18 amendment makes native builds optional, after ADR 2026-10-22-1 Amendment 2026-12-18.
 
 > **What was ruled and what is derived.**
 > - **Ruled by the operator (2026-10-29):**
@@ -237,3 +237,22 @@ Operator ruling 2 of 2026-10-31 (#6117) fills the install-provided slot that D-4
 - **Emergency waiver `skip_companion`.** A manually dispatched `release.yml` run (never a tag push) can set `skip_companion=true`, shaped like `skip_nightly`: the companion build, verify and publish jobs are skipped and `publish-pypi` no longer waits for the companion. The run first refuses unless `spec-kitty-services==<version>` already exists on PyPI, because the CLI's `services` extra pins that exact version; the waiver therefore suits an orphan or hand-published companion, and does not let a CLI release ship an extra that cannot resolve. The release then lacks a freshly built and verified companion for this run. Use it only when a failed companion publish would otherwise block a CLI release.
 - **PyPI storage quota.** Each release uploads about four wheels of 60-85 MB for the companion against the 10 GB default project quota; prune release candidates or request a raise before the quota runs out.
 - **Orphan companion version.** If the companion publishes and the CLI publish then fails, that companion version stays on PyPI and cannot be re-uploaded. This is tolerable: the CLI re-run reuses it through `skip-existing`.
+
+## Amendment 2026-12-18: native builds are optional; the jar is always there
+
+**Status of this amendment.** Written on the Operator's ruling of 2026-12-18 that the remaining "native first" wording outside [ADR 2026-10-22-1](2026-10-22-1-the-java-write-service-is-the-canonical-event-writer.md) is updated in a follow-up (#8351). It takes effect when the Operator merges it. It applies that record's Amendment 2026-12-18 to this one, and changes no decision of its own. The body and the earlier amendments above are unchanged; where they read "native first", this amendment governs.
+
+**What it rests on.** ADR 2026-10-22-1 Amendment 2026-12-18 cites Wayfinder [ADR-0010](https://github.com/open-kitty/wayfinder/blob/11b2a02/docs/adr/0010-a-qualified-jvm-journey-on-every-supported-os-native-distribution-optional.md), which is **proposed**, not accepted (draft pull request open-kitty/wayfinder#86, at `11b2a02` on 2026-12-18): every Java service offers a qualified JVM journey on every supported OS, and native compilation is optional, decided per platform by the service's owner. The owners' records are in open pull requests: Charter ADR-0090 (open-kitty/spec-kitty-charter#805, at `5bee448`) ships the charter service as a jar only, and Events ADR-0009 (open-kitty/spec-kitty-events#353, at `34534a1`) drops the macOS native builds of the events services.
+
+**How each decision reads now.**
+
+- **D-2.** A `service-vX.Y.Z` release carries the jar for every deployable, and a native build `<deployable>-<ver>-<target>[.exe]` only for the targets its owner chooses to build. On a host with no native build, the jar is how the service runs. The asset naming is unchanged.
+- **D-3.** A pin records the digest of every asset the release has, so a target the release has no native build for has no entry. `spec-kitty service vendor` already reports such targets.
+- **D-5.** The resolution order stays as Core's way of consuming what the pinned release offers: step 3 (the cached native asset) applies only when a native build is pinned for the host; otherwise step 4 runs the jar on a local Java 25 runtime. Where no native build is pinned, a Java 25 runtime is a prerequisite for that service.
+- **Amendment 2026-10-31 (companion wheel).** A platform wheel carries the native builds pinned for its own target and nothing else; it still carries no jar. For a service whose pinned release has no native build for that target, the wheel carries nothing for it, and the CLI fetches the jar on first use. With the owners' proposals, that is the charter service on every platform and the events services on macOS.
+
+**Open question, not decided here.** If no pinned service has a native build for a target (macOS on Apple Silicon, once both proposals land and the pins are bumped), the companion's platform wheel for that target would be empty. Whether to keep publishing it under its platform tag or let that host take the binary-free fallback wheel is a decision for the Operator, raised when a pin first makes it real.
+
+**Unchanged.** No code, pin, test or gate changes with this amendment. `src/kernel/service_hosts.py` (`select_build`) already takes the pinned native build for the host, else the pinned jar, and the refusal `SERVICE_UNSUPPORTED_PLATFORM` already names the Java 25 remedy. D-1 also stands: the frozen page `docs/architecture/event-ledger-writers-and-readers.md`, whose line "A native image runs first, with a JVM jar as fallback" is the same wording, is corrected in spec-kitty-events, not here.
+
+Nothing else in this record changes.
