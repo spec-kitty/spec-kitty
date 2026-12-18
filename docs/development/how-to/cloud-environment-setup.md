@@ -77,7 +77,6 @@ names only, so a session that adds a host adds one name at a time.
 | Reference documentation for TypeScript and web work | `www.typescriptlang.org`, `typescript-eslint.io`, `rxjs.dev`, `ts.dev`, `google.github.io`, `developer.mozilla.org`, `www.w3.org` |
 | Not recorded | `codewalkers.com` |
 | The team's own domains | `spec-kitty.ai`, `*.spec-kitty.ai`, `*.sddevelopment.be` |
-| Retired, still listed | `spec-kitty.github.io` (see the notes) |
 
 Notes:
 
@@ -88,10 +87,9 @@ Notes:
 - GitHub serves Actions logs and artifacts from numbered storage shards. A new
   shard number shows up as a refused host the first time a session reads a log
   stored there. Add that exact name when it happens.
-- `spec-kitty.github.io` and `docs.spec-kitty.ai` no longer serve Spec Kitty
-  content: both answered 404 on 2026-12-18. `docs.spec-kitty.ai` is already
-  off the list. `spec-kitty.github.io` is still on it and can be removed; when
-  it is, delete its row here too.
+- The old `docs.spec-kitty.ai` and `spec-kitty.github.io` hosts no longer
+  serve Spec Kitty content (both answered 404 on 2026-12-18). Both are off the
+  SpecKitty list; remove them from an older environment's list.
 - The proxy refuses any host that is not on the list. A research session that
   needs other sites either gets those hosts added or marks each external claim
   as verified or unverified.
