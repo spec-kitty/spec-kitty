@@ -1335,6 +1335,21 @@ wheels = [
 ]
 
 [[package]]
+name = "openkitty-charter-client"
+version = "0.2.0rc5"
+source = { registry = "https://open-kitty.github.io/spec-kitty/simple/" }
+dependencies = [
+    { name = "pydantic" },
+    { name = "python-dateutil" },
+    { name = "typing-extensions", version = "4.15.0", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version >= '3.15'" },
+    { name = "typing-extensions", version = "4.16.0", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version < '3.15'" },
+    { name = "urllib3" },
+]
+wheels = [
+    { url = "https://github.com/open-kitty/spec-kitty-charter/releases/download/contract-charter-v0.2.0-rc.5/openkitty_charter_client-0.2.0rc5-py3-none-any.whl", hash = "sha256:b6a3167158de06965b36c074e9b57041898ae84e77a00deed3accf5cfd357852" },
+]
+
+[[package]]
 name = "packageurl-python"
 version = "0.17.6"
 source = { registry = "https://pypi.org/simple" }
@@ -2206,6 +2221,9 @@ dependencies = [
 ]
 
 [package.optional-dependencies]
+charter = [
+    { name = "openkitty-charter-client" },
+]
 lint = [
     { name = "bandit" },
     { name = "msgpack" },
@@ -2271,6 +2289,7 @@ requires-dist = [
     { name = "msgpack", marker = "extra == 'lint'", specifier = ">=1.2.3" },
     { name = "mutmut", marker = "extra == 'test'", specifier = ">=3.5.0" },
     { name = "mypy", marker = "extra == 'lint'", specifier = ">=1.10.0" },
+    { name = "openkitty-charter-client", marker = "extra == 'charter'", specifier = "==0.2.0rc5" },
     { name = "packaging", specifier = ">=23.0" },
     { name = "pip-audit", marker = "extra == 'lint'", specifier = ">=2.7.0" },
     { name = "platformdirs", specifier = ">=4.9.2" },
@@ -2304,7 +2323,7 @@ requires-dist = [
     { name = "types-requests", marker = "extra == 'lint'", specifier = ">=2.33.0" },
     { name = "types-toml", marker = "extra == 'lint'", specifier = ">=0.10.0" },
 ]
-provides-extras = ["test", "services", "lint"]
+provides-extras = ["test", "services", "charter", "lint"]
 
 [package.metadata.requires-dev]
 dev = [
