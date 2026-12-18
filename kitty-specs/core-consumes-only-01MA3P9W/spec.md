@@ -46,10 +46,11 @@ Evidence: Wayfinder PR open-kitty/wayfinder#74, `docs/research/governance-respon
 | Provider | The governance service a project names as authoritative (Charter) | "backend", "sync" |
 | Governed project | A project whose tracked provider pointer names a provider | "connected" |
 | Ungoverned project | A project that names no provider. Absence is an ordinary state | "offline", "unconfigured" |
-| Authored incumbent governance | Governance a team authored with the deleted machinery: a project charter document, interview answers, synthesis output or project-local packs. A seeded `activation.yaml` alone is not authored governance | bare "legacy charter" |
+| Authored incumbent governance | Governance a team authored with the deleted machinery. Any one of these marks it: a project charter document; interview answers; synthesis output; project-local packs; an organisation pack registered in the project configuration; or an `activation.yaml` whose content differs from what a released `init` writes. An `activation.yaml` byte-equal to the released `init` seed marks nothing | bare "legacy charter" |
+| Deleted governance package | The Python package `src/charter` and the modules of its ring named in the plan. Not the `spec-kitty charter` command name and not the `.kittify/charter/` directory, which keep their meaning | bare "charter" |
 | Supplied definition | A Mission Type definition the operator explicitly placed in the project's definitions directory | "override", "custom type", "default" |
 | Recorded definition | The definition a Mission was created with, kept in the Mission with its digest and provenance | "cached definition" |
-| In-flight Mission | A Mission created by an earlier release, which has no recorded definition | |
+| In-flight Mission | A Mission an earlier release created that has no recorded definition **and** is not finished. Finished means its landing is recorded, or every work package is done or canceled. Finished Missions need no definition: their history stays readable | |
 
 ## User Scenarios & Testing *(mandatory)*
 
@@ -101,21 +102,21 @@ The built-in pack is no longer pinned or shipped. The wheel builds with no build
 ### User Story 3 - Upgrading from any supported release (Priority: P1)
 
 A maintainer upgrades a project last upgraded by any release from 3.2.7 up to the present.
-- **The 7 retired migrations.** The shipped migrations that transformed incumbent governance state are retired. One consolidated migration takes the project from its incumbent governance state to the post-retirement state.
+- **The retired migrations.** Every shipped migration that cannot be imported once the deleted package is gone, or that reads the retired pack, is retired (the scope rule of FR-006; at least the 7 that import it directly, and several that reach it through shared modules). Effects post-retirement Core still needs move into one consolidated migration, which never rewrites authored governance; if none remain, there is none.
 - **The audit trail.** The migration ledger keeps the history of the retired migrations, which are listed as retired rather than dropped.
 - **Unchanged migrations.** Migrations that do not depend on the deleted package run as before.
 - **The floor.** The upgrade floor stays at 3.2.7 (Captain, 2026-12-18). The consolidated migration targets 4.0.0 (Captain, second round).
 
-**Why this priority**: an upgrade path is a consumer guarantee, and the deletion breaks 7 migrations outright.
+**Why this priority**: an upgrade path is a consumer guarantee, and the deletion breaks a dozen or so migrations outright, some directly and some through shared modules.
 
 **Independent Test**:
-- Projects recorded at 3.2.7, at an rc8 release and at rc9 each upgrade to the post-retirement state.
-- `migrate ledger` lists the 7 retired migrations, with their recorded results, as retired.
+- Projects recorded at 3.2.7 (including one that lacks records for some retired migrations), at an rc8 release and at rc9 each upgrade, with before/after assertions on the files the plan names; authored governance files are unchanged.
+- The production registry imports with the deleted package blocked, and `migrate ledger` lists the retired migrations, with their recorded results, as retired.
 - A project below 3.2.7 still refuses with the existing floor code.
 
 **Acceptance Scenarios**:
 
-1. **Given** a project last upgraded by 3.2.7 to rc9, **When** `upgrade` runs, **Then** it completes, and the consolidated migration's ledger record is written.
+1. **Given** a project last upgraded by 3.2.7 to rc9, **When** `upgrade` runs, **Then** it completes, the files the plan names reach their post-retirement state, and authored governance is untouched.
 2. **Given** a ledger holding records of the retired migrations, **When** `migrate ledger` runs, **Then** it lists them as retired with their recorded results, and does not fail.
 
 ---
@@ -232,29 +233,31 @@ A pack author writes a definition with a field the executor does not act on. Exa
 
 | ID | Title | User Story | Priority | Status | Delivery | No-op passable? |
 |----|-------|------------|----------|--------|----------|-----------------|
-| FR-001 | Delete the incumbent governance machinery | As a maintainer, I want the governance package and its ring removed from the source tree and the distribution, with no source module referencing it, so that Core carries no governance machinery (US2). | High | Open | [build] | no — the import-boundary check fails on the base revision |
-| FR-002 | Build and install without the deleted machinery | As a maintainer, I want the wheel to build with no pack-fetching hook and carry no built-in pack, and the CLI to start, so that the release is shippable (US2). | High | Open | [build] | no — a build check that a no-op would fail, since the hook imports the deleted package |
-| FR-003 | Recorded definition is the only executor input | As an operator, I want every Mission to run only from its recorded definition, with no other path, so that nothing is resolved locally (US1, ADR-0007 I-1). | High | Open | [build] | no — the incumbent path must be unreachable, proven by the US1 journey with no pack present |
+| FR-001 | Delete the incumbent governance capabilities | As a maintainer, I want the deleted governance package and its ring removed, and their capabilities gone from the product, so that Core carries no governance machinery (US2). The inventory of what goes and what is kept is proposal §2.1, §2.2 and §2.4 as revised by §9; the plan freezes it. The check is by capability, not by name: the removed commands are absent from the CLI command tree (computed as the base revision's tree minus the new one); no module in the wheel defines the activation, DRG, synthesis or pack-registration entry points (a symbol census); a project holding incumbent pack and charter material that names no provider produces the same command output as one without it. | High | Open | [build] | no — the census and the command-tree diff both fail on the base revision; a rename of the package still fails the symbol census |
+| FR-002 | Build and install without the deleted machinery | As a maintainer, I want the wheel to build with no build hook declared in `pyproject.toml`, carry no `packs/built-in/`, and the installed CLI to start, so that the release is shippable (US2). | High | Open | [build] | no — asserted directly on the built wheel's file list and on `pyproject.toml`; both fail on the base revision |
+| FR-003 | Recorded definition is the only executor input | As an operator, I want every Mission to run only from its recorded definition, so that nothing is resolved locally (US1, ADR-0007 I-1). | High | Open | [build] | no — after create, the copy in the definitions directory is first edited (a sentinel prompt changed) and then deleted; the running Mission keeps its recorded sentinel both times |
 | FR-004 | Explicit supply of a definition | As an operator, I want to name a definition directory or archive at `init`, or later, and have it copied and validated into the project's definitions directory, with no bundled default and no fetching, so that an ungoverned project can run a Mission (US1, D-1a). | High | Open | [build] | no — creation with nothing supplied refuses (control) |
 | FR-005 | Duplicate supply is refused | As an operator, I want supplying an id that is already present to refuse rather than overwrite, so that no definition silently replaces another (US1, I-3). | Medium | Open | [build] | no — a first supply of the same id succeeds |
-| FR-006 | One consolidated migration from 3.2.7 | As a maintainer, I want the 7 migrations that depend on the deleted package replaced by one consolidated migration targeting 4.0.0, with the project version set to the 4.0.0 line, so that every project from 3.2.7 onward upgrades (US3). | High | Open | [build] | no — fixtures at 3.2.7, rc8 and rc9 must reach the post-retirement state |
+| FR-006 | Upgrade from 3.2.7 survives the retirement | As a maintainer, I want every project from 3.2.7 onward to upgrade, and its migration history to stay auditable (US3). Scope rule, not a count: every registered migration that the production registry cannot import once the deleted package is gone, or that reads the retired pack's files, is retired; shared helpers whose effect is still needed are repaired in the cut instead. The plan lists the result from an import and asset census. A consolidated migration targeting 4.0.0 carries only effects post-retirement Core needs (for example removing pack-rendered command copies, FR-011); it never removes or rewrites authored governance (FR-008 refuses instead). If no needed effect remains, there is no consolidated migration. | High | Open | [build] | no — the production registry must import with the deleted package blocked, which fails on the base revision; per-fixture before/after assertions on the files the plan names |
 | FR-007 | Retired migrations stay in the audit trail | As a maintainer, I want `migrate ledger` to list the retired migrations' recorded history as retired, so that what ran stays auditable (US3). | Medium | Open | [ratchet] | yes — existing `retired_records` behaviour; the control is a ledger holding the 7 ids |
-| FR-008 | Authored incumbent governance refuses | As a maintainer, I want a project holding authored incumbent governance and no pointer to be refused, with a stable code naming the files and recommending cleanup and re-initialisation, so that governance is never silently dropped (US4). | High | Open | [build] | no — the same fixture without the authored files runs |
-| FR-009 | Upgrade stops on in-flight Missions until the operator chooses | As a maintainer, I want `upgrade` to name in-flight Missions and change nothing until I choose to wait or to upgrade and salvage, so that work in progress is never stranded silently (US5). | High | Open | [build] | no — a project with no in-flight Mission upgrades without asking |
+| FR-008 | Authored incumbent governance refuses its work, not its cleanup | As a maintainer, I want a project holding any marker of authored incumbent governance and no pointer to be refused by create, next, implement, review, accept and consolidate, with a stable code naming the files found and recommending cleanup and re-initialisation, while upgrade, doctor, migrate ledger and status keep working as the cleanup route (US4). | High | Open | [build] | no — one fixture per marker class refuses; the same fixture without the marker runs; a byte-equal `init` seed runs |
+| FR-009 | Upgrade stops on in-flight Missions until the operator chooses | As a maintainer, I want `upgrade` to name the in-flight Missions (unfinished, no recorded definition) and change nothing until I choose to wait or to upgrade and salvage, so that work in progress is never stranded silently (US5). | High | Open | [build] | no — a project whose only earlier Missions are finished upgrades without asking (control); one with an unfinished Mission stops |
 | FR-010 | Salvage records a late definition, marked as such | As an operator, I want to continue an in-flight Mission by recording a definition I explicitly supply, marked as recorded after creation, or to see it named as not salvageable (US5). | Medium | Open | [build] | no — `next` refuses the same Mission before salvage |
-| FR-011 | Core-owned command shells; step guidance from the recorded definition | As a maintainer, I want every harness's commands and command skills to be Core's own shells, with step guidance taken from the recorded definition at runtime, so that native delivery survives retiring the pack (US6). | High | Open | [build] | no — the test runs `init` with no pack present |
-| FR-012 | Thin guidance command | As an agent, I want the guidance command that packs name to return the provider's answer, its named unavailability, or "no provider established", and nothing local (US6, BDtH D-8). | Medium | Open | [build] | no — a governed double returns its answer through the command |
-| FR-013 | Unexecuted fields are refused | As a pack author, I want a definition carrying a field the executor does not act on to be refused, naming the field, with carried-as-written fields listed and accepted, so that available means executed (US7). | Medium | Open | [build] | no — every current Open Packs Mission Type loads (positive control) |
-| FR-014 | Capabilities come from the definition | As a pack author, I want each executor-relevant capability of a Mission Type read from its definition, with a documented default, instead of from a table of built-in type ids (US7). | Medium | Open | [build] | no — a definition declaring a non-default value changes behaviour |
-| FR-015 | Dispatch and the Op trail without the engine | As an agent, I want to dispatch, record and complete an Op with no profile or guidance engine, with a named profile recorded unverified (US8). | Medium | Open | [build] | no — `dispatch --help` fails on the base revision with the engine blocked |
-| FR-016 | The bound review gate still runs | As a maintainer, I want the pre-review gate bound to the move into review to keep running from Core's configured lifecycle, so that deleting the governance graph does not silently drop a check (US8). | High | Open | [build] | no — a failing gate must block the move |
-| FR-017 | The governed seam honours the provider situations and R-3 | As an operator in a governed project, I want creation to need the provider's definition, next, implement and review to proceed with the gap stated unless the pointer says `refuse`, and an explicit provider refusal to refuse (US8, D-3). | Medium | Open | [build] | no — today's default refuses next; the test asserts it proceeds |
+| FR-011 | Core-owned command shells; step guidance from the recorded definition | As a maintainer, I want every harness's commands and command skills to be Core's own shells, with step guidance taken from the recorded definition at runtime, so that native delivery survives retiring the pack (US6). A shell "runs" when it invokes a real `spec-kitty` subcommand that exits 0. | High | Open | [build] | no — `init` with no pack present; a scan for removed commands (the FR-001 command-tree diff) catches a planted reference; an rc9 fixture with generated copies of removed commands is left with none; a sentinel in a recorded step prompt reaches the agent |
+| FR-012 | Thin guidance command | As an agent, I want `spec-kitty charter context --action/--include`, which packs name, to return the provider's answer, its named unavailability, or "no provider established", and nothing local (US6, BDtH D-8). | Medium | Open | [build] | no — an ungoverned fixture holding incumbent guidance with a sentinel returns "no provider established" with no sentinel; a governed double's answer passes through; an unavailable double gives its code |
+| FR-013 | Unexecuted fields are refused | As a pack author, I want a definition carrying any field the executor does not act on to be refused, naming the field, with the fields it carries as written listed and accepted, so that available means executed (US7). | Medium | Open | [build] | no — every current Open Packs type at the pinned revision loads (positive control); `work_package_lifecycle` and an arbitrary `zz_unrecognised` key, at top level and at step level, are each refused; the recorded provenance file is accepted |
+| FR-014 | Capabilities come from what the definition declares | As a pack author, I want each capability the executor needs derived only from what the definition already declares, with no table of type ids and no Core-held default: a type that declares a step iterating work packages is code-producing; a definition that declares `requires_substantive_spec` has it. A capability the contract cannot express is requested from Open Packs and Charter, not invented (ADR-0006 §1). | Medium | Open | [build] | no — `software-dev` still gets the implementation-commit prerequisite with no pack change; a new id declaring the same steps behaves the same; research does not |
+| FR-015 | Dispatch and the Op trail without the engine | As an agent, I want to dispatch, record and complete an Op through the CLI with the deleted package unimportable; a `--profile` I name is recorded as stated and marked unverified, and no guidance is loaded for it (US8, R-7 (a)). | Medium | Open | [build] | no — `dispatch` then `profile-invocation complete` run through the CLI with the import blocked, and the record carries the stated, unverified profile; on the base revision the CLI cannot start that way |
+| FR-016 | The bound review gate still runs (interim) | As a maintainer, I want the one existing gate binding (`in_progress->for_review` → the pre-review gate, fail-open) to keep running as a single constant of Core's configured lifecycle, for every Mission Type as today, recorded as an interim retention that the lifecycle transfer (R-1) removes; no new lifecycle rule is added (Event Horizon D-7) (US8). | High | Open | [ratchet] | yes — already true on the base revision; non-vacuous only with FR-001; the control is a failing and a passing gate on one fixture, for `software-dev` and for a second type |
+| FR-017 | The governed seam honours the provider situations and R-3 | As an operator in a governed project, I want creation to need the provider's definition, next, implement and review to proceed with the gap stated unless the pointer explicitly says `refuse`, an unreadable pointer to count as unavailable, and an explicit provider refusal to refuse (US8, D-3). | Medium | Open | [build] | no — today's default refuses next; the test asserts it proceeds; the double counts consultations and can hang |
+| FR-018 | Core-owned assets and utilities move, not vanish | As a maintainer, I want Core's own operating skills, scaffold templates, the occurrence-map schema and the utilities still in the deleted package (hashing, path constants, operational context, the lint severity order) moved into Core before the package goes, so that native delivery and the execution path keep working (US2, US6, ADR-0007 §1 responsibility 5). | High | Open | [build] | no — `init` installs the same Core skills and scaffold as the base revision, with the deleted package absent |
+| FR-019 | The ledger ADR says how migrations above the floor retire | As a maintainer, I want Core's migration-ledger ADR (2026-10-17-1) amended to allow retiring shipped migrations above the upgrade floor when the code they need is retired, with history kept by the ledger, and the order-manifest rules adjusted to match (US3, C-006). | Medium | Open | [build] | no — the order-manifest gate passes with the retired entries removed, and fails if a retired id is left in the manifest |
 
 ### Non-Functional Requirements
 
 | ID | Title | Requirement | Category | Priority | Status |
 |----|-------|-------------|----------|----------|--------|
-| NFR-001 | No reference to the deleted package | Zero source modules import or name the deleted governance package, pinned by a check that fails on reintroduction | Architecture | High | Open |
+| NFR-001 | No capability of the deleted package survives | Zero modules define the entry points of the FR-001 census, and the command-tree diff holds; pinned by a check that fails on reintroduction under any name | Architecture | High | Open |
 | NFR-002 | Bounded provider consultation | A governed operation facing an unreachable provider reports or refuses within 3 s, with at most one consultation per operation | Performance | High | Open |
 | NFR-003 | Stable codes in their existing homes | Every new refusal carries a stable code added to its existing owner (the definition error family, the provider states, the upgrade module), shown in human and `--json` output | Operability | Medium | Open |
 | NFR-004 | No new suppression | Zero new `# noqa`, `# type: ignore` or per-file ignores; complexity of every touched function ≤ 15 | Maintainability | Medium | Open |
@@ -264,9 +267,9 @@ A pack author writes a definition with a field the executor does not act on. Exa
 | ID | Title | Constraint | Category | Priority | Status |
 |----|-------|------------|----------|----------|--------|
 | C-001 | No Charter release dependency | Nothing here requires a Charter release. The governed seam is exercised with contract doubles | Technical | High | Open |
-| C-002 | PRs #8333 and #8334 untouched | They continue their own qualification. This Mission says which of their parts it makes redundant, if any, and changes neither | Process | High | Open |
+| C-002 | PRs #8333 and #8334 untouched | They continue their own qualification. #8334 changes files this Mission also changes (governance_provider, mission_definition, mission_creation, prompt_builder, workflow_executor). This Mission builds on `main`; provenance recording of a provider-supplied definition stays #8334's; FR-013 accepts its provenance file. Whichever lands second rebases; neither is redundant | Process | High | Open |
 | C-003 | No compensating machinery | Nothing is built only to keep the incumbent implementation working during its retirement. Released RC9 is the operational instrument meanwhile (Captain, 2026-12-18) | Architecture | High | Open |
-| C-004 | No shadow resolver, no bundled default | No local resolution, layering, precedence, cache of a provider's answer, or bundled Mission Type (ADR-0007 §2–3, I-2) | Architecture | High | Open |
+| C-004 | No shadow resolver, no bundled default | No local resolution, layering, precedence, cache of a provider's answer, or bundled Mission Type (ADR-0007 §2–3, I-2). The recorded definition is not a cache (I-1) | Architecture | High | Open |
 | C-005 | Lifecycle untouched | The work-package lifecycle stays Core's one configured lifecycle (R-1). FR-013 refuses a declared lifecycle instead of reading it. Field names follow Charter ADR-0089, which is Proposed; the refusal is closed-world, so it does not depend on those names | Architecture | High | Open |
 | C-006 | Shipped migrations are not edited | Retired migrations are removed, and their history stays in the ledger. None is edited (DIRECTIVE_044) | Technical | High | Open |
 | C-007 | Pack provisioning is not Core's | Core does not fetch, register or install packs into a Charter service. Default registration of the foundation pack is product composition (Wayfinder, Decided) | Architecture | High | Open |
@@ -278,25 +281,28 @@ A pack author writes a definition with a field the executor does not act on. Exa
 - **Supplied definition**: a definition the operator placed explicitly in the project.
 - **Provider pointer**: the tracked file naming the provider; the one discriminator for "governed".
 - **Authored incumbent governance**: the files that mark governance authored with the deleted machinery.
-- **In-flight Mission**: a Mission with no recorded definition.
-- **Consolidated migration**: the one migration that replaces the 7 retired ones.
+- **In-flight Mission**: an unfinished Mission with no recorded definition.
+- **Consolidated migration**: the one migration, if any, that carries the effects of retired migrations that post-retirement Core still needs.
 - **Op record**: the trail entry of a dispatched request.
 
 ## Success Criteria *(mandatory)*
 
 ### Measurable Outcomes
 
-- **SC-001**: The production source tree contains zero modules of the deleted governance package, and zero references to it — [build] · no-op passable: no
+- **SC-001**: No capability of the deleted package survives: the command-tree diff and the symbol census of FR-001 hold — [build] · no-op passable: no
 - **SC-002**: A fresh ungoverned project completes init → consolidate from an explicitly supplied Open Packs `software-dev`, with no pack bundled or fetched — [build] · no-op passable: no
-- **SC-003**: Projects last upgraded by 3.2.7, rc8 and rc9 each upgrade successfully, and `migrate ledger` lists the 7 retired migrations — [build] · no-op passable: no
+- **SC-003**: Projects last upgraded by 3.2.7, rc8 and rc9 each upgrade successfully, the production registry imports with the deleted package blocked, and `migrate ledger` lists the retired migrations — [build] · no-op passable: no
 - **SC-004**: Zero governed or authored-governance fixtures proceed on local governance; each is answered by the provider, refused, or stated as a gap — [build] · no-op passable: no
 - **SC-005**: Every configured harness's commands install and run with no pack present — [build] · no-op passable: no
-- **SC-006**: No in-flight Mission is resumed without an operator choice — [build] · no-op passable: no
+- **SC-006**: No unfinished Mission without a recorded definition is resumed without an operator choice, and no finished Mission stops an upgrade — [build] · no-op passable: no
 
 ## Assumptions
 
 - Open Packs' current Mission Types load in Core's reader unchanged (observed for software-dev, research, plan, documentation and qa at `4e4b2c2`).
-- The consolidated migration's exact effects on incumbent state are fixed at plan. Its guarantee is that a project reaches the post-retirement state, or is refused under FR-008.
+- The retired-migration list, the consolidated migration's effects and the post-retirement file state are fixed at plan from an import and asset census. They never include rewriting authored governance.
+- An ungoverned user obtains a Mission Type definition from a published Open Packs artefact by hand. Core does not fetch it. Who publishes that artefact, and whether a release must, is product composition (C-007), outside this Mission.
+- Core's own repository, with its authored charter and no pointer, is itself refused under FR-008 after the cut. It is taken across by its maintainers, outside this Mission. RC9 stays their instrument meanwhile.
+- Open Packs' `charter pack asset path` instructions (qa) cannot run after the cut. That is a known break for Open Packs to resolve; the qa type still loads (US7).
 - The deletion may leave the development checkout unusable between work packages. RC9 is the instrument meanwhile (C-003).
 
 ## Decisions recorded
@@ -304,7 +310,11 @@ A pack author writes a definition with a field the executor does not act on. Exa
 - **R-2** (`01MA3PA91P230N09PFHHTCMRZM`): the project carries its Mission Types. *Revised 2026-12-18:* with one source left, the "while the built-in source exists" duplicate refusal falls away; FR-005 keeps the refusal on re-supply.
 - **R-3** (`01MA3PADA66Q4QY0RWETMJ5AXF`): refuse only operations that need a provider input; report elsewhere. An explicit pointer `refuse` is honoured (FR-017).
 - **R-4** (`01MA3PAHHAT4H8Q4N50TCV6F53`): *superseded 2026-12-18 by the Captain.* The answer was "See if we can write a single, consolidated 3.2.7 to current migration, note there is no 4.0 yet." FR-006 follows it. No tombstone.
-- **Correction, 2026-12-18 (Captain and K4::Navigator)**: 4.0.0 includes the retirement; R-8 option (b) is rejected; removal is preferred over coexistence.
+- **R-1** (relayed by the dispatcher as the Captain's direction, 2026-12-18): no lifecycle transfer in 4.0. C-005 and FR-016 rest on it.
+- **R-5** (not separately decided; follows ADR-0007 D-3): a governed project that cannot reach its provider is "unavailable", never served from a local copy.
+- **R-7** (recommendation (a) of #74, adopted here for FR-015 and still the Captain's to overturn): no profile is resolved without a provider; a stated `--profile` is recorded as stated and marked unverified.
+- **Authority of what follows.** The Captain gave the answers below to this Mission's session directly. The correction was relayed. In Wayfinder's sense (ADR-0001) neither is Accepted until the Architect records it; "4.0.0 embodies the replacement" stays the Architect's release decision (ADR-0007, release conditions).
+- **Correction, 2026-12-18 (Captain and K4::Navigator, relayed)**: 4.0.0 includes the retirement; R-8 option (b) is rejected; removal is preferred over coexistence.
 - **Captain, 2026-12-18**:
   - In-flight Missions: warn, and do not proceed until the operator decides (FR-009, FR-010).
   - Authored incumbent governance: refuse, name the error, recommend cleanup and re-initialisation (FR-008).

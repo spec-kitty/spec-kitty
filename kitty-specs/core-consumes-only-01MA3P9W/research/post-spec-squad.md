@@ -76,3 +76,40 @@ Lenses:
 | 5 | The ungoverned path still needs an explicit supply aid with no default | Architect, opposed | **accepted**. FR-004, FR-005 |
 | 6 | Registering is not establishing; a preset is adopted explicitly | Architect, researcher | **accepted** as context. Not Core's to do |
 | 7 | "Foundation + software" collapses to foundation | Architect | **accepted** (`foundation/missions/software-dev`) |
+
+## 4. Post-spec squad, on the deletion-first spec
+
+Lenses:
+- `reviewer-renata`: non-vacuity;
+- `analyst-annie`: contradiction and duplicated authority;
+- `architect-alphonso`: scope and boundary.
+
+The briefs were reference-directed, and each delegate listed the sources it read.
+
+| # | Finding | Lens | Disposition |
+|---|---|---|---|
+| 1 | "In-flight" covers every finished Mission: 0 of 867 here have a recorded definition | Reviewer, architect | **accepted**. Checked first-hand. Redefined as unfinished with no recorded definition (Domain Language, FR-009, SC-006), with a finished-only control |
+| 2 | The import-boundary check passes if the package is renamed; C-004 has no test | Reviewer | **accepted**. FR-001 and NFR-001 now check by capability: command-tree diff, symbol census, and same output with incumbent material present |
+| 3 | The post-migration state is undefined; a stamp-only migration would pass | Reviewer, analyst | **accepted**. FR-006 and US3 add per-fixture before/after assertions, a 3.2.7 fixture lacking records, and "never rewrites authored governance" |
+| 4 | The authored-governance detector could key on one marker; "seeded" is undefined | Reviewer | **accepted**. One marker per class, seeded meaning byte-equal to the released `init` output, and the refused commands listed (FR-008). Checked first-hand: this repo's `activation.yaml` holds explicit selections |
+| 5 | The migration count of 7 is wrong; others break through shared modules or read the retired pack | Architect, analyst | **accepted**. Checked first-hand (at least 5 more through `_retired_activation`, `command_installer`, `charter_pack_paths`, `pack_tiers`). FR-006 now uses a scope rule, and the plan runs the census |
+| 6 | A mandatory migration that rewrites dead state is compensating machinery | Architect | **accepted**. FR-006 carries only needed effects, and "no migration" is a valid outcome |
+| 7 | The ring is undefined, and Core's own skills and templates would be deleted | Architect | **accepted**. FR-018 moves Core assets and utilities; FR-001 cites proposal §2.1/§2.2/§2.4 as the inventory |
+| 8 | Retiring migrations above the floor needs an amendment to the ledger ADR and the manifest rules | Analyst | **accepted**. FR-019 |
+| 9 | The FR-014 default either drops `software-dev`'s code gates or gates research; Core inventing fields is an ownership leak | Analyst, architect | **accepted**. FR-014 derives "code-producing" from the declared steps that iterate work packages, with no table and no default. Checked first-hand: no Open Packs type declares `code_producing` |
+| 10 | FR-016 is a ratchet, entrenches the allocation and conflicts with C-005 | Reviewer, architect, analyst | **accepted**. Relabelled [ratchet], one interim constant, removed by R-1, scope "every type as today", a second-type fixture |
+| 11 | FR-008 must not gate the cleanup route (D-3, no blanket gates) | Analyst | **accepted**. upgrade, doctor, migrate ledger and status stay open |
+| 12 | R-1, R-5 and R-7 are unrecorded; the correction and the version need authority labels | Analyst | **accepted**. "Decisions recorded" |
+| 13 | FR-017's default flip needs the pointer owner's agreement | Analyst | **deferred with rationale**. The Captain answered R-3; the pointer key's ownership moves to its schema owner (proposal §4.7), outside Core. Recorded for the plan's open questions |
+| 14 | Overlap with #8334's files and provenance | Architect, analyst | **accepted**. C-002 names the files, the provenance owner and the rebase rule; FR-013 accepts the provenance file |
+| 15 | `charter context` surface; `agent profile`; the qa `charter pack asset` break; spdd/cave-kitty types | Architect | **accepted** in part. FR-012 names the exact surface. The qa break is in Assumptions. `agent profile` and the extra types are **deferred to plan** |
+| 16 | Forward compatibility: Open Packs will add a lifecycle reference, and 4.0.0 will refuse it | Architect | **accepted** as a stated consequence: the plan pins the supported Open Packs revision |
+| 17 | FR-003 can pass with a live read; FR-013 can pass with a denylist; FR-014 can pass with the table kept | Reviewer | **accepted**. Mutate-then-delete control, an arbitrary key, the inverse new-id control |
+| 18 | FR-012, FR-015 and SC-004 lack instruments (sentinel, CLI record→complete, counting/hanging double, unreadable pointer) | Reviewer | **accepted** (FR-012, FR-015, FR-017 marks) |
+| 19 | FR-011 "run" and "removed command" undefined | Reviewer | **accepted**. FR-011 |
+| 20 | FR-002's no-op rationale is circumstantial | Reviewer | **accepted**. Direct wheel and `pyproject` assertions |
+| 21 | "Only tests of deleted code are removed" is unverifiable | Reviewer | **accepted** as review evidence. The PR maps each removed test file to its deleted module; no new gate |
+| 22 | Ungoverned provisioning has no owner; Core's own repo is refused after the cut | Analyst, architect | **accepted** as Assumptions (product composition; maintainers move Core's repo) |
+| 23 | Release-note losses (row 14 of §2) have no requirement | Analyst | **deferred** to plan as a documentation work package |
+| 24 | "The deleted package" is ambiguous with the `charter` command and `.kittify/charter/` | Analyst | **accepted**. Domain Language entry |
+| 25 | Stale guidance in Core's own CLAUDE.md and `charter.md` | Analyst | **deferred** to plan (a documentation work package); Core's charter is the maintainers' |
