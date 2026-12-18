@@ -9,7 +9,8 @@
 > Programme PR Workflow also no longer says nothing on GitHub enforces the workflow: the `main`
 > rulesets require a pull request, linear history, resolved review threads and three status
 > checks (as read on 2026-12-17). The 2026-10-19 note stays as history. Version 1.15.0 (drafted as 1.13.0, which
-> #8337 reserved for it; the Captain chose 1.15.0 on 2026-12-18 because 1.14.0 landed first): a substantive governance change.
+> #8337 reserved for it; the Captain chose 1.15.0 in the landing session on 2026-12-18, because 1.14.0 landed
+> first): a substantive governance change.
 > Proposed amendment: the operator accepts it by merging this change.
 > Updated: 2026-12-18 — the test-suite rule stands on its own after core stopped loading the
 > internal pack (#8331, Operation Saving Grace, operator decision 2026-12-17; the Captain
