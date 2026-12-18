@@ -24,6 +24,7 @@ history:
 agent_profile: python-pedro
 authoritative_surface: src/specify_cli/core/governance_provider.py
 create_intent:
+- src/specify_cli/cli/commands/agent/profile.py
 - tests/core/provider_double.py
 - tests/integration/test_governed_seam.py
 execution_mode: code_change
@@ -43,6 +44,7 @@ owned_files:
 - tests/core/provider_double.py
 - tests/integration/test_governed_seam.py
 - src/specify_cli/services/policies.py
+- src/specify_cli/cli/commands/agent/profile.py
 role: implementer
 tags: []
 task_type: implement
@@ -143,6 +145,9 @@ Sources: `analysis-report.md`, `research/post-spec-squad.md` §6–§7. These bi
 - **Tests to run:** `tests/core/test_governance_provider.py`, `tests/integration/test_governed_seam.py`, `tests/next/`, `tests/runtime/`, and the test files of every module touched.
 
 - **Charter launch residue (Operator ruling 2026-12-18: Charter retires native-image and ships a JVM jar; Charter's own installer provisions it).** Remove the `CHARTER_SERVICE` launch policy recorded "for shape only" (`launchable=False`) in `src/specify_cli/services/policies.py`, with its `_charter_service_args` and any test that pins it. Core never launches, pins or provisions Charter; it reads the pointer and talks to the endpoint named there. Keep the write and read service policies unchanged.
+
+- **`analyze` and governance (Operator ruling 2026-12-18, round 5).** `analyze` gets governance input only through this WP's one step-scoped consultation (T043), like any other step. Ungoverned: its report says plainly "no provider established: no governance alignment checked". Core keeps no charter-alignment or severity rule of its own; a rule such as "governance conflicts are CRITICAL" lives in the governance material the provider returns.
+- **Thin profile read (Operator ruling 2026-12-18, round 5).** Add `spec-kitty agent profile show <id>`: governed, it asks the provider for that profile and prints it (human and `--json`); with no provider it says "no provider established" and exits non-zero with a stable code; an unavailable provider follows the `on_unavailable` ruling (refuse). No local profile store, no list or browse. Append `agent profile show` to `tests/architectural/data/added_commands.json` (out-of-map, one-line rationale). Test with the contract double: provider answers, provider absent, provider unavailable.
 
 ## Definition of Done
 

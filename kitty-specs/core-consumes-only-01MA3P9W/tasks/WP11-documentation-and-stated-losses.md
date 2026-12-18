@@ -109,6 +109,8 @@ Sources: `analysis-report.md` and `research/post-spec-squad.md` §6. These bind;
 - **Tests to run:** `tests/architectural/test_no_legacy_terminology.py`; check the how-to's commands against the CLI tree.
 - **Requirement refs:** this WP serves the documentation of US2/US6 losses, not C-003; the frontmatter ref stays only as the constraint the docs must not contradict.
 
+- **More stated losses (Operator rulings, round 5):** the 👤 human-in-the-loop marker in `agent tasks status` (it read the deleted profile repository's `sentinel` flag); `profiles` and `agent profile list/get` (only `agent profile show` remains, reading from the provider); `analyze`'s governance alignment when ungoverned.
+
 ## Definition of Done
 
 - [ ] Fragments, guidance and how-to present and consistent with the tree.
