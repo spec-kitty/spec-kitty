@@ -39,6 +39,10 @@ categories:
   logs_telemetry:       { action: do_not_change }
 
 exceptions:
+  # First match wins (rc9 diff_check._exception_for): this entry must precede kitty-specs/**.
+  - path: "kitty-specs/core-consumes-only-01MA3P9W/occurrence_map.yaml"
+    action: manual_review
+    reason: "This Mission's own map: planning fixes made after a WP base reach the lane through the Mission-branch merge"
   - path: "kitty-specs/**"
     action: do_not_change
     reason: "Immutable Mission snapshots"
@@ -57,23 +61,6 @@ exceptions:
   - path: "src/specify_cli/upgrade/migrations/order_manifest.txt"
     action: manual_review
     reason: "Retired migration ids are removed per the R-03 census; the gate requires every remaining entry to resolve"
-
-moves:
-  - from: ["src/charter/hasher.py"]
-    to: "src/kernel/hasher.py"
-    reason: "Utility, not governance (FR-018, research R-04)"
-  - from: ["src/charter/offering/skills"]
-    to: "src/specify_cli/assets/skills"
-    reason: "Core's installed skills move unchanged (FR-018, research R-05)"
-  - from: ["src/charter/offering/templates"]
-    to: "src/specify_cli/assets/templates"
-    reason: "Core's scaffold templates (FR-018)"
-  - from: ["src/charter/offering/schemas/occurrence-map.schema.yaml"]
-    to: "src/specify_cli/assets/schemas/occurrence-map.schema.yaml"
-    reason: "Core's own bulk-edit schema (FR-018)"
-  - from: ["src/charter/activation/invocation_context.py"]
-    to: "src/runtime/invocation_context.py"
-    reason: "Operational context belongs to execution (FR-018, research R-04)"
   # WP01 review (2026-12-18): the deleted package's own data files and the build/CI files the
   # cut removes or edits are in WP01's declared scope; `serialized_keys` is meant for user-project
   # keys and must not block them by extension.
@@ -98,3 +85,20 @@ moves:
   - path: "Makefile"
     action: manual_review
     reason: "sync-packs target and dev-setup call removed (FR-002)"
+
+moves:
+  - from: ["src/charter/hasher.py"]
+    to: "src/kernel/hasher.py"
+    reason: "Utility, not governance (FR-018, research R-04)"
+  - from: ["src/charter/offering/skills"]
+    to: "src/specify_cli/assets/skills"
+    reason: "Core's installed skills move unchanged (FR-018, research R-05)"
+  - from: ["src/charter/offering/templates"]
+    to: "src/specify_cli/assets/templates"
+    reason: "Core's scaffold templates (FR-018)"
+  - from: ["src/charter/offering/schemas/occurrence-map.schema.yaml"]
+    to: "src/specify_cli/assets/schemas/occurrence-map.schema.yaml"
+    reason: "Core's own bulk-edit schema (FR-018)"
+  - from: ["src/charter/activation/invocation_context.py"]
+    to: "src/runtime/invocation_context.py"
+    reason: "Operational context belongs to execution (FR-018, research R-04)"
