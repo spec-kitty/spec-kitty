@@ -1,1 +1,4 @@
 {"event": "started", "invocation_id": "01MA3QY7TASZF83956WWR56AYH", "profile_id": "curator-carla", "action": "classify", "request_text": "Reconcile the cloud environment how-to's network host table with the live SpecKitty allowlist", "actor": "claude", "mode_of_work": "task_execution", "governance_context_hash": "bcbcba30d24d2a2a", "governance_context_available": true, "started_at": "2026-12-18T04:53:07.910004+00:00"}
+{"event": "completed", "invocation_id": "01MA3QY7TASZF83956WWR56AYH", "completed_at": "2026-12-18T04:54:06.407172+00:00", "outcome": "done", "closed_by": "agent"}
+{"event": "artifact_link", "invocation_id": "01MA3QY7TASZF83956WWR56AYH", "at": "2026-12-18T04:54:06.412219+00:00", "kind": "artifact", "ref": "docs/development/how-to/cloud-environment-setup.md"}
+{"event": "commit_link", "invocation_id": "01MA3QY7TASZF83956WWR56AYH", "at": "2026-12-18T04:54:06.413711+00:00", "sha": "6835d876"}
