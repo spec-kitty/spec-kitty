@@ -3,7 +3,7 @@ title: How to fetch, verify and bump the pinned service binaries
 description: Fetch and verify the pinned service builds in a checkout or in CI, work offline, run an unpinned local build, and bump a pin with spec-kitty service vendor.
 doc_status: active
 kind: How-To
-updated: '2026-11-01T00:00:00Z'
+updated: '2026-12-18T00:00:00Z'
 audience:
 - profile: internal/maintainer
   guidance_text: Written for the Maintainer reader.
@@ -17,9 +17,14 @@ Core runs services it does not build: the write service, the Mission Status read
 charter service. Each service releases on its own `service-vX.Y.Z` line in its own repository: the
 events services (write and read) in `spec-kitty-events`
 ([ADR 2026-10-29-1](../../adr/4.x/2026-10-29-1-the-events-domain-and-its-java-services-live-in-spec-kitty-events.md)),
-the charter service in `spec-kitty-charter` (its ADR-0046). A release carries per-OS native
-binaries, a portable jar, and - for the events services - the contract bundles and conformance
-fixtures, each with a SHA-256 digest.
+the charter service in `spec-kitty-charter` (its ADR-0046). A release carries a portable jar,
+native binaries for the targets the service's owner chooses to build, and - for the events
+services - the contract bundles and conformance fixtures, each with a SHA-256 digest. Native builds
+are optional ([ADR 2026-10-22-1](../../adr/4.x/2026-10-22-1-the-java-write-service-is-the-canonical-event-writer.md),
+Amendment 2026-12-18). Where a release has no native build for the host, the service runs as the jar
+on a Java 25 runtime. The owners propose to ship the charter service as a jar only (Charter
+ADR-0090) and to drop the events services' macOS builds (Events ADR-0009); both records are still
+in open pull requests.
 
 A **service pin** is the lockfile `pins/<service>.source.yaml`. It records which released build core
 runs: the tag, the commit it resolves to, the protocol versions, the core version range it needs,
@@ -97,8 +102,8 @@ offline against the shape rules and, online, against the release. Tags follow
 repository must be an `https://` or `file://` URL without credentials.
 
 The release repository defaults per service: `charter-service` to
-`https://github.com/spec-kitty/spec-kitty-charter`, `write-service` and `read-service` to
-`https://github.com/spec-kitty/spec-kitty-events`. An explicit `--repository` wins, and so does the
+`https://github.com/open-kitty/spec-kitty-charter`, `write-service` and `read-service` to
+`https://github.com/open-kitty/spec-kitty-events`. An explicit `--repository` wins, and so does the
 repository already recorded in the pin you are bumping.
 
 On a GitHub `https://` release, every downloaded asset is also checked against the release's build
@@ -127,8 +132,8 @@ written.
 >
 > ```bash
 > sha256sum --check --ignore-missing SHA256SUMS
-> gh attestation verify <downloaded asset> --repo spec-kitty/spec-kitty-charter \
->   --signer-workflow spec-kitty/spec-kitty-charter/.github/workflows/service-release.yml \
+> gh attestation verify <downloaded asset> --repo open-kitty/spec-kitty-charter \
+>   --signer-workflow open-kitty/spec-kitty-charter/.github/workflows/service-release.yml \
 >   --source-ref refs/tags/<tag>
 > ```
 
