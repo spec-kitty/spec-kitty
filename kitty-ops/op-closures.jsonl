@@ -4,3 +4,5 @@
 {"event": "completed", "invocation_id": "01M1XREZBGQTCZWW1X1WB8EBHR", "completed_at": "2026-10-03T04:25:48.370534+00:00", "outcome": "abandoned", "closed_by": "doctor_sweep"}
 {"event": "completed", "invocation_id": "01M1XSSJ92CX6AX0D54AVM3Z5H", "completed_at": "2026-10-03T04:25:49.104223+00:00", "outcome": "abandoned", "closed_by": "doctor_sweep"}
 {"event": "completed", "invocation_id": "01M1XXTXV3NK7P3WAPRA4T6TZG", "completed_at": "2026-10-03T04:25:49.861288+00:00", "outcome": "abandoned", "closed_by": "doctor_sweep"}
+{"event": "completed", "invocation_id": "01M7HF59C2J0YNVA24N42VQNYF", "completed_at": "2026-12-18T05:35:00.020104+00:00", "outcome": "done", "closed_by": "agent"}
+{"event": "completed", "invocation_id": "01M8XDFQQ1E3XGYKMGRRTJFFJF", "completed_at": "2026-12-18T05:35:00.020104+00:00", "outcome": "done", "closed_by": "agent"}
