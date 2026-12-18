@@ -561,6 +561,12 @@
     },
     {
       "gate": "built-links",
+      "source": "changelog/CHANGELOG.md",
+      "target": "../migrations/tracker-egress-refusal.md",
+      "reason": "the egress-refusal migration page moved to archive/migrations/ with the tracker retirement (ADR 2026-12-17-1); the changelog body is never rewritten"
+    },
+    {
+      "gate": "built-links",
       "source": "plans/3-2-x-milestone-roadmap.md",
       "target": "doctrine/manifesto-program-delivery-sequence.md",
       "reason": "broken link inside an immutable history body (pre-existing); the body is never rewritten"
