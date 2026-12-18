@@ -1169,11 +1169,35 @@ def _validate_worktree_state(
     return None
 
 
+#: The refusal for a Mission that recorded no definition: the runtime's code (ADR-0007 D-1a).
+_DEFINITION_NOT_FOUND_CODE = "MISSION_DEFINITION_NOT_FOUND"
+
+
+def _unrecorded_definition_refusal(mission_dir: Path, mission_slug: str) -> list[str] | None:
+    """Guidance refusing review readiness when the Mission recorded no definition, else ``None``.
+
+    Whether a Mission produces code is a capability its recorded definition
+    declares (R-10); without one the question has no answer, so readiness
+    refuses as the runtime does instead of skipping the lane check
+    (ADR-0007 D-1a: nothing fails open).
+    """
+    from runtime.next.mission_definition import FROZEN_DEFINITION_DIRNAME, frozen_definition  # noqa: PLC0415
+
+    if frozen_definition(mission_dir) is not None:
+        return None
+    return [
+        f"{_DEFINITION_NOT_FOUND_CODE}: Mission {mission_slug!r} records no mission-type definition "
+        f"({mission_dir / FROZEN_DEFINITION_DIRNAME} is absent), so whether it produces code is unknown.",
+        f"Record one with: spec-kitty mission-type record {mission_slug} <definition-path>",
+    ]
+
+
 def _is_code_producing(mission_dir: Path) -> bool:
     """Whether the Mission produces committed code — a capability its recorded definition declares (R-10).
 
     Never the ``software-dev`` family name: a definition that declares the
-    work-package steps is code-producing; any other, or none recorded, is not.
+    work-package steps is code-producing. Callers refuse an unrecorded Mission
+    first (:func:`_unrecorded_definition_refusal`).
     """
     from runtime.next.mission_definition import frozen_definition  # noqa: PLC0415
 
@@ -1251,6 +1275,10 @@ def _validate_ready_for_review(
     )
 
     feature_dir = placement_seam(main_repo_root, mission_slug, owned=owned).read_dir(MissionArtifactKind.RESEARCH)
+
+    unrecorded = _unrecorded_definition_refusal(feature_dir, mission_slug)
+    if unrecorded is not None:
+        return False, unrecorded
 
     # Detect mission type from feature's meta.json
     mission_type = get_mission_type(feature_dir)

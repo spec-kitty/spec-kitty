@@ -8,6 +8,7 @@ from __future__ import annotations
 
 from collections.abc import Callable
 import subprocess
+import shutil
 from pathlib import Path
 from unittest.mock import Mock, patch
 
@@ -105,6 +106,7 @@ class TestValidateReadyForReview:
         # Create feature directory
         feature_dir = tmp_path / "kitty-specs" / "008-research"
         feature_dir.mkdir(parents=True)
+        record_mission_type(feature_dir, "research")
 
         # Simulate uncommitted research artifacts
         mock_run.side_effect = _git_status_only(
@@ -137,6 +139,7 @@ class TestValidateReadyForReview:
         # Create feature directory
         feature_dir = tmp_path / "kitty-specs" / "008-research"
         feature_dir.mkdir(parents=True)
+        record_mission_type(feature_dir, "research")
 
         # Simulate no uncommitted changes
         mock_run.return_value = _status_z("")
@@ -162,6 +165,34 @@ class TestValidateReadyForReview:
         assert "worktree" in guidance_text.lower()
         assert "M src/main.py" in guidance_text
         assert "spec-kitty safe-commit" in guidance_text
+
+    def test_unrecorded_mission_is_refused_not_waved_through(self, tmp_path: Path):
+        """A Mission with no recorded definition is refused, never treated as non-code (ADR-0007 D-1a)."""
+        from runtime.next.mission_definition import FROZEN_DEFINITION_DIRNAME
+        from specify_cli.cli.commands.agent.tasks import _validate_ready_for_review
+
+        repo, worktree = _real_lane_mission(tmp_path, _SOFTWARE_SLUG)
+        shutil.rmtree(repo / "kitty-specs" / _SOFTWARE_SLUG / FROZEN_DEFINITION_DIRNAME)
+        # A lane with nothing implemented: without the refusal this would pass review.
+        is_valid, guidance = _validate_ready_for_review(repo, _SOFTWARE_SLUG, "WP01", force=False)
+
+        assert is_valid is False
+        text = "\n".join(guidance)
+        assert "MISSION_DEFINITION_NOT_FOUND" in text
+        assert f"spec-kitty mission-type record {_SOFTWARE_SLUG}" in text
+        assert worktree.is_dir()
+
+    def test_recorded_code_producing_mission_still_gets_its_lane_check(self, tmp_path: Path):
+        """Positive control: with the definition recorded, the lane check runs and passes on real work."""
+        from specify_cli.cli.commands.agent.tasks import _validate_ready_for_review
+
+        repo, worktree = _real_lane_mission(tmp_path, _SOFTWARE_SLUG)
+        _commit_in_worktree(worktree, "x = 2\n")
+
+        is_valid, guidance = _validate_ready_for_review(repo, _SOFTWARE_SLUG, "WP01", force=False)
+
+        assert is_valid is True, guidance
+        assert not any("MISSION_DEFINITION_NOT_FOUND" in line for line in guidance)
 
     def test_softwaredev_no_commits_blocks_review(self, tmp_path: Path):
         """A clean lane worktree with no commits beyond the target blocks review."""
@@ -190,6 +221,7 @@ class TestValidateReadyForReview:
         # Create feature directory
         feature_dir = tmp_path / "kitty-specs" / "008-research"
         feature_dir.mkdir(parents=True)
+        record_mission_type(feature_dir, "research")
 
         # Simulate only WP status files modified (should be filtered out)
         mock_run.side_effect = _git_status_only(" M kitty-specs/008-research/tasks/WP01-task.md\n")
