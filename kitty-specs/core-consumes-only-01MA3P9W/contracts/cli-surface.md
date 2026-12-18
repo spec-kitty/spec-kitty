@@ -9,6 +9,7 @@ The externally visible surface this Mission adds, changes or removes. The codes 
 | `spec-kitty init --mission-type <path>` (repeatable) | Validates and copies each named definition (a directory, or a `.tar.gz` / `.zip` archive of mission-type directories) into `.kittify/mission-types/<id>/`. No fetching, no default | `MISSION_DEFINITION_*` (existing family); `MISSION_DEFINITION_DUPLICATE` |
 | `spec-kitty mission-type add <path>` | Same as above, after `init` | as above |
 | `spec-kitty mission-type record <mission> <path>` | Salvage: records a supplied definition into an unfinished Mission that has none, with provenance `recorded_after_creation: true` | `MISSION_DEFINITION_*`; `SALVAGE_STEP_NOT_IN_DEFINITION`; `MISSION_ALREADY_RECORDED` |
+| `spec-kitty agent profile show <id>` | Returns the agent profile in force in the established activation (provider read), "no provider established", or the provider's named unavailability; nothing local (FR-020) | `CHARTER_*` unavailable codes (existing); the no-provider code `charter context` uses (FR-012) |
 | `spec-kitty upgrade --in-flight wait\|salvage` | Required when unfinished Missions without a recorded definition exist. `wait` exits without change; `salvage` proceeds | `UPGRADE_IN_FLIGHT_MISSIONS` (upgrade module) |
 
 ## Changed
@@ -17,7 +18,7 @@ The externally visible surface this Mission adds, changes or removes. The codes 
 |---|---|---|
 | `agent mission create` | Takes its definition only from the provider (governed) or from `.kittify/mission-types/<id>/` (ungoverned). Refuses when none is supplied | `MISSION_DEFINITION_NOT_FOUND` (existing); provider `CHARTER_*` (existing) |
 | `upgrade` | Reports which incumbent governance paths exist (existence only), says they will no longer be consumed, and explains the re-authoring and Charter establishment route (Open Packs for reusable material, a project-local pack for project-specific material). Informational only: no stop, no confirmation, no acknowledgement state; files unchanged. Human and `--json` (`incumbent_governance_paths`: list of paths) | none (a notice, not a refusal) |
-| `agent mission create`, `next`, `implement`, `review` in a governed project, provider unavailable | Refuse: they require the provider's input. Absent `on_unavailable` and explicit `refuse` have the same semantics; Core adds no policy keys (Captain's `on_unavailable` ruling, wayfinder#83). `status`, `doctor`, `upgrade`, `migrate ledger` and `charter context` (which reports the unavailability) stay usable | `CHARTER_*` unavailable codes (existing) |
+| `agent mission create`, `next`, `implement`, `review` in a governed project, provider unavailable | Refuse: they require the provider's input. Absent `on_unavailable` and explicit `refuse` have the same semantics; Core adds no policy keys (Operator's `on_unavailable` ruling, wayfinder#83). `status`, `doctor`, `upgrade`, `migrate ledger` and `charter context` (which reports the unavailability) stay usable | `CHARTER_*` unavailable codes (existing) |
 | Definition loading | Refuses any field it does not execute, at top level and step level; lists the fields it carries as written | `MISSION_DEFINITION_UNSUPPORTED_FIELD` (definition family) |
 | `spec-kitty charter context --action <a> [--include <k:id>]` | Returns the provider's answer, its named unavailability, or "no provider established". Never local material | existing provider codes |
 | `dispatch`, `profile-invocation complete` | Work without the governance engine. `--profile` is recorded as stated with `profile_verified: false`, and no guidance is loaded | none new |
@@ -29,6 +30,7 @@ Pinned before deletion in `tests/architectural/data/removed_commands.json` (WP01
 - `charter` subcommands other than `context`: activate, deactivate, interview, generate, synthesize, status, pack and org groups, presets;
 - `doctor charter-packs` and the profile-health checks;
 - `agent retrospect synthesize`;
+- `profiles` and `agent profile list` / `get` (`agent profile show` is re-added, reading from the provider, FR-020); `doctor mission-type`; `migrate activation-ledger`, `charter-encoding`, `rewrite-opposed-by`;
 - any other command whose only backend is deleted, named in the pinned file.
 
 Build evidence (FR-002), not a CLI command: the `make sync-packs` target and its scripts are removed; recorded in `deletion_set.json`.

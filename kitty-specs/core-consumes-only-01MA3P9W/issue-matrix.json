@@ -32,7 +32,7 @@
       "sc": null,
       "scope": null,
       "source_file": "spec.md",
-      "title": "<fill at WP-implementation time>",
+      "title": "Wayfinder PR #74: governance responsibility transfer proposal (source)",
       "verdict": "not-applicable",
       "wp": null
     },
@@ -80,7 +80,7 @@
       "sc": null,
       "scope": null,
       "source_file": "spec.md",
-      "title": "<fill at WP-implementation time>",
+      "title": "PR #8333 (kept untouched, C-002)",
       "verdict": "not-applicable",
       "wp": null
     },
@@ -92,7 +92,7 @@
       "sc": null,
       "scope": null,
       "source_file": "spec.md",
-      "title": "<fill at WP-implementation time>",
+      "title": "PR #8334 (kept untouched, C-002)",
       "verdict": "not-applicable",
       "wp": null
     }

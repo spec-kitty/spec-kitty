@@ -41,19 +41,12 @@
 ### Incumbent governance paths (existence only; Core never reads contents)
 
 The fixed list (spec Domain Language): `.kittify/charter/charter.md`, `.kittify/charter/charter.yaml`, `.kittify/charter/graph.yml`, `.kittify/charter/interview/`, `.kittify/charter/provenance/`, `.kittify/charter/synthesis-manifest.yaml`, `.kittify/charter/activation.yaml`, `.kittify/charter-packs/`. Existence only.
-- **The fixed list**:
-  - `.kittify/charter/charter.md`;
-  - `.kittify/charter/interview/`;
-  - `.kittify/charter/synthesis-manifest.yaml`;
-  - `.kittify/charter-packs/`;
-  - an org pack registered in `.kittify/config.yaml`;
-  - `.kittify/charter/activation.yaml`.
 - **Used by**: `upgrade`'s informational notice only (FR-008). No content inspection, no comparison with any `init` seed, no inference of applicability, no stored acknowledgement. No work command reads them; nothing refuses on them.
 - **After the cut**: inert records the team re-authors as pack material (Open Packs for reusable material, a project-local pack for project-specific material) for Charter to establish.
 
 ### Provider pointer
 - **Where**: `.kittify/charter/charter-service.json` (First Contact's file).
-- **Read by Core**: presence, `activation_id`, `revision`. `on_unavailable` is not Core's policy key: for operations requiring the provider's input, absent and `refuse` mean the same (refuse); any `report`-style continuation is for Charter/First Contact to define (Captain's ruling, wayfinder#83).
+- **Read by Core**: presence, `activation_id`, `revision`. `on_unavailable` is not Core's policy key: for operations requiring the provider's input, absent and `refuse` mean the same (refuse); any `report`-style continuation is for Charter/First Contact to define (Operator's ruling, wayfinder#83).
 - **States** (D-3):
   - not established;
   - established and answering;

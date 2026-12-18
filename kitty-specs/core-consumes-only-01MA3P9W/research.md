@@ -12,7 +12,7 @@ The evidence behind the spec is in Wayfinder PR #74, proposal §9, and in the sq
   - WP05 rewrites the gates and qualifies the cut tree.
 
   They run as a strict sequence on one lane, declared codebase-wide. The tree may be red from WP01 until WP05. Replacement behaviour (explicit supply, closed-world definitions, the governed seam, shells, in-flight handling, docs) follows in phase 2, on the qualified tree.
-- **Rationale**: the Captain's correction (removal before replacement), RC9 as the instrument, and the post-tasks squad. An earlier breakdown cut importers subsystem by subsystem while the package still existed. That kept the old and new code side by side for eight work packages, needed duplicate asset trees, and left about 280 tests and seven importers with no owner. Its import-blocked acceptance tests could not pass before the end (research/post-spec-squad.md §5).
+- **Rationale**: the Operator's correction (removal before replacement), RC9 as the instrument, and the post-tasks squad. An earlier breakdown cut importers subsystem by subsystem while the package still existed. That kept the old and new code side by side for eight work packages, needed duplicate asset trees, and left about 280 tests and seven importers with no owner. Its import-blocked acceptance tests could not pass before the end (research/post-spec-squad.md §5).
 - **Alternatives**:
   - *Strangle import by import with the package present*: rejected for the reasons above.
   - *One literal change*: rejected, because it cannot be reviewed alongside the replacement work.
@@ -37,7 +37,7 @@ The evidence behind the spec is in Wayfinder PR #74, proposal §9, and in the sq
 - **Effects**: the consolidated migration targets 4.0.0 and carries only effects post-retirement Core needs. The candidate today is removing pack-rendered command copies of removed commands (FR-011). It never touches incumbent governance paths.
 - **Rationale**: the guarantee is an upgrade path and an audit trail, not the incumbent's transforms (squad §4 rows 3, 5, 6).
 - **Alternatives**:
-  - *Raise the floor to rc9*: superseded by the Captain's answer.
+  - *Raise the floor to rc9*: superseded by the Operator's answer.
   - *Tombstones*: rejected. The ledger's retired records already keep history.
 
 ## R-04 Where moved code lives
@@ -84,7 +84,7 @@ The evidence behind the spec is in Wayfinder PR #74, proposal §9, and in the sq
   - `--in-flight salvage`: proceed.
 
   After salvage, `spec-kitty mission-type record <mission> <path>` records a supplied definition into an unfinished Mission, with `recorded_after_creation: true` in its provenance. A Mission whose current step is absent from that definition is refused by name.
-- **Rationale**: the Captain's answer, as specified in US5.
+- **Rationale**: the Operator's answer, as specified in US5.
 - **Alternatives**: *guess the definition from the Mission's `mission_type`*: rejected. That is the silent fallback D-1a forbids.
 
 ## R-10 The code-producing capability
@@ -113,6 +113,6 @@ Retrospective policy, currently read from `charter.yaml`, becomes Core's default
 
 ## Open questions (not blocking)
 
-- **Installer placement** (aggregator or Charter service): with the Captain through the dispatcher. It is outside Core (C-007).
-- **Ownership of the pointer key `on_unavailable`**: FR-017 reads it as R-3 answers. Ownership moving to the pointer schema's owner is open as open-kitty/wayfinder#83 (Captain ruling 2026-12-18: absent equals refuse for operations needing the input; Core adds no policy keys).
+- **Installer placement** (aggregator or Charter service): with the Operator through the dispatcher. It is outside Core (C-007).
+- **Ownership of the pointer key `on_unavailable`**: FR-017 reads it as R-3 answers. Ownership moving to the pointer schema's owner is open as open-kitty/wayfinder#83 (Operator ruling 2026-12-18: absent equals refuse for operations needing the input; Core adds no policy keys).
 - **`agent profile show/list`**: with no provider they report "no provider established". Whether Open Packs keeps naming them is Open Packs'.

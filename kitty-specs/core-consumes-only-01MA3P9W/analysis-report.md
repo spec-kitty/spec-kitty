@@ -158,7 +158,7 @@ FR-008 has left WP08 and joined WP10, matching T044.
 | NFR-001 … NFR-004 | Yes | WP05; WP08; WP06/07/08/10; WP05 | |
 | SC-001 … SC-006 | Yes | as above | SC-004 second sentence uncovered (C1) |
 
-**Charter Alignment Issues:** none at critical or high. The ATDD-First deviation and the version override are recorded Captain rulings, carried in the plan's Charter Check. L3 is a residual of the waiver's own condition.
+**Charter Alignment Issues:** none at critical or high. The ATDD-First deviation and the version override are recorded Operator rulings, carried in the plan's Charter Check. L3 is a residual of the waiver's own condition.
 
 **Unmapped Tasks:** none. T044 maps to FR-008.
 

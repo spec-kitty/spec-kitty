@@ -110,7 +110,7 @@ Sources: `analysis-report.md` and `research/post-spec-squad.md` §6. These bind;
 
 - **Edge case:** a supplied definition whose id does not match its directory is refused with a stable code (NFR-003), shown in human and `--json` output.
 - **Append** the new commands to `tests/architectural/data/added_commands.json`, whose entries are `{path, option?, wp}` (a command path, and for a new option on an existing command the option): `{path: "mission-type add", wp: WP06}`, `{path: "init", option: "--mission-type", wp: WP06}`. Re-run WP05's T022(b) check after this WP.
-- **No provisioning:** nothing here bundles, fetches or registers a pack; supply copies only the definition the operator names (Captain's installer ruling: provisioning is Charter's).
+- **No provisioning:** nothing here bundles, fetches or registers a pack; supply copies only the definition the operator names (Operator's installer ruling: provisioning is Charter's).
 - **Tests to run:** `tests/integration/test_explicit_supply_journey.py`, `tests/specify_cli/cli/commands/test_mission_type_supply.py`, `tests/next/`, and the test files of every module touched.
 
 ## Definition of Done

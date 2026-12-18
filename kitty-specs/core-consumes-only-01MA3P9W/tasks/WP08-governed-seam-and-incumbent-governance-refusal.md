@@ -9,6 +9,7 @@ requirement_refs:
 - NFR-002
 - NFR-003
 - SC-004
+- FR-020
 planning_base_branch: feat/core-consumes-only
 merge_target_branch: feat/core-consumes-only
 branch_strategy: Planning artifacts for this mission were generated on feat/core-consumes-only. During /spec-kitty.implement this WP may branch from a dependency-specific base, but completed changes must merge back into feat/core-consumes-only unless the human explicitly redirects the landing branch.
@@ -16,6 +17,8 @@ subtasks:
 - T032
 - T033
 - T043
+- T045
+- T046
 phase: Phase 2 - Replacement
 history:
 - at: '2026-12-18T05:46:43Z'
@@ -24,6 +27,7 @@ history:
 agent_profile: python-pedro
 authoritative_surface: src/specify_cli/core/governance_provider.py
 create_intent:
+- src/specify_cli/cli/commands/agent/profile.py
 - tests/core/provider_double.py
 - tests/integration/test_governed_seam.py
 execution_mode: code_change
@@ -42,6 +46,8 @@ owned_files:
 - tests/core/test_governance_provider.py
 - tests/core/provider_double.py
 - tests/integration/test_governed_seam.py
+- src/specify_cli/services/policies.py
+- src/specify_cli/cli/commands/agent/profile.py
 role: implementer
 tags: []
 task_type: implement
@@ -72,7 +78,7 @@ Then load the action context yourself: `spec-kitty charter context --action impl
 ## Objectives & Success Criteria
 
 - D-3 holds against a contract double: operations requiring the provider's input refuse while it is unavailable (absent `on_unavailable` == `refuse`), inspection and recovery stay usable, one step-scoped consultation happens before the advance, and `charter context` answers nothing locally.
-- FR-008's refusal is retired (Captain, round 4): incumbent governance paths are only reported by `upgrade` (WP10). This WP builds no incumbent detection, predicate, seeds or refusal code.
+- FR-008's refusal is retired (Operator, round 4): incumbent governance paths are only reported by `upgrade` (WP10). This WP builds no incumbent detection, predicate, seeds or refusal code.
 
 ## Context & Constraints
 
@@ -98,7 +104,7 @@ Then load the action context yourself: `spec-kitty charter context --action impl
 
 ### Subtask T032 – The provider states (R-3 as refined by the `on_unavailable` ruling)
 
-Purpose: FR-017. Captain's ruling (dispatcher, 2026-12-18; spec Decisions recorded; open-kitty/wayfinder#83): "distinguish operational failure handling from governance exemptions. Core may own the former, not the latter. For the current integration, absence and explicit `refuse` should have equivalent semantics for operations requiring the unavailable input. Unrelated inspection and recovery remain usable."
+Purpose: FR-017. Operator's ruling (dispatcher, 2026-12-18; spec Decisions recorded; open-kitty/wayfinder#83): "distinguish operational failure handling from governance exemptions. Core may own the former, not the latter. For the current integration, absence and explicit `refuse` should have equivalent semantics for operations requiring the unavailable input. Unrelated inspection and recovery remain usable."
 
 - Operations requiring the provider's input (create; next, implement, review) refuse while the provider is unavailable, whether `on_unavailable` is absent or `refuse`.
 - An explicit provider refusal refuses; an unreadable pointer is unavailable.
@@ -126,6 +132,15 @@ Tests:
 - With a double that answers the project question but refuses the step question, `next` refuses before advancing, and the run state is unchanged.
 - `implement` and `review` consult once (the counting double).
 
+### Subtask T045 – `agent profile show` through the provider (FR-020)
+
+Add `spec-kitty agent profile show <id>` (human and `--json`). Governed: read the profile in force in the pointer's activation through the provider seam (Charter `GET /api/v1/activations/{activation}/artifacts/agent_profile/{id}`); add that one read to `core/governance_provider.py` beside `consult`, keeping existing public functions stable (C-002). No provider: "no provider established" with the same stable code `charter context` uses (FR-012, NFR-003), non-zero exit. Unavailable: the `CHARTER_*` code, refuse (on_unavailable ruling). No local store, list or browse. Append both `agent profile` (group) and `agent profile show` to `tests/architectural/data/added_commands.json` (create it if WP06 has not; WP05's rule is `tree == base − removed + added`, and `removed_commands.json` holds both). Tests with the contract double: answers, absent, unavailable; an ungoverned fixture with a stale local profile and a sentinel never shows the sentinel.
+
+### Subtask T046 – `analyze` without a provider; Charter launch residue
+
+- `analyze` gets governance only through T043's consultation. When no provider is established, the analyze step's rendered guidance carries the line "No provider established: no governance alignment checked." (the same render path `render(NotEstablished)` uses), so the report can say so. Test: ungoverned `next` at the analyze step shows the line; governed shows the provider's answer instead. Core holds no alignment or severity rule.
+- Remove the never-enabled `CHARTER_SERVICE` launch policy and `_charter_service_args` from `src/specify_cli/services/policies.py`, and any test pinning it; write and read service policies unchanged.
+
 ## Implementation Guidance
 
 Keep `governance_provider.py`'s public functions stable for #8334 (C-002).
@@ -141,11 +156,18 @@ Sources: `analysis-report.md`, `research/post-spec-squad.md` §6–§7. These bi
 - **Ownership:** `prompt_builder.py` and the advance path (`runtime_bridge.py`, `runtime_bridge_engine.py`) are this WP's; `runtime_bridge_cores.py` and `runtime_bridge_composition.py` are WP07's (out-of-map edit with rationale if needed).
 - **Tests to run:** `tests/core/test_governance_provider.py`, `tests/integration/test_governed_seam.py`, `tests/next/`, `tests/runtime/`, and the test files of every module touched.
 
+- **Charter launch residue (Operator ruling 2026-12-18: Charter retires native-image and ships a JVM jar; Charter's own installer provisions it).** Remove the `CHARTER_SERVICE` launch policy recorded "for shape only" (`launchable=False`) in `src/specify_cli/services/policies.py`, with its `_charter_service_args` and any test that pins it. Core never launches, pins or provisions Charter; it reads the pointer and talks to the endpoint named there. Keep the write and read service policies unchanged.
+
+- **`analyze` and governance (Operator ruling 2026-12-18, round 5).** `analyze` gets governance input only through this WP's one step-scoped consultation (T043), like any other step. Ungoverned: its report says plainly "no provider established: no governance alignment checked". Core keeps no charter-alignment or severity rule of its own; a rule such as "governance conflicts are CRITICAL" lives in the governance material the provider returns.
+- **Thin profile read (Operator ruling 2026-12-18, round 5).** Add `spec-kitty agent profile show <id>`: governed, it asks the provider for that profile and prints it (human and `--json`); with no provider it says "no provider established" and exits non-zero with a stable code; an unavailable provider follows the `on_unavailable` ruling (refuse). No local profile store, no list or browse. Append `agent profile show` to `tests/architectural/data/added_commands.json` (out-of-map, one-line rationale). Test with the contract double: provider answers, provider absent, provider unavailable.
+
 ## Definition of Done
 
 - [ ] FR-012, FR-017, NFR-002 tests pass with controls, through the CLI.
 - [ ] No incumbent-governance detection, seeds or refusal code exist in Core.
 - [ ] T043's base-revision run is recorded with the behavioural failure reason.
+- [ ] T045: `agent profile show` tests pass with the double (answers, absent, unavailable, sentinel control); both paths in `added_commands.json`.
+- [ ] T046: ungoverned analyze guidance carries the no-alignment line (test); `CHARTER_SERVICE` gone.
 
 ## Risks
 

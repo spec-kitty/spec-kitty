@@ -120,6 +120,8 @@ Sources: `analysis-report.md` and `research/post-spec-squad.md` §6. These bind;
 - **T010 is a regression guard for FR-003**, not proof that no incumbent path exists (it also passes on the base revision since #8316). FR-003's non-vacuity comes from WP05's capability evidence.
 - **Tests to run:** `tests/next/test_recorded_definition_only.py`, `tests/integration/test_recorded_mission_definition_journey.py`, `tests/runtime/`, `tests/next/`, plus the test files of every module you touch.
 
+- **Operator ruling (round 5), added during implementation:** review readiness refuses a Mission with no recorded definition with `MISSION_DEFINITION_NOT_FOUND` and the `mission-type record` remedy (added by WP10); it never treats it as not code-producing. Implemented in de2c2e9b.
+
 ## Definition of Done
 
 - [ ] `spec-kitty --help` and the listed commands' `--help` start with the package absent (WP03 may still be needed for other commands).

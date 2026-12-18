@@ -11,7 +11,7 @@ There are no compatibility shims or bridging infrastructure for the incumbent (C
 
 ## Engineering alignment (planning questions)
 
-No separate planning interview was held. The Captain directed "run the post-spec squad, then plan" and answered every question this plan depends on (spec, "Decisions recorded"). The remaining choices are implementation choices, settled here with their rationale in [research.md](./research.md). None of them is a Captain decision; the one open question that is not Core's (installer placement) is with the Captain through the dispatcher and does not block this plan.
+No separate planning interview was held. The Operator directed "run the post-spec squad, then plan" and answered every question this plan depends on (spec, "Decisions recorded"). The remaining choices are implementation choices, settled here with their rationale in [research.md](./research.md). None of them is an Operator decision; the one open question that is not Core's (installer placement) is with the Operator through the dispatcher and does not block this plan.
 
 ## Technical Context
 
@@ -52,14 +52,14 @@ Core's charter (`.kittify/charter/charter.md`) and CLAUDE.md, against this plan:
 | Single canonical authority (DIRECTIVE_044) | One source of Mission Type definitions (the recorded copy). One retirement path for migrations (the ledger's retired records, through an ADR amendment, FR-019). Error codes are added to their existing owners (NFR-003) |
 | Shipped migrations are never edited | Retired by removal with history kept (FR-006, FR-019); none is edited |
 | Architectural gate discipline | `test_layer_rules`, `test_pyproject_shape`, `test_packaging_safety` and `ci-module-registry.yml` change in the same change as the package removal. The `charter` layer leaves the enforced chain, which becomes `kernel <- {glossary, runtime, mission_runtime} <- specify_cli`. No gate is disabled; each gate that pinned the removed layer is rewritten or retired with it |
-| ATDD-first, purpose before proxy | **Architect-approved waiver of strict ATDD-first for this Mission (Captain, 2026-12-18; spec Decisions recorded).** WP01–WP04 rely on the baseline pinned before deletion and WP05's qualification checks; WP06–WP10 use test-first where it gives design feedback or stronger evidence. The named evidence checks stay (including FR-017, FR-014's inverse case), each naming its base and showing the behavioural failure reason. Acceptance tests drive the production entry point. Tests that pinned the incumbent's wording or structure are retired with it, never kept green by shims |
+| ATDD-first, purpose before proxy | **Architect-approved waiver of strict ATDD-first for this Mission (Operator, 2026-12-18; spec Decisions recorded).** WP01–WP04 rely on the baseline pinned before deletion and WP05's qualification checks; WP06–WP10 use test-first where it gives design feedback or stronger evidence. The named evidence checks stay (including FR-017, FR-014's inverse case), each naming its base and showing the behavioural failure reason. Acceptance tests drive the production entry point. Tests that pinned the incumbent's wording or structure are retired with it, never kept green by shims |
 | Test policy (blast radius, no full suite in Mission work) | Per work package: `make test-fast`, the owning subsystems' directories, and the specific architectural gate files touched (`NO_FULL_HEAVY_SUITES_IN_MISSION`) |
 | Terminology | "Mission", never "feature". The overloaded word "charter" is named by sense (spec Domain Language) |
 | ruff, mypy, format gates | Zero new findings; `make format-check-files` on touched files |
 | Draft-PR-first, operator merges | Work lands on `feat/core-consumes-only` through the Mission; the PR to `main` is a draft for the operator |
-| No version numbers in scope | **Overridden for this Mission by Captain ruling (2026-12-18):** WP10 sets the project to 4.0.0 so the consolidated migration is selected (the registry treats the installed version as an upper bound) |
+| No version numbers in scope | **Overridden for this Mission by Operator ruling (2026-12-18):** WP10 sets the project to 4.0.0 so the consolidated migration is selected (the registry treats the installed version as an upper bound) |
 
-**Status: passes with two recorded Captain rulings** (the ATDD-first waiver and the version-rule override above). One recorded tension, not a violation: the charter's own "Charter Activation and Doctrine Integrity Model" section, and CLAUDE.md's matching sections, describe the machinery this Mission removes. They are rewritten in the documentation concern (IC-09), not kept as stale guidance.
+**Status: passes with two recorded Operator rulings** (the ATDD-first waiver and the version-rule override above). One recorded tension, not a violation: the charter's own "Charter Activation and Doctrine Integrity Model" section, and CLAUDE.md's matching sections, describe the machinery this Mission removes. They are rewritten in the documentation concern (IC-09), not kept as stale guidance.
 
 ## Project Structure
 
@@ -112,7 +112,7 @@ docs/adr/4.x/2026-10-17-1-explicit-migration-ledger.md   # amended (FR-019)
 
 ## Complexity Tracking
 
-No unjustified Charter Check deviation. The two deviations are Captain rulings recorded in the spec's Decisions: the ATDD-first waiver (a technique, not the assurance obligations) and the version-number override (4.0.0, WP10).
+No unjustified Charter Check deviation. The two deviations are Operator rulings recorded in the spec's Decisions: the ATDD-first waiver (a technique, not the assurance obligations) and the version-number override (4.0.0, WP10).
 
 ## Implementation Concern Map
 

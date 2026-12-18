@@ -40,9 +40,9 @@ categories:
 
 exceptions:
   # First match wins (rc9 diff_check._exception_for): this entry must precede kitty-specs/**.
-  - path: "kitty-specs/core-consumes-only-01MA3P9W/occurrence_map.yaml"
+  - path: "kitty-specs/core-consumes-only-01MA3P9W/**"
     action: manual_review
-    reason: "This Mission's own map: planning fixes made after a WP base reach the lane through the Mission-branch merge"
+    reason: "This Mission's own live planning directory (map, tracers, research): planning fixes made after a WP base reach the lane through the Mission-branch merge. The snapshot rule below protects other, finished Missions"
   - path: "kitty-specs/**"
     action: do_not_change
     reason: "Immutable Mission snapshots"
@@ -57,7 +57,7 @@ exceptions:
     reason: "Released changelog history; new fragments go to docs/changelog/unreleased/"
   - path: ".kittify/charter/**"
     action: do_not_change
-    reason: "Project directory, not the Python package; holds the provider pointer and incumbent files FR-008 detects"
+    reason: "Project directory, not the Python package; holds the provider pointer and the incumbent governance paths `upgrade` reports by existence (FR-008)"
   - path: "src/specify_cli/upgrade/migrations/order_manifest.txt"
     action: manual_review
     reason: "Retired migration ids are removed per the R-03 census; the gate requires every remaining entry to resolve"
