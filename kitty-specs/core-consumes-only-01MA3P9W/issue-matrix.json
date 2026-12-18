@@ -12,6 +12,18 @@
       "verdict": "not-applicable",
       "wp": null
     },
+    "#4998": {
+      "evidence_ref": "#4998: CRLF skill-frontmatter fix; WP01 carries its .gitattributes eol rule to the moved skills (b8deb0bc..76a6197a); cited as context, no new work owed",
+      "fr": null,
+      "nfr": null,
+      "repo": null,
+      "sc": null,
+      "scope": null,
+      "source_file": null,
+      "title": null,
+      "verdict": "not-applicable",
+      "wp": null
+    },
     "#74": {
       "evidence_ref": "open-kitty/wayfinder PR #74: the research proposal this Mission implements; a PR in another repository, cited as source, owes no work here",
       "fr": null,
