@@ -1,0 +1,200 @@
+{
+  "version": 1,
+  "mission_slug": "core-consumes-only-01MA3P9W",
+  "mission_id": "01MA3P9WBX76V126GXP3PZ0XTM",
+  "mission_branch": "kitty/mission-core-consumes-only-01MA3P9W",
+  "target_branch": "feat/core-consumes-only",
+  "lanes": [
+    {
+      "lane_id": "lane-a",
+      "wp_ids": [
+        "WP01",
+        "WP02",
+        "WP03",
+        "WP04",
+        "WP05",
+        "WP06",
+        "WP07",
+        "WP08",
+        "WP09",
+        "WP10"
+      ],
+      "write_scope": [
+        ".github/**",
+        ".github/actions/**",
+        "Makefile",
+        "docs/adr/4.x/2026-10-17-1-explicit-migration-ledger.md",
+        "hatch_build.py",
+        "packs/built-in.source.yaml",
+        "pyproject.toml",
+        "scripts/**",
+        "scripts/sync_packs.py",
+        "src/charter/**",
+        "src/glossary/**",
+        "src/kernel/**",
+        "src/runtime/**",
+        "src/runtime/invocation_context.py",
+        "src/runtime/next/mission_definition.py",
+        "src/specify_cli/**",
+        "src/specify_cli/.contextive/**",
+        "src/specify_cli/assets/**",
+        "src/specify_cli/assets/commands/**",
+        "src/specify_cli/charter_pack_synthesizer/**",
+        "src/specify_cli/charter_packs/**",
+        "src/specify_cli/charter_runtime/**",
+        "src/specify_cli/cli/commands/accept.py",
+        "src/specify_cli/cli/commands/agent/mission_create.py",
+        "src/specify_cli/cli/commands/agent/workflow.py",
+        "src/specify_cli/cli/commands/agent/workflow_executor.py",
+        "src/specify_cli/cli/commands/charter/**",
+        "src/specify_cli/cli/commands/consolidate.py",
+        "src/specify_cli/cli/commands/init.py",
+        "src/specify_cli/cli/commands/migrate/**",
+        "src/specify_cli/cli/commands/migrate_cmd.py",
+        "src/specify_cli/cli/commands/mission_type.py",
+        "src/specify_cli/cli/commands/mission_type_record.py",
+        "src/specify_cli/cli/commands/next_cmd.py",
+        "src/specify_cli/cli/commands/upgrade.py",
+        "src/specify_cli/core/governance_provider.py",
+        "src/specify_cli/drg_writers/**",
+        "src/specify_cli/lanes/lane_packs.py",
+        "src/specify_cli/migration/**",
+        "src/specify_cli/mission_step_contracts/**",
+        "src/specify_cli/review/gate_bindings.py",
+        "src/specify_cli/skills/command_installer.py",
+        "src/specify_cli/skills/command_renderer.py",
+        "src/specify_cli/upgrade/**",
+        "src/specify_cli/upgrade/in_flight.py",
+        "src/specify_cli/upgrade/migrations/m_4_0_0_retire_incumbent_governance.py",
+        "tests/**",
+        "tests/_support/**",
+        "tests/_support/fixtures/open_packs/**",
+        "tests/architectural/**",
+        "tests/architectural/data/**",
+        "tests/architectural/test_migration_order_manifest.py",
+        "tests/charter/**",
+        "tests/charter_offering/**",
+        "tests/charter_pack_synthesizer/**",
+        "tests/conftest.py",
+        "tests/core/fixtures/init_seeds/**",
+        "tests/core/provider_double.py",
+        "tests/core/test_governance_provider.py",
+        "tests/cross_cutting/packaging/test_packaging_safety.py",
+        "tests/integration/test_explicit_supply_journey.py",
+        "tests/integration/test_governed_seam.py",
+        "tests/integration/test_incumbent_governance_refusal.py",
+        "tests/migrate/**",
+        "tests/next/test_mission_definition.py",
+        "tests/review/test_interim_gate_binding.py",
+        "tests/specify_cli/assets/**",
+        "tests/specify_cli/cli/commands/test_mission_type_supply.py",
+        "tests/specify_cli/skills/test_core_shells.py",
+        "tests/specify_cli/upgrade/**",
+        "tests/specify_cli/upgrade/test_consolidated_migration.py",
+        "tests/specify_cli/upgrade/test_in_flight.py",
+        "tests/upgrade/**"
+      ],
+      "predicted_surfaces": [
+        "api",
+        "artifact-rendering",
+        "legacy-cleanup",
+        "tests",
+        "tracker-integration",
+        "workspace"
+      ],
+      "depends_on_lanes": [],
+      "parallel_group": 0
+    },
+    {
+      "lane_id": "lane-b",
+      "wp_ids": [
+        "WP11"
+      ],
+      "write_scope": [
+        "AGENTS.md",
+        "CLAUDE.md",
+        "README.md",
+        "docs/changelog/unreleased/**",
+        "docs/development/how-to/sync-packs.md",
+        "docs/how-to/core-consumes-only.md"
+      ],
+      "predicted_surfaces": [
+        "api",
+        "legacy-cleanup",
+        "tracker-integration",
+        "workspace"
+      ],
+      "depends_on_lanes": [
+        "lane-a"
+      ],
+      "parallel_group": 1
+    }
+  ],
+  "computed_at": "2026-12-18T05:59:35.162643+00:00",
+  "computed_from": "dependency_graph+ownership",
+  "planning_artifact_wps": [],
+  "planning_commit_sha": "bd6146695cb9ee77c611c6acd48951bcb5aeb39e",
+  "collapse_report": {
+    "events": [
+      {
+        "wp_a": "WP01",
+        "wp_b": "WP02",
+        "rule": "write_scope_overlap",
+        "evidence": "overlapping globs: 'src/specify_cli/charter_runtime/**' vs 'src/specify_cli/**', 'src/specify_cli/charter_packs/**' vs 'src/specify_cli/**', 'src/specify_cli/charter_pack_synthesizer/**' vs 'src/specify_cli/**', 'src/specify_cli/mission_step_contracts/**' vs 'src/specify_cli/**', 'src/specify_cli/drg_writers/**' vs 'src/specify_cli/**', 'src/runtime/invocation_context.py' vs 'src/runtime/**', 'src/specify_cli/assets/**' vs 'src/specify_cli/**', 'src/specify_cli/lanes/lane_packs.py' vs 'src/specify_cli/**', 'tests/charter/**' vs 'tests/**', 'tests/charter_offering/**' vs 'tests/**', 'tests/charter_pack_synthesizer/**' vs 'tests/**', 'tests/architectural/data/**' vs 'tests/**', 'tests/specify_cli/assets/**' vs 'tests/**'; WP02 depends on WP01"
+      },
+      {
+        "wp_a": "WP01",
+        "wp_b": "WP03",
+        "rule": "write_scope_overlap",
+        "evidence": "overlapping globs: 'src/specify_cli/charter_runtime/**' vs 'src/specify_cli/**', 'src/specify_cli/charter_packs/**' vs 'src/specify_cli/**', 'src/specify_cli/charter_pack_synthesizer/**' vs 'src/specify_cli/**', 'src/specify_cli/mission_step_contracts/**' vs 'src/specify_cli/**', 'src/specify_cli/drg_writers/**' vs 'src/specify_cli/**', 'src/specify_cli/assets/**' vs 'src/specify_cli/**', 'src/specify_cli/lanes/lane_packs.py' vs 'src/specify_cli/**', 'tests/charter/**' vs 'tests/**', 'tests/charter_offering/**' vs 'tests/**', 'tests/charter_pack_synthesizer/**' vs 'tests/**', 'tests/architectural/data/**' vs 'tests/**', 'tests/specify_cli/assets/**' vs 'tests/**'"
+      },
+      {
+        "wp_a": "WP01",
+        "wp_b": "WP05",
+        "rule": "write_scope_overlap",
+        "evidence": "overlapping globs: 'scripts/sync_packs.py' vs 'scripts/**', '.github/actions/**' vs '.github/**', 'tests/architectural/data/**' vs 'tests/architectural/**'"
+      },
+      {
+        "wp_a": "WP01",
+        "wp_b": "WP09",
+        "rule": "write_scope_overlap",
+        "evidence": "overlapping globs: 'src/specify_cli/assets/**' vs 'src/specify_cli/assets/commands/**'"
+      },
+      {
+        "wp_a": "WP02",
+        "wp_b": "WP04",
+        "rule": "write_scope_overlap",
+        "evidence": "overlapping globs: 'src/specify_cli/**' vs 'src/specify_cli/upgrade/**', 'src/specify_cli/**' vs 'src/specify_cli/cli/commands/upgrade.py', 'src/specify_cli/**' vs 'src/specify_cli/cli/commands/migrate_cmd.py', 'src/specify_cli/**' vs 'src/specify_cli/cli/commands/migrate/**', 'src/specify_cli/**' vs 'src/specify_cli/migration/**', 'tests/**' vs 'tests/specify_cli/upgrade/**', 'tests/**' vs 'tests/upgrade/**', 'tests/**' vs 'tests/migrate/**', 'tests/**' vs 'tests/architectural/test_migration_order_manifest.py'"
+      },
+      {
+        "wp_a": "WP02",
+        "wp_b": "WP06",
+        "rule": "write_scope_overlap",
+        "evidence": "overlapping globs: 'src/runtime/**' vs 'src/runtime/next/mission_definition.py', 'src/specify_cli/**' vs 'src/specify_cli/cli/commands/mission_type.py', 'src/specify_cli/**' vs 'src/specify_cli/cli/commands/init.py', 'tests/**' vs 'tests/integration/test_explicit_supply_journey.py', 'tests/**' vs 'tests/specify_cli/cli/commands/test_mission_type_supply.py'"
+      },
+      {
+        "wp_a": "WP02",
+        "wp_b": "WP07",
+        "rule": "write_scope_overlap",
+        "evidence": "overlapping globs: 'src/specify_cli/**' vs 'src/specify_cli/review/gate_bindings.py', 'tests/**' vs 'tests/next/test_mission_definition.py', 'tests/**' vs 'tests/review/test_interim_gate_binding.py', 'tests/**' vs 'tests/_support/fixtures/open_packs/**'"
+      },
+      {
+        "wp_a": "WP02",
+        "wp_b": "WP08",
+        "rule": "write_scope_overlap",
+        "evidence": "overlapping globs: 'src/specify_cli/**' vs 'src/specify_cli/core/governance_provider.py', 'src/specify_cli/**' vs 'src/specify_cli/cli/commands/charter/**', 'src/specify_cli/**' vs 'src/specify_cli/cli/commands/next_cmd.py', 'src/specify_cli/**' vs 'src/specify_cli/cli/commands/agent/workflow.py', 'src/specify_cli/**' vs 'src/specify_cli/cli/commands/agent/workflow_executor.py', 'src/specify_cli/**' vs 'src/specify_cli/cli/commands/accept.py', 'src/specify_cli/**' vs 'src/specify_cli/cli/commands/consolidate.py', 'src/specify_cli/**' vs 'src/specify_cli/cli/commands/agent/mission_create.py', 'tests/**' vs 'tests/core/test_governance_provider.py', 'tests/**' vs 'tests/core/provider_double.py', 'tests/**' vs 'tests/core/fixtures/init_seeds/**', 'tests/**' vs 'tests/integration/test_governed_seam.py', 'tests/**' vs 'tests/integration/test_incumbent_governance_refusal.py'"
+      },
+      {
+        "wp_a": "WP02",
+        "wp_b": "WP10",
+        "rule": "write_scope_overlap",
+        "evidence": "overlapping globs: 'src/specify_cli/**' vs 'src/specify_cli/upgrade/in_flight.py', 'src/specify_cli/**' vs 'src/specify_cli/upgrade/migrations/m_4_0_0_retire_incumbent_governance.py', 'src/specify_cli/**' vs 'src/specify_cli/cli/commands/mission_type_record.py', 'tests/**' vs 'tests/specify_cli/upgrade/test_in_flight.py', 'tests/**' vs 'tests/specify_cli/upgrade/test_consolidated_migration.py'"
+      }
+    ],
+    "total_merges": 9,
+    "independent_wps_collapsed": 0,
+    "by_rule": {
+      "write_scope_overlap": 9
+    }
+  }
+}

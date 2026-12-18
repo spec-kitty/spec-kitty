@@ -1,4 +1,6 @@
 {
+  "change_mode": "bulk_edit",
+  "coordination_branch": "kitty/mission-core-consumes-only-01MA3P9W",
   "create_return_branch": "feat/core-consumes-only",
   "created_at": "2026-12-18T04:24:30.391126+00:00",
   "flattened": false,
@@ -14,11 +16,18 @@
   "purpose_context": "Phase A of the retirement proposal in open-kitty/wayfinder#74 under Wayfinder ADR-0007. Core work that needs no Charter release. Operator answered R-2, R-3, R-4 as recommended on 2026-12-18.",
   "purpose_tldr": "Make Core a consumer of governance only: close the governed leaks, refuse incumbent governance without a provider, retire migrations without importing charter, and detach Core's own operating surface from governance machinery.",
   "slug": "core-consumes-only-01MA3P9W",
+  "source_description": "Phase A of open-kitty/wayfinder#74 (governance responsibility transfer, ADR-0007); operator instruction 2026-12-18",
   "target_branch": "feat/core-consumes-only",
-  "topology": "single_branch",
-  "topology_settled": false,
+  "topology": "lanes_with_coord",
+  "topology_decision": {
+    "code_lane_count": 2,
+    "from": "single_branch",
+    "rule": "lanes_with_coord",
+    "target_protected": false,
+    "to": "lanes_with_coord",
+    "wp_count": 11
+  },
+  "topology_settled": true,
   "topology_source": "default",
-  "change_mode": "bulk_edit",
-  "vcs": "git",
-  "source_description": "Phase A of open-kitty/wayfinder#74 (governance responsibility transfer, ADR-0007); operator instruction 2026-12-18"
+  "vcs": "git"
 }
