@@ -32,7 +32,8 @@
       "notes": [
         "Pins committed first (b8deb0bc, base 37ebc756, extractor --check reproduces them); moves by git mv (072545f4, 139 renames); deletion set removed (bf01d585), kernel imports with charter absent, get_package_asset_root raises PackageAssetRootRetiredError; hook/pin/sync-packs gone (91fa1221); 782 tests of deleted code removed with removed_tests.json (f991ba12); 7 retired skills absent and declared; lane has no packs/built-in or src/charter leftovers. Tree red by design until WP02-WP04.",
         "Changes requested: restore test_generic_artifact_language_bias (surviving subject); doctor mission-type removal pending coordinator ruling; review gate blocked by occurrence_map classification",
-        "Review fixes in 76a6197a: doctor mission-type removed (command, _mission_type_audit.py, its test; pinned in removed_commands.json with deleted backend); language-bias guard restored to tests/specify_cli/assets (7 passed with --noconftest; conftest charter seams are WP05); retired-ids reason corrected; backend_module names deleted backends; pins record .venv/bin/python command; --check at 37ebc756 exits 0; all 1132 deleted files accounted."
+        "Review fixes in 76a6197a: doctor mission-type removed (command, _mission_type_audit.py, its test; pinned in removed_commands.json with deleted backend); language-bias guard restored to tests/specify_cli/assets (7 passed with --noconftest; conftest charter seams are WP05); retired-ids reason corrected; backend_module names deleted backends; pins record .venv/bin/python command; --check at 37ebc756 exits 0; all 1132 deleted files accounted.",
+        "Review passed (cycle 2)"
       ],
       "provider": "__resolved_provider_absent__",
       "review": null,
