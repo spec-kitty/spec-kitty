@@ -15,7 +15,7 @@ pip install "spec-kitty-cli[services]"
   gets a binary-free wheel, and the CLI fetches on first use as it does without the companion.
 - **Native builds are optional.** A service's owner decides per platform whether to ship a native build. Where the pinned
   release has none for the host, the companion carries nothing for that service, and the CLI fetches the pinned jar on
-  first use and runs it on a Java 25 runtime. The charter service is proposed to ship as a jar only.
+  first use and runs it on a Java 25 runtime. The charter service ships as a jar only.
 - **Never carried:** the events read service, which stays off user machines.
 
 Built from the pinned `service-v*` release assets, never rebuilt. See ADR 2026-10-29-1, Amendments 2026-10-31 and

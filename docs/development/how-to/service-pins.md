@@ -22,9 +22,8 @@ native binaries for the targets the service's owner chooses to build, and - for 
 services - the contract bundles and conformance fixtures, each with a SHA-256 digest. Native builds
 are optional ([ADR 2026-10-22-1](../../adr/4.x/2026-10-22-1-the-java-write-service-is-the-canonical-event-writer.md),
 Amendment 2026-12-18). Where a release has no native build for the host, the service runs as the jar
-on a Java 25 runtime. The owners propose to ship the charter service as a jar only (Charter
-ADR-0090) and to drop the events services' macOS builds (Events ADR-0009); both records are still
-in open pull requests.
+on a Java 25 runtime. The owners have decided to ship the charter service as a jar only (Charter
+ADR-0090) and to drop the events services' macOS builds (Events ADR-0009).
 
 A **service pin** is the lockfile `pins/<service>.source.yaml`. It records which released build core
 runs: the tag, the commit it resolves to, the protocol versions, the core version range it needs,
