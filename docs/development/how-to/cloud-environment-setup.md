@@ -75,8 +75,8 @@ names only, so a session that adds a host adds one name at a time.
 | Sigstore trust root for `gh attestation verify` (service pin provenance) | `tuf-repo-cdn.sigstore.dev`, `tuf-repo.github.com` |
 | Open Source Vulnerabilities database lookups | `api.osv.dev` |
 | Reference documentation for TypeScript and web work | `www.typescriptlang.org`, `typescript-eslint.io`, `rxjs.dev`, `ts.dev`, `google.github.io`, `developer.mozilla.org`, `www.w3.org` |
-| Not recorded | `codewalkers.com` |
-| The team's own domains | `spec-kitty.ai`, `*.spec-kitty.ai`, `*.sddevelopment.be` |
+| Not recorded (see [Allowlist entries to review](#allowlist-entries-to-review)) | `codewalkers.com` |
+| The team's own domains (see [Allowlist entries to review](#allowlist-entries-to-review)) | `spec-kitty.ai`, `*.spec-kitty.ai`, `*.sddevelopment.be` |
 
 Notes:
 
@@ -93,6 +93,22 @@ Notes:
 - The proxy refuses any host that is not on the list. A research session that
   needs other sites either gets those hosts added or marks each external claim
   as verified or unverified.
+
+### Allowlist entries to review
+
+The table above documents the allowlist as it is. The entries below look
+obsolete or questionable. Each is listed with its apparent purpose, what was
+observed on 2026-12-18, and the consequence of removing it. These are
+recommendations; whether to change the allowlist is the operator's decision.
+
+| Entry | Apparent purpose | Observed | Consequence of removing it | Recommendation |
+|-------|------------------|----------|----------------------------|----------------|
+| `*.spec-kitty.ai`, `spec-kitty.ai` | The former docsite (`docs.spec-kitty.ai`) and the hosted Team Kitty surfaces (`app.`, `team.`), which open-core removed in #6164 | `spec-kitty.ai` and `www.spec-kitty.ai` answer 525; `docs.spec-kitty.ai` answers 404 | A session can no longer reach any `spec-kitty.ai` name. Nothing in core's install, tests or CI was found to need one; a future site under that domain would need an exact host added | Review with the domain's owner; narrow to exact hosts in use, or remove |
+| `*.sddevelopment.be` | A maintainer's own domain (linked from `CONTRIBUTORS.md`) | `www.sddevelopment.be` answers 200. The wildcard does not cover the bare `sddevelopment.be`, which the proxy refuses | Sessions lose access to that site's pages. No repository workflow was found to depend on it | Keep if sessions read it; otherwise list the exact host needed, or remove |
+| `codewalkers.com` | Not recorded | Answers 200. `www.codewalkers.com` is not allowed | Unknown, because no purpose is recorded | Ask the owner what it is for; remove if nobody does |
+
+`spec-kitty.github.io` was on this list: it answered 404 and was removed from
+the SpecKitty environment on the operator's instruction on 2026-12-18.
 
 ## Step 2: Set the environment variables
 
