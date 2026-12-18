@@ -53,7 +53,6 @@ if TYPE_CHECKING:
     from specify_cli.cli.commands.agent.tasks_move_task import _MoveTaskState
     from collections.abc import Sequence
 
-    from charter.offering.missions.step_contracts import GateBinding
 
 from mission_runtime import MissionArtifactKind, placement_seam
 from specify_cli.cli.commands.agent.tasks_materialization import (
@@ -77,9 +76,9 @@ from specify_cli.ownership.models import WorkProductKind
 from specify_cli.review import pre_review_gate
 from specify_cli.review.baseline import BaselineTestResult
 from specify_cli.review.gate_bindings import (
+    GateBinding,
     GateBindingResolution,
     resolve_gate_bindings_for_transition,
-    resolve_mission_type,
 )
 from specify_cli.review.gate_registry import (
     GateHandler,
@@ -979,14 +978,12 @@ def _mt_resolve_scope_source(gate_repo_root: Path) -> ScopeSource:
 
 
 def _mt_resolve_active_gate_bindings(st: _MoveTaskState) -> GateBindingResolution:
-    """Resolve which doctrine-bound handlers gate this lane edge (FR-007/008).
+    """Resolve which handlers gate this lane edge (the interim binding, research R-06).
 
-    The impure orchestration seam: resolves the mission type from identity
-    (never hardcoded) and delegates to
-    :func:`resolve_gate_bindings_for_transition` (one graph load + one filter +
-    one contract-bindings load, NFR-005). Kept a named module function so the
-    escape-hatch / observability tests can inject a canned resolution without a
-    full activated-doctrine repo fixture.
+    Reads the Mission's recorded definition from its PRIMARY metadata home and
+    delegates to :func:`resolve_gate_bindings_for_transition`. Kept a named module
+    function so the escape-hatch / observability tests can inject a canned
+    resolution.
     """
     edge_key = f"{st.old_lane.value}->{st.target_lane.value}"
     # Status may live in a coord husk without the PRIMARY mission identity.
@@ -995,8 +992,7 @@ def _mt_resolve_active_gate_bindings(st: _MoveTaskState) -> GateBindingResolutio
         st.mission_slug,
         owned=st.owned,
     ).read_dir(MissionArtifactKind.PRIMARY_METADATA)
-    mission = resolve_mission_type(st, feature_dir=identity_dir)
-    return resolve_gate_bindings_for_transition(_mt_config_authority_root(st), mission, edge_key)
+    return resolve_gate_bindings_for_transition(identity_dir, edge_key)
 
 
 def _baseline_artifact_path(baseline_dir: Path, wp_slug: str) -> Path:

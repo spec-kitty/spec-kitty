@@ -21,28 +21,9 @@ patches ``_internal_runtime.engine._append_event`` / ``._write_snapshot`` /
 attribute lookup observes that patch regardless of which module performs the
 call — a snapshotted ``from module import name`` would not.
 
-``advance_run_state_after_composition`` commits the engine's own advance
-plan for composition-backed actions (#2562): the bridge plans with
-:func:`plan_advance`, the engine's single planning authority, and this
-adapter commits that plan through :func:`commit_advance`, so a
-composition-backed advance records exactly what ``next_step`` records (RACI
-bindings, the audit significance evaluation, LOW auto-proceed). The adapter
-no longer duplicates ``next_step``: it owns only the composition-specific
-edges -- the FR-008 refusal of a WP-iteration plan without its workspace
-resolution, emitter seeding, and the retrospective gate around
-``MissionRunCompleted``. The bridge calls
-``_engine_adapter.advance_run_state_after_composition`` directly and holds no
-forwarding delegate, so a test that replaces it patches
-``runtime_bridge_engine.advance_run_state_after_composition``.
-
-That function maps its result through ``runtime_bridge_decision_mapping``
-(``_is_wp_iteration_step`` and ``_map_runtime_decision``), imported at the top
-level: the mapping module sits below both the bridge and this adapter, so the
-deferred ``runtime_bridge`` back-import this adapter used before is gone
-(#2560). A test that steers the mapping patches it on that module. The
-retrospective names it needs are owned by ``runtime_bridge_retrospective`` and
-are called there directly, so a test that intercepts one patches it on that
-module.
+The retrospective names this adapter needs are owned by
+``runtime_bridge_retrospective`` and are called there directly, so a test that
+intercepts one patches it on that module.
 """
 
 from __future__ import annotations
@@ -52,12 +33,9 @@ from typing import TYPE_CHECKING, Any, cast
 
 import yaml
 
-from mission_runtime import OwnedCheckout
 from runtime.next._internal_runtime import engine as _engine
 from runtime.next._internal_runtime import planner as _planner
-from runtime.next._internal_runtime.events import seed_runtime_emitter
 from runtime.next._internal_runtime.schema import MissionPolicySnapshot, MissionRunSnapshot, MissionRuntimeError, MissionTemplate
-from runtime.next import runtime_bridge_decision_mapping as _mapping
 from runtime.next import runtime_bridge_retrospective as _retrospective
 
 if TYPE_CHECKING:
@@ -66,7 +44,6 @@ if TYPE_CHECKING:
     from runtime.next._internal_runtime import MissionRunRef, NextDecision
     from runtime.next._internal_runtime.engine import AdvancePlan, ResultType
     from runtime.next._internal_runtime.workflow_schema import WorkflowSequence
-    from runtime.next.decision import Decision
     from runtime.next._internal_runtime.events import RuntimeEventEmitter
 
 # ---------------------------------------------------------------------------
@@ -150,19 +127,9 @@ def resolve_workflow_for_mission(mission_dir: Path) -> WorkflowSequence:
     return _planner._resolve_workflow_for_mission(mission_dir)
 
 
-# ---------------------------------------------------------------------------
-# ``advance_run_state_after_composition`` -- commit the engine's plan
-# ---------------------------------------------------------------------------
-
-
-def _seed_emitter(sync_emitter: RuntimeEventEmitter, snapshot: Any) -> None:
-    """Seed optional producer state through the canonical nonfatal seam."""
-    seed_runtime_emitter(sync_emitter, snapshot)
-
-
 class TerminalRetrospective:
-    """The retrospective gate around ``MissionRunCompleted``, shared by the legacy
-    ``next_step`` / ``commit_advance`` paths and the composition path.
+    """The retrospective gate around ``MissionRunCompleted`` on the ``next_step`` /
+    ``commit_advance`` paths.
 
     The policy is resolved lazily, on the first terminal call, so a
     non-terminal advance never reads it. :meth:`before_run_completed` is the
@@ -224,82 +191,3 @@ class TerminalRetrospective:
         enabled, blocking, _policy_error, mission_id = self._resolve()
         if enabled and not blocking:
             self._capture(mission_id, block_on_failure=False)
-
-
-def advance_run_state_after_composition(
-    *,
-    run_ref: MissionRunRef,
-    agent: str,
-    mission_slug: str,
-    mission_type: str,
-    repo_root: Path,
-    feature_dir: Path,
-    timestamp: str,
-    progress: dict[str, int | float] | None,
-    origin: dict[str, Any],
-    sync_emitter: RuntimeEventEmitter,
-    plan: AdvancePlan,
-    owned: OwnedCheckout | None = None,
-    wp_resolution: tuple[str | None, str | None, str | None, str | None, str] | None = None,
-    status_read: _mapping.StatusBoardRead | None = None,
-) -> Decision:
-    """Commit the engine's advance plan after a successful composed action and return a Decision.
-
-    The bridge planned with :func:`plan_advance` -- the engine's one planning
-    authority, so a composition-backed advance records the same RACI
-    bindings, significance evaluation and LOW auto-proceed as ``next_step``
-    (#2562) -- and this function commits that plan through
-    :func:`commit_advance` without re-entering the legacy DAG dispatch
-    (single-dispatch invariant, FR-001). It owns only the composition edges:
-
-    * Plan first, commit second (FR-008): a WP-iteration plan handed over
-      without the caller's ``wp_resolution`` -- the bridge's ONE
-      :func:`runtime_bridge._resolve_planned_wp_workspace`, resolved before
-      this call -- is refused up front with ``ValueError``, nothing persisted.
-      This function never plans or resolves on its own.
-    * The emitter is seeded from the persisted run before the first emit.
-    * The retrospective gate around ``MissionRunCompleted``
-      (:class:`TerminalRetrospective`): the blocking capture is the engine's
-      ``before_run_completed`` guard, the non-blocking capture runs after the
-      commit returned.
-    * ``status_read`` is the bootstrap's one status read door answer (#7539), handed to the
-      decision mapping so mapping the advanced decision adds no door read.
-
-    A plan the run moved past raises :class:`StaleAdvancePlan` from the
-    commit, writing nothing; it is not caught here (the bridge turns it into
-    the EDGE-003 blocked Decision). Returns the same ``Decision`` shape
-    ``runtime_next_step(...)`` would have produced for the same advance
-    (FR-005). The bridge's composition dispatch calls this function directly;
-    a test that replaces it patches
-    ``runtime_bridge_engine.advance_run_state_after_composition``.
-    """
-    step_id = plan.decision.step_id
-    if wp_resolution is None and plan.decision.kind == "step" and step_id and _mapping._is_wp_iteration_step(step_id):
-        raise ValueError(
-            f"advance_run_state_after_composition: the WP-iteration step {step_id!r} "
-            "needs the caller's wp_resolution (resolved before the advance is persisted)"
-        )
-    _seed_emitter(sync_emitter, _read_snapshot(Path(run_ref.run_dir)))
-
-    retrospective = TerminalRetrospective(
-        config_root=owned.owned_root if owned is not None else repo_root,
-        mission_slug=mission_slug,
-        feature_dir=feature_dir,
-    )
-    commit_advance(run_ref, plan, agent, sync_emitter, before_run_completed=retrospective.before_run_completed)
-    retrospective.after_run_completed()
-
-    return _mapping._map_runtime_decision(
-        plan.decision,
-        agent,
-        mission_slug,
-        mission_type,
-        repo_root,
-        feature_dir,
-        timestamp,
-        progress,
-        origin,
-        owned=owned,
-        wp_resolution=wp_resolution,
-        status_read=status_read,
-    )

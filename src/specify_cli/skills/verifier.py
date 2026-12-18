@@ -14,7 +14,7 @@ from specify_cli.skills.manifest import (
 )
 from specify_cli.skills.paths import get_primary_global_skill_root as get_primary_global_skill_root
 from specify_cli.skills.paths import skill_path_observations
-from specify_cli.skills.catalog import PackSkillCatalogError, resolve_project_skill_catalog
+from specify_cli.skills.catalog import resolve_project_skill_catalog
 from specify_cli.skills.registry import SkillRegistry
 from specify_cli.skills.retired import RETIRED_CANONICAL_SKILL_NAMES
 from specify_cli.skills.skill_frontmatter import is_shared_root, project_skill_bytes, root_of_installed_path
@@ -60,10 +60,7 @@ def verify_installed_skills(project_path: Path) -> VerifyResult:
     drifted: list[tuple[ManagedFileEntry, str]] = []
     retired: list[ManagedFileEntry] = []
     errors: list[str] = []
-    try:
-        registry = _discover_registry(project_path)
-    except PackSkillCatalogError as exc:
-        return VerifyResult(ok=False, errors=[str(exc)])
+    registry = _discover_registry(project_path)
     shipped = _shipped_skill_names(registry)
 
     for entry in manifest.entries:
@@ -177,7 +174,7 @@ def _find_source_file(skill_dir: Path, source_file: str) -> Path | None:
 
 def _discover_registry(project_path: Path) -> SkillRegistry | None:
     """Resolve the project's skill catalog (built-in plus pack skills) for drift detection."""
-    return resolve_project_skill_catalog(project_path, stage=False)
+    return resolve_project_skill_catalog(project_path)
 
 
 def _expected_hash(entry: ManagedFileEntry, registry: SkillRegistry | None) -> str | None:

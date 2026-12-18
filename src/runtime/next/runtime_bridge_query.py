@@ -518,12 +518,7 @@ def query_current_state(
     # The try/finally below guarantees the ephemeral run store is cleaned up
     # on every return path (success, raise, or early exit).
     try:
-        run_ref, ephemeral_run_store, snapshot, runtime_decision = _query_read_runtime_plan(
-            run_ref,
-            mission_slug,
-            mission_type,
-            config_root,
-        )
+        run_ref, ephemeral_run_store, snapshot, runtime_decision = _query_read_runtime_plan(run_ref, mission_slug, config_root)
 
         # Query mode never persists the ephemeral run it bootstraps for a
         # not-yet-started mission. Returning that run's id in the JSON would
@@ -671,7 +666,6 @@ def _raise_context_error(exc: Exception, mission_slug: str) -> NoReturn:
 def _query_read_runtime_plan(
     run_ref: Any,
     mission_slug: str,
-    mission_type: str,
     repo_root: Path,
 ) -> tuple[Any, Path | None, Any, Any]:
     """Campsite extraction (T058) of ``query_current_state``'s nested
@@ -681,11 +675,7 @@ def _query_read_runtime_plan(
     ephemeral_run_store: Path | None = None
     try:
         if run_ref is None:
-            run_ref, ephemeral_run_store = _io_seam._start_ephemeral_query_run(
-                mission_slug,
-                mission_type,
-                repo_root,
-            )
+            run_ref, ephemeral_run_store = _io_seam._start_ephemeral_query_run(mission_slug, repo_root)
             snapshot = _engine_adapter._read_snapshot(Path(run_ref.run_dir))
             live_template_path = Path(run_ref.run_dir) / "mission_template_frozen.yaml"
         else:

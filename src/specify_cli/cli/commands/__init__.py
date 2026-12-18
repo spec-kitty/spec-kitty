@@ -610,6 +610,10 @@ def _root_boolean_flag_tokens(app: typer.Typer) -> frozenset[str]:
     return frozenset(tokens)
 
 
+#: :func:`_resolve_single_leaf_command`'s answer for a command already on the root app.
+_ALREADY_REGISTERED = "\0already-registered"
+
+
 def _resolve_single_leaf_command(argv: list[str], app: typer.Typer) -> str | None:
     """Return the one top-level command/group name argv resolves to, or ``None``.
 
@@ -638,7 +642,10 @@ def _resolve_single_leaf_command(argv: list[str], app: typer.Typer) -> str | Non
             if arg not in boolean_flags:
                 return None
             continue
-        return arg if arg in _COMMAND_REGISTRARS else None
+        if arg in _COMMAND_REGISTRARS:
+            return arg
+        # A command the root app registered itself (``init``) needs no registrar.
+        return _ALREADY_REGISTERED if arg in {_command_name(info) for info in app.registered_commands} else None
     return None
 
 
@@ -666,7 +673,9 @@ def register_commands(app: typer.Typer) -> None:
     # `--help` at the top level, an unrecognized name, shell completion --
     # still imports and registers every command, exactly as before this WP.
     single_leaf = _resolve_single_leaf_command(sys.argv, app)
-    if single_leaf is not None:
+    if single_leaf == _ALREADY_REGISTERED:
+        pass
+    elif single_leaf is not None:
         _COMMAND_REGISTRARS[single_leaf](app)
     else:
         for registrar in _ALL_COMMAND_REGISTRARS:

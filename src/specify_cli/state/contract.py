@@ -6,14 +6,10 @@ from enum import StrEnum
 from typing import Any
 
 from runtime.next.run_index import FEATURE_RUNS_FILENAME
-from kernel.activation_ledger_store import ACTIVATION_LEDGER
-from kernel.charter_pack_paths import PROJECT_GRAPH_FILENAME, PROJECT_PACK_ROOT_POSIX
 from kernel.paths import to_posix
 from specify_cli.core.constants import WORKTREES_DIR
 
 _NEXT_INTERNAL_RUNTIME_OWNER = "next/_internal_runtime"
-_CHARTER_SYNTHESIS_OWNER = "charter synthesizer write pipeline"
-_CHARTER_SYNTHESIS_TRIGGER = "spec-kitty charter synthesize"
 # The skills installer re-projects Spec Kitty skills and prunes the ones it
 # retired on every upgrade (skills/installer.py).
 _SKILLS_PROJECTION_OWNER_COMMAND = "spec-kitty upgrade"
@@ -629,134 +625,6 @@ STATE_SURFACES: tuple[StateSurface, ...] = (
             "is the per-machine install ledger only; it is IGNORED."
         ),
         cleanup_policy=CleanupPolicy(RetentionRule.OWNER_LIFECYCLE, _SKILLS_PROJECTION_OWNER_COMMAND),
-    ),
-    # -----------------------------------------------------------------------
-    # Section B -- Charter State (.kittify/charter/)
-    # -----------------------------------------------------------------------
-    StateSurface(
-        name="charter_source",
-        path_pattern=".kittify/charter/charter.md",
-        root=StateRoot.PROJECT,
-        format=StateFormat.MARKDOWN,
-        authority=AuthorityClass.AUTHORITATIVE,
-        git_class=GitClass.TRACKED,
-        owner_module="charter compiler",
-        creation_trigger="charter init or user edit",
-        cleanup_policy=CleanupPolicy(RetentionRule.NEVER),
-    ),
-    StateSurface(
-        name="charter_interview_answers",
-        path_pattern=".kittify/charter/interview/answers.yaml",
-        root=StateRoot.PROJECT,
-        format=StateFormat.YAML,
-        authority=AuthorityClass.AUTHORITATIVE,
-        git_class=GitClass.TRACKED,
-        owner_module="charter interview",
-        creation_trigger="charter interview flow",
-        notes="Policy enforced in feature 054: commit answers + library, ignore references",
-        cleanup_policy=CleanupPolicy(RetentionRule.NEVER),
-    ),
-    StateSurface(
-        name="charter_library",
-        path_pattern=".kittify/charter/library/*.md",
-        root=StateRoot.PROJECT,
-        format=StateFormat.MARKDOWN,
-        authority=AuthorityClass.AUTHORITATIVE,
-        git_class=GitClass.TRACKED,
-        owner_module="charter compiler",
-        creation_trigger="charter compile",
-        notes="Policy enforced in feature 054: commit answers + library, ignore references",
-        cleanup_policy=CleanupPolicy(RetentionRule.NEVER),
-    ),
-    StateSurface(
-        name="charter_yaml",
-        path_pattern=".kittify/charter/charter.yaml",
-        root=StateRoot.PROJECT,
-        format=StateFormat.YAML,
-        authority=AuthorityClass.AUTHORITATIVE,
-        git_class=GitClass.TRACKED,
-        owner_module="charter compiler / activation engine / migration",
-        creation_trigger="charter generate, charter activate/deactivate, or the consolidate_charter_bundle_fold upgrade migration",
-        notes=(
-            "consolidate-charter-bundle (WP07): retires the four legacy "
-            "IGNORED/DERIVED bundle surfaces this replaces (charter_governance, "
-            "charter_directives, charter_sync_metadata, charter_references) -- "
-            "governance/directives are hand-authored sections and catalog is a "
-            "DERIVED-but-committed projection, all living inside this single "
-            "git-tracked file (data-model.md Landmine 1). The writers "
-            "(activation_engine.commit_plan, "
-            "compiler.write_compiled_charter) route through the shared INV-9 "
-            "load->mutate-owned-section->round-trip-save helper "
-            "(charter.activation.charter_yaml_io) so section-preservation is structural."
-        ),
-        cleanup_policy=CleanupPolicy(RetentionRule.NEVER),
-    ),
-    StateSurface(
-        name="charter_activation_ledger",
-        path_pattern=ACTIVATION_LEDGER.as_posix(),
-        root=StateRoot.PROJECT,
-        format=StateFormat.YAML,
-        authority=AuthorityClass.AUTHORITATIVE,
-        git_class=GitClass.TRACKED,
-        owner_module="charter.activation.activation_ledger",
-        creation_trigger="spec-kitty init, charter activate/deactivate, or the 4.0.0rc8_activation_ledger upgrade migration",
-        notes=(
-            "persistent-deactivation-ledger (ADR 2026-10-19-1): the single activation "
-            "authority (allow and deny lists). An OPTIONAL tracked charter-bundle member "
-            "and an optional member of its content hash (charter.bundle, FR-018). The path "
-            "derives from kernel.activation_ledger_store.ACTIVATION_LEDGER."
-        ),
-        cleanup_policy=CleanupPolicy(RetentionRule.NEVER),
-    ),
-    StateSurface(
-        name="charter_context_state",
-        path_pattern=".kittify/charter/context-state.json",
-        root=StateRoot.PROJECT,
-        format=StateFormat.JSON,
-        authority=AuthorityClass.LOCAL_RUNTIME,
-        git_class=GitClass.IGNORED,
-        owner_module="charter context",
-        creation_trigger="charter context bootstrap",
-        cleanup_policy=CleanupPolicy(RetentionRule.MANUAL),
-    ),
-    StateSurface(
-        name="charter_synthesis_manifest",
-        path_pattern=".kittify/charter/synthesis-manifest.yaml",
-        root=StateRoot.PROJECT,
-        format=StateFormat.YAML,
-        authority=AuthorityClass.DERIVED,
-        git_class=GitClass.TRACKED,
-        owner_module=_CHARTER_SYNTHESIS_OWNER,
-        creation_trigger=_CHARTER_SYNTHESIS_TRIGGER,
-        atomic_write=True,
-        notes="KD-2 commit marker for synthesized charter/doctrine artifacts.",
-        cleanup_policy=CleanupPolicy(RetentionRule.NEVER),
-    ),
-    StateSurface(
-        name="charter_synthesis_provenance",
-        path_pattern=".kittify/charter/provenance/*.yaml",
-        root=StateRoot.PROJECT,
-        format=StateFormat.YAML,
-        authority=AuthorityClass.DERIVED,
-        git_class=GitClass.TRACKED,
-        owner_module=_CHARTER_SYNTHESIS_OWNER,
-        creation_trigger=_CHARTER_SYNTHESIS_TRIGGER,
-        atomic_write=True,
-        notes="Per-artifact provenance sidecars written by charter synthesize.",
-        cleanup_policy=CleanupPolicy(RetentionRule.NEVER),
-    ),
-    StateSurface(
-        name="project_pack_graph",
-        path_pattern=f"{PROJECT_PACK_ROOT_POSIX}/{PROJECT_GRAPH_FILENAME}",
-        root=StateRoot.PROJECT,
-        format=StateFormat.YAML,
-        authority=AuthorityClass.DERIVED,
-        git_class=GitClass.TRACKED,
-        owner_module=_CHARTER_SYNTHESIS_OWNER,
-        creation_trigger=_CHARTER_SYNTHESIS_TRIGGER,
-        atomic_write=True,
-        notes="Project charter pack DRG overlay generated by charter synthesize.",
-        cleanup_policy=CleanupPolicy(RetentionRule.NEVER),
     ),
     # -----------------------------------------------------------------------
     # Section C -- Feature State (kitty-specs/<feature>/)

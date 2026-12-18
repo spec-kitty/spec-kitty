@@ -129,7 +129,7 @@ def prepare_upgrade_repairs(project_path: Path, *, consent: ApplyConsent) -> Pre
     builder = SurfacePlanBuilder(build_registry((*agents, PLUGIN_BUNDLE_TOOL_KEY)), providers)
     installation = assess_skill_installation(
         AssessmentInputs(root, projected=provisioning, consent=consent),
-        resolve_project_skill_catalog(root.path, stage=False),
+        resolve_project_skill_catalog(root.path),
         agents,
         runtime=True,
         commands=True,

@@ -1,33 +1,18 @@
-"""Invocation context module for the ``charter.*`` package.
+"""Operational context of an invocation: who is acting, in what role, on what.
 
-Defines three dataclasses: ``ContextPreconditionError``, ``ProjectContext``,
-and ``OperationalContext``.  ``ProjectContext`` provides a ``from_repo()``
-factory that produces fully-populated instances from a repository root path.
-Guard methods on both context types raise ``ContextPreconditionError``
-(not ``ValueError``) when a required field is absent.
-
-``OperationalContext`` is specced here but not wired to any production call
-site — it is an in-flight stub whose symbols are explicitly allowlisted in
-the dead-symbol architectural test so the ratchet does not reject them.
+Defines ``ContextPreconditionError`` and ``OperationalContext``, and the pure
+assembler :func:`build_operational_context`. Guard methods raise
+``ContextPreconditionError`` (not ``ValueError``) when a required field is absent.
 
 Layer rule
 ----------
-This module MUST NOT import from ``specify_cli`` (C-001, hard ratchet pinned
-by ``tests/architectural/test_layer_rules.py``).  ``PackContext`` is imported
-only under ``TYPE_CHECKING`` at the module level and via a runtime import
-inside ``from_repo()`` to avoid circular imports.
+This module MUST NOT import from ``specify_cli`` (C-001, pinned by
+``tests/architectural/test_layer_rules.py``).
 """
 
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-from pathlib import Path
-from typing import TYPE_CHECKING
-
-if TYPE_CHECKING:
-    from charter.activation.pack_context import PackContext
-
-_SPECS_DIR_NAME = "kitty-specs"
 
 
 # ---------------------------------------------------------------------------
@@ -61,72 +46,6 @@ class ContextPreconditionError(RuntimeError):
         # Ensure the RuntimeError base receives the message string so that
         # callers catching RuntimeError and calling str(exc) get a useful message.
         super().__init__(str(self))
-
-
-# ---------------------------------------------------------------------------
-# ProjectContext
-# ---------------------------------------------------------------------------
-
-
-@dataclass(frozen=True)
-class ProjectContext:
-    """Resolved context for a spec-kitty project.
-
-    All fields are optional so instances can be constructed partially
-    in tests and in partial-discovery scenarios.
-    ``from_repo()`` always returns a fully-populated instance.
-    """
-
-    repo_root: Path | None = None
-    pack_context: PackContext | None = None
-    specs_dir: Path | None = None
-    architecture_dir: Path | None = None
-
-    # ------------------------------------------------------------------
-    # Factory
-    # ------------------------------------------------------------------
-
-    @classmethod
-    def from_repo(cls, repo_root: Path) -> ProjectContext:
-        """Construct a fully-populated ProjectContext from a repository root.
-
-        Resolves PackContext via ``PackContext.from_config()``.
-        ``specs_dir`` and ``architecture_dir`` are set only when the
-        corresponding directories exist on disk.
-        """
-        from charter.activation.pack_context import PackContext  # runtime import — avoids circular
-
-        pack_ctx = PackContext.from_config(repo_root)
-
-        specs_path = repo_root / _SPECS_DIR_NAME
-        arch_path = repo_root / "architecture"
-
-        return cls(
-            repo_root=repo_root,
-            pack_context=pack_ctx,
-            specs_dir=specs_path if specs_path.is_dir() else None,
-            architecture_dir=arch_path if arch_path.is_dir() else None,
-        )
-
-    # ------------------------------------------------------------------
-    # Guard methods
-    # ------------------------------------------------------------------
-
-    def require_repo_root(self) -> Path:
-        """Return ``repo_root`` or raise ``ContextPreconditionError``."""
-        if self.repo_root is None:
-            raise ContextPreconditionError(
-                field="repo_root", context_type="ProjectContext"
-            )
-        return self.repo_root
-
-    def require_pack_context(self) -> PackContext:
-        """Return ``pack_context`` or raise ``ContextPreconditionError``."""
-        if self.pack_context is None:
-            raise ContextPreconditionError(
-                field="pack_context", context_type="ProjectContext"
-            )
-        return self.pack_context
 
 
 # ---------------------------------------------------------------------------
@@ -193,13 +112,9 @@ def build_operational_context(
 
     This is a **pure assembler**: it packages the values its caller passes and
     nothing else.  It does NOT read runtime, global, or environment state, and
-    it does NOT import ``specify_cli`` or ``charter.offering`` runtime.  Callers are
-    responsible for resolving the runtime facts (which model, profile, role,
-    activity, and tech stack are active) and passing them in as data — this is
-    what keeps the ``charter.*`` layer free of upward dependencies (C-006).
-
-    Wiring this assembler to live call sites is performed by the callers
-    themselves; see the activation-layer call-site work package.
+    it does NOT import ``specify_cli``.  Callers are responsible for resolving
+    the runtime facts (which model, profile, role, activity, and tech stack are
+    active) and passing them in as data.
 
     Args:
         active_model: Identifier of the active model, or ``None`` if unknown.
@@ -229,6 +144,5 @@ def build_operational_context(
 __all__ = [
     "ContextPreconditionError",
     "OperationalContext",
-    "ProjectContext",
     "build_operational_context",
 ]

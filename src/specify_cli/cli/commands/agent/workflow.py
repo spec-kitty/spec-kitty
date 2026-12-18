@@ -79,7 +79,6 @@ if TYPE_CHECKING:
     from specify_cli.git.origin_freshness import ReviewLaneAction
     from specify_cli.invocation.record import OpStartedEvent
 
-from charter.activation.context import build_charter_context  # noqa: F401 -- late-bound via workflow_executor._wf() / patched by tests
 from specify_cli.cli.commands._owned_checkout import owned_checkout_option
 from specify_cli.cli.commands.agent.tasks import _collect_status_artifacts  # noqa: F401 -- late-bound via workflow_executor._wf() / patched by tests
 from specify_cli.cli.commands.implement import implement as top_level_implement
@@ -1905,10 +1904,6 @@ def implement(
 
         # FR-001: every --incorporate refusal happens here, before the workspace or the claim.
         sibling = _incorporate_preflight(main_repo_root, mission_slug, normalized_wp_id, incorporate)
-
-        # C-006 charter precondition: check BEFORE any worktree creation or
-        # status transition.
-        _executor.implement_check_wp_charter_precondition(main_repo_root, wp, normalized_wp_id)
 
         wp_meta, _ = read_wp_frontmatter(wp.path)
 

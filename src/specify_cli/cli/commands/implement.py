@@ -504,7 +504,7 @@ def implement(
         preflight = implement_phases.claim_preflight(ctx, wp_id)
         implement_phases.commit_planning_artifacts(ctx, wp_id, preflight)
         implement_phases.run_bulk_edit_gate(ctx, wp_id, acknowledge_not_bulk_edit)
-        implement_phases.build_operational_context(ctx, wp_id, actor)
+        implement_phases.build_operational_context(wp_id, actor)
         selection = implement_phases.select_workspace(ctx, wp_id, preflight)
         _complete_validate_step(tracker, selection.lane)
     except Exception as exc:

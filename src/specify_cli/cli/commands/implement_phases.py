@@ -412,9 +412,8 @@ def run_bulk_edit_gate(ctx: ImplementContext, wp_id: str, acknowledge_not_bulk_e
     _run_bulk_edit_gate_and_inference(feature_dir, wp_file, mission_slug, wp_id, acknowledge_not_bulk_edit)
 
 
-def build_operational_context(ctx: ImplementContext, wp_id: str, actor: str | None) -> Any:
+def build_operational_context(wp_id: str, actor: str | None) -> Any:
     """Build and validate the runtime OperationalContext before any allocation."""
-    repo_root, feature_dir, mission_slug = ctx.repo_root, ctx.mission_dir, ctx.mission_slug
     # FR-017 / NFR-004: build and validate the runtime OperationalContext
     # BEFORE any worktree allocation. The shared claim builder is read-only
     # (no worktree, no status event); calling its guards here means a
@@ -424,9 +423,6 @@ def build_operational_context(ctx: ImplementContext, wp_id: str, actor: str | No
     from runtime.next.runtime_bridge import build_operational_context_for_claim
 
     operational_context = build_operational_context_for_claim(
-        repo_root=repo_root,
-        feature_dir=feature_dir,
-        mission_slug=mission_slug,
         wp_id=wp_id,
         actor=actor or "implement-command",
         active_model=actor,

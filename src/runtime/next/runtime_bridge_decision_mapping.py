@@ -726,7 +726,6 @@ def _resolve_wp_board_action(
 def _wp_iteration_action_and_state(
     step_id: str,
     mission_slug: str,
-    mission_type: str,
     feature_dir: Path,
     repo_root: Path,
     *,
@@ -754,7 +753,7 @@ def _wp_iteration_action_and_state(
         return None, None, None, board.blocked_reason, step_id
     if board.action is not None:
         return board.action, board.wp_id, board.workspace_path, None, board.board_step or step_id
-    action, wp_id, workspace_path = _state_to_action(step_id, mission_slug, feature_dir, repo_root, mission_type, owned=owned)
+    action, wp_id, workspace_path = _state_to_action(step_id, mission_slug, feature_dir, repo_root, owned=owned)
     return action, wp_id, workspace_path, None, step_id
 
 
@@ -779,7 +778,6 @@ def _build_wp_iteration_decision(
     action, wp_id, workspace_path, blocked_reason, mission_state = _wp_iteration_action_and_state(
         step_id,
         mission_slug,
-        mission_type,
         feature_dir,
         repo_root,
         owned=owned,
@@ -922,7 +920,6 @@ def _map_wp_step_decision(
         else _wp_iteration_action_and_state(
             step_id,
             mission_slug,
-            mission_type,
             feature_dir,
             repo_root,
             owned=owned,
@@ -1017,7 +1014,6 @@ def _map_non_wp_step_decision(
         mission_slug,
         feature_dir,
         repo_root,
-        mission_type,
         owned=owned,
     )
     prompt_file: str | None = None

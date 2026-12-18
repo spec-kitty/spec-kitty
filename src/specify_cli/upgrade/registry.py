@@ -128,7 +128,7 @@ class MigrationRegistry:
             project_path: Project root whose two-partition ledger is diffed. When
                 ``None`` there is no ledger to diff, so every declared migration
                 is returned in manifest order (production callers always pass a
-                path) and no legacy activation scope is entered.
+                path).
 
         Returns:
             List of applicable migrations in manifest order.
@@ -139,26 +139,18 @@ class MigrationRegistry:
         if project_path is None:
             return all_migrations
 
-        # Selection runs inside the upgrade-only legacy activation scope: a
-        # ``reselect_when_recorded`` / ``structural_detect`` that reads activation
-        # must see the legacy surface exactly as the shipped migration expects
-        # (a selection-time exception it turns into ``True`` would silently
-        # re-select). Lazy import: ``base`` must not load at registry import.
-        from .migrations.base import legacy_upgrade_scope
-
         path = Path(project_path)
         ledger = MigrationLedger(path)
         selected: list[BaseMigration] = []
-        with legacy_upgrade_scope(path):
-            adopting = pending_adoption_ids(ledger, all_migrations, path)
-            for migration in all_migrations:
-                if not _settled_in_view(ledger, migration, adopting):
-                    selected.append(migration)
-                elif migration.reselect_when_recorded(path):
-                    # Only a settled migration needs the reselection hook, and it may need
-                    # the adoption projection `_settled_in_view` already holds; asking it
-                    # twice would read the ledger twice for the same answer (#6688).
-                    selected.append(migration)
+        adopting = pending_adoption_ids(ledger, all_migrations, path)
+        for migration in all_migrations:
+            if not _settled_in_view(ledger, migration, adopting):
+                selected.append(migration)
+            elif migration.reselect_when_recorded(path):
+                # Only a settled migration needs the reselection hook, and it may need
+                # the adoption projection `_settled_in_view` already holds; asking it
+                # twice would read the ledger twice for the same answer (#6688).
+                selected.append(migration)
         return selected
 
     @classmethod
@@ -281,18 +273,10 @@ def migration_settled_in_view(project_path: Path | str, migration: BaseMigration
 
 
 def _selection_view(project_path: Path | str) -> tuple[MigrationLedger, frozenset[str]]:
-    """The ledger and pending-adoption projection a selection-view answer is computed from.
-
-    Runs inside the upgrade-only legacy activation scope for the same
-    reason :meth:`MigrationRegistry.get_applicable` does.
-    """
-    # Lazy import: ``base`` must not load at registry import.
-    from .migrations.base import legacy_upgrade_scope
-
+    """The ledger and pending-adoption projection a selection-view answer is computed from."""
     path = Path(project_path)
     ledger = MigrationLedger(path)
-    with legacy_upgrade_scope(path):
-        adopting = pending_adoption_ids(ledger, MigrationRegistry.get_all(), path)
+    adopting = pending_adoption_ids(ledger, MigrationRegistry.get_all(), path)
     return ledger, adopting
 
 

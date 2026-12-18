@@ -36,9 +36,13 @@ from typing import Any
 from ruamel.yaml import YAML
 from ruamel.yaml.error import YAMLError
 
-from charter.activation.api import MAX_SKILL_DESCRIPTION_LENGTH, MAX_SKILL_NAME_LENGTH
 from kernel.text_decode import normalize_newlines
 from specify_cli.core.config import AGENT_SKILL_CONFIG, SKILL_CLASS_NATIVE
+
+#: The longest skill name and description the Agent Skills specification accepts
+#: (skills-ref 0.1.1, #6475 FR-014). A longer value is refused, never truncated.
+MAX_SKILL_NAME_LENGTH = 64
+MAX_SKILL_DESCRIPTION_LENGTH = 1024
 
 __all__ = [
     "SKILL_FILENAME",

@@ -13,7 +13,7 @@ import contextlib
 import shutil
 from dataclasses import dataclass
 from pathlib import Path
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING
 
 from specify_cli.core.constants import KITTY_SPECS_DIR
 from mission_runtime import (
@@ -127,64 +127,6 @@ def render_tasks_readme_content(planning_branch: str) -> str:
 
 
 @dataclass(frozen=True, slots=True)
-class _Governance:
-    """Resolved mission-type context + spec template for one create call (section 4, T051)."""
-
-    mission_type_context: Any
-    spec_template: Any
-
-
-def _resolve_create_governance(governance_root: Path, mission: str | None) -> _Governance:
-    """Resolve the activated mission's spec template before any mission state exists.
-
-    Section 4 of the pre-decomposition body (T051; FR-016 governance-root
-    argument re-expressed by T053, #5009 1f42f76ea). A configuration failure
-    must not leave a directory, metadata, or lifecycle events that look like
-    a successful creation, so this runs before any create-side-effect helper.
-
-    ``governance_root`` is the SINGLE root every read below uses: the
-    validated owned checkout when the create is owned, the repository root
-    checkout otherwise (FR-016) -- the validated write checkout owns charter
-    and template configuration, and its activation may intentionally differ
-    from the repository root checkout's.
-
-    Fail-closed at the mission-create / mission-type-use boundary (WP04
-    re-architecture): ``PackContext`` construction is now total (an absent
-    or empty ``mission_type_activations`` key reads as ``frozenset()``
-    without raising), so the actionable "provision your charter" error fires
-    HERE, at the narrowest funnel every mission-create path passes through.
-    """
-    from charter.activation.mission_type_profiles import (
-        existing_mission_types,
-        resolve_mission_type_context,
-    )
-    from charter.activation.pack_context import ActiveCharterConfigError
-    from charter.bundle import ACTIVATION_YAML
-    from specify_cli.runtime.resolver import resolve_configured_template
-
-    if not existing_mission_types(governance_root):
-        raise ActiveCharterConfigError(
-            "This project has no activated mission types, so a mission cannot "
-            "be created. A mission requires at least one activated mission "
-            "type. Provision the project's charter: run `spec-kitty init` "
-            "(new project) or `spec-kitty upgrade` (existing project), or add a "
-            f"non-empty `mission_type_activations` list to {ACTIVATION_YAML.as_posix()}."
-        )
-
-    selected_mission_type = mission or "software-dev"
-    mission_type_context = resolve_mission_type_context(
-        governance_root,
-        mission_type=selected_mission_type,
-    )
-    spec_template = resolve_configured_template(
-        "spec",
-        governance_root,
-        mission_type_context,
-    )
-    return _Governance(mission_type_context=mission_type_context, spec_template=spec_template)
-
-
-@dataclass(frozen=True, slots=True)
 class _Scaffold:
     """Paths written by the directory-creation + spec-template phase (sections 4/5, T051)."""
 
@@ -205,9 +147,8 @@ def _scaffold_mission_dir(
     mission_slug_formatted: str,
     planning_branch: str,
     create_time_target: CommitTarget,
-    spec_template: Path | None,
+    definition: MissionDefinition,
     owned: OwnedCreateRoot | None = None,
-    definition: MissionDefinition | None = None,
     topology: MissionTopology,
     commit_to_target: bool,
     protection: _ProtectionProbe | None = None,
@@ -269,10 +210,9 @@ def _scaffold_mission_dir(
         + (() if coordination_routed else (feature_dir / "status.events.jsonl",))
         + (feature_dir / "tasks" / "README.md", feature_dir / "tasks" / ".gitkeep")
     )
-    if definition is not None:
-        from runtime.next.mission_definition import frozen_paths  # noqa: PLC0415
+    from runtime.next.mission_definition import frozen_paths  # noqa: PLC0415
 
-        scaffold_paths += frozen_paths(definition, feature_dir)
+    scaffold_paths += frozen_paths(definition, feature_dir)
     # Validate before scaffold writes using the same authority as safe_commit.
     # Main permits these bootstrap refusals and discloses the uncommitted
     # scaffold; preserve that contract while rejecting other invalid targets.
@@ -316,12 +256,13 @@ def _scaffold_mission_dir(
         encoding="utf-8",
     )
 
-    if definition is not None:
-        from runtime.next.mission_definition import freeze_definition  # noqa: PLC0415
+    from runtime.next.mission_definition import freeze_definition  # noqa: PLC0415
 
-        freeze_definition(definition, feature_dir)
-
+    # The Mission records the definition it was created from (FR-003); the spec
+    # scaffold is the template that definition names for ``spec.md``, if any.
+    freeze_definition(definition, feature_dir)
     spec_file = feature_dir / "spec.md"
+    spec_template = definition.spec_template()
     if not spec_file.exists() and spec_template is not None:
         shutil.copy2(spec_template, spec_file)
 

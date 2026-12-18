@@ -16,7 +16,6 @@ the registry.
 from __future__ import annotations
 
 from . import (
-    agent_profiles,
     command_skills,
     managed_skills,
     native_config,
@@ -28,7 +27,6 @@ from . import (
 # Explicit tuple ensures each module is referenced as a named symbol,
 # keeping the dead-symbol gate (C-001) satisfied.
 _PROVIDERS = (
-    agent_profiles,
     command_skills,
     managed_skills,
     native_config,

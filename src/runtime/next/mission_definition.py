@@ -121,6 +121,13 @@ class MissionDefinition:
             patterns.update(artifact.path_pattern for artifact in (*step.expected_inputs, *step.expected_outputs))
         return frozenset(patterns)
 
+    def artifact_name(self, artifact_key: str) -> str | None:
+        """The path pattern the definition declares for ``artifact_key``, if it declares one."""
+        declared = [*self.expected_outputs]
+        for step in (*self.steps, *self.on_demand_steps):
+            declared.extend((*step.expected_inputs, *step.expected_outputs))
+        return next((artifact.path_pattern for artifact in declared if artifact.artifact_key == artifact_key), None)
+
     def blocking_outputs(self, step_id: str) -> frozenset[str]:
         """The path patterns ``step_id`` must have produced before the Mission moves on."""
         step = self.step(step_id)
@@ -128,13 +135,17 @@ class MissionDefinition:
             return frozenset()
         return frozenset(artifact.path_pattern for artifact in step.expected_outputs if artifact.blocking)
 
-    def spec_template(self) -> Path | None:
-        """The template the definition names for ``spec.md``, if it names one."""
+    def output_template(self, path_pattern: str) -> Path | None:
+        """The template the definition names for the output ``path_pattern``, if it names one."""
         for step in self.steps:
             for artifact in step.expected_outputs:
-                if artifact.path_pattern == "spec.md" and artifact.template_path and self.root is not None:
+                if artifact.path_pattern == path_pattern and artifact.template_path and self.root is not None:
                     return self.root / artifact.template_path
         return None
+
+    def spec_template(self) -> Path | None:
+        """The template the definition names for ``spec.md``, if it names one."""
+        return self.output_template("spec.md")
 
     def to_template(self) -> MissionTemplate:
         """Project onto the engine's run template: the ordered steps, each after the last."""

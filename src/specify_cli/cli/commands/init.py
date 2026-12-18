@@ -53,9 +53,7 @@ from specify_cli.template import (
     copy_specify_base_from_package,
     get_local_repo_root,
 )
-from charter.activation.compiler import DefaultPresetMissingError
-from specify_cli.provisioning.default_charter import provision_default_mission_type_activations
-from specify_cli.runtime.home import get_kittify_home, get_package_asset_root
+from specify_cli.runtime.home import get_kittify_home
 from specify_cli.skills.installer import install_skills_for_agent
 from specify_cli.skills.manifest import ManagedSkillManifest, save_manifest
 from specify_cli.skills.catalog import resolve_project_skill_catalog
@@ -748,49 +746,15 @@ def _stamp_schema_metadata(kittify_dir: Path) -> bool:
 
 
 def _get_package_templates_root() -> Path | None:
-    """Return the package-bundled templates directory (read-only).
+    """Return Core's scaffold templates directory (read-only), or ``None`` when absent.
 
-    This is the ``src/charter/offering/templates/`` directory which contains
-    ``command-templates/``, ``AGENTS.md``, etc.
-
-    Returns None if the templates directory cannot be located.
-
-    Mission ``doctrine-consumer-surface-missions-extraction-01KZ6G6H``
-    (FR-005/R-14, required-together with R-09) relocated the missions data to
-    ``packs/built-in/missions``. Two distinct root shapes now reach this
-    function:
-
-    * ``SPEC_KITTY_TEMPLATE_ROOT``-driven test/dev overrides still hand
-      ``get_package_asset_root()`` a synthetic root where ``missions/`` and
-      ``templates/`` are siblings (mirroring the pre-relocation
-      ``src/charter/offering/{missions,templates}`` shape) -- ``.parent / "templates"``
-      is still correct there, and is tried first.
-    * The real, non-override production resolution now routes through the
-      kernel sibling-path primitive to ``packs/built-in/missions``, whose
-      *actual* parent (``packs/built-in``) does **not** carry ``templates/``
-      (that stays under ``src/charter/offering/templates``, untouched by this
-      mission). Falls back to :func:`charter.activation.catalog.resolve_offering_root`
-      for this shape.
+    Core's own scaffold templates (``AGENTS.md``, ``claudeignore-template``, ...)
+    ship in :mod:`specify_cli.assets` (FR-018).
     """
-    try:
-        pkg_root = get_package_asset_root()
-    except FileNotFoundError:
-        return None
+    from specify_cli.assets import templates_root  # noqa: PLC0415
 
-    sibling_templates_dir = pkg_root.parent / "templates"
-    if sibling_templates_dir.is_dir():
-        return Path(sibling_templates_dir)
-
-    from charter.activation.catalog import resolve_offering_root  # noqa: PLC0415
-
-    try:
-        offering_root = resolve_offering_root()
-        templates_dir = offering_root / "templates"
-        if templates_dir.is_dir():
-            return Path(templates_dir)
-    except FileNotFoundError:
-        pass
-    return None
+    root = templates_root()
+    return root if root.is_dir() else None
 
 
 # =============================================================================
@@ -1385,7 +1349,6 @@ def init(  # noqa: C901
     tracker.complete("precheck", "ok")
     tracker.add("ai-select", "Select AI assistant(s)")
     tracker.complete("ai-select", ai_display)
-    tracker.add("runtime", "Bootstrap global runtime")
     for agent_key in selected_agents:
         label = AI_CHOICES[agent_key]
         tracker.add(f"{agent_key}-fetch", f"{label}: fetch latest release")
@@ -1422,18 +1385,6 @@ def init(  # noqa: C901
     with Live(tracker.render(), console=_console, refresh_per_second=8, transient=True) as live:
         tracker.attach_refresh(lambda: live.update(tracker.render()))
         try:
-            # Bootstrap global runtime — hard fail on error (FR-003)
-            tracker.start("runtime")
-            try:
-                from specify_cli.runtime.bootstrap import ensure_runtime
-
-                ensure_runtime()
-                tracker.complete("runtime", "ok")
-            except Exception as exc:
-                tracker.error("runtime", str(exc))
-                _console.print(f"[red]Error:[/red] Failed to bootstrap global runtime: {exc}")
-                raise typer.Exit(1) from exc
-
             # Global canonical skills are NOT installed by a phase of their
             # own: the per-agent loop below (``install_skills_for_agent``) and
             # the later tool-surface repair install each selected agent's
@@ -1777,18 +1728,6 @@ def init(  # noqa: C901
     # (``merge.<key>.name`` / ``.driver``); install it so the union driver is
     # active from the very first lane claim.
     _wire_merge_driver_best_effort(project_path)
-
-    # Fresh-init provisioning (FR-003): seed mission_type_activations from the
-    # built-in pack's `default` preset, so skipping charter activation leaves
-    # the project exactly as `charter activate --preset default` would. Unlike
-    # the best-effort steps around it, this one fails closed: a broken install
-    # whose `default` preset is missing must stop init, never silently produce
-    # an empty or implicit mission-type set.
-    try:
-        provision_default_mission_type_activations(project_path)
-    except DefaultPresetMissingError as exc:
-        _console.print(f"Error ({exc.code}): {exc.body}", style="red", markup=False, soft_wrap=True)
-        raise typer.Exit(1) from exc
 
     # Copy AGENTS.md from template source (not user project)
     # In global runtime mode, AGENTS.md resolves from ~/.kittify/ so skip copying.

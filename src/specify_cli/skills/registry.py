@@ -73,31 +73,14 @@ class SkillRegistry:
     @classmethod
     def from_local_repo(cls, repo_root: Path) -> SkillRegistry:
         """Create registry from local dev checkout."""
-        return cls(repo_root / "src" / "charter" / "offering" / "skills")
+        return cls(repo_root / "src" / "specify_cli" / "assets" / "skills")
 
     @classmethod
     def from_package(cls) -> SkillRegistry:
-        """Create registry from installed package.
+        """Create registry from the skills Core ships (``specify_cli.assets``)."""
+        from specify_cli.assets import skills_root  # noqa: PLC0415
 
-        The doctrine skills tree now lives under the ``charter.offering``
-        package (``site-packages/charter/offering/skills``), so we resolve it
-        via ``importlib.resources`` directly. A development-mode fallback
-        walks up from ``specify_cli`` to ``src/charter/offering/skills``.
-        """
-        import importlib.resources
-
-        # Installed package: charter.offering carries the doctrine skills tree
-        try:
-            offering_root = importlib.resources.files("charter.offering")
-            skills_path = Path(str(offering_root / "skills"))
-            if skills_path.is_dir():
-                return cls(skills_path)
-        except (ModuleNotFoundError, TypeError):
-            pass
-
-        # Development fallback: src/charter/offering/skills relative to specify_cli
-        dev_path = Path(__file__).resolve().parent.parent.parent / "charter" / "offering" / "skills"
-        return cls(dev_path)
+        return cls(skills_root())
 
     def discover_skills(self) -> list[CanonicalSkill]:
         """Discover all valid skills in the skills root.

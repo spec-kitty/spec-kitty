@@ -51,7 +51,6 @@ deferred import, because composition imports this module at top level.
 from __future__ import annotations
 
 import logging
-import os
 import re
 import tempfile
 from collections.abc import Callable, Iterable, Mapping
@@ -59,11 +58,8 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, TypedDict
 
-import yaml
 from kernel.clock import UTC, datetime, parse_iso
 from kernel.tree_removal import remove_tool_owned_tree
-from charter.activation.mission_type_profile_repository import builtin_missions_root
-from charter.pack_paths import PackRootNotFound
 from mission_runtime import (
     ActionContextError,
     MissionArtifactKind,
@@ -74,13 +70,18 @@ from mission_runtime import (
     kind_for_mission_file,
 )
 from runtime.next._internal_runtime import (
-    DiscoveryContext,
     MissionPolicySnapshot,
     MissionRunRef,
     NullEmitter,
     start_mission_run,
 )
-from runtime.next.mission_definition import FROZEN_DEFINITION_DIRNAME, MissionDefinition, frozen_definition, present_patterns
+from runtime.next.mission_definition import (
+    FROZEN_DEFINITION_DIRNAME,
+    MissionDefinition,
+    MissionDefinitionNotFoundError,
+    frozen_definition,
+    present_patterns,
+)
 from runtime.next._internal_runtime.schema import (
     MissionRuntimeError,
     MissionTemplate,
@@ -99,8 +100,6 @@ from runtime.next.runtime_bridge_cores import (
 from runtime.next.run_index import FEATURE_RUNS_FILENAME
 from runtime.next.run_index import RunDirOutsideRepoError as RunDirOutsideRepoError  # re-export
 from kernel.mission_runtime_shape import step_ids_declare_wp_iteration
-from specify_cli.core.constants import MISSION_TYPE_SOFTWARE_DEV
-from specify_cli.core.paths import load_meta_fail_closed
 from specify_cli.status import CanonicalStatusNotFoundError, Lane, get_wp_lane
 from specify_cli.status import MERGE_ACTOR
 
@@ -114,8 +113,6 @@ if TYPE_CHECKING:
 # Mirrors the "small local constant, no cross-module coupling" convention
 # already used by the WP03/WP04 seams for their own leaf constants.
 KITTIFY_DIR = ".kittify"
-MISSION_RUNTIME_YAML = "mission-runtime.yaml"
-MISSION_YAML = "mission.yaml"
 # Single-homed in ``run_index`` (the RunIndex port owns the literal); aliased
 # here so this module's diagnostics/paths keep their existing names.
 _FEATURE_RUNS_FILE = FEATURE_RUNS_FILENAME
@@ -149,34 +146,6 @@ class _FeatureRunEntry(TypedDict, total=False):
     mission_key: str
     mission_id: str | None
     mission_slug: str
-
-
-class BuiltinMissionsRootUnavailable(MissionRuntimeError):
-    """The built-in pack's ``missions/`` directory cannot be located.
-
-    Fail closed (FR-018, B8): the built-in tier of the runtime-template search
-    is ``packs/built-in/missions``; when :func:`builtin_missions_root` cannot
-    resolve it the runtime refuses rather than planning from nothing.
-    """
-
-    error_code = "BUILTIN_MISSIONS_ROOT_UNAVAILABLE"
-
-
-def resolve_builtin_missions_root() -> Path:
-    """The pack-shipped ``missions/`` directory, or a named refusal.
-
-    The one accessor the runtime's built-in tier and ``mission run`` share
-    (``charter.activation.mission_type_profile_repository.builtin_missions_root``).
-
-    Raises:
-        BuiltinMissionsRootUnavailable: no built-in pack root can be located.
-    """
-    try:
-        return Path(builtin_missions_root()).resolve()
-    except PackRootNotFound as exc:
-        raise BuiltinMissionsRootUnavailable(
-            f"Cannot locate the built-in pack missions directory ({exc}); reinstall spec-kitty or set SPEC_KITTY_PACKS_ROOT to a pack root."
-        ) from exc
 
 
 class RunIdentityMigrationRequired(MissionRuntimeError):
@@ -442,286 +411,6 @@ def _build_run_ref(
 
 
 # ---------------------------------------------------------------------------
-# Template / pack discovery (T017)
-# ---------------------------------------------------------------------------
-
-
-def build_discovery_context(repo_root: Path) -> DiscoveryContext:
-    """Build a DiscoveryContext that finds the runtime mission template.
-
-    The ONE construction site for a repo-rooted discovery context: ``spec-kitty
-    next``, query-mode runs and ``mission run <key>`` all call it, so a field added
-    here (the org tier, for one) cannot be wired into one caller and missed in
-    another. Before #6745 the mission loader kept a byte-identical copy because this
-    helper was private, and mission ``up-org-template-fsm-01M06F9K`` had to edit both
-    copies by hand (its DEC-006).
-
-    Populates ``org_roots`` (FR-008, DEC-006 site 1 -- the construction site
-    that feeds Walk A for both ``spec-kitty next`` and query-mode runs) via
-    the lazy ``charter.activation.layer_roots.resolve_pack_chain`` chain
-    authority (``strict=False``), mirroring WP03's identical pattern in the
-    template resolvers (DEC-004: never a direct ``doctrine.*`` import
-    from ``src/runtime/next/**``). No ``try/except`` wraps the call --
-    ``OrgPackSubdirEscapeError``/``OrgPackEnvVarUnsetError`` are deliberately
-    raised and must propagate (DEC-005, NFR-001). With no org packs
-    configured, ``resolve_pack_chain`` returns ``[]`` and this is a verified
-    no-op (NFR-005/SC-007). ``strict=False``: this helper backs a lenient
-    resolution hot path (``spec-kitty next``, query-mode); a declared pack
-    whose root is absent on disk is dropped, not raised (#6012).
-    """
-    package_root = resolve_builtin_missions_root()
-
-    from charter.activation.layer_roots import resolve_pack_chain  # noqa: PLC0415 — lazy, mirrors existing pattern
-
-    return DiscoveryContext(
-        project_dir=repo_root,
-        builtin_roots=[package_root],
-        org_roots=list(resolve_pack_chain(repo_root, strict=False, quiet=True)),
-    )
-
-
-def _split_env_paths(value: str) -> list[Path]:
-    if not value.strip():
-        return []
-    return [Path(chunk) for chunk in value.split(os.pathsep) if chunk.strip()]
-
-
-def _project_config_pack_paths(repo_root: Path) -> list[Path]:
-    config_file = repo_root / KITTIFY_DIR / "config.yaml"
-    if not config_file.exists():
-        return []
-    try:
-        raw = yaml.safe_load(config_file.read_text(encoding="utf-8")) or {}
-    except Exception:
-        return []
-    mission_packs = raw.get("mission_packs", [])
-    if not isinstance(mission_packs, list):
-        return []
-    return [repo_root / pack for pack in mission_packs if isinstance(pack, str)]
-
-
-def _candidate_templates_for_root(root: Path, mission_type: str) -> list[Path]:
-    candidates: list[Path] = []
-
-    if root.is_file():
-        if root.name in {MISSION_RUNTIME_YAML, MISSION_YAML}:
-            candidates.append(root)
-    elif root.exists() and root.is_dir():
-        candidates.extend(
-            [
-                root / mission_type / MISSION_RUNTIME_YAML,
-                root / mission_type / MISSION_YAML,
-                root / "missions" / mission_type / MISSION_RUNTIME_YAML,
-                root / "missions" / mission_type / MISSION_YAML,
-                root / MISSION_RUNTIME_YAML,
-                root / MISSION_YAML,
-            ]
-        )
-
-    # De-duplicate while preserving order.
-    unique: list[Path] = []
-    seen: set[str] = set()
-    for candidate in candidates:
-        key = str(candidate)
-        if key in seen:
-            continue
-        seen.add(key)
-        unique.append(candidate)
-    return unique
-
-
-def _builtin_missions_root() -> Path:
-    """The pack-shipped ``missions/`` directory (``packs/built-in/missions``).
-
-    Same accessor ``build_discovery_context`` uses for ``builtin_roots``, so the
-    two cannot disagree about where the built-in tier lives.
-    """
-    return resolve_builtin_missions_root()
-
-
-def _is_builtin_missions_dir(parent: Path) -> bool:
-    """True when ``parent`` is a direct child of the package's ``missions/``
-    directory (FR-011 Acceptance Scenario 2) — i.e. one of the four built-in
-    mission directories (``plan``, ``research``, ``documentation``,
-    ``software-dev``) that already legitimately ship both sidecar files.
-    Structural (parent-of-parent identity against the one canonical built-in
-    root), not a hardcoded name list, so it stays correct if a fifth
-    built-in mission is ever added.
-    """
-    try:
-        resolved_parent = parent.resolve()
-    except OSError:
-        return False
-    return resolved_parent.parent == _builtin_missions_root()
-
-
-def _warn_non_builtin_sidecar_pairs(candidates: list[Path], mission_type: str) -> None:
-    """FR-011: name a diagnostic when a non-built-in tier ships both
-    ``mission.yaml`` and ``mission-runtime.yaml`` for the same mission key.
-
-    Built-in mission directories already legitimately ship both and MUST
-    stay silent (Acceptance Scenario 2) — filtered via
-    ``_is_builtin_missions_dir``. Purely observational: does not raise, and
-    does not change which file the existing sidecar preference (C-005, the
-    ``candidate.name == MISSION_YAML`` branch in
-    ``_resolve_runtime_template_in_root`` below) resolves to. Runs once, up
-    front, over the already-computed candidate list, independent of which
-    candidate the main resolution loop happens to match first — the
-    mission-runtime.yaml candidate is checked ahead of mission.yaml in
-    ``_candidate_templates_for_root``'s ordering and resolves (and returns)
-    before the loop ever reaches the mission.yaml candidate, so a
-    diagnostic hook placed only inside that loop would never fire for a
-    directory-shaped root.
-    """
-    seen_parents: set[Path] = set()
-    for candidate in candidates:
-        parent = candidate.parent
-        if parent in seen_parents:
-            continue
-        mission_yaml = parent / MISSION_YAML
-        mission_runtime_yaml = parent / MISSION_RUNTIME_YAML
-        if not (mission_yaml.is_file() and mission_runtime_yaml.is_file()):
-            continue
-        seen_parents.add(parent)
-        if _is_builtin_missions_dir(parent):
-            continue
-        _logger.warning(
-            "Walk B: non-built-in tier at %s ships both %s and %s for mission %r; %s wins (existing sidecar preference unchanged).",
-            parent,
-            MISSION_YAML,
-            MISSION_RUNTIME_YAML,
-            mission_type,
-            MISSION_RUNTIME_YAML,
-        )
-
-
-def _template_key_for_file(path: Path, *, tier: str = "unknown") -> str | None:
-    """Load a mission key from ``path``, or ``None`` on any load failure.
-
-    FR-010: a load failure is also routed into a named
-    :func:`logging.Logger.warning` naming the offending path (and, when the
-    caller supplies one, the resolution tier/root it was found under) so a
-    malformed org-tier (or any-tier) ``mission.yaml``/``mission-runtime.yaml``
-    is diagnosable instead of silently discarded. The return-value contract
-    is unchanged — callers that depend on ``None`` meaning "skip this
-    candidate" (``_resolve_runtime_template_in_root``) keep working exactly
-    as before; only the caller-invisible logging side channel is new.
-    """
-    try:
-        template = load_mission_template_file(path)
-        return template.mission.key
-    except Exception as exc:
-        _logger.warning(
-            "Walk B: failed to load mission template at %s (tier=%s): %s",
-            path,
-            tier,
-            exc,
-        )
-        return None
-
-
-def _resolve_runtime_template_in_root(root: Path, mission_type: str) -> Path | None:
-    candidates = _candidate_templates_for_root(root, mission_type)
-    _warn_non_builtin_sidecar_pairs(candidates, mission_type)
-
-    for candidate in candidates:
-        if not candidate.exists() or not candidate.is_file():
-            continue
-
-        paths_to_try = [candidate]
-        # Prefer mission-runtime.yaml sidecar when candidate is mission.yaml.
-        if candidate.name == MISSION_YAML:
-            runtime_sidecar = candidate.with_name(MISSION_RUNTIME_YAML)
-            if runtime_sidecar.exists() and runtime_sidecar.is_file():
-                paths_to_try = [runtime_sidecar, candidate]
-
-        for path in paths_to_try:
-            template_key = _template_key_for_file(path, tier=str(root))
-            if template_key == mission_type:
-                return path.resolve()
-
-    return None
-
-
-def _runtime_template_key(mission_type: str, repo_root: Path) -> str:
-    """Resolve the runtime template path for a mission key.
-
-    Uses deterministic runtime discovery precedence for mission-runtime YAML:
-    explicit -> env -> project override -> project legacy -> org (FR-009) ->
-    project config -> user global -> built-in.
-
-    For the built-in ``software-dev`` mission, the packaged runtime template is
-    canonical after this composition rewrite. Stale user-global mission packs
-    from earlier installs must not reintroduce the legacy tasks_* DAG, while
-    explicit, env, and project-scoped overrides remain honored.
-    """
-
-    context = build_discovery_context(repo_root)
-    env_value = os.environ.get(context.env_var_name, "")
-    # Org tier (FR-009) sits immediately after the project-legacy entry
-    # (`.kittify/missions`) and before the project-config/global/builtin
-    # tiers below -- the same relative position Walk A's `_build_tiers`
-    # gives the org tier. Reuses `context.org_roots`, already populated by
-    # `build_discovery_context` above, rather than calling
-    # `resolve_pack_chain` a second time.
-    project_tiers: list[list[Path]] = [
-        list(context.explicit_paths),
-        _split_env_paths(env_value),
-        [repo_root / KITTIFY_DIR / "overrides" / "missions"],
-        [repo_root / KITTIFY_DIR / "missions"],
-        list(context.org_roots),
-        _project_config_pack_paths(repo_root),
-    ]
-    global_tier = [context.user_home / KITTIFY_DIR / "missions"]
-    builtin_tier = list(context.builtin_roots)
-    tiers = project_tiers + [builtin_tier, global_tier] if mission_type == MISSION_TYPE_SOFTWARE_DEV else project_tiers + [global_tier, builtin_tier]
-
-    for roots in tiers:
-        for root in roots:
-            resolved = _resolve_runtime_template_in_root(root, mission_type)
-            if resolved is not None:
-                return str(resolved)
-
-    # Fallback: let runtime resolve mission key via mission.yaml discovery.
-    return mission_type
-
-
-def _workflow_runtime_template(
-    mission_slug: str,
-    mission_type: str,
-    repo_root: Path,
-    template_key: str,
-) -> tuple[MissionTemplate | None, str | None]:
-    """Compose a runtime template when mission meta selects a workflow.
-
-    Untracked (no test binds this name on ``runtime_bridge``).
-    """
-    del mission_type
-    mission_dir = _identity._resolve_runtime_feature_dir(repo_root, mission_slug)
-    # FR-007 / #3162: routed through the ONE fail-closed reader — a missing
-    # meta.json still absorbs to None; a corrupt or non-object one raises the
-    # typed MissionMetaReadError instead of a raw ValueError.
-    meta = load_meta_fail_closed(mission_dir)
-    if meta is None:
-        return None, None
-
-    workflow_id = meta.get("workflow_id")
-    if workflow_id is None:
-        return None, None
-
-    from runtime.next._internal_runtime.discovery import load_mission_template
-    from runtime.next._internal_runtime.planner import compose_template_with_workflow
-    from runtime.next._internal_runtime.workflow_registry import get_workflow
-
-    context = build_discovery_context(repo_root)
-    base_template = load_mission_template(template_key, context=context)
-    workflow = get_workflow(str(workflow_id), project_root=repo_root)
-    template = compose_template_with_workflow(base_template, workflow)
-    template_path = f"{template_key}#workflow:{workflow.workflow_id}"
-    return template, template_path
-
-
-# ---------------------------------------------------------------------------
 # Run lifecycle (T017: start / lookup)
 # ---------------------------------------------------------------------------
 
@@ -760,7 +449,6 @@ def _existing_run_ref(
 
 def _start_ephemeral_query_run(
     mission_slug: str,
-    mission_type: str,
     repo_root: Path,
 ) -> tuple[MissionRunRef, Path]:
     """Start a fresh query-only run outside the repository.
@@ -771,25 +459,16 @@ def _start_ephemeral_query_run(
     bootstrap step raises so we never leak directories on failure paths.
     """
 
+    template, template_path = _recorded_run_template(mission_slug, repo_root)
     run_store = Path(tempfile.mkdtemp(prefix="spec-kitty-query-run-"))
     try:
-        template_override, template_path_override = _frozen_definition_template(mission_slug, repo_root)
-        if template_override is not None:
-            template_key = template_override.mission.key
-        else:
-            template_key = _runtime_template_key(mission_type, repo_root)
-            template_override, template_path_override = _workflow_runtime_template(mission_slug, mission_type, repo_root, template_key)
-        context = build_discovery_context(repo_root)
-
         run_ref = start_mission_run(
-            template_key=template_key,
+            template,
+            template_path,
             inputs={"mission_slug": mission_slug},
             policy_snapshot=MissionPolicySnapshot(),
-            context=context,
             run_store=run_store,
             emitter=NullEmitter(),
-            template_override=template_override,
-            template_path_override=template_path_override,
         )
     except Exception:
         remove_tool_owned_tree(run_store, tool_root=run_store, reason="run store of a failed run start", best_effort=True)
@@ -816,12 +495,18 @@ def _run_ref_for_entry(
     return _build_run_ref(run_id=entry["run_id"], run_dir=str(run_dir), mission_type=stored_mission_type)
 
 
-def _frozen_definition_template(mission_slug: str, repo_root: Path) -> tuple[MissionTemplate | None, str | None]:
-    """The run template of a Mission created with a recorded definition, or ``(None, None)``."""
+def _recorded_run_template(mission_slug: str, repo_root: Path) -> tuple[MissionTemplate, str]:
+    """The run template of ``mission_slug``'s recorded definition, and where it came from.
+
+    A Mission runs only from the definition recorded in it at create (FR-003); a
+    Mission that recorded none is refused, never resolved from anywhere else.
+    """
     feature_dir = _identity._resolve_runtime_feature_dir(repo_root, mission_slug)
     definition = frozen_definition(feature_dir)
     if definition is None:
-        return None, None
+        raise MissionDefinitionNotFoundError(
+            f"Mission {mission_slug!r} records no mission-type definition ({feature_dir / FROZEN_DEFINITION_DIRNAME} is absent); it cannot be run."
+        )
     return definition.to_template(), f"{feature_dir / FROZEN_DEFINITION_DIRNAME}#{definition.digest}"
 
 
@@ -837,29 +522,19 @@ def has_recorded_definition(feature_dir: Path) -> bool:
 
 def _start_new_run(
     mission_slug: str,
-    mission_type: str,
     repo_root: Path,
     emitter: Any | None,
 ) -> MissionRunRef:
     """Start a fresh run in the repo-local run store (no index write here)."""
 
-    run_store = run_index.runs_root(repo_root)
-    template_override, template_path_override = _frozen_definition_template(mission_slug, repo_root)
-    if template_override is not None:
-        template_key = template_override.mission.key
-    else:
-        template_key = _runtime_template_key(mission_type, repo_root)
-        template_override, template_path_override = _workflow_runtime_template(mission_slug, mission_type, repo_root, template_key)
-    context = build_discovery_context(repo_root)
+    template, template_path = _recorded_run_template(mission_slug, repo_root)
     return start_mission_run(
-        template_key=template_key,
+        template,
+        template_path,
         inputs={"mission_slug": mission_slug},
         policy_snapshot=MissionPolicySnapshot(),
-        context=context,
-        run_store=run_store,
+        run_store=run_index.runs_root(repo_root),
         emitter=emitter or NullEmitter(),
-        template_override=template_override,
-        template_path_override=template_path_override,
     )
 
 
@@ -905,7 +580,7 @@ def get_or_start_run(
 
     # Phase 2 — start a new run OUTSIDE the lock (unique run_id; slow template /
     # bootstrap I/O must not hold the lock — adversarial review C3 / NFR-002).
-    run_ref = _start_new_run(mission_slug, mission_type, repo_root, emitter)
+    run_ref = _start_new_run(mission_slug, repo_root, emitter)
 
     # Phase 3 — commit under the lock, re-reading fresh and re-checking the mission
     # still absent. A same-mission racer that won reuses its entry; our just-started
@@ -1080,51 +755,8 @@ def board_latest_transition_at(board: BoardStatus | None) -> str | None:
     return newest[1] if newest is not None else None
 
 
-def _resolve_tech_stack_for_profile(repo_root: Path, profile_id: str | None) -> frozenset[str]:
-    """Best-effort resolution of the in-scope tech stack for ``profile_id``.
-
-    The tech stack is sourced from the resolved agent profile's
-    ``applies_to_languages`` / specialization-context languages (charter/meta
-    per data-model §7). This is best-effort: any resolution failure yields an
-    empty frozenset rather than raising, so populating an
-    :class:`~charter.activation.invocation_context.OperationalContext` never blocks a
-    claim or decision. The lookup is read-only and creates no worktree or
-    status side effects (NFR-004).
-    """
-    if not profile_id:
-        return frozenset()
-    try:
-        # WP02 (charter-sole-door-bypass-closure-01KZ3WAA, FR-001): route
-        # through the charter-mediated factory's lineage/mutation accessor
-        # rather than constructing ``AgentProfileRepository`` directly.
-        # ``resolve_profile()`` (lineage composition via ``specializes_from``)
-        # is not available on the gated ``agent_profiles`` dict — a dict has
-        # no such method — so this call site needs the raw accessor, not the
-        # filtered property (contracts/charter-doctrine-service-contract.md
-        # "Lineage/mutation accessor semantics").
-        from charter.activation.active_charter_service_builder import (  # noqa: PLC0415
-            build_active_charter_service,
-        )
-
-        service = build_active_charter_service(repo_root)
-        repo = service.agent_profile_repository
-        profile = repo.resolve_profile(profile_id)
-    except Exception:
-        return frozenset()
-    if profile is None:
-        return frozenset()
-    languages: list[str] = list(getattr(profile, "applies_to_languages", []) or [])
-    spec_ctx = getattr(profile, "specialization_context", None)
-    if spec_ctx is not None:
-        languages.extend(getattr(spec_ctx, "languages", []) or [])
-    return frozenset(lang for lang in languages if lang)
-
-
 def build_operational_context_for_claim(
     *,
-    repo_root: Path,
-    feature_dir: Path,  # noqa: ARG001 — accepted for call-site symmetry; OC fields derive from run state/profile
-    mission_slug: str,
     wp_id: str,
     actor: str | None,
     active_model: str | None,
@@ -1132,90 +764,41 @@ def build_operational_context_for_claim(
     current_activity: str = "implement",
     active_profile: str | None = None,
 ) -> OperationalContextT:
-    """Build a populated ``OperationalContext`` for a WP-claim call site.
+    """Build the ``OperationalContext`` of a WP claim from what the caller states.
 
-    Shared by the two claim entry points (``implement.py`` and
-    ``agent/workflow.py``) so OC-construction logic is not forked between them
-    (T062/T063). Resolves the active profile from the frozen mission template
-    step (via :func:`_resolve_step_agent_profile`) when the caller does not
-    supply one explicitly, and derives ``tech_stack`` from that profile.
-
-    This builder is read-only: it consults durable run state and profile
-    definitions but performs no worktree allocation and emits no status event,
-    so callers may invoke it before or after their own precondition checks
-    without violating NFR-004.
-
-    Args:
-        repo_root: Repository root.
-        feature_dir: Feature directory for the mission.
-        mission_slug: Mission slug (used to locate the run directory).
-        wp_id: Work package being claimed (current activity scope).
-        actor: Claim actor — becomes ``active_role`` when ``active_role`` is
-            not supplied.
-        active_model: The ``--agent`` value for the claim.
-        active_role: Explicit active role; falls back to ``actor``.
-        current_activity: Activity label (defaults to ``"implement"``).
-        active_profile: Explicit profile id; resolved from the template step
-            when ``None``.
-
-    Returns:
-        A populated :class:`~charter.activation.invocation_context.OperationalContext`.
+    Shared by the two claim entry points (``implement`` and ``agent action
+    implement``) so OC construction is not forked between them. A profile is the
+    one the caller names, as stated: Core resolves no profile and derives no tech
+    stack from one (no profile repository exists without a provider). Read-only:
+    no worktree allocation and no status event (NFR-004).
     """
     from runtime.invocation_context import build_operational_context  # noqa: PLC0415
-    from runtime.next import runtime_bridge_composition as _composition  # noqa: PLC0415 — deferred; composition imports this module at top level
-
-    resolved_profile = active_profile
-    if resolved_profile is None:
-        try:
-            run_dir = _resolve_run_dir_for_mission(repo_root, mission_slug)
-            if run_dir is not None:
-                resolved_profile = _composition._resolve_step_agent_profile(run_dir, current_activity)
-        except Exception:
-            resolved_profile = None
 
     return build_operational_context(
         active_model=active_model,
-        active_profile=resolved_profile,
+        active_profile=active_profile,
         active_role=active_role or actor,
         current_activity=current_activity or wp_id,
-        tech_stack=_resolve_tech_stack_for_profile(repo_root, resolved_profile),
     )
 
 
 def _build_operational_context_for_decision(
     *,
     agent: str,
-    run_ref: MissionRunRef,
-    feature_dir: Path,  # noqa: ARG001 — part of the R-011-E helper contract; OC fields derive from run_ref/step_id
-    repo_root: Path,
     step_id: str | None,
     mission_state: str | None = None,
 ) -> OperationalContextT:
-    """Build a populated ``OperationalContext`` for the ``next`` decision boundary.
+    """Build the ``OperationalContext`` of the ``next`` decision boundary.
 
-    Extracted helper (T064) so ``decide_next_via_runtime`` — already flagged
-    ``# noqa: C901`` — does not grow in complexity. Resolves the active profile
-    from the issued step via :func:`_resolve_step_agent_profile`, uses
-    ``step_id`` / ``mission_state`` as the current activity, and derives the
-    tech stack from the resolved profile. Read-only; no side effects (NFR-004).
+    The agent is the model and role; the issued step (or the Mission state) is the
+    current activity. Read-only; no side effects (NFR-004).
     """
     from runtime.invocation_context import build_operational_context  # noqa: PLC0415
-    from runtime.next import runtime_bridge_composition as _composition  # noqa: PLC0415 — deferred; composition imports this module at top level
-
-    activity = step_id or mission_state
-    resolved_profile: str | None = None
-    if step_id is not None:
-        try:
-            resolved_profile = _composition._resolve_step_agent_profile(Path(run_ref.run_dir), step_id)
-        except Exception:
-            resolved_profile = None
 
     return build_operational_context(
         active_model=agent,
-        active_profile=resolved_profile,
         active_role=agent,
-        current_activity=activity,
-        tech_stack=_resolve_tech_stack_for_profile(repo_root, resolved_profile),
+        current_activity=step_id or mission_state,
     )
 
 
@@ -1224,114 +807,15 @@ def _build_operational_context_for_decision(
 # ---------------------------------------------------------------------------
 
 
-def _presence_filenames_for(mission_family: str, repo_root: Path | None = None) -> frozenset[str]:
-    """Resolve the per-type presence filename set for *mission_family* (FR-011, #3597).
+def _presence_filenames_for(feature_dir: Path) -> frozenset[str]:
+    """The artifact path patterns the Mission's recorded definition expects (FR-003).
 
-    Sources filenames from the single per-type ``expected-artifacts.yaml``
-    ``path_pattern`` authority (WP04's seam, #3599) -- the same authority
-    :func:`specify_cli.runtime.resolver.required_artifacts_for` /
-    :func:`~specify_cli.runtime.resolver.resolve_configured_artifact_name`
-    draw from -- instead of the previously-closed 10-tuple literal this
-    function replaces (``_PRESENCE_FILE_TAGS``).
-
-    **Retired mirror (WP02, #3770, FR-005):** this function used to duplicate
-    the org->built-in precedence + ``model_validate`` load logic locally. It
-    now delegates to :func:`charter.activation.manifest_loader.load_manifest`
-    (WP01's relocated, cached authority) for the manifest, and keeps ONLY the
-    :func:`~charter.offering.missions.step_projection.project_artifact_name_set`
-    -> ``frozenset`` projection step below.
-
-    Family-scoped (every step's ``required_always`` + ``required_by_step``
-    + ``optional_always`` path_patterns, unioned via
-    ``project_artifact_name_set``), deliberately NOT filtered to the
-    caller's ``step_id`` (byte-compat, NFR-003): the guard vocabulary
-    calling this port is not uniform across mission families or dispatch
-    paths. Software-dev's own manifest keys (mission.yaml state ids:
-    specify/plan/tasks_outline/tasks_packages/tasks_finalize/...) match its
-    CLI-native guard's ``step_id`` 1:1, but neither the *composed* ``"tasks"``
-    action (no such manifest key -- disambiguated only by
-    ``legacy_step_id``) nor the ``plan`` mission family's composed action
-    names (``specify``/``plan``, vs. its own manifest's ``goals``/``draft``
-    step keys) resolve correctly if this port filtered to one
-    caller-supplied ``step_id``. Scanning the whole family set instead --
-    exactly what the old global 10-tuple effectively did for every family
-    it was blindly reused across -- avoids silently turning either mismatch
-    into a spurious block. (A step-scoped design was tried during the WP04
-    implementation and reverted after it red
-    ``tests/runtime/test_bridge_parity.py::test_coverage_floor_is_met`` by
-    incorrectly blocking the software-dev composed ``tasks`` guard and the
-    ``plan``-family ``specify``/``plan`` guards even when their artifacts
-    were present.)
-
-    A custom mission family gates on its own filenames (AC-10) as long as
-    it ships an ``expected-artifacts.yaml`` -- present -> passes, absent ->
-    blocks -- regardless of which step is being gathered for; a family
-    with no manifest resolves to an EMPTY ``frozenset()`` (never ``None`` --
-    that is this projection's own absence output, distinct from the
-    ``blocking_artifact_names`` tri-state :func:`_expected_artifacts_manifest_resolves`
-    governs; see that function's docstring). The distinct guard-table
-    *dispatch* fail-closed concern for a genuinely unregistered family is a
-    separate, retained mechanism: ``runtime_bridge_cores.evaluate_guards_strict``
-    still raises ``UnregisteredMissionFamilyError`` when ``_GUARD_TABLES``
-    has no entry for the family (per the ADR).
-
-    Every one of the 10 built-in filenames the old tuple hardcoded still
-    resolves identically (NFR-003) -- see
-    ``tests/specify_cli/runtime/test_configured_artifact_name.py`` for the
-    per-(family, artifact_key) byte-compat characterization.
-
-    FR-008: when *repo_root* is given and resolves to 1+ existing configured
-    org roots, an org-pack ``<org_root>/missions/<mission_family>/expected-artifacts.yaml``
-    takes precedence over the built-in file, whole-file -- never field-merged
-    with it -- exactly as the authority implements (contract C-4). *repo_root*
-    defaults to ``None`` (today's exact behavior: no org lookup, built-in
-    tree only).
-
-    Raises:
-        ManifestSchemaError: A *found*, syntactically-valid manifest that
-            fails schema validation (``extra="forbid"``) -- propagated
-            unchanged from the authority, for BOTH tiers. Not caught here:
-            this projection must not re-swallow it.
-        MalformedManifestError: A *found* manifest that fails to parse as
-            YAML at all -- propagated unchanged from the authority
-            (built-in tier only, today).
+    The definition recorded in the Mission at create is the only vocabulary: no
+    manifest is looked up by mission-type name. A Mission that recorded no
+    definition expects nothing here.
     """
-    from charter.activation.manifest_loader import load_manifest  # noqa: PLC0415
-    from charter.offering.missions.step_projection import project_artifact_name_set  # noqa: PLC0415
-
-    manifest = load_manifest(mission_family, repo_root=repo_root)
-    if manifest is None:
-        return frozenset()
-    name_set = project_artifact_name_set(manifest) or {}
-    return frozenset(name_set.values())
-
-
-def _expected_artifacts_manifest_resolves(mission_family: str, repo_root: Path | None) -> bool:
-    """True when an expected-artifacts manifest resolves for *mission_family*
-    at either tier -- org first (FR-008), built-in fallback.
-
-    The single per-:func:`gather_artifact_presence`-call source for
-    ``ArtifactPresenceSnapshot.blocking_artifact_names``'s ``None`` vs. real
-    ``frozenset`` distinction (SPEC-FRESH-001, C-002).
-
-    **WP-dedup (#3847) note:** this used to re-read the manifest itself via
-    its own uncached ``_resolve_org_manifest_mapping`` (org tier) plus a bare
-    built-in-tier presence check -- independent of, and redundant with,
-    :func:`_presence_filenames_for`'s manifest load earlier in the same
-    :func:`gather_artifact_presence` call. It now reuses the SAME cached
-    authority :func:`_presence_filenames_for` already delegates to
-    (:func:`charter.activation.manifest_loader.load_manifest`), so the org
-    file (and the built-in tier) is read at most once per call instead of
-    twice. The tri-state contract is unchanged: ``load_manifest`` returns
-    ``None`` for genuine absence at both tiers (-> ``False`` here), a real
-    manifest for a valid, present manifest (-> ``True``), and raises
-    ``ManifestSchemaError``/``MalformedManifestError`` for a present-but-bad
-    manifest -- identical to the exceptions the old org/built-in reads
-    raised, just surfaced here instead of (redundantly) re-derived.
-    """
-    from charter.activation.manifest_loader import load_manifest  # noqa: PLC0415
-
-    return load_manifest(mission_family, repo_root=repo_root) is not None
+    definition = _recorded_definition(feature_dir)
+    return definition.artifact_patterns() if definition is not None else frozenset()
 
 
 @dataclass(frozen=True)
@@ -1446,10 +930,8 @@ class _ArtifactPresenceHomes:
 def artifact_search_paths(
     feature_dir: Path,
     *,
-    mission_family: str,
     repo_root: Path | None = None,
     names: Iterable[str] | None = None,
-    owned: OwnedCheckout | None = None,
     seam: PlacementSeam | None = None,
 ) -> dict[str, str]:
     """Where a guard looked for each expected artifact (#3883).
@@ -1470,10 +952,7 @@ def artifact_search_paths(
     artifact to ``feature_dir``.
     """
     homes = _ArtifactPresenceHomes(feature_dir, seam)
-    # Root discipline: the mission family's presence vocabulary is a P-local
-    # governance read for an owned mission.
-    config_root = owned.owned_root if owned is not None and repo_root is not None else repo_root
-    wanted = set(names) if names is not None else set(_presence_filenames_for(mission_family, repo_root=config_root))
+    wanted = set(names) if names is not None else set(_presence_filenames_for(feature_dir))
     resolved: dict[str, str] = {}
     for tag in sorted(wanted):
         candidate = homes.read_dir(tag) / tag
@@ -1490,10 +969,8 @@ def artifact_search_paths(
 def guard_failure_artifact_paths(
     feature_dir: Path,
     *,
-    mission_family: str,
     repo_root: Path | None = None,
     guard_failures: Iterable[str],
-    owned: OwnedCheckout | None = None,
     seam: PlacementSeam | None = None,
 ) -> dict[str, str]:
     """Map each *genuinely missing-artifact* guard failure to the real path
@@ -1538,10 +1015,7 @@ def guard_failure_artifact_paths(
     # genuinely missing artifact whose tag is absent from this family's vocab
     # would silently drop its ``looked for`` line. Keep the per-family artifact
     # manifest aligned with the runtime action vocabulary.
-    known_tags = _presence_filenames_for(
-        mission_family,
-        repo_root=owned.owned_root if owned is not None and repo_root is not None else repo_root,
-    )
+    known_tags = _presence_filenames_for(feature_dir)
     tags: set[str] = set()
     for failure in guard_failures:
         candidate = next((failure[len(prefix) :] for prefix in artifact_prefixes if failure.startswith(prefix)), failure)
@@ -1549,7 +1023,7 @@ def guard_failure_artifact_paths(
             tags.add(candidate)
     if not tags:
         return {}
-    return artifact_search_paths(feature_dir, mission_family=mission_family, repo_root=repo_root, names=tags, owned=owned, seam=seam)
+    return artifact_search_paths(feature_dir, repo_root=repo_root, names=tags, seam=seam)
 
 
 def gather_analysis_currency(analysis_currency: AnalysisCurrency | None) -> dict[str, Any]:
@@ -1626,7 +1100,6 @@ def gather_artifact_presence(
     mission_family: str,
     step_id: str,
     legacy_step_id: str | None = None,
-    repo_root: Path | None = None,
     analysis_currency: AnalysisCurrency | None = None,
     run_dir: Path | None = None,
     seam: PlacementSeam | None = None,
@@ -1678,7 +1151,7 @@ def gather_artifact_presence(
     # lists: an org/project whole-file override written before ``wps.yaml``
     # existed would otherwise never gather it and deadlock the outline (#2642).
     guard_required = {TASKS_ARTIFACT, TASKS_INDEX_ARTIFACT}
-    for tag in _presence_filenames_for(mission_family, repo_root=repo_root) | guard_required:
+    for tag in _presence_filenames_for(feature_dir) | guard_required:
         if (homes.read_dir(tag) / tag).is_file():
             present.add(tag)
 
@@ -1749,14 +1222,10 @@ def gather_artifact_presence(
     blocking_artifact_names: frozenset[str] | None = None
     definition = _recorded_definition(feature_dir)
     if definition is not None:
-        # A Mission created from a recorded definition is checked against what that
-        # definition declares, not against a manifest looked up by mission-type name.
+        # A Mission is checked against what its recorded definition declares, never
+        # against a manifest looked up by mission-type name.
         present |= present_patterns(definition.artifact_patterns(), planning_dir)
         blocking_artifact_names = definition.blocking_outputs(step_id)
-    elif _expected_artifacts_manifest_resolves(mission_family, repo_root):
-        from specify_cli.runtime.resolver import required_artifacts_for  # noqa: PLC0415
-
-        blocking_artifact_names = frozenset(required_artifacts_for(step_id, mission_family, repo_root=repo_root))
 
     return ArtifactPresenceSnapshot(
         present_artifacts=frozenset(present),

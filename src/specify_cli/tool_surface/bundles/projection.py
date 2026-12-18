@@ -653,7 +653,6 @@ def supplier_members(assessment: OwnerAssessment) -> tuple[tuple[Path, bytes, in
     from specify_cli.skills.command_installer import PreparedCommands
     from specify_cli.skills.installer import PreparedProjectSkills
     from specify_cli.skills.vibe_config import PreparedVibeConfig
-    from ..profiles.projection import PreparedProfileBatch
     from ..providers.session_presence import PreparedSessionBatch
 
     if not assessment.complete:
@@ -665,8 +664,6 @@ def supplier_members(assessment: OwnerAssessment) -> tuple[tuple[Path, bytes, in
         return tuple(
             (item.effect.destination, item.content, item.effect.after.mode or 0o444) for item in payload.writes if item.content is not None and item.order == 2
         )
-    if isinstance(payload, PreparedProfileBatch):
-        return tuple((item.native.output_path, item.content, 0o644) for item in payload.projections)
     if isinstance(payload, PreparedSessionBatch):
         return tuple((root / item.path, item.content, item.before.mode or 0o644) for _tool, item in payload.files if item.disposition != "preserve")
     if isinstance(payload, PreparedVibeConfig):

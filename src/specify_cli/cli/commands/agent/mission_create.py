@@ -527,8 +527,9 @@ def _emit_create_core_error_and_exit(
     ``MissionCreationError`` (with worktree navigation hint), or any other
     unexpected exception.
     """
-    from charter.activation.pack_context import ActiveCharterConfigError
     from mission_runtime import ActionContextError
+    from runtime.next.mission_definition import MissionDefinitionError
+    from specify_cli.core.governance_provider import GovernanceRefusal
     from specify_cli.core.mission_creation import MissionCreationError
     from specify_cli.missions._create import CoordinationBranchDiverged
 
@@ -572,23 +573,14 @@ def _emit_create_core_error_and_exit(
         else:
             console.print(f"[bold red]Error:[/bold red] {error_msg}")
             _print_worktree_navigation_hint(mission_slug, error_msg)
-    elif isinstance(exc, ActiveCharterConfigError):
-        # FR-010 (#3337): the fail-closed charter-pack gate raises a
-        # ``KittyInternalConsistencyError`` whose ``str(exc)`` is only the
-        # stable ``.code`` — the actionable remediation lives on ``.body``. The
-        # generic branch below would emit ``{"error": "<CODE>"}`` and drop the
-        # remediation entirely, so carry both the code and the body into the
-        # --json envelope for scripted callers.
+    elif isinstance(exc, (MissionDefinitionError, GovernanceRefusal)):
+        # No runnable Mission Type definition (none supplied, or one the executor
+        # cannot run), or a governed project whose provider cannot supply it: the
+        # stable code rides the --json envelope (NFR-003).
         if json_output:
-            _emit_json(
-                {
-                    "error_code": exc.code,
-                    "error": exc.body,
-                    "remediation": exc.body,
-                }
-            )
+            _emit_json({"error_code": exc.error_code, "error": str(exc)})
         else:
-            console.print(f"[bold red]Error:[/bold red] {exc.body}")
+            console.print(f"[bold red]Error:[/bold red] {exc}")
     else:
         if json_output:
             _emit_json({"error": str(exc)})

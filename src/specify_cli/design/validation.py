@@ -26,7 +26,7 @@ from specify_cli.mission import get_mission_type
 from specify_cli.missions._substantive import is_committed, is_substantive
 from specify_cli.requirement_mapping import parse_requirement_ids_from_spec_md
 from specify_cli.requirement_mapping.lint import lint_spec_requirement_ids
-from specify_cli.runtime.resolver import resolve_configured_artifact_name
+from specify_cli.core.constants import SPEC_FILENAME
 from specify_cli.status import StoreError, tasks_are_finalized
 
 if TYPE_CHECKING:
@@ -106,8 +106,7 @@ def _validate_manifest_graph(manifest: WpsManifest, mission_dir: Path) -> None:
     ids = {entry.id for entry in packages}
     if not packages or len(packages) > 64 or len(ids) != len(packages):
         raise DesignError("DESIGN_PREREQUISITES_FAILED", "The outline requires 1–64 unique package keys")
-    specification = resolve_configured_artifact_name("input.spec.main", get_mission_type(mission_dir))
-    declared = set(parse_requirement_ids_from_spec_md((mission_dir / specification).read_text(encoding="utf-8"), mission_type=get_mission_type(mission_dir))["all"])
+    declared = set(parse_requirement_ids_from_spec_md((mission_dir / SPEC_FILENAME).read_text(encoding="utf-8"), mission_type=get_mission_type(mission_dir))["all"])
     for entry in packages:
         manifest_prompt_name(manifest, entry.id)
         if len(entry.dependencies) > 64 or set(entry.dependencies) - ids:
@@ -133,12 +132,12 @@ def validated_manifest(content: str, mission_dir: Path) -> WpsManifest:
     return manifest
 
 
-def _validate_source(repo_root: Path, mission_dir: Path, item: ArtifactInput) -> None:
+def _validate_source(mission_dir: Path, item: ArtifactInput) -> None:
     kind: Literal["spec", "plan"] = "spec" if item.kind == "specification" else "plan"
     with TemporaryDirectory(prefix="spec-kitty-design-") as temporary:
         path = Path(temporary) / f"{kind}.md"
         path.write_text(item.content, encoding="utf-8")
-        substantive = is_substantive(path, kind, mission_type=get_mission_type(mission_dir), project_dir=repo_root)
+        substantive = is_substantive(path, kind, mission_type=get_mission_type(mission_dir))
     if not substantive:
         raise DesignError("DESIGN_PREREQUISITES_FAILED", "The authored source is still a placeholder scaffold")
     if kind == "spec" and lint_spec_requirement_ids(item.content, mission_type=get_mission_type(mission_dir)).blocking:
@@ -173,7 +172,7 @@ def validate_content(repo_root: Path, mission_slug: str, item: ArtifactInput, ma
         raise DesignError("DESIGN_PREREQUISITES_FAILED", "An authored artifact cannot be empty")
     mission_dir = placement_seam(repo_root, mission_slug).read_dir(MissionArtifactKind.SPEC)
     if item.kind in ("specification", "plan"):
-        _validate_source(repo_root, mission_dir, item)
+        _validate_source(mission_dir, item)
     elif item.kind == "work_package":
         _validate_prompt(item, manifest)
 

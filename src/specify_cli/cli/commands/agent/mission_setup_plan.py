@@ -39,8 +39,6 @@ from specify_cli.cli.commands._commit_recipes import safe_commit_recipe
 from specify_cli.cli.console import console
 import typer
 
-from charter.activation.mission_type_profiles import resolve_mission_type_context
-from charter.resolution import ResolutionResult
 from mission_runtime import MissionArtifactKind, OwnedCheckout, WriteLocation, placement_seam
 from specify_cli.cli.commands._owned_checkout import OwnedCheckoutOption
 from specify_cli.coordination.commit_outcome import STATUS_COMMITTED, STATUS_UNCHANGED, SurfaceOutcome, commit_outcome_payload, render_commit_outcome
@@ -48,9 +46,8 @@ from specify_cli.coordination.commit_router import CommitRouterResult
 from specify_cli.core.checkout_identity import Intent, resolve_checkout_identity
 from specify_cli.core.constants import MISSION_TYPE_DOCUMENTATION
 from specify_cli.doc_analysis.doc_state import GeneratorConfig
-from specify_cli.mission import _canonical_meta_mission_type, get_mission_type
-from specify_cli.core.paths import load_meta_fail_closed, read_target_branch_from_meta
-from specify_cli.runtime.resolver import TemplateConfigurationError
+from specify_cli.mission import get_mission_type
+from specify_cli.core.paths import read_target_branch_from_meta
 
 from specify_cli.cli.commands.agent.mission_branch_context import (
     _inject_branch_contract,
@@ -545,89 +542,31 @@ def _spec_requirement_id_warnings(spec_file: Path) -> list[dict[str, object]]:
     return [warning.as_dict() for warning in result.warnings]
 
 
-def _resolve_plan_template(repo_root: Path, feature_dir: Path) -> ResolutionResult:
-    """Resolve the activated mission's configured ``plan`` template once.
+def _resolve_plan_template(feature_dir: Path) -> Path | None:
+    """The template the Mission's recorded definition names for ``plan.md``, if any.
 
-    Mission context comes from the canonical charter seam and configured
-    artifact lookup remains routed through the historical ``mission`` shim.
-    The effective winner is then shared by scaffolding and pristine comparison.
-
-    The charter seam intentionally offers a best-effort metadata reader, but at
-    this mutating boundary absence, corruption, and semantic invalidity are not
-    equivalent.  Read metadata exactly once through the canonical strict-
-    malformed reader.  Only an absent file may produce the neutral context used
-    by the temporary #2660 selector.  Present metadata must carry a non-blank
-    canonical ``mission_type`` field; the legacy ``mission`` field is retired
-    (rc3 M5, FR-002) and is no longer read here -- a legacy-only meta.json must
-    be backfilled via ``spec-kitty migrate backfill-mission-type`` before a
-    plan template can resolve.  That captured value is passed explicitly into
-    the charter seam so a subsequent filesystem mutation cannot change
-    authority.
+    Read from the definition recorded in the Mission at create (FR-003), never
+    looked up by mission-type name. A definition that names no plan template
+    gets no scaffold.
     """
-    from specify_cli.cli.commands.agent import mission as _mission
+    from runtime.next.mission_definition import frozen_definition  # noqa: PLC0415
 
-    meta_path = feature_dir / "meta.json"
-    # FR-007 route: ``route-unwrapped`` census site -- a corrupt meta.json
-    # surfaces the typed ``MissionMetaReadError`` and PROPAGATES, rather than
-    # being degraded into the "missing meta.json" branch below.
-    meta = load_meta_fail_closed(feature_dir)
-    if meta is None:
-        # ``Path.exists()`` follows links, so the canonical reader reports None
-        # for both a physically absent path and a broken/self-referential link.
-        # Only the former is the temporary #2660 legacy condition.  is_symlink
-        # uses lstat semantics and therefore detects both broken and loop links.
-        if meta_path.is_symlink():
-            raise TemplateConfigurationError(
-                mission_type=None,
-                artifact_kind="plan",
-                reason=(f"cannot be resolved because {meta_path} is a symlink without readable mission metadata; repair or remove the link"),
-            )
-        resolved_mission_type = resolve_mission_type_context(repo_root)
-    else:
-        captured_mission_type = _canonical_meta_mission_type(meta)
-        if captured_mission_type is None:
-            raise TemplateConfigurationError(
-                mission_type=None,
-                artifact_kind="plan",
-                reason=(
-                    f"cannot be resolved because {feature_dir / 'meta.json'} must contain a non-blank "
-                    "string field 'mission_type' (the legacy 'mission' field is retired and no longer "
-                    "read -- run 'spec-kitty migrate backfill-mission-type' to populate 'mission_type')"
-                ),
-            )
-        resolved_mission_type = resolve_mission_type_context(
-            repo_root,
-            mission_type=captured_mission_type,
-        )
-    if resolved_mission_type.mission_type is None:
-        # C-005 compatibility boundary: existing typeless missions keep their
-        # historical template until #2660 removes neutral-reader support.  This
-        # is deliberately outside ``resolve_configured_template``; that new
-        # seam must reject neutral contexts rather than invent software-dev.
-        return _mission.resolve_template(
-            "plan-template.md",
-            repo_root,
-            mission="software-dev",
-        )
-    return _mission.resolve_configured_template(
-        "plan",
-        repo_root,
-        resolved_mission_type,
-    )
+    definition = frozen_definition(feature_dir)
+    return definition.output_template("plan.md") if definition is not None else None
 
 
 def _scaffold_plan_template(
     plan_file: Path,
-    plan_template: ResolutionResult,
+    plan_template: Path | None,
 ) -> None:
     """Copy the plan template into ``plan_file`` when it does not yet exist (C-007).
 
-    ``plan_template`` is the configured winner resolved once by
-    :func:`_resolve_plan_template` and reused by pristine comparison.
+    ``plan_template`` is resolved once by :func:`_resolve_plan_template` and
+    reused by pristine comparison; ``None`` scaffolds nothing.
     """
-    if plan_file.exists():
+    if plan_file.exists() or plan_template is None:
         return
-    shutil.copy2(plan_template.path, plan_file)
+    shutil.copy2(plan_template, plan_file)
 
 
 def _resolve_plan_result_state(*, is_substantive: bool, is_pristine: bool, committed: bool) -> tuple[Literal["success", "blocked"], bool]:
@@ -667,7 +606,7 @@ def _resolve_plan_result_state(*, is_substantive: bool, is_pristine: bool, commi
 
 def _is_plan_pristine(
     plan_file: Path,
-    plan_template: ResolutionResult,
+    plan_template: Path | None,
 ) -> bool:
     """Return True iff ``plan_file`` is byte-identical to the freshly-copied template.
 
@@ -679,10 +618,12 @@ def _is_plan_pristine(
     """
     from specify_cli.missions._substantive import is_pristine_scaffold
 
+    if plan_template is None or not plan_file.exists():
+        return False
     return bool(
         is_pristine_scaffold(
             plan_file.read_text(encoding="utf-8"),
-            plan_template.path.read_text(encoding="utf-8"),
+            plan_template.read_text(encoding="utf-8"),
         )
     )
 
@@ -970,7 +911,7 @@ def _commit_plan_if_substantive(
     *,
     target_branch: str,
     json_output: bool,
-    plan_template: ResolutionResult,
+    plan_template: Path | None,
     owned: OwnedCheckout | None = None,
 ) -> tuple[CommitToBranchResult | None, str | None, bool]:
     """Commit plan.md when substantive; otherwise resolve blocked vs. scaffold_only.
@@ -987,14 +928,8 @@ def _commit_plan_if_substantive(
     from specify_cli.cli.commands.agent import mission as _mission
     from specify_cli.missions._substantive import is_committed, is_substantive
 
-    # Decision 5 (#3832): thread the SAME upstream-resolved ``plan_template``
-    # into the now-mission-type-aware ``is_substantive`` call rather than
-    # re-resolving the mission type independently at this call site.
-    # ``project_dir=repo_root`` (#3830 FIX-1) lets an undeclared mission type
-    # still pass via a PACK-PROVIDED declaration, resolved through the same
-    # seam that resolved ``plan_template`` itself.
-    mission_type = getattr(plan_template, "mission", None) or "software-dev"
-    if is_substantive(plan_file, "plan", mission_type=mission_type, project_dir=repo_root):
+    mission_type = get_mission_type(plan_file.parent)
+    if plan_file.exists() and is_substantive(plan_file, "plan", mission_type=mission_type):
         # #3933: record PlanCompleted BEFORE the commit so the plan and every lifecycle
         # event this command appended (SpecifyCompleted, PlanStarted, PlanCompleted)
         # land in one commit instead of leaving the log dirty for the next gate.
@@ -1026,16 +961,14 @@ def _commit_plan_if_substantive(
     # their own independently-maintained "Technical Context"/"Language/Version"
     # literals (TASKS-FRESH-001) — so a research/plan/pack-declared-type
     # operator sees guidance naming their own type's real fields.
-    # ``project_dir=repo_root`` (#3830 FIX-1) reaches the same pack-provided
-    # declaration ``is_substantive`` above just checked.
     from specify_cli.missions._substantive import (
         describe_plan_field_requirements,
         describe_technical_context_gap,
     )
 
-    _field_info = describe_plan_field_requirements(mission_type, project_dir=repo_root)
+    _field_info = describe_plan_field_requirements(mission_type)
     # FR-013 (#1896): name the offending Technical Context format.
-    _plan_gap = describe_technical_context_gap(plan_file.read_text(encoding="utf-8"), mission_type, project_dir=repo_root)
+    _plan_gap = describe_technical_context_gap(plan_file.read_text(encoding="utf-8") if plan_file.exists() else "", mission_type)
 
     if _field_info is None:
         # #3830 severity-4 compounding-diagnostic fix: no field declaration
@@ -1614,10 +1547,7 @@ def setup_plan(
         # every non-error setup-plan payload carries it additively.
         requirement_id_warnings = _spec_requirement_id_warnings(spec_file)
 
-        try:
-            plan_template = _resolve_plan_template(git_root, plan_read_dir)
-        except FileNotFoundError as exc:
-            raise FileNotFoundError("Plan template not found in repository or package") from exc
+        plan_template = _resolve_plan_template(plan_read_dir)
         _scaffold_plan_template(plan_file, plan_template)
         # #3933: the lifecycle events go to the write location for status records,
         # resolved here, outside every best-effort emission ``try``.
@@ -1627,19 +1557,7 @@ def setup_plan(
 
         from specify_cli.missions._substantive import is_substantive
 
-        # Decision 5 (#3832): reuse the single upstream-resolved
-        # ``plan_template`` (already in scope from ``_resolve_plan_template``
-        # above) rather than re-resolving the mission type independently.
-        # ``project_dir=git_root`` (#3830 FIX-1, owned-checkout-lifecycle-
-        # authority WP09 FR-016): reach a pack-provided declaration through
-        # the same seam that resolved ``plan_template`` -- P for an owned
-        # run, R otherwise.
-        plan_is_substantive = is_substantive(
-            plan_file,
-            "plan",
-            mission_type=getattr(plan_template, "mission", None) or "software-dev",
-            project_dir=git_root,
-        )
+        plan_is_substantive = plan_file.exists() and is_substantive(plan_file, "plan", mission_type=get_mission_type(plan_read_dir))
         plan_commit_result, plan_blocked_reason, plan_scaffold_only = _commit_plan_if_substantive(
             plan_file,
             status_dir,
@@ -1682,22 +1600,6 @@ def setup_plan(
 
     except typer.Exit:
         raise
-    except TemplateConfigurationError as e:
-        payload: dict[str, object] = {
-            "result": "error",
-            "phase_complete": False,
-            "error_code": "TEMPLATE_CONFIGURATION_ERROR",
-            "error": str(e),
-            "mission_type": e.mission_type,
-            "artifact_kind": e.artifact_kind,
-        }
-        if e.mapped_filename is not None:
-            payload["mapped_filename"] = e.mapped_filename
-        if json_output:
-            _emit_json(payload)
-        else:
-            console.print(f"[red]Error:[/red] {e}")
-        raise typer.Exit(1) from None
     except Exception as e:
         if json_output:
             _emit_json(_generic_error_payload(e))

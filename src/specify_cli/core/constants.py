@@ -28,6 +28,13 @@ LINT_REPORT_FILENAME = "lint-report.json"
 # occurrence-map exception once instead of duplicating the string.
 OCCURRENCE_MAP_FILENAME = "occurrence_map.yaml"
 
+# The planning files Core's work-package lifecycle reads: the specification, the
+# plan and the task list (acceptance, the analysis report's inputs). They are
+# Core's own file names, not looked up in any Mission Type's artifact manifest.
+SPEC_FILENAME = "spec.md"
+PLAN_FILENAME = "plan.md"
+TASKS_FILENAME = "tasks.md"
+
 
 def is_occurrence_map_path(path: str) -> bool:
     """Return True when *path* is a mission occurrence map (the #2980 exception SSOT).

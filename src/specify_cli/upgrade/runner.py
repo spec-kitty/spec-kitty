@@ -24,7 +24,7 @@ from .detector import VersionDetector
 from .floor import validate_upgrade_target
 from .ledger import SETTLED_RESULT, SKIPPED_RESULT, MigrationLedger, build_record
 from .metadata import _METADATA_HEADER, ProjectMetadata, VersionStamp, canonical_schema_capabilities
-from .migrations.base import BaseMigration, MigrationResult, MigrationStateUnreadableError, legacy_upgrade_scope
+from .migrations.base import BaseMigration, MigrationResult, MigrationStateUnreadableError
 from .registry import MigrationRegistry
 from .worktree_pass import (
     WorktreePass,
@@ -275,22 +275,17 @@ class MigrationRunner:
 
         Returns:
             UpgradeResult with details of the upgrade
-
-        The whole run (selection, every migration, the worktree pass) happens
-        inside the upgrade-only legacy activation scope of the project
-        (:func:`~specify_cli.upgrade.migrations.base.legacy_upgrade_scope`).
         """
         self._seen_residue = set()
         self._sequenced_applied = set()
-        with legacy_upgrade_scope(self.project_path):
-            return self._upgrade(
-                target_version,
-                dry_run=dry_run,
-                include_worktrees=include_worktrees,
-                auto_commit=auto_commit,
-                worktree_selection=worktree_selection,
-                candidates=candidates,
-            )
+        return self._upgrade(
+            target_version,
+            dry_run=dry_run,
+            include_worktrees=include_worktrees,
+            auto_commit=auto_commit,
+            worktree_selection=worktree_selection,
+            candidates=candidates,
+        )
 
     def _upgrade(
         self,
@@ -302,7 +297,7 @@ class MigrationRunner:
         worktree_selection: WorktreeSelection | None = None,
         candidates: Sequence[BaseMigration] | None = None,
     ) -> UpgradeResult:
-        """The body of :meth:`upgrade`, run inside the legacy activation scope."""
+        """The body of :meth:`upgrade`."""
         from_version = self.detector.detect_version()
 
         result = UpgradeResult(
@@ -444,8 +439,7 @@ class MigrationRunner:
         # sequenced view, and leaving a previous run's set behind is a trap for whoever
         # makes the worktree loop consult it (#6552).
         self._sequenced_applied = set()
-        with legacy_upgrade_scope(self.project_path):
-            return self._upgrade_worktrees(target_version, [], dry_run, auto_commit=auto_commit, worktree_selection=worktree_selection)
+        return self._upgrade_worktrees(target_version, [], dry_run, auto_commit=auto_commit, worktree_selection=worktree_selection)
 
     def _apply_migration(
         self,

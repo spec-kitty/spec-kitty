@@ -123,16 +123,6 @@ def main_callback(
 
     if ctx.meta.get("defer_root_bootstrap") is True:
         # Windows migration must relocate legacy state before global runtime reads.
-        # The FR-011 legacy charter gate reads no global state, so it still runs.
-        project_root = locate_project_root()
-        if project_root is not None:
-            from specify_cli.cli.commands._owned_checkout import startup_project_checkout
-
-            # Same claim scope as the normal leg: no command on this path takes
-            # --owned-checkout today, and one added later must not resurrect the
-            # primary-first refusal (#6845).
-            selected = startup_project_checkout(ctx, project_root)
-            _check_legacy_charter_layout(ctx, selected, inspect_invoking_checkout=selected == project_root)
         return
 
     next_fast_path = _is_next_invocation(sys.argv)
@@ -182,9 +172,7 @@ def _startup_owners(argv: list[str]) -> list[tuple[str, Callable[[], None]]]:
     agents the working project configures; they never first-install into an
     agent's home folder (DL6).
     """
-    from specify_cli.runtime.agent_commands import ensure_global_agent_commands
     from specify_cli.runtime.agent_skills import refresh_installed_global_agent_skills
-    from specify_cli.runtime.bootstrap import ensure_runtime
     from functools import partial
 
     from specify_cli.runtime.startup_assets import announce_explicit_global_install_once
@@ -193,12 +181,12 @@ def _startup_owners(argv: list[str]) -> list[tuple[str, Callable[[], None]]]:
     # the current rules no longer use.
     owners: list[tuple[str, Callable[[], None]]] = [
         ("per-user cache locations", _discard_legacy_user_dirs),
-        ("runtime assets", ensure_runtime),
         ("agent install notice", partial(announce_explicit_global_install_once, json_mode=_args_request_json_mode(argv[1:]))),
         ("agent skills", refresh_installed_global_agent_skills),
     ]
-    if not _is_doctor_skills_invocation(argv):
-        owners.append(("agent commands", ensure_global_agent_commands))
+    # The global agent commands were rendered from the retired pack's mission-step
+    # templates; with no such source there is nothing to refresh at startup until
+    # Core's own command shells exist (Mission core-consumes-only-01MA3P9W, WP09).
     return owners
 
 
@@ -210,7 +198,6 @@ def _run_startup_project_gates(ctx: typer.Context) -> None:
     ctx.with_resource(owned_claim_scope())
     # F-Pin-001 / 1A-16: Warn on runtime.pin_version for all project invocations.
     project_root = locate_project_root()
-    repository_root = project_root
     if project_root is not None:
         from specify_cli.cli.commands._owned_checkout import startup_project_checkout
 
@@ -226,27 +213,6 @@ def _run_startup_project_gates(ctx: typer.Context) -> None:
         from specify_cli.migration.gate import check_schema_version
 
         check_schema_version(project_root, invoked_subcommand=ctx.invoked_subcommand)
-
-    # FR-011 (#3732): refuse a project, or the current checkout (a lane worktree
-    # created before the upgrade), that still carries the retired doctrine layout.
-    # The hook paths never reach here (main_callback skips both gates for them).
-    if project_root is not None:
-        _check_legacy_charter_layout(ctx, project_root, inspect_invoking_checkout=project_root == repository_root)
-
-
-def _check_legacy_charter_layout(ctx: typer.Context, project_root: Path, *, inspect_invoking_checkout: bool = True) -> None:
-    from specify_cli.cli.helpers import ROOT_COMMAND_ARGS_META_KEY
-    from specify_cli.migration.legacy_charter_gate import check_legacy_charter_layout, current_checkout_root, usage_errors_first
-
-    args = tuple(ctx.meta.get(ROOT_COMMAND_ARGS_META_KEY, sys.argv[1:]))
-    check_legacy_charter_layout(
-        project_root,
-        current_checkout_root() if inspect_invoking_checkout else project_root,
-        invoked_subcommand=ctx.invoked_subcommand,
-        argv=args,
-        before_refusal=usage_errors_first(ctx, args),
-        json_mode=_args_request_json_mode(args),
-    )
 
 
 def _build_app() -> typer.Typer:

@@ -45,7 +45,7 @@ from specify_cli.skills.manifest import (
     load_manifest,
 )
 from specify_cli.skills.paths import SkillPathObservation, get_primary_project_skill_root, observe_skill_path, recheck_skill_paths
-from specify_cli.skills.catalog import PackSkillCatalogError, resolve_project_skill_catalog
+from specify_cli.skills.catalog import resolve_project_skill_catalog
 from specify_cli.skills.registry import SkillRegistry
 from specify_cli.skills.retired import RETIRED_CANONICAL_SKILL_NAMES
 
@@ -95,9 +95,6 @@ PROVIDER_KEY = "managed_skills"
 _PATH_PATTERN = ".kittify/skills-manifest.json:{installed_path}"
 _REPAIR_HINT = "spec-kitty doctor tool-surfaces --kind charter-skill --fix"
 _PAIRED_GLOBAL: ContextVar[OwnerAssessment | None] = ContextVar("paired_skill_global", default=None)
-_PROVISIONING_PAIR: ContextVar[skill_installer.SkillInstallationAssessment | None] = ContextVar(
-    "provisioning_skill_pair", default=None,
-)
 _COMPOSITION: ContextVar[SkillCommandComposition | None] = ContextVar("skill_command_composition", default=None)
 
 
@@ -366,11 +363,7 @@ class ManagedSkillsProvider:
             return OwnerAssessment(PROVIDER_KEY, inputs.root, complete=False, diagnostics=(
                 Diagnostic("skill_context_mismatch", PROVIDER_KEY, "error", "Coordinated skill context differs from selected project inputs"),
             ))
-        try:
-            catalog = self._catalog_for(inputs.root.path)
-        except PackSkillCatalogError as exc:
-            failure = Diagnostic("pack_skill_catalog_failed", PROVIDER_KEY, "error", str(exc))
-            return OwnerAssessment(PROVIDER_KEY, inputs.root, complete=False, diagnostics=(failure,))
+        catalog = self._catalog_for(inputs.root.path)
         assessment = skill_installer.assess_project_skills(inputs, catalog, agents)
         return replace(assessment, complete=False, diagnostics=assessment.diagnostics + (
             Diagnostic("managed_skills_global_context_required", PROVIDER_KEY, "error",
@@ -378,10 +371,7 @@ class ManagedSkillsProvider:
         ))
 
     def recheck(self, assessment: OwnerAssessment) -> AbstractContextManager[tuple[Diagnostic, ...]]:
-        pair = _PROVISIONING_PAIR.get()
-        return skill_installer.recheck_project_skills(
-            assessment, provisioning_applied=pair is not None and assessment == pair.project_skills,
-        )
+        return skill_installer.recheck_project_skills(assessment)
 
     def apply(self, assessment: OwnerAssessment, explicit_consent: ApplyConsent) -> OwnerApplyResult:
         return skill_installer.apply_project_skills(assessment, explicit_consent)
@@ -390,10 +380,10 @@ class ManagedSkillsProvider:
     def preflight_installation(
         self, installation: skill_installer.SkillInstallationAssessment, consent: ApplyConsent,
     ) -> Iterator[tuple[Diagnostic, ...]]:
-        """Check BOTH original owners before provisioning; hold locks through apply.
+        """Check BOTH original owners; hold locks through apply.
 
-        Only after an empty diagnostic tuple may the caller apply its retained
-        compiler descriptor, then call apply_installation inside this context.
+        Only after an empty diagnostic tuple may the caller call
+        apply_installation inside this context.
         """
         from specify_cli.runtime.asset_preparation import recheck_assets
 
@@ -402,12 +392,7 @@ class ManagedSkillsProvider:
             errors = global_errors + project_errors
             if not consent.automatic or not global_assets.complete or not project.complete or consent != global_assets.consent or consent != project.consent:
                 errors += (Diagnostic("skill_context_mismatch", PROVIDER_KEY, "error", "Complete paired assessments and exact consent required"),)
-            pair = replace(installation, project_skills=replace(project, effects=coalesce_effects(project.effects)))
-            token = _PROVISIONING_PAIR.set(None if errors else pair)
-            try:
-                yield errors
-            finally:
-                _PROVISIONING_PAIR.reset(token)
+            yield errors
 
     def apply_installation(
         self, installation: skill_installer.SkillInstallationAssessment, consent: ApplyConsent,
@@ -421,16 +406,6 @@ class ManagedSkillsProvider:
         from ..repair import SurfaceRepairService
 
         global_assets, project = installation.global_assets, installation.project_skills
-        prepared = project.prepared
-        if isinstance(prepared, skill_installer.PreparedProjectSkills) and prepared.provisioning is not None:
-            pair = replace(installation, project_skills=replace(project, effects=coalesce_effects(project.effects)))
-            if _PROVISIONING_PAIR.get() != pair:
-                errors = (Diagnostic("paired_skill_preflight_required", PROVIDER_KEY, "error",
-                                     "Canonical provisioning requires original paired preflight before any writes"),)
-                return tuple(OwnerApplyResult(
-                    owner.owner_key, skipped=tuple(effect.id for effect in owner.effects),
-                    outcome="precondition_changed", diagnostics=errors,
-                ) for owner in (global_assets, project))
         with recheck_assets(global_assets) as global_errors, self.recheck(project) as project_errors:
             errors = global_errors + project_errors
             if not global_assets.complete or not project.complete or consent != global_assets.consent or consent != project.consent:
@@ -623,7 +598,7 @@ class ManagedSkillsProvider:
         ids = tuple(_surface_id(status.instance) for status in statuses)
         consent = ApplyConsent(automatic=True)
         try:
-            registry = self._resolve_registry(project_root, stage=not dry_run)
+            registry = self._resolve_registry(project_root)
             if registry is None:
                 return RepairResult(failed=("managed_skills: no canonical skill registry",) + ids, dry_run=dry_run)
             inputs = AssessmentInputs(OperationRoot("project", "project", project_root.absolute()), consent=consent)
@@ -661,7 +636,7 @@ class ManagedSkillsProvider:
         ids: tuple[str, ...],
         unmanifested: bool,
     ) -> RepairResult:
-        registry = self._resolve_registry(project_root, stage=True)
+        registry = self._resolve_registry(project_root)
         if registry is None:
             return RepairResult(
                 failed=("managed_skills: no canonical skill registry",) + ids,
@@ -696,17 +671,13 @@ class ManagedSkillsProvider:
             return RepairResult(failed=("managed_skills: ambiguous legacy repair count",) + ids)
         return RepairResult(repaired=ids, dry_run=False)
 
-    def _catalog_for(self, project_root: Path, *, stage: bool = False) -> SkillRegistry:
+    def _catalog_for(self, project_root: Path) -> SkillRegistry:
         if self._registry_factory is not None:
             return self._registry_factory()
-        return resolve_project_skill_catalog(project_root, stage=stage)
+        return resolve_project_skill_catalog(project_root)
 
-    def _resolve_registry(self, project_root: Path, *, stage: bool = False) -> SkillRegistry | None:
-        try:
-            registry = self._catalog_for(project_root, stage=stage)
-        except PackSkillCatalogError as exc:
-            logger.warning("Pack skills could not be resolved: %s", exc)
-            return None
+    def _resolve_registry(self, project_root: Path) -> SkillRegistry | None:
+        registry = self._catalog_for(project_root)
         if registry.discover_skills():
             return registry
         return None

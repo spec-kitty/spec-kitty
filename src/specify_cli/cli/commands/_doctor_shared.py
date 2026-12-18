@@ -11,11 +11,12 @@ per-module ``Console()`` breaks ``--json`` stdout cleanliness and the byte-pinne
 doctrine-selections snapshot).
 
 Import discipline (one-way graph, I-2): this module imports only the standard
-library, Typer, the CLI JSON contract, core env helpers, and
-:mod:`._profile_health_render` (for the ``console`` singleton). It must NEVER import a cluster sibling or ``doctor.py``.
+library, Typer, the CLI JSON contract, core env helpers, and the canonical
+CLI console seam (:mod:`specify_cli.cli.console`). It must NEVER import a cluster
+sibling or ``doctor.py``.
 
-Canonical console direction: ``console`` is instantiated exactly once in
-:mod:`._profile_health_render` and re-exported here. ``doctor.py`` and every
+Canonical console direction: ``console`` is the CLI console singleton
+(:data:`specify_cli.cli.console.console`), re-exported here. ``doctor.py`` and every
 extracted sibling import ``console`` from this module, so a single
 :class:`~rich.console.Console` instance backs the whole surface.
 """
@@ -36,9 +37,9 @@ from specify_cli.cli.json_contract import (
 
 from specify_cli.core.env import is_interactive, is_truthy
 
-# The single Console() instance lives in _profile_health_render; re-export it so
-# this module is the one import site for siblings while preserving one instance.
-from ._profile_health_render import console as console
+# The single console instance is the CLI's own; re-export it so this module is
+# the one import site for siblings while preserving one instance.
+from specify_cli.cli.console import console as console
 
 __all__ = [
     "console",

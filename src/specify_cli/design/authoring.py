@@ -22,8 +22,6 @@ from specify_cli.design.errors import DesignError
 from .models import ABSENT, MAX_ACTOR_BYTES, MAX_ARTIFACT_BYTES, MAX_BATCH_BYTES, MAX_REQUEST_BYTES, ArtifactInput, Receipt, ReceiptSet, Submission
 from specify_cli.design.receipts import authoring_lock, content_digest, enable_authoring, read_bounded, read_receipts, save_receipts
 from specify_cli.git.protection_policy import ProtectionPolicy
-from specify_cli.mission import get_mission_type
-from specify_cli.runtime.resolver import ArtifactNameConfigurationError, resolve_configured_artifact_name
 
 _KINDS = {
     "specification": MissionArtifactKind.SPEC,
@@ -108,13 +106,14 @@ def _filename(mission_dir: Path, kind: str, artifact_id: str | None, manifest: W
         return f"contracts/{_safe_filename(artifact_id)}"
     if artifact_id is not None:
         raise DesignError("DESIGN_REQUEST_INVALID", "This artifact kind has no selectable identifier")
-    try:
-        configured = resolve_configured_artifact_name(_MANIFEST_KEYS[kind], get_mission_type(mission_dir))
-        if not isinstance(configured, str):
-            raise DesignError("DESIGN_ARTIFACT_UNSUPPORTED", "The configured artifact name is invalid")
-        return configured
-    except ArtifactNameConfigurationError as exc:
-        raise DesignError("DESIGN_ARTIFACT_UNSUPPORTED", "The mission type does not declare this artifact") from exc
+    from runtime.next.mission_definition import frozen_definition  # noqa: PLC0415
+
+    # The Mission's recorded definition names its artifacts (FR-003).
+    definition = frozen_definition(mission_dir)
+    configured = definition.artifact_name(_MANIFEST_KEYS[kind]) if definition is not None else None
+    if configured is None:
+        raise DesignError("DESIGN_ARTIFACT_UNSUPPORTED", "The mission type does not declare this artifact")
+    return configured
 
 
 def artifact_path(repo_root: Path, mission_slug: str, kind: str, artifact_id: str | None = None, *, manifest: WpsManifest | None = None) -> Path:

@@ -533,13 +533,7 @@ class _PlanFieldDeclaration:
 # mission type this whole mission was built from, instead of the honest
 # "unregistered type" diagnosis an org-tier pack with no declaration at all
 # gets. A mission type NOT in this table is not unsupported: see
-# :func:`_resolve_declaration` below, which also checks a PACK-PROVIDED
-# declaration resolved through the same template-resolution seam that
-# resolves the mission type's own plan template — the #3830 FIX-1 seam. The
-# proof-of-mechanism fixture that used to squat "qa" here now lives entirely
-# test-side as "example-custom" (see
-# ``tests/specify_cli/missions/test_substantive_gate_formats.py``), wired
-# through that pack-provided seam instead of a core dict entry.
+# :func:`_resolve_declaration` below. No declaration is looked up in a pack.
 _PLAN_FIELD_DECLARATIONS: Final[dict[str, _PlanFieldDeclaration]] = {
     "software-dev": _PlanFieldDeclaration(
         primary=_BoldField(heading="Technical Context", label="Language/Version"),
@@ -575,173 +569,13 @@ _PLAN_FIELD_DECLARATIONS: Final[dict[str, _PlanFieldDeclaration]] = {
 }
 
 
-# ---------------------------------------------------------------------------
-# #3830 FIX-1 (severity-4 blocker): pack-provided field-declaration seam.
-#
-# A mission type shipped by an org pack has no way to make its own name
-# appear in ``_PLAN_FIELD_DECLARATIONS`` above without a PR against spec-kitty
-# core — that reproduces the exact "custom mission types are second-class
-# citizens" defect this mission is named for, via a hardcoded allowlist
-# instead of the single ``mission_type != "software-dev"`` guard the
-# operator rejected in this mission's own Decision 1.
-#
-# The fix: an org pack ships a ``plan-field-declaration.yaml`` file
-# alongside its ``plan-template.md`` (same ``missions/{mission}/templates/``
-# directory) and it is discovered through :func:`specify_cli.runtime.resolver
-# .resolve_template` — the SAME 6-tier precedence chain (override > legacy >
-# org > global-mission > global > package-default) that resolves the plan
-# template itself (:func:`_resolve_plan_template` in
-# ``mission_setup_plan.py``). This genuinely honours FR-006's "derive fields
-# from the mission type's own resolved plan template": the declaration is
-# resolved through the identical seam, scoped to the identical mission/tier,
-# as the template it describes.
-#
-# Org precedence for this asset is deliberately first-declared-root-wins
-# (``resolve_template``'s org loop returns on the first configured org root
-# that has the file) -- consistent with the ``plan-template.md`` it rides
-# alongside, and deliberately UNLIKE ``expected-artifacts.yaml``, which
-# resolves last-match across configured org roots.
-#
-# Core-shipped types (the four keys above) are checked FIRST and never touch
-# this seam in the common path — they keep their declarations exactly where
-# they live today (NFR-003: no behaviour change for existing types).
-# ---------------------------------------------------------------------------
+def _resolve_declaration(mission_type: str) -> _PlanFieldDeclaration | None:
+    """Return ``mission_type``'s field declaration, or ``None`` when Core registers none.
 
-_PACK_DECLARATION_ASSET_NAME: Final[str] = "plan-field-declaration.yaml"
-
-
-class _PackDeclarationError(ValueError):
-    """A pack-provided ``plan-field-declaration.yaml`` is present but malformed.
-
-    Raised (not silently swallowed) so a declared-but-broken pack fails
-    loudly with a diagnosable reason — mirroring the resolver's own
-    "declared but broken org pack still warns" posture — rather than
-    masquerading as an ordinary undeclared-type fail-closed result.
+    No declaration is looked up in any pack: a type Core does not register fails
+    closed.
     """
-
-
-# #3832 fold: per-kind allow-sets for unknown-key rejection, parity with
-# expected-artifacts.yaml's ``extra="forbid"`` posture -- a typo'd optional
-# key (e.g. ``labell``) must fail loud, not be silently ignored via
-# ``dict.get``.
-_COMMON_FIELD_KEYS: Final[frozenset[str]] = frozenset({"kind", "heading"})
-_FIELD_KIND_ALLOWED_KEYS: Final[dict[str, frozenset[str]]] = {
-    "bold_field": frozenset({"label", "sub_list_valued"}),
-    "any_bold_field": frozenset({"exclude_label", "example_label"}),
-    "table_field": frozenset(),
-    "nested_heading_field": frozenset({"sub_shape", "child_label"}),
-}
-
-
-def _reject_unknown_field_keys(entry: dict[str, object], kind: str) -> None:
-    """Raise :class:`_PackDeclarationError` if ``entry`` has keys outside ``kind``'s allow-set."""
-    allowed = _COMMON_FIELD_KEYS | _FIELD_KIND_ALLOWED_KEYS[kind]
-    unknown = sorted(set(entry) - allowed)
-    if unknown:
-        raise _PackDeclarationError(f"field entry {entry!r} has unknown key(s) {unknown!r} for kind {kind!r}")
-
-
-def _field_spec_from_mapping(entry: object) -> _FieldSpec:
-    """Parse one YAML mapping into a :data:`_FieldSpec` (T-shape dispatch)."""
-    if not isinstance(entry, dict):
-        raise _PackDeclarationError(f"field entry must be a mapping, got {entry!r}")
-    kind = entry.get("kind")
-    heading = entry.get("heading")
-    if not isinstance(heading, str) or not heading.strip():
-        raise _PackDeclarationError(f"field entry {entry!r} is missing a non-blank 'heading'")
-    if kind == "bold_field":
-        _reject_unknown_field_keys(entry, kind)
-        label = entry.get("label")
-        if not isinstance(label, str) or not label.strip():
-            raise _PackDeclarationError(f"bold_field entry {entry!r} is missing a non-blank 'label'")
-        return _BoldField(heading=heading, label=label, sub_list_valued=bool(entry.get("sub_list_valued", False)))
-    if kind == "any_bold_field":
-        _reject_unknown_field_keys(entry, kind)
-        exclude_label = entry.get("exclude_label")
-        example_label = entry.get("example_label")
-        return _AnyBoldField(
-            heading=heading,
-            exclude_label=exclude_label if isinstance(exclude_label, str) else None,
-            example_label=example_label if isinstance(example_label, str) else None,
-        )
-    if kind == "table_field":
-        _reject_unknown_field_keys(entry, kind)
-        return _TableField(heading=heading)
-    if kind == "nested_heading_field":
-        _reject_unknown_field_keys(entry, kind)
-        sub_shape = entry.get("sub_shape")
-        if sub_shape not in ("repeatable", "named_sibling"):
-            raise _PackDeclarationError(f"nested_heading_field entry {entry!r} has invalid 'sub_shape' {sub_shape!r}")
-        child_label = entry.get("child_label")
-        if not isinstance(child_label, str) or not child_label.strip():
-            raise _PackDeclarationError(f"nested_heading_field entry {entry!r} is missing a non-blank 'child_label'")
-        return _NestedHeadingField(heading=heading, sub_shape=sub_shape, child_label=child_label)
-    raise _PackDeclarationError(f"field entry {entry!r} has unknown or missing 'kind' {kind!r}")
-
-
-_TOP_LEVEL_DECLARATION_KEYS: Final[frozenset[str]] = frozenset({"primary", "peers"})
-
-
-def _plan_field_declaration_from_yaml(path: Path) -> _PlanFieldDeclaration:
-    """Parse a pack-provided ``plan-field-declaration.yaml`` file."""
-    import yaml  # noqa: PLC0415 — lazy: keeps a YAML dependency off this module's plain import path
-
-    try:
-        raw = yaml.safe_load(path.read_text(encoding="utf-8"))
-    except (OSError, UnicodeDecodeError, yaml.YAMLError) as exc:
-        raise _PackDeclarationError(f"{path} could not be read as YAML: {exc}") from exc
-    if not isinstance(raw, dict) or "primary" not in raw:
-        raise _PackDeclarationError(f"{path} must be a mapping with a 'primary' field entry")
-    unknown_top_level = sorted(set(raw) - _TOP_LEVEL_DECLARATION_KEYS)
-    if unknown_top_level:
-        raise _PackDeclarationError(f"{path} has unknown top-level key(s) {unknown_top_level!r}")
-    primary = _field_spec_from_mapping(raw["primary"])
-    raw_peers = raw.get("peers", [])
-    if not isinstance(raw_peers, list) or not raw_peers:
-        raise _PackDeclarationError(f"{path} 'peers' must be a non-empty list")
-    peers = tuple(_field_spec_from_mapping(peer) for peer in raw_peers)
-    return _PlanFieldDeclaration(primary=primary, peers=peers)
-
-
-def _pack_provided_declaration(mission_type: str, project_dir: Path) -> _PlanFieldDeclaration | None:
-    """Discover ``mission_type``'s pack-provided plan field declaration, if any.
-
-    Resolved through :func:`specify_cli.runtime.resolver.resolve_template` —
-    the exact seam that resolves ``mission_type``'s own plan template.
-    Returns ``None`` when no tier has the asset (the ordinary case for every
-    mission type that isn't shipping its own declaration).
-    """
-    from specify_cli.runtime.resolver import resolve_template  # noqa: PLC0415 — lazy: keeps runtime off this module's load
-
-    try:
-        resolution = resolve_template(_PACK_DECLARATION_ASSET_NAME, project_dir, mission=mission_type)
-    except FileNotFoundError:
-        return None
-    # resolve_template's tiers 1b/2/5 (global override, legacy, global
-    # non-mission) are mission-agnostic -- a single global
-    # plan-field-declaration.yaml at one of those tiers would otherwise gate
-    # EVERY undeclared mission type's plan against one type's fields. Only a
-    # mission-scoped hit (tiers 1a/3/4/6, all of which include
-    # "/missions/{mission_type}/" in the resolved path) is a genuine
-    # declaration for this mission type.
-    if f"/missions/{mission_type}/" not in resolution.path.as_posix():
-        return None
-    return _plan_field_declaration_from_yaml(resolution.path)
-
-
-def _resolve_declaration(mission_type: str, project_dir: Path | None) -> _PlanFieldDeclaration | None:
-    """Return ``mission_type``'s field declaration: built-in first, then pack-provided.
-
-    ``project_dir`` is optional so every pre-#3830 caller that does not pass
-    it keeps its exact prior behaviour (built-in lookup only, fails closed
-    for anything else) — the pack-provided seam is additive.
-    """
-    declaration = _PLAN_FIELD_DECLARATIONS.get(mission_type)
-    if declaration is not None:
-        return declaration
-    if project_dir is None:
-        return None
-    return _pack_provided_declaration(mission_type, project_dir)
+    return _PLAN_FIELD_DECLARATIONS.get(mission_type)
 
 
 def _field_container_heading(spec: _FieldSpec) -> str:
@@ -782,21 +616,19 @@ def _is_field_substantive(body: str, spec: _FieldSpec) -> bool:
     )
 
 
-def _is_plan_substantive_for_type(body: str, mission_type: str, *, project_dir: Path | None = None) -> bool:
+def _is_plan_substantive_for_type(body: str, mission_type: str) -> bool:
     """Return True iff ``body`` satisfies ``mission_type``'s primary+peer combination rule.
 
     Combination rule (unchanged from the pre-#3832 Language/Version-plus-a-peer
     semantics): the template's FIRST scaffolded field is primary and must be
     substantive, PLUS at least one peer field must also be substantive.
 
-    A mission type with NO declaration at all — neither built-in nor
-    pack-provided (:func:`_resolve_declaration`, ``project_dir``'s seam) —
-    fails closed (T002(b)) — this is a deliberate design choice, not an
-    omission: NFR-005 forbids a "neutral pass that always returns True", so
-    an undeclared type cannot silently pass. ``project_dir`` is optional so
-    callers that never pass it keep pre-#3830 built-in-only behaviour.
+    A mission type with NO declaration (:func:`_resolve_declaration`) fails
+    closed (T002(b)) — a deliberate design choice, not an omission: NFR-005
+    forbids a "neutral pass that always returns True", so an undeclared type
+    cannot silently pass.
     """
-    declaration = _resolve_declaration(mission_type, project_dir)
+    declaration = _resolve_declaration(mission_type)
     if declaration is None:
         return False
     if not _is_field_substantive(body, declaration.primary):
@@ -837,7 +669,7 @@ def _no_peer_gap_message(container: str, primary_name: str, peers: tuple[_FieldS
 
 
 def describe_technical_context_gap(
-    body: str, mission_type: str = "software-dev", *, project_dir: Path | None = None
+    body: str, mission_type: str = "software-dev"
 ) -> str | None:
     """Return a human reason when ``mission_type``'s primary+peer plan fields fail the gate.
 
@@ -855,11 +687,9 @@ def describe_technical_context_gap(
     diagnostic strings otherwise: the container section is absent; the
     primary field is missing or placeholder-only; or peer fields exist but
     none carries non-placeholder content. A mission type with NO declaration
-    anywhere (built-in or, when ``project_dir`` is given, pack-provided —
-    #3830 FIX-1) gets its own distinct diagnostic (T002(b)) rather than
-    either of the above.
+    gets its own distinct diagnostic (T002(b)) rather than either of the above.
     """
-    declaration = _resolve_declaration(mission_type, project_dir)
+    declaration = _resolve_declaration(mission_type)
     if declaration is None:
         return _undeclared_mission_type_gap(mission_type)
 
@@ -877,7 +707,7 @@ def describe_technical_context_gap(
 
 
 def describe_plan_field_requirements(
-    mission_type: str, *, project_dir: Path | None = None
+    mission_type: str
 ) -> tuple[str, str, str] | None:
     """Return ``(container_heading, primary_field_name, example_peer_name)``.
 
@@ -885,12 +715,11 @@ def describe_plan_field_requirements(
     scaffold/blocked-reason messages read from — so those message sites never
     carry their own independently-maintained heading/label literal alongside
     the Decision 1/2 declaration. Returns ``None`` when ``mission_type`` has
-    no declaration anywhere — built-in or, when ``project_dir`` is given,
-    pack-provided (#3830 FIX-1) — a fail-closed case callers must NOT paper
+    no declaration — a fail-closed case callers must NOT paper
     over with a generic field-name message (see the compounding-diagnostic
     fix in ``mission_setup_plan.py``).
     """
-    declaration = _resolve_declaration(mission_type, project_dir)
+    declaration = _resolve_declaration(mission_type)
     if declaration is None:
         return None
     primary_name = _field_display_name(declaration.primary)
@@ -921,7 +750,7 @@ def is_pristine_scaffold(content: str, template_content: str) -> bool:
 
 
 def is_substantive(
-    file_path: Path, kind: Kind, *, mission_type: str = "software-dev", project_dir: Path | None = None
+    file_path: Path, kind: Kind, *, mission_type: str = "software-dev"
 ) -> bool:
     """Section-presence-only substantive-content gate.
 
@@ -931,18 +760,11 @@ def is_substantive(
         mission_type: Selects the research question/scope and DR/AR/QR gate
             for research specs, or the per-type field declaration for plans.
             Defaults to ``"software-dev"`` for existing callers.
-        project_dir: Repository/project root used to discover a
-            PACK-PROVIDED field declaration (#3830 FIX-1) for a
-            ``mission_type`` with no built-in entry, resolved through the
-            SAME template-resolution seam that resolves ``mission_type``'s
-            plan template. Optional — omitted, this keeps pre-#3830
-            built-in-only behaviour.
 
     Returns:
         True iff the file contains at least one structurally-required,
         non-placeholder content row for the given artifact kind. A
-        ``mission_type`` with no registered field declaration anywhere
-        (built-in or pack-provided) fails closed (returns ``False`` — see
+        ``mission_type`` with no registered field declaration fails closed (returns ``False`` — see
         :func:`_is_plan_substantive_for_type`).
 
     Raises:
@@ -955,7 +777,7 @@ def is_substantive(
             return _has_substantive_research_spec(body)
         return _has_substantive_fr_row(body)
     if kind == "plan":
-        return _is_plan_substantive_for_type(body, mission_type, project_dir=project_dir)
+        return _is_plan_substantive_for_type(body, mission_type)
     raise ValueError(f"Unknown kind: {kind!r}")
 
 

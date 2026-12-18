@@ -84,7 +84,6 @@ from runtime.next._internal_runtime import (
     NextDecision,
     next_step as runtime_next_step,
 )
-from runtime.next import runtime_bridge_composition as _composition
 from runtime.next import runtime_bridge_cores as _cores
 from runtime.next import runtime_bridge_decision_log as _decision_log
 from runtime.next import runtime_bridge_decision_mapping as _mapping
@@ -92,6 +91,7 @@ from runtime.next import runtime_bridge_engine as _engine_adapter
 from runtime.next import runtime_bridge_guards as _guards
 from runtime.next import runtime_bridge_identity as _identity_seam
 from runtime.next import runtime_bridge_io as _io_seam
+from runtime.next.mission_definition import FROZEN_DEFINITION_DIRNAME
 
 # Public names kept for callers outside this package (CLI modules look them up
 # here); they are the very same objects the owning seams define. Runtime-internal
@@ -122,7 +122,6 @@ from runtime.next.decision import (
     Decision,
     DecisionKind,
     _build_prompt_or_error,
-    _build_prompt_safe,
     _compute_wp_progress,
     _state_to_action,
 )
@@ -245,7 +244,6 @@ def _check_cli_guards(
     feature_dir: Path,
     *,
     mission_family: str | None = None,
-    repo_root: Path | None = None,
     analysis_currency: AnalysisCurrency | None = None,
     run_dir: Path | None = None,
     seam: PlacementSeam | None = None,
@@ -261,12 +259,6 @@ def _check_cli_guards(
     ``mission_family`` is supplied by runtime paths that already resolved the
     primary-anchored mission type. Direct callers may omit it to preserve the
     legacy feature-dir lookup behavior.
-
-    ``repo_root`` (#3704 WP03, FR-003) is forwarded to
-    :func:`runtime_bridge_io.gather_artifact_presence` for org-tier
-    ``expected-artifacts.yaml`` resolution (#3704 WP02, FR-008); defaults to
-    ``None`` (built-in tree only — today's exact behavior for every existing
-    caller that does not yet pass a real ``repo_root``).
 
     ``analysis_currency`` (WP07) is the injected analysis-report check; it is
     read only for the software-dev ``analyze`` step.
@@ -290,7 +282,6 @@ def _check_cli_guards(
         feature_dir,
         mission_family=mission_family,
         step_id=step_id,
-        repo_root=repo_root,
         run_dir=run_dir,
         seam=seam,
         **injected,
@@ -952,18 +943,13 @@ def _dn_bootstrap(
         return None, _owned_coordination_unavailable_decision(agent, mission_slug, mission_type, now, exc)
     remediation = _decision_log.materialization_remediation(emitter_for_engine)
 
-    # Resolve origin info
-    origin: dict[str, Any] = {}
-    try:
-        from specify_cli.runtime.resolver import resolve_mission as resolve_mission_path
-
-        mission_result = resolve_mission_path(mission_type, config_root)
-        origin = {
-            "mission_tier": getattr(mission_result.tier, "value", str(mission_result.tier)),
-            "mission_path": str(mission_result.path.parent),
-        }
-    except FileNotFoundError:
-        origin = {"mission_tier": "unknown", "mission_path": "unknown"}
+    # Origin: the Mission runs from the definition recorded in it at create (FR-003);
+    # no mission-type tier is resolved.
+    recorded = feature_dir / FROZEN_DEFINITION_DIRNAME
+    origin: dict[str, Any] = {
+        "mission_tier": "recorded" if recorded.is_dir() else "unknown",
+        "mission_path": str(recorded) if recorded.is_dir() else "unknown",
+    }
 
     # #7310 WP05 (FR-001): the status is read through the door AFTER the decision-log wrap,
     # so a coordination worktree the wrap restored or materialized is already there, and an
@@ -994,7 +980,6 @@ def _dn_bootstrap(
         mission_slug,
         mission_type=mission_type,
         config_root=config_root,
-        feature_dir=feature_dir,
         sync_emitter=sync_emitter,
         emitter_for_engine=emitter_for_engine,
         owned=owned,
@@ -1036,7 +1021,6 @@ def _dn_start_run_and_snapshot(
     *,
     mission_type: str,
     config_root: Path,
-    feature_dir: Path,
     sync_emitter: RuntimeEventEmitter,
     emitter_for_engine: Any,
     owned: OwnedCheckout | None,
@@ -1086,9 +1070,6 @@ def _dn_start_run_and_snapshot(
     # event (NFR-004).
     operational_context = _io_seam._build_operational_context_for_decision(
         agent=agent,
-        run_ref=run_ref,
-        feature_dir=feature_dir,
-        repo_root=config_root,
         step_id=current_step_id,
         mission_state=current_step_id,
     )
@@ -1235,7 +1216,6 @@ def _dn_reissue_step_decision(ctx: DecideNextContext, step_id: str, guard_failur
         ctx.mission_slug,
         ctx.feature_dir,
         ctx.repo_root,
-        ctx.mission_type,
         owned=ctx.owned,
     )
     prompt_file: str | None = None
@@ -1378,7 +1358,6 @@ def _dn_dependency_gate(ctx: DecideNextContext) -> Decision | None:
                 current_step_id,
                 feature_dir,
                 mission_family=mission_type,
-                repo_root=repo_root,
                 run_dir=ctx.run_dir,
                 seam=_io_seam.presence_seam(repo_root, mission_slug, owned=owned),
             )
@@ -1429,7 +1408,6 @@ def _dn_dependency_gate(ctx: DecideNextContext) -> Decision | None:
             current_step_id,
             feature_dir,
             mission_family=mission_type,
-            repo_root=repo_root,
             analysis_currency=ctx.analysis_currency,
             seam=_io_seam.presence_seam(repo_root, mission_slug, owned=owned),
         )
@@ -1439,234 +1417,8 @@ def _dn_dependency_gate(ctx: DecideNextContext) -> Decision | None:
     return None
 
 
-def _dn_composition_blocked_decision(
-    ctx: DecideNextContext,
-    current_step_id: str,
-    composition_failures: list[str],
-) -> Decision:
-    """Build the blocked ``Decision`` for a composition-dispatch guard
-    failure — the ``_state_to_action`` -> ``_build_prompt_safe`` prompt
-    resolution the composition-dispatch phase needs when the executor
-    reports guard failures instead of advancing (FR-008 composition
-    guard-failure surface). Split out of ``_dn_composition_dispatch`` to
-    keep that phase's own complexity down; it re-extracts nothing WP06-08
-    already own — it is pure orchestration plumbing local to this phase.
-    """
-    action, wp_id, workspace_path = _state_to_action(
-        current_step_id,
-        ctx.mission_slug,
-        ctx.feature_dir,
-        ctx.repo_root,
-        ctx.mission_type,
-        owned=ctx.owned,
-    )
-    prompt_file = (
-        _build_prompt_safe(
-            action,
-            ctx.feature_dir,
-            ctx.mission_slug,
-            wp_id,
-            ctx.agent,
-            ctx.repo_root,
-            ctx.mission_type,
-            owned=ctx.owned,
-        )
-        if action
-        else None
-    )
-    return _mapping._materialize_decision(
-        _cores.DecisionEnvelope(
-            kind=DecisionKind.blocked,
-            agent=ctx.agent,
-            mission_slug=ctx.mission_slug,
-            mission=ctx.mission_type,
-            mission_state=current_step_id,
-            timestamp=ctx.now,
-            reason=composition_failures[0],
-            action=action,
-            wp_id=wp_id,
-            workspace_path=workspace_path,
-            prompt_file=prompt_file,
-            progress=ctx.progress,
-            origin=ctx.origin,
-            run_id=ctx.run_ref.run_id,
-            step_id=current_step_id,
-        ),
-        composition_failures,
-    )
-
-
-def _advance_failed_decision(ctx: DecideNextContext, composed_action: str, exc: Exception) -> Decision:
-    """EDGE-003 contract: any advancement-helper failure must surface as a
-    structured ``blocked`` Decision, not as a Python traceback, and MUST NOT
-    silently fall through to the legacy DAG dispatch handler."""
-    logger.exception(
-        "advancement helper failed after composition for %s/%s",
-        ctx.mission_type,
-        composed_action,
-    )
-    return _mapping._materialize_decision(
-        _cores.DecisionEnvelope(
-            kind=DecisionKind.blocked,
-            agent=ctx.agent,
-            mission_slug=ctx.mission_slug,
-            mission=ctx.mission_type,
-            mission_state=ctx.current_step_id,
-            timestamp=ctx.now,
-            reason=(f"Run-state advancement after composition failed for {ctx.mission_type}/{composed_action}: {type(exc).__name__}: {exc}"),
-            progress=ctx.progress,
-            origin=ctx.origin,
-            run_id=ctx.run_ref.run_id,
-            step_id=ctx.current_step_id,
-        )
-    )
-
-
-def _dn_plan_composition_advance(ctx: DecideNextContext, composed_action: str) -> tuple[Any, _mapping._WpIterationResolution | None] | Decision:
-    """Plan (pure; the engine's own :func:`plan_advance`, #2562) the run-state
-    advance after a successful composed action and resolve a planned WP step's
-    workspace BEFORE anything is persisted (FR-008).
-
-    Returns ``(plan, wp_resolution)`` for :func:`_dn_composition_dispatch` to
-    commit, or the EDGE-003 ``blocked`` Decision when the plan itself cannot be
-    computed. The resolution runs OUTSIDE any ``except``: a typed failure
-    propagates unwrapped, and because nothing has been written the run stays
-    untouched."""
-    try:
-        plan = _engine_adapter.plan_advance(ctx.run_ref, ctx.agent, "success", expected_issued_step=ctx.current_step_id)
-    except Exception as exc:  # noqa: BLE001 — EDGE-003: a planning failure is a structured blocked Decision
-        return _advance_failed_decision(ctx, composed_action, exc)
-    wp_resolution = _resolve_planned_wp_workspace(
-        plan.decision,
-        mission_slug=ctx.mission_slug,
-        mission_type=ctx.mission_type,
-        feature_dir=ctx.feature_dir,
-        repo_root=ctx.repo_root,
-        owned=ctx.owned,
-        status_read=ctx.status_read,
-    )
-    return plan, wp_resolution
-
-
-def _dn_composition_dispatch(ctx: DecideNextContext) -> Decision | None:
-    """Phase 3/4 of ``decide_next_via_runtime`` (FR-010) — composition
-    dispatch (mission `software-dev-composition-rewrite-01KQ26CY`).
-
-    For the built-in `software-dev` mission's five public actions, route the
-    just-completed step through `StepContractExecutor.execute` BEFORE we let
-    the runtime planner advance run state. The composition produces the
-    invocation_id chain (host harness interprets it); a structured guard
-    failure surface (Decision.kind=blocked, guard_failures populated) is
-    used in lieu of a Python traceback when the executor raises
-    `StepContractExecutionError`. C-008 gates this on `action_sequence`
-    membership for the resolved mission type -- any mission type, not just
-    `software-dev`; a step outside its own sequence falls through (returns
-    ``None``) to composition unchanged so decision-materialize runs the
-    runtime planner next.
-    """
-    agent = ctx.agent
-    mission_type = ctx.mission_type
-    feature_dir = ctx.feature_dir
-    current_step_id = ctx.current_step_id
-    # Root discipline (FR-009): composition policy and task-board resolution
-    # are P-local governance reads for an owned mission.
-    config_root = ctx.owned.owned_root if ctx.owned is not None else ctx.repo_root
-
-    if (
-        ctx.result == "success"
-        and current_step_id
-        and _composition._should_dispatch_via_composition(
-            mission_type,
-            current_step_id,
-            run_dir=ctx.run_dir,
-            repo_root=config_root,
-        )
-    ):
-        composed_action = _composition._normalize_action_for_composition(current_step_id)
-        # R-005: for custom missions, the active step's ``agent_profile`` is
-        # the source of truth for ``profile_hint``. For built-in missions
-        # (e.g., ``software-dev``), built-in templates do NOT set
-        # ``agent_profile``, so this resolves to ``None`` and the executor's
-        # ``_resolve_profile_hint`` falls back to ``_ACTION_PROFILE_DEFAULTS``
-        # — preserving byte-identical built-in dispatch behavior (FR-010).
-        resolved_profile, runtime_contract = _composition._composition_dispatch_inputs(
-            repo_root=config_root,
-            run_dir=ctx.run_dir,
-            mission=mission_type,
-            step_id=current_step_id,
-            action=composed_action,
-        )
-        composition_failures = _composition._dispatch_via_composition(
-            repo_root=config_root,
-            mission=mission_type,
-            action=composed_action,
-            actor=agent,
-            profile_hint=resolved_profile,
-            request_text=None,
-            mode_of_work=None,
-            feature_dir=feature_dir,
-            # Thread the original step_id so the post-action guard can branch
-            # on substep semantics for legacy tasks_outline/tasks_packages/
-            # tasks_finalize. Without this, the collapsed guard demands the
-            # terminal post-finalize state on every substep and blocks the
-            # live tasks_outline → tasks_packages → tasks_finalize flow.
-            legacy_step_id=current_step_id,
-            contract=runtime_contract,
-            owned=ctx.owned,
-            run_dir=ctx.run_dir,
-            seam=_io_seam.presence_seam(ctx.repo_root, ctx.mission_slug, owned=ctx.owned),
-        )
-        if composition_failures:
-            return _dn_composition_blocked_decision(ctx, current_step_id, composition_failures)
-        # Composition succeeded; advance run state via the
-        # composition-specific advancement helper and short-circuit the
-        # legacy ``runtime_next_step`` fall-through (FR-001/FR-002). Plan and
-        # resolve first (FR-008), then commit. The helper emits the same
-        # lane / state events the legacy path emits, through the
-        # decision-log-wrapped engine emitter so a ``DecisionInputRequested``
-        # it raises is durably recorded (ADR 2026-09-06-2 (c)); any error from
-        # it surfaces through the existing ``Decision`` ``blocked`` shape
-        # (EDGE-003) — the legacy DAG dispatch handler is **not** entered as a
-        # fallback.
-        planned = _dn_plan_composition_advance(ctx, composed_action)
-        if isinstance(planned, Decision):
-            return planned
-        plan, wp_resolution = planned
-        # Commit the composition advance through the decision-log-wrapped engine
-        # emitter (``ctx.emitter_for_engine``) so a ``DecisionInputRequested`` it
-        # raises is durably recorded (ADR 2026-09-06-2 (c)). An abort-only
-        # retrospective-gate refusal (B6) reads exactly as on the legacy path;
-        # any other advancement-helper failure surfaces as the EDGE-003
-        # ``blocked`` Decision (the legacy DAG dispatch handler is never entered
-        # as a fallback).
-        try:
-            return _engine_adapter.advance_run_state_after_composition(
-                run_ref=ctx.run_ref,
-                agent=agent,
-                mission_slug=ctx.mission_slug,
-                mission_type=mission_type,
-                repo_root=ctx.repo_root,
-                feature_dir=feature_dir,
-                timestamp=ctx.now,
-                progress=ctx.progress,
-                origin=ctx.origin,
-                sync_emitter=ctx.emitter_for_engine,
-                owned=ctx.owned,
-                plan=plan,
-                wp_resolution=wp_resolution,
-                status_read=ctx.status_read,
-            )
-        except _retrospective_seam.RetrospectiveGateRefused as refusal:
-            return _retrospective_gate_refused_decision(ctx, refusal)
-        except Exception as exc:  # noqa: BLE001 — EDGE-003: any advancement-helper failure surfaces as a blocked Decision
-            return _advance_failed_decision(ctx, composed_action, exc)
-
-    return None
-
-
 def _retrospective_gate_refused_decision(ctx: DecideNextContext, refusal: _retrospective_seam.RetrospectiveGateRefused) -> Decision:
-    """The one ``blocked`` Decision of a refused terminal advance, on the legacy
-    and the composition path alike. The engine's ``before_run_completed`` guard
+    """The one ``blocked`` Decision of a refused terminal advance. The engine's ``before_run_completed`` guard
     raised before anything was written, so the run is exactly as other writers
     left it."""
     return _mapping._materialize_decision(
@@ -1689,7 +1441,6 @@ def _resolve_planned_wp_workspace(
     decision: NextDecision,
     *,
     mission_slug: str,
-    mission_type: str,
     feature_dir: Path,
     repo_root: Path,
     owned: OwnedCheckout | None,
@@ -1711,7 +1462,6 @@ def _resolve_planned_wp_workspace(
     return _mapping._wp_iteration_action_and_state(
         decision.step_id,
         mission_slug,
-        mission_type,
         feature_dir,
         repo_root,
         owned=owned,
@@ -1732,7 +1482,6 @@ def _dn_preresolve_wp_workspace(ctx: DecideNextContext) -> tuple[Any, _mapping._
     resolution = _resolve_planned_wp_workspace(
         plan.decision,
         mission_slug=ctx.mission_slug,
-        mission_type=ctx.mission_type,
         feature_dir=ctx.feature_dir,
         repo_root=ctx.repo_root,
         owned=ctx.owned,
@@ -1965,7 +1714,7 @@ def decide_next_via_runtime(
     if analysis_currency is not None:
         ctx = dataclasses.replace(ctx, analysis_currency=analysis_currency)
 
-    for phase in (_dn_finalized_board_override, _dn_dependency_gate, _dn_composition_dispatch, _dn_decision_materialize):
+    for phase in (_dn_finalized_board_override, _dn_dependency_gate, _dn_decision_materialize):
         decision = phase(ctx)
         if decision is not None:
             return _with_remediation(decision, ctx.remediation)

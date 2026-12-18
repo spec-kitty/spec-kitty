@@ -30,7 +30,6 @@ The result feeds :meth:`specify_cli.gitignore_manager.GitignoreManager.sync_agen
 
 from __future__ import annotations
 
-import contextlib
 from collections.abc import Iterable, Sequence
 from pathlib import PurePosixPath
 from typing import TYPE_CHECKING
@@ -107,7 +106,6 @@ def agent_ignore_entries(project_path: Path, agent_keys: Sequence[str]) -> list[
         generated.update(_agent_generated_entries(key))
     generated.update(_builtin_skill_dirs(agents))
     generated.update(_manifest_skill_dirs(project_path, agents))
-    generated.update(_profile_files(project_path))
     fixed = [*_SECRET_ENTRIES, *STATE_DIR_ENTRIES]
     return fixed + sorted(generated - set(fixed))
 
@@ -167,24 +165,6 @@ def _builtin_skill_dirs(agents: Iterable[str]) -> set[str]:
 
 def _is_reserved_skill_name(name: str) -> bool:
     return name == "spec-kitty" or name.startswith(("spec-kitty-", "spec-kitty.", "spk-"))
-
-
-def _profile_files(project_path: Path) -> set[str]:
-    """Agent profile files the profile manifest records as projected by Spec Kitty.
-
-    An unreadable manifest contributes nothing; ``doctor`` reports it.
-    """
-    from specify_cli.tool_surface.profiles.manifest import ProfileManifest
-
-    try:
-        manifest = ProfileManifest.load(project_path)
-    except (OSError, ValueError):
-        return set()
-    files: set[str] = set()
-    for output_path in manifest.output_paths():
-        with contextlib.suppress(ValueError):  # recorded outside the project: not ours to list
-            files.add(output_path.relative_to(project_path).as_posix())
-    return files
 
 
 def _manifest_skill_dirs(project_path: Path, agents: Iterable[str]) -> set[str]:

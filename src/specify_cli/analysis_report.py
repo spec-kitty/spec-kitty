@@ -22,7 +22,7 @@ from kernel.clock import now_utc_iso
 from kernel.resolution import resolve_rejecting_loops
 from specify_cli.frontmatter import FrontmatterError, FrontmatterManager
 from specify_cli.mission_metadata import resolve_mission_identity
-from specify_cli.runtime.resolver import resolve_configured_artifact_name
+from specify_cli.core.constants import PLAN_FILENAME, SPEC_FILENAME, TASKS_FILENAME
 
 ANALYSIS_REPORT_FILENAME = "analysis-report.md"
 ANALYSIS_REPORT_ARTIFACT_TYPE = "spec-kitty.analysis-report"
@@ -30,23 +30,9 @@ ANALYSIS_REPORT_COMMAND = "/spec-kitty.analyze"
 ANALYSIS_REPORT_REASON_CARRIER_FORMAT = "carrier_format_not_wrapped"
 
 
-# FR-009/FR-010 (#3599): sourced from the per-type expected-artifacts.yaml
-# path_pattern authority, not hardcoded literals -- byte-compatible with
-# the prior ("spec.md", "plan.md", "tasks.md") literal for software-dev
-# (NFR-003). See tests/specify_cli/runtime/test_configured_artifact_name.py.
-#
-# #3622: resolved lazily (call-time, not import-time) so a malformed built-in
-# expected-artifacts.yaml raises at point-of-use rather than on
-# `import specify_cli.analysis_report`. `_HASH_INPUTS` stays readable as a
-# module attribute (module __getattr__ below) for existing external/test
-# access; in-module call sites use `_hash_inputs()` directly since bare-name
-# global lookups don't route through module __getattr__.
+# The analysis report hashes Core's own planning files (``core.constants``).
 def _hash_inputs() -> tuple[str, str, str]:
-    return (
-        resolve_configured_artifact_name("input.spec.main"),
-        resolve_configured_artifact_name("output.plan.main"),
-        resolve_configured_artifact_name("output.tasks.list"),
-    )
+    return (SPEC_FILENAME, PLAN_FILENAME, TASKS_FILENAME)
 
 
 def __getattr__(name: str) -> tuple[str, str, str]:

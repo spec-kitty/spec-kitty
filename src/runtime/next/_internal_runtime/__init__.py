@@ -18,7 +18,6 @@ Forbidden patterns enforced here:
 
 from __future__ import annotations
 
-from runtime.next._internal_runtime.discovery import DiscoveryContext
 from runtime.next._internal_runtime.engine import (
     MissionRunRef,
     next_step,
@@ -32,7 +31,6 @@ from runtime.next._internal_runtime.schema import (
 )
 
 __all__ = [
-    "DiscoveryContext",
     "MissionPolicySnapshot",
     "MissionRunRef",
     "NextDecision",

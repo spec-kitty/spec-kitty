@@ -3,7 +3,6 @@
 import typer
 from typing_extensions import Annotated
 
-from specify_cli.cli.commands import profiles_cmd
 from specify_cli.cli.commands.agent_retrospect import app as retrospect_app
 from specify_cli.cli.commands.decision import decision_app
 
@@ -29,14 +28,8 @@ app.add_typer(workflow.app, name="action", help="Mission action commands that di
 app.add_typer(status.app, name="status")
 app.add_typer(tests.app, name="tests")
 app.add_typer(decision_app, name="decision")
-app.add_typer(retrospect_app, name="retrospect", help="Retrospective synthesis commands")
+app.add_typer(retrospect_app, name="retrospect", help="Retrospective commands")
 app.command(name="tracer-append")(tracer_append)
-app.add_typer(
-    profiles_cmd.app,
-    name="profile",
-    help="Compatibility alias for listing agent profiles",
-    hidden=True,
-)
 app.command(name="issue-verdict")(issue_verdict_command)
 # #3951 (F-58): both verdict commands live at the ``agent`` level.  Before
 # this, ``issue-verdict`` was reachable at ``agent issue-verdict`` while

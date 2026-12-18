@@ -23,7 +23,6 @@ from pydantic import BaseModel, ConfigDict
 from kernel.event_log_append import append_event_log_lines
 from kernel.clock import now_utc, now_utc_iso
 from runtime.next.run_lock import run_cursor_lock
-from runtime.next._internal_runtime.discovery import DiscoveryContext, discover_missions, load_mission_template
 from spec_kitty_events import SIGNIFICANCE_EVALUATED, RaciRoleBinding, SignificanceEvaluatedPayload
 from spec_kitty_events.mission_next import (
     DecisionInputAnsweredPayload,
@@ -175,53 +174,28 @@ def _load_frozen_template(run_dir: Path) -> MissionTemplate:
     return load_mission_template_file(frozen_path)
 
 
-def _resolve_template_path(template_key: str, context: DiscoveryContext | None) -> str:
-    """Resolve the actual filesystem path for a template key.
-
-    For explicit file paths, resolve directly.
-    For discovery-based keys, find the selected mission's resolved path.
-    This ensures template_path always points to a real file for drift detection.
-    """
-    candidate = Path(template_key)
-    if candidate.exists():
-        if candidate.is_dir():
-            candidate = candidate / "mission.yaml"
-        return str(candidate.resolve())
-
-    # Key-based: look up via discovery (use default context if None,
-    # matching load_mission_template behavior).
-    effective_context = context if context is not None else DiscoveryContext()
-    discovered = discover_missions(effective_context)
-    for item in discovered:
-        if item.key == template_key and item.selected:
-            return item.path  # already resolved by discovery
-
-    return template_key  # last resort (shouldn't happen if template loaded OK)
-
-
 def start_mission_run(
-    template_key: str,
+    template: MissionTemplate,
+    template_path: str,
     inputs: dict[str, Any] | None,
     policy_snapshot: MissionPolicySnapshot,
-    context: DiscoveryContext | None = None,
     run_store: Path | None = None,
     emitter: RuntimeEventEmitter | None = None,
-    template_override: MissionTemplate | None = None,
-    template_path_override: str | None = None,
-    mission_slug: str | None = None,   # NEW — FR-028/FR-029: back-ref to concrete mission
-    mission_id: str | None = None,     # NEW — FR-028/FR-029: canonical ULID from meta.json
+    mission_slug: str | None = None,   # FR-028/FR-029: back-ref to concrete mission
+    mission_id: str | None = None,     # FR-028/FR-029: canonical ULID from meta.json
 ) -> MissionRunRef:
-    """Start and persist a new mission run with template freezing."""
+    """Start and persist a new mission run of ``template``, freezing it into the run.
+
+    The template is the one the caller was given (a Mission's recorded definition);
+    the engine resolves nothing itself. ``template_path`` names where it came from
+    and backs drift detection.
+    """
     emitter = emitter or NullEmitter()
-    template = template_override or load_mission_template(template_key, context=context)
 
     runs_dir = _runtime_runs_dir(run_store)
     run_id = uuid4().hex
     run_dir = runs_dir / run_id
     run_dir.mkdir(parents=True, exist_ok=False)
-
-    # Always resolve to a real filesystem path for drift detection.
-    template_path = template_path_override or _resolve_template_path(template_key, context)
 
     # Freeze template and compute hash.
     template_hash = _freeze_template(run_dir, template, template_path)
@@ -595,7 +569,6 @@ def next_step(
     result: ResultType = "success",
     policy_snapshot: MissionPolicySnapshot | None = None,
     actor_context: dict[str, Any] | None = None,
-    context: DiscoveryContext | None = None,  # noqa: ARG001
     emitter: RuntimeEventEmitter | None = None,
     *,
     before_run_completed: Callable[[], None] | None = None,

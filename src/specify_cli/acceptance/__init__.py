@@ -22,6 +22,7 @@ from specify_cli.decisions.store import load_index
 from specify_cli.mission import Mission, MissionError, get_mission_for_feature
 from specify_cli.mission_metadata import locked_update_meta, record_acceptance, resolve_mission_identity
 from specify_cli.status import CanonicalStatusNotFoundError
+from specify_cli.core.constants import PLAN_FILENAME, SPEC_FILENAME, TASKS_FILENAME
 from specify_cli.status import EVENTS_FILENAME, SNAPSHOT_FILENAME, StoreError
 
 from specify_cli.task_utils import (
@@ -36,7 +37,6 @@ from specify_cli.task_utils.support import TaskCliError
 from specify_cli.lanes.landing_route import lands_by_consolidation as _lands_by_consolidation
 from specify_cli.lanes.landing_route import mission_lands_through_consolidation
 from specify_cli.lanes.persistence import CorruptLanesError
-from specify_cli.runtime.resolver import resolve_configured_artifact_name
 from specify_cli.upgrade.pre30_guard import check_pre30_layout
 from specify_cli.validators.paths import normalize_path_token
 
@@ -93,38 +93,25 @@ ACCEPTANCE_PROVENANCE_FIELDS: tuple[str, ...] = (
     "vcs_locked_at",
 )
 
-# FR-009/FR-010 (#3599): the accept triple is sourced from the per-type
-# expected-artifacts.yaml path_pattern authority, not hardcoded literals --
-# byte-compatible with the prior "spec.md"/"plan.md"/"tasks.md" literals for
-# software-dev (NFR-003). See
-# tests/specify_cli/runtime/test_configured_artifact_name.py.
-#
-# #3622: resolved lazily (call-time, not import-time) so a malformed built-in
-# expected-artifacts.yaml raises at point-of-use rather than on
-# `import specify_cli.acceptance`. ``SPEC_FILE``/``PLAN_FILE``/``TASKS_FILE``/
-# ``PRIMARY_ARTIFACT_FILES`` stay readable as module attributes (module
-# __getattr__ below) for the existing ``from specify_cli.acceptance import
-# SPEC_FILE`` style API; in-module call sites use the ``_spec_file()`` etc.
-# functions directly since bare-name global lookups don't route through
-# module __getattr__.
+# The accept triple is Core's own planning file names (``core.constants``).
+# ``SPEC_FILE``/``PLAN_FILE``/``TASKS_FILE``/``PRIMARY_ARTIFACT_FILES`` stay
+# readable as module attributes (module __getattr__ below) for the existing
+# ``from specify_cli.acceptance import SPEC_FILE`` style API.
 QUICKSTART_FILE = "quickstart.md"
 DATA_MODEL_FILE = "data-model.md"
 RESEARCH_FILE = "research.md"
 
 
 def _spec_file() -> str:
-    value: str = resolve_configured_artifact_name("input.spec.main")
-    return value
+    return SPEC_FILENAME
 
 
 def _plan_file() -> str:
-    value: str = resolve_configured_artifact_name("output.plan.main")
-    return value
+    return PLAN_FILENAME
 
 
 def _tasks_file() -> str:
-    value: str = resolve_configured_artifact_name("output.tasks.list")
-    return value
+    return TASKS_FILENAME
 
 
 def _primary_artifact_files() -> tuple[str, str, str, str, str, str]:
