@@ -60,6 +60,18 @@
       "verdict": "not-applicable",
       "wp": null
     },
+    "#8317": {
+      "evidence_ref": "#8317: the merged governance-provider seam this Mission builds on; cited as context",
+      "fr": null,
+      "nfr": null,
+      "repo": null,
+      "sc": null,
+      "scope": null,
+      "source_file": null,
+      "title": null,
+      "verdict": "not-applicable",
+      "wp": null
+    },
     "#8333": {
       "evidence_ref": "PR #8333: kept untouched by constraint C-002; cited as context only",
       "fr": null,
