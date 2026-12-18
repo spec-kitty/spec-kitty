@@ -346,7 +346,7 @@ def test_wp06_t028_rollback_to_planned_is_fully_reimplementable(tmp_path: Path) 
     reader is cut over (flag ON) — hence the flag-ON frame. The #2512 claim
     release on rollback is covered by ``test_move_task_rollback_clears_claim``.
     """
-    from charter.hasher import hash_content
+    from kernel.hasher import hash_content
     from specify_cli.status import materialize
     from specify_cli.status.emit import emit_inner_state_changed
     from specify_cli.status.models import WPInnerStateDelta

@@ -10,7 +10,7 @@ from pathlib import Path
 
 import pytest
 
-from charter.hasher import hash_content
+from kernel.hasher import hash_content
 
 from tests.specify_cli.cli.commands.agent.test_finalize_lane_dependency_cycle import (
     _MISSION_SLUG,

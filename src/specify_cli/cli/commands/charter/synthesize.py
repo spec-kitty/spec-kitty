@@ -16,7 +16,7 @@ from typing import Any
 import typer
 from charter.activation.api import synthesis_lock_unless
 from charter.activation.evidence.orchestrator import ConfigShapeError
-from charter.bundle import CHARTER_YAML
+from kernel.paths import CHARTER_YAML
 from kernel.errors import KittyInternalConsistencyError
 from specify_cli.cli.console import err_console
 

@@ -17,7 +17,7 @@ from ruamel.yaml import YAML
 from typer.testing import CliRunner, Result
 
 from charter.activation.activation_engine import narrow_unresolved_warning
-from charter.activation.invocation_context import ProjectContext
+from runtime.invocation_context import ProjectContext
 from charter.activation.pack_manager import YAML_KEY_MAP, ActiveCharterManager
 from specify_cli.cli.commands.charter import charter_app
 

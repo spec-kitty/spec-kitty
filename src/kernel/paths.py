@@ -25,6 +25,13 @@ from kernel.sibling_paths import SiblingPathNotFound, resolve_installed_sibling
 #: consumers take it from here or through the ``specify_cli.paths`` re-export.
 RUNTIME_STATE_DIR_NAME = ".spec-kitty"
 
+#: PUBLIC: the project's charter document and structured charter, relative to the
+#: project root. Path constants only: Core reads neither file's content as
+#: governance (Mission core-consumes-only-01MA3P9W, FR-018; moved from the deleted
+#: ``charter.bundle``).
+CHARTER_MD = Path(".kittify/charter/charter.md")
+CHARTER_YAML = Path(".kittify/charter/charter.yaml")
+
 #: Environment variable naming the pack root (default- or operator-supplied).
 #: Read here, at the kernel floor, so built-in-pack-root *resolution* has exactly
 #: ONE ``SPEC_KITTY_PACKS_ROOT`` read (FR-001/DR-1) -- the resolve in
@@ -539,6 +546,8 @@ def repo_tree_path(file_path: Path, repo_root: Path) -> tuple[Path, str]:
 
 __all__ = [
     "BUILT_IN_PACK_SIBLING_PATTERN",
+    "CHARTER_MD",
+    "CHARTER_YAML",
     "MISSION_ASSETS_SIBLING_PATTERN",
     "get_built_in_pack_root",
     "get_kittify_home",

@@ -2,14 +2,15 @@
 
 from __future__ import annotations
 
-from pathlib import Path
 import pytest
 
-from tests.charter_offering.conftest import OFFERING_SOURCE_ROOT
+from specify_cli.assets import skills_root
+
+ASSETS_ROOT = skills_root().parent
 
 pytestmark = [pytest.mark.fast, pytest.mark.doctrine]
 
-STRUCTURE_DIR = OFFERING_SOURCE_ROOT / "templates" / "structure"
+STRUCTURE_DIR = ASSETS_ROOT / "templates" / "structure"
 
 
 def test_structure_templates_exist() -> None:

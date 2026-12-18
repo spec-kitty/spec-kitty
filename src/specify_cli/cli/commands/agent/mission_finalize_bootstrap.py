@@ -82,7 +82,7 @@ def _enforce_charter_activation_gate(wp_meta: WPMetadata, wp_id: str, repo_root:
     if not profile:
         return
     from charter.activation.exceptions import CharterActivationError
-    from charter.activation.invocation_context import ProjectContext
+    from runtime.invocation_context import ProjectContext
 
     from charter.drg import ArtifactKind
 

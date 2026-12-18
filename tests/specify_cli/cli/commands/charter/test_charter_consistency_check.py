@@ -14,7 +14,7 @@ import pytest
 from typer.testing import CliRunner
 
 from charter.activation.consistency_check import run_consistency_check
-from charter.activation.invocation_context import ProjectContext
+from runtime.invocation_context import ProjectContext
 from specify_cli.cli.commands.charter._app import charter_app
 from tests._factories.activation_ledger import seed_activation_ledger
 

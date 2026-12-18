@@ -12,12 +12,14 @@ import re
 import pytest
 import yaml
 
-from tests.charter_offering.conftest import OFFERING_SOURCE_ROOT
+from specify_cli.assets import skills_root
+
+ASSETS_ROOT = skills_root().parent
 
 pytestmark = [pytest.mark.fast, pytest.mark.doctrine]
 
 SKILL_PATH = (
-    OFFERING_SOURCE_ROOT / "skills" / "spk-charter-spdd-reasons" / "SKILL.md"
+    ASSETS_ROOT / "skills" / "spk-charter-spdd-reasons" / "SKILL.md"
 )
 
 FR_010_TRIGGERS = [

@@ -56,7 +56,7 @@ from charter.activation.cascade import (
 from charter.drg import DRGLoadError, NodeKind
 from charter.activation.catalog import resolve_offering_root
 from charter.activation.drg_activation import load_org_drg
-from charter.activation.invocation_context import ProjectContext
+from runtime.invocation_context import ProjectContext
 from charter.activation.kind_vocabulary import (
     ArtifactKind,
     MissionTypeNotAnArtifactKind,
@@ -840,7 +840,7 @@ def recompile_catalog(repo_root: Path) -> list[str]:
     """
     from charter.activation.compiler import compile_charter, write_compiled_charter  # noqa: PLC0415
     from charter.activation.pack_context import PackContext  # noqa: PLC0415
-    from charter.bundle import CHARTER_YAML  # noqa: PLC0415
+    from kernel.paths import CHARTER_YAML  # noqa: PLC0415
 
     from specify_cli.cli.commands.charter._common import _interview_path  # noqa: PLC0415
     from specify_cli.cli.commands.charter.generate import (  # noqa: PLC0415

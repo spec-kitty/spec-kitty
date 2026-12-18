@@ -40,7 +40,7 @@ from unittest.mock import patch
 import pytest
 from typer.testing import CliRunner
 
-from charter.hasher import hash_content
+from kernel.hasher import hash_content
 
 
 pytestmark = [pytest.mark.integration, pytest.mark.slow]

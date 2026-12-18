@@ -11,16 +11,12 @@ from typing import Any
 
 from ruamel.yaml import YAML
 
-from charter.bundle import CHARTER_MD, CHARTER_YAML
+from kernel.paths import CHARTER_MD, CHARTER_YAML
 from kernel.repo_root import (
     NotInsideRepositoryError,
     resolve_canonical_repo_root,
 )
 
-# Reuse the existing canonical severity vocabulary (FR-004 binding: do NOT mint a
-# 9th Severity model). ``SEVERITY_ORDER`` encodes the blocking ladder used across
-# the charter-lint pipeline; the structured findings carrier validates against it.
-from specify_cli.charter_runtime.lint.findings import SEVERITY_ORDER
 from specify_cli.core.atomic import atomic_write
 from kernel.clock import now_utc_iso
 from kernel.resolution import resolve_rejecting_loops
@@ -57,6 +53,13 @@ def __getattr__(name: str) -> tuple[str, str, str]:
     if name == "_HASH_INPUTS":
         return _hash_inputs()
     raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
+
+
+# The canonical severity vocabulary (FR-004 binding: do NOT mint a 9th Severity
+# model). ``SEVERITY_ORDER`` encodes the blocking ladder; the structured findings
+# carrier validates against it. Moved here, beside its consumer, from the deleted
+# charter-lint pipeline (Mission core-consumes-only-01MA3P9W, FR-018).
+SEVERITY_ORDER: dict[str, int] = {"low": 0, "medium": 1, "high": 2, "critical": 3}
 
 
 # --- analysis-findings/v1 structured carrier (FR-004 / #1819) ---------------

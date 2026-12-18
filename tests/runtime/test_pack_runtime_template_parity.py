@@ -127,7 +127,7 @@ _UNCHANGED_PACK_DIGESTS = {
 
 @pytest.mark.parametrize("mission_type", sorted(_UNCHANGED_PACK_DIGESTS))
 def test_documentation_and_research_pack_bytes_unchanged(mission_type: str) -> None:
-    from charter.hasher import hash_content
+    from kernel.hasher import hash_content
 
     text = (_pack_missions_root() / mission_type / "mission-runtime.yaml").read_text(encoding="utf-8")
     assert hash_content(text) == _UNCHANGED_PACK_DIGESTS[mission_type]

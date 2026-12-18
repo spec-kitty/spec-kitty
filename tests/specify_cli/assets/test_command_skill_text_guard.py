@@ -16,7 +16,7 @@ import pytest
 
 pytestmark = [pytest.mark.fast]
 
-SKILLS_ROOT = Path(__file__).resolve().parents[2] / "src" / "charter" / "offering" / "skills"
+SKILLS_ROOT = Path(__file__).resolve().parents[3] / "src" / "specify_cli" / "assets" / "skills"
 GUARDED_SKILLS: tuple[str, ...] = (
     "spec-kitty-implement-review",
     "spec-kitty-git-workflow",

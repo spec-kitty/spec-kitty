@@ -17,7 +17,7 @@ from ruamel.yaml.error import YAMLError
 
 from charter.activation.context_renderers.authority_paths import DEFAULT_AUTHORITY_PATHS
 from charter.activation.pack_context import resolve_charter_yaml_pointer
-from charter.bundle import CHARTER_MD, CHARTER_YAML
+from kernel.paths import CHARTER_MD, CHARTER_YAML
 from charter.drg import load_pack_registry
 from charter.pack_paths import PackRootNotFound, built_in_root
 from kernel.charter_pack_paths import project_pack_root

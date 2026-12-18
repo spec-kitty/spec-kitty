@@ -34,7 +34,7 @@ from typer.testing import CliRunner
 
 import specify_cli.cli.commands._command_surface_doctor as surface_doctor_mod
 import specify_cli.cli.commands.doctor as doctor_mod
-from charter.hasher import hash_content
+from kernel.hasher import hash_content
 from specify_cli.cli.commands.doctor import app
 from specify_cli.core import agent_config
 from specify_cli.skills import command_installer

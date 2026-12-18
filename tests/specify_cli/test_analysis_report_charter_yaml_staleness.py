@@ -26,7 +26,7 @@ def test_analysis_report_staleness_hashes_charter_yaml_when_md_absent(tmp_path):
     2. charter.md is NOT used (even if we had the fallbacks)
     3. Staleness computation succeeds when only charter.yaml exists
     """
-    from charter.bundle import CHARTER_YAML
+    from kernel.paths import CHARTER_YAML
     from specify_cli.analysis_report import check_analysis_report_current, collect_input_artifact_hashes, write_analysis_report
 
     repo_root = tmp_path
@@ -74,7 +74,7 @@ def test_analysis_report_staleness_no_regression_both_files_present(tmp_path):
     When both files are present (upgrade scenario), staleness still keys on
     charter.yaml (not charter.md), but the behavior is unchanged.
     """
-    from charter.bundle import CHARTER_YAML
+    from kernel.paths import CHARTER_YAML
     from specify_cli.analysis_report import check_analysis_report_current, collect_input_artifact_hashes, write_analysis_report
 
     repo_root = tmp_path

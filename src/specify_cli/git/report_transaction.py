@@ -15,7 +15,7 @@ from pathlib import Path
 from typing import cast
 from uuid import uuid4
 
-from charter.bundle import CHARTER_MD, CHARTER_YAML
+from kernel.paths import CHARTER_MD, CHARTER_YAML
 from kernel.git import GitPath, IndexEntry, commit_paths, index_entries, status_entries, tracked_paths
 from mission_runtime import ActionContextError, MissionArtifactKind, OwnedCheckout, placement_seam
 from specify_cli.analysis_inputs import collect_material_inputs, pack_pin_state

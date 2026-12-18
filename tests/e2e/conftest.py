@@ -265,7 +265,7 @@ def e2e_project(tmp_path: Path) -> Path:
     _charter_dir = project / ".kittify" / "charter"
     _charter_md = _charter_dir / "charter.md"
     if _charter_md.exists():
-        from charter.hasher import hash_content as _hash_content  # noqa: PLC0415
+        from kernel.hasher import hash_content as _hash_content  # noqa: PLC0415
 
         _charter_content = _charter_md.read_text(encoding="utf-8")
         _charter_hash = _hash_content(_charter_content)  # returns "sha256:<hex>"

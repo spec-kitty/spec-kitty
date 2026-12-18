@@ -69,7 +69,7 @@ def _collect_charter_sync_status(repo_root: Path) -> dict[str, Any]:
     derived read-only as ``repo_root`` (no regeneration required to obtain it).
     """
     try:
-        from charter.hasher import is_stale
+        from kernel.hasher import is_stale
 
         # Read-only root derivation: use repo_root directly (no write side-effect).
         # The write command (charter generate) legitimately calls

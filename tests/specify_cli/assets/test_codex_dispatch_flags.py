@@ -4,7 +4,9 @@ from __future__ import annotations
 
 import pytest
 
-from tests.charter_offering.conftest import OFFERING_SOURCE_ROOT
+from specify_cli.assets import skills_root
+
+ASSETS_ROOT = skills_root().parent
 
 pytestmark = [pytest.mark.doctrine, pytest.mark.fast]
 
@@ -17,9 +19,9 @@ def test_implement_review_codex_dispatch_stays_sandboxed() -> None:
     lifecycle commands instead of dropping the sandbox the way
     ``danger-full-access`` did.
     """
-    skill_path = OFFERING_SOURCE_ROOT / "skills" / "spec-kitty-implement-review" / "SKILL.md"
+    skill_path = ASSETS_ROOT / "skills" / "spec-kitty-implement-review" / "SKILL.md"
     matrix_path = (
-        OFFERING_SOURCE_ROOT
+        ASSETS_ROOT
         / "skills"
         / "spec-kitty-implement-review"
         / "references"

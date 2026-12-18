@@ -14,7 +14,7 @@ from typing import Any
 
 from rich.markup import escape
 
-from charter.bundle import CHARTER_YAML
+from kernel.paths import CHARTER_YAML
 from charter.versioning import check_bundle_compatibility, get_bundle_schema_version
 from kernel.charter_pack_paths import repo_relative_posix
 

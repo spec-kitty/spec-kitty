@@ -21,7 +21,7 @@ from charter.activation.api import (
     required_not_in_force,
 )
 from charter.activation.evidence.orchestrator import ConfigShapeError
-from charter.activation.invocation_context import ProjectContext
+from runtime.invocation_context import ProjectContext
 from charter.activation.kind_vocabulary import CHARTER_KIND_TOKENS
 from charter.activation.pack_manager import AvailableArtifact, ActiveCharterManager
 from charter.drg import ArtifactKind

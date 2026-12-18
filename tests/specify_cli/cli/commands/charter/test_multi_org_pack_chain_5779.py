@@ -122,7 +122,7 @@ class TestRetryLoopRetired6006:
         assert not hasattr(activate_mod, "_activate_cascade_target")
 
     def test_pack_two_only_artifact_listed_via_chain(self, two_pack_project: Path) -> None:
-        from charter.activation.invocation_context import ProjectContext
+        from runtime.invocation_context import ProjectContext
         from charter.activation.pack_manager import ActiveCharterManager
 
         alpha, beta = two_pack_project / "packs" / "alpha", two_pack_project / "packs" / "beta"
@@ -134,7 +134,7 @@ class TestRetryLoopRetired6006:
         assert "shared_one" in ids  # non-vacuity: pack-1 artifact still resolves
 
     def test_none_chain_is_single_slot_fallback(self, two_pack_project: Path) -> None:
-        from charter.activation.invocation_context import ProjectContext
+        from runtime.invocation_context import ProjectContext
         from charter.activation.pack_manager import ActiveCharterManager
 
         alpha = two_pack_project / "packs" / "alpha"

@@ -30,7 +30,7 @@ from pydantic import ValidationError
 from ruamel.yaml import YAML as _YAML
 from ruamel.yaml.error import YAMLError as _YAMLError
 
-from charter.bundle import CHARTER_MD, CHARTER_YAML
+from kernel.paths import CHARTER_MD, CHARTER_YAML
 from charter.activation.charter_yaml_io import load_charter_yaml
 from charter.activation.schemas import RetrospectiveGovernance
 from specify_cli.retrospective.deprecation import (

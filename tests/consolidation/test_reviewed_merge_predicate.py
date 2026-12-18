@@ -23,7 +23,7 @@ from typing import Any
 
 import pytest
 
-from charter.hasher import hash_content
+from kernel.hasher import hash_content
 from specify_cli.consolidation.reconciliation import ApprovedWpCommitSet, build_approved_wp_set
 from specify_cli.lanes.branch_naming import lane_branch_name
 from specify_cli.lanes.models import ExecutionLane, LanesManifest

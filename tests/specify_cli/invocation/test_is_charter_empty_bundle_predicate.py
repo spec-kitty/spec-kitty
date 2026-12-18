@@ -380,7 +380,7 @@ def test_charter_bundle_path_matches_canonical_bundle_constant() -> None:
     relocation of ``CHARTER_YAML`` would otherwise silently misfire the
     generic-fallback net while ``is_charter_empty`` still read the stale path.
     """
-    from charter.bundle import CHARTER_YAML
+    from kernel.paths import CHARTER_YAML
 
     from specify_cli.invocation import empty_charter
 

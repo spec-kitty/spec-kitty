@@ -3,7 +3,7 @@
 # defeats the ``\n``-only frontmatter regexes in skills/command_renderer.py,
 # doubling frontmatter blocks on install/render. eol=lf normalises the
 # working-tree line ending regardless of platform checkout config.
-src/charter/offering/skills/** text eol=lf
+src/specify_cli/assets/skills/** text eol=lf
 # packs/built-in/** is no longer tracked (#6451): sync-packs writes the tree itself,
 # so a git attribute cannot apply to it. The former
 # `packs/built-in/missions/mission-steps/** text eol=lf` rule was removed. The

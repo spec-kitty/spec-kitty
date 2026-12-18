@@ -105,7 +105,7 @@ from specify_cli.status import CanonicalStatusNotFoundError, Lane, get_wp_lane
 from specify_cli.status import MERGE_ACTOR
 
 if TYPE_CHECKING:
-    from charter.activation.invocation_context import OperationalContext as OperationalContextT
+    from runtime.invocation_context import OperationalContext as OperationalContextT
     from runtime.next.board_status import BoardStatus
 
 # Local literal duplicates of runtime_bridge's module constants — avoids a
@@ -1161,7 +1161,7 @@ def build_operational_context_for_claim(
     Returns:
         A populated :class:`~charter.activation.invocation_context.OperationalContext`.
     """
-    from charter.activation.invocation_context import build_operational_context  # noqa: PLC0415
+    from runtime.invocation_context import build_operational_context  # noqa: PLC0415
     from runtime.next import runtime_bridge_composition as _composition  # noqa: PLC0415 — deferred; composition imports this module at top level
 
     resolved_profile = active_profile
@@ -1199,7 +1199,7 @@ def _build_operational_context_for_decision(
     ``step_id`` / ``mission_state`` as the current activity, and derives the
     tech stack from the resolved profile. Read-only; no side effects (NFR-004).
     """
-    from charter.activation.invocation_context import build_operational_context  # noqa: PLC0415
+    from runtime.invocation_context import build_operational_context  # noqa: PLC0415
     from runtime.next import runtime_bridge_composition as _composition  # noqa: PLC0415 — deferred; composition imports this module at top level
 
     activity = step_id or mission_state

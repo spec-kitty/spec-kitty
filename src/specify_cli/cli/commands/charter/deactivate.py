@@ -34,7 +34,7 @@ from specify_cli.cli.console import console
 from charter.activation.cascade import CascadeScope, deactivation_plan
 from charter.activation.catalog import resolve_offering_root
 from charter.activation.drg_activation import load_org_drg
-from charter.activation.invocation_context import ProjectContext
+from runtime.invocation_context import ProjectContext
 from charter.activation.kind_vocabulary import (
     ResolutionPass,
     UnknownArtifactIdError,

@@ -36,7 +36,7 @@ from typing import ClassVar
 
 import pytest
 
-from charter.hasher import hash_content
+from kernel.hasher import hash_content
 from specify_cli.migration.schema_version import MAX_SUPPORTED_SCHEMA
 from specify_cli.upgrade.ledger import MigrationLedger, build_record
 from specify_cli.upgrade.migrations.base import BaseMigration, MigrationResult

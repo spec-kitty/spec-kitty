@@ -14,7 +14,7 @@ from charter.activation.action_governance_bundle import resolve_action_governanc
 from charter.activation.context_renderers.artifact_bodies import _jsonable_artifact_value
 from charter.activation.mission_type_profiles import existing_mission_types, resolve_mission_type_context
 from charter.activation.progressive_disclosure import build_disclosure_payload
-from charter.bundle import CHARTER_YAML
+from kernel.paths import CHARTER_YAML
 from kernel.content_digest import sha256_digest
 from mission_runtime import MissionArtifactKind, placement_seam
 from specify_cli.decisions import service, store

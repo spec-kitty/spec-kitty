@@ -93,7 +93,7 @@ from pathlib import Path
 
 import pytest
 
-from charter.hasher import hash_content
+from kernel.hasher import hash_content
 
 from tests.utils import REPO_ROOT
 

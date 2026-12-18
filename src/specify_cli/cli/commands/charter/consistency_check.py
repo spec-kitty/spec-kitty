@@ -12,7 +12,7 @@ from pathlib import Path
 
 import typer
 
-from charter.activation.invocation_context import ProjectContext
+from runtime.invocation_context import ProjectContext
 from specify_cli.cli.console import console
 
 __all__ = ["consistency_check_cmd"]

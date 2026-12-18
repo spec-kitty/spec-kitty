@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import pytest
 
-from charter.activation.invocation_context import (
+from runtime.invocation_context import (
     build_operational_context,
 )
 

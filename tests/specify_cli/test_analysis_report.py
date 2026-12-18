@@ -219,7 +219,7 @@ def test_analysis_report_stales_on_pipe_table_description_change(tmp_path):
 def test_charter_hash_resolves_canonical_root_from_worktree(tmp_path):
     """#1823: analysis reports read from a linked worktree must hash the
     canonical (main checkout) charter, not the worktree-local copy."""
-    from charter.bundle import CHARTER_YAML
+    from kernel.paths import CHARTER_YAML
     from kernel.repo_root import resolve_canonical_repo_root
 
     from specify_cli.analysis_report import _sha256_file, collect_input_artifact_hashes
@@ -257,7 +257,7 @@ def test_charter_hash_resolves_canonical_root_from_worktree(tmp_path):
 def test_charter_hash_falls_back_to_repo_root_outside_git(tmp_path):
     """Outside any git repo the resolver cannot run; the charter probe must
     degrade to the passed repo_root instead of raising."""
-    from charter.bundle import CHARTER_YAML
+    from kernel.paths import CHARTER_YAML
     from kernel.repo_root import resolve_canonical_repo_root
 
     from specify_cli.analysis_report import collect_input_artifact_hashes
@@ -280,7 +280,7 @@ def test_charter_hash_falls_back_to_repo_root_outside_git(tmp_path):
 def test_charter_hash_propagates_git_common_dir_unavailable(tmp_path):
     """If git/common-dir resolution is unavailable, do not synthesize a local
     charter hash that pretends canonical evidence was available."""
-    from charter.bundle import CHARTER_YAML
+    from kernel.paths import CHARTER_YAML
     from kernel.repo_root import GitCommonDirUnavailableError, resolve_canonical_repo_root
 
     from specify_cli.analysis_report import collect_input_artifact_hashes

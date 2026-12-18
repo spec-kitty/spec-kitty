@@ -397,7 +397,7 @@ def _charter_bundle_name_bindings(tree: ast.Module) -> dict[str, str]:
     :func:`_path_expr_tail_literal` resolution:
 
     1. ``from charter.bundle import CHARTER_MD`` (and aliased imports,
-       ``from charter.bundle import CHARTER_MD as _MD``) — resolved to the
+       ``from kernel.paths import CHARTER_MD as _MD``) — resolved to the
        filename literal the constant declares. Without this, a receiver spine
        that bottoms out on an ``ast.Name`` referencing the imported constant —
        exactly the idiomatic form this mission's own migration produces

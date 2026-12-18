@@ -24,7 +24,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, Protocol
 
-from charter.bundle import CHARTER_YAML
+from kernel.paths import CHARTER_YAML
 from charter.drg import LAYERED_REPOSITORY_KIND_PLURALS
 from kernel.charter_pack_paths import PROJECT_PACK_ROOT_POSIX, pack_org_charter, project_pack_root
 from kernel.pack_tiers import BUILT_IN
@@ -1229,7 +1229,7 @@ def _read_org_required(repo_root: Path) -> dict[str, list[str]]:
 
     org_required: dict[str, list[str]] = {kind: [] for kind in _SELECTION_KIND_PLURALS}
     try:
-        from charter.activation.invocation_context import ProjectContext
+        from runtime.invocation_context import ProjectContext
         from charter.activation.org_charter import load_org_charter_policies
 
         _pack_ctx = None

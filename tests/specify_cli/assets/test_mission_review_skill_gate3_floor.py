@@ -20,11 +20,13 @@ import re
 
 import pytest
 
-from tests.charter_offering.conftest import OFFERING_SOURCE_ROOT
+from specify_cli.assets import skills_root
+
+ASSETS_ROOT = skills_root().parent
 
 pytestmark = [pytest.mark.fast, pytest.mark.doctrine]
 
-_MISSION_REVIEW_SKILL = OFFERING_SOURCE_ROOT / "skills" / "spec-kitty-mission-review" / "SKILL.md"
+_MISSION_REVIEW_SKILL = ASSETS_ROOT / "skills" / "spec-kitty-mission-review" / "SKILL.md"
 
 
 @pytest.fixture(scope="module")

@@ -1,11 +1,11 @@
-"""Tests for charter hasher module."""
+"""Tests for the kernel hasher (moved from the deleted governance package)."""
 
 import pytest
 from pathlib import Path
 
 from ruamel.yaml import YAML
 
-from charter.hasher import hash_content, hash_charter, is_stale
+from kernel.hasher import hash_content, hash_charter, is_stale
 
 pytestmark = pytest.mark.fast
 

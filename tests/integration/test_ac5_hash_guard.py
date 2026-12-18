@@ -26,7 +26,7 @@ import pytest
 from click.testing import Result
 from typer.testing import CliRunner
 
-from charter.hasher import hash_content
+from kernel.hasher import hash_content
 from specify_cli.cli.commands.agent import tasks as tasks_module
 from specify_cli.cli.commands.agent.tasks import app as tasks_app
 from specify_cli.status import Lane

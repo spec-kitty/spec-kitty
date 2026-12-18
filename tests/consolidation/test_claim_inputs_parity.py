@@ -26,7 +26,7 @@ from typing import Any, cast
 
 import pytest
 
-from charter.hasher import hash_content
+from kernel.hasher import hash_content
 from specify_cli.consolidation import claim_inputs as ci
 from specify_cli.consolidation import forecast, phase_claim, phase_gate, status_surface
 from specify_cli.consolidation.claim_inputs import ClaimInputContext, ClaimInputs, ClaimInputSource, claim_inputs

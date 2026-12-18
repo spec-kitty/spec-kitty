@@ -20,7 +20,7 @@ import pytest
 from typer.testing import CliRunner, Result
 
 from charter.activation.activation_ledger import ActiveCharterConfigError
-from charter.activation.invocation_context import ProjectContext
+from runtime.invocation_context import ProjectContext
 from charter.activation.pack_manager import ActivationResult, ActiveCharterManager, resolve_activation_write_target
 from kernel.activation_ledger_store import activation_ledger_path
 from specify_cli.cli.commands.charter import charter_app

@@ -11,8 +11,8 @@ from specify_cli.skills.registry import SkillRegistry
 from tests import _click_universe as typer_click
 
 pytestmark = [pytest.mark.doctrine, pytest.mark.fast]
-REPO_ROOT = Path(__file__).resolve().parents[2]
-SKILLS_ROOT = REPO_ROOT / "src" / "charter" / "offering" / "skills"
+REPO_ROOT = Path(__file__).resolve().parents[3]
+SKILLS_ROOT = REPO_ROOT / "src" / "specify_cli" / "assets" / "skills"
 SPK_SKILLS = {
     "spk-admin-agent-config",
     "spk-admin-git-workflow",

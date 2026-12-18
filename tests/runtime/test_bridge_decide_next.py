@@ -37,7 +37,7 @@ from runtime.next import runtime_bridge_retrospective as _retrospective_seam
 from runtime.next._internal_runtime import MissionRunRef
 from runtime.next._internal_runtime.schema import NextDecision
 from runtime.next.decision import Decision, DecisionKind
-from charter.activation.invocation_context import OperationalContext
+from runtime.invocation_context import OperationalContext
 from specify_cli.status import CanonicalStatusNotFoundError
 from runtime.next import runtime_bridge_decision_mapping as decision_mapping
 from runtime.next import runtime_bridge_decision_log as decision_log

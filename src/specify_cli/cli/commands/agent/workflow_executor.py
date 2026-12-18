@@ -768,7 +768,7 @@ def implement_check_wp_charter_precondition(main_repo_root: Path, wp: WorkPackag
         return
 
     from charter.activation.exceptions import CharterActivationError
-    from charter.activation.invocation_context import ProjectContext
+    from runtime.invocation_context import ProjectContext
 
     from charter.drg import ArtifactKind
 

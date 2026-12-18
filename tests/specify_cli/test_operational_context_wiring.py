@@ -35,7 +35,7 @@ import pytest
 
 pytestmark = [pytest.mark.integration]
 
-from charter.activation.invocation_context import (
+from runtime.invocation_context import (
     ContextPreconditionError,
     OperationalContext,
 )

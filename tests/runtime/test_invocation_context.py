@@ -1,4 +1,4 @@
-"""Unit tests for ``charter.activation.invocation_context``."""
+"""Unit tests for ``runtime.invocation_context``."""
 
 from __future__ import annotations
 
@@ -6,7 +6,7 @@ from pathlib import Path
 
 import pytest
 
-from charter.activation.invocation_context import (
+from runtime.invocation_context import (
     ContextPreconditionError,
     OperationalContext,
     ProjectContext,
