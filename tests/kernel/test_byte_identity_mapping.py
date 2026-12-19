@@ -40,7 +40,6 @@ from kernel.clock import (
     FrozenClock,
     datetime,
     from_epoch,
-    now_epoch,
     now_utc,
     now_utc_compact_stamp,
     now_utc_iso,
@@ -102,10 +101,6 @@ REGISTRY: dict[str, RegisteredSite] = {
     "kernel.clock.now_utc#self": RegisteredSite(
         producer=lambda: now_utc().isoformat(),
         prior_signature=lambda instant: instant.isoformat(),
-    ),
-    "kernel.clock.now_epoch#self": RegisteredSite(
-        producer=lambda: str(now_epoch()),
-        prior_signature=lambda instant: str(instant.timestamp()),
     ),
     # WP05 (doctrine): src/charter/offering/versioning.py's migrate_v1_to_v2 stamps a
     # sidecar's missing `produced_at` from the sidecar's file mtime. Prior
@@ -381,10 +376,10 @@ REGISTRY: dict[str, RegisteredSite] = {
     ),
     # `auth/session_hot_path.py::publish_session_hot_path`'s persisted
     # `generated_at` epoch float (`session.hot-path.json`). Prior: raw
-    # `time.time()` -> `now_epoch()`; `now_epoch()` is defined as exactly
-    # `DEFAULT_CLOCK.now_epoch()` -> `time.time()` (WP03).
+    # `time.time()` -> `now_epoch()`, which was retired; the door's epoch read
+    # is now `now_utc().timestamp()`, the same float under a frozen clock.
     "specify_cli.auth.session_hot_path.publish_session_hot_path#generated_at": RegisteredSite(
-        producer=lambda: str(now_epoch()),
+        producer=lambda: str(now_utc().timestamp()),
         prior_signature=lambda instant: str(instant.timestamp()),
     ),
     # `compat/planner.py::_write_nag_cache_for_fetch`'s persisted

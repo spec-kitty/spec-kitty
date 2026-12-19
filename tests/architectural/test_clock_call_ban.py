@@ -433,7 +433,7 @@ def test_message_mapping_suggests_correct_producer(tmp_path: Path) -> None:
     assert suggestion_by_line[4] == "kernel.clock.now_utc_iso()"
     assert suggestion_by_line[5] == "kernel.clock.now_utc_stamp()"
     assert suggestion_by_line[6] == "kernel.clock.now_utc_compact_stamp()"
-    assert suggestion_by_line[7] == "kernel.clock.now_epoch()"
+    assert suggestion_by_line[7] == "kernel.clock.now_utc().timestamp()"
     assert suggestion_by_line[8] == "kernel.clock.now_utc().date() (or an adjudicated naive-local fix per FR-011)"
 
 

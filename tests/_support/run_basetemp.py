@@ -147,7 +147,7 @@ def stale_run_dirs(
 ) -> list[Path]:
     """Entries of *root* untouched for longer than *max_age_s*.
 
-    Caller supplies the clock (``kernel.clock.now_epoch`` at the conftest call
+    Caller supplies the clock (``kernel.clock.now_utc().timestamp()`` at the conftest call
     site) so neither this module nor its tests read wall clock directly.
     """
     cutoff = now - max_age_s

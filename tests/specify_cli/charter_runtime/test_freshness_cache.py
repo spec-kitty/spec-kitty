@@ -26,7 +26,7 @@ from unittest.mock import patch
 
 import pytest
 
-from kernel.clock import now_epoch
+from kernel.clock import now_utc
 from specify_cli.charter_runtime.freshness import CharterFreshness, computer as _computer_module
 from specify_cli.charter_runtime.freshness.cache import (
     _cache_path,
@@ -231,7 +231,7 @@ def test_content_only_key_mtime_touch_alone_is_still_a_hit(tmp_path: Path) -> No
     first = compute_freshness_cached(tmp_path)
 
     charter_yaml_path = _charter_yaml_path(tmp_path)
-    future = now_epoch() + 10_000
+    future = now_utc().timestamp() + 10_000
     os.utime(charter_yaml_path, (future, future))
 
     with patch.object(_computer_module, "_safe_load_yaml") as spy:

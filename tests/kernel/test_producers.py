@@ -17,7 +17,6 @@ from kernel.clock import (
     UTC,
     FrozenClock,
     datetime,
-    now_epoch,
     now_utc,
     now_utc_compact_stamp,
     now_utc_iso,
@@ -60,11 +59,6 @@ def test_now_utc_returns_the_frozen_datetime(frozen: datetime) -> None:
     """``now_utc()`` -- the datetime-returning contract (FR-006)."""
     assert now_utc() == frozen
     assert now_utc().tzinfo is not None
-
-
-def test_now_epoch_golden(frozen: datetime) -> None:
-    """``now_epoch()`` -- float Unix epoch, matching the frozen instant's ``.timestamp()``."""
-    assert now_epoch() == frozen.timestamp()
 
 
 def test_now_utc_iso_golden_still_native_precision(frozen: datetime) -> None:
