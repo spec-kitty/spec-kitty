@@ -12,6 +12,18 @@
       "verdict": "not-applicable",
       "wp": null
     },
+    "#427": {
+      "evidence_ref": "open-kitty/open-packs#427: research templates not linked in the pack graph; gap routed (Operator round 7); another repository",
+      "fr": null,
+      "nfr": null,
+      "repo": null,
+      "sc": null,
+      "scope": null,
+      "source_file": null,
+      "title": null,
+      "verdict": "not-applicable",
+      "wp": null
+    },
     "#452": {
       "evidence_ref": "open-kitty/spec-kitty-charter#452: Charter's refusal of Core's incumbent-format project pack; another repository, cited as context (re-authoring removes the cause)",
       "fr": null,
