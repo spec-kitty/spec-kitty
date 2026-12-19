@@ -531,7 +531,7 @@ _NOW_FAMILY_CALLS: frozenset[tuple[str, ...]] = frozenset(
         ("datetime", "datetime", "utcnow"),
     }
 )
-_EPOCH_SUGGESTION = "kernel.clock.now_epoch()"
+_EPOCH_SUGGESTION = "kernel.clock.now_utc().timestamp()"
 _DATE_TODAY_SUGGESTION = "kernel.clock.now_utc().date() (or an adjudicated naive-local fix per FR-011)"
 _GENERIC_NOW_SUGGESTION = (
     "kernel.clock.now_utc() (or now_utc_iso()/now_utc_stamp()/now_utc_compact_stamp()/now_utc_seconds() for a specific serialization contract)"

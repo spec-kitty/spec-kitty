@@ -18,7 +18,6 @@ from kernel.clock import (
     datetime,
     format_stamp,
     from_epoch,
-    now_epoch,
     now_utc,
     now_utc_iso,
     now_utc_stamp,
@@ -79,14 +78,14 @@ def test_format_stamp_matches_now_utc_stamp_for_the_same_instant(frozen: datetim
     assert format_stamp(now_utc(), stamp_format) == now_utc_stamp()
 
 
-def test_from_epoch_round_trips_now_epoch(frozen: datetime) -> None:
-    """``from_epoch(now_epoch())`` round-trips to the frozen instant (the
+def test_from_epoch_round_trips_an_epoch_read(frozen: datetime) -> None:
+    """``from_epoch(now_utc().timestamp())`` round-trips to the frozen instant (the
     inverse pairing FR-007 calls out explicitly).
 
     C-009 mutation verified: replacing :func:`from_epoch`'s body with
     ``return datetime.now(UTC)`` (ignoring its argument) turns this red.
     """
-    reconstructed = from_epoch(now_epoch())
+    reconstructed = from_epoch(now_utc().timestamp())
 
     assert abs(reconstructed - frozen) < timedelta(microseconds=1)
     assert reconstructed.tzinfo is not None

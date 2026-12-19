@@ -11,7 +11,7 @@ from typing import Any
 
 import pytest
 
-from kernel.clock import now_epoch
+from kernel.clock import now_utc
 from tests import conftest as root_conftest
 from tests._support.lock_pins import lock_pin_constraints
 
@@ -284,7 +284,7 @@ def test_pid_reuse_or_crash_state_is_rebuilt(tmp_path: Path, state: str) -> None
                 "state": state,
                 "owner_pid": os.getpid(),
                 "process_start_token": "reused-pid-token",
-                "heartbeat_at": now_epoch(),
+                "heartbeat_at": now_utc().timestamp(),
                 "lease_seconds": 30.0,
                 "temp_path": str(abandoned),
                 "source_version": _SOURCE_VERSION,
@@ -319,7 +319,7 @@ def test_expired_heartbeat_is_reclaimed_even_when_pid_is_live(tmp_path: Path) ->
                 "state": "BUILDING",
                 "owner_pid": os.getpid(),
                 "process_start_token": root_conftest._process_start_token(os.getpid()),
-                "heartbeat_at": now_epoch() - 60,
+                "heartbeat_at": now_utc().timestamp() - 60,
                 "lease_seconds": 0.1,
                 "temp_path": str(abandoned),
                 "source_version": _SOURCE_VERSION,
@@ -362,7 +362,7 @@ def test_live_owner_with_stale_heartbeat_is_not_stolen_within_grace(tmp_path: Pa
                 "state": "BUILDING",
                 "owner_pid": os.getpid(),
                 "process_start_token": root_conftest._process_start_token(os.getpid()),
-                "heartbeat_at": now_epoch() - 1.0,
+                "heartbeat_at": now_utc().timestamp() - 1.0,
                 "lease_seconds": 0.1,
                 "temp_path": str(building),
                 "source_version": _SOURCE_VERSION,

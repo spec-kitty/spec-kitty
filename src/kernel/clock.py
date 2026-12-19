@@ -1,7 +1,8 @@
 """The single door to wall-clock time.
 
 Every wall-clock read in this codebase routes through this module. It is
-the **sanctioned** home for stdlib ``datetime``/``time.time()`` access; a
+the **sanctioned** home for stdlib ``datetime`` wall-clock access (an epoch
+float is ``now_utc().timestamp()``; nothing here calls ``time.time()``); a
 repo-wide gate (``tests/architectural/test_clock_import_ban.py`` +
 ``test_clock_call_ban.py``, landed WP01b) bans the raw stdlib forms
 everywhere else, including through this module's own re-exported types
@@ -26,8 +27,8 @@ This module hosts (mission ``kernel-clock-single-door``):
   and the :data:`DEFAULT_CLOCK` singleton every producer below reads through
   (WP02, FR-008/009).
 - The producer family: :func:`now_utc_iso`, :func:`now_utc_stamp`,
-  :func:`now_utc_compact_stamp`, :func:`now_utc_seconds`, :func:`now_utc`,
-  :func:`now_epoch` -- one function per distinct on-disk/on-wire
+  :func:`now_utc_compact_stamp`, :func:`now_utc_seconds` and :func:`now_utc`
+  -- one function per distinct on-disk/on-wire
   serialization contract (C-003); folding two contracts together is
   forbidden even when they look similar (WP03, FR-004/005/006).
 - Parse/format helpers -- :func:`parse_iso`, :func:`parse_stamp`,
@@ -42,7 +43,6 @@ This module hosts (mission ``kernel-clock-single-door``):
 
 from __future__ import annotations
 
-import time
 from dataclasses import dataclass
 from datetime import UTC, date, datetime, timedelta
 from typing import Protocol, runtime_checkable
@@ -58,7 +58,6 @@ __all__ = [
     "datetime",
     "format_stamp",
     "from_epoch",
-    "now_epoch",
     "now_utc",
     "now_utc_compact_stamp",
     "now_utc_iso",
@@ -103,15 +102,11 @@ class Clock(Protocol):
         """
         ...
 
-    def now_epoch(self) -> float:
-        """The current time as a Unix epoch float."""
-        ...
-
 
 class SystemClock:
     """The ONE real wall-clock boundary.
 
-    The sole sanctioned holder of ``datetime.now()``/``time.time()`` calls
+    The sole sanctioned holder of ``datetime.now()`` calls
     in this module's :class:`Clock` implementations (:func:`now_utc_iso` and
     peers hold their own direct calls too, for producers that predate the
     ``Clock`` seam or need a distinct contract shape). :data:`DEFAULT_CLOCK`
@@ -123,9 +118,6 @@ class SystemClock:
 
     def now_iso(self) -> str:
         return datetime.now(UTC).isoformat()
-
-    def now_epoch(self) -> float:
-        return time.time()
 
 
 @dataclass(frozen=True)
@@ -146,9 +138,6 @@ class FrozenClock:
 
     def now_iso(self) -> str:
         return self.instant.isoformat()
-
-    def now_epoch(self) -> float:
-        return self.instant.timestamp()
 
 
 DEFAULT_CLOCK: Clock = SystemClock()
@@ -219,12 +208,6 @@ def now_utc() -> datetime:
     return DEFAULT_CLOCK.now()
 
 
-def now_epoch() -> float:
-    """The current time as a Unix epoch float -- replaces raw
-    ``time.time()`` wall-clock reads (FR-005)."""
-    return DEFAULT_CLOCK.now_epoch()
-
-
 # ---------------------------------------------------------------------------
 # WP04 -- parse/format helpers (FR-007, C-007)
 # ---------------------------------------------------------------------------
@@ -255,5 +238,5 @@ def format_stamp(value: datetime, fmt: str) -> str:
 def from_epoch(value: float) -> datetime:
     """Convert a Unix epoch float into an aware-UTC ``datetime`` (wraps
     ``datetime.fromtimestamp(value, tz=UTC)``) -- the inverse of
-    :func:`now_epoch`."""
+    ``now_utc().timestamp()``."""
     return datetime.fromtimestamp(value, tz=UTC)

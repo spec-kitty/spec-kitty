@@ -531,9 +531,9 @@ def push_failure_message(stderr: str, *, forced: bool) -> str:
 
 def _now_seconds() -> float:
     """Seconds since the epoch through the repository's one clock door (``kernel.clock``)."""
-    from kernel.clock import now_epoch  # path set by the producer import above
+    from kernel.clock import now_utc  # path set by the producer import above
 
-    return now_epoch()
+    return now_utc().timestamp()
 
 
 def _scrubbed_env() -> dict[str, str]:

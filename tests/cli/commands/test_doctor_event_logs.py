@@ -23,7 +23,7 @@ from typing import Any
 import pytest
 from typer.testing import CliRunner
 
-from kernel.clock import now_epoch
+from kernel.clock import now_utc
 from runtime.next import run_index
 from runtime.next.run_lock import run_cursor_lock
 from specify_cli.cli.commands import _event_logs_doctor
@@ -51,7 +51,7 @@ def _write(path: Path, text: str) -> Path:
 
 
 def _set_age(path: Path, age_days: float) -> None:
-    stamp = now_epoch() - age_days * 86400
+    stamp = now_utc().timestamp() - age_days * 86400
     for target in [p for p in path.rglob("*") if p.is_file()]:
         os.utime(target, (stamp, stamp))
 
@@ -163,7 +163,7 @@ def test_preview_renders_the_op_log_verdicts(project: Path) -> None:
     closed_log = _write(project / ".kittify" / "events" / "glossary" / f"profile-invocation-{OP_CLOSED_ID}.events.jsonl", '{"event_type": "TermCaptured"}\n')
     open_log = _write(project / ".kittify" / "events" / "glossary" / f"profile-invocation-{OP_OPEN_ID}.events.jsonl", '{"event_type": "TermCaptured"}\n')
     for log, age_days in ((closed_log, 60), (open_log, 400)):
-        stamp = now_epoch() - age_days * 86400
+        stamp = now_utc().timestamp() - age_days * 86400
         os.utime(log, (stamp, stamp))
 
     human = _invoke()

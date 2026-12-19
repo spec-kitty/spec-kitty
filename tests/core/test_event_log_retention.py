@@ -19,7 +19,7 @@ from pathlib import Path
 
 import pytest
 
-from kernel.clock import UTC, datetime, now_epoch, timedelta
+from kernel.clock import datetime, now_utc, timedelta, UTC
 from kernel.event_log_append import event_log_lock_path
 from kernel.locks import LockNotAcquired, machine_file_lock
 from runtime.next import run_index
@@ -664,7 +664,7 @@ def test_an_empty_project_scans_to_an_empty_plan(tmp_path: Path) -> None:
 @pytest.mark.fast
 def test_scan_defaults_now_to_the_kernel_clock(project: Path) -> None:
     run_dir = _run(project, slug=DONE_SLUG, mission_id=DONE_ID, age_days=0)
-    os.utime(run_dir / "state.json", (now_epoch(), now_epoch()))
+    os.utime(run_dir / "state.json", (now_utc().timestamp(), now_utc().timestamp()))
     item = _by_path(scan_retention(project, LIMITS_NO_KEEP).items, project)[_rel(run_dir, project)]
     assert item.reason == REASON_YOUNGER_THAN_MAX_AGE
 

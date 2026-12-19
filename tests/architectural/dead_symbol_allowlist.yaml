@@ -341,12 +341,6 @@ categories:
       TODO(triage): the milestone-11 lifecycle-event reroute (#6185) or a dedicated burn-down re-wires
       or retires these.'
     requires_issue: false
-  category_c_tracker_removal_orphaned_api_8348:
-    rationale: 'C. Tracker-integration retirement (#8348, ADR 2026-12-17-1) kept-API orphans. Each symbol
-      is a public, kept core surface whose sole in-core caller was removed with the tracker integration.
-      As with the #6164 removal, the retirement does not widen into deleting kept public API; see each
-      entry''s own rationale.'
-    requires_issue: false
   category_c_terminus_reconciliation_5001:
     rationale: 'C. Terminus reconciliation gate + merge-coord integrity (#5001). The terminus/merge-coord
       integrity spine (Epic #5001) lands its public vocabulary ahead of every external caller: today each
@@ -545,13 +539,6 @@ entries:
     from SystemClock at module load. Kept public (not pruned from __all__) because both are load-bearing
     constructor targets for the SC-002 single-injection-point idiom documented in kernel/clock.py''s own
     module + class docstrings (kernel-clock-single-door, PR #3305).'
-- module: kernel.clock
-  name: now_epoch
-  category: category_c_tracker_removal_orphaned_api_8348
-  rationale: 'The clock door''s epoch producer: the sanctioned replacement for a raw ``time.time()`` read
-    (FR-005; the clock-call ban names ``kernel.clock.now_epoch()`` as its suggestion, and tests read it).
-    Its only src/ caller was the retired tracker store. Kept public so the ban''s remedy still resolves;
-    it ends when a src/ caller reads it again or the clock door drops the epoch contract.'
 - module: kernel.locks
   name: STALE_AFTER_S_DEFAULT
   category: category_b_grandfathered_legacy
