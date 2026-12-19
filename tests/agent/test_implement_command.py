@@ -19,26 +19,14 @@ pytestmark = pytest.mark.git_repo
 
 
 @pytest.fixture(autouse=True)
-def _bypass_charter_preflight(monkeypatch: pytest.MonkeyPatch) -> None:
-    """Bypass the charter preflight gate for these implement-flow tests.
+def _allow_protected_main(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Fixtures run implement on a protected ``main`` branch.
 
-    None of these fixtures stage a charter; without the bypass the gate
-    returns ``Error: charter_source missing`` before reaching the
-    lane-workspace creation / JSON-output paths the tests exercise.
-    Patch the hook boundary directly instead of relying on a production
-    environment bypass.
+    The documented operator escape hatch is the ONE sanctioned waiver
+    (SPEC_KITTY_TEST_MODE no longer waives the pre-check, PR #1850). There is
+    no charter preflight to bypass any more (WP02, T007).
     """
-    from specify_cli.charter_runtime.preflight.result import CharterPreflightResult
-
-    result = CharterPreflightResult(passed=True, checks=[])
-    # Fixtures run implement on a protected ``main`` branch; the documented
-    # operator escape hatch is the ONE sanctioned waiver (SPEC_KITTY_TEST_MODE
-    # no longer waives the pre-check — PR #1850 guard-bypass fix).
     monkeypatch.setenv("SPEC_KITTY_ALLOW_PROTECTED_BRANCH_COMMITS", "1")
-    monkeypatch.setattr(
-        "specify_cli.charter_runtime.preflight.hook.run_preflight_or_abort",
-        lambda *_args, **_kwargs: result,
-    )
 
 
 class TestImplementCommand:
