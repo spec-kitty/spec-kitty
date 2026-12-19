@@ -173,17 +173,22 @@ def _refuse_without_governance(project_root: object, mission_slug: str, json_out
     """Advancing hands the next step to a performer: consult an established provider first.
 
     Refuses before any run state moves when the provider refuses, or is unavailable
-    under the project's ``on_unavailable: refuse``. Query mode never asks.
+    under the project's ``on_unavailable: refuse``; under ``report`` it continues and
+    says so on stderr. Query mode never asks.
     """
     from pathlib import Path as _Path
 
-    from specify_cli.core.governance_provider import GovernanceRefusal, preflight
+    from specify_cli.core.governance_provider import GovernanceRefusal, gap_notice, preflight
 
+    operation = f"spec-kitty next for {mission_slug}"
     try:
-        preflight(_Path(str(project_root)), mission_type=None, action=None, operation=f"spec-kitty next for {mission_slug}")
+        guidance = preflight(_Path(str(project_root)), mission_type=None, action=None, operation=operation)
     except GovernanceRefusal as exc:
         _emit_design_refusal(_Refusal(code=exc.error_code, message=str(exc)), mission_slug, json_output)
         raise typer.Exit(1) from exc
+    notice = gap_notice(guidance, operation)
+    if notice:
+        print(notice, file=sys.stderr)
 
 
 @dataclass(frozen=True)

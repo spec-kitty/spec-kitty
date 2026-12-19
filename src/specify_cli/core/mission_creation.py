@@ -667,13 +667,27 @@ def _create_mission_core_impl(
     # A definition the project supplies explicitly (``.kittify/mission-types/<id>/``)
     # is recorded in the Mission and is what its executor runs; no activation is
     # consulted for it. Without one, today's activated mission types apply.
-    from runtime.next.mission_definition import supplied_definition  # noqa: PLC0415
-    from specify_cli.core.governance_provider import require_provider_input  # noqa: PLC0415
+    from runtime.next.mission_definition import SUPPLIED_DEFINITIONS_DIR, MissionDefinition, load_mission_definition, supplied_definition  # noqa: PLC0415
+    from specify_cli.core.governance_provider import provided_definition  # noqa: PLC0415
 
     # A governed project obtains its Mission Type definition through its provider,
-    # never from local material; refused here, before anything is written.
-    require_provider_input(governance_root, what=f"the {mission or 'software-dev'} Mission Type definition", operation="agent mission create")
-    definition = supplied_definition(governance_root, mission or "software-dev")
+    # never from local material; a refusal comes here, before anything is written.
+    mission_type = mission or "software-dev"
+    recorded = provided_definition(governance_root, mission_type, operation="agent mission create")
+    provenance: dict[str, str]
+    definition: MissionDefinition | None
+    if recorded is not None:
+        definition = load_mission_definition(recorded.directory)
+        provenance = {
+            "source": "charter",
+            "activation": recorded.activation,
+            "revision": recorded.revision,
+            "governance_fingerprint": recorded.governance_fingerprint,
+            "pack": recorded.pack_id,
+        }
+    else:
+        definition = supplied_definition(governance_root, mission_type)
+        provenance = {"source": "project", "location": (SUPPLIED_DEFINITIONS_DIR / mission_type).as_posix()}
     spec_template = definition.spec_template() if definition is not None else _resolve_create_governance(governance_root, mission).spec_template.path
 
     # Mint the ULID first so we can derive mid8 for the directory name.
@@ -695,6 +709,7 @@ def _create_mission_core_impl(
         create_time_target=create_time_target,
         spec_template=spec_template,
         definition=definition,
+        provenance=provenance,
         owned=roots.owned,
         topology=topology,
         commit_to_target=commit_to_target,

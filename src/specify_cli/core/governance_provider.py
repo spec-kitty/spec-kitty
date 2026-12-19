@@ -25,13 +25,19 @@ established, nothing local is consulted in its place.
 
 from __future__ import annotations
 
+import atexit
 import enum
 import json
+import tempfile
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Literal
+from typing import TYPE_CHECKING, Literal
 
+from kernel.tree_removal import remove_tool_owned_tree
 from specify_cli.core.errors import StructuredError
+
+if TYPE_CHECKING:
+    from specify_cli.core.charter_provider import RecordedDefinition
 
 #: The tracked pointer a governed project carries (the path First Contact uses).
 POINTER_PATH = Path(".kittify") / "charter" / "charter-service.json"
@@ -168,14 +174,11 @@ def consult(project_root: Path, *, mission_type: str | None, action: str | None)
 
 
 def _ask(state: Established, *, mission_type: str | None, action: str | None) -> Guidance:
-    """The consultation itself. Core carries no Charter client yet, so none can be asked."""
-    del mission_type, action
-    return Unavailable(
-        state.activation,
-        UnavailableCode.CLIENT_MISSING,
-        "this installation of spec-kitty carries no Charter client, so the provider cannot be asked",
-        state.on_unavailable,
-    )
+    """The consultation itself, through the Charter client."""
+    from specify_cli.core import charter_provider
+
+    guidance: Guidance = charter_provider.consult(state, mission_type=mission_type, action=action)
+    return guidance
 
 
 def preflight(project_root: Path, *, mission_type: str | None, action: str | None, operation: str) -> Guidance:
@@ -196,34 +199,66 @@ def preflight(project_root: Path, *, mission_type: str | None, action: str | Non
     return guidance
 
 
-def require_provider_input(project_root: Path, *, what: str, operation: str) -> None:
-    """Refuse ``operation`` in a governed project whose provider cannot supply ``what``.
+def provided_definition(project_root: Path, mission_type: str, *, operation: str) -> RecordedDefinition | None:
+    """The Mission Type definition a governed project's provider supplies, written into a scratch directory.
 
-    For a required input (such as the Mission Type definition a Mission is created
-    from) the project's ``on_unavailable`` statement does not apply: without the
-    input the operation cannot be carried out, and nothing local stands in for it.
+    ``None`` when no provider is established: the project supplies its own. For a
+    governed project the definition is a required input, so the project's
+    ``on_unavailable`` statement does not apply: without it the Mission cannot be
+    created, and nothing local stands in for it.
     """
-    guidance = consult(project_root, mission_type=None, action=None)
-    if isinstance(guidance, NotEstablished):
-        return
-    # Core does not yet obtain inputs from a provider, so a governed project gets
-    # none: what stops it is the provider's unavailability, named as such.
-    unavailable = guidance if isinstance(guidance, Unavailable) else None
-    code = unavailable.code.value if unavailable else UnavailableCode.CLIENT_MISSING.value
-    detail = unavailable.detail if unavailable else "this installation of spec-kitty cannot obtain it from the provider"
+    from specify_cli.core import charter_provider
+
+    state = provider_state(project_root)
+    if isinstance(state, NotEstablished):
+        return None
+    if state.pointer is None:
+        code, detail = UnavailableCode.POINTER_UNREADABLE.value, state.fault or ""
+    else:
+        workdir = Path(tempfile.mkdtemp(prefix="spec-kitty-definition-"))
+        atexit.register(remove_tool_owned_tree, workdir, tool_root=workdir, reason="scratch copy of a provider-supplied Mission Type definition", best_effort=True)
+        result = charter_provider.obtain_definition(state, mission_type, workdir)
+        if isinstance(result, charter_provider.RecordedDefinition):
+            return result
+        code = result.code.value if isinstance(result, Unavailable) else result.code
+        detail = result.detail
     raise GovernanceRefusal(
         code,
-        f"{operation} refused: this project is governed through Charter activation {guidance.activation}, "
-        f"which must supply {what}, and it is unavailable ({code}: {detail}). "
+        f"{operation} refused: this project is governed through Charter activation {state.activation}, "
+        f"which must supply the {mission_type} Mission Type definition, and it did not ({code}: {detail}). "
         "A local definition is not used in its place. Nothing was changed.",
     )
+
+
+def _situation(guidance: Unavailable) -> str:
+    """Why the governance is missing, in words that keep incompatibility apart from unreachability."""
+    if guidance.code is UnavailableCode.CONTRACT_MISMATCH:
+        return "it answers on a contract this Core cannot read"
+    return "it could not be asked"
 
 
 def _unavailable_refusal(guidance: Unavailable, operation: str) -> str:
     return (
         f"{operation} refused: this project is governed through Charter activation {guidance.activation}, "
-        f"and it is unavailable ({guidance.code.value}: {guidance.detail}). Nothing was changed. "
+        f"and {_situation(guidance)} ({guidance.code.value}: {guidance.detail}). Nothing was changed. "
         f'To continue with the gap stated instead, set "on_unavailable": "report" in {POINTER_PATH.as_posix()}.'
+    )
+
+
+def gap_notice(guidance: Guidance, operation: str) -> str | None:
+    """The operator's statement that ``operation`` goes on without the governance it is subject to.
+
+    Under ``report`` an operation that hands work to a performer continues when the
+    provider is unavailable; the performer's prompt states the gap, and this line
+    states it to whoever ran the command, so governed work never turns ungoverned
+    unannounced. ``None`` when nothing is missing.
+    """
+    if not isinstance(guidance, Unavailable):
+        return None
+    return (
+        f"Warning: {guidance.code.value}: {operation} continues WITHOUT the governance of Charter activation "
+        f"{guidance.activation}: {_situation(guidance)} ({guidance.detail}). The performer's prompt states the gap. "
+        f'To refuse instead, set "on_unavailable": "refuse" in {POINTER_PATH.as_posix()}.'
     )
 
 
@@ -243,6 +278,6 @@ def render(guidance: Guidance) -> str | None:
         return f"Governance: REFUSED by Charter activation {guidance.activation} ({guidance.code}: {guidance.detail})."
     return (
         f"Governance: UNAVAILABLE. This project is governed through Charter activation {guidance.activation}, "
-        f"which could not be asked ({guidance.code.value}: {guidance.detail}). "
+        f"and {_situation(guidance)} ({guidance.code.value}: {guidance.detail}). "
         "Obligations may apply to this step that this prompt does not show."
     )

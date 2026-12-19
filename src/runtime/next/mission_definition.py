@@ -20,6 +20,7 @@ runs. Anything it cannot execute is refused with a named
 
 from __future__ import annotations
 
+import dataclasses
 import hashlib
 from collections.abc import Mapping
 from dataclasses import dataclass, field
@@ -41,6 +42,8 @@ SUPPORTED_SCHEMA_MAJOR = "1"
 SUPPLIED_DEFINITIONS_DIR = Path(".kittify") / "mission-types"
 #: The copy a Mission runs from, frozen into its directory at create.
 FROZEN_DEFINITION_DIRNAME = "mission-type"
+#: Beside a recorded definition: where it came from (identity, revision, provenance).
+PROVENANCE_FILE = "provenance.yaml"
 
 
 class MissionDefinitionError(MissionRuntimeError):
@@ -107,6 +110,8 @@ class MissionDefinition:
     root: Path | None = None
     files: tuple[str, ...] = ()
     digest: str = ""
+    #: Where a recorded definition came from, as recorded at create; empty for one read from its source.
+    provenance: Mapping[str, str] = field(default_factory=dict)
 
     def step(self, step_id: str) -> DefinitionStep | None:
         for candidate in (*self.steps, *self.on_demand_steps):
@@ -324,8 +329,8 @@ def supplied_definition(project_root: Path, mission_type: str) -> MissionDefinit
     return definition
 
 
-def freeze_definition(definition: MissionDefinition, feature_dir: Path) -> tuple[Path, ...]:
-    """Copy the files ``definition`` names into ``feature_dir``; return the paths written."""
+def freeze_definition(definition: MissionDefinition, feature_dir: Path, provenance: Mapping[str, str]) -> tuple[Path, ...]:
+    """Record ``definition`` in ``feature_dir``: the files it names, and where it came from."""
     if definition.root is None:
         raise MissionDefinitionError("A definition with no directory cannot be frozen")
     target = feature_dir / FROZEN_DEFINITION_DIRNAME
@@ -335,12 +340,16 @@ def freeze_definition(definition: MissionDefinition, feature_dir: Path) -> tuple
         destination.parent.mkdir(parents=True, exist_ok=True)
         destination.write_bytes((definition.root / relative).read_bytes())
         written.append(destination)
+    record = {"id": definition.id, "sha256": definition.digest, **provenance}
+    (target / PROVENANCE_FILE).write_text(yaml.safe_dump(record, sort_keys=False), encoding="utf-8")
+    written.append(target / PROVENANCE_FILE)
     return tuple(written)
 
 
 def frozen_paths(definition: MissionDefinition, feature_dir: Path) -> tuple[Path, ...]:
     """The paths :func:`freeze_definition` would write, without writing them."""
-    return tuple(feature_dir / FROZEN_DEFINITION_DIRNAME / relative for relative in definition.files)
+    target = feature_dir / FROZEN_DEFINITION_DIRNAME
+    return (*(target / relative for relative in definition.files), target / PROVENANCE_FILE)
 
 
 def frozen_definition(feature_dir: Path) -> MissionDefinition | None:
@@ -348,7 +357,13 @@ def frozen_definition(feature_dir: Path) -> MissionDefinition | None:
     directory = feature_dir / FROZEN_DEFINITION_DIRNAME
     if not directory.exists():
         return None
-    return load_mission_definition(directory)
+    definition = load_mission_definition(directory)
+    try:
+        recorded = yaml.safe_load((directory / PROVENANCE_FILE).read_text(encoding="utf-8"))
+    except (OSError, yaml.YAMLError):
+        recorded = None
+    provenance = {str(k): str(v) for k, v in recorded.items()} if isinstance(recorded, dict) else {}
+    return dataclasses.replace(definition, provenance=provenance)
 
 
 def present_patterns(patterns: frozenset[str], directory: Path) -> frozenset[str]:

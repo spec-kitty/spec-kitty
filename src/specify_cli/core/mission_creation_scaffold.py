@@ -12,6 +12,7 @@ from __future__ import annotations
 import contextlib
 import shutil
 from dataclasses import dataclass
+from collections.abc import Mapping
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
@@ -208,6 +209,7 @@ def _scaffold_mission_dir(
     spec_template: Path | None,
     owned: OwnedCreateRoot | None = None,
     definition: MissionDefinition | None = None,
+    provenance: Mapping[str, str] | None = None,
     topology: MissionTopology,
     commit_to_target: bool,
     protection: _ProtectionProbe | None = None,
@@ -319,7 +321,7 @@ def _scaffold_mission_dir(
     if definition is not None:
         from runtime.next.mission_definition import freeze_definition  # noqa: PLC0415
 
-        freeze_definition(definition, feature_dir)
+        freeze_definition(definition, feature_dir, provenance or {})
 
     spec_file = feature_dir / "spec.md"
     if not spec_file.exists() and spec_template is not None:

@@ -576,7 +576,10 @@ def _governance_context(
     load_agent_config(repo_root)
     # An established provider's answer, or its stated unavailability, is the
     # governance; nothing local is consulted in its place.
-    provided: str | None = render(consult(repo_root, mission_type=None, action=action))
+    from specify_cli.mission import get_mission_type  # noqa: PLC0415
+
+    mission_type = get_mission_type(feature_dir) if feature_dir is not None and (feature_dir / "meta.json").exists() else None
+    provided: str | None = render(consult(repo_root, mission_type=mission_type, action=action))
     if provided is not None:
         return provided
     # OwnedCheckout was validated at command admission; project it into the

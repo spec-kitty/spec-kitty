@@ -117,6 +117,10 @@ test = [
 # scripts/release/validate_release.py). Every host can install it: hosts without a platform wheel
 # get the binary-free fallback wheel and keep the first-run fetch.
 services = ["spec-kitty-services==4.0.0rc10"]
+# The optional Charter integration: the generated client of the Charter contract, released by
+# spec-kitty-charter on GitHub Releases and served by the release index declared below. Core imports
+# it lazily; without it an established Charter reports CHARTER_CLIENT_MISSING (ADR-0007 section 3, D-3).
+charter = ["openkitty-charter-client==0.2.0rc5"]
 lint = [
     "ruff>=0.4.0",
     "mypy>=1.10.0",
@@ -299,10 +303,11 @@ exclude = [
 # (CLAUDE.md, Shared Package Boundary); it is the only member and the only source entry
 # (tests/cross_cutting/packaging/test_companion_version_lock.py).
 # The release index (ADR docs/adr/4.x/2026-12-15-1): a PEP 503 view of the GitHub Releases of
-# spec-kitty-cli, spec-kitty-services and spec-kitty-events (scripts/release/build_simple_index.py).
+# spec-kitty-cli, spec-kitty-services and spec-kitty-events, and of Charter's generated client
+# openkitty-charter-client (the `charter` extra) (scripts/release/build_simple_index.py).
 # Listed before PyPI, so spec-kitty-events (GitHub-released only since 12.0.0; charter 1.12.0,
-# ADR 2026-04-25-1 Amendment 2026-12-17) locks from the same index users install the CLI from,
-# with the checksum its release recorded. The index serves no other project.
+# ADR 2026-04-25-1 Amendment 2026-12-17) and the client lock from the same index users install the
+# CLI from, with the checksum each release recorded. The index serves no other project.
 [[tool.uv.index]]
 name = "spec-kitty-release"
 url = "https://open-kitty.github.io/spec-kitty/simple/"
