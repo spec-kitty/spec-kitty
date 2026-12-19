@@ -4,6 +4,9 @@ from __future__ import annotations
 
 import ast
 import copy
+import importlib.util
+import json
+import sys
 import tomllib
 from pathlib import Path
 from typing import Any
@@ -40,10 +43,9 @@ def _load_uv_lock() -> dict[str, Any]:
 # The one sanctioned local source: the optional companion wheel (#6904), resolved from the workspace.
 _ALLOWED_UV_SOURCES: dict[str, dict[str, Any]] = {"spec-kitty-services": {"workspace": True}}
 _ALLOWED_WORKSPACE_MEMBERS = ["packages/spec-kitty-services"]
-# The one extra package index: core's release index, which serves spec-kitty-events' GitHub
-# releases (charter 1.12.0). Any other index would be another place a shared package could
-# resolve from.
-_ALLOWED_UV_INDEXES = [{"name": "spec-kitty-release", "url": "https://open-kitty.github.io/spec-kitty/simple/"}]
+_PYPI = "https://pypi.org/simple"
+_COMPATIBILITY_MANIFEST = _REPO_ROOT / ".kittify" / "release" / "shared-package-compatibility.json"
+_SIMPLE_INDEX_SCRIPT = _REPO_ROOT / "scripts" / "release" / "build_simple_index.py"
 
 
 def _dep_name(entry: str) -> str:
@@ -78,12 +80,48 @@ def _metadata_violations(data: dict[str, Any]) -> list[str]:
             failures.append(f"committed local source for {package}: {sources[package]!r}")
     if sources != _ALLOWED_UV_SOURCES:
         failures.append(f"[tool.uv.sources] must be exactly {_ALLOWED_UV_SOURCES!r}, found {sources!r}")
-    indexes = data.get("tool", {}).get("uv", {}).get("index", [])
-    if indexes != _ALLOWED_UV_INDEXES:
-        failures.append(f"[[tool.uv.index]] must be exactly {_ALLOWED_UV_INDEXES!r}, found {indexes!r}")
     members = data.get("tool", {}).get("uv", {}).get("workspace", {}).get("members")
     if members != _ALLOWED_WORKSPACE_MEMBERS:
         failures.append(f"[tool.uv.workspace].members must be exactly {_ALLOWED_WORKSPACE_MEMBERS!r}, found {members!r}")
+    return failures
+
+
+def _release_index_urls() -> set[str]:
+    """The release index URLs the compatibility manifest records (one today)."""
+    manifest = json.loads(_COMPATIBILITY_MANIFEST.read_text(encoding="utf-8"))
+    return {entry["release_index"].rstrip("/") for entry in manifest["packages"] if "release_index" in entry}
+
+
+def _release_index_projects() -> set[str]:
+    """The projects the release index serves: build_simple_index.PROJECTS, its single authority."""
+    spec = importlib.util.spec_from_file_location("build_simple_index", _SIMPLE_INDEX_SCRIPT)
+    assert spec is not None and spec.loader is not None
+    module = importlib.util.module_from_spec(spec)
+    # Registered only while it runs, for the dataclasses the script defines.
+    with pytest.MonkeyPatch.context() as patch:
+        patch.setitem(sys.modules, spec.name, module)
+        spec.loader.exec_module(module)
+    return set(module.PROJECTS)
+
+
+def _lock_source_violations(lock: dict[str, Any], release_indexes: set[str], release_projects: set[str]) -> list[str]:
+    """Every locked package resolves from PyPI, from this workspace, or from the release index.
+
+    It resolves from the release index only when that index serves it. uv takes a package from
+    the first index that lists it, so this is what keeps an added index from moving any locked
+    package off PyPI (dependency confusion), however the index is configured.
+    """
+    failures: list[str] = []
+    for package in lock.get("package", []):
+        name, source = package.get("name"), package.get("source", {})
+        if "editable" in source or "virtual" in source or "workspace" in source:
+            continue
+        registry = str(source.get("registry", "")).rstrip("/")
+        if registry == _PYPI:
+            continue
+        if registry in release_indexes and name in release_projects:
+            continue
+        failures.append(f"{name} locks from {source!r}: only PyPI, this workspace, or the release index for a project it serves")
     return failures
 
 
@@ -130,7 +168,7 @@ def test_shared_dependencies_use_public_pypi_ranges() -> None:
     """Published metadata consumes each shared package as a bounded release range.
 
     spec-kitty-events (GitHub-released only since 12.0.0) resolves from the release
-    index, the one extra index allowed.
+    index; test_locked_packages_resolve_only_from_pypi_or_the_release_index checks where every locked package resolves.
     """
     data = _load_pyproject()
     dependencies = data["project"]["dependencies"]
@@ -144,9 +182,24 @@ def test_shared_dependencies_use_public_pypi_ranges() -> None:
         mutated["project"]["dependencies"] = [direct_reference if _dep_name(entry) == package else entry for entry in dependencies]
         assert _metadata_violations(mutated)
 
-    other_index = copy.deepcopy(data)
-    other_index["tool"]["uv"]["index"] = [{"name": "mirror", "url": "https://example.com/simple/"}]
-    assert any(failure.startswith("[[tool.uv.index]] must be exactly") for failure in _metadata_violations(other_index))
+
+def test_locked_packages_resolve_only_from_pypi_or_the_release_index() -> None:
+    """No locked package resolves from an index other than PyPI or, for a project it serves, the release index."""
+    lock = _load_uv_lock()
+    release_indexes, release_projects = _release_index_urls(), _release_index_projects()
+    assert release_indexes, "the compatibility manifest names no release index"
+    assert _lock_source_violations(lock, release_indexes, release_projects) == []
+
+    release_index = next(iter(release_indexes))
+    mirrored = copy.deepcopy(lock)
+    pypi_package = next(p for p in mirrored["package"] if p.get("source", {}).get("registry") == _PYPI)
+    pypi_package["source"] = {"registry": "https://example.com/simple/"}
+    assert [f for f in _lock_source_violations(mirrored, release_indexes, release_projects) if pypi_package["name"] in f]
+
+    shadowed = copy.deepcopy(lock)
+    pypi_package = next(p for p in shadowed["package"] if p.get("source", {}).get("registry") == _PYPI)
+    pypi_package["source"] = {"registry": release_index}
+    assert [f for f in _lock_source_violations(shadowed, release_indexes, release_projects) if pypi_package["name"] in f]
 
 
 def test_events_dependency_floor_rejects_pre_v10_contract() -> None:
