@@ -22,7 +22,8 @@ history:
   action: Prompt generated via /spec-kitty.tasks
 agent_profile: python-pedro
 authoritative_surface: src/specify_cli/skills/
-create_intent: []
+create_intent:
+- tests/architectural/data/removed_commands_post_t001.json
 execution_mode: code_change
 model: ''
 owned_files:
@@ -112,6 +113,8 @@ Sources: `analysis-report.md` and `research/post-spec-squad.md` §6. These bind;
 - **Tests to run:** the FR-015/FR-016 tests, `tests/review/`, `tests/invocation/`, `tests/glossary/`, `tests/specify_cli/skills/`, plus the test files of every module you touch.
 
 - **Dead code left by WP02 (Operator ruling 2026-12-18, round 5: the HiC marker is dropped as a stated loss).** Remove `_get_hic_marker` and `SentinelMap` (in `cli/commands/agent/tasks.py` and `tasks_status_cmd.py`) and the shipped-workflow registry that now has no caller (find it with `grep -rn shipped_workflow src/specify_cli`), with the tests that only cover them (retired in `removed_tests.json`).
+
+- **Glossary retired from Core (Operator ruling, round 7).** Remove `src/glossary/**`, the `spec-kitty glossary` command group, `kernel/glossary_runner.py`, `dispatch.py`'s glossary observation, and their tests (retired in `removed_tests.json`). `glossary` commands are removals made after T001: since `removed_commands.json` is frozen, list them in `tests/architectural/data/removed_commands_post_t001.json` (`{path, reason, backend_module, ruling}`), which WP05's tree check reads as part of "removed". Update `pyproject.toml`'s package list and the layer rules (`tests/architectural/conftest.py` landscape) for the removed `glossary` package.
 
 ## Definition of Done
 

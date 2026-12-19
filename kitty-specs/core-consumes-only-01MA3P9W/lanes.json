@@ -142,6 +142,7 @@
       ],
       "predicted_surfaces": [
         "api",
+        "artifact-rendering",
         "legacy-cleanup",
         "tracker-integration",
         "workspace"
@@ -152,7 +153,7 @@
       "parallel_group": 1
     }
   ],
-  "computed_at": "2026-12-19T05:08:24.292058+00:00",
+  "computed_at": "2026-12-19T06:53:05.351463+00:00",
   "computed_from": "dependency_graph+ownership",
   "planning_artifact_wps": [],
   "planning_commit_sha": "09c76ee62fd73a47fa2deb025557d4dc146c1af2",

@@ -130,6 +130,8 @@ Sources: `analysis-report.md` and `research/post-spec-squad.md` §6. These bind;
 - **Review gate:** the pre-review gate only warns (`fail_on_pre_review_regression` unset); reviewers of WP01–WP04 saw no test evidence by design.
 - **Tests to run:** `tests/architectural/test_layer_rules.py`, `test_pyproject_shape.py`, `tests/cross_cutting/packaging/test_packaging_safety.py`, the governance-absent gate, `make test-fast`; never `tests/architectural/` as a whole.
 
+- **Post-T001 removals.** The tree check is `tree == base − (removed_commands.json ∪ removed_commands_post_t001.json) + added_commands.json`; the post-T001 file holds Operator-ruled removals made after the pin (the glossary group, WP03), each with its ruling.
+
 ## Definition of Done
 
 - [ ] T022 (a)–(c) pass, and (a)/(b) and (c)'s control fail on the base revision.

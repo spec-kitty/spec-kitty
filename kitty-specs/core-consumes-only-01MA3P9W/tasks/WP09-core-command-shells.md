@@ -107,6 +107,8 @@ Sources: `analysis-report.md` and `research/post-spec-squad.md` §6. These bind;
 - **Command tree:** re-run WP05's T022(b) check after this WP.
 - **Tests to run:** `tests/specify_cli/skills/test_core_shells.py`, `tests/specify_cli/skills/`, and the test files of every module touched; install for claude, codex and opencode at least.
 
+- **Complementary routes (Operator qualification, 2026-12-19).** Core shells say how to drive Core. They may point to Charter consultation, but must not present Core-rendered step guidance as the only route to governance, nor stop an agent consulting Charter directly or using native guidance (Native Kitty D2: no unnecessary compulsory mediation). Add a check to T036's scan: no shell text claims Core's guidance is exclusive.
+
 ## Definition of Done
 
 - [ ] SC-005 tests pass.

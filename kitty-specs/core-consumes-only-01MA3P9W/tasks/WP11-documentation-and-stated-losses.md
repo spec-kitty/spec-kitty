@@ -111,6 +111,10 @@ Sources: `analysis-report.md` and `research/post-spec-squad.md` §6. These bind;
 
 - **More stated losses (Operator rulings, round 5):** the 👤 human-in-the-loop marker in `agent tasks status` (it read the deleted profile repository's `sentinel` flag); `profiles` and `agent profile list/get` (only `agent profile show` remains, reading from the provider); `analyze`'s governance alignment when ungoverned.
 
+- **Complementary routes (Operator qualification, 2026-12-19).** The how-to presents three complementary routes: Core's step-scoped delivery (governed Missions), direct Charter consultation (no Mission needed, Operation Open Door) and native harness guidance. None is described as the only one.
+
+- **Round 7 stated losses:** the `retrospective.enabled` opt-out in `.kittify/config.yaml` (governance or the operator decides); the glossary pipeline and `spec-kitty glossary` (routed to Charter/Open Packs); `spec-kitty research` scaffolds only templates the recorded definition supplies (open-packs#427).
+
 ## Definition of Done
 
 - [ ] Fragments, guidance and how-to present and consistent with the tree.
