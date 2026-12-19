@@ -36,6 +36,18 @@
       "verdict": "not-applicable",
       "wp": null
     },
+    "#4931": {
+      "evidence_ref": "#4931: P0 template-preservation fix; cited as the guarantee WP02's preservation tests protect; no new work owed beyond keeping its tests green",
+      "fr": null,
+      "nfr": null,
+      "repo": null,
+      "sc": null,
+      "scope": null,
+      "source_file": null,
+      "title": null,
+      "verdict": "not-applicable",
+      "wp": null
+    },
     "#4998": {
       "evidence_ref": "#4998's .gitattributes eol rule predates this Mission; WP01 moved it to src/specify_cli/assets/skills/** with the skills (b8deb0bc..76a6197a), verified in review cycle 2",
       "fr": null,
