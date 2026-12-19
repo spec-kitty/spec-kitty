@@ -377,7 +377,8 @@ class WPMetadata(BaseModel):
     def validate_base_commit(cls, v: str | None) -> str | None:
         if v is None or v == "unknown":
             return None
-        if not re.match(r"^[0-9a-f]{7,40}$", v):
+        # Abbreviated or full SHA-1 IDs, or a full SHA-256 ID (``--object-format=sha256``).
+        if not re.fullmatch(r"[0-9a-f]{7,40}|[0-9a-f]{64}", v):
             raise ValueError(f"Invalid base_commit: {v!r} (must be hex SHA)")
         return v
 
