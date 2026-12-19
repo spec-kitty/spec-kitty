@@ -1,7 +1,13 @@
 # Spec Kitty Charter
 
 > Created: 2026-01-27
-> Version: 1.16.0
+> Version: 1.16.1
+> Updated: 2026-12-19 — the `spec-kitty-services` companion wheel is retired (ADR
+> [`2026-10-29-1`](../../docs/adr/4.x/2026-10-29-1-the-events-domain-and-its-java-services-live-in-spec-kitty-events.md)
+> Amendment 2026-12-19; the Operator chose the retirement on 2026-12-19). Every companion ever
+> published carried no service binary. Amended in place: External Contract Packages no longer says
+> the companion carries the pinned bytes. No rule changes. Earlier notes stay as history. Version
+> 1.16.1: an editorial correction. Proposed amendment: the Operator accepts it by merging this change.
 > Updated: 2026-12-18 — the tracker integration is retired (#8348, ADR
 > [`2026-12-17-1`](../../docs/adr/4.x/2026-12-17-1-the-tracker-integration-is-retired.md); the
 > Operator authorised the retirement and asked for this amendment on 2026-12-18).
@@ -485,9 +491,8 @@ consumes `spec-kitty-events` as two artifact kinds:
   `pins/read-service.source.yaml`, first `service-v0.1.0-rc.1` (#6915), now
   `open-kitty/spec-kitty-events` `service-v0.1.0-rc.5` (#6986, #8319).
 
-The `spec-kitty-cli` wheel stays pure: it ships the pins, never a service binary (the optional
-`spec-kitty-services` companion wheel carries the pinned bytes, which the CLI still verifies against
-its own pin; ADR `2026-10-29-1` Amendment 2026-10-31). The CLI fetches the host binary on
+The `spec-kitty-cli` wheel stays pure: it ships the pins, never a service binary (the
+`spec-kitty-services` companion wheel is retired, ADR `2026-10-29-1` Amendment 2026-12-19). The CLI fetches the host binary on
 first need, executes it only when its digest matches the pin, and fails closed with a named code
 and remedy when it cannot. There is no Python fallback writer. The read service is pinned for CI
 conformance only, and the CLI never launches it. `make dev-setup` fetches the pinned extras only,

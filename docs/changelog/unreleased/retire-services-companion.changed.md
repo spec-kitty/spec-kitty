@@ -1,0 +1,1 @@
+- **The `spec-kitty-services` companion wheel and the `services` extra are retired** (#8363). **Before:** every release published a companion wheel for the extra, and none ever carried a service binary. A release now carries the CLI only. The CLI resolves a service from an explicit path, its cache or `SPEC_KITTY_SERVICE_ASSET_DIR`, or the jar on Java 25.

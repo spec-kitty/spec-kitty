@@ -2,8 +2,8 @@
 
 Use this checklist for releases from `main`.
 
-> `main` is the primary release line. A release is published as a GitHub Release (the CLI and the
-> `spec-kitty-services` companion), and users install it through the release index `https://open-kitty.github.io/spec-kitty/simple/`, a PEP 503
+> `main` is the primary release line. A release is published as a GitHub Release (the CLI; the
+> `spec-kitty-services` companion is retired, ADR 2026-10-29-1 Amendment 2026-12-19), and users install it through the release index `https://open-kitty.github.io/spec-kitty/simple/`, a PEP 503
 > simple index derived from the releases (ADR `docs/adr/4.x/2026-12-15-1`). Nothing new is published to
 > PyPI; releases up to 4.0.0rc8 stay there.
 > `1.x-maintenance` is deprecated overall and reserved for critical maintenance only.
@@ -122,13 +122,6 @@ Use this checklist for releases from `main`.
   python -m build
   twine check dist/*
   ```
-- [ ] Build and verify the companion wheels from the pins (one platform wheel per pinned target plus the
-  binary-free fallback; fails above 95 MB per wheel, warns above 60 MB):
-  ```bash
-  PYTHONPATH=src python scripts/build_services_wheel.py --out dist-services
-  PYTHONPATH=src python scripts/build_services_wheel.py --verify dist-services
-  twine check dist-services/*
-  ```
 - [ ] Verify shared package drift against the release manifest:
   ```bash
   python scripts/release/check_shared_package_drift.py \
@@ -154,9 +147,8 @@ behavior checks are planned to return as a dedicated pipeline (#7468).
 
 ### Documentation and Metadata
 
-- [ ] Bump `version` in `pyproject.toml`, and bump the same version in the two companion places: the `services`
-  extra pin (`spec-kitty-services==X.Y.Z`) and `packages/spec-kitty-services/pyproject.toml`. Then run `uv lock`.
-  `validate_release.py` refuses a release where the three differ.
+- [ ] Bump `version` in `pyproject.toml`, then run `uv lock`. `validate_release.py` refuses a release where
+  the two differ.
 - [ ] Assemble the per-PR changelog fragments: `python -m scripts.release.changelog_fragments assemble --write`
   folds every `docs/changelog/unreleased/<id>.<section>.md` into `## [Unreleased]` and deletes it (run it without
   `--write` first to preview). `validate_release.py --mode tag` refuses while any fragment remains.
@@ -296,15 +288,13 @@ partial-failure runbook below instead.
   - proves exact wheel installability with plain `pip`
   - fetches and digest-verifies the pinned services (`sync_services.py --service all`, then `--check`)
   - builds distributions
-  - builds and verifies the companion wheels (`build-companion-wheels`)
-  - re-verifies the downloaded files against `SHA256SUMS.txt` and `SHA256SUMS-services.txt`
+  - re-verifies the downloaded files against `SHA256SUMS.txt`
   - attests build provenance of every released file (`actions/attest-build-provenance`)
-  - creates the GitHub Release (`publish-github-release`) only after both builds passed, with
-    the CLI wheel and sdist, the companion wheels, both checksum files and the SBOM
+  - creates the GitHub Release (`publish-github-release`) only after the build passed, with
+    the CLI wheel and sdist, the checksum file and the SBOM
   - dispatches the Pages deploy (`publish-index`), which regenerates the release index
   - waits until the index lists every file with its checksum, then verifies exact
-    installability through the index with no local wheel, and that
-    `spec-kitty-cli[services]==X.Y.Z` resolves the companion of that version
+    installability through the index with no local wheel
 - [ ] Confirm the full CLI test-suite result was recorded before the tag.
 - [ ] If this is a prerelease, confirm GitHub marks the release as `Pre-release`.
 - [ ] Verify the publishing workflow result separately from branch health.
@@ -342,8 +332,7 @@ deploy did not run or failed, or the index check or the install check failed.
    ```bash
    gh release download vX.Y.Z -p 'SHA256SUMS*.txt' -D /tmp/rel
    python3 scripts/release/build_simple_index.py check --index-url https://open-kitty.github.io/spec-kitty/simple/ \
-     --project spec-kitty-cli --sums /tmp/rel/SHA256SUMS.txt \
-     --project spec-kitty-services --sums /tmp/rel/SHA256SUMS-services.txt --timeout 0
+     --project spec-kitty-cli --sums /tmp/rel/SHA256SUMS.txt --timeout 0
    ```
    The index leaves out (with a warning in the deploy log) any file whose GitHub digest
    differs from its checksum file. If the release's own files differ, stop and hand the
@@ -420,12 +409,11 @@ does not advance beyond latest tag" until this step lands (#4290).
 
 ### Package Availability
 
-- [ ] Verify the release index lists the new version and the extra resolves the companion:
+- [ ] Verify the release index lists the new version:
   ```bash
   python -m pip index versions --pre --index-url https://open-kitty.github.io/spec-kitty/simple/ spec-kitty-cli
-  python -m pip install --dry-run --pre --extra-index-url https://open-kitty.github.io/spec-kitty/simple/ "spec-kitty-cli[services]==X.Y.Z"
   ```
-- [ ] Verify the GitHub release is public and includes the wheel, sdist, companion wheels,
+- [ ] Verify the GitHub release is public and includes the wheel, sdist,
   checksums and SBOM, and that a file's provenance verifies:
   ```bash
   gh attestation verify spec_kitty_cli-X.Y.Z-py3-none-any.whl --repo open-kitty/spec-kitty

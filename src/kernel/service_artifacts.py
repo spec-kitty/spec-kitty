@@ -291,7 +291,7 @@ def _download_and_install(pin: ServicePin, asset: ServiceAsset, scratch: Path, t
 def adopt_asset(pin: ServicePin, asset: ServiceAsset, source: Path, *, cache_root: Path | None = None) -> Path:
     """The verified cache path of *asset* after copying the caller-supplied file *source* into the cache.
 
-    For a binary the caller located itself (an explicit path, the install slot): it is copied,
+    For a binary the caller located itself (an explicit path): it is copied,
     re-verified and renamed into the cache like an asset-directory file, so what runs is the
     private cached copy and *source* may change afterwards without effect. A cache entry that
     already verifies is reused. Raises :class:`ServiceArtifactError`.

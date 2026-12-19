@@ -4,16 +4,14 @@
 
 1. **explicit** -- ``SPEC_KITTY_<SERVICE>_BINARY`` (``SPEC_KITTY_WRITE_SERVICE_BINARY``),
    accepted only when its bytes are the pinned host build or the pinned jar;
-2. **install** -- the ``spec_kitty.service_binaries`` entry-point slot of the optional
-   ``spec-kitty-services`` companion wheel (ADR 2026-10-29-1 D-4), digest-checked the same way;
-3. **cache** -- the pinned native asset for this host, through
+2. **cache** -- the pinned native asset for this host, through
    ``kernel.service_artifacts.fetch_asset`` (cache, offline asset directory,
    download);
-4. **jar** -- the pinned jar under a Java 25+ runtime, only when there is no
+3. **jar** -- the pinned jar under a Java 25+ runtime, only when there is no
    native build for this host, or when the native build is unavailable and the
    jar is already in the cache or the asset directory (it is never downloaded
    after the native download failed: that refusal is raised instead; research R-6);
-5. otherwise a :class:`~specify_cli.services.errors.ServiceRefusal`.
+4. otherwise a :class:`~specify_cli.services.errors.ServiceRefusal`.
 
 There is no Python fallback writer: resolution yields verified bytes or refuses.
 :func:`verify_before_exec` re-hashes the chosen file immediately before spawn
@@ -40,12 +38,11 @@ import hmac
 import importlib.resources
 import os
 import tomllib
-from collections.abc import Iterable, Mapping
+from collections.abc import Mapping
 from dataclasses import dataclass
-from importlib.metadata import entry_points
 from importlib.resources.abc import Traversable
 from pathlib import Path
-from typing import Any, Literal, Protocol
+from typing import Literal
 
 import specify_cli
 from kernel.service_artifacts import (
@@ -87,14 +84,12 @@ _PYPROJECT = "pyproject.toml"
 _SRC_DIR = "src"
 #: The developer opt-in; honoured only as exactly ``"1"`` and only with an explicit path.
 UNPINNED_ENV = "SPEC_KITTY_SERVICE_UNPINNED"
-#: Entry-point group of the install-provided slot: name = service, value = a callable returning a path.
-BINARY_PROVIDER_GROUP = "spec_kitty.service_binaries"
 _WRITE_SERVICE = "write-service"
 _JAR_FLAG = "-jar"
 #: Never created: stands for "no asset directory" so ``fetch_asset`` does not read the process env.
 _NO_ASSET_DIR = ".no-asset-dir"
 
-Source = Literal["explicit", "install", "cache", "jar", "unpinned"]
+Source = Literal["explicit", "cache", "jar", "unpinned"]
 
 
 @dataclass(frozen=True)
@@ -302,46 +297,6 @@ def _explicit(ctx: _Context) -> ResolvedBinary | None:
     )
 
 
-class _ProviderEntry(Protocol):
-    """The part of ``importlib.metadata.EntryPoint`` the install slot uses."""
-
-    def load(self) -> Any: ...
-
-
-def _binary_providers(service: str) -> Iterable[_ProviderEntry]:
-    """The install-slot entry points registered for *service* (the companion's, when installed); loaded by :func:`_provided_path`."""
-    return list(entry_points(group=BINARY_PROVIDER_GROUP, name=service))
-
-
-def _provided_path(service: str, entry: _ProviderEntry) -> Path | None:
-    try:
-        raw = entry.load()()
-    except Exception as exc:  # a third-party provider: a failure to load or to run becomes a refusal, never a crash
-        raise ServiceRefusal(
-            ServiceRefusalCode.BINARY_MISSING,
-            f"the installed {service} binary provider failed ({type(exc).__name__})",
-            remedy_for(ServiceRefusalCode.BINARY_MISSING, variant="install", service=service),
-        ) from exc
-    return None if raw is None else Path(str(raw)).resolve()
-
-
-def _install(ctx: _Context) -> ResolvedBinary | None:
-    for entry in _binary_providers(ctx.pin.service):
-        path = _provided_path(ctx.pin.service, entry)
-        if path is None:
-            continue
-        matched = _match_supplied(ctx, path)
-        if matched is None:
-            raise ServiceRefusal(
-                ServiceRefusalCode.DIGEST_MISMATCH,
-                f"the installed {ctx.pin.service} binary {path} is not the pinned {ctx.pin.tag} build for this host",
-                remedy_for(ServiceRefusalCode.DIGEST_MISMATCH, variant="install", service=ctx.pin.service),
-            )
-        argv, asset, cached = matched
-        return ResolvedBinary(argv_prefix=argv, path=cached, source="install", sha256=asset.sha256, pinned=True)
-    return None
-
-
 def _kernel_reason(exc: ServiceArtifactError) -> str:
     """The kernel's own cause, without its code prefix and without its trailing hint (the remedy replaces it)."""
     return str(exc).removeprefix(f"{exc.code}: ").split("; ", 1)[0]
@@ -441,7 +396,7 @@ def resolve_binary(
         offline=offline,
         cache_root=default_cache_root() if cache_root is None else Path(cache_root),
     )
-    supplied = _explicit(ctx) or _install(ctx)
+    supplied = _explicit(ctx)
     if supplied is not None:
         return supplied
     build = select_build(pin, ctx.host)

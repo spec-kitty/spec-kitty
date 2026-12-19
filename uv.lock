@@ -8,12 +8,6 @@ resolution-markers = [
     "python_full_version < '3.13'",
 ]
 
-[manifest]
-members = [
-    "spec-kitty-cli",
-    "spec-kitty-services",
-]
-
 [[package]]
 name = "annotated-doc"
 version = "0.0.4"
@@ -2217,9 +2211,6 @@ lint = [
     { name = "types-requests" },
     { name = "types-toml" },
 ]
-services = [
-    { name = "spec-kitty-services" },
-]
 test = [
     { name = "build" },
     { name = "chardet" },
@@ -2292,7 +2283,6 @@ requires-dist = [
     { name = "ruamel-yaml", specifier = ">=0.18.0" },
     { name = "ruff", marker = "extra == 'lint'", specifier = ">=0.4.0" },
     { name = "spec-kitty-events", specifier = ">=12.0.0,<13" },
-    { name = "spec-kitty-services", marker = "extra == 'services'", editable = "packages/spec-kitty-services" },
     { name = "toml", specifier = ">=0.10.2" },
     { name = "tomli-w", specifier = ">=1.0.0" },
     { name = "typer", specifier = ">=0.27.3,<0.28" },
@@ -2302,7 +2292,7 @@ requires-dist = [
     { name = "types-requests", marker = "extra == 'lint'", specifier = ">=2.33.0" },
     { name = "types-toml", marker = "extra == 'lint'", specifier = ">=0.10.0" },
 ]
-provides-extras = ["test", "services", "lint"]
+provides-extras = ["test", "lint"]
 
 [package.metadata.requires-dev]
 dev = [
@@ -2332,11 +2322,6 @@ sdist = { url = "https://github.com/open-kitty/spec-kitty-events/releases/downlo
 wheels = [
     { url = "https://github.com/open-kitty/spec-kitty-events/releases/download/v12.0.0/spec_kitty_events-12.0.0-py3-none-any.whl", hash = "sha256:b7740cb0d4df3d8b91530e7183197e2263535ac56a718acd56477ca1191ae47d" },
 ]
-
-[[package]]
-name = "spec-kitty-services"
-version = "4.0.0rc10"
-source = { editable = "packages/spec-kitty-services" }
 
 [[package]]
 name = "stevedore"

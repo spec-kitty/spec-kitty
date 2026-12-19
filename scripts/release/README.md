@@ -153,13 +153,11 @@ Tag-time publish workflow sequence:
 4. build the wheel candidate
 5. verify shared-package drift
 6. verify exact installability from the built wheel
-7. build the `spec-kitty-services` companion wheels and verify they hold exactly the pinned digests
-8. verify the downloaded files equal the built ones and assemble the changelog notes
-9. attest build provenance, create the GitHub Release as a draft, upload the files (never
+7. verify the downloaded files equal the built ones and assemble the changelog notes
+8. attest build provenance, create the GitHub Release as a draft, upload the files (never
    overwriting), verify them against the checksum files, then publish the release
-10. deploy the release index (the docs Pages deploy)
-11. verify exact installability of `spec-kitty-cli==X.Y.Z` (and its services extra) from the
-    release index
+9. deploy the release index (the docs Pages deploy)
+10. verify exact installability of `spec-kitty-cli==X.Y.Z` from the release index
 
 ## Local Release Workflow
 

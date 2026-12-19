@@ -2,8 +2,8 @@
 
 Acceptance coverage for spec User Story 2 (fail closed, never run unverified
 bytes) and User Story 5 (the developer opt-in). Releases are ``file://``
-fixtures from ``tests.kernel.service_release_fixture``; the host target, the
-Java probe and the install slot are monkeypatched, so nothing here depends on
+fixtures from ``tests.kernel.service_release_fixture``; the host target and
+the Java probe are monkeypatched, so nothing here depends on
 the machine running the tests. ``SPEC_KITTY_SERVICE_UNPINNED`` is set only
 inside the tests that exercise it.
 """
@@ -37,7 +37,6 @@ pytestmark = pytest.mark.fast
 SERVICE = "write-service"
 EXPLICIT_ENV = "SPEC_KITTY_WRITE_SERVICE_BINARY"
 JAVA = Path("/opt/jdk-25/bin/java")
-_REAL_PROVIDERS = resolution._binary_providers
 _REAL_SOURCE_CHECKOUT_ROOT = resolution.source_checkout_root
 #: This test file's own source checkout (``tests/specify_cli/services/`` is three levels below it).
 _THIS_CHECKOUT = Path(__file__).resolve().parents[3]
@@ -63,7 +62,6 @@ def _isolated(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
         monkeypatch.delenv(name, raising=False)
     monkeypatch.setattr(resolution, "host_target", lambda: ServiceTarget.LINUX_X64)
     monkeypatch.setattr(resolution, "find_java", lambda **_: None)
-    monkeypatch.setattr(resolution, "_binary_providers", lambda service: ())
     _no_spawn(monkeypatch)
     empty_package = tmp_path / "installed-package"
     empty_package.mkdir()
@@ -106,16 +104,6 @@ def _no_spawn(monkeypatch: pytest.MonkeyPatch) -> None:
 def allow_spawn(monkeypatch: pytest.MonkeyPatch) -> None:
     """Opt a test out of the autouse no-spawn guard (``@pytest.mark.usefixtures("allow_spawn")``)."""
     monkeypatch.setattr(subprocess, "Popen", _REAL_POPEN)
-
-
-class _Entry:
-    """A stand-in for an ``importlib.metadata.EntryPoint``: ``load()`` returns the provider."""
-
-    def __init__(self, provider: Callable[[], object]) -> None:
-        self._provider = provider
-
-    def load(self) -> Callable[[], object]:
-        return self._provider
 
 
 # --------------------------------------------------------------------------- #
@@ -356,135 +344,12 @@ def test_explicit_missing_file_refuses(tmp_path: Path) -> None:
     assert EXPLICIT_ENV in refusal.remedy
 
 
-def test_install_tier(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    release = _release(tmp_path)
-    monkeypatch.setattr(resolution, "_binary_providers", lambda service: (_Entry(lambda: str(release.native())),))
-    resolved = _resolve(release)
-    assert resolved.source == "install"
-    assert resolved.pinned is True
-    assert resolved.path.is_relative_to(release.cache_root)
-
-
-def test_install_tier_reads_entry_points(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    release = _release(tmp_path)
-    monkeypatch.setattr(resolution, "_binary_providers", _REAL_PROVIDERS)
-    seen: list[dict[str, str]] = []
-
-    class _EntryPoint:
-        def load(self) -> Callable[[], Path]:
-            return release.native
-
-    def _entry_points(**selection: str) -> list[_EntryPoint]:
-        seen.append(selection)
-        return [_EntryPoint()]
-
-    monkeypatch.setattr(resolution, "entry_points", _entry_points)
-    resolved = _resolve(release)
-    assert resolved.source == "install"
-    assert seen == [{"group": "spec_kitty.service_binaries", "name": SERVICE}]
-
-
-def test_install_tier_provider_returning_none_falls_through(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    release = _release(tmp_path)
-    monkeypatch.setattr(resolution, "_binary_providers", lambda service: (_Entry(lambda: None),))
-    assert _resolve(release).source == "cache"
-
-
-@pytest.mark.parametrize(
-    ("source", "remedy_marker"),
-    [("explicit", EXPLICIT_ENV), ("install", "uninstall it to use the pinned download")],
-)
-def test_a_supplied_binary_that_is_not_the_pinned_build_refuses(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, source: str, remedy_marker: str) -> None:
+def test_a_supplied_binary_that_is_not_the_pinned_build_refuses(tmp_path: Path) -> None:
     release = _release(tmp_path)
     foreign = _foreign_build(tmp_path)
-    env: dict[str, str] = {}
-    if source == "explicit":
-        env[EXPLICIT_ENV] = str(foreign)
-    else:
-        monkeypatch.setattr(resolution, "_binary_providers", lambda service: (_Entry(lambda: foreign),))
-    refusal = _refusal(lambda: _resolve(release, env))
+    refusal = _refusal(lambda: _resolve(release, {EXPLICIT_ENV: str(foreign)}))
     assert refusal.code is ServiceRefusalCode.DIGEST_MISMATCH
-    assert remedy_marker in refusal.remedy
-
-
-def _copy(source: Path, dest: Path) -> Path:
-    """A companion-style copy of a pinned asset at a path of its own (the slot never runs it in place)."""
-    dest.parent.mkdir(parents=True, exist_ok=True)
-    dest.write_bytes(source.read_bytes())
-    return dest
-
-
-def test_install_tier_is_preferred_over_a_warm_cache(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    """#6904 FR-011: the companion slot wins even when the cache already holds the pinned build."""
-    release = _release(tmp_path)
-    assert _resolve(release).source == "cache"  # positive control: the cache is warm and would serve it
-    companion = _copy(release.native(), tmp_path / "site" / "bin" / "write-service")
-    monkeypatch.setattr(resolution, "_binary_providers", lambda service: (_Entry(lambda: companion),))
-    resolved = _resolve(release)
-    assert resolved.source == "install"
-    assert resolved.sha256 == release.pin.assets[ServiceTarget.LINUX_X64].sha256
-
-
-def test_explicit_tier_beats_the_install_tier_without_asking_the_provider(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    """#6904 FR-011: an explicit path wins, and the companion's provider is never even called."""
-    release = _release(tmp_path)
-    calls: list[str] = []
-
-    def _provider() -> Path:
-        calls.append("called")
-        return release.native()
-
-    monkeypatch.setattr(resolution, "_binary_providers", lambda service: (_Entry(_provider),))
-    assert _resolve(release, {EXPLICIT_ENV: str(release.native())}).source == "explicit"
-    assert calls == []
-    assert _resolve(release).source == "install"  # positive control: the same provider serves without the explicit path
-    assert calls == ["called"]
-
-
-def test_install_tier_wrong_digest_refuses_even_with_a_warm_cache(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    """#6904 FR-011: a tampered companion binary refuses; it never falls through to a good cached copy."""
-    release = _release(tmp_path)
-    assert _resolve(release).source == "cache"  # the cache holds the pinned build
-    foreign = _foreign_build(tmp_path)
-    monkeypatch.setattr(resolution, "_binary_providers", lambda service: (_Entry(lambda: foreign),))
-    refusal = _refusal(lambda: _resolve(release))
-    assert refusal.code is ServiceRefusalCode.DIGEST_MISMATCH
-    assert cached_path(release.pin, release.pin.assets[ServiceTarget.LINUX_X64], release.cache_root).read_bytes() == release.native().read_bytes()
-
-
-def test_install_tier_can_supply_the_pinned_jar_under_java(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    """#6904 FR-011: the slot also accepts the pinned jar, run from the cache under Java 25+."""
-    release = _release(tmp_path)
-    monkeypatch.setattr(resolution, "find_java", lambda **_: JAVA)
-    companion = _copy(release.jar(), tmp_path / "site" / "lib" / "write-service.jar")
-    monkeypatch.setattr(resolution, "_binary_providers", lambda service: (_Entry(lambda: companion),))
-    resolved = _resolve(release)
-    assert resolved.source == "install"
-    assert resolved.argv_prefix == (str(JAVA), "-jar", str(cached_path(release.pin, release.pin.assets[ServiceTarget.JVM], release.cache_root)))
-
-
-def test_install_tier_jar_without_java_refuses(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    """#6904 FR-011 (current behaviour, pinned): a slot-supplied jar with no Java refuses; it does not fall through."""
-    release = _release(tmp_path)
-    jar = _copy(release.jar(), tmp_path / "site" / "lib" / "write-service.jar")
-    monkeypatch.setattr(resolution, "_binary_providers", lambda service: (_Entry(lambda: jar),))
-    refusal = _refusal(lambda: _resolve(release))
-    assert refusal.code is ServiceRefusalCode.UNSUPPORTED_PLATFORM
-    native = _copy(release.native(), tmp_path / "site" / "bin" / "write-service")
-    monkeypatch.setattr(resolution, "_binary_providers", lambda service: (_Entry(lambda: native),))
-    assert _resolve(release).source == "install"  # positive control: the native build from the same slot resolves
-
-
-def test_install_tier_broken_provider_refuses(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    release = _release(tmp_path)
-
-    def _broken() -> Path:
-        raise RuntimeError("secret-token-value")
-
-    monkeypatch.setattr(resolution, "_binary_providers", lambda service: (_Entry(_broken),))
-    refusal = _refusal(lambda: _resolve(release))
-    assert refusal.code is ServiceRefusalCode.BINARY_MISSING
-    assert "secret-token-value" not in str(refusal)
+    assert EXPLICIT_ENV in refusal.remedy
 
 
 def test_cache_tier(tmp_path: Path) -> None:
@@ -786,19 +651,6 @@ def test_injected_env_reaches_find_java(tmp_path: Path, monkeypatch: pytest.Monk
     assert _resolve(release, injected).source == "jar"
     assert seen
     assert all(env is injected for env in seen)
-
-
-def test_install_provider_that_fails_to_load_refuses(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    release = _release(tmp_path)
-
-    class _Broken:
-        def load(self) -> Callable[[], object]:
-            raise ImportError("companion wheel is broken")
-
-    monkeypatch.setattr(resolution, "_binary_providers", lambda service: (_Broken(),))
-    refusal = _refusal(lambda: _resolve(release))
-    assert refusal.code is ServiceRefusalCode.BINARY_MISSING
-    assert "ImportError" in refusal.message
 
 
 # --------------------------------------------------------------------------- #
