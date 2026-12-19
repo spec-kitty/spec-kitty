@@ -3,16 +3,12 @@ from __future__ import annotations
 import json
 import subprocess
 from pathlib import Path
-from unittest.mock import patch
 
 import pytest
-from typer.testing import CliRunner
 
 from runtime.next.decision import _compute_wp_progress
 from runtime.next.runtime_bridge_decision_mapping import _finalized_task_board_override_step
-from specify_cli.charter_pack_synthesizer import SynthesisResult
-from specify_cli.cli.commands.agent import app, workflow_cores
-from specify_cli.context.mission_resolver import ResolvedMission
+from specify_cli.cli.commands.agent import workflow_cores
 from specify_cli.review.cycle import create_rejected_review_cycle, resolve_review_cycle_pointer
 from specify_cli.status.models import Lane, StatusEvent
 from tests._support.status_seed import seed_status_event
@@ -28,17 +24,6 @@ def _init_repo(repo: Path) -> None:
     subprocess.run(["git", "init", "-b", "main"], cwd=repo, check=True, capture_output=True)
     subprocess.run(["git", "config", "user.email", "test@example.com"], cwd=repo, check=True, capture_output=True)
     subprocess.run(["git", "config", "user.name", "Test User"], cwd=repo, check=True, capture_output=True)
-
-
-def _empty_result() -> SynthesisResult:
-    return SynthesisResult(
-        dry_run=True,
-        planned=[],
-        applied=[],
-        conflicts=[],
-        rejected=[],
-        events_emitted=[],
-    )
 
 
 def test_reject_fix_next_retrospect_smoke(tmp_path: Path) -> None:
@@ -152,20 +137,5 @@ def test_reject_fix_next_retrospect_smoke(tmp_path: Path) -> None:
             execution_mode="worktree",
         ),
     )
-
-    resolved_mission = ResolvedMission(
-        mission_id=MISSION_ID,
-        mission_slug=MISSION_SLUG,
-        mid8=MISSION_ID[:8],
-        feature_dir=feature_dir,
-    )
-    with (
-        patch("specify_cli.cli.commands.agent_retrospect.locate_project_root", return_value=repo),
-        patch("specify_cli.cli.commands.agent_retrospect.resolve_mission_handle", return_value=resolved_mission),
-        patch("specify_cli.cli.commands.agent_retrospect.apply_proposals", return_value=_empty_result()),
-    ):
-        result = CliRunner().invoke(app, ["retrospect", "synthesize", "--mission", MISSION_ID[:8], "--json", "--fabricate-empty"])
-
-    assert result.exit_code == 0, result.output
-    payload = json.loads(result.stdout)
-    assert payload["outcome"] == "retrospective_record_created"
+    # The retrospective step of this smoke ran `agent retrospect synthesize --fabricate-empty`,
+    # which WP02 removed with the charter-pack synthesizer; the reject -> fix -> next loop stays.

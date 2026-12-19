@@ -5591,6 +5591,149 @@
       "subject": "project override tier for the setup-plan scaffold",
       "reason": "setup-plan scaffolds the plan template the recorded definition names, executed as written (ADR-0007 I-1); test_setup_plan_scaffolds_from_the_recorded_definition covers the scaffold",
       "work_package": "WP02"
+    },
+    {
+      "file": "tests/integration/test_slice_f_cross_axis.py",
+      "kind": "retired",
+      "subject": "org-pack DRG fragments and per-package CharterScope (charter.drg, charter.activation.scope)",
+      "reason": "the governance package it drives (charter.*) is deleted (WP01); its imports are lazy, so the WP01 import census missed the file; organisation packs, project-local packs and DRG layering end with no replacement in Core (research R-11)",
+      "work_package": "WP02"
+    },
+    {
+      "file": "tests/integration/test_org_pack_artifact_lifecycle.py",
+      "kind": "retired",
+      "subject": "org-pack doctrine artifacts in prompts (charter.activation.context, org_charter)",
+      "reason": "the governance package it drives (charter.*) is deleted (WP01); its imports are lazy, so the WP01 import census missed the file; organisation packs, project-local packs and DRG layering end with no replacement in Core (research R-11)",
+      "work_package": "WP02"
+    },
+    {
+      "file": "tests/integration/test_user_doctrine_artifact_lifecycle.py",
+      "kind": "retired",
+      "subject": "project-layer doctrine artifacts in prompts (charter.activation.context, sync)",
+      "reason": "the governance package it drives (charter.*) is deleted (WP01); its imports are lazy, so the WP01 import census missed the file; organisation packs, project-local packs and DRG layering end with no replacement in Core (research R-11)",
+      "work_package": "WP02"
+    },
+    {
+      "file": "tests/integration/test_org_pack_subdir_e2e.py",
+      "kind": "retired",
+      "subject": "org-pack registry and its config-schema contract (charter.offering.drg.org_pack_config)",
+      "reason": "the governance package it drives (charter.*) is deleted (WP01); its imports are lazy, so the WP01 import census missed the file; organisation packs, project-local packs and DRG layering end with no replacement in Core (research R-11)",
+      "work_package": "WP02"
+    },
+    {
+      "file": "tests/integration/test_quickstart_end_to_end.py",
+      "kind": "retired",
+      "subject": "the charter-ux quickstart (charter command preflight, pack validator vocabulary)",
+      "reason": "the governance package it drives (charter.*) is deleted (WP01); its imports are lazy, so the WP01 import census missed the file; organisation packs, project-local packs and DRG layering end with no replacement in Core (research R-11)",
+      "work_package": "WP02"
+    },
+    {
+      "file": "tests/integration/test_org_pack_missing_path_hard_fails.py",
+      "kind": "retired",
+      "subject": "org-pack missing-path refusal (charter.drg.OrgPackMissingError)",
+      "reason": "the governance package it drives (charter.*) is deleted (WP01); its imports are lazy, so the WP01 import census missed the file; organisation packs, project-local packs and DRG layering end with no replacement in Core (research R-11)",
+      "work_package": "WP02"
+    },
+    {
+      "file": "tests/integration/test_charter_lint_lints_all_layers.py",
+      "kind": "retired",
+      "subject": "charter lint over DRG layers (charter.activation.drg_activation)",
+      "reason": "the governance package it drives (charter.*) is deleted (WP01); its imports are lazy, so the WP01 import census missed the file; organisation packs, project-local packs and DRG layering end with no replacement in Core (research R-11)",
+      "work_package": "WP02"
+    },
+    {
+      "file": "tests/agent/cli/commands/test_implement_preflight.py",
+      "kind": "retired",
+      "subject": "charter preflight in implement (specify_cli.charter_runtime)",
+      "reason": "implement runs no charter preflight (T007); the preflight module is deleted",
+      "work_package": "WP02"
+    },
+    {
+      "file": "tests/agent/cli/commands/test_next_preflight.py",
+      "kind": "retired",
+      "subject": "charter preflight in next (specify_cli.charter_runtime)",
+      "reason": "next runs no charter preflight (T007); the preflight module is deleted",
+      "work_package": "WP02"
+    },
+    {
+      "file": "tests/agent/cli/commands/test_preflight_ambient_warning.py",
+      "kind": "retired",
+      "subject": "charter-preflight advisory warnings (specify_cli.charter_runtime)",
+      "reason": "the charter preflight and its advisory channel are deleted (T007)",
+      "work_package": "WP02"
+    },
+    {
+      "file": "tests/agent/test_workflow_charter_context.py",
+      "kind": "retired",
+      "subject": "local charter context rendering in workflow prompts (render_charter_context_text, charter.activation.context)",
+      "reason": "workflow prompts render no local governance (T007); a governed prompt carries only the provider's answer (FR-003)",
+      "work_package": "WP02"
+    },
+    {
+      "file": "tests/integration/test_mission_type_resolution_integration.py",
+      "kind": "retired",
+      "subject": "mission-type governance profiles (charter.activation.mission_type_profiles, charter.resolution)",
+      "reason": "deleted with the governance package; a Mission runs from its recorded definition and governance comes only from the provider (FR-003)",
+      "work_package": "WP02"
+    },
+    {
+      "file": "tests/integration/test_org_pack_chain_delivery.py",
+      "kind": "retired",
+      "subject": "org-pack DRG chain delivery (charter.activation.drg_activation, charter.offering.drg)",
+      "reason": "organisation packs and DRG layering end with no replacement in Core (research R-11)",
+      "work_package": "WP02"
+    },
+    {
+      "file": "tests/integration/test_owned_prompt_charter_scope.py",
+      "kind": "retired",
+      "subject": "owned-checkout charter context in prompts (charter.activation.context, scope)",
+      "reason": "no local charter context is built any more; prompts carry the recorded step prompt and the provider's answer (FR-003)",
+      "work_package": "WP02"
+    },
+    {
+      "file": "tests/cli/test_mission_type_malformed_yaml_cli_boundary.py",
+      "kind": "retired",
+      "subject": "layered mission-type roster (charter.offering.missions.MissionTypeRepository)",
+      "reason": "the layered roster is deleted; Mission Types are supplied explicitly and recorded (FR-003, WP06)",
+      "work_package": "WP02"
+    },
+    {
+      "file": "tests/integration/test_charter_synthesize_fresh.py",
+      "kind": "retired",
+      "subject": "charter synthesize (charter.activation.synthesizer)",
+      "reason": "interview and synthesis end with no replacement in Core (research R-11)",
+      "work_package": "WP02"
+    },
+    {
+      "file": "tests/integration/test_documentation_runtime_walk.py",
+      "kind": "retired",
+      "subject": "documentation runtime walk through the composed-action guard (runtime.next.runtime_bridge_composition)",
+      "reason": "the composed-action dispatch and guard are deleted, and the pinned Open Packs revision carries no documentation definition to record; the runtime walk itself is covered by tests/integration/test_research_runtime_walk.py on a recorded research definition",
+      "work_package": "WP02"
+    },
+    {
+      "file": "tests/integration/test_research_runtime_walk.py",
+      "test": "test_unknown_research_action_fails_closed, test_paired_invocation_lifecycle_recorded",
+      "kind": "retired",
+      "subject": "research composed-action guard and its paired invocation trail (runtime.next.runtime_bridge_composition)",
+      "reason": "composition dispatch is deleted; a Mission's steps are checked against its recorded definition's blocking outputs, which test_missing_artifact_blocks_advancement_with_structured_error still covers",
+      "work_package": "WP02"
+    },
+    {
+      "file": "tests/cli/commands/test_retrospect_coord_autocommit.py",
+      "test": "test_fabricate_empty_record_writes_the_captured_event_to_the_coordination_surface",
+      "kind": "retired",
+      "subject": "agent retrospect synthesize --fabricate-empty record builder",
+      "reason": "`agent retrospect synthesize` is removed (WP02, with the charter-pack synthesizer); create/backfill coordination-log cases stay",
+      "work_package": "WP02"
+    },
+    {
+      "file": "tests/integration/test_implement_review_retrospect_smoke.py",
+      "test": "test_reject_fix_next_retrospect_smoke (retrospect synthesize step only)",
+      "kind": "retired",
+      "subject": "agent retrospect synthesize in the reject/fix/next smoke",
+      "reason": "`agent retrospect synthesize` is removed (WP02); the reject -> fix -> next part of the smoke stays",
+      "work_package": "WP02"
     }
   ]
 }

@@ -28,9 +28,10 @@ from pathlib import Path
 
 import pytest
 
+from tests._support.mission_definition import record_mission_type
+
 from specify_cli.invocation.writer import EVENTS_DIR
 from runtime.next._internal_runtime.engine import _read_snapshot
-from runtime.next.runtime_bridge_composition import _check_composed_action_guard
 from runtime.next.runtime_bridge import (
     decide_next_via_runtime,
     get_or_start_run,
@@ -97,6 +98,7 @@ def _scaffold_research_feature(repo_root: Path, mission_slug: str) -> Path:
         json.dumps({"mission_type": "research"}),
         encoding="utf-8",
     )
+    record_mission_type(feature_dir, "research")  # recorded at create (FR-003)
     return feature_dir
 
 
@@ -269,87 +271,6 @@ def test_research_advances_one_composed_step(isolated_repo: Path) -> None:
 
 
 # ---------------------------------------------------------------------------
-# Test 3 — paired invocation lifecycle records carry research action_hint
-# ---------------------------------------------------------------------------
-
-
-def test_paired_invocation_lifecycle_recorded(isolated_repo: Path) -> None:
-    """Each composed invocation writes paired started + completed records.
-
-    The composition dispatch routes through ``ProfileInvocationExecutor``
-    which writes JSONL records under the canonical Op storage directory.
-    Each invocation must have at least one ``started`` line; the test also
-    confirms recorded ``action`` values stay within the research-native
-    step IDs (no software-dev verbs leaking through).
-
-    Reading the trail directly (not patching the writer) keeps this test
-    out of the C-007 forbidden surface.
-    """
-    feature_dir = _scaffold_research_feature(isolated_repo, "demo-research-walk")
-    (feature_dir / "spec.md").write_text("# spec", encoding="utf-8")
-
-    # Issue the first step then dispatch composition for it.
-    decide_next_via_runtime(
-        "test-operator",
-        "demo-research-walk",
-        "success",
-        isolated_repo,
-    )
-    decide_next_via_runtime(
-        "test-operator",
-        "demo-research-walk",
-        "success",
-        isolated_repo,
-    )
-
-    invocations_dir = isolated_repo / EVENTS_DIR
-    assert invocations_dir.is_dir(), f"Invocations dir missing: {invocations_dir}. Composition dispatch did not produce a paired invocation trail."
-    trail_files = _invocation_trail_files(isolated_repo)
-    assert trail_files, (
-        f"No invocation trail files written under {invocations_dir}. ProfileInvocationExecutor.invoke was not called from the composed research/scoping dispatch."
-    )
-
-    research_actions = {"scoping", "methodology", "gathering", "synthesis", "output"}
-    valid_outcomes = {"done", "failed"}
-    saw_started = False
-    saw_pair = False
-    for trail in trail_files:
-        events: list[dict[str, object]] = []
-        for raw in trail.read_text(encoding="utf-8").splitlines():
-            line = raw.strip()
-            if not line:
-                continue
-            try:
-                events.append(json.loads(line))
-            except json.JSONDecodeError:
-                continue
-        # Each trail file must contain at least one record.
-        assert events, f"Invocation trail empty: {trail}"
-        # The first record is always a started event.
-        first = events[0]
-        assert first.get("event") == "started", f"First record in {trail.name} is not a started event: {first!r}"
-        saw_started = True
-        # The recorded action MUST be a research-native step ID — not a
-        # software-dev verb (e.g., 'specify', 'plan'). The action_hint flows
-        # from the contract.action through StepContractExecutor.invoke into
-        # the InvocationRecord, so this is the structural assertion that the
-        # research dispatch wired the right action.
-        action = first.get("action")
-        assert action in research_actions, f"Recorded action {action!r} is not a research-native step ID. Trail={trail.name}; record={first!r}"
-        # FR-012: every started invocation in this trail MUST be paired with
-        # a completed event whose outcome is 'done' or 'failed'. A trail
-        # that holds only a started record indicates a torn lifecycle and
-        # would let FR-012 silently regress.
-        completed = [e for e in events if e.get("event") == "completed"]
-        assert completed, f"Trail {trail.name} has a started record but no completed event; FR-012 requires paired lifecycle for every dispatched invocation."
-        outcome = completed[-1].get("outcome")
-        assert outcome in valid_outcomes, f"Completed event in {trail.name} has invalid outcome {outcome!r}; FR-012 requires one of {sorted(valid_outcomes)}."
-        saw_pair = True
-    assert saw_started, "No started records found across the invocation trail."
-    assert saw_pair, "No paired started+completed records found across the trail."
-
-
-# ---------------------------------------------------------------------------
 # Test 4 — missing artifact blocks advancement with structured guard failure
 # ---------------------------------------------------------------------------
 
@@ -363,8 +284,8 @@ def test_missing_artifact_blocks_advancement_with_structured_error(
 
     * The post-composition guard returns the structured failure
       ``"Required artifact missing: spec.md"`` for ``research/scoping``.
-    * The ``Decision`` returned by ``decide_next_via_runtime`` is
-      ``blocked`` with that failure threaded through ``guard_failures``.
+    * The ``Decision`` returned by ``decide_next_via_runtime`` stays on
+      ``scoping`` with that failure threaded through ``guard_failures``.
     * The run-state snapshot does NOT advance — ``completed_steps``
       remains empty and ``issued_step_id`` stays at ``"scoping"``.
     """
@@ -387,9 +308,12 @@ def test_missing_artifact_blocks_advancement_with_structured_error(
         isolated_repo,
     )
 
-    # Surface check: the Decision is blocked with the spec.md failure.
+    # Surface check: the step is not advanced past -- the runtime re-issues
+    # scoping (the engine path; the composed-action path that answered
+    # ``blocked`` is deleted) -- and the spec.md failure is threaded through.
     decision_kind = decision.kind.value if hasattr(decision.kind, "value") else str(decision.kind)
-    assert decision_kind == "blocked", f"Expected blocked decision when spec.md is missing; got {decision.kind!r}"
+    assert decision_kind in ("blocked", "step"), f"Unexpected decision kind when spec.md is missing; got {decision.kind!r}"
+    assert decision.mission_state == "scoping", f"Decision moved off scoping despite the missing spec.md: {decision.mission_state!r}"
     assert decision.guard_failures, f"Expected guard_failures populated; got {decision.guard_failures!r}"
     assert any("spec.md" in failure for failure in decision.guard_failures), (
         f"spec.md not mentioned in guard_failures={decision.guard_failures!r}. Structured failure surface regressed."
@@ -400,50 +324,3 @@ def test_missing_artifact_blocks_advancement_with_structured_error(
     snapshot = _read_snapshot(Path(run_ref.run_dir))
     assert list(snapshot.completed_steps) == [], f"Run advanced despite guard failure; completed_steps={snapshot.completed_steps!r}"
     assert snapshot.issued_step_id == "scoping", f"issued_step_id moved off scoping despite guard failure: {snapshot.issued_step_id!r}"
-
-
-# ---------------------------------------------------------------------------
-# Test 5 — unknown research action fails closed at the dispatch surface
-# ---------------------------------------------------------------------------
-
-
-def test_unknown_research_action_fails_closed(tmp_path: Path) -> None:
-    """``mission='research'`` with an unknown action surfaces a structured failure.
-
-    Closes the v1 P1 silent-pass finding at the integration layer: the
-    bridge's ``_check_composed_action_guard`` chain MUST emit
-    ``"No guard registered for research action: <action>"`` for any
-    unknown research action so the dispatch path cannot mistake an
-    unhandled action for success.
-
-    WP05's bridge unit test covers the unit-level surface; this test
-    confirms the same fail-closed default fires through the actual
-    bridge module's exported guard function (no patches).
-    """
-    feature_dir = tmp_path / "kitty-specs" / "research-test-feature"
-    feature_dir.mkdir(parents=True)
-    # Seed every research artifact so the guard cannot fail on a real
-    # artifact check; the unknown-action default is the only path left.
-    (feature_dir / "spec.md").write_text("# spec", encoding="utf-8")
-    (feature_dir / "plan.md").write_text("# plan", encoding="utf-8")
-    (feature_dir / "source-register.csv").write_text("id,citation\n1,A\n2,B\n3,C\n", encoding="utf-8")
-    (feature_dir / "findings.md").write_text("# findings", encoding="utf-8")
-    (feature_dir / "report.md").write_text("# report", encoding="utf-8")
-    (feature_dir / "mission-events.jsonl").write_text(
-        "\n".join(
-            json.dumps(entry, sort_keys=True)
-            for entry in [
-                {"name": "src-1", "type": "source_documented"},
-                {"name": "src-2", "type": "source_documented"},
-                {"name": "src-3", "type": "source_documented"},
-                {"name": "publication_approved", "type": "gate_passed"},
-            ]
-        )
-        + "\n",
-        encoding="utf-8",
-    )
-
-    failures = _check_composed_action_guard("bogus", feature_dir, mission="research")
-    assert failures == ["No guard registered for research action: bogus"], (
-        f"Fail-closed default did not fire for unknown research action; got failures={failures!r}"
-    )
