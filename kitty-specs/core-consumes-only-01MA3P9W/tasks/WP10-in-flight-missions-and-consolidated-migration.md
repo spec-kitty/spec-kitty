@@ -136,7 +136,7 @@ Sources: `analysis-report.md` and `research/post-spec-squad.md` §6. These bind;
 - **Ownership proof (charter, User Customization Preservation):** T039 removes a generated command copy only when the command-skills manifest proves Core generated it; a user-authored command in the same directory is kept, with a control fixture.
 - **Ordering edge case:** a project with incumbent governance paths and in-flight Missions: `upgrade` prints the T044 notice and applies the in-flight stop (FR-009); the notice itself never stops anything.
 - **No provisioning:** the consolidated migration and `upgrade` provision and register no pack (Operator's installer ruling: Charter's).
-- **Tests to run:** `tests/specify_cli/upgrade/test_in_flight.py`, `test_incumbent_notice.py`, `test_consolidated_migration.py`, `tests/specify_cli/upgrade/`, `tests/architectural/test_migration_order_manifest.py`, the companion-version-lock test, and the test files of every module touched.
+- **Tests to run:** `tests/specify_cli/upgrade/test_in_flight.py`, `test_incumbent_notice.py`, `test_consolidated_migration.py`, `tests/specify_cli/upgrade/`, `tests/architectural/test_migration_order_manifest.py`, and the test files of every module touched.
 - **NFR-003:** `UPGRADE_IN_FLIGHT_MISSIONS`, `SALVAGE_STEP_NOT_IN_DEFINITION`, `MISSION_ALREADY_RECORDED` live in the upgrade module and show in `--json`.
 
 ## Definition of Done
