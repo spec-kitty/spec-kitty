@@ -20,6 +20,8 @@ root and the seam resolves for real against the on-disk fixture.
 
 from __future__ import annotations
 
+import re
+import shutil
 import subprocess
 from pathlib import Path
 from unittest.mock import patch
@@ -29,6 +31,7 @@ import typer
 from typer.testing import CliRunner
 
 from specify_cli.cli.commands import research as research_mod
+from tests._support.mission_definition import PINNED_DEFINITIONS, record_mission_type
 
 pytestmark = [pytest.mark.integration, pytest.mark.git_repo, pytest.mark.regression]
 
@@ -81,9 +84,24 @@ def _write_meta(feature_dir: Path, meta: dict[str, object]) -> None:
     _write_meta_canonical(feature_dir / "meta.json", meta)
 
 
+def _supply_csv_templates(primary_dir: Path) -> None:
+    """Put the research CSV templates in the Mission's recorded definition.
+
+    The pinned Open Packs research definition ships them but does not link
+    them (open-packs#427), so recording it does not carry them; this stands in
+    for a definition whose pack links them. Core does not compensate.
+    """
+    for rel in (EVIDENCE_LOG_CSV, SOURCE_REGISTER_CSV):
+        target = primary_dir / "mission-type" / "templates" / rel
+        target.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(PINNED_DEFINITIONS / "research" / "templates" / rel, target)
+    _git(primary_dir.parents[1], "add", "-A")
+    _git(primary_dir.parents[1], "commit", "-qm", "supply the research CSV templates")
+
+
 def _seed_mission(repo_root: Path, *, mission_type: str = "software-dev") -> Path:
-    """Seed a flattened (SINGLE_BRANCH) mission with a FILLED primary plan and
-    no research artifacts yet. Returns the primary mission dir."""
+    """Seed a flattened (SINGLE_BRANCH) mission with a FILLED primary plan, its
+    recorded definition and no research artifacts yet. Returns the primary mission dir."""
     from mission_runtime import MissionTopology
 
     _init_repo(repo_root)
@@ -97,6 +115,7 @@ def _seed_mission(repo_root: Path, *, mission_type: str = "software-dev") -> Pat
     primary_dir = repo_root / "kitty-specs" / SLUG_WITH_MID8
     _write_meta(primary_dir, meta)
     (primary_dir / "plan.md").write_text(FILLED_PLAN, encoding="utf-8")
+    record_mission_type(primary_dir, mission_type)
     _git(repo_root, "add", "-A")
     _git(repo_root, "commit", "-qm", "seed mission")
     return primary_dir
@@ -133,9 +152,12 @@ def test_plain_research_does_not_fabricate_any_asset(tmp_path: Path) -> None:
     for rel in ALL_FOUR_ASSETS:
         dest = primary_dir / rel
         assert not dest.exists(), f"{rel} was fabricated (0-byte 'ready' artifact) though no template resolves"
-    # Honest reporting (T022): a clear "no template" outcome, not a false
-    # green "N artifacts ready" success claim.
-    assert "no research template" in result.output.lower(), result.output
+    # Honest reporting (T022, round-7 ruling): each missing template is named
+    # as not supplied by the recorded definition -- not a false green
+    # "N artifacts ready" claim, and not a silent no-op.
+    text = " ".join(re.sub(r"[│╭╮╰╯─├└●○]", " ", result.output).split())
+    assert "is not supplied by the Mission's recorded definition" in text, result.output
+    assert "templates/research-template.md" in text, result.output
 
 
 # --------------------------------------------------------------------------- #
@@ -191,10 +213,8 @@ def test_no_force_rerun_preserves_existing_user_content(tmp_path: Path, asset_re
 # --------------------------------------------------------------------------- #
 def test_csv_template_resolves_for_research_mission_type_copies_real_content(tmp_path: Path) -> None:
     primary_dir = _seed_mission(tmp_path, mission_type="research")
-    # #5254/FR-006: the canonical resolver's PACKAGE_DEFAULT tier ships the
-    # research mission's real CSV templates directly — isolated HOME (the
-    # suite's autouse per-worker isolation) means no other tier can satisfy
-    # this resolution, so a successful copy proves the package-default tier.
+    # The CSV templates come only from the Mission's recorded definition (FR-003).
+    _supply_csv_templates(primary_dir)
 
     result = _run_research(tmp_path)
 
@@ -223,8 +243,7 @@ def test_csv_template_resolves_for_research_mission_type_copies_real_content(tmp
 # --------------------------------------------------------------------------- #
 def test_rerun_without_force_reports_preserved_not_no_template(tmp_path: Path) -> None:
     primary_dir = _seed_mission(tmp_path, mission_type="research")
-    # #5254/FR-006: relies on the canonical resolver's PACKAGE_DEFAULT tier
-    # (isolated HOME, see the sibling test above).
+    _supply_csv_templates(primary_dir)
 
     first = _run_research(tmp_path)
     assert first.exit_code == 0, first.output

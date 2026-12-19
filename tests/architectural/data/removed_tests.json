@@ -5734,6 +5734,21 @@
       "subject": "agent retrospect synthesize in the reject/fix/next smoke",
       "reason": "`agent retrospect synthesize` is removed (WP02); the reject -> fix -> next part of the smoke stays",
       "work_package": "WP02"
+    },
+    {
+      "file": "tests/integration/retrospective/test_opt_out.py",
+      "kind": "retired",
+      "subject": "the .kittify/config.yaml retrospective.enabled opt-out",
+      "reason": "Operator ruling round 7: the opt-out is dropped; whether a retrospective runs is decided by governance or the operator's discretion, and Core no longer reads retrospective.enabled (WP11 states the loss)",
+      "work_package": "WP02"
+    },
+    {
+      "file": "tests/specify_cli/cli/commands/test_research_templates.py",
+      "test": "test_project_override_wins_over_pack_default",
+      "kind": "retired",
+      "subject": "project override and package-default tiers for the research scaffold",
+      "reason": "research scaffolds only the templates the Mission's recorded definition supplies (FR-003, round-7 ruling: Core does not compensate); there is no override or package tier to win",
+      "work_package": "WP02"
     }
   ]
 }

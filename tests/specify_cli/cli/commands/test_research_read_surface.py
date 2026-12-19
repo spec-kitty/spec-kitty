@@ -36,6 +36,7 @@ Discipline (NFR-002 / standing memory):
 
 from __future__ import annotations
 
+import shutil
 from pathlib import Path
 from unittest.mock import patch
 
@@ -43,6 +44,7 @@ import pytest
 from typer.testing import CliRunner
 
 from specify_cli.cli.commands import research as research_mod
+from tests._support.mission_definition import PINNED_DEFINITIONS, record_mission_type
 
 pytestmark = [pytest.mark.integration, pytest.mark.git_repo]
 
@@ -92,26 +94,28 @@ def _init_repo(repo_root: Path) -> None:
     _git(repo_root, "config", "user.email", "research@example.test")
     _git(repo_root, "config", "user.name", "Research Gate")
     _git(repo_root, "commit", "--allow-empty", "-qm", "init")
-    # A generic template so the artifacts this file's tests use as a
-    # placement/routing signal actually get created — mission
-    # ownership-boundary-overwrite-hardening-01M35ER3/#4926 stopped
-    # ``research`` from fabricating a 0-byte research.md when NO template
-    # resolves at all, which this fixture's typeless/``software-dev`` mission
-    # otherwise never has. These tests are about primary-vs-coord placement
-    # and handle canonicalization, not the fabrication policy, so a real
-    # generic template preserves their original intent.
-    # #5254/FR-006: the canonical resolver's LEGACY tier reads
-    # `.kittify/templates/{name}` where `{name}` is the SHIPPED template
-    # filename (`research-template.md` / `data-model-template.md`), not the
-    # destination filename — re-seeded under the shipped names.
-    templates_dir = repo_root / ".kittify" / "templates"
-    templates_dir.mkdir(parents=True, exist_ok=True)
-    (templates_dir / "research-template.md").write_text("# Research\n\nSeeded template content.\n", encoding="utf-8")
-    (templates_dir / "data-model-template.md").write_text("# Data Model\n\nSeeded template content.\n", encoding="utf-8")
-    research_templates_dir = templates_dir / "research"
-    research_templates_dir.mkdir(parents=True, exist_ok=True)
-    (research_templates_dir / "evidence-log.csv").write_text("timestamp,source_type,citation,key_finding,confidence,notes\n", encoding="utf-8")
-    (research_templates_dir / "source-register.csv").write_text("source_id,citation,url,accessed_date,relevance,status\n", encoding="utf-8")
+
+
+def _record_with_templates(primary_dir: Path) -> None:
+    """Record the research definition in ``primary_dir`` with the research templates supplied.
+
+    The artifacts these tests use as a placement/routing signal are created only
+    from templates the Mission's recorded definition supplies (FR-003; #4926
+    forbids a 0-byte fabrication otherwise). These tests are about
+    primary-vs-coord placement and handle canonicalization, so the recorded copy
+    carries the templates (the pinned Open Packs definition does not link them,
+    open-packs#427).
+    """
+    record_mission_type(primary_dir, "research")
+    for rel in (
+        Path("research-template.md"),
+        Path("data-model-template.md"),
+        Path("research") / "evidence-log.csv",
+        Path("research") / "source-register.csv",
+    ):
+        target = primary_dir / "mission-type" / "templates" / rel
+        target.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(PINNED_DEFINITIONS / "research" / "templates" / rel, target)
 
 
 def _write_meta(feature_dir: Path, meta: dict[str, object]) -> None:
@@ -140,6 +144,7 @@ def _seed_coord_topology(repo_root: Path) -> tuple[Path, Path]:
     primary_dir = repo_root / "kitty-specs" / SLUG_WITH_MID8
     _write_meta(primary_dir, meta)
     (primary_dir / "plan.md").write_text(FILLED_PLAN, encoding="utf-8")
+    _record_with_templates(primary_dir)
     _git(repo_root, "add", "-A")
     _git(repo_root, "commit", "-qm", "author primary plan")
 
@@ -267,6 +272,7 @@ def test_research_flattened_mission_reads_and_scaffolds_primary(tmp_path: Path) 
     primary_dir = tmp_path / "kitty-specs" / SLUG_WITH_MID8
     _write_meta(primary_dir, meta)
     (primary_dir / "plan.md").write_text(FILLED_PLAN, encoding="utf-8")
+    _record_with_templates(primary_dir)
     _git(tmp_path, "add", "-A")
     _git(tmp_path, "commit", "-qm", "author primary plan (flattened)")
 

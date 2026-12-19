@@ -1,9 +1,10 @@
-"""#5254 (FR-005/FR-006/FR-007, US2/SC-002): `spec-kitty research` must scaffold
-`research.md` and `data-model.md` for a research-type mission from the research
-pack's SHIPPED templates, resolved through the canonical 6-tier resolver
-(`specify_cli.runtime.resolver.resolve_template`) — not the legacy 5-tier
-`core.project_resolver.resolve_template_path`, which has no package-default
-tier and asks for filenames the pack does not ship.
+"""#5254 (FR-005/FR-006/FR-007, US2/SC-002): `spec-kitty research` scaffolds
+`research.md`, `data-model.md` and the research CSVs from the templates the
+Mission's recorded definition supplies (core-consumes-only FR-003; round-7
+ruling: Core does not compensate for a template the definition lacks, and says
+plainly which one is missing). The pinned Open Packs research definition ships
+these templates but does not link them (open-packs#427), so the positive
+fixtures supply them in the recorded copy.
 
 RED-first (ADR 2026-07-17-1): against the pre-fix `research.py` (asking the
 legacy resolver for `research.md` / `data-model.md` verbatim, which no tier —
@@ -17,6 +18,8 @@ mirroring `test_research_preservation.py`'s harness.
 
 from __future__ import annotations
 
+import re
+import shutil
 import subprocess
 from pathlib import Path
 from unittest.mock import patch
@@ -26,11 +29,19 @@ import typer
 from typer.testing import CliRunner
 
 from specify_cli.cli.commands import research as research_mod
+from tests._support.mission_definition import PINNED_DEFINITIONS, record_mission_type
 
 pytestmark = [pytest.mark.integration, pytest.mark.git_repo]
 
-_REPO_ROOT = Path(__file__).resolve().parents[4]
-_RESEARCH_PACK_TEMPLATES = _REPO_ROOT / "packs" / "built-in" / "missions" / "research" / "templates"
+_RESEARCH_PACK_TEMPLATES = PINNED_DEFINITIONS / "research" / "templates"
+#: The templates ``research`` scaffolds, relative to the definition's ``templates/``.
+_TEMPLATES = (
+    Path("research-template.md"),
+    Path("data-model-template.md"),
+    Path("research") / "evidence-log.csv",
+    Path("research") / "source-register.csv",
+)
+_NOT_SUPPLIED = "is not supplied by the Mission's recorded definition"
 
 # Production-shaped identity: a 26-char Crockford-alphabet ULID + its 8-char mid8.
 MISSION_ID = "01KVW9RSRCHTEMPLATES0TESTA"
@@ -86,11 +97,19 @@ def _write_meta(feature_dir: Path, meta: dict[str, object]) -> None:
     _write_meta_canonical(feature_dir / "meta.json", meta)
 
 
-def _seed_mission(repo_root: Path, *, mission_type: str = "research") -> Path:
-    """Seed a flattened (SINGLE_BRANCH) mission with a FILLED primary plan and
-    no research artifacts yet. Returns the primary mission dir. The global
-    tier is empty (``_empty_global_home``), so absent a project override only
-    the package-default tier can satisfy a resolution."""
+def _supply_templates(primary_dir: Path) -> None:
+    """Put the four research templates in the Mission's recorded definition (as a linking pack would)."""
+    for rel in _TEMPLATES:
+        target = primary_dir / "mission-type" / "templates" / rel
+        target.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(_RESEARCH_PACK_TEMPLATES / rel, target)
+
+
+def _seed_mission(repo_root: Path, *, mission_type: str = "research", supply: bool = True) -> Path:
+    """Seed a flattened (SINGLE_BRANCH) mission with a FILLED primary plan, its
+    recorded definition and no research artifacts yet. Returns the primary
+    mission dir. ``supply`` puts the research templates in the recorded copy
+    (research only)."""
     from mission_runtime import MissionTopology
 
     _init_repo(repo_root)
@@ -104,9 +123,23 @@ def _seed_mission(repo_root: Path, *, mission_type: str = "research") -> Path:
     primary_dir = repo_root / "kitty-specs" / SLUG_WITH_MID8
     _write_meta(primary_dir, meta)
     (primary_dir / "plan.md").write_text(FILLED_PLAN, encoding="utf-8")
+    record_mission_type(primary_dir, mission_type)
+    if supply and mission_type == "research":
+        _supply_templates(primary_dir)
     _git(repo_root, "add", "-A")
     _git(repo_root, "commit", "-qm", "seed mission")
     return primary_dir
+
+
+def _plain(output: str) -> str:
+    return " ".join(re.sub(r"[│╭╮╰╯─├└●○]", " ", output).split())
+
+
+def _assert_each_missing_template_named(output: str) -> None:
+    text = _plain(output)
+    assert _NOT_SUPPLIED in text, output
+    for rel in _TEMPLATES:
+        assert (Path("templates") / rel).as_posix() in text, f"{rel} not named as missing:\n{output}"
 
 
 def _run_research(repo_root: Path, *, force: bool = False):  # type: ignore[no-untyped-def]
@@ -127,9 +160,9 @@ def _run_research(repo_root: Path, *, force: bool = False):  # type: ignore[no-u
 
 
 # --------------------------------------------------------------------------- #
-# Positive control (SC-002): a research mission scaffolds all 4 advertised
-# artifacts from the shipped templates, each non-empty and byte-identical to
-# the pack default.
+# Positive control (SC-002): a research mission whose recorded definition
+# supplies the templates scaffolds all 4 artifacts, each non-empty and
+# byte-identical to the supplied template.
 # --------------------------------------------------------------------------- #
 def test_research_mission_scaffolds_all_four_shipped_templates(tmp_path: Path) -> None:
     primary_dir = _seed_mission(tmp_path, mission_type="research")
@@ -149,12 +182,28 @@ def test_research_mission_scaffolds_all_four_shipped_templates(tmp_path: Path) -
         assert dest.exists(), f"{dest_rel} was not created"
         dest_bytes = dest.read_bytes()
         assert len(dest_bytes) > 0, f"{dest_rel} is empty"
-        assert dest_bytes == template_path.read_bytes(), f"{dest_rel} does not match the shipped template {template_path}"
+        assert dest_bytes == template_path.read_bytes(), f"{dest_rel} does not match the supplied template {template_path}"
+
+
+# --------------------------------------------------------------------------- #
+# Round-7 ruling: a research Mission whose recorded definition supplies none of
+# the templates (the pinned definition as Open Packs links it) scaffolds
+# nothing and names each missing template. Control: the test above.
+# --------------------------------------------------------------------------- #
+def test_research_mission_names_each_template_its_definition_does_not_supply(tmp_path: Path) -> None:
+    primary_dir = _seed_mission(tmp_path, mission_type="research", supply=False)
+
+    result = _run_research(tmp_path)
+
+    assert result.exit_code == 0, result.output
+    for rel in (RESEARCH_MD, DATA_MODEL_MD, EVIDENCE_LOG_CSV, SOURCE_REGISTER_CSV):
+        assert not (primary_dir / rel).exists(), f"{rel} was fabricated though the definition supplies no template"
+    _assert_each_missing_template_named(result.output)
 
 
 # --------------------------------------------------------------------------- #
 # Negative control (SC-003): a software-dev mission creates 0 files and
-# reports truthfully that no template exists.
+# names each research template its definition does not supply.
 # --------------------------------------------------------------------------- #
 def test_software_dev_mission_creates_nothing(tmp_path: Path) -> None:
     primary_dir = _seed_mission(tmp_path, mission_type="software-dev")
@@ -164,7 +213,7 @@ def test_software_dev_mission_creates_nothing(tmp_path: Path) -> None:
     assert result.exit_code == 0, result.output
     for rel in (RESEARCH_MD, DATA_MODEL_MD, EVIDENCE_LOG_CSV, SOURCE_REGISTER_CSV):
         assert not (primary_dir / rel).exists(), f"{rel} was fabricated for a software-dev mission"
-    assert "no research template" in result.output.lower(), result.output
+    _assert_each_missing_template_named(result.output)
 
 
 # --------------------------------------------------------------------------- #
@@ -184,29 +233,8 @@ def test_preexisting_research_md_untouched_without_force(tmp_path: Path) -> None
 
 
 # --------------------------------------------------------------------------- #
-# Squad fold (a): a project override at .kittify/overrides/templates/ wins
-# over the pack default (tier 1 > tier 6).
-# --------------------------------------------------------------------------- #
-def test_project_override_wins_over_pack_default(tmp_path: Path) -> None:
-    primary_dir = _seed_mission(tmp_path, mission_type="research")
-    override_dir = tmp_path / ".kittify" / "overrides" / "templates"
-    override_dir.mkdir(parents=True, exist_ok=True)
-    override_content = "# Overridden research template\n\nProject-specific override.\n"
-    (override_dir / "research-template.md").write_text(override_content, encoding="utf-8")
-
-    result = _run_research(tmp_path)
-
-    assert result.exit_code == 0, result.output
-    dest = primary_dir / RESEARCH_MD
-    assert dest.exists()
-    assert dest.read_text(encoding="utf-8") == override_content, "override tier did not win over the pack default"
-
-
-# --------------------------------------------------------------------------- #
-# Squad fold (b): a typeless mission (get_mission_type returns "") resolves
-# through the mission-independent tiers only (never a blank/nonsensical
-# "missions//templates" segment) and, absent any override/legacy seed,
-# reports "no template" exactly like software-dev.
+# Squad fold (b): a typeless mission that recorded no definition scaffolds
+# nothing and names each template as not supplied, like software-dev.
 # --------------------------------------------------------------------------- #
 def test_typeless_mission_reports_no_template(tmp_path: Path) -> None:
     from mission_runtime import MissionTopology
@@ -230,7 +258,7 @@ def test_typeless_mission_reports_no_template(tmp_path: Path) -> None:
     assert result.exit_code == 0, result.output
     for rel in (RESEARCH_MD, DATA_MODEL_MD, EVIDENCE_LOG_CSV, SOURCE_REGISTER_CSV):
         assert not (primary_dir / rel).exists(), f"{rel} was fabricated for a typeless mission"
-    assert "no research template" in result.output.lower(), result.output
+    _assert_each_missing_template_named(result.output)
 
 
 # --------------------------------------------------------------------------- #
@@ -240,20 +268,20 @@ def test_typeless_mission_reports_no_template(tmp_path: Path) -> None:
 def test_resolve_research_template_found(tmp_path: Path) -> None:
     from specify_cli.cli.commands.research import _resolve_research_template
 
-    resolved = _resolve_research_template(Path("research-template.md"), tmp_path, "research")
+    primary_dir = _seed_mission(tmp_path, mission_type="research", supply=True)
 
-    assert resolved is not None
-    assert resolved.is_file()
-    assert resolved == _RESEARCH_PACK_TEMPLATES / "research-template.md"
+    resolved = _resolve_research_template(Path("research-template.md"), primary_dir)
+
+    assert resolved == primary_dir / "mission-type" / "templates" / "research-template.md"
+    assert resolved.read_bytes() == (_RESEARCH_PACK_TEMPLATES / "research-template.md").read_bytes()
 
 
 def test_resolve_research_template_not_found(tmp_path: Path) -> None:
     from specify_cli.cli.commands.research import _resolve_research_template
 
-    (tmp_path / ".kittify").mkdir(parents=True, exist_ok=True)
-    resolved = _resolve_research_template(Path("research-template.md"), tmp_path, "software-dev")
+    primary_dir = _seed_mission(tmp_path, mission_type="research", supply=False)
 
-    assert resolved is None
+    assert _resolve_research_template(Path("research-template.md"), primary_dir) is None
 
 
 # --------------------------------------------------------------------------- #

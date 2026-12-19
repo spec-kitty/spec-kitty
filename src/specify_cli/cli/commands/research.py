@@ -66,6 +66,14 @@ class _AssetOutcome:
 _PRESERVED_EXISTING_REASONS = frozenset({"unauthorized", "would-truncate-to-empty"})
 
 
+#: Skip reason of an asset whose template the Mission's recorded definition does not supply.
+_NOT_SUPPLIED_REASON = "template-not-supplied"
+#: Said for each such asset: the missing template, and that the definition does not supply it.
+_TEMPLATE_NOT_SUPPLIED = "{template} is not supplied by the Mission's recorded definition; {dest} was not scaffolded"
+#: Said when no asset was scaffolded because the definition supplies none of their templates.
+_NONE_SUPPLIED = "The Mission's recorded definition supplies none of the research templates; nothing created"
+
+
 def _has_preserved_existing(skipped: list[tuple[Path, str, str]]) -> bool:
     """True when at least one skip was a preserve-existing refusal rather
     than a genuine no-template-resolved case (#4926)."""
@@ -103,7 +111,16 @@ def _write_research_asset(
     """
     dest_path = planning_dir / dest_rel
     template_path = _resolve_research_template(template_rel, planning_dir)
-    substantive = template_path is not None and template_path.is_file()
+    if template_path is None:
+        # The recorded definition supplies only what its pack links; Core does
+        # not compensate for a template it lacks (round-7 ruling). Say so plainly.
+        return _AssetOutcome(
+            dest_rel,
+            created=False,
+            diagnostic=_TEMPLATE_NOT_SUPPLIED.format(template=(Path("templates") / template_rel).as_posix(), dest=dest_rel.as_posix()),
+            reason=_NOT_SUPPLIED_REASON,
+        )
+    substantive = template_path.is_file()
     dest_path.parent.mkdir(parents=True, exist_ok=True)
 
     verdict = guard_destructive_overwrite(
@@ -366,7 +383,7 @@ def research(
         # template ships for this mission type".
         tracker.skip("research-csv", "Existing research CSV template(s) preserved; re-run with --force to overwrite")
     else:
-        tracker.skip("research-csv", f"No research CSV template for mission type '{mission_display}'")
+        tracker.skip("research-csv", "; ".join(diagnostic for _rel, diagnostic, _reason in csv_skipped))
 
     tracker.start("summary")
     if created_paths:
@@ -376,7 +393,7 @@ def research(
         # genuine "no template resolved anywhere" case — say so honestly.
         tracker.skip("summary", "Existing research artifact(s) preserved (not overwritten) — re-run with --force")
     else:
-        tracker.skip("summary", f"No research template for mission type '{mission_display}' — nothing created")
+        tracker.skip("summary", _NONE_SUPPLIED)
 
     console.print(tracker.render())
 
@@ -416,7 +433,7 @@ def research(
                 "Re-run with [cyan]--force[/cyan] to overwrite them."
             )
         else:
-            headline = f"No research template for mission type '{mission_display}'. Nothing was created; any existing files were preserved unchanged."
+            headline = f"{_NONE_SUPPLIED}; any existing files were preserved unchanged."
         console.print(
             Panel(
                 headline + "\n\n" + (skipped_lines or "No assets processed."),
