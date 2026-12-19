@@ -162,6 +162,8 @@ Sources: `analysis-report.md`, `research/post-spec-squad.md` §6–§7. These bi
 - **`analyze` and governance (Operator ruling 2026-12-18, round 5).** `analyze` gets governance input only through this WP's one step-scoped consultation (T043), like any other step. Ungoverned: its report says plainly "no provider established: no governance alignment checked". Core keeps no charter-alignment or severity rule of its own; a rule such as "governance conflicts are CRITICAL" lives in the governance material the provider returns.
 - **Thin profile read (Operator ruling 2026-12-18, round 5).** Add `spec-kitty agent profile show <id>`: governed, it asks the provider for that profile and prints it (human and `--json`); with no provider it says "no provider established" and exits non-zero with `CHARTER_PROVIDER_NOT_ESTABLISHED`; an unavailable provider follows the `on_unavailable` ruling (refuse). No local profile store, no list or browse. Append both `agent profile` (group) and `agent profile show` to `tests/architectural/data/added_commands.json` (see T045). Test with the contract double: provider answers, provider absent, provider unavailable.
 
+- **Complementary routes (Operator qualification, 2026-12-19).** T043 is how Core delivers the governance it consults for a step; it is not the exclusive route. Rendered guidance must not tell the agent that Core's rendering is the only governance it may use, nor discourage consulting Charter directly or using native guidance. The analyze no-provider line states only that *Core* checked no alignment; it does not claim no governance exists elsewhere. Severity and alignment semantics stay in governance material.
+
 ## Definition of Done
 
 - [ ] FR-012, FR-017, NFR-002 tests pass with controls, through the CLI.
