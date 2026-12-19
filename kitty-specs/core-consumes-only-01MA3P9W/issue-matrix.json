@@ -36,6 +36,18 @@
       "verdict": "not-applicable",
       "wp": null
     },
+    "#4759": {
+      "evidence_ref": "#4759: P0 template-preservation fix; cited as the guarantee WP02's preservation tests protect; no new work owed beyond keeping its tests green",
+      "fr": null,
+      "nfr": null,
+      "repo": null,
+      "sc": null,
+      "scope": null,
+      "source_file": null,
+      "title": null,
+      "verdict": "not-applicable",
+      "wp": null
+    },
     "#4931": {
       "evidence_ref": "#4931: P0 template-preservation fix; cited as the guarantee WP02's preservation tests protect; no new work owed beyond keeping its tests green",
       "fr": null,
