@@ -352,3 +352,6 @@ site/.beoe-cache/
 .cursor/rules/spec-kitty.mdc
 .opencode/command/spec-kitty.*
 # <<< Spec Kitty agent files <<<
+
+# Generated Charter client (First Contact): made from client.lock.yaml by scripts/charter_service/generate_client.py
+src/specify_cli/charter_service/generated/
