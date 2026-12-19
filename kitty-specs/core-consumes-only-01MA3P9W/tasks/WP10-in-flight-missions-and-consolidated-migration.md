@@ -46,7 +46,6 @@ owned_files:
 - tests/specify_cli/upgrade/test_incumbent_notice.py
 - tests/specify_cli/upgrade/test_consolidated_migration.py
 - pyproject.toml
-- packages/spec-kitty-services/pyproject.toml
 - uv.lock
 - src/specify_cli/cli/commands/upgrade.py
 - src/specify_cli/upgrade/migrations/order_manifest.txt
@@ -132,12 +131,12 @@ Register the new command and the manifest entry with one-line out-of-map edits (
 
 Sources: `analysis-report.md` and `research/post-spec-squad.md` §6. These bind; where they differ from the subtasks above, they win.
 
-- **Version (Operator ruling 2026-12-18, overriding the charter's no-version-numbers rule for this Mission):** set `pyproject.toml` to `4.0.0`; the consolidated migration targets `4.0.0` (the registry treats the installed version as an upper bound, so `4.0.0rc10` would never select it). Add the order-manifest entry. The bump also covers the `spec-kitty-services` extra pin in `pyproject.toml`, `packages/spec-kitty-services/pyproject.toml` (`tests/cross_cutting/packaging/test_companion_version_lock.py`), `uv.lock` (CI runs `uv lock --check`; regenerate with `uv lock`), and `scripts/release/validate_release.py` if it checks the version (out-of-map edit with rationale if so). Run the companion-version-lock test.
+- **Version (Operator ruling 2026-12-18, overriding the charter's no-version-numbers rule for this Mission):** set `pyproject.toml` to `4.0.0`; the consolidated migration targets `4.0.0` (the registry treats the installed version as an upper bound, so `4.0.0rc10` would never select it). Add the order-manifest entry. The bump also covers `uv.lock` (CI runs `uv lock --check`; regenerate with `uv lock`) and `scripts/release/validate_release.py` if it checks the version (out-of-map edit with rationale if so). **Companion retired (Operator decision 2026-12-19, Core docs session's PR):** the `spec-kitty-services` extra, `packages/spec-kitty-services` and their version-lock test are being removed; do not edit them. If that PR has landed, rebase on it and touch nothing of the companion. If it is still open when WP10 runs, keep the companion in lock-step for now (bump the `services` extra pin and `packages/spec-kitty-services/pyproject.toml` to 4.0.0 so `tests/cross_cutting/packaging/test_companion_version_lock.py` stays green, and run that test), and say so in the WP history; the retirement PR then removes them.
 - **`upgrade --in-flight`** edits `cli/commands/upgrade.py` (WP04's file; WP04 is done before this WP). Append `{path: "upgrade", option: "--in-flight", wp: WP10}` and `{path: "mission-type record", wp: WP10}` to `added_commands.json` (out-of-map edit of WP06's file; one-line rationale), and re-run WP05's T022(b) check.
 - **Ownership proof (charter, User Customization Preservation):** T039 removes a generated command copy only when the command-skills manifest proves Core generated it; a user-authored command in the same directory is kept, with a control fixture.
 - **Ordering edge case:** a project with incumbent governance paths and in-flight Missions: `upgrade` prints the T044 notice and applies the in-flight stop (FR-009); the notice itself never stops anything.
 - **No provisioning:** the consolidated migration and `upgrade` provision and register no pack (Operator's installer ruling: Charter's).
-- **Tests to run:** `tests/specify_cli/upgrade/test_in_flight.py`, `test_incumbent_notice.py`, `test_consolidated_migration.py`, `tests/specify_cli/upgrade/`, `tests/architectural/test_migration_order_manifest.py`, the companion-version-lock test, and the test files of every module touched.
+- **Tests to run:** `tests/specify_cli/upgrade/test_in_flight.py`, `test_incumbent_notice.py`, `test_consolidated_migration.py`, `tests/specify_cli/upgrade/`, `tests/architectural/test_migration_order_manifest.py`, and the test files of every module touched.
 - **NFR-003:** `UPGRADE_IN_FLIGHT_MISSIONS`, `SALVAGE_STEP_NOT_IN_DEFINITION`, `MISSION_ALREADY_RECORDED` live in the upgrade module and show in `--json`.
 
 ## Definition of Done
@@ -146,7 +145,7 @@ Sources: `analysis-report.md` and `research/post-spec-squad.md` §6. These bind;
 - [ ] `pyproject.toml` at 4.0.0 and the migration selected on an rc9 fixture.
 - [ ] User-authored command kept beside removed generated copies.
 - [ ] T044 notice lists exactly the existing paths in human and `--json` output, files unchanged, no stop and no stored state.
-- [ ] Services pin, companion `pyproject.toml` and `uv.lock` agree with 4.0.0.
+- [ ] `pyproject.toml` and `uv.lock` agree with 4.0.0; no companion edits.
 
 ## Risks
 

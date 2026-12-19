@@ -123,7 +123,7 @@ Purpose: make every later check non-circular (squad post-tasks, reviewer HIGH 1)
 - `cli_tree_base.json`: the full CLI command tree (every command and subcommand path);
 - `removed_commands.json`: the commands this Mission removes, from `contracts/cli-surface.md` "Removed" (the `charter` subcommands other than `context`, `doctor charter-packs`, profile-health checks, `agent retrospect synthesize` and any other command whose only backend is deleted; list each with its reason);
 - `deletion_set.json`: the modules deleted (below) and the entry points the symbol census looks for.
-A command dropped later that is not in `removed_commands.json` fails WP05's check.
+A command dropped later that is in neither `removed_commands.json` nor `removed_commands_post_t001.json` (Operator-ruled later removals, each with its ruling) fails WP05's check.
 
 ### Subtask T002 – Move Core-owned assets and utilities with `git mv`
 

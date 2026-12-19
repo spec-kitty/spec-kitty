@@ -4,15 +4,15 @@ artifact_type: spec-kitty.analysis-report
 command: /spec-kitty.analyze
 mission_slug: core-consumes-only-01MA3P9W
 mission_id: 01MA3P9WBX76V126GXP3PZ0XTM
-generated_at: '2026-12-19T05:09:30.243076+00:00'
+generated_at: '2026-12-19T07:33:34.698461+00:00'
 analyzer_agent: unknown
 input_artifacts:
   spec.md:
     path: .worktrees/core-consumes-only-01MA3P9W-coord/kitty-specs/core-consumes-only-01MA3P9W/spec.md
-    sha256: 500a8c2715e9deefc2eb187694e6d35348d7da1b741afc985e3a5648fd09e5eb
+    sha256: b74606e871e6914093e8ee805b530616a9ca3d8d1d02b0aadffe6b75e69c9899
   plan.md:
     path: .worktrees/core-consumes-only-01MA3P9W-coord/kitty-specs/core-consumes-only-01MA3P9W/plan.md
-    sha256: 309c20498fa95e4fa089d000b3c204a5a2e21ba104ea9f846763a965067ea04f
+    sha256: 468d5be0735d51cc18e46a16a768f8040e900599ec68f366ddf2b9c1a6cd91e7
   tasks.md:
     path: .worktrees/core-consumes-only-01MA3P9W-coord/kitty-specs/core-consumes-only-01MA3P9W/tasks.md
     sha256: 297cb6516a6581a5654d6ac835144457001c332254af5a5cbed754ef3a739a1a
@@ -21,144 +21,105 @@ input_artifacts:
     sha256: d58f748015232674f41d64801e4e0f05f4b91771ac76b50a608eab48d6a42996
 verdict: ready
 issue_counts:
-  critical: 0
   medium: 0
-  low: 0
+  critical: 0
   high: 0
+  low: 0
   info: 0
 findings: []
 ---
 
-## Specification Analysis Report (v7, recorded gate)
+## Specification Analysis Report (v9, recorded gate)
 
-Analysis v6 of the current planning artifacts (verdict ready: 0 critical, 0 high, 1 medium, 6 low), plus commit `ea1eed8a`, which resolved its seven open findings. Each edit was applied with a check that the target text existed and changed, and finalize-tasks passed afterwards.
+Analysis v8 (incremental over the planning commits after v7; verdict ready: 0 critical, 0 high, 4 medium, 5 low), plus the coordinator's follow-up commit, which resolved all nine findings. Every edit was applied with a check that the target text existed; finalize-tasks passed afterwards.
 
-| v6 ID | Severity then | Resolution in ea1eed8a |
+| v8 ID | Severity then | Resolution |
 |---|---|---|
-| A1 | medium | Operator ruling (round 6): the no-alignment line renders only in the analyze step, keyed on its step id; `render(NotEstablished)` keeps returning None. WP08 T046 and its test say so; spec Decisions records the FR-014 tension the Operator accepted |
-| C1r | low | Code named: `CHARTER_PROVIDER_NOT_ESTABLISHED` (provider states family), used by `charter context` and `agent profile show`; WP08 and the contract updated |
-| I2r | low | WP08's note now appends both `agent profile` and `agent profile show`; WP06 creates `added_commands.json` and precedes WP08 in lane order |
-| C3r | low | Routed to Open Packs through the dispatcher (Operator round 6); recorded in spec Decisions and Wayfinder #74 §9.7 |
-| N2 | low | Subtask index rows T045/T046 added to tasks.md |
-| N3 | low | FR-020 row added to acceptance-matrix.json |
-| N4 | low | "presets" dropped from the contract's Removed list (no such command was pinned) |
-
-Also in ea1eed8a: `analysis_report.py` staleness is no longer to be keyed on `charter.yaml`/`charter.md` (WP08 T046).
+| I1 | medium | WP08 T046 and its round-5 note now present Core's step consultation as one complementary route (Operator qualification 2026-12-19) |
+| I2 | medium | plan.md chain, structure and IC-03 and WP05's landscape drop `glossary` (retired by WP03, Operator round 7) |
+| I3 | medium | Contract, WP05 (b) and remediation, and WP01 all state `base − (removed ∪ post-T001) + added`; contract Removed list names `glossary` |
+| I4 | medium | WP10: if #8366 is still open, keep the companion in lock-step at 4.0.0 and run its version-lock test; if landed, rebase and touch nothing |
+| U1 | low | `.kittify/glossaries/` added to the fixed incumbent-path list (spec and data-model): it follows the Operator's round-4 notice ruling (report incumbent governance paths no longer consumed) |
+| L1 | low | WP11 takes removed commands from both pinned files |
+| L2 | low | WP03 corrects the `SPEC_KITTY_RETROSPECTIVE` deprecation warning |
+| L3 | low | WP03 names the glossary importers, CI registry rows, per-file entries and gates; DoD item added |
+| L4 | low | spec names charter#810; issue-matrix rows recorded for #164, #427, #810, #4759, #4931 |
 
 ## Next Actions
 
-WP02 rework (review cycle 1) may proceed. Re-run analysis when spec, plan, tasks or the charter change.
+WP02 review cycle 2 rework may proceed. Re-run analysis when spec, plan, tasks or the charter change.
 
-## Appendix: analysis v6 body
+## Appendix: analysis v8 body
 
 
-## Specification Analysis Report (v6, after 586bd593 and 1a4dd7c6)
+## Specification Analysis Report (v8, incremental after v7)
 
-Mission `core-consumes-only-01MA3P9W`, coordination worktree at `1a4dd7c6`.
+Mission `core-consumes-only-01MA3P9W`, coordination worktree at `263fd048`. This is an incremental pass, limited to what these commits could break:
+- `c9331b15` (qualification: complementary routes);
+- `d6c1c811` (Charter start deferred, not foreclosed);
+- `0f0c5790` and `6dba287b` (round-7 rulings; WP03, WP05 and WP11 notes; lanes.json);
+- `44e293f3` and `3db4140a` (WP10 drops the companion edits and the version-lock test);
+- `263fd048` (WP04 note on migrate's global-home comparison).
 
-The v5 fixes span two commits:
-- `c54e61cf` ("Add tasks", the finalize run): tasks.md, the WP02, WP03, WP07, WP08 and WP11 prompts, issue-matrix.json and lanes.json.
-- `1a4dd7c6`: spec.md, data-model.md, the contract, plan.md and occurrence_map.yaml.
-
-The commit message of `1a4dd7c6` describes both. This run was read-only and persisted nothing. Recorded Operator rulings (rounds 1–5, the ATDD waiver, the 4.0.0 bump, the retired skills, FR-008 as a notice, `on_unavailable` and the JVM-jar launch residue) are not raised as violations.
-
-### Resolution of the v5 findings
-
-| v5 ID | Status | Evidence |
-|---|---|---|
-| H1 (two path lists) | **Resolved** | `1a4dd7c6` deleted the six-entry bullet list. data-model.md:43 now has one eight-path list, identical to spec.md Domain Language (spec.md:49), with no org-pack entry. WP10 T044 still cites "the fixed list in `data-model.md`", which is now that one list |
-| C1 (thin `agent profile show` untraced) | **Partly** | Added: FR-020 (spec.md:256); T045 with frontmatter `requirement_refs: FR-020` and `subtasks: T045`; a DoD line; the named provider read `GET /api/v1/activations/{activation}/artifacts/agent_profile/{id}`. That read is in `governance_provider.py`, beside `consult`, keyed by the pointer's `activation_id` (the read Wayfinder BDtH extension.md:208 demonstrates). Still open: the no-provider code (C1r) |
-| I1 (contract) | **Resolved** | cli-surface.md Added has an `agent profile show` row (FR-020). The Removed list names `profiles` and `agent profile list` / `get`, and says `show` is re-added. It also adds `doctor mission-type` and the three `migrate` commands. All of these match lane-a `removed_commands.json`. A pre-existing "presets" mismatch remains (N4) |
-| I2 (tree rule / ordering) | **Partly** | T045 and the DoD append both `agent profile` and `agent profile show`, and T045 says to create the file if WP06 has not. Still open: the stale binding note, and WP06's `create_intent` and ownership when WP08 goes first (I2r) |
-| C2 (readiness refusal not carried) | **Resolved** | The ruling is now carried in three places: <ul><li>WP02 line 123 (`MISSION_DEFINITION_NOT_FOUND` plus the `mission-type record` remedy; de2c2e9b is on the lane-a branch and its message describes the refusal and its paired positive control);</li><li>WP07 line 124 (a missing definition refuses when `code_producing` is derived; FR-016's fail-open covers only a gate that cannot run);</li><li>a new spec Decisions bullet separating D-1a from FR-016's fail-open.</li></ul> FR-014 and FR-016's own rows are unchanged, but the Decisions bullet and WP07 carry the distinction |
-| C3 (analyze mechanism) | **Partly** | T046 names the mechanism (rendered step guidance), a test (ungoverned versus governed `next` at the analyze step) and a DoD line. Two items stay open: the named render path conflicts with `render()`'s contract (A1), and there is no Open Packs follow-up (C3r) |
-| L1 (WP11 stated losses) | **Resolved** | WP11:108 now reads "except `agent profile show`, re-added by FR-020". The re-added `agent profile` group only contains `show` and is not a user-facing loss |
-| L2 (CHARTER_SERVICE ruling) | **Resolved** | Spec Decisions bullet "Charter launch residue"; T046 second bullet; tasks.md line 174; DoD "`CHARTER_SERVICE` gone" |
-| L3 (wording) | **Resolved** | plan.md:14 now reads "an Operator decision". occurrence_map.yaml says "the incumbent governance paths `upgrade` reports by existence (FR-008)". No "Captain" or "a Operator" remains |
-| L4 (matrix placeholders) | **Resolved** | issue-matrix rows #74, #8333 and #8334 have titles. No `<fill at` remains |
-| L5 (registry unlocated) | **Resolved** | WP03:114 names `cli/commands/agent/tasks.py` and `tasks_status_cmd.py`, gives a grep for the registry, and routes test retirement through `removed_tests.json` |
-
-### Checks on the fix itself
-
-- **FR-020 row:** well-formed, with eight cells matching the FR header (ID, Title, User Story, Priority, Status, Delivery, No-op passable?). It is referenced by WP08 `requirement_refs`, T045's heading and the contract.
-- **T045 / T046:**
-  - present in WP08 frontmatter `subtasks` after finalize, and lanes.json was recomputed (`computed_at` 15:13:45);
-  - listed under WP08's "Included subtasks" in tasks.md (lines 173–174);
-  - **missing from the Subtask Index table** (N2).
-- **Contract versus `removed_commands.json` (lane-a):**
-  - every newly named removal (`profiles` and its three leaves, `agent profile list` / `get`, `doctor mission-type`, `migrate activation-ledger`, `migrate charter-encoding`, `migrate rewrite-opposed-by`) is in the pinned file;
-  - `agent profile` and `agent profile show` are in the pinned file and, per T045, go into `added_commands.json`, so `tree == base − removed + added` holds once T045 is done;
-  - the remaining charter subcommands (bundle, lint, new, fetch, list, validate, preflight, resynthesize, consistency-check, mission-type) fall under the contract's "any other command … named in the pinned file";
-  - "presets" matches nothing (N4, pre-existing since 54a4f51a).
-- **data-model versus spec Domain Language:** one list with the same eight paths in the same order.
-- **New gaps from the fix:** FR-020 has no acceptance-matrix criterion (N3). The fix kept `render()` and the no-provider code as they were, which produces A1 and C1r.
-
-### Open findings
+Operator rulings in spec "Decisions recorded" are not raised as violations. The analysis was read-only, and nothing was recorded.
 
 | ID | Category | Severity | Location(s) | Summary | Recommendation |
 |----|----------|----------|-------------|---------|----------------|
-| A1 | Ambiguity | MEDIUM | tasks/WP08…:141 (T046); `src/specify_cli/core/governance_provider.py` `render()` ("or `None` when no provider is established"); spec Domain Language "Absence is an ordinary state"; FR-014 (no type-id tables) | T046 requires the line "No provider established: no governance alignment checked." to come from "the same render path `render(NotEstablished)` uses". That path deliberately renders nothing. Both ways of meeting T046 have a cost: <ul><li>changing `render(NotEstablished)` puts a line into every ungoverned step prompt and changes a documented contract, and the wording is analyze-specific;</li><li>special-casing the analyze action adds an action-keyed rule in Core, which the ruling ("Core holds no alignment or severity rule") and FR-014's spirit argue against.</li></ul> The DoD test checks only the analyze step, so either choice passes it | Choose one and say so in T046. A minimal option: `render(NotEstablished)` returns a neutral line for every step, such as "No provider established: no governance was consulted for this step", and the analyze report quotes it. State the change to `render()`'s documented contract, and add the control that a governed step does not show the line |
-| C1r | Underspecification | LOW | tasks/WP08…:137 (T045); WP08…:162; FR-012; T033; `NotEstablished` (no code); contract row "the no-provider code `charter context` uses" | T045 and the contract defer to a code that `charter context` "uses". `NotEstablished` carries no code, and FR-012 and T033 name neither a code nor an exit status. Ungoverned is an ordinary state, so `charter context` may well exit 0. That would leave `profile show` (which T045 says exits non-zero) with no shared code to reuse | Name the code once in T032/T033, for example `CHARTER_NOT_ESTABLISHED` among the provider states, and say for each command whether "no provider established" exits 0 or non-zero |
-| I2r | Inconsistency / ordering | LOW | tasks/WP08…:162 vs :137 and :169; WP06 `create_intent` / `owned_files` (`added_commands.json`); WP08 `dependencies: [WP05]` | WP08's binding round-5 note still says to append only `agent profile show`, while T045 and the DoD say both paths. If WP08 is claimed before WP06 and creates the file, WP06's `create_intent` no longer holds. Both are in lane-a, but neither depends on the other | Change line 162 to "both `agent profile` and `agent profile show`, see T045", or delete it as superseded by T045. Either add WP06 to WP08's dependencies, or note in WP06 that the file may already exist (append) |
-| C3r | Coverage | LOW | `packs/built-in/missions/mission-steps/software-dev/analyze/prompt.md:22,73`; spec Decisions (round 5); WP11 | The upstream analyze step prompt still says to load `.kittify/charter/charter.md`, an incumbent governance path, and that "Charter conflicts are automatically CRITICAL". This is pack content, not Core's, but no artefact records the referral to Open Packs. Until it is changed, ungoverned agents following the recorded prompt read an inert incumbent file | Record a referred follow-up to Open Packs (WP11 stated losses / follow-ups, or a research note): analyze takes governance only from the step's rendered guidance |
-| N2 | Inconsistency | LOW | tasks.md Subtask Index (lines 9–52) | T045 and T046 have no index rows; T032, T033 and T043 do | Add the two rows for WP08 |
-| N3 | Coverage | LOW | acceptance-matrix.json | FR-020 has no criterion; FR-001 to FR-019 each have one (all still TODO placeholders) | Add an FR-020 criterion, or note that the accept step regenerates the matrix |
-| N4 | Inconsistency | LOW | contracts/cli-surface.md Removed ("…, presets;"); lane-a `removed_commands.json`, `cli_tree_base.json` | No preset command exists in the base tree or the pinned removals. Presets were probably an option of `charter activate`, which is removed with it | Drop "presets" or say "(`--preset` of `charter activate`)" |
+| I1 | Inconsistency | MEDIUM | tasks/WP08…:141 (T046), :162 (round-5 note) vs :165 and spec.md:352 | T046 and the binding round-5 note still say `analyze` gets governance "only through" T043. The qualification corrects exactly this wording, and spec.md:352 says it "corrects earlier wording". Spec.md:342 and :346 are superseded Decisions entries and are acceptable as records. The WP08 lines are live instructions, and an implementer following T046 could write step guidance that presents Core's consultation as the only route | Reword both lines to "Core delivers governance to `analyze` through T043's consultation (not the exclusive route; see the complementary-routes note)". Keep the no-provider line scoped to Core |
+| I2 | Inconsistency | MEDIUM | plan.md:54 (chain `kernel <- {glossary, runtime, mission_runtime} <- specify_cli`), plan.md:103 ("glossary/ loses the DRG bridge"), plan.md:162 (IC-03 `glossary/drg_builder.py`, `entity_pages.py`); tasks/WP05…:95 (landscape names `glossary`) vs spec.md:357, tasks/WP03…:117 | Round 7 removes `src/glossary`, and WP03 updates `pyproject.toml` and the `conftest.py` landscape. WP05 (after WP03) still tells its implementer to set the landscape with `glossary` in it, and the plan's gate-discipline row and inventory keep the package | Change WP05:95 and plan.md:54 to `kernel <- {runtime, mission_runtime} <- specify_cli`. Mark plan.md:103 and IC-03's glossary entries as deleted (round 7, WP03) |
+| I3 | Inconsistency | MEDIUM | contracts/cli-surface.md:29 and Removed list; tasks/WP05…:105 ("minus `removed_commands.json` exactly"), :121; tasks/WP01…:126 vs WP05:133, WP03:117 | Four places still state `tree == base − removed + added` over `removed_commands.json` alone. WP01:126 says a later drop not in that file fails WP05's check, which is no longer true for the glossary. The contract's Removed list has no `glossary` entry, and its catch-all ("named in the pinned file") does not reach the post-T001 file | Write the union rule once in the contract, with `glossary` and its ruling under Removed. Point WP05:105/:121 and WP01:126 at it, or mark them superseded by WP05:133 |
+| I4 | Underspecification | MEDIUM | tasks/WP10…:134, :139, :148; `pyproject.toml:119` (`services = ["spec-kitty-services==4.0.0rc10"]`) and `packages/spec-kitty-services/pyproject.toml:14` on `feat/core-consumes-only`; `tests/cross_cutting/packaging/test_companion_version_lock.py` (present) | If #8366 is still open when WP10 starts, WP10 "leaves the companion untouched". Setting the root to 4.0.0 then breaks the extra-pin and companion version equality that the lock test asserts. WP10's test list no longer runs that test, so the red would first appear in CI. #8366's state could not be checked: GitHub access is not enabled in this session | Make #8366 being on the target branch a precondition for claiming WP10. Otherwise keep the companion bump, and the lock test, as the fallback |
+| U1 | Underspecification | LOW | spec.md Domain Language "Incumbent governance paths" ("exactly these"), data-model.md:43; spec.md:357 | Round 7 classes glossary as governance and deletes its pipeline, but the project glossary files it read (`.kittify/glossaries/`) are not in the fixed list. `upgrade` therefore gives no notice that they are no longer consumed | Ask the Operator whether `.kittify/glossaries/` joins the fixed list (FR-008, WP10 T044) or stays covered only by WP11's stated loss. Do not extend the list without a ruling |
+| L1 | Coverage | LOW | tasks/WP11…:90, :108, :116 | The changelog/how-to lists come "from `removed_commands.json`" only. The glossary group appears only in the round-7 bullet | Say "from `removed_commands.json` and `removed_commands_post_t001.json`" |
+| L2 | Inconsistency | LOW | lane-a `src/specify_cli/retrospective/policy.py` (`resolve_policy`, SPEC_KITTY_RETROSPECTIVE branch), `retrospective/deprecation.py:64`; spec.md:356 | The env var is observed and its deprecation warning names `retrospective.enabled` as the replacement, a key Core no longer reads. WP11's stated loss covers the config key but not this warning or the env var | Have the WP02 reviewer or WP11 drop or reword the replacement hint, and add the env var to the stated loss |
+| L3 | Underspecification | LOW | tasks/WP03…:117, DoD :119–124; lane-a importers `invocation/executor.py`, `invocation/writer.py`, `state/retention.py`, `template/renderer.py`, `kernel/__init__.py` (docs); `.github/ci-module-registry.yml:540–547, 702, 1486–1487`; `pyproject.toml:459–470, 560, 749+` | The note names `dispatch.py` only. The other importers and gate rows are not named, but the phase-1 codebase-wide scope covers them, so there is no ownership violation. The DoD has no glossary-absent or post-T001 item | Add "every `glossary`/`glossary_runner` importer, the ci-module-registry rows and the glossary architectural gates" to the note, and a DoD line: the package is absent, and the post-T001 file lists `glossary` with its ruling |
+| L4 | Traceability | LOW | spec.md:355; issue-matrix.json | The issue matrix holds #74, #83, #452, #4998, #8316, #8317, #8333, #8334 and charter#452. The new referrals and decisions are not tracked | Name charter#810 in spec.md:355. Add rows for open-packs#427, charter#810, open-packs#164 and #8366 |
 
-**Checked and consistent:**
-- **FR-020 and the provider seam:**
-  - the pointer exposes `activation_id`;
-  - the activation-scoped artifact read is evidenced in Wayfinder research;
-  - `_ask` is still a stub (`CHARTER_CLIENT_MISSING`), so in production the profile read reports unavailability until a Charter client exists, exactly as `consult` does. Tests use the contract double. This is consistent with FR-017 and is not a finding.
-- **WP02 note:** points to de2c2e9b, which is present on `kitty/mission-core-consumes-only-01MA3P9W-lane-a`.
-- **Occurrence map and plan wording:** clean.
+### Checked and consistent
 
-### Coverage Summary
+- **lanes.json:** each lane's `write_scope` equals the union of its WPs' `owned_files`. Lane-a holds WP01–WP10 and lane-b holds WP11; there is no missing or extra entry. `6dba287b` added only a collapse tag, and `44e293f3` removed `packages/spec-kitty-services/pyproject.toml` in step with WP10's `owned_files`.
+- **Post-T001 file ownership:**
+  - WP03 has it in `create_intent`, under its own `tests/**`;
+  - WP05 reads it under its own `tests/architectural/**`;
+  - both WPs are in lane-a, and WP05 depends on WP04, which depends on WP03, so creation precedes reading.
+- **WP03 out-of-map edits:** WP03 edits `pyproject.toml` (WP10), `tests/architectural/conftest.py` (WP05) and `src/kernel/glossary_runner.py`. The phase-1 "codebase-wide" rule (`scope: codebase-wide`) permits these edits; they are not ownership violations.
+- **Requirement refs:** every ref in WP frontmatter (FR-001–FR-020, NFR-001–004, SC-001–006, C-003) resolves in spec.md.
+- **`d6c1c811`:** consistent. WP08's launch-residue note now matches spec.md:353. Spec.md:346 ("never launches") is a recorded Decision explicitly narrowed by :353.
+- **Round-7 behaviour on lane-a:**
+  - research names templates the definition does not supply: `0d811401`;
+  - `resolve_policy` no longer reads `.kittify/config.yaml`: `14bb05b3`.
+  
+  Both are implemented in WP02 code. Only the hint in L2 remains.
+- **`c9331b15` in WP09 and WP11:** the WP09 scan check is attached to T036, a WP09 subtask. The three routes in WP11 match the spec bullet. No "only through" remains in the contract, data-model, quickstart or tasks.md.
+- **`263fd048`:** a decide-with-evidence note in WP04. It conflicts with nothing and escalates the ownership question instead of choosing.
+
+### Coverage Summary (delta)
 
 | Requirement Key | Has Task? | Task IDs | Notes |
 |---|---|---|---|
-| FR-001, FR-002 | yes | WP01, WP05 | |
-| FR-003 | yes | WP02 | |
-| FR-004, FR-005 | yes | WP06 | |
-| FR-006 | yes | WP04, WP10 | |
-| FR-007, FR-019 | yes | WP04 | |
-| FR-008, FR-009, FR-010 | yes | WP10 | H1 resolved |
-| FR-011 | yes | WP09, WP10 | |
-| FR-012, FR-017 | yes | WP08 (T032, T033, T043) | C1r |
-| FR-013 | yes | WP07 | |
-| FR-014, FR-016 | yes | WP07 (FR-016 also WP03) | C2 resolved |
-| FR-015 | yes | WP03 | |
-| FR-018 | yes | WP01 | |
-| FR-020 | yes | WP08 (T045) | N3: not in the acceptance matrix |
-| NFR-001 | yes | WP05 | |
-| NFR-002 | yes | WP08 | |
-| NFR-003 | yes | WP06, WP07, WP08, WP10 | C1r |
-| NFR-004 | yes | WP05 | |
-| SC-001…SC-006 | yes | WP05, WP06, WP04, WP08, WP09, WP10 | |
-| Round 5: analyze via consultation | yes | WP08 T046 | A1, C3r |
-| Round 5: thin `agent profile show` | yes | WP08 T045 (FR-020) | I2r |
-| Round 5: readiness refuses unrecorded Missions | yes | WP02 (de2c2e9b), WP07 | |
-| Round 5: HiC marker dropped | yes | WP03, WP11 | |
-| Charter launch residue | yes | WP08 T046 | |
+| Qualification: complementary routes | yes | WP08 (:165), WP09 (T036 scan), WP11 | I1 |
+| Deferred Charter start | yes | WP08 (launch residue) | consistent |
+| Round 7: recorded definition supplies what the pack links | yes | WP02 (0d811401), WP11 | L4 |
+| Round 7: retrospective opt-out dropped | yes | WP02 (14bb05b3), WP11 | L2 |
+| Round 7: glossary retired | yes | WP03, WP05 (post-T001 rule), WP11 | I2, I3, U1, L1, L3 |
+| Companion retired (#8366) | yes | WP10 | I4 |
+| FR-001–FR-020, NFR-001–004, SC-001–006 | yes | unchanged from v7 | |
 
-**Charter alignment issues:** none new. No finding conflicts with a charter MUST. The two existing deviations are recorded Operator rulings.
+**Charter alignment issues:** none new.
 
-**Unmapped tasks:** none. T045 and T046 map to FR-020 and to the round-5 and launch-residue rulings.
+**Unmapped tasks:** none.
 
 **Metrics:**
-- Requirements: 20 FR, 4 NFR and 6 SC, 30 in total.
-- Work: 11 WPs and 44 subtasks (T001–T046).
-- Coverage: 100% (every numbered requirement has at least one WP).
-- Ambiguity: 1 (A1). Duplication: 0.
+- Requirements: 30 (20 FR, 4 NFR, 6 SC).
+- Work: 11 WPs and 46 subtasks.
+- Coverage: 100%.
+- Ambiguity: 0. Duplication: 0.
 - Critical: 0. High: 0.
 
 ## Next Actions
 
-- **Gate:** the verdict is **ready** (0 critical, 0 high). Nothing blocks WP08 or the other Phase 2 claims.
-- **Before WP08 is claimed:**
-  - settle A1 (which render behaviour);
-  - name the code for C1r;
-  - fix line 162 for I2r.
-  
-  Each is a one-line edit to WP08, with T032 for the code.
-- **Whenever convenient:** C3r (record the Open Packs referral), N2, N3 and N4.
+- **Gate:** the verdict is **ready** (0 critical, 0 high, 4 medium, 5 low). Nothing blocks the next claim.
+- **Before WP03 is claimed:** fix I2's WP05:95 line and I3's tree-rule statements, or at least the contract and WP01:126, so WP03 and WP05 read one rule.
+- **Before WP08 is claimed:** fix I1.
+- **Before WP10 is claimed:** settle I4.
+- **Whenever convenient:** U1 (an Operator question), then L1–L4.

@@ -126,6 +126,8 @@ Sources: `analysis-report.md` and `research/post-spec-squad.md` §6. These bind;
 - **FR-007 control** is a ledger holding the census's retired ids (not "the 7").
 - **Tests to run:** `tests/architectural/test_migration_order_manifest.py`, `tests/specify_cli/upgrade/`, `tests/upgrade/`, `tests/migrate/`.
 
+- **`spec-kitty migrate` and the global home (WP02 review, cycle 2).** After WP02, `runtime/migrate.py` compares a project's files only against the global home (`~/.kittify/`), which nothing keeps current now that the runtime-asset bootstrap is deleted; it fails safe (files kept, not removed). Decide with evidence whether that comparison still serves any guarantee; if it does not, retire it, and if the answer depends on who owns user-global state, bring it to the coordinator as a question rather than choosing.
+
 ## Definition of Done
 
 - [ ] Registry imports with the package absent; order-manifest gate passes.

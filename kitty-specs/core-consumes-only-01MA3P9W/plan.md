@@ -51,7 +51,7 @@ Core's charter (`.kittify/charter/charter.md`) and CLAUDE.md, against this plan:
 |---|---|
 | Single canonical authority (DIRECTIVE_044) | One source of Mission Type definitions (the recorded copy). One retirement path for migrations (the ledger's retired records, through an ADR amendment, FR-019). Error codes are added to their existing owners (NFR-003) |
 | Shipped migrations are never edited | Retired by removal with history kept (FR-006, FR-019); none is edited |
-| Architectural gate discipline | `test_layer_rules`, `test_pyproject_shape`, `test_packaging_safety` and `ci-module-registry.yml` change in the same change as the package removal. The `charter` layer leaves the enforced chain, which becomes `kernel <- {glossary, runtime, mission_runtime} <- specify_cli`. No gate is disabled; each gate that pinned the removed layer is rewritten or retired with it |
+| Architectural gate discipline | `test_layer_rules`, `test_pyproject_shape`, `test_packaging_safety` and `ci-module-registry.yml` change in the same change as the package removal. The `charter` layer leaves the enforced chain, which becomes `kernel <- {runtime, mission_runtime} <- specify_cli` once WP03 retires `glossary` (Operator round 7). No gate is disabled; each gate that pinned the removed layer is rewritten or retired with it |
 | ATDD-first, purpose before proxy | **Architect-approved waiver of strict ATDD-first for this Mission (Operator, 2026-12-18; spec Decisions recorded).** WP01–WP04 rely on the baseline pinned before deletion and WP05's qualification checks; WP06–WP10 use test-first where it gives design feedback or stronger evidence. The named evidence checks stay (including FR-017, FR-014's inverse case), each naming its base and showing the behavioural failure reason. Acceptance tests drive the production entry point. Tests that pinned the incumbent's wording or structure are retired with it, never kept green by shims |
 | Test policy (blast radius, no full suite in Mission work) | Per work package: `make test-fast`, the owning subsystems' directories, and the specific architectural gate files touched (`NO_FULL_HEAVY_SUITES_IN_MISSION`) |
 | Terminology | "Mission", never "feature". The overloaded word "charter" is named by sense (spec Domain Language) |
@@ -100,7 +100,7 @@ src/
 │   ├── skills/ tool_surface/              # Core shells; Core-owned assets moved in (IC-02, IC-07)
 │   ├── upgrade/                            # retired migrations, consolidated migration, in-flight stop (IC-04)
 │   └── assets/                             # NEW home of Core's operating skills and scaffold templates (IC-02)
-├── glossary/                      # loses the DRG bridge (IC-03)
+├── glossary/                      # retired from Core by WP03 (Operator round 7)
 hatch_build.py                     # build hook removed (IC-01)
 packs/built-in.source.yaml, scripts/sync_packs.py, lanes/lane_packs.py   # DELETED (IC-01)
 tests/charter/, tests/charter_offering/, tests/charter_pack_synthesizer/, ...   # DELETED with their code
@@ -159,7 +159,7 @@ No unjustified Charter Check deviation. The two deviations are Operator rulings 
   - `doctor` (`_profile_health_render.py` and the `charter-packs` checks);
   - `tool_surface/profiles`, `skills/catalog.py` (pack skills);
   - `upgrade/assessment.py`;
-  - `glossary/drg_builder.py`, `entity_pages.py`;
+  - `glossary/**` (whole package, WP03, Operator round 7);
   - `dossier/*` (expected-artefact manifest).
 - **Sequencing/depends-on**: with IC-01.
 - **Risks**: answering "none" where the incumbent answered something. Each call site is classified in the occurrence map (`manual_review` for `src/**`).

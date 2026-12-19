@@ -26,10 +26,11 @@ The externally visible surface this Mission adds, changes or removes. The codes 
 
 ## Removed
 
-Pinned before deletion in `tests/architectural/data/removed_commands.json` (WP01 T001; never regenerated), each entry `{path, reason, backend_module}`, and listed in the changelog. WP05 checks `tree == base − removed + added` (`added_commands.json`, appended by phase-2 work packages). The list:
+Pinned before deletion in `tests/architectural/data/removed_commands.json` (WP01 T001; never regenerated), each entry `{path, reason, backend_module}`, and listed in the changelog. WP05 checks `tree == base − (removed ∪ post-T001) + added` (`added_commands.json`, appended by phase-2 work packages). The list:
 - `charter` subcommands other than `context`: activate, deactivate, interview, generate, synthesize, status, pack and org groups;
 - `doctor charter-packs` and the profile-health checks;
 - `agent retrospect synthesize`;
+- `glossary` and its subcommands (Operator round 7; recorded in `removed_commands_post_t001.json`);
 - `profiles` and `agent profile list` / `get` (`agent profile show` is re-added, reading from the provider, FR-020); `doctor mission-type`; `migrate activation-ledger`, `charter-encoding`, `rewrite-opposed-by`;
 - any other command whose only backend is deleted, named in the pinned file.
 
