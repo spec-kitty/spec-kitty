@@ -37,7 +37,7 @@
       "wp": null
     },
     "#4759": {
-      "evidence_ref": "#4759: P0 template-preservation fix; cited as the guarantee WP02's preservation tests protect; no new work owed beyond keeping its tests green",
+      "evidence_ref": "#4759's template-preservation fix predates this Mission; WP02 repaired its guarding test against the new asset layout and showed it fails when the preservation step is removed (bac87d72, review cycle 3)",
       "fr": null,
       "nfr": null,
       "repo": null,
@@ -45,8 +45,8 @@
       "scope": null,
       "source_file": null,
       "title": null,
-      "verdict": "not-applicable",
-      "wp": null
+      "verdict": "verified-already-fixed",
+      "wp": "WP02"
     },
     "#4931": {
       "evidence_ref": "#4931's template-preservation fix predates this Mission; WP02 repaired its guarding test against the new asset layout and showed it fails when the preservation step is removed (bac87d72, review cycle 3)",
