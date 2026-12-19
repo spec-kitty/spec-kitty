@@ -40,7 +40,7 @@
 
 ### Incumbent governance paths (existence only; Core never reads contents)
 
-The fixed list (spec Domain Language): `.kittify/charter/charter.md`, `.kittify/charter/charter.yaml`, `.kittify/charter/graph.yml`, `.kittify/charter/interview/`, `.kittify/charter/provenance/`, `.kittify/charter/synthesis-manifest.yaml`, `.kittify/charter/activation.yaml`, `.kittify/charter-packs/`. Existence only.
+The fixed list (spec Domain Language): `.kittify/charter/charter.md`, `.kittify/charter/charter.yaml`, `.kittify/charter/graph.yml`, `.kittify/charter/interview/`, `.kittify/charter/provenance/`, `.kittify/charter/synthesis-manifest.yaml`, `.kittify/charter/activation.yaml`, `.kittify/charter-packs/`, `.kittify/glossaries/`. Existence only.
 - **Used by**: `upgrade`'s informational notice only (FR-008). No content inspection, no comparison with any `init` seed, no inference of applicability, no stored acknowledgement. No work command reads them; nothing refuses on them.
 - **After the cut**: inert records the team re-authors as pack material (Open Packs for reusable material, a project-local pack for project-specific material) for Charter to establish.
 
