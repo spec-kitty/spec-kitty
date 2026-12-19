@@ -26,7 +26,6 @@
         "Makefile",
         "docs/adr/4.x/2026-10-17-1-explicit-migration-ledger.md",
         "hatch_build.py",
-        "packages/spec-kitty-services/pyproject.toml",
         "packs/built-in.source.yaml",
         "pyproject.toml",
         "scripts/**",
@@ -153,7 +152,7 @@
       "parallel_group": 1
     }
   ],
-  "computed_at": "2026-12-19T06:53:05.351463+00:00",
+  "computed_at": "2026-12-19T07:07:43.018126+00:00",
   "computed_from": "dependency_graph+ownership",
   "planning_artifact_wps": [],
   "planning_commit_sha": "09c76ee62fd73a47fa2deb025557d4dc146c1af2",
