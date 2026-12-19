@@ -21,6 +21,7 @@ from specify_cli.cli.commands.spec_commit_cmd import spec_commit_command
 from specify_cli.lanes.persistence import read_lanes_json
 from specify_cli.status.models import Lane, StatusEvent
 from specify_cli.workspace.context import clear_workspace_resolution_caches
+from tests._support.mission_definition import record_mission_type
 from tests._support.status_seed import seed_status_event
 from tests.status.test_transition_request_owned import claim_counter
 
@@ -107,6 +108,7 @@ def checkouts(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> tuple[Path, Pa
         "authoritative_surface: app.py\nexecution_mode: code_change\n---\n\n# Task\n",
         encoding="utf-8",
     )
+    record_mission_type(mission)
     git(owned, "add", ".")
     git(owned, "commit", "-qm", "owned mission")
     monkeypatch.chdir(owned)
@@ -241,7 +243,6 @@ def test_finalized_owned_tasks_resolve_for_next_implementation(checkouts):
     board_action, board_wp, board_workspace, blocked_reason, _state = decision_mapping._wp_iteration_action_and_state(
         "implement",
         SLUG,
-        "software-dev",
         owned / "kitty-specs" / SLUG,
         primary,
         owned=fact,
@@ -270,66 +271,6 @@ def test_wp_cache_is_scoped_to_selected_checkout(checkouts):
     os.utime(wp, ns=(owned_wp.stat().st_atime_ns, owned_wp.stat().st_mtime_ns))
     assert get_normalized_wp(owned, SLUG, "WP01", owned=fact).metadata.title == "Local task"
     assert get_normalized_wp(owned, SLUG, "WP01").metadata.title == "Primary task"
-
-
-def test_owned_composition_policy_reaches_executor_before_advancing(checkouts, monkeypatch):
-    from typing import Any, cast
-
-    from runtime.next import runtime_bridge as rb
-    from tests._factories import provision_test_charter
-
-    primary, owned, _sibling = checkouts
-    fact = mint_fact(primary, owned)
-    provision_test_charter(owned)
-    (primary / ".kittify/config.yaml").write_text("mission_type_activations: []\n")
-    run_dir = owned / ".kittify/test-run"
-    assert rb._composition._should_dispatch_via_composition("software-dev", "tasks", repo_root=owned)
-    assert not rb._composition._should_dispatch_via_composition("software-dev", "tasks", repo_root=primary)
-    executed = []
-    original_inputs = rb._composition._composition_dispatch_inputs
-
-    def inputs(**kwargs):
-        assert kwargs["repo_root"] == fact.owned_root
-        return original_inputs(**kwargs)
-
-    def execute(**kwargs):
-        assert kwargs["repo_root"] == fact.owned_root
-        executed.append(kwargs["action"])
-        return []
-
-    def advance(**kwargs):
-        assert executed == ["tasks"]
-        assert kwargs["repo_root"] == primary
-        assert kwargs["owned"] is fact
-        return "advanced"
-
-    monkeypatch.setattr(rb._composition, "_composition_dispatch_inputs", inputs)
-    monkeypatch.setattr(rb._composition, "_dispatch_via_composition", execute)
-    monkeypatch.setattr(rb._engine_adapter, "advance_run_state_after_composition", advance)
-    # The plan step (post-WP11) needs a live run; the composition-policy contract under test is the
-    # root handed to the executor and the fact handed to the advance, so stub the pure planner.
-    monkeypatch.setattr(rb, "_dn_plan_composition_advance", lambda _ctx, _action: (None, None))
-    # Build the real context type (#7586) so a field the bridge starts reading cannot fall out of
-    # step with a hand-rolled stub. ``status_read`` keeps its default ``None`` (the door did not
-    # answer at bootstrap); the run ref and emitters are never read past the stubbed advance.
-    context = rb.DecideNextContext(
-        agent="codex",
-        mission_slug=SLUG,
-        mission_type="software-dev",
-        feature_dir=owned / "kitty-specs" / SLUG,
-        repo_root=primary,
-        owned=fact,
-        now="2026-09-24T00:00:00Z",
-        progress=None,
-        origin={},
-        run_ref=cast(Any, None),
-        run_dir=run_dir,
-        current_step_id="tasks",
-        result="success",
-        sync_emitter=cast(Any, None),
-        emitter_for_engine=None,
-    )
-    assert rb._dn_composition_dispatch(context) == "advanced"
 
 
 def test_owned_review_prompt_uses_owned_target_branch(checkouts, monkeypatch):

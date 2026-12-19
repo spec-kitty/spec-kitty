@@ -33,13 +33,17 @@ resolution (``find_repo_root`` is NOT patched), so the production worktree->
 primary walk is exercised. The shipped research templates are seeded under
 ``<root>/.kittify/templates/`` (the canonical resolver's LEGACY tier) in both R
 and P so the scaffold actually writes -- #4926 otherwise suppresses a 0-byte
-fabrication when no template resolves, which would mask placement.
+fabrication when no template resolves, which would mask placement. (Since
+core-consumes-only the templates come only from the Mission's recorded
+definition, so the fixture records the pinned research definition instead.)
 """
 
 from __future__ import annotations
 
 import contextlib
 import os
+import shutil
+import subprocess
 from collections.abc import Callable
 from pathlib import Path
 from unittest import mock
@@ -48,7 +52,9 @@ import pytest
 import typer
 from typer.testing import CliRunner
 
+from runtime.next.mission_definition import FROZEN_DEFINITION_DIRNAME
 from specify_cli.cli.commands import research as research_mod
+from tests._support.mission_definition import PINNED_DEFINITIONS, record_mission_type
 from tests.integration.conftest import OwnedCheckouts
 
 pytestmark = [pytest.mark.integration, pytest.mark.git_repo, pytest.mark.regression]
@@ -61,14 +67,23 @@ _RESEARCH_ASSETS = (
 )
 
 
-def _seed_research_templates(root: Path) -> None:
-    """Seed the shipped research templates under the LEGACY resolver tier."""
-    templates_dir = root / ".kittify" / "templates"
-    (templates_dir / "research").mkdir(parents=True, exist_ok=True)
-    (templates_dir / "research-template.md").write_text("# Research\n\nSeeded.\n", encoding="utf-8")
-    (templates_dir / "data-model-template.md").write_text("# Data Model\n\nSeeded.\n", encoding="utf-8")
-    (templates_dir / "research" / "evidence-log.csv").write_text("timestamp,source_type,citation,key_finding,confidence,notes\n", encoding="utf-8")
-    (templates_dir / "research" / "source-register.csv").write_text("source_id,citation,url,accessed_date,relevance,status\n", encoding="utf-8")
+def _record_research_definition(mission_dir: Path, *, commit: bool) -> None:
+    """Make ``mission_dir`` a research Mission whose recorded definition carries the research templates.
+
+    ``research`` scaffolds only from the Mission's recorded definition (FR-003), so
+    a recorded research definition is what lets the scaffold actually write --
+    #4926 otherwise suppresses a 0-byte fabrication when no template resolves,
+    which would mask placement.
+    """
+    shutil.rmtree(mission_dir / FROZEN_DEFINITION_DIRNAME, ignore_errors=True)
+    record_mission_type(mission_dir, "research")
+    if commit:
+        root = mission_dir.parents[1]
+        subprocess.run(["git", "add", "-A", str(mission_dir)], cwd=root, check=True)
+        subprocess.run(["git", "commit", "-qm", "record the research definition"], cwd=root, check=True)
+
+
+_PINNED_RESEARCH_TEMPLATE = PINNED_DEFINITIONS / "research" / "templates" / "research-template.md"
 
 
 def _invoke_research(args: list[str], *, cwd: Path, home: Path) -> object:
@@ -94,7 +109,7 @@ def test_research_accepts_owned_checkout_and_scaffolds_into_owned(
     """``research --owned-checkout P`` scaffolds into P and never touches R."""
     r_root = owned_checkouts.repository_root
     p_root = owned_checkouts.owned_root
-    _seed_research_templates(p_root)
+    _record_research_definition(owned_checkouts.mission_dir, commit=True)
     home = tmp_path / "home"
     home.mkdir(exist_ok=True)
 
@@ -109,7 +124,7 @@ def test_research_accepts_owned_checkout_and_scaffolds_into_owned(
     owned_mission_dir = p_root / "kitty-specs" / owned_checkouts.mission_slug
     for rel in _RESEARCH_ASSETS:
         assert (owned_mission_dir / rel).exists(), f"{rel} not scaffolded into the owned checkout"
-    assert (owned_mission_dir / "research.md").read_text(encoding="utf-8") == "# Research\n\nSeeded.\n"
+    assert (owned_mission_dir / "research.md").read_bytes() == _PINNED_RESEARCH_TEMPLATE.read_bytes()
     # R must be byte-for-byte unchanged: no research artifacts, no stray mission dir.
     r_snapshot.assert_unchanged(before, r_snapshot.take())
 
@@ -121,11 +136,10 @@ def test_research_from_owned_cwd_does_not_redirect_into_dirty_primary(
     tmp_path: Path,
 ) -> None:
     """Flagless ``research`` run from inside P auto-adopts P; R's stale copy is untouched."""
-    r_root = owned_checkouts.repository_root
     p_root = owned_checkouts.owned_root
-    stale_root_copy()  # R now holds a same-slug, filled-plan copy research could redirect into
-    _seed_research_templates(r_root)
-    _seed_research_templates(p_root)
+    # R now holds a same-slug, filled-plan research copy the scaffold could redirect into.
+    _record_research_definition(stale_root_copy(), commit=False)
+    _record_research_definition(owned_checkouts.mission_dir, commit=True)
     home = tmp_path / "home"
     home.mkdir(exist_ok=True)
 
@@ -179,9 +193,8 @@ def test_research_explicit_owned_checkout_wins_over_stale_root_copy(
     """Run from R with ``--owned-checkout P`` while R holds a stale copy: only P is written."""
     r_root = owned_checkouts.repository_root
     p_root = owned_checkouts.owned_root
-    stale_root_copy()
-    _seed_research_templates(r_root)
-    _seed_research_templates(p_root)
+    _record_research_definition(stale_root_copy(), commit=False)
+    _record_research_definition(owned_checkouts.mission_dir, commit=True)
     home = tmp_path / "home"
     home.mkdir(exist_ok=True)
 
@@ -207,7 +220,7 @@ def test_research_refuses_repository_root_as_owned_checkout_without_writing(
     """``--owned-checkout R`` is refused before any write in R or P."""
     r_root = owned_checkouts.repository_root
     p_root = owned_checkouts.owned_root
-    _seed_research_templates(r_root)
+    _record_research_definition(owned_checkouts.mission_dir, commit=True)
     home = tmp_path / "home"
     home.mkdir(exist_ok=True)
     p_files_before = sorted(path.relative_to(p_root).as_posix() for path in p_root.rglob("*") if ".git" not in path.parts)

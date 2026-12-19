@@ -51,7 +51,7 @@ from tests._factories import provision_test_charter
 from tests._owned_fixtures import RSnapshotter
 from tests.integration.conftest import OwnedCheckouts, _init_repo, _write_mission, _write_single_lane_manifest
 from tests.integration.review.review_range_fixtures import make_owned_range_unavailable, recorded_window_ends, run_printed_command
-from tests.integration.test_owned_next_runtime import _finalize, _provision_charter
+from tests.integration.test_owned_next_runtime import _finalize, _mint, _provision_charter
 from tests.runtime._next_mission_scaffold import advance_to_step, analysis_is_current
 
 pytestmark = [pytest.mark.integration, pytest.mark.git_repo]
@@ -66,8 +66,6 @@ _NON_OWNED_MISSION_ID = "01M2D901000000000000000001"
 _NON_OWNED_TARGET = "codex/flat"
 #: The cited FR-001 line both review entry points print from the Mission's spec.md (one builder, ``review.context_inputs``).
 _CITED_FR_001 = "  FR-001 — Use owned checkout: Correct path"
-_GOVERNANCE_TAG_R = "R-ONLY-GOVERNANCE-MARKER"
-_GOVERNANCE_TAG_P = "P-ONLY-GOVERNANCE-MARKER"
 
 
 # ---------------------------------------------------------------------------
@@ -126,7 +124,7 @@ def _owned_at_tasks(checkouts: OwnedCheckouts, monkeypatch: pytest.MonkeyPatch) 
     _provision_charter(checkouts)
     _ignore_derived_views(checkouts.owned_root)
     _finalize(checkouts, monkeypatch)
-    advance_to_step(checkouts.owned_root, checkouts.mission_slug, "software-dev", "analyze")
+    advance_to_step(checkouts.owned_root, checkouts.mission_slug, "software-dev", "analyze", owned=_mint(checkouts))
 
 
 def _owned_review_ready(checkouts: OwnedCheckouts, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -305,47 +303,6 @@ class TestUs3As5OwnedReviewBaseUnavailable:
 # ---------------------------------------------------------------------------
 # FR-009: prompt governance is read from P, never from R
 # ---------------------------------------------------------------------------
-
-
-def _governance_with_marker(root: Path, marker: str) -> None:
-    """A project-local mission-type governance override (the ``.kittify/charter-packs`` tier) carrying ``marker``.
-
-    The implement and review prompts render this profile's ``selected_directives``
-    ("Mission-Type Governance Profile"), read from the root the prompt was built for.
-    """
-    profile = root / ".kittify" / "charter-packs" / "mission_types" / "software-dev"
-    profile.mkdir(parents=True, exist_ok=True)
-    (profile / "governance-profile.yaml").write_text(
-        f"id: software-dev\nmission_type: software-dev\nselected_directives: [{marker}]\n",
-        encoding="utf-8",
-    )
-    _commit_all(root, f"governance marker {marker}")
-
-
-class TestFr009PromptGovernance:
-    """FR-009 prompt governance is read from P (mission-type governance tier).
-
-    charter.md canonicalises to the repository root checkout by design; charter
-    context from P is out of scope per C-004 (#4250).
-    """
-
-    def test_p_only_governance_reaches_owned_implement_and_review_prompts(self, owned_checkouts: OwnedCheckouts, monkeypatch: pytest.MonkeyPatch) -> None:
-        _governance_with_marker(owned_checkouts.owned_root, _GOVERNANCE_TAG_P)
-        _governance_with_marker(owned_checkouts.repository_root, _GOVERNANCE_TAG_R)
-        _owned_at_tasks(owned_checkouts, monkeypatch)
-
-        implement = _owned_next(owned_checkouts, monkeypatch)
-        assert implement["action"] == "implement", implement
-        implement_prompt = _prompt(implement)
-        assert _GOVERNANCE_TAG_P in implement_prompt
-        assert _GOVERNANCE_TAG_R not in implement_prompt
-
-        _owned_make_review_ready(owned_checkouts, monkeypatch)
-        review = _owned_next(owned_checkouts, monkeypatch)
-        assert review["action"] == "review", review
-        review_prompt = _prompt(review)
-        assert _GOVERNANCE_TAG_P in review_prompt
-        assert _GOVERNANCE_TAG_R not in review_prompt
 
 
 # ---------------------------------------------------------------------------

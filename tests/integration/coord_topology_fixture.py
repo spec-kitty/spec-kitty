@@ -26,6 +26,8 @@ from typing import Literal
 
 import pytest
 
+from tests._support.mission_definition import record_mission_type
+
 # ---------------------------------------------------------------------------
 # Marker constants — coord vs. primary decoy must be distinct so wrong-leg
 # reads are detectable in assert_status_from_coord.
@@ -383,6 +385,8 @@ def _build_coord_topology(
         topology="coord",
         coordination_branch=coord_branch,
     )
+    # The PRIMARY Mission records its definition beside meta.json, as create does (FR-003).
+    record_mission_type(primary_feature_dir)
 
     tasks_dir = primary_feature_dir / "tasks"
     tasks_dir.mkdir()
@@ -614,6 +618,8 @@ def build_flat_topology_mission(
         topology=topology,
         coordination_branch=None,
     )
+    # The PRIMARY Mission records its definition beside meta.json, as create does (FR-003).
+    record_mission_type(primary_feature_dir)
 
     tasks_dir = primary_feature_dir / "tasks"
     tasks_dir.mkdir()

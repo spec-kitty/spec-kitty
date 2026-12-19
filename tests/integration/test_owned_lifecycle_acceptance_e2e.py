@@ -52,6 +52,7 @@ from specify_cli.cli.commands.agent.mission import app as mission_app
 from specify_cli.cli.commands.agent.tasks import app as tasks_app
 from specify_cli.cli.commands.agent.workflow import app as action_app
 from specify_cli.cli.commands.spec_commit_cmd import spec_commit_command
+from specify_cli.core.owned_mission import NEXT_OWNED_TOPOLOGIES, resolve_owned_mission
 from tests._factories import provision_test_charter
 from tests._owned_fixtures import RSnapshotter, mint_test_fact, prompt_cache_prefix
 from tests.integration.conftest import OwnedCheckouts, _git, _init_repo, _write_mission, _write_single_lane_manifest
@@ -358,7 +359,8 @@ def _step_next_implement(walk: _Walk) -> dict[str, Any]:
     files use -- because walking every upstream step through the CLI adds ~90 s per
     parametrisation without exercising anything the per-step files do not.
     """
-    advance_to_step(walk.site.p, walk.slug, "software-dev", "analyze")
+    owned = resolve_owned_mission(walk.site.r, walk.site.p, walk.slug, allowed_topologies=NEXT_OWNED_TOPOLOGIES)
+    advance_to_step(walk.site.p, walk.slug, "software-dev", "analyze", owned=owned)
     payload = _run(
         next_app,
         ["--agent", "claude", "--owned-checkout", str(walk.site.p), "--mission", walk.slug, "--result", "success", "--json"],

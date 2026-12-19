@@ -47,7 +47,7 @@ from specify_cli.lanes.persistence import read_lanes_json, write_lanes_json
 from specify_cli.lanes.models import ExecutionLane, LanesManifest
 from specify_cli.lanes.worktree_allocator import allocate_lane_worktree
 from specify_cli.status.models import Lane, StatusEvent
-from tests._factories import provision_test_charter
+from tests._support.mission_definition import record_mission_type
 from tests._support.status_seed import seed_status_event
 from tests.consolidation import characterization_support as cs
 from tests.integration import single_branch_window_support as sb
@@ -570,8 +570,7 @@ def _bootstrap_lane(tmp_path: Path, *, mid8: str) -> tuple[Any, LanesManifest]:
     (tasks / "WP02-work.md").write_text(_lane_wp_file("WP02", _LANE_WP02_OWNED, CITED_REFS), encoding="utf-8")
     (mission.feature_dir / "spec.md").write_text(SPEC_TEXT, encoding="utf-8")
     (mission.feature_dir / _EVENTS).write_text("", encoding="utf-8")
-    provision_test_charter(mission.repo)
-    cs._git(mission.repo, "add", "-f", "--", ".kittify/charter/activation.yaml")
+    record_mission_type(mission.feature_dir)
     _commit_planning_artifacts(mission, f"chore({slug}): bootstrap the review-range Mission")
     _cut_coord_branch(mission)
     _finish_coord_mission(mission)

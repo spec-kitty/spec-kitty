@@ -54,11 +54,14 @@ class DefaultMission:
 
 
 def init_repo(tmp_path: Path, *, standing_on: str = "main") -> Path:
+    from tests._factories import provision_test_charter
     from tests.integration.test_placement_partition_golden_path import _init_git_repo
 
     root = tmp_path / "repo"
     root.mkdir()
     _init_git_repo(root)
+    # The project supplies its Mission Type definitions, as an operator does (FR-003).
+    provision_test_charter(root)
     (root / ".gitignore").write_text(".worktrees/\n.kittify/derived/\n", encoding="utf-8")
     git(root, "add", "-A")
     git(root, "commit", "-qm", "config")

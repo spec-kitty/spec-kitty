@@ -50,6 +50,8 @@ from pathlib import Path
 
 import pytest
 
+from tests._support.mission_definition import record_mission_type
+
 pytestmark = [pytest.mark.integration, pytest.mark.git_repo]
 
 
@@ -98,6 +100,7 @@ def _write_meta(
     if coordination_branch is not None:
         meta["coordination_branch"] = coordination_branch
     (feature_dir / "meta.json").write_text(json.dumps(meta, indent=2), encoding="utf-8")
+    record_mission_type(feature_dir)  # recorded at create (FR-003)
 
 
 _SUBSTANTIVE_SPEC = """# Spec

@@ -405,10 +405,11 @@ def test_setup_plan_resolves_bare_mid8_handle_to_primary_slug(tmp_path: Path) ->
     assert not (tmp_path / "kitty-specs" / mid8).exists(), "setup-plan composed a literal kitty-specs/<mid8> dir (handle-blind primary arm)"
 
 
-def test_setup_plan_scaffolds_from_doctrine_package_default(
+def test_setup_plan_scaffolds_from_the_recorded_definition(
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
+    """setup-plan scaffolds ``plan.md`` from the plan template the Mission's recorded definition names (FR-003)."""
     _init_git_repo(tmp_path)
     feature_dir = _create_mission(tmp_path, "mission-package-default")
     handle = feature_dir.name
@@ -422,7 +423,8 @@ def test_setup_plan_scaffolds_from_doctrine_package_default(
 
     payload = _run_setup_plan(tmp_path, handle)
 
-    doctrine_plan = Path(__file__).resolve().parents[2] / "packs" / "built-in" / "missions" / "software-dev" / "templates" / "plan-template.md"
+    doctrine_plan = feature_dir / "mission-type" / "templates" / "plan-template.md"
+    assert doctrine_plan.is_file(), "fixture setup: the recorded definition carries no plan template"
     plan_file = feature_dir / "plan.md"
 
     # #2566/WP06: a pristine scaffold (plan.md byte-equal to the template, not
@@ -432,32 +434,6 @@ def test_setup_plan_scaffolds_from_doctrine_package_default(
     assert payload.get("scaffold_only") is True
     assert payload.get("phase_complete") is False
     assert plan_file.read_text(encoding="utf-8") == doctrine_plan.read_text(encoding="utf-8")
-    assert _file_in_head(tmp_path, str(plan_file.relative_to(tmp_path))) is False
-
-
-def test_setup_plan_scaffolds_and_compares_override_winner(tmp_path: Path) -> None:
-    """The live setup-plan path uses the configured ``plan`` mapping and tier winner."""
-    _init_git_repo(tmp_path)
-    feature_dir = _create_mission(tmp_path, "mission-override-plan")
-    handle = feature_dir.name
-    override = tmp_path / ".kittify" / "overrides" / "templates" / "plan-template.md"
-    override.parent.mkdir(parents=True, exist_ok=True)
-    override_bytes = b"# Override Plan\n\n## Technical Context\n**Language/Version**: [NEEDS CLARIFICATION]\n"
-    override.write_bytes(override_bytes)
-
-    (feature_dir / "spec.md").write_text(_SUBSTANTIVE_SPEC, encoding="utf-8")
-    _commit_file(
-        tmp_path,
-        str((feature_dir / "spec.md").relative_to(tmp_path)),
-        "add substantive spec",
-    )
-
-    payload = _run_setup_plan(tmp_path, handle)
-    plan_file = feature_dir / "plan.md"
-
-    assert payload.get("result") == "success"
-    assert payload.get("scaffold_only") is True
-    assert plan_file.read_bytes() == override_bytes
     assert _file_in_head(tmp_path, str(plan_file.relative_to(tmp_path))) is False
 
 

@@ -34,6 +34,7 @@ from specify_cli.status.models import Lane, ReviewResult, StatusEvent
 from tests._support.status_seed import seed_status_event
 from tests.lane_test_utils import commit_lane_implementation
 from tests.terminus.conftest import record_evidence_prerequisites
+from tests._support.mission_definition import record_mission_type
 
 pytestmark = [pytest.mark.integration, pytest.mark.git_repo]
 
@@ -139,6 +140,7 @@ def for_review_repo(
         ),
         encoding="utf-8",
     )
+    record_mission_type(feature_dir)  # recorded at create, as `agent mission create` does (FR-003)
     write_lanes_json(
         feature_dir,
         LanesManifest(

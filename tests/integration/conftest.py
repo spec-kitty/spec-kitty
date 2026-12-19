@@ -23,6 +23,7 @@ from tests.integration.conftest_coord_topology import (  # noqa: F401
     flat_topology_mission,
 )
 from tests._owned_fixtures import RSnapshotter
+from tests._support.mission_definition import record_mission_type
 
 
 # ---------------------------------------------------------------------------
@@ -94,6 +95,9 @@ def _write_mission(mission_dir: Path, *, mission_id: str, slug: str, topology: s
             "authoritative_surface: app.py\nexecution_mode: code_change\n---\n\n# Task\n",
             encoding="utf-8",
         )
+    # Record the pinned definition the way ``agent mission create`` does (FR-003):
+    # a Mission runs only from the definition recorded in it.
+    record_mission_type(mission_dir, _MISSION_TYPE)
 
 
 def _write_single_lane_manifest(

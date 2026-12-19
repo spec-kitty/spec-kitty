@@ -5,18 +5,19 @@ from __future__ import annotations
 import json
 import subprocess
 from pathlib import Path
-from typing import Any, NoReturn
+from typing import Any
 
 import pytest
 from typer.testing import CliRunner, Result
 
 from specify_cli.cli.commands.agent.mission import app
-from tests.specify_cli._pinned_pack_fixture import make_pack_tree as _pack_tree
-from tests.specify_cli._pinned_pack_fixture import write_pin as _write_pin
+from tests._support.mission_definition import record_mission_type
 
 pytestmark = [pytest.mark.integration, pytest.mark.git_repo]
 SLUG = "analysis-01M38YDX"
 REPORT = f"kitty-specs/{SLUG}/analysis-report.md"
+#: The Mission's recorded definition file, a material analysis input (T007).
+RECORDED_DEFINITION = f"kitty-specs/{SLUG}/mission-type/software-dev.mission-type.yaml"
 BODY = "---\nschema: analysis-findings/v1\nfindings: []\ncounts: {critical: 0, high: 0, medium: 0, low: 0, info: 0}\n---\n\n# Analysis\nNo findings.\n"
 
 
@@ -26,12 +27,6 @@ def git(root: Path, *args: str) -> bytes:
 
 @pytest.fixture
 def repo(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
-    from specify_cli.runtime import resolver
-
-    # The suite home is per worker, so other tests may have installed global
-    # templates there. Each transaction fixture needs its own authority source;
-    # the explicit global-template refusal test replaces this seam deliberately.
-    monkeypatch.setattr(resolver, "get_kittify_home", lambda: tmp_path / "runtime-home")
     root = tmp_path / "repo"
     root.mkdir()
     git(root, "init", "-q", "-b", "report-work")
@@ -59,6 +54,7 @@ def repo(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
             }
         )
     )
+    record_mission_type(mission)
     (root / "application.txt").write_text("baseline\n")
     git(root, "add", ".")
     git(root, "commit", "-qm", "seed")
@@ -70,108 +66,6 @@ def repo(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
 
 def invoke(*extra: str) -> Result:
     return CliRunner().invoke(app, ["record-analysis", "--mission", SLUG, "--json", *extra], input=BODY)
-
-
-def _compile_catalog_from_other_checkout(repo: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
-    from ruamel.yaml import YAML
-
-    from charter.activation.compiler import compile_charter, write_compiled_charter
-    from charter.activation.interview import default_interview
-
-    monkeypatch.delenv("SPEC_KITTY_PACKS_ROOT", raising=False)
-    monkeypatch.delenv("SPEC_KITTY_TEMPLATE_ROOT", raising=False)
-    checkout_a = Path(__file__).resolve().parents[5]
-    compiled = compile_charter(
-        mission="software-dev",
-        interview=default_interview(mission="software-dev", profile="minimal"),
-        repo_root=checkout_a,
-    )
-    charter_path = repo / ".kittify/charter/charter.yaml"
-    write_compiled_charter(charter_path.parent, compiled, repo_root=repo)
-    git(repo, "add", ".kittify/charter/charter.yaml")
-    git(repo, "commit", "-qm", "compile charter from checkout A")
-    charter = YAML(typ="safe").load(charter_path.read_text(encoding="utf-8"))
-    template_ref = next(ref for ref in charter["catalog"]["references"] if ref["kind"] == "template_set")
-    assert template_ref["source_path"] == "${SPEC_KITTY_PACKS_ROOT}/built-in/missions/software-dev/mission.yaml"
-    return charter_path
-
-
-def test_report_only_succeeds_with_charter_generated_in_another_checkout(repo: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    charter_path = _compile_catalog_from_other_checkout(repo, monkeypatch)
-    head = git(repo, "rev-parse", "HEAD")
-
-    result = invoke("--report-only")
-
-    assert result.exit_code == 0, result.output
-    assert json.loads(result.output)["commit_status"] == "committed"
-    assert git(repo, "rev-parse", "HEAD^").strip() == head.strip()
-    assert git(repo, "diff-tree", "--no-commit-id", "--name-only", "-r", "HEAD").decode().splitlines() == [REPORT]
-    assert "${SPEC_KITTY_PACKS_ROOT}/built-in/missions/software-dev/mission.yaml" in charter_path.read_text(encoding="utf-8")
-
-
-def test_report_only_refuses_unverified_external_template_authority_after_migration(repo: Path, monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
-    from charter.activation.charter_yaml_io import load_charter_yaml, update_charter_yaml_section
-    from charter.offering.provenance import is_built_in_pack_path
-    from specify_cli.upgrade.migrations.m_4_0_0rc5_heal_template_set_provenance import (
-        HealTemplateSetProvenanceMigration,
-    )
-
-    charter_path = _compile_catalog_from_other_checkout(repo, monkeypatch)
-    external_source = tmp_path / "external-authority" / "packs" / "built-in" / "missions" / "software-dev" / "mission.yaml"
-    external_source.parent.mkdir(parents=True)
-    external_source.write_text("name: unrelated-mutable-mission\ndescription: Keep this authority.\n", encoding="utf-8")
-    catalog = load_charter_yaml(charter_path)["catalog"]
-    template_ref = next(ref for ref in catalog["references"] if ref["kind"] == "template_set")
-    template_ref["source_path"] = str(external_source)
-    update_charter_yaml_section(charter_path, "catalog", catalog)
-    git(repo, "add", ".kittify/charter/charter.yaml")
-    git(repo, "commit", "-qm", "record unrelated mutable template authority")
-    head = git(repo, "rev-parse", "HEAD")
-
-    assert external_source.is_file()
-    assert is_built_in_pack_path(external_source) is False
-    migration = HealTemplateSetProvenanceMigration()
-    result = migration.apply(repo)
-
-    assert result.changes_made == []
-    assert str(external_source) in charter_path.read_text(encoding="utf-8")
-    result = invoke("--report-only")
-
-    assert result.exit_code == 1, result.output
-    assert "External mutable analysis authority is unsupported" in result.output
-    assert not (repo / REPORT).exists()
-    assert git(repo, "rev-parse", "HEAD") == head
-
-
-def test_report_only_still_refuses_committed_external_catalog_authority(repo: Path, monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
-    from charter.activation.charter_yaml_io import load_charter_yaml, update_charter_yaml_section
-
-    charter_path = _compile_catalog_from_other_checkout(repo, monkeypatch)
-    external_source = tmp_path / "external-authority" / "custom.yaml"
-    external_source.parent.mkdir()
-    external_source.write_text("id: external\n", encoding="utf-8")
-    catalog = load_charter_yaml(charter_path)["catalog"]
-    catalog["references"].append(
-        {
-            "id": "DIRECTIVE:external",
-            "kind": "directive",
-            "title": "External mutable authority",
-            "summary": "report-only negative control",
-            "source_path": str(external_source),
-            "local_path": "_LIBRARY/external.md",
-        }
-    )
-    update_charter_yaml_section(charter_path, "catalog", catalog)
-    git(repo, "add", ".kittify/charter/charter.yaml")
-    git(repo, "commit", "-qm", "add external mutable authority")
-    head = git(repo, "rev-parse", "HEAD")
-
-    result = invoke("--report-only")
-
-    assert result.exit_code == 1, result.output
-    assert "External mutable analysis authority is unsupported" in result.output
-    assert not (repo / REPORT).exists()
-    assert git(repo, "rev-parse", "HEAD") == head
 
 
 def test_report_only_preserves_unrelated_partial_staging(repo: Path) -> None:
@@ -219,7 +113,7 @@ def test_default_still_refuses_this_missions_own_uncommitted_work(repo: Path) ->
     assert not (repo / REPORT).exists()
 
 
-@pytest.mark.parametrize("path", [".kittify/config.yaml", ".kittify/charter/charter.yaml"])
+@pytest.mark.parametrize("path", [".kittify/config.yaml", RECORDED_DEFINITION])
 def test_default_still_refuses_a_dirty_material_input_outside_the_mission(repo: Path, path: str) -> None:
     """#7556 control: a material input the report fingerprints keeps refusing."""
     with (repo / path).open("a") as stream:
@@ -231,7 +125,13 @@ def test_default_still_refuses_a_dirty_material_input_outside_the_mission(repo: 
 
 
 @pytest.mark.parametrize(
-    "path", [".kittify/charter/charter.yaml", ".kittify/config.yaml", f"kitty-specs/{SLUG}/spec.md", f"kitty-specs/{SLUG}/tasks/WP01-proof.md"]
+    "path",
+    [
+        RECORDED_DEFINITION,
+        ".kittify/config.yaml",
+        f"kitty-specs/{SLUG}/spec.md",
+        f"kitty-specs/{SLUG}/tasks/WP01-proof.md",
+    ],
 )
 def test_dirty_material_input_refuses_before_write(repo: Path, path: str) -> None:
     with (repo / path).open("a") as stream:
@@ -286,10 +186,9 @@ def test_unsafe_state_refuses_without_report_write(repo: Path, mode: str) -> Non
     elif mode == "symlink":
         (repo / REPORT).symlink_to(repo / "application.txt")
     else:
-        (repo / ".git/info/exclude").write_text(".kittify/templates/\n")
-        templates = repo / ".kittify/templates"
-        templates.mkdir()
-        (templates / "hidden.md").write_text("uncommitted authority")
+        # An ignored file inside the recorded definition, a material input directory.
+        (repo / ".git/info/exclude").write_text(f"kitty-specs/{SLUG}/mission-type/hidden.md\n")
+        (repo / f"kitty-specs/{SLUG}/mission-type/hidden.md").write_text("uncommitted authority")
     head = git(repo, "rev-parse", "HEAD")
     result = invoke("--report-only")
     assert result.exit_code == 1, result.output
@@ -368,30 +267,6 @@ def test_dirty_existing_report_is_preserved(repo: Path) -> None:
     assert report.read_text() == "unreviewed analysis\n"
 
 
-def test_package_identical_global_template_and_project_override_are_supported(repo: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    from kernel.paths import get_package_asset_root
-    from specify_cli.runtime import resolver
-
-    global_home = tmp_path / "global"
-    templates = global_home / "missions/software-dev/templates"
-    templates.mkdir(parents=True)
-    monkeypatch.setattr(resolver, "get_kittify_home", lambda: global_home)
-    for name in ("spec-template.md", "plan-template.md"):
-        (templates / name).write_bytes((get_package_asset_root() / "software-dev/templates" / name).read_bytes())
-    mirrored = invoke("--report-only")
-    assert mirrored.exit_code == 0, mirrored.output
-    assert json.loads(mirrored.output)["commit_status"] == "committed"
-    assert (repo / REPORT).is_file()
-    override = repo / ".kittify/overrides/missions/software-dev/templates"
-    override.mkdir(parents=True)
-    for source in templates.iterdir():
-        (override / source.name).write_bytes(source.read_bytes())
-    git(repo, "add", ".kittify/overrides")
-    git(repo, "commit", "-qm", "pin templates")
-    accepted = invoke("--report-only")
-    assert accepted.exit_code == 0, accepted.output
-
-
 def test_repeated_qualified_analysis_is_unchanged(repo: Path) -> None:
     first = invoke("--report-only")
     assert first.exit_code == 0, first.output
@@ -434,126 +309,16 @@ def test_unchanged_requires_same_semantics_and_existing_qualification(repo: Path
 
 def test_material_input_closure_backs_the_report_only_transaction(repo: Path) -> None:
     """The material-input closure the report-only transaction commits against is
-    reachable and well-formed: it hashes the mission's declarative inputs and
-    surfaces charter-authority failures as a typed ``MaterialInputError`` wrapping
-    the canonical ``PackRootNotFound``. Exercising it here keeps the closure and
-    the charter pack-root error surface covered by a per-PR test."""
-    from charter.pack_paths import PackRootNotFound
+    reachable and well-formed: it hashes the Mission's planning files and its
+    recorded definition (what ``analyze`` reads, T007), and nothing else."""
     from specify_cli.analysis_inputs import MaterialInputError, collect_material_inputs
 
     assert issubclass(MaterialInputError, ValueError)
-    assert issubclass(PackRootNotFound, Exception)
 
     manifest = collect_material_inputs(repo / "kitty-specs" / SLUG, repo)
     assert manifest, "material-input manifest must not be empty"
     assert any("spec.md" in key for key in manifest), sorted(manifest)
     assert any("plan.md" in key for key in manifest)
     assert any("tasks.md" in key for key in manifest)
-
-
-PIN = "packs/internal.source.yaml"
-PACK_ROOT = "packs/internal"
-
-
-def _add_pinned_pack(repo: Path) -> None:
-    """A gitignored, pin-fetched org pack tree — the shape `make sync-packs` produces (#7128)."""
-    pack = _pack_tree(repo, PACK_ROOT)
-    (repo / ".gitignore").write_text(f"/{PACK_ROOT}/\n")
-    _write_pin(repo / PIN, pack, subtree=PACK_ROOT)
-    (repo / ".kittify/config.yaml").write_text(
-        "charter: .kittify/charter/charter.yaml\ncharter_packs:\n  org:\n    packs:\n    - name: internal\n      local_path: packs/internal\n"
-    )
-    git(repo, "add", ".gitignore", PIN, ".kittify/config.yaml")
-    git(repo, "commit", "-qm", "register the pinned org pack")
-
-
-def test_report_only_records_over_a_pin_verified_pack_tree(repo: Path) -> None:
-    """#7128: the fetched, gitignored pack tree has committed state (its pin), so it is not dirty input."""
-    _add_pinned_pack(repo)
-    head = git(repo, "rev-parse", "HEAD")
-    # The tree really is ignored and really is an input: without that, the case proves nothing.
-    assert subprocess.run(["git", "check-ignore", "-q", f"{PACK_ROOT}/pack.yaml"], cwd=repo).returncode == 0
-
-    result = invoke("--report-only")
-
-    assert result.exit_code == 0, result.output
-    assert json.loads(result.output)["commit_status"] == "committed"
-    assert git(repo, "rev-parse", "HEAD^").strip() == head.strip()
-    assert git(repo, "diff-tree", "--no-commit-id", "--name-only", "-r", "HEAD").decode().splitlines() == [REPORT]
-
-
-def test_report_only_refuses_a_pack_tree_that_breaks_its_pin(repo: Path) -> None:
-    _add_pinned_pack(repo)
-    edited = repo / PACK_ROOT / "procedures/proof.procedure.yaml"
-    edited.write_text("id: proof\nname: Proof, edited in place\n")
-    head = git(repo, "rev-parse", "HEAD")
-
-    result = invoke("--report-only")
-
-    assert result.exit_code == 1, result.output
-    payload = json.loads(result.output)
-    assert payload["error_code"] == "DIRTY_ANALYSIS_INPUT"
-    assert f"{PACK_ROOT}/procedures/proof.procedure.yaml" in payload["dirty_paths"]
-    assert not (repo / REPORT).exists()
-    assert git(repo, "rev-parse", "HEAD") == head
-
-
-def test_report_only_refuses_an_uncommitted_pin(repo: Path) -> None:
-    _add_pinned_pack(repo)
-    (repo / PIN).write_text((repo / PIN).read_text() + "# bumped locally\n")
-    head = git(repo, "rev-parse", "HEAD")
-
-    result = invoke("--report-only")
-
-    assert result.exit_code == 1, result.output
-    payload = json.loads(result.output)
-    assert payload["error_code"] == "DIRTY_ANALYSIS_INPUT"
-    assert PIN in payload["dirty_paths"]
-    assert not (repo / REPORT).exists()
-    assert git(repo, "rev-parse", "HEAD") == head
-
-
-def test_pin_verified_pack_tree_does_not_exempt_other_ignored_input(repo: Path) -> None:
-    """Same fixture, opposite outcome: the exemption is the pin, not the ignore rule."""
-    _add_pinned_pack(repo)
-    siblings = ("packs/internal-extra", "packs/intern")
-    ignore = repo / ".gitignore"
-    config = repo / ".kittify/config.yaml"
-    for sibling in siblings:
-        _pack_tree(repo, sibling)
-        ignore.write_text(ignore.read_text() + f"/{sibling}/\n")
-        config.write_text(config.read_text() + f"    - name: {Path(sibling).name}\n      local_path: {sibling}\n")
-    git(repo, "add", ".gitignore", ".kittify/config.yaml")
-    git(repo, "commit", "-qm", "register an unpinned ignored sibling")
-    (repo / ".git/info/exclude").write_text(".kittify/templates/\n")
-    templates = repo / ".kittify/templates"
-    templates.mkdir()
-    (templates / "hidden.md").write_text("uncommitted authority")
-    head = git(repo, "rev-parse", "HEAD")
-
-    result = invoke("--report-only")
-
-    assert result.exit_code == 1, result.output
-    payload = json.loads(result.output)
-    assert payload["error_code"] == "DIRTY_ANALYSIS_INPUT"
-    assert ".kittify/templates/hidden.md" in payload["dirty_paths"]
-    for sibling in siblings:
-        assert f"{sibling}/procedures/proof.procedure.yaml" in payload["dirty_paths"], "a name-prefix sibling must not inherit the verified root"
-    assert f"{PACK_ROOT}/procedures/proof.procedure.yaml" not in payload["dirty_paths"], "the valid pinned root stays exempt"
-    assert not (repo / REPORT).exists()
-    assert git(repo, "rev-parse", "HEAD") == head
-
-
-def test_clean_checkout_never_verifies_a_pack_tree(repo: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    """NFR-001: a clone with no untracked material input must not pay for pin verification."""
-    from specify_cli.git import report_transaction
-
-    def unexpected(repo_root: Path) -> NoReturn:
-        raise AssertionError("the exemption must not be computed when nothing is untracked")
-
-    monkeypatch.setattr(report_transaction, "pack_pin_state", unexpected)
-
-    result = invoke("--report-only")
-
-    assert result.exit_code == 0, result.output
-    assert json.loads(result.output)["commit_status"] == "committed"
+    assert any(f"{SLUG}/mission-type/" in key for key in manifest), sorted(manifest)
+    assert not any(key.startswith("material:.kittify/charter") for key in manifest), sorted(manifest)

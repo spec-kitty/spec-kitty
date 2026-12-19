@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import json
 import subprocess
+from typing import Any
 from pathlib import Path
 
 from mission_runtime import MissionTopology as _MissionTopology
@@ -196,20 +197,29 @@ def scaffold_custom_analyze_mission(
     return mission_slug
 
 
-def advance_to_step(repo_root: Path, mission_slug: str, mission_type: str, target_step_id: str, *, max_steps: int = 12) -> None:
+def advance_to_step(
+    repo_root: Path,
+    mission_slug: str,
+    mission_type: str,
+    target_step_id: str,
+    *,
+    max_steps: int = 12,
+    owned: Any | None = None,
+) -> None:
     """Drive the REAL engine forward (never stubbed) until ``target_step_id`` is issued.
 
     Uses ``runtime_next_step``/``NullEmitter`` directly — the same pattern
     proven in ``tests/next/test_runtime_bridge_unit.py::TestWPIteration`` —
     so the run's state.json genuinely reflects having walked the DAG, rather
-    than being hand-crafted.
+    than being hand-crafted. ``owned`` names an owned checkout whose copy of
+    the Mission (and so of its recorded definition) the run reads.
     """
     from runtime.next._internal_runtime import NullEmitter
     from runtime.next._internal_runtime import next_step as runtime_next_step
     from runtime.next._internal_runtime.engine import _read_snapshot
     from runtime.next.runtime_bridge import get_or_start_run
 
-    run_ref = get_or_start_run(mission_slug, repo_root, mission_type)
+    run_ref = get_or_start_run(mission_slug, repo_root, mission_type, owned=owned)
     for _ in range(max_steps):
         snapshot = _read_snapshot(Path(run_ref.run_dir))
         if snapshot.issued_step_id == target_step_id:

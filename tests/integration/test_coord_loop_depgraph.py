@@ -236,6 +236,21 @@ class TestCheckDependentWarningsRoutesToPrimary:
 # ---------------------------------------------------------------------------
 
 
+def _record_research_definition(repo: Path, feature_dir: Path) -> None:
+    """Make the Mission a research Mission in its recorded definition, the authority
+    review readiness reads for whether a Mission produces code (research does not)."""
+    import shutil
+    import subprocess
+
+    from runtime.next.mission_definition import FROZEN_DEFINITION_DIRNAME
+    from tests._support.mission_definition import record_mission_type
+
+    shutil.rmtree(feature_dir / FROZEN_DEFINITION_DIRNAME, ignore_errors=True)
+    record_mission_type(feature_dir, "research")
+    subprocess.run(["git", "add", "-A", str(feature_dir)], cwd=repo, check=True)
+    subprocess.run(["git", "commit", "-qm", "record the research definition"], cwd=repo, check=True)
+
+
 class TestValidateReadyForReviewRoutesToPrimary:
     """T027: _validate_ready_for_review routes research-artifact read to PRIMARY.
 
@@ -367,6 +382,7 @@ class TestValidateReadyForReviewRoutesToPrimary:
         from specify_cli.core.constants import MISSION_TYPE_RESEARCH
 
         ctx = coord_topology_mission
+        _record_research_definition(ctx.repo, ctx.primary_feature_dir)
 
         class _SilentConsole:
             def print(self, *args: object, **kwargs: object) -> None:
@@ -407,6 +423,7 @@ class TestValidateReadyForReviewRoutesToPrimary:
         from specify_cli.core.constants import MISSION_TYPE_RESEARCH
 
         ctx = flat_topology_mission
+        _record_research_definition(ctx.repo, ctx.primary_feature_dir)
 
         class _SilentConsole:
             def print(self, *args: object, **kwargs: object) -> None:

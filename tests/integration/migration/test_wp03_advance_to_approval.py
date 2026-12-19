@@ -37,6 +37,7 @@ from specify_cli.migration.mission_state import LANES_REBUILT_ACTION, repair_rep
 from specify_cli.status.bootstrap import bootstrap_canonical_state
 from specify_cli.status.emit import emit_status_transition
 from tests.lane_test_utils import commit_lane_implementation
+from tests._support.mission_definition import record_mission_type
 
 pytestmark = [pytest.mark.integration, pytest.mark.git_repo]
 
@@ -99,6 +100,7 @@ def _build_wedged_repo(tmp_path: Path) -> tuple[Path, Path]:
         ),
         encoding="utf-8",
     )
+    record_mission_type(feature_dir)  # recorded at create, as `agent mission create` does (FR-003)
     (repo / "src" / "wp01").mkdir(parents=True)
     (repo / "src" / "wp01" / "mod.py").write_text("x = 1\n", encoding="utf-8")
     (tasks_dir / "WP01-test.md").write_text(

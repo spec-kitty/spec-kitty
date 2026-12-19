@@ -20,8 +20,6 @@ REPORT = f"kitty-specs/{SLUG}/analysis-report.md"
 
 @pytest.fixture
 def analysis_checkouts(request, monkeypatch, tmp_path, protected):
-    from specify_cli.runtime import resolver
-
     roots = request.getfixturevalue("pr_bound_checkouts" if protected else "checkouts")
     for root, marker in ((roots[0], "canonical"), (roots[1], "owned")):
         charter = root / ".kittify/charter/charter.yaml"
@@ -31,7 +29,6 @@ def analysis_checkouts(request, monkeypatch, tmp_path, protected):
         config.write_text(config.read_text(encoding="utf-8") + "charter: .kittify/charter/charter.yaml\n", encoding="utf-8")
         git(root, "add", str(charter), str(config))
         git(root, "commit", "-qm", "fixture: analysis charter")
-    monkeypatch.setattr(resolver, "get_kittify_home", lambda: tmp_path / "runtime-home")
     monkeypatch.delenv("SPECIFY_REPO_ROOT", raising=False)
     monkeypatch.delenv("SPEC_KITTY_ALLOW_PROTECTED_BRANCH_COMMITS", raising=False)
     return roots
@@ -245,9 +242,10 @@ def test_transaction_rejects_foreign_mission_directory(analysis_checkouts):
 def test_owned_charter_deletion_refuses_before_write(analysis_checkouts, monkeypatch, fallback):
     """A dirty deletion of the hashed (owned) charter never becomes a clean fallback.
 
-    The fixture's config points at the owned charter, which carries the Mission-type
-    activation, so its deletion refuses before any write as invalid activation; the
-    charter-dirt gate is not reached here (its unit test covers the deletion branch).
+    Core no longer validates charter activation (the governance package is
+    deleted), so the deletion is caught by the analysis-input dirt gate: the
+    hashed charter file is a dirty input and the recording refuses before any
+    write, never falling back to ``charter.md`` or to "no charter".
     """
     primary, owned, sibling = analysis_checkouts
     if fallback == "markdown":
@@ -262,7 +260,8 @@ def test_owned_charter_deletion_refuses_before_write(analysis_checkouts, monkeyp
     assert result.exit_code == 1, result.output
     payload = json.loads(result.output)
     assert (payload["success"], payload["commit_status"]) == (False, "failed_before_write")
-    assert payload["error"] == "Configured charter activation is invalid"
+    assert payload["error_code"] == "DIRTY_ANALYSIS_INPUT"
+    assert ".kittify/charter/charter.yaml" in payload["dirty_paths"]
     assert tuple(snapshot(root) for root in (primary, owned, sibling)) == before
     assert not (owned / REPORT).exists()
 

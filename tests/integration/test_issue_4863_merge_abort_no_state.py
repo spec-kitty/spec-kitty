@@ -22,6 +22,8 @@ from typing import Any
 from unittest.mock import patch
 
 import pytest
+
+from tests._support.mission_definition import supply_mission_types
 import typer
 from typer.testing import CliRunner
 
@@ -52,6 +54,8 @@ def _init_repo(repo: Path) -> None:
         "mission_type_activations:\n  - software-dev\n",
         encoding="utf-8",
     )
+    # The project supplies the definition the Mission is created from (FR-003).
+    supply_mission_types(repo)
     _git(repo, "init", "-q", "-b", "main")
     _git(repo, "config", "user.email", "test@example.invalid")
     _git(repo, "config", "user.name", "Test User")

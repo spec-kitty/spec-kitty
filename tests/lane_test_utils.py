@@ -13,6 +13,7 @@ from typing import Any
 from specify_cli.lanes.compute import is_planning_lane, lane_created_branch
 from specify_cli.lanes.models import ExecutionLane, LanesManifest
 from specify_cli.lanes.persistence import write_lanes_json
+from tests._support.mission_definition import PINNED_MISSION_TYPES, record_mission_type
 
 
 def derive_mission_id(mission_slug: str) -> str:
@@ -42,10 +43,16 @@ def write_mission_meta(feature_dir: Path, *, mission_type: str = "software-dev")
     route to the primary checkout (unchanged pre-#2091 routing). Idempotent: a
     caller that stages its own ``meta.json`` (e.g. a coord-topology fixture with
     an explicit ``mid8``) keeps it — this only fills the gap for the common case.
+
+    A modern Mission also records its definition at create (FR-003), so when
+    this writes ``meta.json`` it records the pinned definition of
+    ``mission_type`` too (for a type the pinned revision carries).
     """
     meta_path = feature_dir / "meta.json"
     if meta_path.exists():
         return meta_path
+    if mission_type in PINNED_MISSION_TYPES:
+        record_mission_type(feature_dir, mission_type)
     mission_slug = feature_dir.name
     mission_id = derive_mission_id(mission_slug)
     meta_path.write_text(

@@ -27,6 +27,8 @@ from pathlib import Path
 
 import pytest
 
+from tests._support.mission_definition import record_mission_type
+
 pytestmark = [pytest.mark.distribution, pytest.mark.integration, pytest.mark.git_repo]
 
 
@@ -124,6 +126,9 @@ def test_clean_install_next_runs_without_runtime(tmp_path: Path) -> None:
     # ---- Assertion 2: spec-kitty next runs against the fixture mission.
     fixture_copy = tmp_path / "mission"
     shutil.copytree(_FIXTURE, fixture_copy)
+    # A Mission runs only from the definition recorded in it at create (FR-003).
+    for mission_dir in (fixture_copy / "kitty-specs").iterdir():
+        record_mission_type(mission_dir)
     subprocess.run(
         ["git", "init", "-q"],
         cwd=fixture_copy,
