@@ -1,7 +1,7 @@
 {
-  "event_count": 26,
-  "last_event_id": "01MA4VGC8EC51PTY489VCQYEBW",
-  "materialized_at": "2026-12-18T15:14:39.503048+00:00",
+  "event_count": 29,
+  "last_event_id": "01MA6B9MQNV7WJK8F4N6ATQ5XR",
+  "materialized_at": "2026-12-19T05:09:49.498014+00:00",
   "mission_number": "",
   "mission_slug": "core-consumes-only-01MA3P9W",
   "mission_type": "software-dev",
@@ -13,8 +13,8 @@
     "claimed": 0,
     "done": 0,
     "for_review": 0,
-    "in_progress": 0,
-    "in_review": 1,
+    "in_progress": 1,
+    "in_review": 0,
     "planned": 9
   },
   "work_packages": {
@@ -56,14 +56,14 @@
     },
     "WP02": {
       "actor": "claude",
-      "agent": "claude::reviewer-renata",
+      "agent": "claude::python-pedro",
       "agent_profile": "__resolved_profile_absent__",
       "agent_profile_version": "__resolved_profile_version_absent__",
-      "force_count": 1,
-      "implementer_of_record": "claude::implementer-ivan",
-      "lane": "in_review",
-      "last_event_id": "01MA4VGC8EC51PTY489VCQYEBW",
-      "last_transition_at": "2026-12-18T15:14:39.503048+00:00",
+      "force_count": 2,
+      "implementer_of_record": "claude::python-pedro",
+      "lane": "in_progress",
+      "last_event_id": "01MA6B9MQNV7WJK8F4N6ATQ5XR",
+      "last_transition_at": "2026-12-19T05:09:49.498014+00:00",
       "model": "__resolved_model_absent__",
       "notes": [
         "- 2026-12-18T10:03:11Z – claude::implementer-ivan – shell_pid=28812 – Partial: T006/T008/T010 done; T007 and T009 incomplete (dossier, mission_loader, lane_checkout, specify_cli/runtime resolver+show_origin+asset bootstrap remain; ~250 failing / 127 erroring tests in tests/next+runtime+specify_cli/next, mostly unit tests of deleted composition/discovery internals, full-app CLI build blocked on charter command registration (WP03), and migration discovery (WP04)). spec-kitty init fails at migration discovery until WP04. Commits 2d1fa015..4f43d26f on lane-a; not moved to for_review.",
@@ -74,15 +74,22 @@
         "Re-submitted so the review stamp covers de2c2e9b. That commit makes review readiness refuse a Mission with no recorded definition with MISSION_DEFINITION_NOT_FOUND, with the remedy spec-kitty mission-type record. tests/agent/test_review_validation_unit.py: 11 passed, including the refusal and a positive control. The rest of the evidence is unchanged from the earlier for_review note at 0625bf72."
       ],
       "provider": "__resolved_provider_absent__",
-      "role": "reviewer",
-      "shell_pid": 31905,
-      "shell_pid_created_at": "1797606866.85",
+      "review": null,
+      "review_result": {
+        "feedback_path": "kitty-specs/core-consumes-only-01MA3P9W/tasks/WP02-restore-the-execution-path/review-cycle-1.md",
+        "reference": "review-cycle://core-consumes-only-01MA3P9W/WP02-restore-the-execution-path/review-cycle-1.md",
+        "reviewer": "claude::reviewer-renata",
+        "verdict": "changes_requested"
+      },
+      "role": "implementer",
+      "shell_pid": 2686,
+      "shell_pid_created_at": "1797656958.52",
       "subtasks": {
-        "T006": "done",
-        "T007": "done",
-        "T008": "done",
-        "T009": "done",
-        "T010": "done"
+        "T006": "planned",
+        "T007": "planned",
+        "T008": "planned",
+        "T009": "planned",
+        "T010": "planned"
       }
     },
     "WP03": {
