@@ -60,6 +60,18 @@
       "verdict": "not-applicable",
       "wp": null
     },
+    "#810": {
+      "evidence_ref": "open-kitty/spec-kitty-charter#810: Charter supply of graph-linked artefacts; gap routed (Operator round 7); another repository",
+      "fr": null,
+      "nfr": null,
+      "repo": null,
+      "sc": null,
+      "scope": null,
+      "source_file": null,
+      "title": null,
+      "verdict": "not-applicable",
+      "wp": null
+    },
     "#83": {
       "evidence_ref": "open-kitty/wayfinder#83: on_unavailable ownership question; another repository, cited as context",
       "fr": null,
