@@ -4094,6 +4094,7 @@ pages:
     - {slug: "more-information", text: "More Information", level: 2}
     - {slug: "amendment-2026-10-30-accepted-refusal-codes-and-pin-location", text: "Amendment 2026-10-30 (Accepted): refusal codes and pin location", level: 2}
     - {slug: "amendment-2026-10-31-accepted-the-optional-companion-services-wheel", text: "Amendment 2026-10-31 (Accepted): the optional companion services wheel", level: 2}
+    - {slug: "amendment-2026-12-18-native-builds-are-optional-the-jar-is-always-there", text: "Amendment 2026-12-18: native builds are optional; the jar is always there", level: 2}
   - path: "docs/adr/4.x/2026-10-31-1-charter-write-budget-for-repository-scale-projects.md"
     title: "ADR: a charter-write budget for repository-scale projects, and why 2 s is not it"
     divio_type: "none"
