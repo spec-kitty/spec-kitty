@@ -71,7 +71,8 @@
         "WP02 is ready for review. Lane: kitty/mission-core-consumes-only-01MA3P9W-lane-a, at 0625bf72. Not pushed.\n\nTests run (lane .venv, SPEC_KITTY_TEST_DB_NAME=test_core_consumes_only_01MA3P9W_lane_a):\n\n| Command | Passed | Failed | Errors | Reds |\n|---|---|---|---|---|\n| tests/next/test_recorded_definition_only.py (T010) | 1 | 0 | 0 | none |\n| tests/integration/test_recorded_mission_definition_journey.py | 0 | 2 | 0 | `spec-kitty init` (WP04) |\n| make test-fast | 2790 | 33 | 182 | charter import in the CLI app or doctor (WP03); migration discovery / init (WP04); test_harness_child_env (WP01 deleted the modules it imports); test_status_import_needs_no_charter_activation (packs/built-in sibling) |\n| pytest tests/runtime tests/next | 2251 | 56 | 9 | upgrade_preview_bootstrap and asset owners (command template source, WP03); materialization_report and CLI-importing next tests (CLI app, WP03) |\n| touched modules: tests/dossier, unit/mission_loader, acceptance, core, agent create/feature/review-validation/slug tests, cli reconcile, cli retrospect | 1634 | 152 | 22 | charter_pack_cutover acceptance (WP04/WP05); first-run/init (WP04); CLI app (WP03) |\n| tests/architectural/test_layer_rules.py, RuntimeSpecifyCliLedger | 39 | 0 | 0 | none |\n\nRepaired: about 60 test files. Their fixtures now supply or record a definition, or they no longer stub deleted seams.\n\nNew tests:\n- runtime/test_template_origins.py (5)\n- unit/mission_loader/test_command.py (4)\n- dossier/test_manifest_from_definition.py (3)\n- runtime/test_cli_version_fallback.py (renamed, 3)\n\nRetired: entries with kind \"retired\" and work_package WP02 in tests/architectural/data/removed_tests.json, with a reason for each.\n\nLint and types:\n- ruff and `ruff format --check --force-exclude` are clean on every touched file.\n- mypy is clean on touched source files, except upgrade/assessment.py: it imports the deleted charter.activation.compiler. That error is pre-existing and belongs to WP04.\n\nDeviations:\n- pyproject.toml: mypy follow_imports override for specify_cli.core.constants.\n- WP03/WP04 files touched for imports and for the `runtime=` argument removal.\n- Resolver overlap with WP07.\n- Regenerated create goldens.",
         "- 2026-12-18T15:08:25Z – claude::python-pedro – shell_pid=28812 – Operator ruling applied in de2c2e9b: review readiness now refuses a Mission with no recorded definition with MISSION_DEFINITION_NOT_FOUND, with the remedy `spec-kitty mission-type record <mission> <definition-path>`. It no longer treats such a Mission as not code-producing; the fail-open is closed. Test: tests/agent/test_review_validation_unit.py, 11 passed. That includes the refusal and a positive control in which a recorded code-producing Mission still gets its lane check. Per operator ruling, WP03 removes _get_hic_marker, SentinelMap and the shipped-workflow registry. The HiC marker is dropped as a stated loss.",
         "Restamp to include de2c2e9b",
-        "Re-submitted so the review stamp covers de2c2e9b. That commit makes review readiness refuse a Mission with no recorded definition with MISSION_DEFINITION_NOT_FOUND, with the remedy spec-kitty mission-type record. tests/agent/test_review_validation_unit.py: 11 passed, including the refusal and a positive control. The rest of the evidence is unchanged from the earlier for_review note at 0625bf72."
+        "Re-submitted so the review stamp covers de2c2e9b. That commit makes review readiness refuse a Mission with no recorded definition with MISSION_DEFINITION_NOT_FOUND, with the remedy spec-kitty mission-type record. tests/agent/test_review_validation_unit.py: 11 passed, including the refusal and a positive control. The rest of the evidence is unchanged from the earlier for_review note at 0625bf72.",
+        "- 2026-12-19T06:16:46Z – claude::python-pedro – shell_pid=2686 – Review cycle 1, Issue 3: runtime/migrate.py no longer calls get_package_asset_root; its report states there is no package target (global home only). Remaining callers handed on: runtime/agent_commands.py (command delivery) to WP03; the rc8 migrations m_4_0_0rc8_retire_stale_mission_template_forks and m_4_0_0rc8_repair_historical_sweep_overrides to WP04, which retires or consolidates shipped migrations. kernel/paths.py names both handoffs; the door is deleted with its last caller."
       ],
       "provider": "__resolved_provider_absent__",
       "review": null,
@@ -85,11 +86,11 @@
       "shell_pid": 2686,
       "shell_pid_created_at": "1797656958.52",
       "subtasks": {
-        "T006": "planned",
-        "T007": "planned",
-        "T008": "planned",
-        "T009": "planned",
-        "T010": "planned"
+        "T006": "done",
+        "T007": "done",
+        "T008": "done",
+        "T009": "done",
+        "T010": "done"
       }
     },
     "WP03": {
