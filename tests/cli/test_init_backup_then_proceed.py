@@ -106,14 +106,16 @@ def test_copy_package_tree_default_still_replaces_regenerable_dest(tmp_path: Pat
 
 def test_copy_specify_base_from_local_preserves_existing_missions_and_memory(tmp_path: Path) -> None:
     """Direct call: a local-checkout init over an operator-populated project
-    must preserve both missions/ and memory/, not rmtree them (×subtrees)."""
+    must preserve both missions/ and memory/, not rmtree them (×subtrees).
+
+    Core seeds no Mission Type any more (FR-003), so ``missions/`` is no longer
+    copied over: operator missions are simply left in place, byte-for-byte.
+    ``memory/`` is still refreshed, with the operator's copy backed up first.
+    """
     repo_root = tmp_path / "repo"
     memory_src = repo_root / ".kittify" / "memory"
     memory_src.mkdir(parents=True)
     (memory_src / "seed.txt").write_text("seed", encoding="utf-8")
-    missions_src = repo_root / "packs" / "built-in" / "missions" / "default"
-    missions_src.mkdir(parents=True)
-    (missions_src / "rules.md").write_text("rules", encoding="utf-8")
 
     project_path = tmp_path / "project"
     kittify_root = project_path / ".kittify"
@@ -122,20 +124,18 @@ def test_copy_specify_base_from_local_preserves_existing_missions_and_memory(tmp
 
     manager.copy_specify_base_from_local(repo_root, project_path)
 
-    # Fresh content landed.
+    # Fresh memory landed.
     assert (kittify_root / "memory" / "seed.txt").read_text(encoding="utf-8") == "seed"
-    assert (kittify_root / "missions" / "default" / "rules.md").read_text(encoding="utf-8") == "rules"
 
-    # Operator bytes for BOTH subtrees survive under a reported backup dir.
+    # Operator missions are untouched in place.
+    assert (kittify_root / "missions" / "my-custom-mission" / "mission.yaml").read_text(encoding="utf-8") == "name: my-custom-mission\n"
+
+    # Operator memory bytes survive under a reported backup dir.
     backup_dirs = [p for p in kittify_root.iterdir() if p.is_dir() and p.name.startswith(".backup-")]
     assert backup_dirs, "expected at least one .kittify/.backup-<ts>/ directory"
-    preserved_mission = None
     preserved_notes = None
     for backup_dir in backup_dirs:
-        preserved_mission = preserved_mission or _find_backed_up_file(backup_dir, "missions", "my-custom-mission", "mission.yaml")
         preserved_notes = preserved_notes or _find_backed_up_file(backup_dir, "memory", "my-notes.md")
-    assert preserved_mission is not None, "operator's custom mission was not preserved"
-    assert preserved_mission.read_text(encoding="utf-8") == "name: my-custom-mission\n"
     assert preserved_notes is not None, "operator's memory notes were not preserved"
     assert preserved_notes.read_text(encoding="utf-8") == "my precious project notes\n"
 

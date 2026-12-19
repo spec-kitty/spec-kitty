@@ -5749,6 +5749,14 @@
       "subject": "project override and package-default tiers for the research scaffold",
       "reason": "research scaffolds only the templates the Mission's recorded definition supplies (FR-003, round-7 ruling: Core does not compensate); there is no override or package tier to win",
       "work_package": "WP02"
+    },
+    {
+      "file": "tests/cli/test_init_backup_then_proceed.py",
+      "test": "test_copy_specify_base_from_local_preserves_existing_missions_and_memory (the fresh built-in missions copy assertion only)",
+      "kind": "retired",
+      "subject": "seeding packs/built-in/missions into .kittify/missions at init",
+      "reason": "Core seeds no Mission Type (FR-003): copy_specify_base_from_local no longer copies missions; the test keeps the guarantee that operator missions survive (now untouched in place) and that operator memory is backed up",
+      "work_package": "WP02"
     }
   ]
 }

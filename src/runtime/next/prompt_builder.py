@@ -459,7 +459,8 @@ def _governance_context(repo_root: Path, action: str | None = None) -> str | Non
     # The project's own configuration must be readable before work is handed on,
     # whoever provides governance: a corrupt config.yaml blocks the step loudly.
     load_agent_config(repo_root)
-    return render(consult(repo_root, mission_type=None, action=action))
+    section: str | None = render(consult(repo_root, mission_type=None, action=action))
+    return section
 
 
 def read_wp_task(tasks_dir: Path, wp_id: str, mission_slug: str) -> tuple[Path, WPMetadata, str]:
