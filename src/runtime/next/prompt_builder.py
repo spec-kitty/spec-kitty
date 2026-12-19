@@ -173,7 +173,7 @@ def _build_template_prompt(
     mission_type: str,
 ) -> str:
     """Build a step prompt from the Mission's recorded definition, and from nothing else (FR-003)."""
-    from runtime.next.mission_definition import (  # noqa: PLC0415
+    from runtime.next.mission_definition import (  # noqa: PLC0415 -- lazy: only this path reads the recorded definition
         MissionDefinitionNotFoundError,
         frozen_definition,
         render_step_prompt,

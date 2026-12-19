@@ -30,7 +30,15 @@ from specify_cli.asset_preservation import (
     CanonicalContentProver,
     guard_destructive_removal,
 )
-from specify_cli.runtime.home import get_kittify_home, get_package_asset_root
+from specify_cli.runtime.home import get_kittify_home
+
+
+#: Said in every report: the comparison has no package target since Core bundles no mission assets.
+NO_PACKAGE_TARGET_NOTICE = (
+    "No package defaults to compare against: Spec Kitty no longer bundles mission assets. "
+    "Shared .kittify/ files were compared with the global home (~/.kittify/) only; "
+    "a file with no identical counterpart there is kept or moved to overrides/, never removed."
+)
 
 
 class AssetDisposition(Enum):
@@ -256,6 +264,8 @@ class MigrationReport:
     # CUSTOMIZED files NOT moved: destination occupied, parent blocked or source is a link (#5450)
     conflicts: list[MigrationConflict] = field(default_factory=list)
     dry_run: bool = False
+    #: What the comparison could not use, said in the report rather than dropped.
+    notice: str | None = None
 
 
 def _move_blocker(source: Path, destination: Path, overrides_root: Path) -> ConflictReason | None:
@@ -360,9 +370,9 @@ def execute_migration(
     #5450); project-specific
     files are kept in place.
 
-    Compares shared assets against immutable package-bundled defaults (not the
-    mutable ~/.kittify/) to correctly distinguish outdated defaults from genuine
-    user customizations during version-skew upgrades.
+    Core bundles no mission assets, so there is no immutable package target:
+    shared assets are compared with the global home only, and the report's
+    ``notice`` says so.
 
     Args:
         project_dir: Root of the project containing .kittify/
@@ -377,13 +387,11 @@ def execute_migration(
     global_home = get_kittify_home()
     report = MigrationReport(dry_run=dry_run)
 
-    # Use immutable package-bundled assets as comparison target.
-    # This prevents version-skew: ensure_runtime() may have already updated
-    # ~/.kittify/ to the new version, making old defaults look "customized".
-    try:
-        package_root = get_package_asset_root()
-    except FileNotFoundError:
-        package_root = None
+    # Core bundles no mission assets any more (core-consumes-only, FR-001/FR-002):
+    # there is no package target to compare against, so shared assets are compared
+    # with the global home only, and the report says so (no silent disappearance).
+    package_root: Path | None = None
+    report.notice = NO_PACKAGE_TARGET_NOTICE
 
     for path in sorted(kittify_dir.rglob("*")):
         if path.is_dir():

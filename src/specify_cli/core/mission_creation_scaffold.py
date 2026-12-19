@@ -210,7 +210,7 @@ def _scaffold_mission_dir(
         + (() if coordination_routed else (feature_dir / "status.events.jsonl",))
         + (feature_dir / "tasks" / "README.md", feature_dir / "tasks" / ".gitkeep")
     )
-    from runtime.next.mission_definition import frozen_paths  # noqa: PLC0415
+    from runtime.next.mission_definition import frozen_paths  # noqa: PLC0415 -- lazy: only this path reads the recorded definition
 
     scaffold_paths += frozen_paths(definition, feature_dir)
     # Validate before scaffold writes using the same authority as safe_commit.
@@ -256,7 +256,7 @@ def _scaffold_mission_dir(
         encoding="utf-8",
     )
 
-    from runtime.next.mission_definition import freeze_definition  # noqa: PLC0415
+    from runtime.next.mission_definition import freeze_definition  # noqa: PLC0415 -- lazy: only this path reads the recorded definition
 
     # The Mission records the definition it was created from (FR-003); the spec
     # scaffold is the template that definition names for ``spec.md``, if any.

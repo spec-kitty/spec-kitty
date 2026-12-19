@@ -106,7 +106,7 @@ def _filename(mission_dir: Path, kind: str, artifact_id: str | None, manifest: W
         return f"contracts/{_safe_filename(artifact_id)}"
     if artifact_id is not None:
         raise DesignError("DESIGN_REQUEST_INVALID", "This artifact kind has no selectable identifier")
-    from runtime.next.mission_definition import frozen_definition  # noqa: PLC0415
+    from runtime.next.mission_definition import frozen_definition  # noqa: PLC0415 -- lazy: only this path reads the recorded definition
 
     # The Mission's recorded definition names its artifacts (FR-003).
     definition = frozen_definition(mission_dir)

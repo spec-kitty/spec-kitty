@@ -24,6 +24,7 @@ from typing import Final, Literal
 
 from kernel.git import GitCommandError, is_tracked
 from kernel.paths import repo_tree_path
+from runtime.next.mission_definition import frozen_definition
 from specify_cli.requirement_mapping import grammar
 
 Kind = Literal["spec", "plan"]
@@ -200,16 +201,34 @@ def _has_substantive_fr_row(body: str) -> bool:
     return False
 
 
-def _has_substantive_research_spec(body: str) -> bool:
-    """Require a populated research question and scope with native requirements."""
-    from charter.missions import MissionTemplateRepository
+def _recorded_spec_template_lines(mission_dir: Path) -> dict[str, str]:
+    """The requirement rows of the spec template the Mission's recorded definition names.
 
-    template = (MissionTemplateRepository.default_missions_root() / "research/templates/research-spec-template.md").read_text(encoding="utf-8")
+    The template comes only from the definition recorded in the Mission at
+    create (``<mission>/mission-type/``, FR-003); Core reads no pack. A Mission
+    whose definition names no spec template has no scaffold rows to compare
+    against, so the comparison is skipped. An unreadable recorded definition is
+    refused by its loader, never read as an absent one.
+    """
+    definition = frozen_definition(mission_dir)
+    template = definition.spec_template() if definition is not None else None
+    if template is None:
+        return {}
     template_lines: dict[str, str] = {}
-    for template_line in template.splitlines():
+    for template_line in template.read_text(encoding="utf-8").splitlines():
         template_match = grammar.declared_shape_patterns("research")[2].match(template_line)
         if template_match is not None:
             template_lines[template_match.group(1)] = template_line.strip()
+    return template_lines
+
+
+def _has_substantive_research_spec(body: str, mission_dir: Path) -> bool:
+    """Require a populated research question and scope with native requirements.
+
+    A requirement row identical to the recorded spec template's own row is
+    scaffold, not content.
+    """
+    template_lines = _recorded_spec_template_lines(mission_dir)
     section = _extract_section_body(body, "Research Question & Scope")
     if section is None:
         return False
@@ -774,7 +793,7 @@ def is_substantive(
     body = file_path.read_text(encoding="utf-8")
     if kind == "spec":
         if mission_type == "research":
-            return _has_substantive_research_spec(body)
+            return _has_substantive_research_spec(body, file_path.parent)
         return _has_substantive_fr_row(body)
     if kind == "plan":
         return _is_plan_substantive_for_type(body, mission_type)

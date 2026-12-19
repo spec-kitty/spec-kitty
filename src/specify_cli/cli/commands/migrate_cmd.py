@@ -473,6 +473,8 @@ def migrate(  # noqa: C901
     # migration keeps (NFR-002 honest messaging).
     action_preserved = "would preserve" if dry_run else "preserved"
 
+    if report.notice:
+        console.print(f"  [yellow]{report.notice}[/yellow]")
     console.print(f"  {len(report.removed)} files identical to global -- {action_removed}")
     if report.superseded:
         console.print(f"  {len(report.superseded)} files differ from package defaults (customised or outdated) -- {action_preserved} in place")

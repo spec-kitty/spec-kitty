@@ -15,10 +15,10 @@ WP03 / #3832 (FR-006/FR-008, NFR-003/004/005): the classes below extend this
 file with the template-derived, per-mission-type generalization of the same
 gate. ``TestNonVacuityFixtureMatrix`` is the NFR-005 proof obligation —  a
 positive (must PASS) and negative (must FAIL) fixture for every mission type
-the gate applies to (``software-dev``, ``documentation``, ``research``,
-``plan``, and the ``example-custom`` pack-provided-declaration proof-of-
-mechanism fixture — see ``_substantive.py``'s ``_PLAN_FIELD_DECLARATIONS``
-docstring and plan.md Decision 1/T002(b)). ``software-dev``'s own
+the gate applies to (``software-dev``, ``research`` and ``plan``; the
+scaffolds are the pinned Open Packs templates, since Core ships none, and the
+pinned revision carries no ``documentation`` type, so that type keeps only its
+positive case). ``software-dev``'s own
 positive/negative coverage already exists above and in
 ``tests/integration/test_specify_plan_commit_boundary.py`` (NFR-003: unchanged
 behaviour) — the matrix below adds a same-shape direct-call pair for
@@ -29,23 +29,18 @@ from core's hardcoded ``_PLAN_FIELD_DECLARATIONS`` — core must not carry a
 field declaration for an org-tier pack it has never seen (a real
 ``qa`` pack's shipped template uses numbered headings and has no bold
 ``Primary Item`` field at all, so the old core entry matched on name and
-then failed permanently with misleading guidance). The synthetic
-proof-of-mechanism fixture below is renamed ``example-custom`` — a name no
-real pack would claim — and is now wired through the FIX-1 pack-provided
-declaration seam (:class:`TestPackProvidedDeclarationSeam`) instead of a
-core dict entry, which is the behaviour that actually needs proving: a
-custom mission type's OWN pack can register its plan fields with zero core
-change.
+then failed permanently with misleading guidance). The pack-provided
+declaration seam that once let a custom type's own pack register its plan
+fields was cut with the governance package (WP02, core-consumes-only): a type
+Core registers no declaration for fails closed.
 """
 
 from __future__ import annotations
 
 from pathlib import Path
-from unittest.mock import patch
 
 import pytest
 
-from charter.resolution import ResolutionTier
 from specify_cli.missions._substantive import (
     _is_plan_substantive_for_type,
     _PLAN_FIELD_DECLARATIONS,
@@ -53,19 +48,70 @@ from specify_cli.missions._substantive import (
     is_substantive,
 )
 from specify_cli.requirement_mapping import parse_requirement_ids_from_spec_md
+from tests._support.mission_definition import PINNED_DEFINITIONS, record_mission_type
 
 pytestmark = [pytest.mark.unit, pytest.mark.fast]
 
 _REPO_ROOT = Path(__file__).resolve().parents[3]
 
 
-def test_research_template_with_only_question_and_scope_filled_is_not_substantive(tmp_path: Path) -> None:
-    template = (_REPO_ROOT / "packs/built-in/missions/research/templates/research-spec-template.md").read_text()
+def _research_mission(tmp_path: Path, *, recorded: bool = True) -> Path:
+    """A research Mission directory, with the pinned research definition recorded in it."""
+    mission_dir = tmp_path / "kitty-specs" / "research-mission"
+    mission_dir.mkdir(parents=True)
+    if recorded:
+        record_mission_type(mission_dir, "research")
+    return mission_dir
+
+
+def _question_and_scope_filled() -> str:
+    template = (PINNED_DEFINITIONS / "research/templates/research-spec-template.md").read_text(encoding="utf-8")
     body = template.replace("[What specific question does this research aim to answer?]", "Which process is most reliable?")
-    body = body.replace("[What will be investigated]", "The process in three teams")
-    spec = tmp_path / "spec.md"
-    spec.write_text(body)
+    return body.replace("[What will be investigated]", "The process in three teams")
+
+
+def test_research_template_with_only_question_and_scope_filled_is_not_substantive(tmp_path: Path) -> None:
+    """Requirement rows left exactly as the recorded spec template wrote them are scaffold.
+
+    The template is read from the Mission's recorded definition
+    (``<mission>/mission-type/``), never from a pack (FR-003).
+    """
+    spec = _research_mission(tmp_path) / "spec.md"
+    spec.write_text(_question_and_scope_filled(), encoding="utf-8")
     assert not is_substantive(spec, "spec", mission_type="research")
+
+
+def test_research_spec_compares_against_the_recorded_template_only(tmp_path: Path) -> None:
+    """The recorded template decides which rows are scaffold; no template means no comparison.
+
+    Same spec text in both Missions: with the research definition recorded, its
+    unedited unbracketed rows (DR-002, AR-002, QR-...) match the recorded
+    template and do not count; in a Mission that recorded no definition there
+    is no template to compare against, so those rows count as written.
+    Editing one row of each kind away from the recorded template makes the
+    recorded Mission's spec substantive (the positive control).
+    """
+    body = _question_and_scope_filled()
+    recorded = _research_mission(tmp_path / "recorded") / "spec.md"
+    unrecorded = _research_mission(tmp_path / "unrecorded", recorded=False) / "spec.md"
+    recorded.write_text(body, encoding="utf-8")
+    unrecorded.write_text(body, encoding="utf-8")
+
+    assert not is_substantive(recorded, "spec", mission_type="research")
+    assert is_substantive(unrecorded, "spec", mission_type="research")
+
+    edited = body.replace(
+        "All sources MUST be documented in `research/source-register.csv`",
+        "All sources MUST be documented in the team's source register",
+    ).replace(
+        "Methodology MUST be clearly documented and reproducible",
+        "Methodology MUST be documented so a second team can repeat it",
+    )
+    qr_rows = [line for line in edited.splitlines() if "**QR-" in line and "[" not in line]
+    assert qr_rows, "fixture setup: the recorded template carries no unbracketed QR row"
+    edited = edited.replace(qr_rows[0], qr_rows[0] + " for every claim")
+    recorded.write_text(edited, encoding="utf-8")
+    assert is_substantive(recorded, "spec", mission_type="research")
 
 
 # Canonical bulleted Technical Context (real values) — the plan-template shape.
@@ -289,17 +335,8 @@ _PLAN_PRIMARY_ONLY = """# Plan
 - **Consequences**: [Accepted trade-offs, positive and negative]
 """
 
-# example-custom: proof-of-mechanism fixture for a genuinely CUSTOM
-# (non-built-in) mission type whose field declaration is shipped by the
-# mission type's OWN pack, not core (#3830 FIX-1). "example-custom" is a
-# name no real pack would claim — it replaces the earlier "qa" fixture name,
-# which squatted the identifier of the one real custom mission type this
-# mission was built from (#3830 FIX-2: core no longer carries a "qa" field
-# declaration at all). Placeholder text reuses the existing
-# ``[NEEDS CLARIFICATION]`` literal rather than inventing new bracket
-# vocabulary for a fixture that is not itself a real template. See
-# ``example_custom_project_dir`` below for the pack-provided declaration
-# these fixtures are checked against.
+# A well-formed plan of a type Core registers no field declaration for: the
+# gate must fail it closed (no pack can supply a declaration any more).
 _EXAMPLE_CUSTOM_REAL = """# Test Plan: Checkout flow
 
 ## Summary
@@ -340,67 +377,6 @@ QA guild owns execution.
 Linked to REQ-118.
 """
 
-_EXAMPLE_CUSTOM_PLACEHOLDERS = """# Test Plan: [PLAN TITLE]
-
-## Summary
-
-[NEEDS CLARIFICATION]
-
-## Test Items
-
-**Primary Item**: [NEEDS CLARIFICATION]
-**Secondary Item**: [NEEDS CLARIFICATION]
-
-## Environments
-
-**Target OS**: [NEEDS CLARIFICATION]
-
-## Test-Data Strategy
-
-[NEEDS CLARIFICATION]
-
-## Suite Breakdown
-
-[NEEDS CLARIFICATION]
-
-## Tooling
-
-[NEEDS CLARIFICATION]
-
-## Schedule
-
-[NEEDS CLARIFICATION]
-
-## Responsibilities
-
-[NEEDS CLARIFICATION]
-
-## Traceability-Matrix Skeleton
-
-[NEEDS CLARIFICATION]
-"""
-
-
-@pytest.fixture(scope="module")
-def example_custom_project_dir(tmp_path_factory: pytest.TempPathFactory) -> Path:
-    """A project root whose OVERRIDE tier ships an ``example-custom`` plan
-    field declaration (#3830 FIX-1): a pack-provided
-    ``plan-field-declaration.yaml`` resolved through the SAME
-    ``resolve_template`` seam that resolves the mission type's plan
-    template, at ``.kittify/overrides/missions/{mission}/templates/`` — tier
-    1 of the 6-tier chain. ORG-tier reachability of this exact seam is
-    proven separately by :class:`TestPackProvidedDeclarationOrgTier`, which
-    mirrors ``tests/runtime/test_resolver_unit.py::TestOrgTierResolution``.
-    """
-    project_dir = tmp_path_factory.mktemp("example-custom-project")
-    declaration_dir = project_dir / ".kittify" / "overrides" / "missions" / "example-custom" / "templates"
-    declaration_dir.mkdir(parents=True)
-    (declaration_dir / "plan-field-declaration.yaml").write_text(
-        "primary:\n  kind: bold_field\n  heading: Test Items\n  label: Primary Item\npeers:\n  - kind: any_bold_field\n    heading: Environments\n",
-        encoding="utf-8",
-    )
-    return project_dir
-
 
 def test_documentation_build_commands_only_peer_is_substantive() -> None:
     """Decision 3(a) value-capture extension: a sub-list-valued peer counts."""
@@ -415,7 +391,7 @@ def test_research_real_data_sources_is_substantive() -> None:
 def test_research_spec_requires_question_scope_and_native_requirements(tmp_path: Path) -> None:
     from specify_cli.missions._substantive import is_substantive
 
-    template = _read_template("packs/built-in/missions/research/templates/research-spec-template.md")
+    template = _read_template("research/templates/research-spec-template.md")
     spec = tmp_path / "spec.md"
     spec.write_text(template, encoding="utf-8")
     assert not is_substantive(spec, "spec", mission_type="research")
@@ -436,17 +412,6 @@ def test_research_spec_requires_question_scope_and_native_requirements(tmp_path:
 def test_plan_real_all_peers_is_substantive() -> None:
     """Decision 3(b)/(c-i): table primary plus every peer shape populated."""
     assert _is_plan_substantive_for_type(_PLAN_REAL, "plan") is True
-
-
-def test_example_custom_real_is_substantive(example_custom_project_dir: Path) -> None:
-    """#3830 FIX-1: a pack-provided declaration (no core dict entry) resolves
-    a genuinely custom mission type through the real ``resolve_template`` seam."""
-    assert _is_plan_substantive_for_type(_EXAMPLE_CUSTOM_REAL, "example-custom", project_dir=example_custom_project_dir) is True
-
-
-def test_example_custom_placeholder_scaffold_is_not_substantive(example_custom_project_dir: Path) -> None:
-    """example-custom's own unfilled scaffold fails through the normal shape path."""
-    assert _is_plan_substantive_for_type(_EXAMPLE_CUSTOM_PLACEHOLDERS, "example-custom", project_dir=example_custom_project_dir) is False
 
 
 def test_qa_has_no_core_declaration() -> None:
@@ -480,7 +445,8 @@ def test_plan_primary_only_shape_dispatch_message_names_the_real_peer_failure() 
 
 
 def _read_template(relative_path: str) -> str:
-    return (_REPO_ROOT / relative_path).read_text(encoding="utf-8")
+    """A template of the pinned Open Packs definitions (Core ships none)."""
+    return (PINNED_DEFINITIONS / relative_path).read_text(encoding="utf-8")
 
 
 class TestNonVacuityFixtureMatrix:
@@ -490,37 +456,25 @@ class TestNonVacuityFixtureMatrix:
         assert _is_plan_substantive_for_type(_BULLETED_REAL, "software-dev") is True
 
     def test_software_dev_negative_unfilled_scaffold(self) -> None:
-        scaffold = _read_template("packs/built-in/missions/software-dev/templates/plan-template.md")
+        scaffold = _read_template("software-dev/templates/plan-template.md")
         assert _is_plan_substantive_for_type(scaffold, "software-dev") is False
 
     def test_documentation_positive(self) -> None:
         assert _is_plan_substantive_for_type(_DOCUMENTATION_BUILD_COMMANDS_ONLY, "documentation") is True
 
-    def test_documentation_negative_unfilled_scaffold(self) -> None:
-        scaffold = _read_template("packs/built-in/missions/documentation/templates/documentation-plan-template.md")
-        assert _is_plan_substantive_for_type(scaffold, "documentation") is False
-
     def test_research_positive(self) -> None:
         assert _is_plan_substantive_for_type(_RESEARCH_REAL, "research") is True
 
     def test_research_negative_unfilled_scaffold(self) -> None:
-        scaffold = _read_template("packs/built-in/missions/research/templates/research-plan-template.md")
+        scaffold = _read_template("research/templates/research-plan-template.md")
         assert _is_plan_substantive_for_type(scaffold, "research") is False
 
     def test_plan_positive(self) -> None:
         assert _is_plan_substantive_for_type(_PLAN_REAL, "plan") is True
 
     def test_plan_negative_unfilled_scaffold(self) -> None:
-        scaffold = _read_template("packs/built-in/missions/plan/templates/plan-plan-skeleton.md")
+        scaffold = _read_template("plan/templates/plan-plan-skeleton.md")
         assert _is_plan_substantive_for_type(scaffold, "plan") is False
-
-    def test_example_custom_positive(self, example_custom_project_dir: Path) -> None:
-        """#3830 FIX-1: PASS branch for a pack-declared (not core-declared) type."""
-        assert _is_plan_substantive_for_type(_EXAMPLE_CUSTOM_REAL, "example-custom", project_dir=example_custom_project_dir) is True
-
-    def test_example_custom_negative_unfilled_scaffold(self, example_custom_project_dir: Path) -> None:
-        """#3830 FIX-1: FAIL branch for the same pack-declared type."""
-        assert _is_plan_substantive_for_type(_EXAMPLE_CUSTOM_PLACEHOLDERS, "example-custom", project_dir=example_custom_project_dir) is False
 
 
 class TestFailClosedEdgeCases:
@@ -538,178 +492,13 @@ class TestFailClosedEdgeCases:
         Different code path from the malformed-template case above (there,
         resolution/reading itself fails; here, the content is real and
         well-formed but the declaration lookup has nothing to check it
-        against) and from the ``example-custom`` negative fixture above
-        (there, ``example-custom`` HAS a pack-provided declaration and fails
-        on content; here, the type has no declaration anywhere -- and no
-        ``project_dir`` is even passed, so the pack-provided seam is never
-        consulted).
+        against).
         """
         assert _is_plan_substantive_for_type(_EXAMPLE_CUSTOM_REAL, "unlisted") is False
         reason = describe_technical_context_gap(_EXAMPLE_CUSTOM_REAL, "unlisted")
         assert reason is not None
         assert "no field declaration is registered" in reason.lower()
         assert "unlisted" in reason
-
-
-# ---------------------------------------------------------------------------
-# #3830 FIX-1 (severity-4 blocker): the pack-provided field-declaration seam
-# must genuinely reach the ORG tier, not just OVERRIDE (which every project
-# already writes to, org packs do not). Mirrors
-# ``tests/runtime/test_resolver_unit.py::TestOrgTierResolution`` exactly --
-# same ``_write_org_pack_config`` shape, same ``get_kittify_home`` patch --
-# because this seam is LITERALLY the same ``resolve_template`` 6-tier chain,
-# called for a sibling asset name (``plan-field-declaration.yaml``) next to
-# the mission type's own plan template.
-# ---------------------------------------------------------------------------
-
-
-def _write_org_pack_config(repo_root: Path, *, pack_name: str, local_path: Path) -> None:
-    """Write a canonical ``doctrine.org.packs[].local_path`` config.yaml entry."""
-    config_dir = repo_root / ".kittify"
-    config_dir.mkdir(parents=True, exist_ok=True)
-    (config_dir / "config.yaml").write_text(
-        f"charter_packs:\n  org:\n    packs:\n      - name: {pack_name}\n        local_path: {local_path}\n",
-        encoding="utf-8",
-    )
-
-
-class TestPackProvidedDeclarationOrgTier:
-    """#3830 FIX-1: an org pack ships ``plan-field-declaration.yaml`` next to
-    its ``plan-template.md`` and the gate honours it with NO core change."""
-
-    def test_org_tier_declaration_resolves_and_passes(self, tmp_path: Path) -> None:
-        project = tmp_path / "project"
-        project.mkdir()
-        org_root = tmp_path / "org-pack"
-        declaration_dir = org_root / "missions" / "acme-custom" / "templates"
-        declaration_dir.mkdir(parents=True)
-        (declaration_dir / "plan-field-declaration.yaml").write_text(
-            "primary:\n  kind: bold_field\n  heading: Test Items\n  label: Primary Item\npeers:\n  - kind: any_bold_field\n    heading: Environments\n",
-            encoding="utf-8",
-        )
-        _write_org_pack_config(project, pack_name="acme", local_path=org_root)
-
-        with patch(
-            "specify_cli.runtime.resolver.get_kittify_home",
-            return_value=tmp_path / "no_home",
-        ):
-            from specify_cli.runtime.resolver import resolve_template
-
-            resolution = resolve_template("plan-field-declaration.yaml", project, mission="acme-custom")
-            assert resolution.tier == ResolutionTier.ORG
-            assert resolution.path == declaration_dir / "plan-field-declaration.yaml"
-
-            assert _is_plan_substantive_for_type(_EXAMPLE_CUSTOM_REAL, "acme-custom", project_dir=project) is True
-            assert _is_plan_substantive_for_type(_EXAMPLE_CUSTOM_PLACEHOLDERS, "acme-custom", project_dir=project) is False
-
-    def test_no_org_pack_and_no_builtin_still_fails_closed(self, tmp_path: Path) -> None:
-        """A genuinely unregistered type with an org root configured but no
-        matching pack asset stays fail-closed (NFR-005: no accidental
-        neutral pass)."""
-        project = tmp_path / "project"
-        project.mkdir()
-        org_root = tmp_path / "org-pack"
-        org_root.mkdir()  # configured, but no missions/ subtree at all
-
-        _write_org_pack_config(project, pack_name="acme", local_path=org_root)
-
-        with patch(
-            "specify_cli.runtime.resolver.get_kittify_home",
-            return_value=tmp_path / "no_home",
-        ):
-            assert _is_plan_substantive_for_type(_EXAMPLE_CUSTOM_REAL, "never-declared", project_dir=project) is False
-
-    def test_mission_agnostic_legacy_tier_declaration_is_ignored(self, tmp_path: Path) -> None:
-        """#3832 fold: ``resolve_template`` tiers 1b/2/5 (override, legacy,
-        global) are mission-agnostic -- a ``plan-field-declaration.yaml`` at
-        one of those tiers is NOT scoped to any single mission type, so
-        honouring it would gate EVERY undeclared custom type's plan against
-        one type's fields. Only a mission-scoped hit (path containing
-        ``/missions/{mission_type}/``) is a genuine declaration. Here a
-        legacy-tier file (``.kittify/templates/plan-field-declaration.yaml``)
-        resolves but must be ignored, so an undeclared type still fails
-        closed via the ordinary undeclared-gap path."""
-        project = tmp_path / "project"
-        legacy_templates = project / ".kittify" / "templates"
-        legacy_templates.mkdir(parents=True)
-        (legacy_templates / "plan-field-declaration.yaml").write_text(
-            "primary:\n  kind: bold_field\n  heading: Test Items\n  label: Primary Item\npeers:\n  - kind: any_bold_field\n    heading: Environments\n",
-            encoding="utf-8",
-        )
-
-        from specify_cli.missions._substantive import _pack_provided_declaration
-
-        assert _pack_provided_declaration("never-declared", project) is None
-        assert _is_plan_substantive_for_type(_EXAMPLE_CUSTOM_REAL, "never-declared", project_dir=project) is False
-        reason = describe_technical_context_gap(_EXAMPLE_CUSTOM_REAL, "never-declared", project_dir=project)
-        assert reason is not None
-        assert "no field declaration is registered" in reason.lower()
-
-
-# ---------------------------------------------------------------------------
-# #3832 fold: a pack-provided plan-field-declaration.yaml that is present
-# but unreadable, mis-encoded, or carries an unknown key must fail LOUD via
-# _PackDeclarationError -- parity with expected-artifacts.yaml's
-# extra="forbid" posture -- rather than being silently ignored or crashing
-# with an unguarded OSError/UnicodeDecodeError.
-# ---------------------------------------------------------------------------
-
-
-class TestPackDeclarationFailsLoud:
-    def test_unknown_optional_key_raises_pack_declaration_error(self, tmp_path: Path) -> None:
-        """A typo'd optional key (``labell`` instead of ``label``) on a
-        ``bold_field`` entry must raise, not be silently dropped by
-        ``dict.get`` and leave the field looking valid but mislabelled."""
-        from specify_cli.missions._substantive import (
-            _PackDeclarationError,
-            _plan_field_declaration_from_yaml,
-        )
-
-        path = tmp_path / "plan-field-declaration.yaml"
-        path.write_text(
-            "primary:\n"
-            "  kind: bold_field\n"
-            "  heading: Test Items\n"
-            "  label: Primary Item\n"
-            "  labell: typo\n"
-            "peers:\n"
-            "  - kind: any_bold_field\n"
-            "    heading: Environments\n",
-            encoding="utf-8",
-        )
-
-        with pytest.raises(_PackDeclarationError, match="unknown key"):
-            _plan_field_declaration_from_yaml(path)
-
-    def test_unknown_top_level_key_raises_pack_declaration_error(self, tmp_path: Path) -> None:
-        """A typo'd top-level key (anything besides 'primary'/'peers') must raise."""
-        from specify_cli.missions._substantive import (
-            _PackDeclarationError,
-            _plan_field_declaration_from_yaml,
-        )
-
-        path = tmp_path / "plan-field-declaration.yaml"
-        path.write_text(
-            "primary:\n  kind: table_field\n  heading: Test Items\npeers:\n  - kind: any_bold_field\n    heading: Environments\nextra_top_level_key: oops\n",
-            encoding="utf-8",
-        )
-
-        with pytest.raises(_PackDeclarationError, match="unknown top-level key"):
-            _plan_field_declaration_from_yaml(path)
-
-    def test_mis_encoded_file_raises_pack_declaration_error(self, tmp_path: Path) -> None:
-        """A file that cannot be decoded as UTF-8 must raise
-        ``_PackDeclarationError``, not an unguarded ``UnicodeDecodeError``."""
-        from specify_cli.missions._substantive import (
-            _PackDeclarationError,
-            _plan_field_declaration_from_yaml,
-        )
-
-        path = tmp_path / "plan-field-declaration.yaml"
-        path.write_bytes(b"primary:\n  kind: bold_field\n  heading: \xff\xfe invalid utf-8\n")
-
-        with pytest.raises(_PackDeclarationError, match="could not be read"):
-            _plan_field_declaration_from_yaml(path)
 
 
 # ---------------------------------------------------------------------------
@@ -753,7 +542,7 @@ def test_plan_field_declarations_cover_every_builtin_plan_md_type() -> None:
 # a phantom declared requirement id via the legend's filled example row.
 # ---------------------------------------------------------------------------
 
-_SPEC_TEMPLATE_PATH = _REPO_ROOT / "packs" / "built-in" / "missions" / "software-dev" / "templates" / "spec-template.md"
+_SPEC_TEMPLATE_PATH = PINNED_DEFINITIONS / "software-dev" / "templates" / "spec-template.md"
 
 
 class TestSpecTemplateDeliveryLabels:
@@ -825,48 +614,6 @@ class TestSpecTemplateDeliveryLabels:
             "SC-003",
             "SC-004",
         }
-
-    # -----------------------------------------------------------------
-    # Build (must-pin) assertions on the LIVE template's actual content.
-    # Deletion-tested against the template's prior content -- every
-    # assertion below goes red on that content.
-    # -----------------------------------------------------------------
-
-    def test_fr_table_header_and_placeholder_rows_carry_delivery_columns(self) -> None:
-        text = self._template_text()
-        assert "| ID | Title | User Story | Priority | Status | Delivery | No-op passable? |" in text
-        for row in (
-            "| FR-001 | [Short title] | As a [role], I want [goal] so that [benefit]. | High | Open | [build/ratchet/folded] | [yes/no] |",
-            "| FR-002 | [Short title] | As a [role], I want [goal] so that [benefit]. | Medium | Open | [build/ratchet/folded] | [yes/no] |",
-            "| FR-003 | [Short title] | As a [role], I want [goal] so that [benefit]. | Low | Open | [build/ratchet/folded] | [yes/no] |",
-        ):
-            assert row in text
-
-    def test_success_criteria_bullets_carry_the_label_suffix(self) -> None:
-        text = self._template_text()
-        suffix = "— [build/ratchet/folded] · no-op passable: [yes/no]"
-        for sc_id in ("SC-001", "SC-002", "SC-003", "SC-004"):
-            marker = f"**{sc_id}**"
-            idx = text.index(marker)
-            line_end = text.index("\n", idx)
-            assert suffix in text[idx:line_end], f"{sc_id} bullet is missing the delivery-label suffix"
-
-    def test_legend_names_the_tactic_fetch_command_and_the_filled_example(self) -> None:
-        text = self._template_text()
-        assert "acceptance-criteria-non-vacuity" in text
-        assert "spec-kitty charter context --include tactic:acceptance-criteria-non-vacuity" in text
-        assert "| FR-EXAMPLE |" in text
-        # Exactly one gloss line is marked as the tactic's summary -- this
-        # must not read as a second, independent label definition.
-        assert text.count("summary of tactic") == 1
-
-    def test_nfr_and_constraint_tables_are_unchanged(self) -> None:
-        """NFR/C tables carry no Delivery/No-op columns (out of scope per spec.md)."""
-        text = self._template_text()
-        assert "| ID | Title | Requirement | Category | Priority | Status |" in text
-        assert "| NFR-001 | [Short title] | [Measurable threshold, e.g., p95 latency under 300ms] | Performance | High | Open |" in text
-        assert "| ID | Title | Constraint | Category | Priority | Status |" in text
-        assert "| C-001 | [Short title] | [Required boundary or limitation] | Technical | High | Open |" in text
 
 
 class TestSpecGateReadsTheRequirementIdGrammar:

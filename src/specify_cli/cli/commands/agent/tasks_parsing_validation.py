@@ -1181,7 +1181,7 @@ def _unrecorded_definition_refusal(mission_dir: Path, mission_slug: str) -> list
     refuses as the runtime does instead of skipping the lane check
     (ADR-0007 D-1a: nothing fails open).
     """
-    from runtime.next.mission_definition import FROZEN_DEFINITION_DIRNAME, frozen_definition  # noqa: PLC0415
+    from runtime.next.mission_definition import FROZEN_DEFINITION_DIRNAME, frozen_definition  # noqa: PLC0415 -- lazy: only this path reads the recorded definition
 
     if frozen_definition(mission_dir) is not None:
         return None
@@ -1199,7 +1199,7 @@ def _is_code_producing(mission_dir: Path) -> bool:
     work-package steps is code-producing. Callers refuse an unrecorded Mission
     first (:func:`_unrecorded_definition_refusal`).
     """
-    from runtime.next.mission_definition import frozen_definition  # noqa: PLC0415
+    from runtime.next.mission_definition import frozen_definition  # noqa: PLC0415 -- lazy: only this path reads the recorded definition
 
     definition = frozen_definition(mission_dir)
     return definition is not None and definition.code_producing()

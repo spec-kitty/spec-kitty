@@ -78,7 +78,7 @@ class SkillRegistry:
     @classmethod
     def from_package(cls) -> SkillRegistry:
         """Create registry from the skills Core ships (``specify_cli.assets``)."""
-        from specify_cli.assets import skills_root  # noqa: PLC0415
+        from specify_cli.assets import skills_root  # noqa: PLC0415 -- lazy: cold path
 
         return cls(skills_root())
 

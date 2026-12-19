@@ -16,7 +16,7 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from runtime.next.mission_definition import MissionDefinition, MissionDefinitionError, frozen_definition
+from runtime.next.mission_definition import MissionDefinition, frozen_definition
 
 __all__ = ["RecordedMission", "recorded_mission"]
 
@@ -66,9 +66,13 @@ def _from_definition(definition: MissionDefinition) -> RecordedMission:
 
 
 def recorded_mission(planning_dir: Path) -> RecordedMission | None:
-    """The Mission's recorded definition as acceptance reads it, or ``None`` when it recorded none or it is unreadable."""
-    try:
-        definition = frozen_definition(planning_dir)
-    except MissionDefinitionError:
-        return None
+    """The Mission's recorded definition as acceptance reads it, or ``None`` when it recorded none.
+
+    A recorded definition that cannot be read is not an absent one: the
+    runtime's :class:`~runtime.next.mission_definition.MissionDefinitionError`
+    propagates (with its ``error_code``), and the acceptance caller refuses on
+    it rather than skipping the path-convention check as if nothing were
+    recorded.
+    """
+    definition = frozen_definition(planning_dir)
     return _from_definition(definition) if definition is not None else None

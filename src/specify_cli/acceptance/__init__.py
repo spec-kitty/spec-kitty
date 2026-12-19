@@ -20,6 +20,7 @@ from specify_cli.core.paths import read_target_branch_from_meta
 from specify_cli.decisions.models import DecisionStatus
 from specify_cli.decisions.store import load_index
 from specify_cli.acceptance.recorded_conventions import RecordedMission, recorded_mission
+from runtime.next.mission_definition import FROZEN_DEFINITION_DIRNAME, MissionDefinitionError
 from specify_cli.mission_metadata import locked_update_meta, record_acceptance, resolve_mission_identity
 from specify_cli.status import CanonicalStatusNotFoundError
 from specify_cli.core.constants import PLAN_FILENAME, SPEC_FILENAME, TASKS_FILENAME
@@ -464,6 +465,22 @@ class AcceptanceError(TaskCliError):
 
 #: Refusal code of an acceptance record that was written but could not be committed (#7550).
 ACCEPT_RECORD_COMMIT_FAILED = "ACCEPT_RECORD_COMMIT_FAILED"
+
+
+def _recorded_mission_or_refuse(planning_read_dir: Path) -> RecordedMission | None:
+    """The Mission's recorded definition, ``None`` when it recorded none; refuse when it is unreadable.
+
+    The refusal carries the runtime's own code (``MISSION_DEFINITION_*``), the
+    same one ``next`` refuses the Mission with, so an unreadable definition is
+    never reported as an unrecorded one (ADR-0007 D-1a: no silent fallback).
+    """
+    try:
+        return recorded_mission(planning_read_dir)
+    except MissionDefinitionError as exc:
+        raise AcceptanceError(
+            f"{exc.error_code}: the Mission's recorded mission-type definition in "
+            f"{planning_read_dir / FROZEN_DEFINITION_DIRNAME} cannot be read ({exc}); acceptance refused."
+        ) from exc
 
 
 class AcceptanceRecordCommitError(AcceptanceError):
@@ -1636,7 +1653,7 @@ def collect_feature_summary(
     needs_clarification = _check_needs_clarification(clarification_files)
     # The Mission's path conventions and declared artifacts come from its recorded
     # definition (FR-003), read beside meta.json on the planning surface.
-    mission = recorded_mission(planning_read_dir)
+    mission = _recorded_mission_or_refuse(planning_read_dir)
 
     # #3785 T012: the mission is fetched BEFORE _missing_artifacts so the optional
     # set is derived from the mission's declared artifacts.optional (SSOT, FR-006)

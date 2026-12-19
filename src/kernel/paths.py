@@ -33,7 +33,8 @@ CHARTER_YAML = Path(".kittify/charter/charter.yaml")
 
 #: The ``built-in`` pack directory name, formerly ``kernel.pack_tiers.BUILT_IN``
 #: (deleted with the pack machinery, Mission core-consumes-only-01MA3P9W). Private,
-#: and kept only until WP02 retires the pack-root resolution below with its callers.
+#: and kept only until the pack-root resolution below is retired with its last
+#: callers (see :func:`get_package_asset_root` for who owns them).
 _BUILT_IN_PACK_DIR = "built-in"
 
 
@@ -313,8 +314,15 @@ def get_package_asset_root() -> Path:
     """Refuse: Core no longer bundles mission assets.
 
     Mission core-consumes-only-01MA3P9W deleted the built-in pack this door
-    resolved (FR-001/FR-002). It stays as a named refusal until WP02 repoints its
-    callers onto the recorded Mission definition.
+    resolved (FR-001/FR-002). WP02 retired its execution-path callers (the
+    runtime migrate now reports that it has no package target). It stays as a
+    named refusal for the callers handed on, and is deleted with the last of them:
+
+    - ``specify_cli.runtime.agent_commands`` (command delivery): WP03, which
+      owns where command templates come from once the pack is gone;
+    - the two rc8 migrations ``m_4_0_0rc8_retire_stale_mission_template_forks``
+      and ``m_4_0_0rc8_repair_historical_sweep_overrides``: WP04, which retires
+      or consolidates the shipped migrations (never edited in place).
 
     Raises:
         PackageAssetRootRetiredError: always.

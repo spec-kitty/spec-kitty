@@ -62,7 +62,7 @@ class GateBindingResolution:
 
 def _code_producing(mission_dir: Path) -> bool:
     """True when the Mission's recorded definition declares the work-package steps (R-10)."""
-    from runtime.next.mission_definition import frozen_definition  # noqa: PLC0415
+    from runtime.next.mission_definition import frozen_definition  # noqa: PLC0415 -- lazy: only this path reads the recorded definition
 
     definition = frozen_definition(mission_dir)
     return definition is not None and definition.code_producing()

@@ -272,12 +272,12 @@ def _require_supplied_definition(governance_root: Path, mission_type: str) -> Mi
     (``.kittify/mission-types/<id>/``, FR-003); a governed project obtains it from its
     provider and nothing local stands in for it. Refused before anything is written.
     """
-    from runtime.next.mission_definition import (  # noqa: PLC0415
+    from runtime.next.mission_definition import (  # noqa: PLC0415 -- lazy: only this path reads the recorded definition
         SUPPLIED_DEFINITIONS_DIR,
         MissionDefinitionNotFoundError,
         supplied_definition,
     )
-    from specify_cli.core.governance_provider import require_provider_input  # noqa: PLC0415
+    from specify_cli.core.governance_provider import require_provider_input  # noqa: PLC0415 -- lazy: only a governed create consults the provider
 
     require_provider_input(governance_root, what=f"the {mission_type} Mission Type definition", operation="agent mission create")
     definition = supplied_definition(governance_root, mission_type)

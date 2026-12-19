@@ -751,7 +751,7 @@ def _get_package_templates_root() -> Path | None:
     Core's own scaffold templates (``AGENTS.md``, ``claudeignore-template``, ...)
     ship in :mod:`specify_cli.assets` (FR-018).
     """
-    from specify_cli.assets import templates_root  # noqa: PLC0415
+    from specify_cli.assets import templates_root  # noqa: PLC0415 -- lazy: cold path
 
     root = templates_root()
     return root if root.is_dir() else None
