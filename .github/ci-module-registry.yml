@@ -1522,7 +1522,7 @@ special_tiers:
       - {gate: tests/architectural/test_perf_limit_authority.py, globs: ['tests/**']}
       - {gate: tests/architectural/test_performance_marker_guard.py, globs: ['tests/**']}
       - {gate: tests/architectural/test_profile_load_resolver_guidance.py, globs: ['packs/built-in/**']}
-      - {gate: tests/architectural/test_pyproject_shape.py, globs: ['uv.lock']}
+      - {gate: tests/architectural/test_pyproject_shape.py, globs: ['uv.lock', '.kittify/release/shared-package-compatibility.json', 'scripts/release/build_simple_index.py']}
       - {gate: tests/architectural/test_retired_charter_vocabulary.py, globs: ['docs/**', 'AGENTS.md', 'CLAUDE.md', 'packs/**']}
       - {gate: tests/architectural/test_retirement_scrub.py, globs: ['tests/release/ci_retirement_scrub.json', 'docs/api/**', 'ruff.toml']}
       - {gate: tests/architectural/test_review_claim_no_frontmatter.py, globs: ['tests/**']}
