@@ -32,10 +32,10 @@ from typing import Annotated
 
 import typer
 
-from kernel.env_expand import expand_env_template
+from kernel.env_expand import UnresolvedEnvTokenError, expand_env_template
 from kernel.paths import get_runtime_state_root
 from specify_cli.core.paths import locate_project_root
-from specify_cli.core.secret_redaction import redact
+from specify_cli.core.secret_redaction import RedactedVar, redact
 from specify_cli.upgrade.migrations.m_3_2_8_provision_kitty_env import (
     GOVERNED_OPERATOR_VARS,
     GOVERNED_SECRET_VARS,
@@ -184,7 +184,7 @@ def _governed_var_reports(repo_values: dict[str, str], home_values: dict[str, st
             raw_value = _raw_tier_value(
                 var, real_present=real_present, repo_present=repo_present, repo_values=repo_values, home_values=home_values
             )
-            redacted = redact({var: raw_value} if raw_value is not None else {})
+            redacted: list[RedactedVar] = redact({var: raw_value} if raw_value is not None else {})
             value = redacted[0].value if redacted else None
         reports.append(GovernedVarReport(name=var, tier=tier, present=present, value=value))
     return reports
@@ -200,26 +200,35 @@ def run_env_file_health(repo_root: Path, *, json_output: bool) -> None:
     """
     repo_env_path = _repo_env_path(repo_root)
     repo_exists = repo_env_path.exists()
-    home_env_path, home_source = _home_env_path(repo_root)
-    home_exists = home_env_path.exists()
+    issues: list[str] = []
+    home_env_path: Path | None = None
+    try:
+        home_env_path, home_source = _home_env_path(repo_root)
+    except UnresolvedEnvTokenError as exc:
+        home_source = "config.yaml env_file key"
+        home_exists = False
+        issues.append(f"config.yaml env_file pointer has unresolved token {exc.token!r}: {exc}")
+    else:
+        home_exists = home_env_path.exists()
 
     gitignored = _is_gitignored(repo_root)
     claudeignored = _is_claudeignored(repo_root)
 
     repo_values = _read_tier_file(repo_env_path) if repo_exists else {}
-    home_values = _read_tier_file(home_env_path) if home_exists else {}
+    home_values = _read_tier_file(home_env_path) if (home_env_path is not None and home_exists) else {}
     governed = _governed_var_reports(repo_values, home_values)
 
-    issues: list[str] = []
     if repo_exists and not gitignored:
         issues.append(f"{_ENV_FILE_IGNORE_ENTRY} exists but is not covered by .gitignore (C-SEC-2)")
     if repo_exists and not claudeignored:
         issues.append(f"{_ENV_FILE_IGNORE_ENTRY} exists but is not covered by .claudeignore (C-SEC-2)")
 
+    home_path_display = str(home_env_path) if home_env_path is not None else "<unresolved>"
+
     if json_output:
         payload = {
             "repo_env_file": {"path": str(repo_env_path), "exists": repo_exists},
-            "home_env_file": {"path": str(home_env_path), "exists": home_exists, "source": home_source},
+            "home_env_file": {"path": home_path_display, "exists": home_exists, "source": home_source},
             "gitignored": gitignored,
             "claudeignored": claudeignored,
             "governed_vars": [asdict(report) for report in governed],
@@ -236,7 +245,7 @@ def run_env_file_health(repo_root: Path, *, json_output: bool) -> None:
         ci_status = "[green]yes[/green]" if claudeignored else "[red]no[/red]"
         console.print(f"    gitignored: {gi_status}    claudeignored: {ci_status}")
     console.print(
-        f"  Home tier   ({home_env_path}): "
+        f"  Home tier   ({home_path_display}): "
         f"{'[green]exists[/green]' if home_exists else '[dim]not provisioned[/dim]'} "
         f"[dim]({home_source})[/dim]"
     )
