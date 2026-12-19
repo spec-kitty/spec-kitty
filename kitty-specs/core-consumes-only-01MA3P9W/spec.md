@@ -345,6 +345,10 @@ A pack author writes a definition with a field the executor does not act on. Exa
   - The status 👤 marker for sentinel profiles is dropped and stated as a loss (WP03 removes its dead code; WP11 documents it).
   - Charter launch residue: Charter ships as a JVM jar and its own installer provisions it (Operator, relayed 09:10); Core never launches, pins or provisions Charter, so WP08 removes the never-enabled `CHARTER_SERVICE` launch policy.
   - Review readiness's refusal of an unrecorded Mission is about a missing definition (D-1a); it is distinct from FR-016's interim gate, which stays fail-open when the gate itself cannot run.
+- **Round 6 rulings, 2026-12-19 (Operator):**
+  - The "no governance alignment checked" line appears only in the analyze step when no provider is established; other ungoverned steps stay silent. This is a step-specific rule keyed on the step id; the Operator chose it over a uniform line for every ungoverned step, accepting the tension with FR-014's declared capabilities.
+  - The Open Packs software-dev `analyze` step prompt, which tells the agent to read `.kittify/charter/charter.md` itself and treat charter conflicts as CRITICAL, is routed to Open Packs as a gap (step prompts should take governance from what Core renders, not read incumbent paths directly).
+  - The no-provider code is `CHARTER_PROVIDER_NOT_ESTABLISHED` (provider states family), used by `charter context` and `agent profile show`.
 
 ## Revision history
 
