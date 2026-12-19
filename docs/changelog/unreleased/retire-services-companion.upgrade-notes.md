@@ -1,0 +1,1 @@
+- **Drop the `[services]` extra from your install command** (#8363). A newer release no longer provides it, so the installer warns and installs the CLI without it. You lose nothing: the extra only ever installed an empty wheel. For an offline install, run `spec-kitty service fetch` while online, or point `SPEC_KITTY_SERVICE_ASSET_DIR` at the release's service files.

@@ -5,12 +5,12 @@ status: Accepted
 doc_status: active
 kind: ADR
 date: '2026-10-29'
-updated: '2026-12-18T00:00:00Z'
+updated: '2026-12-19T00:00:00Z'
 ---
 
 # The events domain and its Java services live in spec-kitty-events; core consumes a released, pinned service
 
-**Status:** Accepted (2026-10-29). The decision was made by the operator with the Spec Kitty CEO on 2026-10-29; the operator signed off this record, its *(derived)* clauses included, the same day. Amended 2026-10-30, 2026-10-31 and 2026-12-18; see the amendments at the end. The 2026-12-18 amendment makes native builds optional, after ADR 2026-10-22-1 Amendment 2026-12-18.
+**Status:** Accepted (2026-10-29). The decision was made by the operator with the Spec Kitty CEO on 2026-10-29; the operator signed off this record, its *(derived)* clauses included, the same day. Amended 2026-10-30, 2026-10-31, 2026-12-18 and 2026-12-19; see the amendments at the end. The 2026-12-18 amendment makes native builds optional, after ADR 2026-10-22-1 Amendment 2026-12-18. The 2026-12-19 amendment retires the companion wheel of Amendment 2026-10-31 and the install slot of D-4.
 
 > **What was ruled and what is derived.**
 > - **Ruled by the operator (2026-10-29):**
@@ -254,5 +254,29 @@ Operator ruling 2 of 2026-10-31 (#6117) fills the install-provided slot that D-4
 **Open question, not decided here.** If no pinned service has a native build for a target (macOS on Apple Silicon, once the pins are bumped to releases built under the owners' decisions), the companion's platform wheel for that target would be empty. Whether to keep publishing it under its platform tag or let that host take the binary-free fallback wheel is a decision for the Operator, raised when a pin first makes it real.
 
 **Unchanged.** No code, pin, test or gate changes with this amendment. `src/kernel/service_hosts.py` (`select_build`) already takes the pinned native build for the host, else the pinned jar, and the refusal `SERVICE_UNSUPPORTED_PLATFORM` already names the Java 25 remedy. D-1 also stands: the frozen page `docs/architecture/event-ledger-writers-and-readers.md`, whose line "A native image runs first, with a JVM jar as fallback" is the same wording, is corrected in spec-kitty-events, not here.
+
+Nothing else in this record changes.
+
+## Amendment 2026-12-19: the companion wheel and the install slot are retired
+
+**Status of this amendment.** The Operator chose the retirement on 2026-12-19: "retire them now, as they aren't working anyway". It takes effect when the Operator merges it. It supersedes Amendment 2026-10-31 as a whole, and the install-provided slot of D-4 and D-5 (resolution step 2). It corrects the open question of Amendment 2026-12-18. Those texts stay as written; where they disagree with this amendment, this amendment governs.
+
+**What was observed** (2026-12-19):
+
+- Two releases published a companion, `spec_kitty_services-4.0.0rc8-py3-none-any.whl` (PyPI) and `spec_kitty_services-4.0.0rc9-py3-none-any.whl` (the release index). Both are the binary-free fallback wheel.
+- The build made a platform wheel only for a target with a pinned native write-service or charter-service build. `pins/` has only ever held the read service, which the companion never carried. So no platform wheel was ever built, on any platform, macOS included.
+- The companion carried no jar (Amendment 2026-10-31). Under the owners' decisions (Amendment 2026-12-18), the charter service ships as a jar only and installs itself, and the events services ship no macOS native build. So the companion could never carry the charter service, and could carry nothing on macOS.
+
+**Decision.**
+
+- The `spec-kitty-services` distribution, the `services` extra of `spec-kitty-cli`, the uv workspace member `packages/spec-kitty-services` and `scripts/build_services_wheel.py` are removed. A release carries no companion wheel and no `SHA256SUMS-services.txt`. `validate_release.py` no longer checks a companion version lock.
+- The install-provided slot (the `spec_kitty.service_binaries` entry-point group) is removed from resolution. The order is now: an explicit binary path, the cached native asset for the host (cache, `SPEC_KITTY_SERVICE_ASSET_DIR`, download), the jar on a local Java 25 runtime, then a named refusal. The digest rules of D-3 and D-5 are unchanged.
+- No replacement mechanism is introduced. Offline and air-gapped installs keep the D-4 route: `spec-kitty service fetch` while online, or `SPEC_KITTY_SERVICE_ASSET_DIR`.
+- The release index keeps serving the companion wheels already published, so a historical install that pins `spec-kitty-cli[services]==4.0.0rc9` still resolves. No new companion file is published.
+- A later version installed with `[services]` gets the installer's "does not provide the extra" warning and installs without it. Nothing is lost: no companion ever held a binary.
+
+**Correction to Amendment 2026-12-18.** Its open question, whether to keep publishing an empty macOS platform wheel, rested on a misreading: the build never made an empty platform wheel. The question no longer applies, because no companion is built.
+
+**What this does not decide.** How service artefacts should reach consumers is open, and is tracked as a release blocker in #8363. The decision there is not limited to reinstating a companion.
 
 Nothing else in this record changes.

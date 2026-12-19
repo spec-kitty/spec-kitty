@@ -1,10 +1,10 @@
 """Release publication through GitHub Releases and the Pages release index (ADR 2026-12-15-1).
 
 Reads the parsed workflows and asserts the ordering and integrity guarantees of the job graph:
-nothing is published before both builds are verified, the release carries the CLI and the
-companion of one version, the index has one deployer, and every copy of the index URL equals
-the one the CLI uses. Replaces the PyPI publication tests (#6904's companion-first ordering is
-now "one release carries both").
+nothing is published before the build is verified, the index has one deployer, and every copy
+of the index URL equals the one the CLI uses. Replaces the PyPI publication tests. The
+spec-kitty-services companion is retired (ADR 2026-10-29-1, Amendment 2026-12-19), so a release
+carries the CLI only.
 """
 
 from __future__ import annotations
@@ -65,18 +65,14 @@ def test_nothing_is_published_to_pypi(jobs: dict[str, Any]) -> None:
     assert not any(job.get("environment") for job in jobs.values())
 
 
-def test_the_release_is_created_only_after_both_builds_succeeded(jobs: dict[str, Any]) -> None:
+def test_the_release_is_created_only_after_the_build_succeeded(jobs: dict[str, Any]) -> None:
     publishers = _release_jobs(jobs)
     assert len(publishers) == 1, sorted(publishers)
     ((name, job),) = publishers.items()
-    assert {"nightly-gate", "build-release", "build-companion-wheels"} <= _ancestors(jobs, name)
-    condition = str(job["if"])
-    for build in ("build-release", "build-companion-wheels"):
-        assert f"needs.{build}.result == 'success'" in condition
+    assert {"nightly-gate", "build-release"} <= _ancestors(jobs, name)
+    assert "needs.build-release.result == 'success'" in str(job["if"])
     # The downloaded files are re-verified against the build's checksums before publication.
-    run = _step_runs(job)
-    assert "sha256sum -c SHA256SUMS.txt" in run
-    assert "sha256sum -c SHA256SUMS-services.txt" in run
+    assert "sha256sum -c SHA256SUMS.txt" in _step_runs(job)
 
 
 def _step_index(steps: list[dict[str, Any]], needle: str) -> int:
@@ -97,8 +93,8 @@ def test_the_release_is_a_draft_until_every_asset_verified(jobs: dict[str, Any])
     assert "github_release_assets.py plan" in steps[upload]["run"]
     assert "--clobber" not in _step_runs(job)
     files = set(steps[upload]["run"].split())
-    assert {"dist/*.whl", "dist/*.tar.gz", "dist-services/*.whl", "SHA256SUMS.txt", "SHA256SUMS-services.txt", "sbom.cdx.json"} <= files
-    assert "--sums SHA256SUMS.txt --sums SHA256SUMS-services.txt" in steps[verify]["run"]
+    assert {"dist/*.whl", "dist/*.tar.gz", "SHA256SUMS.txt", "sbom.cdx.json"} <= files
+    assert "--sums SHA256SUMS.txt" in steps[verify]["run"]
     assert "steps.release_channel.outputs.is_prerelease" in str(steps[publish]["env"])
 
 
@@ -109,7 +105,7 @@ def test_provenance_is_attested_before_anything_is_uploaded(jobs: dict[str, Any]
     assert attest_index < _step_index(steps, _RELEASE_CREATE)
     attest = steps[attest_index]
     assert re.fullmatch(r"actions/attest-build-provenance@[0-9a-f]{40}", attest["uses"])
-    assert {"dist/*.whl", "dist-services/*.whl"} <= set(attest["with"]["subject-path"].split())
+    assert {"dist/*.whl", "dist/*.tar.gz"} <= set(attest["with"]["subject-path"].split())
     assert job["permissions"].get("attestations") == "write"
     assert job["permissions"].get("id-token") == "write"
 
@@ -118,12 +114,6 @@ def test_id_token_rights_exist_only_on_the_release_job(jobs: dict[str, Any]) -> 
     (release_name,) = _release_jobs(jobs)
     holders = {n for n, j in jobs.items() if (j.get("permissions") or {}).get("id-token") == "write"}
     assert holders == {release_name}
-
-
-def test_companion_wheels_never_land_in_the_cli_dist(jobs: dict[str, Any]) -> None:
-    build = _step_runs(jobs["build-companion-wheels"])
-    assert "--out dist-services" in build
-    assert "--out dist " not in build and "--out dist\n" not in build
 
 
 def test_the_index_is_deployed_by_the_one_pages_deployer_after_the_release(jobs: dict[str, Any]) -> None:
@@ -158,7 +148,6 @@ def test_installability_is_verified_through_the_index_after_it_is_redeployed(job
     run = _step_runs(jobs[verifier])
     assert 'build_simple_index.py check --index-url "${RELEASE_INDEX_URL}"' in run
     assert '--extra-index-url "${RELEASE_INDEX_URL}"' in run
-    assert "spec-kitty-cli[services]==${VERSION}" in run
 
 
 def test_every_copy_of_the_index_url_equals_the_cli_constant() -> None:

@@ -51,7 +51,6 @@ _REMEDIES: Mapping[tuple[ServiceRefusalCode, str | None], str] = MappingProxyTyp
         (ServiceRefusalCode.BINARY_MISSING, None): f"run {_FETCH_COMMAND} while online, or set {ASSET_DIR_ENV} to a directory holding {{asset}}",
         (ServiceRefusalCode.BINARY_MISSING, "explicit"): "point {env_var} at an existing file, or unset it to use the pinned build",
         (ServiceRefusalCode.BINARY_MISSING, "cache"): ("make the service cache {cache} writable (free space, fix its permissions), or {writable_cache_hint}"),
-        (ServiceRefusalCode.BINARY_MISSING, "install"): "reinstall the package that provides the {service} binary, or uninstall it to use the pinned download",
         (ServiceRefusalCode.BINARY_MISSING, "spawn"): (
             "check that {program} can be executed: it needs its exec permission, and its file system must not be mounted noexec"
             f" ({{exec_cache_hint}}, then run {_FETCH_COMMAND})"
@@ -64,7 +63,6 @@ _REMEDIES: Mapping[tuple[ServiceRefusalCode, str | None], str] = MappingProxyTyp
             f" or, online, run {_FETCH_COMMAND} without that file"
         ),
         (ServiceRefusalCode.DIGEST_MISMATCH, "explicit"): "point {env_var} at the pinned build for this host, or unset it to use the pinned download",
-        (ServiceRefusalCode.DIGEST_MISMATCH, "install"): "install the binary package matching this spec-kitty version, or uninstall it to use the pinned download",
         (ServiceRefusalCode.UNSUPPORTED_PLATFORM, None): "install a Java 25 runtime (JAVA_HOME) to use the pinned jar, or run on one of: {targets}",
         (ServiceRefusalCode.UNSUPPORTED_PLATFORM, "no_jar"): "run on one of: {targets}; this spec-kitty pins no build for any other host",
         (ServiceRefusalCode.UNHEALTHY, None): f"see {{gcd}}/{ENDPOINT_DIRECTORY}/service.log; then {_STOP_COMMAND} and retry",

@@ -5,7 +5,7 @@ status: Proposed
 doc_status: active
 kind: ADR
 date: '2026-12-15'
-updated: '2026-12-17T00:00:00Z'
+updated: '2026-12-19T00:00:00Z'
 ---
 
 # Distribution moves from PyPI to GitHub Releases and a Pages simple index
@@ -133,3 +133,7 @@ PyPI and nothing installs packages at run time.
 - The rebuild stays manual, as for Events: a contract release reaches the index at the next docs
   deploy or a manual dispatch of `docs-pages.yml`. The integrity and shadowing notes of the
   amendment above apply to the client as they do to Events.
+
+## Amendment 2026-12-19: a release carries no companion wheel
+
+The `spec-kitty-services` companion is retired ([ADR 2026-10-29-1](2026-10-29-1-the-events-domain-and-its-java-services-live-in-spec-kitty-events.md), Amendment 2026-12-19). From the next release on, a GitHub Release carries the CLI wheel and sdist, `SHA256SUMS.txt` and the SBOM, and the release workflow builds, uploads and checks no companion file. The index keeps serving the companion wheels already published (4.0.0rc9), so `scripts/release/build_simple_index.py` still lists `spec-kitty-services` among this repository's projects. How service artefacts should reach consumers is tracked as a release blocker in #8363. The rest of this record is unchanged.
