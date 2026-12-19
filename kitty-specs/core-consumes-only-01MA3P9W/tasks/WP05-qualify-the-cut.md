@@ -92,7 +92,7 @@ Then load the action context yourself: `spec-kitty charter context --action impl
 
 ### Subtask T020 – Rewrite the architectural gates
 
-Purpose: plan Charter Check. `tests/architectural/test_layer_rules.py` and `conftest.py` (`landscape`: `kernel <- {glossary, runtime, mission_runtime} <- specify_cli`), `test_pyproject_shape.py`, `tests/cross_cutting/packaging/test_packaging_safety.py` (no packs ship); the ~30 charter-specific gates in `tests/architectural/` are rewritten if they still guard something, else retired with a reason; `tests/conftest.py` and `tests/_support/**` lose charter plugins, seams and the pin guard.
+Purpose: plan Charter Check. `tests/architectural/test_layer_rules.py` and `conftest.py` (`landscape`: `kernel <- {runtime, mission_runtime} <- specify_cli`, `glossary` having been retired by WP03), `test_pyproject_shape.py`, `tests/cross_cutting/packaging/test_packaging_safety.py` (no packs ship); the ~30 charter-specific gates in `tests/architectural/` are rewritten if they still guard something, else retired with a reason; `tests/conftest.py` and `tests/_support/**` lose charter plugins, seams and the pin guard.
 
 ### Subtask T021 – CI and scripts
 
@@ -102,7 +102,7 @@ Purpose: the pipeline runs. `.github/ci-module-registry.yml` (charter rows and g
 
 Purpose: FR-001, NFR-001, SC-001 (reviewer HIGH 1–3). `tests/architectural/test_governance_package_absent.py`:
 (a) a name-based tripwire: no module in the built wheel defines the entry points in `deletion_set.json` (stated as a tripwire, not as proof);
-(b) the CLI tree equals `cli_tree_base.json` minus `removed_commands.json` exactly — an undeclared loss fails;
+(b) the CLI tree equals `cli_tree_base.json` minus (`removed_commands.json` ∪ `removed_commands_post_t001.json`) plus `added_commands.json` exactly — an undeclared loss fails;
 (c) capability evidence: a project holding every incumbent governance path of the fixed list (data-model.md) plus other incumbent material (generated `.kittify/charter/governance.yaml`, `directives.yaml`, `references.yaml`, a `packs/` directory), each carrying a sentinel, gives the same full `next`, `charter context` and `agent action implement` output as a project without it, and the sentinel never appears (FR-001's third check, SC-004, US4 scenario 2); control: on the base revision (the Mission's start revision, recorded as `base_sha` by WP01 T001) the sentinel appears.
 (a) and (b) fail on the base revision.
 
@@ -118,7 +118,7 @@ Rewrite gates that still guard something; retire those whose only subject is gon
 
 Sources: `analysis-report.md` and `research/post-spec-squad.md` §6. These bind; where they differ from the subtasks above, they win.
 
-- **Command-tree rule (T022b):** `tree == base − removed + added`, reading `removed_commands.json` (never regenerated) and `added_commands.json` (phase 2 appends).
+- **Command-tree rule (T022b):** `tree == base − (removed ∪ post-T001) + added`, reading `removed_commands.json` (never regenerated), `removed_commands_post_t001.json` (Operator-ruled later removals) and `added_commands.json` (phase 2 appends).
 - **Capability evidence scope (T022):** state which part of NFR-001 each check covers; extend (c) to `charter context` and `agent action implement` output; (a) is a name tripwire and is not counted as FR-001 evidence. Report the residual (a capability reintroduced under a new name that touches no prompt) in the PR.
 - **Skills scan:** the removed-command scan covers `src/specify_cli/assets/skills/` as well as shells.
 - **Catch-all census (T020):** every remaining importer of the deletion set (about 166 test files were unassigned) is repaired or retired with a `removed_tests.json` entry of kind `retired`.

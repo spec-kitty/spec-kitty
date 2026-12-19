@@ -87,7 +87,7 @@ Then load the action context yourself: `spec-kitty charter context --action impl
 
 ### Subtask T040 – Changelog fragments
 
-Purpose: research R-11. Removed commands (from `removed_commands.json`), ended capabilities, new paths, the incumbent-governance notice and the re-authoring route (incumbent governance is no longer read; nothing refuses on it), RC9 for unfinished work.
+Purpose: research R-11. Removed commands (from `removed_commands.json` and `removed_commands_post_t001.json`), ended capabilities, new paths, the incumbent-governance notice and the re-authoring route (incumbent governance is no longer read; nothing refuses on it), RC9 for unfinished work.
 
 ### Subtask T041 – Core's own guidance
 
